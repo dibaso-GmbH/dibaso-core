@@ -1,0 +1,363 @@
+version: 1
+artifact: batch1_execution_plan
+parent: dibaso_core_strict_audit_remediation
+scope: "Batch 1 — DOC-001, DOC-002, DOC-003"
+created: 2026-03-25
+
+# ─────────────────────────────────────────────────────────────────────
+# OVERVIEW
+# ─────────────────────────────────────────────────────────────────────
+overview:
+  objective: >-
+    Fix all broken documentation links to docs/maintenance/*, eliminate stale
+    component names (edge_orchestrator, knowledge_service, worker) from active
+    docs and indexes, and regenerate the two auto-generated index files.
+  prerequisite_decision:
+    id: DECISION-001
+    question: >-
+      Should docs/maintenance/ be restored as an active directory, or should all
+      references be rewritten to point to docs/_archive/maintenance/?
+    recommendation: restore
+    rationale: >-
+      PHASE1_SIGNOFF_PLAN.md and PHASE1_SIGNOFF_REPORT.md are referenced by 40+
+      active files including ROADMAP.md, app READMEs, test READMEs, and agent
+      prompt files. They function as living sign-off evidence, not historical
+      curiosities. Restoring docs/maintenance/ with the two key files is
+      simpler and less error-prone than rewriting 40+ relative paths scattered
+      across the tree. Files that truly are historical (README_INDEX_v0.2.3.md,
+      README_REMEDIATION_PLAN.md) stay in _archive.
+  execution_order:
+    - step: S1 — DOC-003 fix stale component docs (5 files)
+    - step: S2 — DOC-002 regenerate indexes (depends on S1)
+    - step: S3 — DOC-001 restore docs/maintenance/ and fix remaining broken links
+    - step: V1 — validate all three issues
+
+# ─────────────────────────────────────────────────────────────────────
+# S1 — DOC-003: Fix stale component names in source docs
+# ─────────────────────────────────────────────────────────────────────
+# Must run BEFORE DOC-002 because the index generator reads titles and
+# summaries from these source files.
+step_S1:
+  issue: DOC-003
+  goal: >-
+    Rename titles, narrative text, and path references in 5 component docs
+    from historical names to current names.
+  tasks:
+
+    - id: S1.1
+      file: apps/edge_gateway/README.md
+      action: full_rewrite_of_stale_names
+      changes:
+        - description: "Change heading from '# edge_orchestrator' to '# edge_gateway'"
+          old: "# edge_orchestrator"
+          new: "# edge_gateway"
+        - description: "Replace all narrative 'edge_orchestrator' with 'edge_gateway'"
+          occurrences: 5
+          contexts:
+            - "Purpose section: '`edge_orchestrator` is the placeholder...'"
+            - "Local usage docker path: 'apps/edge_orchestrator/Dockerfile'"
+            - "Related docs: 'apps/edge_orchestrator/AGENT_CHECKLIST.md'"
+            - "Phase 1 section: '`edge_orchestrator` is not a primary...'"
+        - description: "Replace docker image tag"
+          old: "dibaso/edge-orchestrator:local"
+          new: "dibaso/edge-gateway:local"
+        - description: "Replace python module reference"
+          old: "python -m edge_orchestrator.main"
+          new: "python -m edge_gateway.main"
+
+    - id: S1.2
+      file: apps/edge_gateway/AGENT_CHECKLIST.md
+      action: full_rewrite_of_stale_names
+      changes:
+        - description: "Change heading from '# edge_orchestrator — AGENT CHECKLIST' to '# edge_gateway — AGENT CHECKLIST'"
+          old: "# edge_orchestrator — AGENT CHECKLIST"
+          new: "# edge_gateway — AGENT CHECKLIST"
+        - description: "Replace all narrative 'edge_orchestrator' with 'edge_gateway'"
+          occurrences: 2
+          contexts:
+            - "Purpose section: 'changes to the edge_orchestrator'"
+            - "Read-before section: 'apps/edge_orchestrator/README.md'"
+        - description: "Fix Related docs path"
+          old: "apps/edge_orchestrator/README.md"
+          new: "apps/edge_gateway/README.md"
+
+    - id: S1.3
+      file: apps/enterprise_core_gateway/alembic/README.md
+      action: full_rewrite_of_stale_names
+      changes:
+        - description: "Change heading from '# knowledge_service Alembic migrations' to '# enterprise_core_gateway Alembic migrations'"
+        - description: "Replace purpose text 'for `knowledge_service`' with 'for `enterprise_core_gateway`'"
+        - description: "Replace alembic -c path"
+          old: "apps/knowledge_service/alembic.ini"
+          new: "apps/enterprise_core_gateway/alembic.ini"
+          note: "alembic.ini does not currently exist at this path; this is correct for forward-compatibility — tracked separately"
+        - description: "Replace See-also paths"
+          old_refs:
+            - "apps/knowledge_service/README.md"
+            - "apps/knowledge_service/AGENT_CHECKLIST.md"
+          new_refs:
+            - "apps/enterprise_core_gateway/README.md"
+            - "apps/enterprise_core_gateway/AGENT_CHECKLIST.md"
+
+    - id: S1.4
+      file: apps/job_worker/README.md
+      action: full_rewrite_of_stale_names
+      changes:
+        - description: "Change heading from '# worker' to '# job_worker'"
+        - description: "Replace all narrative 'worker' (as component name) with 'job_worker'"
+          occurrences: 4
+          contexts:
+            - "Purpose section: '`worker` is the framework-side...'"
+            - "Local usage: 'python -m worker.main'"
+            - "Docker path: 'apps/worker/Dockerfile'"
+            - "Phase 1 section: '`worker` participates in...'"
+          caution: >-
+            Do NOT blindly replace the word 'worker' everywhere — it also
+            appears in generic contexts like 'queue/heartbeat/report workers'
+            and 'worker processes'. Only replace where it refers to the
+            component name or path.
+        - description: "Replace docker image tag"
+          old: "dibaso/worker:local"
+          new: "dibaso/job-worker:local"
+        - description: "Replace python module reference"
+          old: "python -m worker.main"
+          new: "python -m job_worker.main"
+        - description: "Fix Related docs path"
+          old: "apps/worker/AGENT_CHECKLIST.md"
+          new: "apps/job_worker/AGENT_CHECKLIST.md"
+
+    - id: S1.5
+      file: apps/job_worker/AGENT_CHECKLIST.md
+      action: full_rewrite_of_stale_names
+      changes:
+        - description: "Change heading from '# worker — AGENT CHECKLIST' to '# job_worker — AGENT CHECKLIST'"
+        - description: "Replace purpose text 'worker service' with 'job_worker service'"
+        - description: "Fix read-before path"
+          old: "apps/worker/README.md"
+          new: "apps/job_worker/README.md"
+        - description: "Fix Related docs path"
+          old: "apps/worker/README.md"
+          new: "apps/job_worker/README.md"
+
+# ─────────────────────────────────────────────────────────────────────
+# S2 — DOC-002: Regenerate index files
+# ─────────────────────────────────────────────────────────────────────
+# Depends on S1: the generator reads titles/summaries from source files.
+step_S2:
+  issue: DOC-002
+  goal: >-
+    Regenerate README_INDEX.md and AGENT_CHECKLIST_INDEX.md so they
+    reflect current names and paths.
+  depends_on: [S1]
+  tasks:
+
+    - id: S2.1
+      action: regenerate_readme_index
+      command: "python scripts/generate_readme_index.py -o README_INDEX.md"
+      post_check: >-
+        Verify README_INDEX.md no longer contains edge_orchestrator,
+        knowledge_service, or apps/worker references.
+
+    - id: S2.2
+      action: regenerate_agent_checklist_index
+      command: "python scripts/generate_readme_index.py --checklists -o AGENT_CHECKLIST_INDEX.md"
+      post_check: >-
+        Verify AGENT_CHECKLIST_INDEX.md no longer contains edge_orchestrator,
+        knowledge_service, or apps/worker references.
+
+    - id: S2.3
+      action: manual_audit
+      description: >-
+        Review the regenerated indexes for any other stale names or
+        unexpected entries that were not caught by DOC-003. If found,
+        trace back to the source README/AGENT_CHECKLIST and fix there,
+        then re-run S2.1/S2.2.
+
+# ─────────────────────────────────────────────────────────────────────
+# S3 — DOC-001: Restore docs/maintenance/ and fix remaining links
+# ─────────────────────────────────────────────────────────────────────
+step_S3:
+  issue: DOC-001
+  goal: >-
+    Ensure all active docs/maintenance/ references resolve to real files.
+  depends_on: [S1]
+  tasks:
+
+    - id: S3.1
+      action: restore_docs_maintenance_directory
+      description: >-
+        Create docs/maintenance/ and copy (or move) the two heavily-
+        referenced files from docs/_archive/maintenance/:
+          - PHASE1_SIGNOFF_PLAN.md
+          - PHASE1_SIGNOFF_REPORT.md
+      commands:
+        - "mkdir -p docs/maintenance"
+        - "cp docs/_archive/maintenance/PHASE1_SIGNOFF_PLAN.md docs/maintenance/"
+        - "cp docs/_archive/maintenance/PHASE1_SIGNOFF_REPORT.md docs/maintenance/"
+      note: >-
+        Copy, not move — the _archive copies stay as historical snapshots.
+        If the team prefers a single source of truth, change to 'mv' and
+        leave symlinks or redirects in _archive.
+
+    - id: S3.2
+      action: fix_self_references_inside_restored_files
+      description: >-
+        The restored files themselves reference docs/maintenance/ paths.
+        After restore these become valid. Verify:
+          - PHASE1_SIGNOFF_PLAN.md line 8 references PHASE1_SIGNOFF_REPORT.md → now valid
+          - PHASE1_SIGNOFF_PLAN.md line 266 references README_REMEDIATION_PLAN.md → still broken
+        Fix PHASE1_SIGNOFF_PLAN.md:266 to point to docs/_archive/maintenance/README_REMEDIATION_PLAN.md
+        (that file is historical, so an _archive reference is correct).
+
+    - id: S3.3
+      action: fix_remaining_broken_maintenance_links
+      description: >-
+        After S3.1, most of the 40+ references to docs/maintenance/PHASE1_SIGNOFF_PLAN.md
+        and docs/maintenance/PHASE1_SIGNOFF_REPORT.md become valid. The following
+        references still point to non-existent targets and must be fixed individually.
+      broken_links:
+        - file: docs/development/README.md
+          line: 27
+          old_target: "../maintenance/README_INDEX.md"
+          problem: "docs/maintenance/README_INDEX.md does not exist (only _archive has README_INDEX_v0.2.3.md)"
+          fix: "Remove this link or point to the root README_INDEX.md instead"
+
+        - file: docs/implementation/README.md
+          line: 43
+          old_target: "../maintenance/README.md"
+          problem: "docs/maintenance/README.md does not exist and has no _archive equivalent"
+          fix: "Remove this link or replace with reference to docs/maintenance/ directory"
+
+        - file: docs/_archive/README.md
+          line: 33
+          old_target: "../maintenance/README.md"
+          problem: "Same missing target; but this file is in _archive so lower priority"
+          fix: "Update to point to ../maintenance/ directory or remove"
+
+        - file: ROADMAP.md
+          line: 313
+          old_target: "docs/maintenance/README_INDEX.md"
+          problem: "Same missing README_INDEX.md"
+          fix: "Point to root README_INDEX.md instead"
+
+        - file: ROADMAP.md
+          line: 319
+          old_target: "docs/maintenance/README_REMEDIATION_PLAN.md"
+          problem: "Only exists in _archive"
+          fix: "Rewrite to docs/_archive/maintenance/README_REMEDIATION_PLAN.md"
+
+        - file: docs/development/README.md
+          line: 19
+          old_target: "docs/_archive/development/"
+          problem: "That directory does not exist"
+          fix: "Remove or correct — check if it was renamed"
+
+    - id: S3.4
+      action: fix_archive_internal_references
+      description: >-
+        Low priority — fix broken cross-references inside _archive files.
+        These are not blocking but improve consistency.
+      files:
+        - file: docs/_archive/maintenance/README_REMEDIATION_PLAN.md
+          line: 319
+          old_target: "docs/maintenance/README_REFRESH_CHANGELOG.md"
+          problem: "File does not exist anywhere"
+          fix: "Remove reference or mark as deprecated"
+        - file: docs/_archive/maintenance/README_REMEDIATION_PLAN.md
+          line: 413
+          old_target: "docs/maintenance/PHASE1_SIGNOFF_PLAN.md"
+          fix: "Update to relative path within _archive or to restored docs/maintenance/"
+
+# ─────────────────────────────────────────────────────────────────────
+# V1 — VALIDATION
+# ─────────────────────────────────────────────────────────────────────
+validation:
+  description: >-
+    Run after all steps complete. Every check must pass before
+    batch 1 is considered done.
+  checks:
+
+    - id: V1.1
+      name: no_stale_names_in_active_docs
+      command: >-
+        rg -n 'edge_orchestrator|knowledge_service' --glob '!_archive/**'
+        --glob '!_devel/**' --glob '!*.egg-info/**' --glob '!target/**' .
+      expected: "zero matches"
+      note: "Matches in Python source code (imports, SERVICE_NAME) are out of scope for Batch 1"
+
+    - id: V1.2
+      name: no_stale_worker_paths_in_active_docs
+      command: >-
+        rg -n 'apps/worker[^_]' --glob '*.md' --glob '!_archive/**'
+        --glob '!_devel/**' .
+      expected: "zero matches"
+
+    - id: V1.3
+      name: no_broken_maintenance_links
+      command: >-
+        rg -n 'docs/maintenance/' --glob '*.md' --glob '!_archive/**'
+        --glob '!_devel/**' . | while IFS=: read -r file line content; do
+          target=$(echo "$content" | grep -oP 'docs/maintenance/[A-Za-z0-9_.]+\.md' | head -1);
+          [ -n "$target" ] && [ ! -f "$target" ] && echo "BROKEN: $file -> $target";
+        done
+      expected: "zero BROKEN lines"
+
+    - id: V1.4
+      name: full_markdown_link_audit
+      command: |
+        python - <<'PY'
+        import re, pathlib
+        root = pathlib.Path('.')
+        pat = re.compile(r'\[[^\]]+\]\(([^)]+)\)')
+        missing = []
+        for p in root.rglob('*.md'):
+            if '_archive' in p.parts or '_devel' in p.parts or '.egg-info' in str(p):
+                continue
+            txt = p.read_text(encoding='utf-8', errors='ignore')
+            for m in pat.finditer(txt):
+                t = m.group(1).split('#', 1)[0].strip()
+                if not t or t.startswith(('http://', 'https://', 'mailto:', '#')):
+                    continue
+                if not (p.parent / t).resolve().exists():
+                    missing.append((str(p), t))
+        print(f'broken links in active docs: {len(missing)}')
+        for a, b in missing[:50]:
+            print(f'  {a} -> {b}')
+        raise SystemExit(1 if missing else 0)
+        PY
+      expected: "zero broken links"
+      note: "Some pre-existing broken links (DOC-004 scope) may still appear — log but do not block on those unless they are docs/maintenance paths"
+
+    - id: V1.5
+      name: indexes_reflect_current_names
+      command: >-
+        rg -c 'edge_orchestrator|knowledge_service' README_INDEX.md AGENT_CHECKLIST_INDEX.md
+      expected: "zero matches in both files"
+
+# ─────────────────────────────────────────────────────────────────────
+# RISK REGISTER
+# ─────────────────────────────────────────────────────────────────────
+risks:
+  - id: R1
+    risk: "S1.4 (job_worker rename) accidentally replaces generic 'worker' in prose"
+    mitigation: "Use targeted replacements, not global find-replace. Review diff carefully."
+  - id: R2
+    risk: "Index regeneration (S2) introduces unexpected changes beyond name fixes"
+    mitigation: "Diff regenerated indexes against current versions before committing."
+  - id: R3
+    risk: "Restoring docs/maintenance/ creates two copies of signoff files (active + archive)"
+    mitigation: "Acceptable short-term. Add a note in _archive copies that active version is in docs/maintenance/."
+  - id: R4
+    risk: "Python source imports still use old module names (edge_orchestrator, knowledge_service, worker)"
+    mitigation: "Out of scope for Batch 1 (doc-only). Tracked in PKG-001 / Batch 2."
+
+# ─────────────────────────────────────────────────────────────────────
+# SUMMARY
+# ─────────────────────────────────────────────────────────────────────
+summary:
+  total_files_to_edit: 5  # S1 component docs
+  total_files_to_regenerate: 2  # S2 indexes
+  total_files_to_create: 2  # S3 restored maintenance docs
+  total_individual_link_fixes: 6  # S3.3 remaining broken links
+  estimated_risk: low
+  rollback: "git checkout -- on affected files; rm -rf docs/maintenance/"

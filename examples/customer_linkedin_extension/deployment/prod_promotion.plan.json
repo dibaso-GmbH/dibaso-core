@@ -1,0 +1,13 @@
+{
+  "strategy": "preview_clone_apply_validate_promote",
+  "zero_downtime_eligible": true,
+  "required_checks": [
+    "framework_standard_suite",
+    "customer_linkedin_extension_suite"
+  ],
+  "promotion_policy": "AUTO_IF_LOW_RISK_ELSE_HITL",
+  "production_rollout": {
+    "mode": "ONLINE",
+    "expected_downtime": "virtually_zero"
+  }
+}

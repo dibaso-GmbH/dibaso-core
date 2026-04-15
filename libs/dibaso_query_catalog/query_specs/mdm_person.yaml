@@ -1,0 +1,36 @@
+specs:
+  - query_key: "mdm.person/search_phonetic"
+    query_class: "lookup"
+    table_fqn: "mdm.person"
+    sql_template: >
+      SELECT p.party_id, p.full_name_key, p.surname_norm, p.given_names_norm
+      FROM mdm.person p
+      WHERE p.tenant_id = $1
+        AND (p.surname_cologne = $2 OR p.surname_dmetaphone = $3)
+      ORDER BY p.full_name_key
+      LIMIT 50
+    param_spec:
+      - { name: "tenant_id", type: "uuid" }
+      - { name: "cologne_code", type: "text" }
+      - { name: "dmetaphone_code", type: "text" }
+    classification: "CONFIDENTIAL"
+    visibility_scope: "TENANT_PUBLIC"
+
+  - query_key: "mdm.person/search_phonetic_extended"
+    query_class: "lookup"
+    table_fqn: "mdm.person"
+    sql_template: >
+      SELECT p.party_id, p.full_name_key, p.surname_norm, p.given_names_norm,
+             p.surname_cologne, p.surname_dm, p.surname_dmetaphone
+      FROM mdm.person p
+      WHERE p.tenant_id = $1
+        AND (p.surname_cologne = $2 OR p.surname_dmetaphone = $3 OR p.surname_dm = $4)
+      ORDER BY p.full_name_key
+      LIMIT 50
+    param_spec:
+      - { name: "tenant_id", type: "uuid" }
+      - { name: "cologne_code", type: "text" }
+      - { name: "dmetaphone_code", type: "text" }
+      - { name: "dm_code", type: "text" }
+    classification: "CONFIDENTIAL"
+    visibility_scope: "TENANT_PUBLIC"

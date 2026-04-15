@@ -1,0 +1,311 @@
+schema_version: "2.0"
+id: "dibaso-001-ci-test-infrastructure-hardening"
+title: "001 — CI Pipeline & Test Infrastructure Hardening"
+status: "proposed"
+owner: "future_agents_and_human_contributors"
+last_reviewed: "2026-03-22"
+spec_version_notes: >
+  New plan. Addresses the gap where ~35 integration tests skip or fail to
+  collect in CI because no Docker-backed test tier exists. Also covers the
+  broken Rust bindings build and the missing Docker compose validation fix.
+  v1.1: corrected test counts, added missing test categories, strengthened
+  acceptance tests, added caching and baseline coverage tasks.
+
+goal: >
+  Make the CI pipeline trustworthy by adding a Docker-backed integration test
+  tier, fixing the Rust bindings build, and ensuring every test that CAN run
+  DOES run in at least one CI tier.
+
+current_state:
+  ci_pipeline:
+    status: "unit-only for Python"
+    detail: >
+      .github/workflows/ci.yml runs unit tests (-m "not integration") and
+      integration tests (-m integration), but integration tests that require
+      dibaso_testkit with Docker (PostgresTestEnvFactory) all skip because
+      no Docker service is available in the test runner.
+  skipped_tests:
+    count: "~35 (26 skip via fixtures, 6 collection errors, 3 conditional)"
+    reason: "dibaso_testkit not installed or Docker not available"
+    categories:
+      - "Master data stewardship API (5 tests) — skip via pg_factory"
+      - "Master data stewardship MCP (5 tests) — skip via pg_factory"
+      - "Master data examples (4 tests) — skip via pg_factory"
+      - "Master data API/HITL (2 tests) — skip via pg_factory"
+      - "UI customer data/metadata/omnibar (6 tests, not 7) — skip via pg_factory"
+      - "RLS isolation (1 test) — skip via pg_factory"
+      - "Alembic revision (1 test) — skip via importorskip('alembic')"
+      - "Audit trace linking (1 test) — skip via pg_factory"
+      - "Inventory scenario (1 test) — skip via pg_factory"
+      - "Standard suite runner (6 tests) — COLLECTION ERROR, not skip: imports dibaso_testkit.suite_runner at module level"
+      - "vLLM OpenAI mock (1 test) — skip via importorskip('openai')"
+      - "Core composition framework API (2 tests) — conditional skip"
+      - "SQLAlchemy metadata (1 unit test) — skip via importorskip('sqlalchemy')"
+    note: >
+      The 6 suite runner tests fail to COLLECT (ImportError), not skip.
+      This is a different failure mode — they appear as errors, not skips.
+      The plan must handle both skip and collection-error cases.
+  rust_bindings:
+    status: "build broken — may be blocking CI entirely"
+    detail: >
+      uv sync --all-packages fails on dibaso-rust-bindings because
+      libc and target-lexicon crate build scripts fail under maturin
+      with Python 3.14. Workaround is --no-install-package dibaso-rust-bindings.
+      IMPORTANT: CI uses 'uv sync --frozen --all-packages' with NO exclusion
+      (ci.yml line 30). If this step fails, ALL subsequent CI steps are
+      unreachable. Verify whether CI is currently green or red on this step.
+      If red, D2 is blocking — not parallel with D1.
+  docker_compose_validation:
+    status: "fails in CI"
+    detail: >
+      docker compose -f compose/docker-compose.yml config fails because
+      caddy depends on ui-shell which is gated behind the "full" profile.
+
+operating_rules:
+  - "Do not skip tests that could run with proper infrastructure."
+  - "Docker-backed tests must use dibaso_testkit.postgres_env — no ad hoc containers."
+  - "CI must not require external AI services — use DIBASO_AI_DEMO_MOCK=1."
+  - "Rust build failures must not block Python test pipeline."
+
+dependency_graph:
+  D1: []
+  D2: []
+  D3: ["D1"]
+  D4: []
+  note: >
+    D1 (Docker-backed CI tier) is independent.
+    D2 (Rust build fix) is independent — UNLESS CI is currently red on
+    uv sync, in which case D2 blocks everything. Verify CI status first.
+    D3 (test coverage gate) depends on D1 being in place.
+    D4 (compose validation fix) is independent.
+
+additions:
+  - id: "D1"
+    title: "Add Docker-backed integration test tier to CI"
+    why_now: >
+      ~35 tests skip or fail to collect silently in every CI run, giving
+      false confidence. These tests cover the master data stewardship workflow,
+      RLS isolation, UI data APIs, suite runner, and Alembic migrations —
+      all critical paths.
+    depends_on: []
+    tasks:
+      - id: "D1-T1"
+        description: >
+          Add a new CI job 'integration-docker' that runs with Docker services
+          available (ubuntu-latest has Docker by default and testcontainers
+          works out of the box). If testcontainers fails due to socket
+          permissions, set DOCKER_HOST or TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE
+          in the CI environment.
+      - id: "D1-T2"
+        description: >
+          Ensure dibaso_testkit is installed in the CI venv (it is a workspace
+          member but testcontainers needs Docker socket access).
+      - id: "D1-T3"
+        description: >
+          Install the 'openai', 'sqlalchemy', and 'alembic' optional
+          dependencies so importorskip-gated tests run.
+      - id: "D1-T4"
+        description: >
+          Run integration tests with Docker available:
+          uv run pytest -m integration --timeout=120.
+          Timeout is per-test (not total). Testcontainer startup is amortized
+          across tests via session-scoped pg_factory fixture.
+      - id: "D1-T6"
+        description: >
+          Configure Docker layer caching (actions/cache with Docker layer
+          paths, or testcontainers image reuse via TESTCONTAINERS_RYUK_DISABLED=true
+          and image caching) to keep integration-docker job under 5 minutes.
+      - id: "D1-T7"
+        description: >
+          Verify test_standard_suite_runner.py (6 tests) collects successfully
+          when dibaso_testkit is installed. These tests import at module level
+          and produce collection errors, not skips.
+      - id: "D1-T5"
+        description: >
+          Add CI environment variables: DIBASO_AI_DEMO_MOCK=1,
+          DIBASO_AUTH_MODE=dev to avoid external service dependencies.
+    modify:
+      - ".github/workflows/ci.yml"
+    acceptance_criteria:
+      - "A dedicated CI job runs Docker-backed integration tests."
+      - "The ~35 currently-skipped/erroring tests execute (pass or fail, but do not skip or error on collection)."
+      - "CI does not require external AI or Keycloak services."
+      - "Test results are visible in CI artifacts."
+      - "Integration-docker job completes in under 5 minutes."
+    validation_commands:
+      - "grep 'integration-docker' .github/workflows/ci.yml"
+    stop_conditions:
+      - "If testcontainers cannot access Docker in GitHub Actions, use service containers instead."
+      - "If integration-docker job exceeds 10 minutes, investigate image caching before proceeding."
+
+  - id: "D2"
+    title: "Fix Rust bindings build or isolate failure"
+    why_now: >
+      uv sync --all-packages fails, forcing --no-install-package workaround.
+      This masks potential regressions in dibaso_rust_core.
+    depends_on: []
+    tasks:
+      - id: "D2-T0"
+        description: >
+          FIRST: check whether CI is currently green or red. If uv sync
+          --all-packages fails in CI (line 30 of ci.yml), then D2 is
+          blocking ALL other CI work and must be fixed first by adding
+          --no-install-package dibaso-rust-bindings to the existing sync step.
+      - id: "D2-T1"
+        description: >
+          Diagnose the libc/target-lexicon build script failure with Python 3.14.
+          Check if maturin >=1.7 and pyo3 0.23 support 3.14. Update Cargo.toml
+          and pyproject.toml version constraints if needed.
+      - id: "D2-T2"
+        description: >
+          If the fix requires upstream pyo3/maturin releases, add an explicit
+          skip in CI with a tracking comment and issue reference.
+      - id: "D2-T3"
+        description: >
+          Add a dedicated CI step that builds the Rust bindings separately
+          so failure is visible but does not block Python tests.
+    modify:
+      - "libs/dibaso_rust_bindings/pyproject.toml"
+      - "libs/dibaso_rust_bindings/Cargo.toml"
+      - "crates/dibaso_rust_core/Cargo.toml"
+      - ".github/workflows/ci.yml"
+    acceptance_criteria:
+      - "Rust bindings build either succeeds or fails visibly in a dedicated CI step."
+      - "Python test pipeline is not blocked by Rust build failures."
+    validation_commands:
+      - "uv sync --frozen --all-packages || echo 'Rust bindings still failing'"
+      - "uv sync --frozen --all-packages --no-install-package dibaso-rust-bindings"
+    stop_conditions:
+      - "If pyo3 does not yet support Python 3.14, document this and defer."
+
+  - id: "D3"
+    title: "Add test coverage gate to CI"
+    why_now: >
+      CI currently reports pass/fail but has no coverage threshold enforcement.
+      After D1 brings the skipped tests online, enforce a minimum coverage gate.
+    depends_on: ["D1"]
+    tasks:
+      - id: "D3-T0"
+        description: >
+          FIRST: run coverage locally after D1 is complete and record the
+          baseline percentage. Set the CI threshold at (baseline - 5%) to
+          prevent regression without blocking. Do NOT set 60% blindly.
+      - id: "D3-T1"
+        description: >
+          Add pytest-cov to the integration-docker CI job and generate coverage
+          report as a CI artifact.
+      - id: "D3-T2"
+        description: >
+          Add a coverage threshold based on the baseline measurement from D3-T0.
+          Use --cov-fail-under with the computed threshold.
+      - id: "D3-T3"
+        description: >
+          Exclude stub services using --cov source path arguments: include only
+          libs/ and operational apps/ (core_api, agent_api, mcp_server, ui_shell).
+          Do NOT use 'pragma: no cover' comments for this — use path-based exclusion.
+    modify:
+      - ".github/workflows/ci.yml"
+    acceptance_criteria:
+      - "CI generates and uploads coverage reports."
+      - "CI fails if coverage drops below the configured threshold."
+    validation_commands:
+      - "grep 'pytest-cov\\|coverage' .github/workflows/ci.yml"
+    stop_conditions:
+      - "Do not set threshold so high it blocks legitimate work on stubs."
+
+  - id: "D4"
+    title: "Fix Docker compose validation in CI"
+    why_now: >
+      docker compose config fails because caddy depends on ui-shell
+      which is in the full profile. CI release-verify step is broken.
+    depends_on: []
+    tasks:
+      - id: "D4-T1"
+        description: >
+          Recommended fix: move caddy into profiles: ["full"] — it is only
+          useful when ui-shell is running, and ui-shell is already in the
+          full profile. This is the simplest fix because caddy's depends_on
+          for ui-shell then only resolves when the full profile is active.
+          Alternative (worse): remove ui-shell from caddy's depends_on, which
+          breaks the startup ordering. Alternative (worse): add ui-shell
+          without the full profile gate, which bloats the default stack.
+      - id: "D4-T2"
+        description: >
+          Ensure CI validates compose config for both cases:
+          1. docker compose -f compose/docker-compose.yml config (base stack)
+          2. docker compose -f compose/docker-compose.yml --profile full config
+          The CI release-verify step (ci.yml line 99) currently runs the bare
+          config command — update if needed to match the fix.
+    modify:
+      - "compose/docker-compose.yml"
+      - ".github/workflows/ci.yml"
+    acceptance_criteria:
+      - "docker compose config (no profile) succeeds without errors."
+      - "docker compose --profile full config succeeds without errors."
+      - "CI release-verify step passes."
+    validation_commands:
+      - "docker compose -f compose/docker-compose.yml config --quiet"
+      - "docker compose -f compose/docker-compose.yml --profile full config --quiet"
+    stop_conditions:
+      - "Do not remove caddy from the stack — it's needed for local HTTPS."
+
+migration_contract:
+  note: "No database changes. CI and build infrastructure only."
+
+acceptance_tests:
+  - id: "AT-D1"
+    test: "docker_integration_tests_run"
+    command: "grep -c 'integration-docker' .github/workflows/ci.yml"
+    expected: "At least 1 match — Docker-backed integration job exists."
+  - id: "AT-D1b"
+    test: "skipped_tests_resolved"
+    command: "uv run pytest -m integration --co -q 2>&1 | grep -c 'test session starts'"
+    expected: "All integration test modules collect without errors."
+  - id: "AT-D2"
+    test: "rust_build_isolated"
+    command: "grep -c 'dibaso.rust' .github/workflows/ci.yml"
+    expected: "At least 1 match — Rust bindings have a dedicated CI step."
+  - id: "AT-D3"
+    test: "compose_validates_base"
+    command: "docker compose -f compose/docker-compose.yml config --quiet"
+    expected: "Exit code 0 — base stack validates."
+  - id: "AT-D3b"
+    test: "compose_validates_full"
+    command: "docker compose -f compose/docker-compose.yml --profile full config --quiet"
+    expected: "Exit code 0 — full profile validates."
+  - id: "AT-D4"
+    test: "coverage_gate_exists"
+    command: "grep -c 'cov-fail-under' .github/workflows/ci.yml"
+    expected: "At least 1 match — coverage threshold is enforced."
+
+acceptance_tests_note: >
+  These acceptance tests verify file content and local behavior.
+  Full verification requires running the CI workflow on a test branch
+  or using 'act -j integration-docker' for local GitHub Actions simulation.
+
+validation_gate:
+  all_of:
+    - "Docker-backed integration tests run in CI and do not skip."
+    - "Rust bindings build failure is visible but does not block Python tests."
+    - "Coverage reports are generated and thresholds enforced."
+    - "docker compose config succeeds in CI."
+
+known_risks:
+  - risk: "CI may already be broken due to Rust bindings uv sync failure"
+    mitigation: "Check CI status first. If broken, D2-T0 is the immediate fix."
+  - risk: "Testcontainers image pulls may make integration-docker job slow"
+    mitigation: "D1-T6 adds Docker layer caching. Stop condition at 10 minutes."
+  - risk: "Coverage baseline may be too low for a meaningful threshold"
+    mitigation: "D3-T0 measures baseline first. Threshold set at baseline-5%."
+  - risk: "free-threaded-smoke job (Python 3.14t) is not addressed"
+    mitigation: "Intentionally out of scope — free-threaded mode runs unit tests only."
+
+reporting_requirements:
+  deliver:
+    - "001_ci_hardening_completion_report.md"
+  report_must_include:
+    - "which CI jobs were added or modified"
+    - "test skip count before and after (target: 0 skips, 0 collection errors)"
+    - "Rust bindings build status and whether D2 was blocking"
+    - "coverage baseline measurement and chosen threshold"
+    - "integration-docker job execution time"

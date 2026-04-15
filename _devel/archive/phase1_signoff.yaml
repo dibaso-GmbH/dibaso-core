@@ -1,0 +1,496 @@
+spec_version: 2
+plan_id: phase1-signoff-v0.2.x
+name: "Phase 1 Sign-off Plan"
+status: draft
+owner: dibaso-framework
+updated_at: "2026-03-19"
+intent: >-
+  Close all remaining Phase 1 gaps and produce the evidence required to mark
+  Phase 1 as signed off in ROADMAP.md. This plan is for future human and AI
+  contributors.
+
+# ── Relationship to existing plans ──────────────────────────────────────────
+# This YAML consolidates and supersedes the following documents for Phase 1
+# execution tracking:
+#
+#   1. docs/maintenance/PHASE1_SIGNOFF_PLAN.md
+#      Human-readable sign-off plan (Workstreams A–D). Remains the canonical
+#      narrative description; this YAML is the machine-actionable counterpart.
+#
+#   2. _devel/phase1_observability_ai_runtime_gap_closure_after_v14.yaml
+#      Detailed observability/AI-runtime gap closure plan (Phases A–E, ~75%
+#      done per last audit). Workstream P1-B in this file is a summary of that
+#      plan. Refer to the gap-closure YAML for per-task granularity.
+#
+# If any conflict arises, this file takes precedence for task status and
+# ordering; the gap-closure YAML takes precedence for observability/AI-runtime
+# implementation detail.
+
+phase_context:
+  current_phase: 1
+  phase_name: "Headless deterministic core + MCP MVP"
+  depends_on:
+    - "Phase 0 signed off"
+  interacts_with:
+    - "Phase 1.5 Observability + AI-Runtime"
+    - "Phase 2 Composition, dynamic UI, and extension lifecycle"
+    - "Phase 3 Collaboration Core"
+  chosen_public_flagship_workflow: "customer_master_data_stewardship"
+  rationale: >-
+    Phase 1 should be signed off using a public workflow that exercises chat,
+    deterministic APIs, MCP tools, metadata-driven UI, ambiguity/HITL,
+    evidence bundles, observability, and resilience without relying on private
+    domain logic.
+
+strict_rules:
+  - "Do not declare Phase 1 complete until every mandatory task group passes validation."
+  - "Do not add new unrelated feature work while this sign-off plan is executing."
+  - "Do not bypass existing security, RLS, or HITL policy gates to make tests pass."
+  - "Do not mark TODO sections as complete without executable validation evidence."
+  - "Do not change roadmap phase statuses except through the final sign-off task group."
+
+regression_guards:
+  per_task:
+    - "Run `python scripts/check_lockfiles.py` after any dependency change."
+    - "Run `pytest tests/unit -q` before claiming any task complete."
+    - "Run `docker compose -f compose/docker-compose.yml config` after any compose change."
+  per_workstream:
+    - "Run `pytest tests/integration -q` before closing a workstream."
+    - "Verify `python -m compileall libs apps tests` exits 0."
+  escalation: >-
+    If a regression guard fails and the fix is not obvious, stop the current
+    task and open a blocking issue before continuing.
+
+completion_criteria:
+  mandatory_outcomes:
+    - "A public flagship workflow is runnable end-to-end locally and in CI."
+    - "MCP surface is coherent, documented, and validated."
+    - "Observability + AI-runtime execution plan is complete enough for Phase 1 sign-off."
+    - "All major backend services expose consistent request correlation, metrics, and structured logs."
+    - "Resilience and bounded-load validation exist for the AI-runtime path."
+    - "UI shell, API, and MCP routes needed for the flagship workflow are stable and documented."
+    - "Evidence/HITL behavior is consistent and auditable in the flagship path."
+    - "Root docs and ROADMAP.md are updated to reflect signed-off Phase 1."
+  signoff_gates:
+    - "All required tests pass in CI."
+    - "No blocking stale docs remain for Phase 1 status."
+    - "Human review confirms public-demo usability."
+
+milestones:
+  - id: M1
+    name: "Flagship demo-able"
+    gate: "P1-A complete + P1-B-001 done"
+    description: >-
+      The customer master data stewardship workflow is runnable end-to-end
+      through UI, API, and MCP, and core observability is in place.
+    review: "Human spot-check of demo flow before continuing to resilience work."
+  - id: M2
+    name: "Resilience validated"
+    gate: "P1-B complete + P1-D complete"
+    description: >-
+      AI-runtime resilience is fully tested and load validation artifacts exist.
+    review: "Human review of test coverage and load validation reports."
+  - id: M3
+    name: "Docs aligned, ready for sign-off"
+    gate: "P1-C complete + P1-E complete"
+    description: >-
+      All docs are consistent, sign-off report is written, roadmap is updated.
+    review: "Final human sign-off decision."
+
+artifact_outputs_required:
+  - path: "docs/maintenance/PHASE1_SIGNOFF_REPORT.md"
+    description: "Human-readable sign-off report with evidence links"
+  - path: "docs/examples/customer_master_data_stewardship.md"
+    description: "Flagship workflow doc kept current with final implementation"
+  - path: "artifact-manifest.json"
+    description: "Updated artifact manifest including Phase 1 sign-off changes"
+  - path: "RELEASE_NOTES.md"
+    description: "Release notes updated with Phase 1 sign-off status"
+
+preflight:
+  checks:
+    - id: P1-PRE-001
+      description: "Confirm Phase 0 is signed off in ROADMAP.md and root README.md"
+      validate:
+        - "grep -q 'Signed off' ROADMAP.md"
+        - "grep -q 'Phase 0' README.md"
+    - id: P1-PRE-002
+      description: "Confirm Python lockfile tooling passes"
+      validate:
+        - "python scripts/check_lockfiles.py"
+    - id: P1-PRE-003
+      description: "Confirm frozen install flags exist in CI and Dockerfiles"
+      validate:
+        - "grep -qn 'uv sync --frozen' .github/workflows/ci.yml"
+        - "grep -qn -- '--frozen-lockfile' apps/ui_shell/Dockerfile"
+        - "grep -qn -- '--frozen-lockfile' .github/workflows/ci.yml"
+    - id: P1-PRE-004
+      description: "Confirm current public flagship candidate docs exist"
+      validate:
+        - "test -f docs/examples/customer_master_data_stewardship.md"
+        - "test -f docs/maintenance/PHASE1_SIGNOFF_PLAN.md"
+    - id: P1-PRE-005
+      description: "Confirm artifact-manifest.json is valid JSON"
+      validate:
+        - "python3 -c \"import json; json.load(open('artifact-manifest.json'))\""
+
+workstreams:
+  - id: P1-A
+    name: "Public flagship workflow completion"
+    objective: >-
+      Turn customer master data stewardship into a complete public end-to-end
+      workflow across UI, API, MCP, chat, ambiguity handling, and evidence.
+    tasks:
+      - id: P1-A-001
+        title: "Define canonical workflow contract"
+        size: S
+        files_to_create_or_update:
+          - "docs/examples/customer_master_data_stewardship.md"
+          - "docs/maintenance/PHASE1_SIGNOFF_PLAN.md"
+          - "docs/agents/examples/customer_master_data_stewardship_prompt.md"
+        todo:
+          - "Document trigger, steps, actors, ambiguity cases, approvals, evidence, and expected outputs."
+          - "Define success criteria for clean create, duplicate review, address collision, and enrichment warning paths."
+        acceptance_criteria:
+          - "Workflow document includes sequence from UI/omnibar to deterministic commit."
+          - "Prompt examples exist for both human and agent use."
+      - id: P1-A-002
+        title: "Stabilize API surface for flagship workflow"
+        size: M
+        depends_on: ["P1-A-001"]
+        files_to_create_or_update:
+          - "apps/core_api/src/core_api/main.py"
+          - "libs/dibaso_examples/src/dibaso_examples/master_data.py"
+          - "libs/dibaso_examples/src/dibaso_examples/customer_notes_extension.py"
+          - "libs/dibaso_examples/src/dibaso_examples/customer_linkedin_extension.py"
+          - "libs/dibaso_examples/src/dibaso_examples/customer_vendor_bank_accounts_extension.py"
+        todo:
+          - "Ensure all customer-master-data example endpoints return stable request/trace correlation and consistent response envelopes."
+          - "Ensure duplicate-detection preview and resolution paths are exposed cleanly."
+          - "Ensure optional enrichment warnings are non-fatal and surfaced consistently."
+        acceptance_criteria:
+          - "Customer creation and duplicate review APIs are deterministic and documented."
+          - "Response shapes are stable and covered by tests."
+      - id: P1-A-003
+        title: "Complete chat/HITL ambiguity path"
+        size: L
+        depends_on: ["P1-A-001", "P1-A-002"]
+        implementation_note: >-
+          ApprovalDrawer.svelte is currently a static stub ("No approvals
+          pending."). This task requires new implementation — not just wiring —
+          including: fetching pending approvals from the backend, rendering
+          approval/reject actions, and posting decisions back to the
+          deterministic HITL API.
+        files_to_create_or_update:
+          - "apps/agent_api/src/agent_api/master_data_chat.py"
+          - "apps/agent_api/src/agent_api/main.py"
+          - "apps/ui_shell/src/routes/(app)/tasks/[taskId]/+page.svelte"
+          - "apps/ui_shell/src/lib/components/ApprovalDrawer.svelte"
+        todo:
+          - "Ensure ambiguous duplicate cases return a stable awaiting_user_confirmation / HITL shape."
+          - "Wire approval/reject/resolution back into deterministic APIs."
+          - "Implement ApprovalDrawer: fetch pending approvals, render list, expose approve/reject actions."
+          - "Expose the ambiguity workflow in the UI shell and/or task route."
+        acceptance_criteria:
+          - "Ambiguous customer creation can be resolved end-to-end without direct DB edits."
+          - "Resulting action is auditable and refreshes the UI data state."
+          - "ApprovalDrawer fetches and renders real pending approvals from the backend."
+      - id: P1-A-004a
+        title: "Define MCP tool schemas for customer stewardship"
+        size: M
+        depends_on: ["P1-A-002"]
+        implementation_note: >-
+          The MCP server currently only exposes check_inventory_levels and
+          generate_unpaid_invoice_report — zero customer stewardship tools.
+          This is new tool implementation, not incremental wiring.
+        files_to_create_or_update:
+          - "docs/examples/customer_master_data_stewardship.md"
+          - "apps/mcp_server/README.md"
+        todo:
+          - "Define tool schemas for: customer_search, customer_preview_create, customer_commit_create, customer_resolve_duplicate."
+          - "Document expected inputs, outputs, and error shapes for each tool."
+        acceptance_criteria:
+          - "Tool schemas are documented and reviewed before implementation."
+      - id: P1-A-004b
+        title: "Implement MCP tools for customer stewardship"
+        size: L
+        depends_on: ["P1-A-004a"]
+        files_to_create_or_update:
+          - "apps/mcp_server/src/mcp_server/main.py"
+          - "apps/mcp_server/README.md"
+        todo:
+          - "Implement the four customer stewardship MCP tools against core_api endpoints."
+          - "Add integration tests for the MCP tool path."
+        acceptance_criteria:
+          - "MCP path can execute the flagship workflow without private ERP logic."
+          - "Each tool is covered by at least one integration test."
+
+  - id: P1-B
+    name: "Observability and AI-runtime plan closure"
+    objective: >-
+      Close the remaining gaps from the observability + AI-runtime remediation
+      plans so the flagship workflow and core platform are observable and resilient.
+    detail_plan: "_devel/phase1_observability_ai_runtime_gap_closure_after_v14.yaml"
+    tasks:
+      - id: P1-B-001
+        title: "Complete remaining Phase A/B observability gaps"
+        size: L
+        files_to_create_or_update:
+          - "libs/dibaso_common/src/dibaso_common/observability/context.py"
+          - "libs/dibaso_common/src/dibaso_common/observability/logging.py"
+          - "libs/dibaso_common/src/dibaso_common/observability/tracing.py"
+          - "libs/dibaso_common/src/dibaso_common/observability/metrics.py"
+          - "libs/dibaso_common/src/dibaso_common/observability/redaction.py"
+          - "apps/knowledge_service/src/knowledge_service/main.py"
+          - "apps/mcp_server/src/mcp_server/main.py"
+          - "apps/worker/src/worker/main.py"
+          - "apps/edge_orchestrator/src/edge_orchestrator/main.py"
+          - "apps/ui_shell/src/lib/server/backend.ts"
+        todo:
+          - "Ensure every backend service uses shared request correlation, structured JSON logging, and /metrics consistently."
+          - "Complete redaction coverage and logging contract tests."
+          - "Forward request_id and traceparent in SSR/internal requests."
+        acceptance_criteria:
+          - "Every backend service exposes /metrics and emits request correlation fields."
+          - "No known redaction gaps remain in logs/errors."
+      - id: P1-B-002
+        title: "Complete remaining AI-runtime resilience gaps"
+        size: L
+        depends_on: ["P1-B-001"]
+        files_to_create_or_update:
+          - "libs/dibaso_ai_runtime/src/dibaso_ai_runtime/models.py"
+          - "libs/dibaso_ai_runtime/src/dibaso_ai_runtime/errors.py"
+          - "libs/dibaso_ai_runtime/src/dibaso_ai_runtime/retry.py"
+          - "libs/dibaso_ai_runtime/src/dibaso_ai_runtime/circuit.py"
+          - "libs/dibaso_ai_runtime/src/dibaso_ai_runtime/policy.py"
+          - "libs/dibaso_ai_runtime/src/dibaso_ai_runtime/streaming.py"
+          - "libs/dibaso_ai_runtime/src/dibaso_ai_runtime/service.py"
+          - "infra/ai/model-registry.yaml"
+        todo:
+          - "Complete fallback chains, error taxonomy, deadline+retry interaction, streaming resilience, and model registry semantics."
+          - "Ensure AI telemetry emits metrics and spans needed by the plan."
+        acceptance_criteria:
+          - "AI runtime behavior for timeout, 429, 5xx, malformed payload, fallback, and stream abort is deterministic and tested."
+      - id: P1-B-003
+        title: "Publish local observability stack docs and validation"
+        size: M
+        depends_on: ["P1-B-001"]
+        files_to_create_or_update:
+          - "infra/prometheus/prometheus.yml"
+          - "infra/prometheus/alerts/backend-runtime.yml"
+          - "infra/grafana/dashboards/http-overview.json"
+          - "infra/grafana/dashboards/ai-runtime.json"
+          - "docs/architecture/observability_ai_runtime.md"
+          - "compose/README.md"
+        todo:
+          - "Document how to run the local metrics and dashboard stack."
+          - "Ensure compose full profile includes all necessary services for local validation."
+        acceptance_criteria:
+          - "A developer can follow docs to see traces, metrics, and AI-runtime metrics locally."
+
+  - id: P1-C
+    name: "Backend consistency across all services"
+    objective: >-
+      Remove uneven implementation quality across services so the platform feels
+      coherent rather than partially instrumented.
+    tasks:
+      - id: P1-C-001
+        title: "Standardize health, metrics, and lifespan contracts"
+        size: M
+        depends_on: ["P1-B-001"]
+        files_to_create_or_update:
+          - "apps/core_api/README.md"
+          - "apps/agent_api/README.md"
+          - "apps/mcp_server/README.md"
+          - "apps/knowledge_service/README.md"
+          - "apps/worker/README.md"
+          - "apps/edge_orchestrator/README.md"
+        todo:
+          - "Document service contract expectations: health endpoint, metrics endpoint, startup/lifespan, request correlation."
+          - "Align implementations where they differ materially."
+        acceptance_criteria:
+          - "All backend READMEs describe the same minimum runtime contract."
+      - id: P1-C-002
+        title: "Normalize workflow/audit trace persistence"
+        size: M
+        depends_on: ["P1-B-001"]
+        files_to_create_or_update:
+          - "infra/postgres/initdb/01_base.sql"
+          - "libs/dibaso_common/src/dibaso_common/db/sqlalchemy_core.py"
+          - "apps/core_api/alembic/versions/*.py"
+        todo:
+          - "Ensure request_id/trace_id persistence is implemented consistently for report jobs, HITL requests, and any comparable workflow tables."
+          - "Document the trace propagation expectation for future workflow tables."
+        acceptance_criteria:
+          - "Workflow and audit tables carry request/trace context where required."
+      - id: P1-C-003
+        title: "Unify service-level agent/human contributor docs"
+        size: M
+        depends_on: ["P1-C-001", "P1-C-002"]
+        files_to_create_or_update:
+          - "apps/agent_api/README.md"
+          - "apps/agent_api/AGENT_CHECKLIST.md"
+          - "apps/core_api/README.md"
+          - "apps/core_api/AGENT_CHECKLIST.md"
+          - "apps/edge_orchestrator/README.md"
+          - "apps/edge_orchestrator/AGENT_CHECKLIST.md"
+          - "apps/knowledge_service/README.md"
+          - "apps/knowledge_service/AGENT_CHECKLIST.md"
+          - "apps/mcp_server/README.md"
+          - "apps/mcp_server/AGENT_CHECKLIST.md"
+          - "apps/ui_shell/README.md"
+          - "apps/ui_shell/AGENT_CHECKLIST.md"
+          - "apps/worker/README.md"
+          - "apps/worker/AGENT_CHECKLIST.md"
+          - "libs/dibaso_common/src/dibaso_common/observability/README.md"
+          - "libs/dibaso_ai_runtime/README.md"
+        todo:
+          - "Update docs so contributors know exactly how observability and AI-runtime requirements affect each service."
+        acceptance_criteria:
+          - "No service README or AGENT_CHECKLIST conflicts with the Phase 1 sign-off plan."
+
+  - id: P1-D
+    name: "Resilience and load validation"
+    objective: >-
+      Add the missing confidence-building test layers so Phase 1 is not only
+      feature-complete but operationally credible.
+    tasks:
+      - id: P1-D-001
+        title: "Expand offline mock scenarios"
+        size: M
+        files_to_create_or_update:
+          - "libs/dibaso_testkit/src/dibaso_testkit/vllm_openai_mock.py"
+          - "libs/dibaso_testkit/README.md"
+        todo:
+          - "Ensure mock supports timeout, 429, 5xx, malformed payload, slow first token, stream abort, and fallback success scenarios."
+        acceptance_criteria:
+          - "Offline mock can reproduce all resilience scenarios needed by tests."
+      - id: P1-D-002
+        title: "Complete remaining unit and integration tests"
+        size: L
+        depends_on: ["P1-B-002", "P1-D-001"]
+        files_to_create_or_update:
+          - "tests/unit/"
+          - "tests/integration/"
+        todo:
+          - "Add missing unit tests for deadlines, retry policy, circuit breaker, concurrency limits, fallback policy, AI error classification."
+          - "Add missing integration tests for retry/fallback, stream resilience, metrics shape, trace correlation, audit trace linkage."
+        acceptance_criteria:
+          - "Phase 1 observability + AI-runtime test surface matches the sign-off plan."
+      - id: P1-D-003
+        title: "Add bounded load validation"
+        size: M
+        depends_on: ["P1-D-001", "P1-D-002"]
+        implementation_note: >-
+          An existing load test file exists at tests/load/test_ai_runtime_load.py
+          covering AI-runtime demo endpoint load. The new file
+          phase1_runtime_load_validation.py should cover the broader flagship
+          workflow and additional bounded-load scenarios. Keep both files;
+          test_ai_runtime_load.py is narrow AI-runtime focused while
+          phase1_runtime_load_validation.py covers the full Phase 1 surface.
+        files_to_create_or_update:
+          - "tests/load/README.md"
+          - "tests/load/phase1_runtime_load_validation.py"
+          - "docs/testing/README.md"
+        todo:
+          - "Implement reproducible bounded load scenarios for flagship workflow and AI demo endpoints."
+          - "Validate no retry storm, bounded latency degradation, worker liveness, and circuit behavior under repeated failures."
+          - "Document relationship to existing tests/load/test_ai_runtime_load.py in tests/load/README.md."
+        acceptance_criteria:
+          - "Load validation artifacts exist and are runnable/documented."
+
+  - id: P1-E
+    name: "Documentation, roadmap, and sign-off evidence"
+    objective: >-
+      Make the sign-off explicit, auditable, and visible in all relevant docs.
+    tasks:
+      - id: P1-E-001
+        title: "Refresh root and phase docs"
+        size: S
+        files_to_create_or_update:
+          - "README.md"
+          - "ROADMAP.md"
+          - "CHECKLIST_INDEX.md"
+          - "docs/maintenance/PHASE1_SIGNOFF_PLAN.md"
+          - "docs/examples/customer_master_data_stewardship.md"
+        todo:
+          - "Align all root docs with final Phase 1 status and chosen flagship workflow."
+          - "Remove or archive stale contradictory phase notes if any remain."
+        acceptance_criteria:
+          - "Roadmap, root README, and sign-off docs are consistent."
+      - id: P1-E-002
+        title: "Write final sign-off report"
+        size: M
+        depends_on: ["P1-A-004b", "P1-B-003", "P1-C-003", "P1-D-003"]
+        files_to_create_or_update:
+          - "docs/maintenance/PHASE1_SIGNOFF_REPORT.md"
+          - "RELEASE_NOTES.md"
+          - "artifact-manifest.json"
+        todo:
+          - "Summarize completed work, validation evidence, remaining non-Phase-1 debt, and final sign-off recommendation."
+          - "Update release notes and artifact metadata."
+          - "Fix malformed JSON in artifact-manifest.json before updating content."
+        acceptance_criteria:
+          - "A human reviewer can sign off Phase 1 using the report and linked evidence."
+          - "artifact-manifest.json is valid JSON after update."
+      - id: P1-E-003
+        title: "Update roadmap phase status with date log"
+        size: S
+        depends_on: ["P1-E-002"]
+        files_to_create_or_update:
+          - "ROADMAP.md"
+        todo:
+          - "Mark Phase 1 as signed off and add dated change log entry."
+        acceptance_criteria:
+          - "ROADMAP.md shows Phase 1 signed off with date and rationale."
+
+validation_commands:
+  mandatory:
+    - "python scripts/check_lockfiles.py"
+    - "python -m compileall libs apps tests"
+    - "uv sync --frozen --all-packages"
+    - "corepack pnpm install --frozen-lockfile"
+    - "pytest -q tests/unit"
+    - "pytest -q tests/integration"
+    - "pytest -q tests/load -m phase1 || true"
+    - "pnpm --filter ui_shell check"
+    - "docker compose -f compose/docker-compose.yml config"
+  signoff_evidence_precondition: >-
+    The commands below require the compose stack to be running. Start it with:
+      docker compose -f compose/docker-compose.yml --profile full up -d
+    Wait for all services to become healthy before collecting evidence.
+  signoff_evidence_examples:
+    - "curl -I http://localhost:8010/health"
+    - "curl -I http://localhost:8010/metrics"
+    - "curl -X POST http://localhost:8020/v1/ai/demo/chat -H 'Content-Type: application/json' -d '{\"message\":\"hello\"}'"
+    - "curl -X POST http://localhost:8010/v1/ui/omnibar/resolve -H 'Content-Type: application/json' -d '{\"query\":\"customer meyer genf\"}'"
+
+reporting_requirements:
+  final_report_fields:
+    - "phase"
+    - "completed_tasks"
+    - "skipped_tasks"
+    - "blocked_tasks"
+    - "files_changed"
+    - "tests_run"
+    - "validation_results"
+    - "remaining_non_phase1_debt"
+    - "signoff_recommendation"
+  mandatory_outputs:
+    - "docs/maintenance/PHASE1_SIGNOFF_REPORT.md"
+    - "updated ROADMAP.md"
+    - "updated RELEASE_NOTES.md"
+
+stop_conditions:
+  - "If Phase 0 lockfiles or frozen install paths regress, stop and fix Phase 0 first."
+  - "If security, RLS, or HITL policy gates are weakened to make tests pass, stop and escalate."
+  - "If observability or AI-runtime changes introduce incompatible API contracts without docs updates, stop and update contracts first."
+  - "If fallback logic masks deterministic errors or bypasses safety checks, stop and require human review."
+  - "Do not mark Phase 1 signed off if load validation is absent or unresolved."
+
+human_review_checklist:
+  - "Verify the customer master data stewardship workflow can be demonstrated end-to-end."
+  - "Verify all backend services expose coherent health/metrics/trace behavior."
+  - "Verify AI runtime resilience behavior has deterministic tests and documented limits."
+  - "Verify ROADMAP.md and README.md reflect final Phase 1 status without contradiction."
+  - "Verify no stale docs imply Phase 1 remains open once sign-off is declared."

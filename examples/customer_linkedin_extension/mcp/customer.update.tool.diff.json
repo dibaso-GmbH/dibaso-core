@@ -1,0 +1,14 @@
+{
+  "tool": "update_customer",
+  "change": {
+    "action": "add_input_field",
+    "field": {
+      "name": "linkedin_profile_url",
+      "type": "string",
+      "format": "uri",
+      "required": false,
+      "maxLength": 512,
+      "description": "Internal-only LinkedIn profile URL."
+    }
+  }
+}

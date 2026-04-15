@@ -1,0 +1,74 @@
+# Customer Deduplication → Extension Pivot Workflow
+#
+# Demonstrates: switch-gateway, agent/human/system actors.
+# Aligned with the dibaso demo narrative.
+# Validates against WorkflowDefinitionDSL.
+
+metadata:
+  name: "Customer Dedup → Extension Pivot"
+  description: "Detect duplicates, merge or reject, extend record, notify stakeholders."
+  owner: "mdm-team"
+
+nodes:
+  - node_type: task
+    node_key: detect_duplicates
+    task_kind: agent_tool
+    actor_kind: AGENT
+    input_mapping:
+      tool_name: "customer_similarity_search"
+      confidence_threshold: 0.85
+
+  - node_type: gateway
+    node_key: confidence_check
+    gateway_type: switch
+    condition_cel: "confidence"
+    cases:
+      "high": merge_auto
+      "default": human_review
+
+  - node_type: task
+    node_key: merge_auto
+    task_kind: system_step
+    actor_kind: SYSTEM
+    input_mapping:
+      task_kind: system_step
+      action: "auto_merge_customer"
+
+  - node_type: task
+    node_key: human_review
+    task_kind: human_form
+    actor_kind: HUMAN
+    assignee_kind: ROLE
+    assignee_ref: "mdm.steward"
+
+  - node_type: task
+    node_key: extend_record
+    task_kind: system_step
+    actor_kind: SYSTEM
+    input_mapping:
+      task_kind: system_step
+      action: "extend_customer_record"
+
+  - node_type: task
+    node_key: notify_stakeholders
+    task_kind: system_step
+    actor_kind: SYSTEM
+    input_mapping:
+      task_kind: system_step
+      action: "emit_completion_notification"
+
+edges:
+  - from_node: detect_duplicates
+    to_node: confidence_check
+  - from_node: confidence_check
+    to_node: merge_auto
+    condition_cel: "confidence == 'high'"
+  - from_node: confidence_check
+    to_node: human_review
+    condition_cel: "confidence != 'high'"
+  - from_node: merge_auto
+    to_node: extend_record
+  - from_node: human_review
+    to_node: extend_record
+  - from_node: extend_record
+    to_node: notify_stakeholders

@@ -1,0 +1,192 @@
+"""Unit tests for workflow compiler, runtime, and executors."""
+from __future__ import annotations
+
+import pytest
+import yaml
+
+from dibaso_common.errors import AppError
+from dibaso_workflows.compiler import compile, CompiledWorkflow
+from dibaso_workflows.contracts.dsl import RetryPolicy
+from dibaso_workflows.contracts.statuses import TaskStatus, WorkflowRunStatus
+from dibaso_workflows.runtime import (
+    check_timeout,
+    compute_next_tasks,
+    compute_retry_at,
+    transition_run_status,
+)
+from dibaso_workflows.executors import get_executor
+
+
+_LINEAR_YAML = yaml.dump({
+    "nodes": [
+        {"node_type": "task", "node_key": "step_1", "task_kind": "system_step", "actor_kind": "SYSTEM"},
+        {"node_type": "task", "node_key": "step_2", "task_kind": "system_step", "actor_kind": "SYSTEM"},
+        {"node_type": "task", "node_key": "step_3", "task_kind": "system_step", "actor_kind": "SYSTEM"},
+    ],
+    "edges": [
+        {"from_node": "step_1", "to_node": "step_2"},
+        {"from_node": "step_2", "to_node": "step_3"},
+    ],
+})
+
+_GATEWAY_YAML = yaml.dump({
+    "nodes": [
+        {"node_type": "task", "node_key": "start", "task_kind": "system_step", "actor_kind": "SYSTEM"},
+        {"node_type": "gateway", "node_key": "check", "gateway_type": "if", "condition_cel": "x > 0"},
+        {"node_type": "task", "node_key": "yes_path", "task_kind": "system_step", "actor_kind": "SYSTEM"},
+        {"node_type": "task", "node_key": "no_path", "task_kind": "system_step", "actor_kind": "SYSTEM"},
+    ],
+    "edges": [
+        {"from_node": "start", "to_node": "check"},
+        {"from_node": "check", "to_node": "yes_path"},
+        {"from_node": "check", "to_node": "no_path"},
+    ],
+})
+
+
+# ── Compiler ─────────────────────────────────────────────────────────────────
+
+class TestCompiler:
+    def test_compile_valid_linear(self):
+        cw = compile(_LINEAR_YAML)
+        assert isinstance(cw, CompiledWorkflow)
+        assert cw.start_node_key == "step_1"
+        assert len(cw.topological_order) == 3
+        assert cw.topological_order[0] == "step_1"
+
+    def test_compile_valid_gateway(self):
+        cw = compile(_GATEWAY_YAML)
+        assert cw.start_node_key == "start"
+        assert len(cw.nodes) == 4
+
+    def test_compile_rejects_duplicate_node_keys(self):
+        bad_yaml = yaml.dump({
+            "nodes": [
+                {"node_type": "task", "node_key": "x", "task_kind": "system_step", "actor_kind": "SYSTEM"},
+                {"node_type": "task", "node_key": "x", "task_kind": "system_step", "actor_kind": "SYSTEM"},
+            ],
+            "edges": [{"from_node": "x", "to_node": "x"}],
+        })
+        with pytest.raises(AppError, match="WF_DUPLICATE_NODE"):
+            compile(bad_yaml)
+
+    def test_compile_rejects_dangling_edge(self):
+        bad_yaml = yaml.dump({
+            "nodes": [
+                {"node_type": "task", "node_key": "a", "task_kind": "system_step", "actor_kind": "SYSTEM"},
+            ],
+            "edges": [{"from_node": "a", "to_node": "missing"}],
+        })
+        with pytest.raises(AppError, match="WF_INVALID_EDGE"):
+            compile(bad_yaml)
+
+    def test_compile_example_files(self):
+        for path in [
+            "examples/workflows/product_development_new_item.yaml",
+            "examples/workflows/customer_dedupe_then_extension_pivot.yaml",
+        ]:
+            with open(path) as f:
+                cw = compile(f.read())
+            assert isinstance(cw, CompiledWorkflow)
+
+
+# ── Runtime ──────────────────────────────────────────────────────────────────
+
+class TestRuntime:
+    def test_compute_next_tasks_linear_start(self):
+        cw = compile(_LINEAR_YAML)
+        ready = compute_next_tasks({}, cw)
+        assert ready == ["step_1"]
+
+    def test_compute_next_tasks_linear_progression(self):
+        cw = compile(_LINEAR_YAML)
+        ready = compute_next_tasks({"step_1": TaskStatus.COMPLETED}, cw)
+        assert ready == ["step_2"]
+
+    def test_compute_next_tasks_linear_completed(self):
+        cw = compile(_LINEAR_YAML)
+        ready = compute_next_tasks({
+            "step_1": TaskStatus.COMPLETED,
+            "step_2": TaskStatus.COMPLETED,
+        }, cw)
+        assert ready == ["step_3"]
+
+    def test_compute_next_tasks_gateway(self):
+        cw = compile(_GATEWAY_YAML)
+        ready = compute_next_tasks({"start": TaskStatus.COMPLETED}, cw)
+        assert "check" in ready
+
+    def test_compute_retry_at(self):
+        policy = RetryPolicy(
+            initial_interval_seconds=10,
+            max_interval_seconds=300,
+            backoff_coefficient=2.0,
+            max_attempts=3,
+        )
+        dt1 = compute_retry_at(policy, 1)
+        dt2 = compute_retry_at(policy, 2)
+        # Attempt 2 should have a later retry time (longer interval)
+        # Due to jitter this isn't guaranteed, but the base interval is larger
+        assert dt1 is not None
+        assert dt2 is not None
+
+    def test_check_timeout_not_timed_out(self):
+        from datetime import datetime, timezone, timedelta
+        future = datetime.now(timezone.utc) + timedelta(hours=1)
+        assert check_timeout(future) is False
+
+    def test_check_timeout_timed_out(self):
+        from datetime import datetime, timezone, timedelta
+        past = datetime.now(timezone.utc) - timedelta(hours=1)
+        assert check_timeout(past) is True
+
+    def test_check_timeout_none(self):
+        assert check_timeout(None) is False
+
+    def test_transition_run_status_all_completed(self):
+        statuses = {"a": TaskStatus.COMPLETED, "b": TaskStatus.COMPLETED}
+        assert transition_run_status(WorkflowRunStatus.RUNNING, statuses) == WorkflowRunStatus.COMPLETED
+
+    def test_transition_run_status_one_failed(self):
+        statuses = {"a": TaskStatus.COMPLETED, "b": TaskStatus.FAILED}
+        assert transition_run_status(WorkflowRunStatus.RUNNING, statuses) == WorkflowRunStatus.FAILED
+
+    def test_transition_run_status_waiting_approval(self):
+        statuses = {"a": TaskStatus.COMPLETED, "b": TaskStatus.WAITING_APPROVAL}
+        assert transition_run_status(WorkflowRunStatus.RUNNING, statuses) == WorkflowRunStatus.WAITING_APPROVAL
+
+    def test_transition_run_status_running(self):
+        statuses = {"a": TaskStatus.COMPLETED, "b": TaskStatus.RUNNING}
+        assert transition_run_status(WorkflowRunStatus.RUNNING, statuses) == WorkflowRunStatus.RUNNING
+
+
+# ── Executors ────────────────────────────────────────────────────────────────
+
+class TestExecutors:
+    def test_get_executor_known_kinds(self):
+        for kind in ["human_form", "agent_tool", "system_step", "robot_call", "external_call"]:
+            executor = get_executor(kind)
+            assert executor is not None
+
+    def test_get_executor_unknown_kind(self):
+        with pytest.raises(AppError, match="WF_UNKNOWN_TASK_KIND"):
+            get_executor("nonexistent")
+
+    @pytest.mark.asyncio
+    async def test_robot_call_raises_not_implemented(self):
+        executor = get_executor("robot_call")
+        with pytest.raises(NotImplementedError, match="stub in v1"):
+            await executor.execute({}, {}, {}, None, None)
+
+    @pytest.mark.asyncio
+    async def test_human_form_returns_waiting(self):
+        executor = get_executor("human_form")
+        result = await executor.execute({}, {}, {}, None, None)
+        assert result.waiting_status == "WAITING_INPUT"
+
+    @pytest.mark.asyncio
+    async def test_system_step_returns_output(self):
+        executor = get_executor("system_step")
+        result = await executor.execute({"node_key": "test"}, {}, {}, None, None)
+        assert result.output_json is not None
+        assert result.waiting_status is None

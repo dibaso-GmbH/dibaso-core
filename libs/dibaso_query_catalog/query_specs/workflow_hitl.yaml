@@ -1,0 +1,29 @@
+specs:
+  - query_key: "workflow.hitl_request/lookup_by_response_id"
+    query_class: "lookup"
+    table_fqn: "workflow.hitl_request"
+    sql_template: >
+      SELECT response_id, status, payload, decided_by, decided_at, rejection_reason
+      FROM workflow.hitl_request
+      WHERE tenant_id = $1 AND response_id = $2
+    param_spec:
+      - { name: "tenant_id", type: "uuid" }
+      - { name: "response_id", type: "uuid" }
+    classification: "CONFIDENTIAL"
+    visibility_scope: "OWNER_CONFIDENTIAL"
+
+  - query_key: "workflow.hitl_request/list_pending"
+    query_class: "list"
+    table_fqn: "workflow.hitl_request"
+    sql_template: >
+      SELECT response_id, status, payload, created_at
+      FROM workflow.hitl_request
+      WHERE tenant_id = $1 AND status = 'PENDING'
+      ORDER BY created_at DESC
+      LIMIT $2 OFFSET $3
+    param_spec:
+      - { name: "tenant_id", type: "uuid" }
+      - { name: "limit", type: "integer" }
+      - { name: "offset", type: "integer" }
+    classification: "CONFIDENTIAL"
+    visibility_scope: "OWNER_CONFIDENTIAL"

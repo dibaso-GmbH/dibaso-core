@@ -1,0 +1,18 @@
+Validation checklist
+
+1. docker compose config succeeds.
+2. Caddyfile validates.
+3. The stack starts with caddy as the only browser-facing ingress.
+4. curl -I http://app.dibaso.test returns a redirect to https://app.dibaso.test.
+5. curl -I http://api.dibaso.test returns a redirect to https://api.dibaso.test.
+6. The browser shows valid certificates for app/auth/api hostnames.
+7. No mixed-content requests appear in browser devtools.
+8. Service worker registration succeeds on https://app.dibaso.test.
+9. Push subscription and test notification flows succeed over HTTPS.
+10. Keycloak login and redirect back to the app use HTTPS URLs only.
+
+Automated smoke tests (run after stack is up):
+  curl -sSk -o /dev/null -w '%{redirect_url}' http://app.dibaso.test | grep -q 'https://'
+  curl -sSk -o /dev/null -w '%{redirect_url}' http://api.dibaso.test | grep -q 'https://'
+  curl -sSk https://api.dibaso.test/health | grep -q '"status"'
+  curl -sSk https://app.dibaso.test | grep -q '</html>'

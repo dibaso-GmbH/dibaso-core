@@ -1,0 +1,9 @@
+{
+  "entity_key": "bank_reconciliation_profile",
+  "label": "Bank Reconciliation Profile",
+  "kind": "sub_entity",
+  "tables": [
+    "mdm.bank_reconciliation_profile"
+  ],
+  "owner_extension": "party-bank-accounts"
+}

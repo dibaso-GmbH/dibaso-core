@@ -1,0 +1,59 @@
+id: collaboration_foundation
+title: Collaboration Foundation
+audience: agents
+last_reviewed: "2026-03-26"
+
+description: >
+  Execution checklist for the Collaboration Foundation subsystem.
+  Covers library, API routes, job worker, security, UI, and documentation.
+
+references:
+  plan: "_devel/006_phase3_collaboration_substrate.yaml"
+  execution: "_devel/006_collaboration_foundation_execution.yaml"
+  architecture: "docs/architecture/collaboration_foundation.md"
+  demo: "docs/examples/collaboration_foundation_demo.md"
+  local_dev: "docs/development/collaboration_local_dev.md"
+  library: "libs/dibaso_collaboration/README.md"
+
+test_commands:
+  unit: ".venv/bin/python -m pytest tests/unit -k collab -v"
+  security: ".venv/bin/python -m pytest tests/integration/test_collab_security.py -v"
+  all: ".venv/bin/python -m pytest tests/unit -k collab tests/integration -k collab -v"
+
+validation_commands:
+  indexes: ".venv/bin/python scripts/generate_readme_index.py . -o README_INDEX.md --check"
+  docker: "docker compose -f compose/docker-compose.yml --profile full config --quiet"
+  package: ".venv/bin/python scripts/package_release.py --src . --output dist/dibaso-core.zip --manifest dist/artifact-manifest.json"
+
+checklist:
+  - id: CF-001
+    title: "Database: collab schema + Alembic 0003"
+    verify: "grep 'collab' infra/postgres/initdb/01_base.sql && head -5 apps/core_api/alembic/versions/0003_collaboration_schema.py"
+
+  - id: CF-002
+    title: "Library: dibaso_collaboration importable"
+    verify: ".venv/bin/python -c 'import dibaso_collaboration; print(dibaso_collaboration.__name__)'"
+
+  - id: CF-003
+    title: "Core API: /v1/collab routes registered"
+    verify: "grep collab apps/core_api/src/core_api/main.py"
+
+  - id: CF-004
+    title: "Job Worker: collab poll loop running"
+    verify: "grep collab_poll apps/job_worker/src/job_worker/main.py"
+
+  - id: CF-005
+    title: "Security: principal_boundary on SecurityContext"
+    verify: "grep principal_boundary libs/dibaso_common/src/dibaso_common/security/security_context.py"
+
+  - id: CF-006
+    title: "UI: NotificationCenter in AppShell"
+    verify: "grep NotificationCenter apps/ui_shell/src/lib/components/AppShell.svelte"
+
+  - id: CF-007
+    title: "Tests: 64+ unit tests passing"
+    verify: ".venv/bin/python -m pytest tests/unit -k collab -q"
+
+  - id: CF-008
+    title: "Documentation: architecture doc exists"
+    verify: "test -f docs/architecture/collaboration_foundation.md"

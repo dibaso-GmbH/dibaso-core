@@ -1,0 +1,292 @@
+schema_version: "2.0"
+id: "dibaso-009-alembic-base-consolidation"
+title: "009 — Consolidate non-extension Alembic migrations into a single base revision"
+status: "proposed"
+owner: "human_reviewer"
+last_reviewed: "2026-03-24"
+spec_version_notes: >
+  Machine-readable plan for squashing the current linear Alembic migration chain.
+  Only core/platform/MDM/workflow migrations are folded into the new base.
+  Extension-specific migrations (customer_profile_ext columns) are preserved
+  as incremental revisions on top of the new base.
+
+goal: >
+  Replace the current 8-migration linear chain with a single consolidated
+  base migration that captures all non-extension DDL, followed by thin
+  extension-only migrations.  This reduces Alembic upgrade time, simplifies
+  the migration graph, and aligns the versioned migrations with the initdb
+  scripts that already contain the full schema.
+
+# ---------------------------------------------------------------------------
+# Classification of existing migrations
+# ---------------------------------------------------------------------------
+
+migration_classification:
+  extension_related:
+    - id: "20260226_0001"
+      file: "apps/core_api/alembic/versions/20260226_0001_add_notes_to_customer_profile_ext.py"
+      description: "Add notes column to mdm.customer_profile_ext"
+      schema: "mdm"
+      table: "customer_profile_ext"
+      reason: "Customer-profile extension field — not core MDM schema"
+
+    - id: "20260226_0002"
+      file: "apps/core_api/alembic/versions/20260226_0002_add_linkedin_profile_url_to_customer_profile_ext.py"
+      description: "Add linkedin_profile_url column to mdm.customer_profile_ext"
+      schema: "mdm"
+      table: "customer_profile_ext"
+      reason: "Customer-profile extension field — not core MDM schema"
+
+  core_to_consolidate:
+    - id: "20260226_0003"
+      file: "apps/core_api/alembic/versions/20260226_0003_create_party_bank_accounts_tables.py"
+      description: "Create mdm.bank_account, mdm.party_bank_account, mdm.direct_debit_mandate"
+      schema: "mdm"
+      tables:
+        - "mdm.bank_account"
+        - "mdm.party_bank_account"
+        - "mdm.direct_debit_mandate"
+
+    - id: "20260226_0004"
+      file: "apps/core_api/alembic/versions/20260226_0004_create_extension_composition_tables.py"
+      description: "Create platform extension composition tables"
+      schema: "platform"
+      tables:
+        - "platform.extension_package"
+        - "platform.extension_bundle"
+        - "platform.extension_plan"
+        - "platform.extension_snapshot"
+        - "platform.extension_activation"
+      note: >
+        Despite "extension" in the name, these are core platform infrastructure
+        tables for the composition framework — NOT customer-facing extension
+        fields.  They belong in the base migration.
+
+    - id: "20260317_0005"
+      file: "apps/core_api/alembic/versions/20260317_0005_create_push_subscription_table.py"
+      description: "Create platform.push_subscription with RLS"
+      schema: "platform"
+      tables:
+        - "platform.push_subscription"
+
+    - id: "20260318_0006"
+      file: "apps/core_api/alembic/versions/20260318_0006_add_request_trace_to_workflow_tables.py"
+      description: "Add request_id, trace_id to workflow.report_job and workflow.hitl_request"
+      schema: "workflow"
+      tables:
+        - "workflow.report_job (ALTER)"
+        - "workflow.hitl_request (ALTER)"
+
+    - id: "20260320_0007"
+      file: "apps/core_api/alembic/versions/20260320_0007_add_phonetic_columns_to_person.py"
+      description: "Add L3 phonetic columns, indexes, and trigger to mdm.person"
+      schema: "mdm"
+      tables:
+        - "mdm.person (ALTER)"
+      extensions:
+        - "pg_trgm"
+        - "fuzzystrmatch"
+
+    - id: "20260320_0008"
+      file: "apps/core_api/alembic/versions/20260320_0008_create_place_alias_tables.py"
+      description: "Create mdm.semantic_place and mdm.semantic_place_alias"
+      schema: "mdm"
+      tables:
+        - "mdm.semantic_place"
+        - "mdm.semantic_place_alias"
+
+# ---------------------------------------------------------------------------
+# Consolidation plan
+# ---------------------------------------------------------------------------
+
+consolidation:
+  new_base_revision:
+    id: "20260324_0001"
+    file: "apps/core_api/alembic/versions/20260324_0001_consolidated_base.py"
+    down_revision: null
+    description: >
+      Single base migration capturing the cumulative effect of migrations
+      0003, 0004, 0005, 0006, 0007, and 0008.  This is the full non-extension
+      schema as it should exist after a fresh `alembic upgrade head`.
+    schemas_touched:
+      - "mdm"
+      - "platform"
+      - "workflow"
+    contents_from:
+      - "20260226_0003"
+      - "20260226_0004"
+      - "20260317_0005"
+      - "20260318_0006"
+      - "20260320_0007"
+      - "20260320_0008"
+    idempotency_rules:
+      - "Use CREATE TABLE IF NOT EXISTS for all tables"
+      - "Use CREATE INDEX IF NOT EXISTS for all indexes"
+      - "Use CREATE EXTENSION IF NOT EXISTS for pg_trgm and fuzzystrmatch"
+      - "Use CREATE SCHEMA IF NOT EXISTS where applicable"
+      - "Use CREATE OR REPLACE FUNCTION for trigger functions"
+      - "ALTER TABLE ADD COLUMN must use IF NOT EXISTS or be guarded"
+    notes:
+      - >
+        The initdb scripts (infra/postgres/initdb/) already contain the full
+        schema including all these objects.  The consolidated migration must
+        produce an identical schema to what initdb creates.
+      - >
+        The downgrade() for the base migration should drop objects in reverse
+        dependency order.
+
+  preserved_extension_migrations:
+    - id: "20260324_0002"
+      original: "20260226_0001"
+      file: "apps/core_api/alembic/versions/20260324_0002_add_notes_to_customer_profile_ext.py"
+      down_revision: "20260324_0001"
+      description: "Re-parented: add notes column to mdm.customer_profile_ext"
+      change: "Only down_revision and revision ID change; upgrade/downgrade logic unchanged"
+
+    - id: "20260324_0003"
+      original: "20260226_0002"
+      file: "apps/core_api/alembic/versions/20260324_0003_add_linkedin_profile_url_to_customer_profile_ext.py"
+      down_revision: "20260324_0002"
+      description: "Re-parented: add linkedin_profile_url column to mdm.customer_profile_ext"
+      change: "Only down_revision and revision ID change; upgrade/downgrade logic unchanged"
+
+  files_to_delete:
+    - "apps/core_api/alembic/versions/20260226_0001_add_notes_to_customer_profile_ext.py"
+    - "apps/core_api/alembic/versions/20260226_0002_add_linkedin_profile_url_to_customer_profile_ext.py"
+    - "apps/core_api/alembic/versions/20260226_0003_create_party_bank_accounts_tables.py"
+    - "apps/core_api/alembic/versions/20260226_0004_create_extension_composition_tables.py"
+    - "apps/core_api/alembic/versions/20260317_0005_create_push_subscription_table.py"
+    - "apps/core_api/alembic/versions/20260318_0006_add_request_trace_to_workflow_tables.py"
+    - "apps/core_api/alembic/versions/20260320_0007_add_phonetic_columns_to_person.py"
+    - "apps/core_api/alembic/versions/20260320_0008_create_place_alias_tables.py"
+
+  resulting_chain:
+    - revision: "20260324_0001"
+      down_revision: null
+      label: "consolidated_base"
+    - revision: "20260324_0002"
+      down_revision: "20260324_0001"
+      label: "add_notes_to_customer_profile_ext"
+    - revision: "20260324_0003"
+      down_revision: "20260324_0002"
+      label: "add_linkedin_profile_url_to_customer_profile_ext"
+
+# ---------------------------------------------------------------------------
+# Execution steps
+# ---------------------------------------------------------------------------
+
+execution_steps:
+  - step: 1
+    action: "create"
+    file: "apps/core_api/alembic/versions/20260324_0001_consolidated_base.py"
+    details: >
+      Write a single migration combining the upgrade() logic of 0003–0008.
+      Use IF NOT EXISTS / IF NOT NULL guards throughout.  The downgrade()
+      must reverse all objects in correct dependency order.
+
+  - step: 2
+    action: "create"
+    file: "apps/core_api/alembic/versions/20260324_0002_add_notes_to_customer_profile_ext.py"
+    details: >
+      Copy upgrade/downgrade from original 0001, set revision='20260324_0002'
+      and down_revision='20260324_0001'.
+
+  - step: 3
+    action: "create"
+    file: "apps/core_api/alembic/versions/20260324_0003_add_linkedin_profile_url_to_customer_profile_ext.py"
+    details: >
+      Copy upgrade/downgrade from original 0002, set revision='20260324_0003'
+      and down_revision='20260324_0002'.
+
+  - step: 4
+    action: "delete"
+    files:
+      - "apps/core_api/alembic/versions/20260226_0001_add_notes_to_customer_profile_ext.py"
+      - "apps/core_api/alembic/versions/20260226_0002_add_linkedin_profile_url_to_customer_profile_ext.py"
+      - "apps/core_api/alembic/versions/20260226_0003_create_party_bank_accounts_tables.py"
+      - "apps/core_api/alembic/versions/20260226_0004_create_extension_composition_tables.py"
+      - "apps/core_api/alembic/versions/20260317_0005_create_push_subscription_table.py"
+      - "apps/core_api/alembic/versions/20260318_0006_add_request_trace_to_workflow_tables.py"
+      - "apps/core_api/alembic/versions/20260320_0007_add_phonetic_columns_to_person.py"
+      - "apps/core_api/alembic/versions/20260320_0008_create_place_alias_tables.py"
+    details: "Remove all 8 original migrations after the new 3 are in place."
+
+  - step: 5
+    action: "stamp"
+    command: "alembic -c apps/core_api/alembic.ini stamp 20260324_0003"
+    details: >
+      On any existing database that already ran the old chain, stamp the
+      alembic_version table to the new head without executing any SQL.
+      This avoids re-running DDL that already exists.
+
+  - step: 6
+    action: "validate"
+    commands:
+      - "alembic -c apps/core_api/alembic.ini upgrade head --sql"
+      - "alembic -c apps/core_api/alembic.ini check"
+      - "alembic -c apps/core_api/alembic.ini history --verbose"
+    details: >
+      Verify the new chain is linear, produces correct DDL, and head
+      resolves to 20260324_0003.
+
+# ---------------------------------------------------------------------------
+# Existing-database migration path
+# ---------------------------------------------------------------------------
+
+existing_database_migration:
+  scenario: "Database already at 20260320_0008 (old head)"
+  steps:
+    - "Delete old migration files"
+    - "Add new migration files (0001 base + 0002 ext + 0003 ext)"
+    - "Run: alembic stamp 20260324_0003"
+  result: "alembic_version updated to new head; no DDL executed"
+  note: >
+    The consolidated base produces the same schema as the old chain.
+    Stamping tells Alembic the DB is at the new head without replaying DDL.
+
+fresh_database_migration:
+  scenario: "New database with initdb scripts already applied"
+  steps:
+    - "Run: alembic upgrade head"
+  result: >
+    Three migrations execute: base (idempotent, all IF NOT EXISTS),
+    then two ext column additions.
+  note: >
+    Because initdb already creates the core tables, the base migration's
+    IF NOT EXISTS guards make it a no-op.  Only the ext columns are new.
+
+# ---------------------------------------------------------------------------
+# Risks and mitigations
+# ---------------------------------------------------------------------------
+
+risks:
+  - risk: "Consolidated migration misses a DDL statement from an original"
+    severity: "high"
+    mitigation: >
+      Diff the `alembic upgrade head --sql` output before and after
+      consolidation.  The generated SQL must be semantically identical.
+
+  - risk: "Existing databases need manual stamp"
+    severity: "medium"
+    mitigation: >
+      Document the stamp command in RELEASE_NOTES.md.  CI pipeline
+      should detect alembic_version mismatch and fail with guidance.
+
+  - risk: "Extension migration order changes break customer_profile_ext"
+    severity: "low"
+    mitigation: >
+      Extension migrations preserve their relative order (notes before
+      linkedin_profile_url) and their upgrade/downgrade logic is unchanged.
+
+# ---------------------------------------------------------------------------
+# Acceptance criteria
+# ---------------------------------------------------------------------------
+
+acceptance_criteria:
+  - "alembic history shows exactly 3 revisions in a linear chain"
+  - "alembic upgrade head --sql on empty DB produces DDL equivalent to old chain"
+  - "alembic stamp 20260324_0003 succeeds on DB at old 20260320_0008"
+  - "alembic upgrade head on fresh initdb is idempotent for core tables"
+  - "Extension columns (notes, linkedin_profile_url) are created correctly"
+  - "No old migration files remain in apps/core_api/alembic/versions/"
+  - "pytest tests/integration passes after consolidation"

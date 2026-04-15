@@ -1,0 +1,52 @@
+# Dependabot configuration for dibaso-core.
+# Updates are grouped to reduce PR noise from SHA-pinned actions.
+# Policy: auto-merge patch/minor updates that pass CI; major updates require manual review.
+version: 2
+
+updates:
+  # GitHub Actions — grouped so SHA-pinned action updates come as one PR.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      github-actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: "ci"
+
+  # Python (pip/pyproject) — root workspace
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: "deps(python)"
+
+  # npm / pnpm — root workspace
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: "deps(npm)"
+
+  # Cargo — Rust bindings
+  - package-ecosystem: cargo
+    directory: /crates
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: "deps(cargo)"
+
+  # Docker — base images
+  - package-ecosystem: docker
+    directory: /docker/python
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: "deps(docker)"

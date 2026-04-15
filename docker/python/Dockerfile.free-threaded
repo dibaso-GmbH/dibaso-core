@@ -1,0 +1,48 @@
+# syntax=docker/dockerfile:1.7
+# Optional: build a Python 3.14 free-threaded (GIL-disabled capable) base image.
+# This is NOT used by default to keep local builds fast.
+#
+# Usage:
+#   docker build -f docker/python/Dockerfile.free-threaded -t dibaso/python:3.14-free-threaded .
+#
+# Then build services with:
+#   docker build --build-arg PYTHON_BASE=dibaso/python:3.14-free-threaded -f apps/core_api/Dockerfile .
+
+FROM debian:bookworm-slim AS build
+
+ARG PYTHON_VERSION=3.14.3
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    curl \
+    ca-certificates \
+    libssl-dev \
+    zlib1g-dev \
+    libbz2-dev \
+    libreadline-dev \
+    libsqlite3-dev \
+    libffi-dev \
+    liblzma-dev \
+    tk-dev \
+  && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /tmp
+RUN curl -fsSLO "https://www.python.org/ftp/python/${PYTHON_VERSION}/Python-${PYTHON_VERSION}.tgz" \
+  && tar -xzf "Python-${PYTHON_VERSION}.tgz"
+
+WORKDIR /tmp/Python-${PYTHON_VERSION}
+# --disable-gil builds a free-threaded Python (PEP 703).
+RUN ./configure --prefix=/opt/python --enable-optimizations --disable-gil \
+  && make -j"$(nproc)" \
+  && make install
+
+FROM debian:bookworm-slim
+
+COPY --from=build /opt/python /opt/python
+ENV PATH="/opt/python/bin:${PATH}"
+
+# Recommended defaults for a free-threaded build (can be overridden at runtime).
+# PYTHON_GIL=0 disables the GIL at runtime (supported on free-threaded builds).
+ENV PYTHON_GIL=0
+
+RUN python -V && python -c "import sys; print('gil_enabled=', getattr(sys,'_is_gil_enabled', lambda: True)())"

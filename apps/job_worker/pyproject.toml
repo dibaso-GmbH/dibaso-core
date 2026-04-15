@@ -1,0 +1,29 @@
+[project]
+name = "dibaso-job-worker"
+version = "0.1.0"
+description = "dibaso background job worker (heartbeat, pruning, scheduled jobs)."
+requires-python = ">=3.14,<3.15"
+dependencies = [
+  "fastapi>=0.110",
+  "uvicorn[standard]>=0.30",
+  "asyncpg>=0.30",
+  "dibaso-common>=0.1.0",
+  "dibaso-collaboration>=0.1.0",
+  "dibaso-workflows>=0.1.0",
+  # local: dibaso-common
+]
+
+[tool.uv.sources]
+dibaso-common = { workspace = true }
+dibaso-collaboration = { workspace = true }
+dibaso-workflows = { workspace = true }
+
+[build-system]
+requires = ["setuptools>=70"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]

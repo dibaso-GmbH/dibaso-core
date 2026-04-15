@@ -1,0 +1,9 @@
+{
+  "entity_key": "payment_provider_link",
+  "label": "Payment Provider Link",
+  "kind": "sub_entity",
+  "tables": [
+    "mdm.payment_provider_link"
+  ],
+  "owner_extension": "party-bank-accounts"
+}

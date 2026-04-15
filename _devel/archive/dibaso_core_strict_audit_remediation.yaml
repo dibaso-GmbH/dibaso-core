@@ -1,0 +1,263 @@
+version: 1
+artifact: dibaso_core_strict_audit_remediation
+repository_baseline: dibaso-core current uploaded state
+purpose: >-
+  Strict remediation plan derived from a source-level audit of the latest dibaso-core repository.
+  Focuses on mismatches between realized implementation and documented/architectural targets.
+  This plan is intended for future agents and maintainers.
+status_summary:
+  overall_verdict: partially_realized
+  strengths:
+    - deterministic core_api is strong and usable
+    - agent_api, mcp_server, ui_shell are real and valuable
+    - query catalog libraries now exist and are a meaningful step toward Phase 2
+    - observability and ai runtime foundations are present
+    - extension examples are one of the strongest parts of the repo
+    - release hygiene is significantly better than earlier snapshots
+  primary_gaps:
+    - documentation and phase-status coherence is broken in active docs
+    - naming remediation is only partially applied; paths and docs still use pre-rename names
+    - proprietary service boundary has been renamed in directories but not completed in package/docs/contracts
+    - enterprise_core_gateway and edge_gateway remain explicit stubs and should be documented as gateways, not unfinished services
+    - worker rename is incomplete in docs and scripts
+    - active docs reference missing docs/maintenance files that only exist in docs/_archive
+    - some README indexes still expose old component names and paths
+    - generated/query stack is present but not yet fully connected to all public read paths
+  target_alignment:
+    phase_0: mostly_signed_off_but_doc_coherence_issues_remain
+    phase_1: signed_off_for_flagship_slice_only_not_for_all_components
+    phase_2: real_progress_but_runtime_activation_and_query-adoption_not_complete
+    external_service_boundary: partially_adopted
+strict_rules:
+  - active_docs_must_not_reference_nonexistent_paths
+  - active_docs_must_not_use_historical_names_for_current_components
+  - if a service is intentionally an external proprietary boundary, it must be documented as gateway/adapter/mock-capable boundary, not as an unfinished internal service
+  - package_metadata_and_egg_info_must_match_current_component_names
+  - roadmap_status_claims_must_match_actual_component_scope
+  - generated indexes must be regenerated after renames
+issues:
+  - issue_id: DOC-001
+    severity: blocker
+    title: Active docs reference missing docs/maintenance files
+    evidence:
+      - ROADMAP.md -> docs/maintenance/PHASE1_SIGNOFF_PLAN.md
+      - ROADMAP.md -> docs/maintenance/PHASE1_SIGNOFF_REPORT.md
+      - tests/README.md -> ../docs/maintenance/PHASE1_SIGNOFF_PLAN.md
+      - docs/examples/README.md -> ../maintenance/PHASE1_SIGNOFF_PLAN.md
+      - docs/architecture/README.md -> docs/maintenance/PHASE1_SIGNOFF_PLAN.md
+      - libs/dibaso_examples/README.md -> ../../docs/maintenance/PHASE1_SIGNOFF_PLAN.md
+      - examples/customer_master_data_pack/README.md -> ../../docs/maintenance/PHASE1_SIGNOFF_PLAN.md
+      - tests/load/README.md -> ../../docs/maintenance/PHASE1_SIGNOFF_PLAN.md
+    current_state: docs/_archive/maintenance contains the files, docs/maintenance does not exist
+    required_fix:
+      - choose one source of truth
+      - either restore docs/maintenance/PHASE1_SIGNOFF_PLAN.md and PHASE1_SIGNOFF_REPORT.md to active docs
+      - or rewrite all active references to docs/_archive/maintenance/... and mark them historical
+      - update ROADMAP.md to point only to current-source documents
+    acceptance_criteria:
+      - no active markdown file points to missing docs/maintenance paths
+      - phase-signoff references resolve to real files
+  - issue_id: DOC-002
+    severity: blocker
+    title: README and AGENT indexes still use historical component names
+    evidence:
+      - README_INDEX.md contains edge_orchestrator title/summary
+      - AGENT_CHECKLIST_INDEX.md contains edge_orchestrator title/summary
+      - README_INDEX.md still lists knowledge_service terminology
+    required_fix:
+      - regenerate README_INDEX.md
+      - regenerate AGENT_CHECKLIST_INDEX.md
+      - ensure current names are enterprise_core_gateway, edge_gateway, job_worker
+    acceptance_criteria:
+      - no current index file lists edge_orchestrator, knowledge_service, or apps/worker as active components
+  - issue_id: DOC-003
+    severity: high
+    title: Naming remediation applied at directory level but not completed inside component docs
+    evidence:
+      - apps/edge_gateway/README.md title is edge_orchestrator
+      - apps/edge_gateway/AGENT_CHECKLIST.md title is edge_orchestrator
+      - apps/edge_gateway docs reference apps/edge_orchestrator paths
+      - apps/enterprise_core_gateway/alembic/README.md says knowledge_service Alembic migrations
+      - apps/enterprise_core_gateway/alembic/README.md references apps/knowledge_service paths
+      - apps/job_worker/README.md references apps/worker/Dockerfile
+      - apps/job_worker/AGENT_CHECKLIST.md references apps/worker/README.md
+    required_fix:
+      - rename titles and narrative text to current names
+      - rewrite all internal path references to current directories
+      - clarify gateway purpose for enterprise_core_gateway and edge_gateway
+      - clarify backend worker terminology as job_worker and distinguish from browser service worker
+    acceptance_criteria:
+      - component README and AGENT docs match actual directory/package names
+      - no active docs reference removed directories
+  - issue_id: PKG-001
+    severity: high
+    title: Python package metadata and egg-info still use historical names
+    evidence:
+      - apps/edge_gateway/src/dibaso_edge_orchestrator.egg-info/*
+      - apps/edge_gateway/src/... top_level.txt -> edge_orchestrator
+      - apps/enterprise_core_gateway/src/dibaso_knowledge_service.egg-info/*
+      - apps/enterprise_core_gateway egg-info references src/knowledge_service/*
+    required_fix:
+      - remove checked-in egg-info artifacts if they are generated artifacts
+      - regenerate package metadata with current names
+      - align pyproject package names/module paths with current component names
+      - ensure import paths and console entrypoints use gateway names consistently
+    acceptance_criteria:
+      - no egg-info or generated metadata in repo uses old service names
+      - package name/module path/import path are consistent with current directory naming
+  - issue_id: ARCH-001
+    severity: high
+    title: External proprietary service boundary is only partially realized
+    evidence:
+      - apps/enterprise_core_gateway is a stub gateway with POST /v1/documents/ingest returning status: stub
+      - docs still frame it partly as knowledge_service history
+      - no dedicated dibaso_enterprise_core_contracts or dibaso_enterprise_core_client package present
+    required_fix:
+      - document enterprise_core_gateway explicitly as public boundary to proprietary dibaso_enterprise_core
+      - create typed contracts package for enterprise core boundary or document why current state is temporary
+      - create typed client package or explicit adapter layer for enterprise core
+      - provide mock boundary behavior for local dev/tests if proprietary service is absent
+    acceptance_criteria:
+      - enterprise_core_gateway is clearly framed as gateway, not unfinished internal subsystem
+      - boundary contracts/clients/mocks exist or are explicitly tracked as near-term required additions
+  - issue_id: ARCH-002
+    severity: high
+    title: Edge gateway boundary is only partially realized
+    evidence:
+      - apps/edge_gateway remains a stub returning status: stub
+      - docs still describe edge_orchestrator rather than edge_gateway
+      - no clear public contract/mocks for proprietary robotics or edge services
+    required_fix:
+      - document edge_gateway as external/proprietary boundary
+      - add boundary contracts or explicit TODO package references for robotics/edge integrations
+      - provide mock behavior and capability discovery surface if external service is absent
+    acceptance_criteria:
+      - edge gateway is described consistently as a gateway/facade
+      - no active docs imply the real orchestrator lives in OSS repo
+  - issue_id: PHASE-001
+    severity: high
+    title: Phase 1 sign-off claim is broader than realized component scope
+    evidence:
+      - ROADMAP.md says Phase 1 signed off
+      - enterprise_core_gateway and edge_gateway are stubs
+      - docs imply all 6 backend services reached standardized maturity
+      - knowledge/edge boundaries are not fully documented as intentional external gateways
+    required_fix:
+      - narrow the wording of Phase 1 sign-off to the flagship/public slice
+      - explicitly state which services are Phase 1-critical and which are placeholders/gateways
+      - align sign-off docs and roadmap language with actual component scope
+    acceptance_criteria:
+      - roadmap wording matches actual implementation scope
+      - no active text suggests all backend services are equally mature if they are not
+  - issue_id: DOC-004
+    severity: medium
+    title: Additional broken or stale documentation links remain
+    evidence:
+      - docs/development/README.md -> ../maintenance/README_INDEX.md (missing)
+      - infra/ai/README.md -> ../docs/architecture/observability_ai_runtime.md (missing)
+      - examples/customer_master_data_pack/seed/README.md relative links are broken
+      - docs/_archive/README.md and docs/implementation/README.md reference maintenance README paths that do not exist
+    required_fix:
+      - run full markdown link audit
+      - repair all broken internal links
+      - add missing target docs or correct paths
+    acceptance_criteria:
+      - zero broken local markdown links in active docs
+  - issue_id: CODE-001
+    severity: medium
+    title: Query catalog stack exists but public read paths are not fully replatformed
+    evidence:
+      - libs/dibaso_query_catalog and libs/dibaso_query_introspection exist
+      - current flagship/public example code still likely contains direct SQL in service/example modules
+    required_fix:
+      - audit current public read/query paths
+      - migrate customer/master-data read surfaces to catalog-backed query contracts where intended by strategy
+      - ensure this is aligned with the adopted query strategy and CCF snapshot model
+    acceptance_criteria:
+      - public read paths covered by strategy are catalog-backed or explicitly exempted
+  - issue_id: CODE-002
+    severity: medium
+    title: Query strategy docs and implementation need explicit linkage to snapshot source of truth
+    evidence:
+      - query libs exist, but it is unclear from active docs how they bind to platform.extension_snapshot
+    required_fix:
+      - add/refresh technical docs describing the query catalog -> snapshot relationship
+      - ensure code and docs agree on source-of-truth precedence
+    acceptance_criteria:
+      - technical docs explain snapshot-aware query contracts clearly
+  - issue_id: CLEAN-001
+    severity: medium
+    title: Generated and historical artifacts are mixed with active source
+    evidence:
+      - src/*.egg-info checked into app trees
+      - scripts/skill_extractor/extracted_skills/* checked in and includes stale paths
+      - docs/_archive contains active-reference targets
+    required_fix:
+      - decide policy for generated metadata in repo
+      - remove or clearly mark generated artifacts
+      - stop active docs from depending on _archive paths unless explicitly historical
+    acceptance_criteria:
+      - generated artifacts are either excluded, regenerated intentionally, or clearly marked
+      - active docs do not depend on archive-only files
+  - issue_id: DOC-005
+    severity: low
+    title: README/technical docs should explain flagship-slice sign-off vs whole-platform maturity
+    evidence:
+      - README and ROADMAP are strong, but repo still contains planned or stubbed subsystem boundaries
+    required_fix:
+      - add one short explanatory section in README and/or TECHNICAL_README:
+          Phase sign-off applies to the flagship public slice and framework baseline, not to every future/proprietary subsystem.
+    acceptance_criteria:
+      - a new contributor can understand why signed-off phases coexist with gateway stubs and future-phase scaffolds
+recommended_execution_order:
+  - batch: 1
+    tasks:
+      - DOC-001
+      - DOC-002
+      - DOC-003
+  - batch: 2
+    tasks:
+      - PKG-001
+      - ARCH-001
+      - ARCH-002
+  - batch: 3
+    tasks:
+      - PHASE-001
+      - DOC-004
+      - CLEAN-001
+  - batch: 4
+    tasks:
+      - CODE-001
+      - CODE-002
+      - DOC-005
+validation:
+  commands:
+    - "python scripts/generate_readme_index.py > README_INDEX.md"
+    - "python scripts/verify_artifact.py <release_zip>"
+    - "python - <<'PY'\nimport re, pathlib\nroot=pathlib.Path('.')\npat=re.compile(r'\\[[^\\]]+\\]\\(([^)]+)\\)')\nmissing=[]\nfor p in root.rglob('*.md'):\n    txt=p.read_text(encoding='utf-8', errors='ignore')\n    for m in pat.finditer(txt):\n        t=m.group(1).split('#',1)[0].strip()\n        if not t or t.startswith(('http://','https://','mailto:','#')):\n            continue\n        if not (p.parent / t).resolve().exists():\n            missing.append((str(p), t))\nprint('missing', len(missing))\nfor a,b in missing[:200]:\n    print(a, '->', b)\nraise SystemExit(1 if missing else 0)\nPY"
+    - "rg -n 'edge_orchestrator|knowledge_service|apps/worker|docs/maintenance' ."
+acceptance_gate:
+  conditions:
+    - no active markdown docs reference missing files
+    - no active docs use historical component names for renamed components
+    - package metadata/import metadata match current component names
+    - roadmap and release notes accurately describe signed-off scope
+    - enterprise_core_gateway and edge_gateway are clearly framed as external boundaries
+    - generated indexes reflect current names and current docs only
+stop_conditions:
+  - stop_if_repo_runtime_behavior_is_changed_without_separate_change_plan
+  - stop_if_proprietary_service_logic_is_reintroduced_into_public_repo_to_fix_doc_confusion
+  - stop_if_archive_files_are_deleted_without first_preserving historical references or replacement narrative
+reporting_requirements:
+  must_produce:
+    - changed_file_list
+    - broken_link_count_before_after
+    - stale_name_reference_count_before_after
+    - summary_of_phase_wording_changes
+    - summary_of_boundary_wording_changes
+human_review_checklist:
+  - confirm naming taxonomy is now consistently reflected in active docs
+  - confirm all active references to phase-signoff docs resolve correctly
+  - confirm enterprise_core_gateway and edge_gateway descriptions match intended public/private architecture
+  - confirm no active docs imply full OSS implementation of proprietary services
+  - confirm README/ROADMAP/TECHNICAL_README tell a consistent story

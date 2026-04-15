@@ -1,0 +1,10 @@
+{
+  "entity_key": "bank_account",
+  "label": "Bank Account",
+  "kind": "aggregate_root",
+  "storage_class": "stable_new_tables",
+  "tables": [
+    "mdm.bank_account"
+  ],
+  "owner_extension": "party-bank-accounts"
+}

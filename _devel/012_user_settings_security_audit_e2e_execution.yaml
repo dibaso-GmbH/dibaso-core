@@ -1,0 +1,249 @@
+# User Settings Security/Audit/E2E — Task Execution Plan
+#
+# Detailed, commit-sized execution plan derived from:
+#   _devel/011_user_settings_security_audit_e2e_plan.yaml
+#
+# Focus:
+# 1) Replace Keycloak account URL handoff with backend execute-actions-email.
+# 2) Emit explicit audit events for settings mutations.
+# 3) Add UI e2e coverage for /settings flows.
+
+schema_version: "1.0"
+plan_id: "user_settings_security_audit_e2e_execution_v1"
+parent_plan: "011_user_settings_security_audit_e2e_plan.yaml"
+status: "proposed"
+last_updated: "2026-04-14"
+
+execution_rules:
+  - "Each commit must pass targeted tests before proceeding."
+  - "Do not expose Keycloak admin credentials to UI."
+  - "All new errors must be added to en.json and de.json."
+  - "Keep endpoint contracts backward-safe where possible (add fields, avoid breaking removals)."
+  - "Use .venv/bin/python3 for all Python commands."
+
+preflight_checks:
+  commands:
+    - "bash scripts/dev_prereqs_check.sh"
+    - ".venv/bin/python3 -m pytest apps/core_api/tests/test_settings_api.py -q"
+    - "pnpm --filter @dibaso/ui-shell test:e2e -- --grep 'dibaso UI shell'"
+
+commit_plan:
+  - commit_id: "C01"
+    title: "Add Keycloak admin client adapter"
+    intent: "Introduce backend-only adapter for admin token retrieval and execute-actions-email."
+    files_edit:
+      - path: "libs/dibaso_common/src/dibaso_common/security/keycloak_admin.py"
+        operation: "create"
+        edits:
+          - "Add KeycloakAdminConfig dataclass (base_url, realm, admin_realm, client_id, client_secret, timeout_s)."
+          - "Add KeycloakAdminClient class with token cache and expiry skew handling."
+          - "Implement _get_admin_token() via client_credentials grant."
+          - "Implement execute_actions_email(user_id, actions, lifespan_seconds, redirect_uri)."
+          - "Map upstream HTTP errors to AppError codes (SETTINGS_KEYCLOAK_UNAVAILABLE, SETTINGS_KEYCLOAK_FORBIDDEN, SETTINGS_ACCOUNT_ACTION_FAILED)."
+      - path: "libs/dibaso_common/src/dibaso_common/security/__init__.py"
+        operation: "update"
+        edits:
+          - "Export new keycloak_admin symbols needed by core_api."
+    tests:
+      - ".venv/bin/python3 -m pytest tests/unit/test_security_deps.py -q"
+    acceptance:
+      - "Adapter can be instantiated without network calls."
+      - "Token retrieval and action trigger methods are unit-testable via monkeypatch/httpx mocks."
+
+  - commit_id: "C02"
+    title: "Wire settings API to execute-actions-email"
+    intent: "Replace URL handoff responses in password/email endpoints with backend-triggered Keycloak actions."
+    files_edit:
+      - path: "apps/core_api/src/core_api/settings_api.py"
+        operation: "update"
+        edits:
+          - "Import and initialize KeycloakAdminClient from dibaso_common.security.keycloak_admin."
+          - "Add helper to resolve Keycloak user id from claims (prefer sub)."
+          - "In POST /password-reset: call execute_actions_email(actions=['UPDATE_PASSWORD'])."
+          - "In POST /email-change: keep pending_email write, then call execute_actions_email(actions=['VERIFY_EMAIL'])."
+          - "Adjust response payload to action-triggered semantics (email/action initiated, no direct URL handoff required)."
+          - "Preserve neutral/safe response behavior to avoid account enumeration."
+      - path: "apps/core_api/src/core_api/main.py"
+        operation: "update"
+        edits:
+          - "No router changes needed; ensure settings_api initialization path can consume new env-backed config."
+      - path: "libs/dibaso_common/src/dibaso_common/error_messages/en.json"
+        operation: "update"
+        edits:
+          - "Add SETTINGS_KEYCLOAK_UNAVAILABLE"
+          - "Add SETTINGS_KEYCLOAK_FORBIDDEN"
+          - "Add SETTINGS_ACCOUNT_ACTION_FAILED"
+          - "Add SETTINGS_SUBJECT_NOT_FOUND"
+      - path: "libs/dibaso_common/src/dibaso_common/error_messages/de.json"
+        operation: "update"
+        edits:
+          - "Add translated counterparts for all four codes above."
+    tests:
+      - ".venv/bin/python3 -m pytest apps/core_api/tests/test_settings_api.py -q"
+    acceptance:
+      - "Password reset endpoint triggers backend admin action and returns 200 with action status."
+      - "Email-change endpoint triggers backend admin action and returns 200 with pending state."
+
+  - commit_id: "C03"
+    title: "Add settings audit event helper and taxonomy"
+    intent: "Introduce explicit, structured audit emission for settings writes and account actions."
+    files_edit:
+      - path: "apps/core_api/src/core_api/settings_api.py"
+        operation: "update"
+        edits:
+          - "Add _emit_settings_audit_event(...) helper with safe redaction (no raw tokens/passwords)."
+          - "Emit user_settings_updated in PATCH /preferences success path."
+          - "Emit user_password_reset_requested in POST /password-reset success path."
+          - "Emit user_email_change_requested in POST /email-change success path."
+          - "Emit user_email_change_verified in verify-status when pending email is cleared."
+          - "Emit failure audit events (reason_code, endpoint) for recoverable AppError paths after auth checks."
+      - path: "libs/dibaso_common/src/dibaso_common/eventing/categories.py"
+        operation: "update (if needed)"
+        edits:
+          - "Ensure suitable category exists for settings/security audit events; reuse existing if already adequate."
+      - path: "libs/dibaso_common/src/dibaso_common/error_messages/en.json"
+        operation: "update"
+        edits:
+          - "Add SETTINGS_AUDIT_EMIT_FAILED (only if helper raises explicit AppError)."
+      - path: "libs/dibaso_common/src/dibaso_common/error_messages/de.json"
+        operation: "update"
+        edits:
+          - "Add German translation for SETTINGS_AUDIT_EMIT_FAILED (if added)."
+    tests:
+      - ".venv/bin/python3 -m pytest apps/core_api/tests/test_settings_api.py -q"
+    acceptance:
+      - "Audit emission is called for each mutation path with tenant_id/principal_id/action/outcome."
+      - "No sensitive fields are included in emitted payload."
+
+  - commit_id: "C04"
+    title: "Expand backend tests for admin actions and audits"
+    intent: "Lock in behavior with deterministic tests around Keycloak integration and audit events."
+    files_edit:
+      - path: "apps/core_api/tests/test_settings_api.py"
+        operation: "update"
+        edits:
+          - "Add fixture/stub for KeycloakAdminClient.execute_actions_email."
+          - "Assert POST /password-reset invokes UPDATE_PASSWORD action."
+          - "Assert POST /email-change invokes VERIFY_EMAIL action."
+          - "Assert AppError mapping for upstream 403/503/not-found cases."
+          - "Assert audit helper called with expected event_type/outcome metadata."
+      - path: "tests/unit/test_error_messages.py"
+        operation: "update"
+        edits:
+          - "Assert new settings Keycloak/audit codes resolve in en/de catalogs."
+    tests:
+      - ".venv/bin/python3 -m pytest apps/core_api/tests/test_settings_api.py tests/unit/test_error_messages.py -q"
+    acceptance:
+      - "Tests cover happy path + Keycloak failure paths + audit emission checks."
+
+  - commit_id: "C05"
+    title: "Update settings UI contract for action-triggered flows"
+    intent: "Align /settings UX with backend-triggered Keycloak actions (not URL handoff dependency)."
+    files_edit:
+      - path: "apps/ui_shell/src/routes/(app)/settings/+page.server.ts"
+        operation: "update"
+        edits:
+          - "No API path changes; ensure load gracefully handles updated payload fields."
+      - path: "apps/ui_shell/src/routes/(app)/settings/+page.svelte"
+        operation: "update"
+        edits:
+          - "Change copy from 'Open Keycloak...' to 'Action email sent / action initiated'."
+          - "Keep optional link display if backend provides fallback URLs."
+          - "Improve success/error state rendering for password/email actions."
+          - "Ensure verify-status UI transitions for none/pending/verified states."
+    tests:
+      - "pnpm --filter @dibaso/ui-shell test"
+    acceptance:
+      - "UI remains functional without direct Keycloak URL handoff."
+      - "User sees clear confirmation and retry guidance on transient failure."
+
+  - commit_id: "C06"
+    title: "Add Playwright e2e for /settings"
+    intent: "Add deterministic browser coverage for key settings journeys."
+    files_edit:
+      - path: "apps/ui_shell/tests/e2e/settings.spec.ts"
+        operation: "create"
+        edits:
+          - "Test: loads /settings and renders Profile/Security/Preferences sections."
+          - "Test: updates preferences and observes success state."
+          - "Test: triggers password reset action and confirms feedback message."
+          - "Test: requests email change and checks verify-status feedback."
+          - "Test: backend failure path shows user-safe error message."
+      - path: "apps/ui_shell/playwright.config.ts"
+        operation: "update"
+        edits:
+          - "Ensure settings e2e included in testDir and stable webServer configuration."
+          - "Add retry/timeouts only if required for CI stability."
+      - path: "apps/ui_shell/tests/e2e/fixtures/settings.ts"
+        operation: "create (optional)"
+        edits:
+          - "Centralize mocked response payloads for settings endpoints."
+    tests:
+      - "pnpm --filter @dibaso/ui-shell test:e2e -- tests/e2e/settings.spec.ts"
+    acceptance:
+      - "E2E suite passes locally and in CI with deterministic mocked backend behavior."
+
+  - commit_id: "C07"
+    title: "Document and harden configuration"
+    intent: "Document required env/config and least-privileged Keycloak setup."
+    files_edit:
+      - path: "docs/development/security.md"
+        operation: "update or create"
+        edits:
+          - "Document service account setup and minimum realm-management roles."
+          - "Document rotate/expiry procedures for admin client secret."
+      - path: "docs/development/localisation.md"
+        operation: "update"
+        edits:
+          - "Mention localized settings/account-action error codes where relevant."
+      - path: "README.md"
+        operation: "update"
+        edits:
+          - "Add environment variable table entries for Keycloak admin settings."
+      - path: ".github/copilot-instructions.md"
+        operation: "update"
+        edits:
+          - "Reinforce no direct Keycloak URL handoff for credential changes; use backend action flow."
+    tests:
+      - "No code tests; run markdown/index checks if available"
+    acceptance:
+      - "Operators can configure least-privileged Keycloak service account from docs only."
+
+  - commit_id: "C08"
+    title: "Final verification and rollout notes"
+    intent: "Run integrated checks and capture rollout guardrails."
+    files_edit:
+      - path: "_devel/011_user_settings_security_audit_e2e_plan.yaml"
+        operation: "update status notes"
+        edits:
+          - "Mark completed items and record any deferred decisions."
+      - path: "_devel/012_user_settings_security_audit_e2e_execution.yaml"
+        operation: "update"
+        edits:
+          - "Record actual command outputs and any deviations from plan."
+    verification_commands:
+      - ".venv/bin/python3 -m pytest apps/core_api/tests/test_settings_api.py tests/unit/test_error_messages.py -q"
+      - "pnpm --filter @dibaso/ui-shell test:e2e -- tests/e2e/settings.spec.ts"
+      - ".venv/bin/python3 -m pytest --timeout=30 -q"
+    acceptance:
+      - "No regressions in targeted tests."
+      - "Feature behavior matches acceptance criteria from 011 plan."
+
+api_contract_deltas:
+  - endpoint: "POST /v1/me/settings/password-reset"
+    before: "Returns keycloak password URL handoff"
+    after: "Triggers backend execute-actions-email and returns action status"
+  - endpoint: "POST /v1/me/settings/email-change"
+    before: "Stores pending email + returns keycloak personal-info URL handoff"
+    after: "Stores pending email + triggers backend execute-actions-email + returns action status"
+
+risk_controls:
+  - "Add per-principal cooldown (e.g., 60s) for password-reset/email-change actions."
+  - "Add circuit-breaker handling for repeated Keycloak failures."
+  - "Ensure audit helper failures do not leak sensitive context to clients."
+
+definition_of_done:
+  - "URL handoff no longer required for password reset/email update in normal flow."
+  - "Audit events emitted for all settings/account action mutations."
+  - "Playwright e2e coverage exists for /settings happy/error paths."
+  - "New errors localized in en/de and tests updated."

@@ -1,0 +1,75 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "dibaso-suite-manifest/v1",
+  "title": "dibaso Suite Manifest",
+  "description": "Defines a test suite that can be executed by the dibaso suite runner.",
+  "type": "object",
+  "required": ["schema", "suite_id", "suite_type", "tests"],
+  "properties": {
+    "schema": {
+      "type": "string",
+      "const": "dibaso-suite-manifest/v1"
+    },
+    "suite_id": {
+      "type": "string",
+      "description": "Unique identifier for this suite."
+    },
+    "suite_type": {
+      "type": "string",
+      "enum": ["framework", "extension", "bundle"],
+      "description": "Distinguishes framework-level, per-extension, and per-bundle suites."
+    },
+    "description": {
+      "type": "string"
+    },
+    "extension_id": {
+      "type": "string",
+      "description": "Required when suite_type is 'extension'."
+    },
+    "bundle_id": {
+      "type": "string",
+      "description": "Required when suite_type is 'bundle'."
+    },
+    "tests": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["test_id", "name", "command"],
+        "properties": {
+          "test_id": {
+            "type": "string",
+            "description": "Unique test identifier within the suite."
+          },
+          "name": {
+            "type": "string",
+            "description": "Human-readable test name."
+          },
+          "command": {
+            "type": "string",
+            "description": "pytest invocation or shell command to run."
+          },
+          "timeout_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 300
+          },
+          "required": {
+            "type": "boolean",
+            "default": true,
+            "description": "If true, suite fails when this test fails."
+          },
+          "markers": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "pytest markers (e.g. ['integration', 'slow'])."
+          }
+        }
+      }
+    },
+    "metadata": {
+      "type": "object",
+      "description": "Arbitrary key-value metadata for reporting."
+    }
+  }
+}

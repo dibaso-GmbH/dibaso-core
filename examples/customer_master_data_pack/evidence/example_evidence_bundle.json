@@ -1,0 +1,90 @@
+{
+  "schema": "dibaso-evidence-bundle/v1",
+  "description": "Example evidence bundle for the Customer Master Data Stewardship flagship workflow.",
+  "workflow": "customer_master_data_stewardship",
+  "generated_at": "2026-03-24T10:15:00Z",
+  "entries": [
+    {
+      "step": "create_contact",
+      "request_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+      "trace_id": "00-abc123def456abc123def456abc123de-0123456789abcdef-01",
+      "input": {
+        "first_name": "Rainer",
+        "last_name": "Meyer",
+        "street_line": "Rhonestrasse 14",
+        "postal_code": "1204",
+        "city": "Genf",
+        "country_code": "CH"
+      },
+      "normalization": {
+        "normalizer_backend": "rust",
+        "address_hash": "ch:1204:geneve:rue_du_rhone_14",
+        "full_name_key": "RAINER|MEYER",
+        "surname_norm": "MEYER",
+        "given_names_norm": "RAINER",
+        "surname_cologne": "67",
+        "given_name_tokens": [
+          {"token": "RAINER", "is_initial": false}
+        ],
+        "normalized_address": {
+          "country_code": "CH",
+          "postal_code": "1204",
+          "city": "GENEVE",
+          "street_line": "RUE DU RHONE 14"
+        }
+      },
+      "outcome": "CREATED_NEW_PARTY_NEW_LOCATION",
+      "party_id": "d1e2f3a4-b5c6-7890-1234-567890abcdef",
+      "location_id": "f1e2d3c4-b5a6-7890-fedc-ba0987654321"
+    },
+    {
+      "step": "duplicate_detection",
+      "request_id": "b2c3d4e5-f6a7-8901-bcde-f12345678901",
+      "trace_id": "00-bcd234efa567bcd234efa567bcd234ef-1234567890abcdef-01",
+      "input": {
+        "first_name": "Reiner",
+        "last_name": "Meier",
+        "street_line": "Bahnhofstrasse 1",
+        "postal_code": "8001",
+        "city": "Zurich",
+        "country_code": "CH"
+      },
+      "normalization": {
+        "normalizer_backend": "rust",
+        "address_hash": "ch:8001:zuerich:bahnhofstrasse_1",
+        "full_name_key": "REINER|MEIER",
+        "surname_norm": "MEIER",
+        "given_names_norm": "REINER",
+        "surname_cologne": "67",
+        "given_name_tokens": [
+          {"token": "REINER", "is_initial": false}
+        ]
+      },
+      "match_scoring": {
+        "match_score": 0.59,
+        "match_routing": "HITL_REVIEW",
+        "name_score": {
+          "surname_score": 0.85,
+          "given_name_factor": 0.70,
+          "combined": 0.60
+        },
+        "address_score": {
+          "score": 0.20
+        }
+      },
+      "outcome": "POSSIBLE_DUPLICATE_REVIEW_REQUIRED",
+      "existing_party_id": "d1e2f3a4-b5c6-7890-1234-567890abcdef"
+    },
+    {
+      "step": "hitl_resolve",
+      "request_id": "c3d4e5f6-a7b8-9012-cdef-123456789012",
+      "trace_id": "00-cde345fab678cde345fab678cde345fa-2345678901abcdef-01",
+      "response_id": "e1f2a3b4-c5d6-7890-abcd-ef0123456789",
+      "decision": "create_new_at_new_location",
+      "decided_by": "principal:human:00000000-0000-0000-0000-000000000001",
+      "decided_at": "2026-03-20T10:16:30Z",
+      "outcome": "CREATED_NEW_PARTY_NEW_LOCATION",
+      "party_id": "a2b3c4d5-e6f7-8901-2345-678901abcdef"
+    }
+  ]
+}

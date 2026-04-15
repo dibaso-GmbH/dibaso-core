@@ -1,0 +1,548 @@
+# 008 — Platform Event Envelope Execution Plan
+#
+# Step-by-step implementation guide for
+# 008_platform_event_envelope.yaml (3 workstreams: PEE-001/002/003).
+#
+# Repository baseline at time of writing:
+#   - Alembic head: 0002 (0001_baseline → 0002_composition_framework)
+#   - libs/dibaso_common/src/dibaso_common/eventing/: does NOT exist
+#   - libs/dibaso_common __all__ exports: errors, jsonx, logging, observability,
+#     otel, runtime, security, db
+#   - docs/architecture/extension_lifecycle.md: does NOT exist
+#     (closest: extensions_model.md, extension_activation_runtime.md)
+#   - tests/unit/: no test_event*.py files yet
+
+schema_version: "1.0"
+plan_id: "platform_event_envelope_execution_v1"
+parent_plan: "008_platform_event_envelope.yaml"
+status: "complete"
+completed_at: "2026-03-26"
+completion_notes: >
+  All 4 phases executed. 14/14 unit tests pass. 5 new files created,
+  10 existing files modified. Package release: 771 files.
+last_updated: "2026-03-26"
+
+# ═══════════════════════════════════════════════════════════════════════
+# PHASE 1 — PEE-001: Shared Event Envelope in dibaso_common
+# ═══════════════════════════════════════════════════════════════════════
+
+phases:
+  - id: "PHASE-1"
+    workstream: "PEE-001"
+    title: "Shared event envelope in dibaso_common"
+    estimated_files_touched: 8
+    depends_on: []
+    steps:
+      - id: "1.1"
+        action: "Create eventing package directory"
+        detail: >
+          Create the eventing subpackage under dibaso_common:
+            libs/dibaso_common/src/dibaso_common/eventing/__init__.py
+          The __init__.py re-exports the public API:
+            from dibaso_common.eventing.envelope import EventEnvelope, build_envelope, serialize_envelope
+            from dibaso_common.eventing.categories import EventCategory
+            __all__ = ["EventEnvelope", "EventCategory", "build_envelope", "serialize_envelope"]
+        file: "libs/dibaso_common/src/dibaso_common/eventing/__init__.py"
+
+      - id: "1.2"
+        action: "Implement EventCategory enum"
+        detail: >
+          Create libs/dibaso_common/src/dibaso_common/eventing/categories.py:
+
+          from enum import StrEnum
+
+          class EventCategory(StrEnum):
+              COLLABORATION = "collaboration"
+              APPROVAL = "approval"
+              EXTENSION = "extension"
+              WORKER = "worker"
+              GATEWAY = "gateway"
+              SECURITY = "security"
+              SYSTEM = "system"
+
+          Use StrEnum so categories serialize to plain strings in JSON.
+          Add a module-level docstring explaining these are platform-wide
+          event categories; subsystem-specific event types live in their
+          own libraries (e.g., dibaso_collaboration.events).
+        file: "libs/dibaso_common/src/dibaso_common/eventing/categories.py"
+
+      - id: "1.3"
+        action: "Implement EventEnvelope model"
+        detail: >
+          Create libs/dibaso_common/src/dibaso_common/eventing/envelope.py:
+
+          CloudEvents-inspired Pydantic BaseModel:
+
+          class EventEnvelope(BaseModel):
+              model_config = ConfigDict(frozen=True)
+
+              event_id:             uuid.UUID = Field(default_factory=uuid.uuid4)
+              type:                 str                   # e.g. "collab.comment.created"
+              source:               str                   # e.g. "core_api", "job_worker"
+              category:             EventCategory
+              subject:              str | None    = None   # human-readable subject line
+              resource_urn:         str | None    = None   # e.g. "urn:dibaso:mdm:customer:123"
+              tenant_id:            uuid.UUID
+              visibility_scope:     str | None    = None   # e.g. "TENANT_INTERNAL"
+              actor_principal_id:   uuid.UUID | None = None
+              data:                 dict          = Field(default_factory=dict)
+              occurred_at:          datetime      = Field(default_factory=lambda: datetime.now(timezone.utc))
+              trace_id:             str | None    = None
+              request_id:           str | None    = None
+
+          Required fields: type, source, category, tenant_id.
+          All other fields have sensible defaults (uuid4, now(), None, {}).
+
+          Helper functions in the same module:
+
+          def build_envelope(
+              *,
+              type: str,
+              source: str,
+              category: EventCategory,
+              tenant_id: uuid.UUID,
+              resource_urn: str | None = None,
+              actor_principal_id: uuid.UUID | None = None,
+              data: dict | None = None,
+              visibility_scope: str | None = None,
+              subject: str | None = None,
+              trace_id: str | None = None,
+              request_id: str | None = None,
+          ) -> EventEnvelope:
+              """Convenience factory for creating an envelope from keyword args."""
+              return EventEnvelope(
+                  type=type,
+                  source=source,
+                  category=category,
+                  tenant_id=tenant_id,
+                  resource_urn=resource_urn,
+                  actor_principal_id=actor_principal_id,
+                  data=data or {},
+                  visibility_scope=visibility_scope,
+                  subject=subject,
+                  trace_id=trace_id,
+                  request_id=request_id,
+              )
+
+          def serialize_envelope(envelope: EventEnvelope) -> str:
+              """Serialize an envelope to a JSON string using Pydantic v2."""
+              return envelope.model_dump_json()
+
+          def deserialize_envelope(raw: str | bytes) -> EventEnvelope:
+              """Deserialize a JSON string back into an EventEnvelope."""
+              return EventEnvelope.model_validate_json(raw)
+
+          Design constraints:
+            - No collaboration-specific fields (thread_id, comment_id, annotation_id)
+            - No dependency on dibaso_collaboration
+            - No external CloudEvents library dependency
+            - Model is frozen (immutable after creation)
+            - Pydantic v2 (already a dibaso_common dependency)
+        file: "libs/dibaso_common/src/dibaso_common/eventing/envelope.py"
+
+      - id: "1.4"
+        action: "Register eventing in dibaso_common __init__.py"
+        detail: >
+          Add "eventing" to the __all__ list in
+          libs/dibaso_common/src/dibaso_common/__init__.py.
+
+          Current __all__:
+            ["errors", "jsonx", "logging", "observability", "otel", "runtime", "security", "db"]
+          After:
+            ["errors", "eventing", "jsonx", "logging", "observability", "otel", "runtime", "security", "db"]
+
+          Keep alphabetical order. No lazy import needed — eventing is a
+          lightweight pure-Python module with only Pydantic as a dependency.
+        file: "libs/dibaso_common/src/dibaso_common/__init__.py"
+        verify: '.venv/bin/python -c "from dibaso_common.eventing import EventEnvelope, EventCategory; print(\"OK\")"'
+
+      - id: "1.5"
+        action: "Create unit tests"
+        detail: >
+          Create tests/unit/test_event_envelope.py with the following test cases:
+
+          test_envelope_required_fields():
+            - Build an envelope with only required fields (type, source, category, tenant_id)
+            - Assert event_id is auto-generated UUID
+            - Assert occurred_at is populated
+            - Assert data defaults to {}
+
+          test_envelope_all_fields():
+            - Build an envelope with every field populated
+            - Assert all values are preserved
+
+          test_envelope_missing_required_field_raises():
+            - Attempt to create an envelope without type → ValidationError
+            - Attempt without source → ValidationError
+            - Attempt without category → ValidationError
+            - Attempt without tenant_id → ValidationError
+
+          test_envelope_is_frozen():
+            - Create an envelope, attempt to set a field → TypeError/ValidationError
+
+          test_serialization_roundtrip():
+            - Build envelope → serialize_envelope() → deserialize_envelope()
+            - Assert original == deserialized
+
+          test_serialize_envelope_json_format():
+            - Serialize an envelope, parse with json.loads()
+            - Assert expected keys present, datetime is ISO 8601, UUID is string
+
+          test_event_category_values():
+            - Assert all 7 category values exist
+            - Assert they are plain strings (StrEnum)
+            - Assert str(EventCategory.COLLABORATION) == "collaboration"
+
+          test_build_envelope_helper():
+            - Use build_envelope() with kwargs
+            - Assert returned type is EventEnvelope
+            - Assert values match input
+
+          test_build_envelope_defaults():
+            - Call build_envelope() with only required kwargs
+            - Assert data == {}, other optionals are None
+
+          test_category_not_arbitrary_string():
+            - Passing an invalid category string should raise ValidationError
+        file: "tests/unit/test_event_envelope.py"
+        verify: "pytest tests/unit/test_event_envelope.py -v"
+
+      - id: "1.6"
+        action: "Update libs/dibaso_common/README.md"
+        detail: >
+          Add an entry to the "Important sub-areas" section:
+
+          ### eventing
+          Platform-wide event envelope contract (`EventEnvelope`) and category
+          taxonomy (`EventCategory`). CloudEvents-inspired but with no external
+          dependency. Used by collaboration, worker, composition, and gateway
+          subsystems to emit normalized events for SSE streams, inbox fan-out,
+          and audit trails.
+
+          Also add to "Responsibilities" bullet list:
+            - Event envelope normalization (eventing/)
+
+          Add to "Related docs":
+            - docs/development/realtime_delivery.md — SSE and push delivery conventions
+        files:
+          - "libs/dibaso_common/README.md"
+
+      - id: "1.7"
+        action: "Update TECHNICAL_README.md"
+        detail: >
+          In the "Subsystem map" section (around line 115), add a row or
+          subsection for the eventing envelope:
+
+          | `libs/dibaso_common/eventing/` | Platform event envelope — `EventEnvelope` model and `EventCategory` taxonomy. Used by collaboration, workers, and extensions. |
+
+          If there is a "Database schemas" or similar section, note that
+          collab.notification_event (coming in 006) will store serialized envelopes.
+        file: "TECHNICAL_README.md"
+
+    acceptance_gate:
+      - '.venv/bin/python -c "from dibaso_common.eventing import EventEnvelope, EventCategory, build_envelope, serialize_envelope"'
+      - "pytest tests/unit/test_event_envelope.py -v  # all pass"
+      - "No dependency on dibaso_collaboration or external CloudEvents lib"
+      - "EventEnvelope has no collaboration-specific fields"
+
+  # ═══════════════════════════════════════════════════════════════════════
+  # PHASE 2 — PEE-002: SSE and Push Delivery Conventions Doc
+  # ═══════════════════════════════════════════════════════════════════════
+
+  - id: "PHASE-2"
+    workstream: "PEE-002"
+    title: "SSE and push delivery conventions doc"
+    estimated_files_touched: 2
+    depends_on: ["PHASE-1"]
+    steps:
+      - id: "2.1"
+        action: "Create realtime delivery conventions document"
+        detail: >
+          Create docs/development/realtime_delivery.md with the following
+          sections:
+
+          # Realtime Delivery Conventions
+
+          ## Transport matrix
+
+          | Channel | Use case | Protocol | Direction |
+          |---------|----------|----------|-----------|
+          | SSE     | Inbox updates, worker progress, extension activation status, service availability | text/event-stream (HTTP/1.1+) | Server → Client |
+          | Web Push | Background delivery when tab is closed or user is away | RFC 8030 via pywebpush | Server → Browser |
+          | WebSocket | **Deferred** — not justified in current phase | — | — |
+
+          ## SSE conventions
+
+          ### Event shape
+          All SSE data payloads MUST be a serialized EventEnvelope (JSON):
+            event: <EventEnvelope.type>
+            data: <serialize_envelope(envelope)>
+            id: <EventEnvelope.event_id>
+
+          ### Connection lifecycle
+          - Client connects to GET /v1/collab/stream with Authorization header
+          - Server opens text/event-stream response
+          - Server emits events as they occur (via LISTEN/NOTIFY or polling)
+          - Client reconnects with Last-Event-ID on disconnect
+          - Exponential backoff: 1s, 2s, 4s, 8s, max 30s
+
+          ### Connection density
+          - Current model: one SSE connection per browser tab per user
+          - Future: edge_gateway may act as SSE proxy / fan-out to reduce
+            core_api connection pressure
+          - Guidance: do not design callers that open multiple SSE connections
+
+          ## Web Push conventions
+
+          ### When to use
+          - User is not active in the application (tab closed, device idle)
+          - High-priority notifications (approval requests, mentions)
+
+          ### Secure context requirements
+          - Web Push requires HTTPS (or localhost for dev)
+          - dev_fast mode: push NOT available (HTTP only)
+          - dev_secure mode: push available (mTLS via Caddy + localhost cert)
+          - Production: push available behind HTTPS
+
+          ### Existing substrate
+          - apps/core_api/src/core_api/push_api.py  → subscription CRUD
+          - libs/dibaso_common/src/dibaso_common/notifications/web_push.py → VAPID delivery
+          - apps/ui_shell/src/service-worker.ts → push event listener
+          - apps/ui_shell/src/lib/components/PushNotificationPanel.svelte → UI opt-in
+
+          ## Non-collaboration use cases
+          These subsystems should also emit EventEnvelope over SSE when
+          realtime feedback is appropriate:
+          - Extension activation progress (CCF activator.py)
+          - Worker job status (job_worker heartbeat / completion)
+          - Service availability changes (health check status)
+
+          ## What is deferred
+          - WebSockets: adds bidirectional complexity not needed for one-way
+            event streams. Reconsider if interactive features (collaborative
+            editing, live cursors) are added.
+          - NATS/Kafka/Redis Streams: no external message broker. Currently
+            DB-backed (LISTEN/NOTIFY or polling). Introduce if connection
+            density becomes a bottleneck.
+        file: "docs/development/realtime_delivery.md"
+
+      - id: "2.2"
+        action: "Update docs/development/README.md"
+        detail: >
+          Add an entry to the "Current contents" section in
+          docs/development/README.md:
+
+          - **realtime_delivery.md** — SSE and Web Push delivery conventions,
+            transport matrix, event shape, secure-context requirements.
+
+          If there is a list or table, add it in alphabetical order.
+        file: "docs/development/README.md"
+
+    acceptance_gate:
+      - "test -f docs/development/realtime_delivery.md"
+      - "grep -q 'EventEnvelope' docs/development/realtime_delivery.md"
+      - "At least one non-collaboration use case named (extension activation, worker status)"
+      - "SSE event shape documented with event/data/id fields"
+
+  # ═══════════════════════════════════════════════════════════════════════
+  # PHASE 3 — PEE-003: Extension Lifecycle Event Guidance
+  # ═══════════════════════════════════════════════════════════════════════
+
+  - id: "PHASE-3"
+    workstream: "PEE-003"
+    title: "Extension lifecycle event guidance"
+    estimated_files_touched: 3
+    depends_on: ["PHASE-1"]
+    steps:
+      - id: "3.1"
+        action: "Add eventing section to dibaso_composition README"
+        detail: >
+          Add a new section to libs/dibaso_composition/README.md, after the
+          existing "Key modules" or "Related docs" section:
+
+          ## Event envelope integration
+
+          When the collaboration infrastructure (006) is available, extension
+          lifecycle operations should emit `EventEnvelope` records from
+          `dibaso_common.eventing`. Recommended event types:
+
+          | Lifecycle event | `type` string | `category` | When emitted |
+          |----------------|--------------|-----------|-------------|
+          | Extension activated | `extension.activated` | `EXTENSION` | After successful activation |
+          | Extension deactivated | `extension.deactivated` | `EXTENSION` | After deactivation |
+          | Snapshot created | `extension.snapshot.created` | `EXTENSION` | After snapshot is persisted |
+          | Review requested | `extension.review.requested` | `EXTENSION` | When review workflow starts |
+          | Review completed | `extension.review.completed` | `EXTENSION` | When review is approved/rejected |
+
+          These envelope records can be:
+          - Emitted over SSE for live activation progress feedback
+          - Fan-out to notification inbox for relevant stakeholders
+          - Referenced by `resource_urn` for comments/annotations (006)
+
+          **Important**: This is a convention guide only. No code changes to
+          activator.py, snapshot.py, or any composition module are made in
+          this plan. Code changes will happen when 006 is implemented and
+          the collaboration infrastructure is available.
+        file: "libs/dibaso_composition/README.md"
+
+      - id: "3.2"
+        action: "Create extension lifecycle architecture doc"
+        detail: >
+          The plan references docs/architecture/extension_lifecycle.md but
+          it does not exist. The closest files are:
+            - docs/architecture/extension_activation_runtime.md
+            - docs/architecture/extensions_model.md
+
+          Decision: add a new section to the existing
+          docs/architecture/extensions_model.md rather than creating a
+          separate file, since extension_lifecycle concepts are covered there.
+
+          Add after the existing content:
+
+          ## Extension lifecycle events and collaboration anchors
+
+          Extension lifecycle transitions (activation, deactivation, snapshot,
+          review) are candidates for event envelope emission using the shared
+          `EventEnvelope` from `dibaso_common.eventing` (see 008).
+
+          ### Resource URN anchoring
+
+          Activation and review artifacts can be referenced by `resource_urn`
+          in the collaboration model (006):
+
+          | Artifact | URN pattern | Example |
+          |----------|------------|---------|
+          | Extension activation | `urn:dibaso:ext:activation:{activation_id}` | `urn:dibaso:ext:activation:a1b2c3` |
+          | Extension snapshot | `urn:dibaso:ext:snapshot:{snapshot_id}` | `urn:dibaso:ext:snapshot:d4e5f6` |
+          | Extension review | `urn:dibaso:ext:review:{review_id}` | `urn:dibaso:ext:review:g7h8i9` |
+
+          This allows threads, comments, and annotations from the
+          collaboration framework to attach to extension review artifacts,
+          enabling structured review workflows with discussion.
+
+          **Note**: This section documents the planned convention. Code
+          integration will occur during 006 implementation (COLLAB-003
+          events.py and COLLAB-004 API routes).
+        file: "docs/architecture/extensions_model.md"
+        fallback: "If extensions_model.md does not exist, create docs/architecture/extension_lifecycle.md as a new file."
+
+      - id: "3.3"
+        action: "Cross-reference from extension_activation_runtime.md"
+        detail: >
+          Add a brief note to docs/architecture/extension_activation_runtime.md
+          (if it exists) referencing the event envelope convention:
+
+          > **Event envelope**: Activation events should emit `EventEnvelope`
+          > records when the collaboration infrastructure is available.
+          > See `docs/architecture/extensions_model.md` for URN patterns
+          > and `docs/development/realtime_delivery.md` for SSE conventions.
+
+          Place this in the "Related" or "See also" section, or at the end.
+        file: "docs/architecture/extension_activation_runtime.md"
+        conditional: "Only if the file exists and has a suitable insertion point."
+
+    acceptance_gate:
+      - "grep -q 'EventEnvelope' libs/dibaso_composition/README.md"
+      - "grep -q 'resource_urn' docs/architecture/extensions_model.md"
+      - "No code changes to activator.py or snapshot.py"
+
+  # ═══════════════════════════════════════════════════════════════════════
+  # PHASE 4 — Final Validation & Index Regeneration
+  # ═══════════════════════════════════════════════════════════════════════
+
+  - id: "PHASE-4"
+    title: "Final validation & index regeneration"
+    estimated_files_touched: 3
+    depends_on: ["PHASE-1", "PHASE-2", "PHASE-3"]
+    steps:
+      - id: "4.1"
+        action: "Run all validation commands from 008"
+        commands:
+          - "pytest tests/unit/test_event_envelope.py -v"
+          - '.venv/bin/python -c "from dibaso_common.eventing import EventEnvelope, EventCategory"'
+          - "test -f docs/development/realtime_delivery.md"
+          - ".venv/bin/python scripts/generate_readme_index.py . -o README_INDEX.md --check || true"
+
+      - id: "4.2"
+        action: "Regenerate indexes"
+        commands:
+          - ".venv/bin/python scripts/generate_readme_index.py . -o README_INDEX.md"
+          - ".venv/bin/python scripts/generate_readme_index.py . -o AGENT_CHECKLIST_INDEX.md --checklists"
+        verify:
+          - ".venv/bin/python scripts/generate_readme_index.py . -o README_INDEX.md --check"
+          - ".venv/bin/python scripts/generate_readme_index.py . -o AGENT_CHECKLIST_INDEX.md --checklists --check"
+
+      - id: "4.3"
+        action: "Validate package release"
+        command: >
+          .venv/bin/python scripts/package_release.py --src . --output dist/dibaso-core.zip
+          --manifest dist/artifact-manifest.json
+        verify: ".venv/bin/python scripts/verify_artifact.py dist/dibaso-core.zip"
+
+      - id: "4.4"
+        action: "Update plan status"
+        detail: >
+          Set status to "complete" in:
+            - _devel/008_platform_event_envelope.yaml
+            - _devel/008_platform_event_envelope_execution.yaml (this file)
+          Add completed_at date and notes.
+        files:
+          - "_devel/008_platform_event_envelope.yaml"
+          - "_devel/008_platform_event_envelope_execution.yaml"
+
+    acceptance_gate:
+      - "All unit tests pass"
+      - "Indexes regenerate cleanly"
+      - "Package release succeeds"
+      - "No collaboration-specific logic in dibaso_common.eventing"
+
+# ═══════════════════════════════════════════════════════════════════════
+# DEPENDENCY GRAPH
+# ═══════════════════════════════════════════════════════════════════════
+#
+#   PHASE-1 (PEE-001: event envelope)
+#      │
+#      ├───────────────┐
+#      │               │
+#   PHASE-2          PHASE-3
+#   (PEE-002: SSE    (PEE-003: extension
+#    conventions)     lifecycle guidance)
+#      │               │
+#      └───────┬───────┘
+#              │
+#           PHASE-4
+#        (validation)
+
+# ═══════════════════════════════════════════════════════════════════════
+# FILE INVENTORY
+# ═══════════════════════════════════════════════════════════════════════
+
+file_inventory:
+  new_files:
+    - "libs/dibaso_common/src/dibaso_common/eventing/__init__.py"
+    - "libs/dibaso_common/src/dibaso_common/eventing/envelope.py"
+    - "libs/dibaso_common/src/dibaso_common/eventing/categories.py"
+    - "tests/unit/test_event_envelope.py"
+    - "docs/development/realtime_delivery.md"
+  modified_files:
+    - "libs/dibaso_common/src/dibaso_common/__init__.py"
+    - "libs/dibaso_common/README.md"
+    - "libs/dibaso_composition/README.md"
+    - "docs/architecture/extensions_model.md"
+    - "docs/architecture/extension_activation_runtime.md"
+    - "docs/development/README.md"
+    - "TECHNICAL_README.md"
+    - "README_INDEX.md"
+    - "AGENT_CHECKLIST_INDEX.md"
+    - "_devel/008_platform_event_envelope.yaml"
+
+# ═══════════════════════════════════════════════════════════════════════
+# RELATIONSHIP TO 006
+# ═══════════════════════════════════════════════════════════════════════
+#
+# After this plan is complete, 006 COLLAB-003 can:
+#   from dibaso_common.eventing import EventEnvelope, EventCategory, build_envelope
+# and create collaboration-specific event wrappers in
+#   libs/dibaso_collaboration/src/dibaso_collaboration/events.py
+#
+# No blocking dependency from 008 on 006. 008 is a pure prerequisite.

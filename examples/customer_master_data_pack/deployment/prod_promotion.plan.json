@@ -1,0 +1,6 @@
+{
+  "bundle_id": "customer-master-data-pack",
+  "strategy": "preview_clone_apply_validate_promote",
+  "requires_hitl": true,
+  "notes": "Auto-promotion disabled because the bundle includes the FINANCIAL_SENSITIVE party-bank-accounts extension."
+}

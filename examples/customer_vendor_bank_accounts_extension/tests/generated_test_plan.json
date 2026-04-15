@@ -1,0 +1,41 @@
+{
+  "extension_id": "party-bank-accounts",
+  "tests": [
+    {
+      "name": "schema_tables_exist",
+      "description": "All bank-account master-data tables exist."
+    },
+    {
+      "name": "api_roundtrip_create_bank_account",
+      "description": "Create and read a party bank account via API."
+    },
+    {
+      "name": "local_validation_iban_bic",
+      "description": "Deterministic IBAN/BIC validators accept good values and reject bad ones."
+    },
+    {
+      "name": "external_validation_warning_only",
+      "description": "External validator outage yields warning, not failure."
+    },
+    {
+      "name": "ui_tabs_present",
+      "description": "Customer and vendor cards expose the Bank Accounts tab."
+    },
+    {
+      "name": "portal_hidden",
+      "description": "Partner portals cannot see bank-account master data."
+    },
+    {
+      "name": "default_account_uniqueness",
+      "description": "Only one default account per party/role/usage."
+    },
+    {
+      "name": "extension_concurrence",
+      "description": "Notes + LinkedIn + Bank Accounts extensions compose without hard conflicts."
+    },
+    {
+      "name": "migration_additive",
+      "description": "Migration is additive and online-eligible."
+    }
+  ]
+}

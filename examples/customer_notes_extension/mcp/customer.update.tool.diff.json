@@ -1,0 +1,13 @@
+{
+  "tool": "update_customer",
+  "change": {
+    "action": "add_input_field",
+    "field": {
+      "name": "notes",
+      "type": "string",
+      "required": false,
+      "maxLength": 2000,
+      "description": "Internal logistics note. Hidden from partner portals."
+    }
+  }
+}

@@ -1,0 +1,138 @@
+# Reusable Python CI — lint, unit tests, contract tests, doc checks.
+# Called by the top-level ci.yml orchestrator.
+name: python-ci
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  lint-and-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5  # v4.3.1
+
+      - name: Set up Python 3.14
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
+        with:
+          python-version: "3.14"
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@0c5e2b8115b80b4c7c5ddf6ffdd634974642d182  # v5.4.1
+        with:
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
+
+      - name: Validate lockfiles
+        run: python scripts/check_lockfiles.py
+
+      - name: Sync Python workspace (frozen, skip Rust bindings)
+        run: uv sync --frozen --all-packages --no-install-package dibaso-rust-bindings
+
+      - name: Ruff
+        run: |
+          uv run ruff check .
+          uv run ruff format --check .
+
+      - name: Check README index freshness
+        run: |
+          python scripts/generate_readme_index.py . -o README_INDEX.md --check
+          python scripts/generate_readme_index.py . -o AGENT_CHECKLIST_INDEX.md --checklists --check
+
+      - name: Documentation denylist check
+        run: |
+          # Fail if any denied pattern appears in active docs.
+          # Excludes: _devel/, docs/history/, _archive, generated outputs, vendored dirs.
+          HITS=0
+          while IFS= read -r pattern; do
+            [[ "$pattern" =~ ^#.*$ || -z "$pattern" ]] && continue
+            FOUND=$(grep -ri --include='*.md' --include='*.yaml' -l "$pattern" . \
+              | grep -v '_devel/' | grep -v '_archive' | grep -v 'docs/history/' \
+              | grep -v 'node_modules' | grep -v 'target/' | grep -v '.venv' \
+              | grep -v 'extracted_skills/' | grep -v 'RELEASE_NOTES.md' || true)
+            if [ -n "$FOUND" ]; then
+              echo "::error::Denied pattern '$pattern' found in: $FOUND"
+              HITS=$((HITS + 1))
+            fi
+          done < scripts/doc_denylist.txt
+          if [ "$HITS" -gt 0 ]; then
+            echo "::error::$HITS denied pattern(s) found in active docs."
+            exit 1
+          fi
+
+      - name: Verify infra directories have READMEs
+        run: |
+          MISSING=0
+          for dir in infra/*/; do
+            if [ ! -f "${dir}README.md" ]; then
+              echo "::warning::Missing README.md in ${dir}"
+              MISSING=$((MISSING + 1))
+            fi
+          done
+          if [ "$MISSING" -gt 0 ]; then
+            echo "::error::$MISSING infra/ subdirectory(ies) missing README.md"
+            exit 1
+          fi
+
+      - name: Pytest (unit)
+        run: uv run pytest -q -m "not integration"
+
+      - name: Contract compliance tests
+        run: uv run pytest tests/contracts -q
+
+      - name: Verify skill registry freshness
+        run: uv run python scripts/verify_skill_registry.py
+
+      - name: Query catalog dry-run
+        run: uv run python scripts/generate_query_catalog.py --dry-run
+
+  integration-docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DIBASO_AI_DEMO_MOCK: "1"
+      DIBASO_AUTH_MODE: dev
+      TESTCONTAINERS_RYUK_DISABLED: "true"
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5  # v4.3.1
+
+      - name: Set up Python 3.14
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
+        with:
+          python-version: "3.14"
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@0c5e2b8115b80b4c7c5ddf6ffdd634974642d182  # v5.4.1
+        with:
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
+
+      - name: Sync Python workspace (frozen, skip Rust bindings)
+        run: uv sync --frozen --all-packages --no-install-package dibaso-rust-bindings
+
+      - name: Install optional test deps
+        run: uv pip install openai
+
+      - name: Pull test container images
+        run: docker pull postgres:17
+
+      - name: Run integration tests with coverage
+        run: |
+          uv run pytest -m integration -q --timeout=120 \
+            --cov=libs --cov=apps \
+            --cov-report=term-missing \
+            --cov-report=html:coverage-html
+        # TODO: Add --cov-fail-under=<threshold> after first run establishes baseline.
+
+      - name: Enterprise Core boundary tests
+        run: uv run pytest tests/integration -k enterprise_core -q --timeout=60
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        with:
+          name: coverage-report
+          path: coverage-html/

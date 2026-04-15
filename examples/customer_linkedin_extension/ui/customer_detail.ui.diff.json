@@ -1,0 +1,13 @@
+{
+  "form": "customer_detail",
+  "patch": {
+    "section": "contact_information",
+    "insert_after": "email",
+    "field": {
+      "key": "linkedin_profile_url",
+      "label": "LinkedIn Profile URL",
+      "widget": "url",
+      "placeholder": "https://www.linkedin.com/in/..."
+    }
+  }
+}

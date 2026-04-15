@@ -1,0 +1,13 @@
+{
+  "form_key": "customer_detail",
+  "action": "add_tab",
+  "tab": {
+    "key": "bank_accounts",
+    "title": "Bank Accounts",
+    "lazy_load": true,
+    "components": [
+      "bank_accounts_grid",
+      "direct_debit_summary"
+    ]
+  }
+}

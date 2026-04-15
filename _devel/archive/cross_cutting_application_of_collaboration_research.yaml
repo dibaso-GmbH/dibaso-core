@@ -1,0 +1,550 @@
+version: "1.0"
+document_id: "cross_cutting_application_of_collaboration_research"
+title: "Applying Collaboration Foundation Research Across dibaso-core"
+status: "proposed"
+repository_baseline: "dibaso-core current baseline after historical Phase 0 and Phase 1 closure"
+date: "2026-03-25"
+purpose:
+  summary: >
+    Determine which patterns from the Collaboration Foundation research should be reused in
+    other parts of the repository, and define a concrete implementation plan so future agents
+    can apply the reusable parts without turning collaboration into a new monolith.
+  key_question: >
+    Can the results of the Collaboration Foundation research be applied elsewhere in the repo?
+  short_answer: >
+    Yes. Several patterns are valuable and should become cross-cutting platform conventions:
+    resource anchoring, group-based access overlays, CloudEvents-style internal event envelopes,
+    SSE-first realtime delivery, secure-context assumptions for PWA/browser capabilities, and
+    explicit separation between Keycloak identity and dibaso domain authorization.
+  non_goal: >
+    This plan does not propose creating a single giant collaboration service that owns all
+    notifications, all comments, all events, and all authorization. The goal is to reuse the
+    useful patterns, not to centralize unrelated concerns.
+
+context:
+  latest_research_source: "Collaboration Foundation research and implementation planning"
+  current_collaboration_decision:
+    chosen_name: "Collaboration Foundation"
+    rejected_names:
+      - "Collaboration Core"
+      - "Collaboration Service"
+      - "Collaboration Engine"
+    rationale: >
+      'Foundation' fits the repo taxonomy better. 'Core' is reserved for product identity and
+      deterministic main API. 'Service' implies a deployable microservice and would encourage
+      premature centralization. 'Engine' suggests an algorithmic subsystem, which does not
+      match comments, annotations, groups, inboxes, and delivery flows.
+  current_repo_shape:
+    strengths:
+      - "deterministic core APIs"
+      - "metadata-driven UI shell"
+      - "MCP server"
+      - "shared observability and AI-runtime foundations"
+      - "composition framework"
+      - "examples and extension packages"
+      - "gateway pattern for proprietary external services"
+    constraints:
+      - "repository must avoid monolithic growth"
+      - "specialized domain/runtime logic may remain proprietary external services"
+      - "PostgreSQL + Keycloak + on-prem assumptions remain valid"
+      - "future semantic work is planned but not actively implemented yet"
+
+critical_analysis:
+  overall_verdict:
+    rating: "high reuse potential with strict boundaries"
+    explanation: >
+      The Collaboration Foundation research contains several platform-grade patterns that are
+      broadly reusable across dibaso-core. However, only the patterns should be reused. The
+      collaboration data model itself should not be copied everywhere. Reuse conventions, event
+      envelopes, security overlays, and resource anchors; do not force every subsystem to become
+      collaboration-shaped.
+  reusable_patterns:
+    - id: "pattern_resource_anchor"
+      name: "Resource-anchored interaction model"
+      value: >
+        A generic resource identifier plus optional anchored annotation model can be reused
+        anywhere the framework needs to attach evidence, comments, review context, or issue
+        notes to a business object or artifact.
+    - id: "pattern_group_overlay"
+      name: "System-managed group overlay"
+      value: >
+        Group-based visibility and membership overlays are useful beyond collaboration. They fit
+        project access, partner portal visibility, prompt/action authorization, and future
+        semantic neighborhoods.
+    - id: "pattern_event_envelope"
+      name: "CloudEvents-inspired internal envelope"
+      value: >
+        A normalized internal event envelope should become a general platform convention for
+        notifications, background jobs, extension activation events, approval events, and gateway
+        health/capability events.
+    - id: "pattern_realtime_delivery"
+      name: "SSE-first realtime delivery with Web Push for background"
+      value: >
+        SSE is a good default for one-way UI updates and status streams. Web Push remains the
+        correct mechanism for background delivery. This should not stay collaboration-only.
+    - id: "pattern_auth_split"
+      name: "Keycloak identity + dibaso domain authorization split"
+      value: >
+        The security split used in Collaboration Foundation should be reused consistently across
+        prompt routing, extension governance, query visibility, and external service capability
+        access.
+    - id: "pattern_secure_context"
+      name: "Secure-context and local dev mode awareness"
+      value: >
+        Browser features that depend on service workers, push, and secure cookies should follow
+        the same dev_fast/dev_secure assumptions everywhere in the frontend and auth flows.
+  patterns_not_to_generalize_blindly:
+    - id: "anti_pattern_everything_is_a_comment"
+      explanation: >
+        Do not convert all audit records, approval records, or deterministic workflow entries
+        into comment/thread objects. Keep collaboration records separate from core audit/event
+        records, even if they share a common envelope or resource anchor.
+    - id: "anti_pattern_collaboration_service_monolith"
+      explanation: >
+        Do not create a single deployable 'Collaboration Service' that owns groups, comments,
+        notifications, approval state, worker events, and external gateway health. That would
+        contradict the framework’s non-monolithic architecture.
+    - id: "anti_pattern_openfga_now"
+      explanation: >
+        OpenFGA-style relationship-based access is a useful conceptual model, but introducing a
+        new external authorization dependency now would overcomplicate the repo. Reuse the ideas,
+        not the dependency, in the current phase.
+    - id: "anti_pattern_websocket_everywhere"
+      explanation: >
+        Do not default to WebSockets everywhere. SSE is simpler, easier to reason about, and
+        sufficient for most one-way updates needed by the current repo.
+
+cross_cutting_targets:
+  - target_id: "core_api"
+    area: "apps/core_api"
+    reason: >
+      Core API owns deterministic domain endpoints, extension activation APIs, and the main
+      request/authorization path. It should consume shared collaboration-derived conventions such
+      as resource anchors, capability-aware visibility checks, and event envelope emission.
+  - target_id: "agent_api"
+    area: "apps/agent_api"
+    reason: >
+      Agent-facing flows will benefit from resource-linked evidence, policy/decision inbox
+      patterns, and normalized event emission for approval/review prompts.
+  - target_id: "mcp_server"
+    area: "apps/mcp_server"
+    reason: >
+      MCP tools and resources need a consistent way to describe visibility, provide evidence, and
+      surface resource-linked collaboration or review context.
+  - target_id: "ui_shell"
+    area: "apps/ui_shell"
+    reason: >
+      UI shell benefits directly from notification/inbox delivery, SSE updates, service worker
+      assumptions, and resource-based drawers/panels that can be reused beyond comments.
+  - target_id: "job_worker"
+    area: "apps/job_worker"
+    reason: >
+      Background work should emit the same event envelope and optionally expose status streams
+      through SSE-friendly APIs. Worker events should be consumable by the inbox/notification
+      system without bespoke one-off code.
+  - target_id: "dibaso_common"
+    area: "libs/dibaso_common"
+    reason: >
+      Shared authorization overlays, service availability helpers, event envelope contracts, and
+      secure-context/browser helper conventions belong here as reusable platform primitives.
+  - target_id: "dibaso_composition"
+    area: "libs/dibaso_composition"
+    reason: >
+      Extension activation and review should emit normalized events, use resource anchors for
+      review artifacts, and integrate with inbox/notification conventions.
+  - target_id: "query_stack"
+    area:
+      - "libs/dibaso_query_contracts"
+      - "libs/dibaso_query_catalog"
+      - "libs/dibaso_query_introspection"
+    reason: >
+      Query results and query metadata need classification, visibility, and optionally
+      subscription/update semantics. Collaboration research can improve read-contract governance
+      and user notification around query-backed changes.
+  - target_id: "external_boundaries"
+    area:
+      - "apps/enterprise_core_gateway"
+      - "future semantic core boundary"
+    reason: >
+      External service capability changes, health degradation, and resource/evidence references
+      should reuse the normalized event and availability model.
+
+decisions:
+  - id: "D1"
+    decision: "Promote resource anchoring to a platform convention"
+    rationale: >
+      A resource identifier should become the common reference point for collaboration, evidence,
+      review, annotation, and some notification contexts. This pattern is broadly useful and does
+      not require centralizing all data.
+  - id: "D2"
+    decision: "Promote group overlays and visibility scopes beyond collaboration"
+    rationale: >
+      The same visibility semantics are useful for collaboration threads, project/team access,
+      portal visibility, prompt security, and future semantic projection visibility.
+  - id: "D3"
+    decision: "Adopt a CloudEvents-inspired internal event envelope"
+    rationale: >
+      The repository needs a normalized shape for internal events. This benefits collaboration,
+      job status, approvals, activation events, and external capability changes.
+  - id: "D4"
+    decision: "Adopt SSE as the default one-way realtime transport"
+    rationale: >
+      SSE is sufficient for most current repo needs and is easier to implement and reason about
+      than WebSockets. Web Push remains for background delivery.
+  - id: "D5"
+    decision: "Do not create a standalone deployable collaboration service in this phase"
+    rationale: >
+      The best implementation against the current repo is a shared library plus deterministic APIs
+      in core_api, fan-out in job_worker, and UI consumption in ui_shell.
+  - id: "D6"
+    decision: "Keep Keycloak as identity and coarse authorization; keep dibaso as domain authorization"
+    rationale: >
+      This split applies cleanly not only to collaboration but to prompt gating, field visibility,
+      extension activation, and external service capability use.
+  - id: "D7"
+    decision: "Apply collaboration research as conventions first, then as domain features"
+    rationale: >
+      Reusable conventions should land in shared libs and deterministic APIs first. Domain-level
+      collaboration features (comments, annotations, inbox) can then consume those conventions.
+
+recommended_new_shared_assets:
+  libraries:
+    - path: "libs/dibaso_collaboration/"
+      purpose: >
+        Shared collaboration foundation library containing models, contracts, authorization helper
+        interfaces, event-envelope helpers, resource anchor helpers, notification DTOs, and
+        integration utilities.
+    - path: "libs/dibaso_common/src/dibaso_common/eventing/"
+      purpose: >
+        Shared platform event-envelope types and helpers used by collaboration, worker, gateways,
+        extension activation, and later semantic projections.
+    - path: "libs/dibaso_common/src/dibaso_common/service_availability/"
+      purpose: >
+        Shared capability discovery and degradation model, reused by collaboration and external
+        service boundaries.
+  docs:
+    - path: "docs/architecture/cross_cutting_collaboration_patterns.md"
+      purpose: "Explain what parts of collaboration are now platform conventions."
+    - path: "docs/architecture/event_envelope.md"
+      purpose: "Describe the internal event envelope contract and usage."
+    - path: "docs/development/realtime_delivery.md"
+      purpose: "Explain SSE vs Push and how to test both."
+    - path: "docs/development/resource_anchor_model.md"
+      purpose: "Explain how resource_urn-like identifiers are used across the platform."
+
+workstreams:
+  - id: "CROSS-001"
+    title: "Introduce shared event envelope primitives"
+    size: "M"
+    risk: "medium"
+    purpose: >
+      Create a CloudEvents-inspired internal event envelope that can be reused by collaboration,
+      background workers, extension activation, enterprise core capability changes, and later
+      semantic projection updates.
+    files_to_create:
+      - "libs/dibaso_common/src/dibaso_common/eventing/__init__.py"
+      - "libs/dibaso_common/src/dibaso_common/eventing/models.py"
+      - "libs/dibaso_common/src/dibaso_common/eventing/helpers.py"
+      - "libs/dibaso_common/src/dibaso_common/eventing/README.md"
+      - "tests/unit/test_event_envelope_models.py"
+    files_to_modify:
+      - "libs/dibaso_common/README.md"
+      - "TECHNICAL_README.md"
+    tasks:
+      - "Define EventEnvelope DTO with id, type, source, subject/resource, tenant_id, visibility_scope, occurred_at, actor, payload, trace/request correlation."
+      - "Add helper functions for building event payloads from deterministic services."
+      - "Document allowed event categories: collaboration, approval, extension, worker, gateway, security."
+      - "Ensure no direct dependency on external CloudEvents library is required unless truly justified."
+    acceptance_criteria:
+      - "Shared event envelope models are importable and documented."
+      - "At least one existing component can emit the envelope without custom one-off JSON shape."
+      - "Unit tests validate envelope serialization and required fields."
+
+  - id: "CROSS-002"
+    title: "Promote resource anchor model beyond collaboration"
+    size: "M"
+    risk: "medium"
+    purpose: >
+      Define a reusable resource identifier and anchor model that can be used by comments,
+      annotations, evidence drawers, extension review artifacts, and external-service-derived
+      resources.
+    dependencies:
+      - "CROSS-001"
+    files_to_create:
+      - "libs/dibaso_collaboration/README.md"
+      - "libs/dibaso_collaboration/AGENT_CHECKLIST.md"
+      - "libs/dibaso_collaboration/src/dibaso_collaboration/__init__.py"
+      - "libs/dibaso_collaboration/src/dibaso_collaboration/resource.py"
+      - "libs/dibaso_collaboration/src/dibaso_collaboration/annotation_models.py"
+      - "tests/unit/test_resource_anchor_model.py"
+    files_to_modify:
+      - "TECHNICAL_README.md"
+      - "README.md"
+    tasks:
+      - "Define ResourceRef / ResourceAnchor DTOs usable outside collaboration."
+      - "Support anchor types such as whole-resource, field anchor, text range, page/box, and generic external reference."
+      - "Document that the same anchor model may be used by evidence drawers and future semantic references."
+    acceptance_criteria:
+      - "ResourceRef and ResourceAnchor exist as reusable contracts."
+      - "The model is documented as cross-cutting, not collaboration-only."
+      - "Tests prove stable serialization and required fields."
+
+  - id: "CROSS-003"
+    title: "Introduce shared service availability and graceful degradation primitives"
+    size: "L"
+    risk: "high"
+    purpose: >
+      Reuse the collaboration research on capability discovery and degrade gracefully across the
+      repo, especially for enterprise_core_gateway and future external boundaries.
+    dependencies:
+      - "CROSS-001"
+    files_to_create:
+      - "libs/dibaso_common/src/dibaso_common/service_availability/__init__.py"
+      - "libs/dibaso_common/src/dibaso_common/service_availability/models.py"
+      - "libs/dibaso_common/src/dibaso_common/service_availability/probe.py"
+      - "libs/dibaso_common/src/dibaso_common/service_availability/cache.py"
+      - "libs/dibaso_common/src/dibaso_common/service_availability/README.md"
+      - "tests/unit/test_service_availability_models.py"
+    files_to_modify:
+      - "apps/core_api/src/core_api/main.py"
+      - "apps/agent_api/src/agent_api/main.py"
+      - "apps/mcp_server/src/mcp_server/main.py"
+      - "apps/ui_shell/src/lib/server/backend.ts"
+    tasks:
+      - "Define ServiceAvailability / CapabilitySnapshot models."
+      - "Add probe and cache helpers with snapshot-style invalidation or TTL policy."
+      - "Expose one shared abstraction consumed by multiple apps instead of duplicating probing logic."
+      - "Document degradation states: unavailable, degraded, partial, mock, external_proprietary."
+    acceptance_criteria:
+      - "A shared capability-discovery abstraction exists."
+      - "At least core_api, agent_api, and ui_shell can consume the same normalized availability data."
+      - "Unit tests validate model semantics and cache invalidation rules."
+
+  - id: "CROSS-004"
+    title: "Apply visibility and group overlay semantics beyond collaboration"
+    size: "M"
+    risk: "medium"
+    purpose: >
+      Extend the collaboration visibility concepts so they can be reused for project/group access,
+      portal visibility, prompt security, and future semantic assertions.
+    dependencies:
+      - "CROSS-002"
+    files_to_create:
+      - "libs/dibaso_collaboration/src/dibaso_collaboration/visibility.py"
+      - "libs/dibaso_collaboration/src/dibaso_collaboration/group_models.py"
+      - "tests/unit/test_visibility_model.py"
+    files_to_modify:
+      - "libs/dibaso_common/security/README.md"
+      - "docs/architecture/cross_cutting_collaboration_patterns.md"
+    tasks:
+      - "Define visibility scope enums and group overlay DTOs in a reusable way."
+      - "Document that collaboration groups are one consumer of a broader group overlay model."
+      - "Ensure language is consistent with the separate Keycloak identity vs dibaso domain authorization split."
+    acceptance_criteria:
+      - "Visibility and group DTOs exist outside UI-specific code."
+      - "Docs explain that these concepts apply beyond comments/annotations."
+      - "Security docs reference the shared visibility/group model."
+
+  - id: "CROSS-005"
+    title: "Standardize SSE-first realtime delivery patterns"
+    size: "M"
+    risk: "medium"
+    purpose: >
+      Use the realtime delivery research not only for inbox/notifications but for any one-way
+      progress and status surfaces: approvals, extension activation progress, worker progress, and
+      external service state changes.
+    dependencies:
+      - "CROSS-001"
+      - "CROSS-003"
+    files_to_create:
+      - "docs/development/realtime_delivery.md"
+      - "apps/core_api/src/core_api/realtime.py"
+      - "tests/integration/test_sse_contract.py"
+    files_to_modify:
+      - "apps/ui_shell/README.md"
+      - "apps/job_worker/README.md"
+      - "TECHNICAL_README.md"
+    tasks:
+      - "Define the standard SSE envelope shape for UI-consumable status updates."
+      - "Document when SSE should be used vs when Push should be used."
+      - "Document that WebSockets are not the default transport in the current phase."
+      - "Expose at least one reusable SSE endpoint contract in core_api."
+    acceptance_criteria:
+      - "A standard SSE contract exists and is documented."
+      - "At least one non-collaboration use case is named explicitly (e.g. extension activation progress or worker status)."
+      - "Integration test validates the SSE event shape."
+
+  - id: "CROSS-006"
+    title: "Reuse collaboration patterns in extension lifecycle and review flows"
+    size: "M"
+    risk: "medium"
+    purpose: >
+      Apply resource anchors, event envelopes, and inbox/review semantics to extension planning,
+      test review, and activation workflows rather than creating a separate ad-hoc review UX.
+    dependencies:
+      - "CROSS-001"
+      - "CROSS-002"
+      - "CROSS-005"
+    files_to_modify:
+      - "libs/dibaso_composition/README.md"
+      - "libs/dibaso_composition/src/dibaso_composition/activator.py"
+      - "libs/dibaso_composition/src/dibaso_composition/snapshot.py"
+      - "apps/core_api/README.md"
+      - "docs/architecture/extension_lifecycle.md"
+    tasks:
+      - "Define how activation/review artifacts can be referenced by ResourceRef."
+      - "Define which extension lifecycle events should emit EventEnvelope records."
+      - "Document that collaboration review UI should reuse generic patterns rather than inventing a one-off extension-review subsystem."
+    acceptance_criteria:
+      - "Composition docs explicitly reference shared collaboration-derived patterns."
+      - "At least one composition event type is documented."
+      - "Review artifacts can be described using resource anchors."
+
+  - id: "CROSS-007"
+    title: "Reuse collaboration research in prompt-security and authorization docs"
+    size: "S"
+    risk: "low"
+    purpose: >
+      Align prompt guardrails with visibility/resource/group concepts so prompt routing and data
+      access are explained using the same domain authorization model.
+    dependencies:
+      - "CROSS-004"
+    files_to_modify:
+      - "SECURITY.md"
+      - "TECHNICAL_README.md"
+      - "docs/architecture/security_model.md"
+      - "docs/agents/README.md"
+    tasks:
+      - "Document that prompt category routing and prompt capability checks still end in row/field/resource visibility enforcement."
+      - "Reference shared visibility scopes and group overlays."
+      - "Clarify that external principals and internal principals experience different collaboration/resource surfaces."
+    acceptance_criteria:
+      - "Security docs no longer describe collaboration visibility in isolation."
+      - "Prompt-security docs reference the shared visibility/group model."
+
+  - id: "CROSS-008"
+    title: "Prepare gateway and future semantic boundary to consume shared patterns"
+    size: "M"
+    risk: "medium"
+    purpose: >
+      Ensure enterprise_core_gateway and the future semantic boundary can use the same event,
+      resource, and availability conventions without pretending they are implemented in OSS.
+    dependencies:
+      - "CROSS-001"
+      - "CROSS-003"
+    files_to_modify:
+      - "apps/enterprise_core_gateway/README.md"
+      - "apps/edge_gateway/README.md"
+      - "docs/architecture/external_services.md"
+      - "ROADMAP.md"
+    tasks:
+      - "Document that enterprise_core_gateway may emit capability and evidence-related events using the shared envelope."
+      - "Document that future semantic boundary work should reuse the same resource and visibility conventions."
+      - "Do not claim the proprietary service logic is implemented; only document the reusable conventions."
+    acceptance_criteria:
+      - "Gateway docs align with shared event/resource/capability models."
+      - "No docs imply the external services are collaboration services or internal monolith components."
+
+  - id: "CROSS-009"
+    title: "Documentation normalization and index updates"
+    size: "M"
+    risk: "low"
+    purpose: >
+      Make sure the collaboration-derived platform patterns are reflected in the current source of
+      truth documentation and indexes so future humans and agents can find them.
+    dependencies:
+      - "CROSS-001"
+      - "CROSS-002"
+      - "CROSS-003"
+      - "CROSS-005"
+    files_to_modify:
+      - "README.md"
+      - "TECHNICAL_README.md"
+      - "ROADMAP.md"
+      - "README_INDEX.md"
+      - "AGENT_CHECKLIST_INDEX.md"
+      - "docs/architecture/README.md"
+      - "docs/development/README.md"
+      - "docs/examples/README.md"
+      - "docs/agents/checklists/README.md"
+    tasks:
+      - "Add references to the new cross-cutting docs."
+      - "Clarify the current phase naming and baseline assumptions."
+      - "Ensure indexes mention Collaboration Foundation as a reusable pattern source, not just a future domain feature."
+    acceptance_criteria:
+      - "All newly added docs are reachable from the relevant index files."
+      - "README and TECHNICAL_README mention the cross-cutting reuse of collaboration patterns where appropriate."
+
+implementation_notes:
+  important_boundaries:
+    - "Do not rename the phase to Collaboration Service unless you intentionally plan a deployable service."
+    - "Do not create a deployable collaboration app in this implementation wave."
+    - "Do not replace deterministic audit/event records with comment/thread objects."
+    - "Do not introduce OpenFGA or another external authorization dependency in this wave."
+  naming_guidance:
+    keep: "Collaboration Foundation"
+    use_for_library: "dibaso_collaboration"
+    avoid:
+      - "collaboration_service"
+      - "collaboration_engine"
+      - "collaboration_core"
+  architecture_guidance:
+    - "Use shared libs for conventions, APIs for deterministic writes, worker for async fan-out, UI shell for rendering."
+    - "Prefer additive docs and reusable DTOs over large one-off service implementations."
+    - "Keep future semantic work and external services aligned with the same conventions."
+
+recommended_execution_order:
+  - "CROSS-001"
+  - "CROSS-002"
+  - "CROSS-003"
+  - "CROSS-004"
+  - "CROSS-005"
+  - "CROSS-006"
+  - "CROSS-007"
+  - "CROSS-008"
+  - "CROSS-009"
+
+validation_commands:
+  - "python scripts/generate_readme_index.py"
+  - "python scripts/verify_artifact.py <artifact>"
+  - "pytest tests/unit/test_event_envelope_models.py"
+  - "pytest tests/unit/test_resource_anchor_model.py"
+  - "pytest tests/unit/test_service_availability_models.py"
+  - "pytest tests/unit/test_visibility_model.py"
+  - "pytest tests/integration/test_sse_contract.py"
+  - "pnpm --dir apps/ui_shell test"
+  - "ruff check libs apps tests"
+
+acceptance_gate:
+  required_conditions:
+    - "Shared event envelope primitives exist and are documented."
+    - "ResourceRef and ResourceAnchor exist as reusable platform contracts."
+    - "A shared service availability abstraction exists and is consumed by multiple apps."
+    - "Visibility/group overlay semantics are documented as cross-cutting platform concepts."
+    - "A standard SSE contract exists and is documented."
+    - "Extension lifecycle docs explicitly reuse collaboration-derived patterns where appropriate."
+    - "Gateway and future semantic-boundary docs align with shared patterns without claiming proprietary internals exist in OSS."
+    - "README / TECHNICAL_README / roadmap and index docs are updated."
+
+stop_conditions:
+  - "Stop if implementation begins introducing a standalone deployable collaboration microservice in this wave."
+  - "Stop if any task attempts to replace deterministic audit/event records with comment-thread storage."
+  - "Stop if OpenFGA or another new external authorization dependency is introduced without an explicit architectural decision."
+  - "Stop if docs imply proprietary service logic is now implemented in OSS."
+  - "Stop if collaboration-specific tables or APIs are copied blindly into unrelated subsystems instead of reusing shared patterns."
+
+reporting_requirements:
+  final_report_must_include:
+    - "which cross-cutting patterns were implemented"
+    - "which repo areas were updated"
+    - "which parts were deliberately deferred"
+    - "which docs were updated"
+    - "which tests were added"
+    - "what remains specific to Collaboration Foundation versus generally reusable"
+
+human_review_checklist:
+  - "Does the repo consistently use 'Collaboration Foundation' rather than conflicting alternative names?"
+  - "Are the newly added shared assets truly reusable outside collaboration?"
+  - "Did we avoid creating a new monolithic collaboration service?"
+  - "Are the docs explicit about what is a shared convention versus a future collaboration feature?"
+  - "Do external service boundary docs remain honest about what is proprietary and what is implemented in OSS?"

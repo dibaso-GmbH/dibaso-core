@@ -1,0 +1,250 @@
+# dibaso-core (Apache 2.0)
+
+> **Audience:** Contributors, integrators, AI agents | **Last reviewed:** 2026-03-22
+
+dibaso-core: An on-prem-first, agent-readable framework for business systems that can change themselves safely under rules.
+
+<!-- 
+Landing Page / Pitch :
+
+    dibaso-core is an on-prem framework for building business systems that can safely evolve under strict governance. AI proposes the change; deterministic rules decide what deploys.
+
+Demo :
+
+    "Most business software is expensive because changing it is dangerous. dibaso-core is an on-prem, agent-readable framework where the system safely writes its own changes under your rules."
+-->
+
+<!-- TODO: Add a screenshot or GIF here showing the UI shell, omnibar, and HITL flow -->
+
+## Try it
+
+```bash
+git clone https://github.com/dibaso-GmbH/dibaso-core.git
+cd dibaso-core
+cp .env.example .env
+make doctor
+./scripts/dev_fast_up.sh
+```
+
+Services start at: UI `localhost:4173` · Core API `localhost:8010` · Agent API `localhost:8020` · MCP `localhost:8030` · Keycloak `localhost:8080`
+
+Open the UI shell, search for a customer record, and explore the extension-driven master data workflow.
+
+## Run And Test Locally
+
+Prerequisites (mandatory on host):
+- `docker` + `docker compose`
+- `python3` + `uv`
+- `rustc` + `cargo`
+- `node` + `npm` + `corepack`
+
+Why host prerequisites if Docker exists:
+- Service images can include build/runtime dependencies, but commands like `make doctor`, `uv run ...`, `cargo test`, and `corepack pnpm ...` are executed on the host shell unless you explicitly run them inside a container.
+- This repository supports both host-driven and container-driven workflows, so host prerequisites are part of the operational contract.
+
+```bash
+# 1) Verify required local dependencies first (mandatory)
+make doctor
+
+# 2) Start local stack
+./scripts/dev_fast_up.sh
+
+# 3) Run backend unit tests
+uv run python -m pytest tests/unit -q
+
+# 4) Run integration tests (Docker required)
+uv run python -m pytest tests/integration -q
+
+# 5) Run Rust hot-path tests
+cargo test -p dibaso_rust_core
+
+# 6) Run frontend tests
+corepack enable
+corepack pnpm -r test
+```
+
+Expected outcomes:
+- `make doctor` exits `0`.
+- `dev_fast_up.sh` starts UI/Core/Agent/MCP/Keycloak services.
+- Unit and integration tests pass.
+- Rust tests pass.
+
+## Purpose
+
+dibaso-core is an open framework for building deterministic, agent-ready business applications. It provides metadata-driven UI, MCP-native tool surfaces, governed extension composition, and a fully self-hostable stack — so teams can ship business software that is safe to extend, safe for AI, and safe to run on-prem.
+
+## Why this exists
+
+Business software is still too often:
+- page-first instead of intent-first,
+- brittle under customization,
+- unsafe when AI is bolted on later,
+- hard to test because business state is shared and mutable,
+- difficult to run on-prem without cloud lock-in.
+
+## What makes it different
+
+**Deterministic core, non-deterministic planning.**
+AI can classify, route, suggest, and gather evidence — but all business writes go through deterministic APIs, policy checks, and human approval where required. LLMs never own the data.
+
+**Extensions instead of customization traps.**
+Changes go through a governed lifecycle: manifests, metadata patches, UI diffs, MCP diffs, migrations, generated tests, composition plans, and activation policies. The goal: let the software evolve without turning the next upgrade into a disaster.
+
+**Metadata-driven UI.**
+The frontend is a rendering engine, not a pile of hand-coded forms. Lists, cards, tabs, sections, visibility, and personalization are driven by schema and view metadata from the backend.
+
+**MCP-native.**
+Deterministic capabilities are exposed to AI clients through MCP tool surfaces, not ad hoc chat wrappers.
+
+**On-prem first.**
+The stack (Keycloak, PostgreSQL, Garage, vLLM, OpenTelemetry) is fully self-hostable. No cloud lock-in required.
+
+## Use it to build
+
+- internal business applications and back-office tools
+- ERP-class process modules and approval workflows
+- partner and customer portals
+- safe agent workflows with evidence and HITL
+- document-aware business applications
+- master-data stewardship workflows
+
+## Flagship workflow
+
+**Customer Master Data Stewardship** — the strongest public demonstration of the framework:
+
+- Search and open customer records through the dynamic UI shell
+- Detect duplicates or near-duplicates
+- Attach notes, LinkedIn metadata, and bank-account data through the extension model
+- Use agent assistance to propose or validate changes
+- Require human confirmation where ambiguity or risk exists
+- Keep evidence, audit, and request traceability attached to the flow
+
+This workflow exercises metadata-driven UI, deterministic APIs, MCP tools, AI-assisted chat, and HITL approval in one end-to-end slice.
+See `docs/examples/customer_master_data_stewardship.md` for the full contract, and `examples/customer_master_data_stewardship/` for the runnable reference with seed data, evidence examples, and tests.
+
+## What is open source, and what is not
+
+`dibaso-core` is the **open framework**. It includes:
+- deterministic platform patterns and APIs
+- extension composition and activation
+- the dynamic UI shell
+- MCP server infrastructure
+- observability and AI runtime foundations
+- typed contracts and resilient clients for external services
+- mock services for local development and CI
+- test harnesses, examples, and documentation
+
+Some highly specialized services (advanced retrieval, semantic graph runtime, entity resolution) are designed to live as **optional external services**, integrated through contracts, clients, and mocks. The open framework is complete and usable on its own — external services add capabilities, they are not missing pieces.
+
+## Key documents
+
+| Document | Purpose |
+|----------|---------|
+| [`TECHNICAL_README.md`](TECHNICAL_README.md) | Architecture, subsystems, security model |
+| [`ROADMAP.md`](ROADMAP.md) | Implementation phases and status |
+| [`README_INDEX.md`](README_INDEX.md) | Auto-generated index of every README |
+| [`AGENT_CHECKLIST_INDEX.md`](AGENT_CHECKLIST_INDEX.md) | Auto-generated index of every agent checklist |
+| [`CONTRIBUTING.md`](CONTRIBUTING.md) | How to contribute |
+| [`SECURITY.md`](SECURITY.md) | Responsible disclosure |
+| [`docs/development/GITHUB_ACTIONS_DEVOPS_HOWTO.md`](docs/development/GITHUB_ACTIONS_DEVOPS_HOWTO.md) | Manual GitHub settings setup guide |
+| [`docs/architecture/github_devops_policy.md`](docs/architecture/github_devops_policy.md) | CI/CD and repository governance policy |
+
+## Repository layout
+
+```text
+apps/       deployable services (one Docker image per app)
+libs/       shared Python packages (including query catalog, composition, AI runtime)
+crates/     Rust crates / hot paths
+packages/   frontend Svelte/SvelteKit packages
+infra/      local and on-prem runtime dependencies/configs
+compose/    local stack definitions
+docs/       architecture, testing, agent guidance
+examples/   extension packages, bundles, metadata/UI/MCP/migration artifacts
+tests/      unit, integration, and load-test scaffolding
+```
+
+## Phase status
+
+Use `ROADMAP.md` as the authoritative source of truth.
+
+### Current summary (2026-03-25)
+
+The current repository is the **baseline** — historical Phase 0 (Foundation) and Phase 1 (Headless core + MCP MVP) are complete and archived in `docs/history/`.
+
+- **Phase 0 — Extension Lifecycle Completion:** 🟡 In progress
+- **Phase 1 — Collaboration Foundation:** 🔵 Started
+- **Phase 2 — External Service Boundaries and Enterprise-Core Integration:** 🟡 In progress
+- **Phase 3 — Semantic Foundation:** ⚪ Planned
+- **Phase 4 — Wasm Skills Runtime:** ⚪ Planned
+- **Phase 5 — Master Data Entity Resolution:** ⚪ Planned
+- **Phase 6 — Advanced Agent Platform:** ⚪ Planned
+- **Phase 7 — Vertical Domain Packs and Edge Execution:** ⚪ Planned
+
+## Start here
+
+### Humans
+1. Read the technical architecture in [`TECHNICAL_README.md`](TECHNICAL_README.md)
+2. See implementation phases in [`ROADMAP.md`](ROADMAP.md)
+3. Browse [`README_INDEX.md`](README_INDEX.md) for a full inventory of every README
+4. Read the README for the component you want to change
+5. Read the matching `AGENT_CHECKLIST.md` even if you are a human contributor
+
+### Agents
+1. Read the technical architecture in [`TECHNICAL_README.md`](TECHNICAL_README.md)
+2. Read `docs/agents/README.md`
+3. Consult [`README_INDEX.md`](README_INDEX.md) and [`AGENT_CHECKLIST_INDEX.md`](AGENT_CHECKLIST_INDEX.md) to locate relevant docs
+4. Read the target component `AGENT_CHECKLIST.md`
+5. If changing extension or bundle behavior, also read:
+   - `docs/architecture/core_composition_framework.md`
+   - `docs/agents/extension_playbook.md`
+
+## CI/CD and release discipline
+
+All pull requests run through GitHub Actions CI:
+
+- **Python CI** — lint (Ruff), unit tests, contract tests, integration tests, doc checks
+- **Frontend CI** — typecheck, lint, test
+- **Release build** — release zip, docker compose validation
+- **Security** — CodeQL scanning (Python + JS/TS), dependency review
+
+Advisory jobs (allowed to fail): Rust bindings, free-threaded Python smoke test.
+
+All external actions are pinned to immutable SHAs. Dependabot keeps them current.
+
+Required checks are documented in [`docs/development/GITHUB_ACTIONS_DEVOPS_HOWTO.md`](docs/development/GITHUB_ACTIONS_DEVOPS_HOWTO.md).  
+CI/CD policy decisions are captured in [`docs/architecture/github_devops_policy.md`](docs/architecture/github_devops_policy.md).
+
+Release workflow: tag a version (`vX.Y.Z`) → CI builds and verifies → artifact attestation → GitHub Release with assets.
+
+> **Post-setup note**: After creating the `release` environment in GitHub Settings, uncomment `environment: release` in `.github/workflows/release.yml`.
+
+The framework uses `uv` for the Python workspace and `pnpm` for the frontend workspace.
+
+Relevant docs: `docs/development/lockfiles.md` · `docker/python/BUILD_MATRIX.md` · `docs/architecture/phase0_hardening.md`
+
+Relevant scripts: `scripts/check_lockfiles.py` · `scripts/package_release.py` · `scripts/verify_artifact.py`
+
+## Contributing
+
+Contributions are welcome, especially around framework hardening, test automation, metadata/UI rendering, extension examples, MCP tools, observability, and documentation quality.
+
+- [`CONTRIBUTING.md`](CONTRIBUTING.md) — process, expectations, and contribution model
+- [`SECURITY.md`](SECURITY.md) — responsible disclosure
+- [`README_INDEX.md`](README_INDEX.md) — auto-generated index of all READMEs
+- [`AGENT_CHECKLIST_INDEX.md`](AGENT_CHECKLIST_INDEX.md) — auto-generated index of all agent checklists
+- [`TECHNICAL_README.md`](TECHNICAL_README.md) — architecture, subsystems, security model, extension model
+
+## Related docs
+
+- [`TECHNICAL_README.md`](TECHNICAL_README.md) — architecture, subsystems, security model
+- [`ROADMAP.md`](ROADMAP.md) — implementation phases and status
+- [`CONTRIBUTING.md`](CONTRIBUTING.md) — how to contribute
+- [`README_INDEX.md`](README_INDEX.md) — auto-generated index of all READMEs
+- [`AGENT_CHECKLIST_INDEX.md`](AGENT_CHECKLIST_INDEX.md) — auto-generated index of all agent checklists
+- [`SECURITY.md`](SECURITY.md) — responsible disclosure
+
+## Licensing
+
+- Code in this public repo is licensed under **Apache License 2.0**
+- `NOTICE` and `TRADEMARKS.MD` describe attribution and trademark boundaries
+- Proprietary ERP/business logic lives in a separate private repository

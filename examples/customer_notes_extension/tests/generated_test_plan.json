@@ -1,0 +1,24 @@
+{
+  "tests": [
+    {
+      "name": "schema_roundtrip",
+      "description": "Verify mdm.customer_profile_ext.notes exists as nullable text."
+    },
+    {
+      "name": "api_roundtrip",
+      "description": "Verify internal API can persist and read notes."
+    },
+    {
+      "name": "ui_render",
+      "description": "Verify Notes is rendered after delivery_instructions on customer_detail."
+    },
+    {
+      "name": "portal_hidden",
+      "description": "Verify external portals do not receive notes."
+    },
+    {
+      "name": "migration_additive",
+      "description": "Verify migration is additive with no destructive statements."
+    }
+  ]
+}

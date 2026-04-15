@@ -1,0 +1,21 @@
+checklist: add_action_workflow
+version: 1
+required_steps:
+  - classify_risk
+  - define_input_output_schema
+  - define_policy_gate
+  - define_lane_queue_key_if_state_mutating
+  - define_evidence_bundle_contents
+  - add_chat_or_omnibar_resolution
+  - add_hitl_if_required
+  - add_transcript_fields
+  - add_tests
+required_tests:
+  - happy_path
+  - authorization_denied
+  - hitl_required
+  - transcript_written
+  - evidence_bundle_complete
+stop_conditions:
+  - action_without_audit
+  - action_without_tenant_scope

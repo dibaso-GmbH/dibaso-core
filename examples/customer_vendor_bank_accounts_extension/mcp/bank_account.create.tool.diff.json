@@ -1,0 +1,65 @@
+{
+  "tool": "create_bank_account",
+  "change": {
+    "action": "new_tool",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "party_id": {
+          "type": "string"
+        },
+        "role_scope": {
+          "type": "string",
+          "enum": [
+            "CUSTOMER",
+            "VENDOR",
+            "BOTH"
+          ]
+        },
+        "usage_type": {
+          "type": "string"
+        },
+        "iban": {
+          "type": "string"
+        },
+        "swift_bic": {
+          "type": "string"
+        },
+        "country_code": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 2
+        },
+        "is_default": {
+          "type": "boolean"
+        },
+        "direct_debit_enabled": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "party_id",
+        "role_scope",
+        "usage_type",
+        "country_code"
+      ]
+    },
+    "output_schema": {
+      "type": "object",
+      "properties": {
+        "party_bank_account_id": {
+          "type": "string"
+        },
+        "validation_status": {
+          "type": "string"
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

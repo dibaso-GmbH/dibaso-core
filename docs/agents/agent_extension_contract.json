@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "principles": [
+    "use_extensions_not_base_mutations",
+    "backend_is_source_of_truth",
+    "all_changes_need_metadata_and_tests",
+    "no_destructive_change_without_explicit_human_approval",
+    "respect_tenant_and_portal_visibility"
+  ],
+  "required_artifacts": [
+    "metadata_patch",
+    "migration",
+    "ui_diff",
+    "tool_diff_if_applicable",
+    "tests",
+    "promotion_plan"
+  ],
+  "required_backend_surfaces": [
+    "metadata_api",
+    "ui_data_api",
+    "omnibar",
+    "chat_or_action_api"
+  ]
+}

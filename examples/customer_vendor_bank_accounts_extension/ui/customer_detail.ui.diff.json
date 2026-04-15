@@ -1,0 +1,23 @@
+{
+  "form": "customer_detail",
+  "patch": {
+    "action": "add_tab",
+    "tab": {
+      "key": "bank_accounts",
+      "title": "Bank Accounts",
+      "lazyLoad": true,
+      "components": [
+        {
+          "kind": "inline_grid",
+          "entity": "party_bank_account",
+          "title": "Customer Bank Accounts"
+        },
+        {
+          "kind": "summary",
+          "entity": "direct_debit_mandate",
+          "title": "Direct Debit Mandates"
+        }
+      ]
+    }
+  }
+}

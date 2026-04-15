@@ -1,0 +1,6 @@
+{
+  "extension_id": "customer-notes-richtext-conflict",
+  "version": "1.0.0",
+  "description": "Intentional conflict example: tries to redefine customer.notes as richtext.",
+  "priority": 110
+}

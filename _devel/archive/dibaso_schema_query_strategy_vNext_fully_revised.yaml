@@ -1,0 +1,988 @@
+schema_version: "3.0"
+id: "dibaso-schema-query-strategy-vnext-revised"
+title: "Schema / Query Strategy vNext — CCF Separation, Snapshot-Aware Query Catalog, and In-Progress Repo Reset"
+status: "proposed (reviewed, 10 issues addressed)"
+owner: "human_reviewer"
+last_reviewed: "2026-03-24"
+
+# ============================================================================
+# PURPOSE
+# ============================================================================
+purpose: >
+  Establish the canonical schema/query architecture for dibaso-core while the
+  repository is still in active construction. This plan replaces ad hoc,
+  scattered SQL with a snapshot-aware query catalog aligned to the Core
+  Composition Framework (CCF), while strictly separating:
+  (a) service-owned/core schema evolution (Alembic),
+  (b) optional extension schema evolution (CCF-managed SQL artifacts), and
+  (c) generated, versioned read contracts (query catalog).
+  The plan is intentionally optimized for the current repo stage: no
+  background migration/backfill is required and existing development tables
+  may be dropped and recreated to reach the correct target architecture.
+
+repo_state_assumption:
+  mode: "in_progress"
+  comments:
+    - "The repository is still under active development."
+    - "Backward compatibility with prior in-progress dev schemas is NOT required in this implementation wave."
+    - "Existing development tables may be dropped and recreated."
+    - "No backfill jobs, dual-write phases, or zero-downtime migration choreography are required yet."
+    - "The goal of this plan is to establish the correct target architecture now, before the public API, extension lifecycle, and query surfaces ossify."
+
+# ============================================================================
+# CONTEXT
+# ============================================================================
+context:
+  summary: >
+    dibaso-core already has:
+      - Alembic for service-owned schema,
+      - a Core Composition Framework (CCF) for extension planning/activation,
+      - metadata/UI/MCP diffs carried by extensions,
+      - public example extensions,
+      - many hardcoded SQL strings across example and MVP services.
+    The current architecture must evolve toward:
+      1. linear, unambiguous Alembic streams for core/service-owned schema only,
+      2. extension-managed SQL artifacts applied by the CCF,
+      3. snapshot-aware, versioned read contracts for runtime SQL access,
+      4. source-controlled query specifications, not database-authored logic,
+      5. deterministic validation, security metadata, and strong auditability.
+
+  motivating_example:
+    bad_graph:
+      - "001_core_version"
+      - "002_extension_1"
+      - "002_extension_2"
+      - "002_core_version_upgrade"
+    why_bad: >
+      If optional extensions and core schema changes live in the same Alembic
+      branch graph, multiple heads appear. `alembic upgrade head` becomes
+      ambiguous, extension compatibility becomes unclear, and product-level
+      activation semantics are no longer controlled by the CCF.
+    correct_model: >
+      Alembic handles only service-owned/core schema. Optional extension
+      migrations are package artifacts applied by the CCF, recorded in an
+      extension migration ledger, and tied to the effective CCF snapshot.
+
+# ============================================================================
+# EXTERNAL PATTERNS INCORPORATED
+# ============================================================================
+integrated_patterns:
+  from_airtable:
+    adopted:
+      - "Schema introspection as a first-class API surface."
+      - "Relationships are explicit metadata, not hidden join assumptions."
+      - "Projection / sync thinking is useful for read models."
+    adapted_for_dibaso:
+      - "No casual production schema mutation."
+      - "Sync concepts apply to read projections, not transactional writes."
+      - "All schema/query changes remain behind capabilities, preview, tests, and activation."
+  from_dataverse_powerapps:
+    adopted:
+      - "Managed vs unmanaged deployment semantics."
+      - "Component-level layering."
+      - "Environment references / connection references."
+      - "Cumulative role/team permissions."
+    adapted_for_dibaso:
+      - "Managed bundle mode for release/prod."
+      - "Unmanaged bundle mode for local dev / preview."
+      - "Environment references are explicit and inspectable."
+      - "Capabilities remain cumulative, but field classification and visibility still constrain final access."
+  from_business_central:
+    adopted:
+      - "Additive extension discipline."
+      - "Query objects as stable read models."
+      - "Permission extensions add permissions rather than weakening baselines."
+      - "Mandatory data classification on fields."
+      - "Stable anchors for layout/query diffs."
+    adapted_for_dibaso:
+      - "Query catalog entries are versioned read contracts."
+      - "Generated queries fail if field description/classification/visibility metadata are missing."
+      - "Extension bundles may add capabilities; they do not silently weaken baseline authorization."
+      - "UI/query diffs must use stable anchor semantics."
+
+# ============================================================================
+# TOP-LEVEL DECISIONS
+# ============================================================================
+decisions:
+  D1:
+    name: "Alembic scope"
+    statement: >
+      Alembic is used only for service-owned/core schema.
+      Optional extension schema changes do not live in the same Alembic lineage.
+  D2:
+    name: "Extension migration authority"
+    statement: >
+      Extension SQL artifacts are applied by the CCF and recorded in a
+      dedicated extension migration ledger.
+  D3:
+    name: "Query catalog role"
+    statement: >
+      Query catalog entries are versioned, snapshot-aware read contracts.
+      They are not a generic write abstraction and not a replacement for
+      deterministic service methods.
+  D4:
+    name: "Query catalog scope"
+    statement: >
+      The runtime loader belongs inside `dibaso_query_catalog`.
+      A separate `dibaso_query_runtime` library is not created in this phase.
+  D5:
+    name: "Source-of-truth precedence"
+    statement: >
+      Authoring-time source of truth for schema/query metadata is:
+        1. core SQLAlchemy metadata for framework-owned schema,
+        2. activated extension metadata patches for extension-owned schema,
+        3. gateway/contract metadata for external-service-backed fields where allowed.
+      The compiled runtime artifacts are:
+        - platform.column_catalog
+        - platform.relationship_catalog
+        - platform.query_catalog
+  D6:
+    name: "DDL parity precondition"
+    statement: >
+      No introspection, catalog generation, or query compilation may start
+      until SQLAlchemy metadata and effective DDL are aligned.
+  D7:
+    name: "No background migration / backfill"
+    statement: >
+      The repository is in progress. Existing development tables may be dropped
+      and recreated. No background migration, dual-write, or backfill is required.
+  D8:
+    name: "Read-only catalog"
+    statement: >
+      platform.query_catalog stores read contracts only. Writes remain explicit,
+      deterministic service actions, not generic generated CRUD.
+  D9:
+    name: "Snapshot-aware caching"
+    statement: >
+      Runtime catalog caching is keyed by effective_snapshot_id.
+      Snapshot replacement is the invalidation boundary.
+  D10:
+    name: "Join safety"
+    statement: >
+      All generated or spec-defined joins must follow declared relationship paths.
+      Cartesian products are forbidden.
+  D11:
+    name: "Classification required"
+    statement: >
+      Every field entering the catalog must have:
+        - description
+        - data classification
+        - visibility/default masking metadata
+      Generation fails otherwise.
+  D12:
+    name: "Managed / unmanaged bundle modes"
+    statement: >
+      Query/catalog compilation and activation behavior depends on bundle mode:
+        - UNMANAGED_DEV
+        - MANAGED_RELEASE
+
+# ============================================================================
+# TARGET REPO STRUCTURE
+# ============================================================================
+target_repo_structure:
+  comments:
+    - "Three query-related libs, not four."
+    - "runtime_loader.py lives inside dibaso_query_catalog."
+    - "No separate dibaso_query_runtime package in this phase."
+  create:
+    - "libs/dibaso_query_contracts/"
+    - "libs/dibaso_query_catalog/"
+    - "libs/dibaso_query_introspection/"
+    - "docs/architecture/query_catalog.md"
+    - "docs/architecture/query_generation_policy.md"
+    - "docs/architecture/ccf_extension_migrations.md"
+    - "docs/examples/query_catalog_examples.md"
+  modify:
+    - "libs/dibaso_common/src/dibaso_common/db/sqlalchemy_core.py"
+    - "libs/dibaso_examples/src/dibaso_examples/sqlalchemy_models.py"
+    - "libs/dibaso_composition/"
+    - "apps/core_api/"
+    - "apps/mcp_server/"
+    - "apps/agent_api/"
+    - "README.md"
+    - "TECHNICAL_README.md"
+    - "ROADMAP.md"
+  drop_or_reclassify:
+    - "Do not create libs/dibaso_query_runtime/"
+    - "Do not keep optional extension schema revisions in core Alembic history."
+
+# ============================================================================
+# DATABASE MODEL
+# ============================================================================
+database_model:
+  comments:
+    - "Because the repo is still in progress, these tables may be created by dropping/recreating development schemas if needed."
+    - "No backfill or migration choreography is required yet."
+  required_existing_reference:
+    table: "platform.extension_snapshot"
+    fk_column: "snapshot_id"
+    reason: "Query catalog entries must belong to the same effective snapshot used by the CCF for metadata/UI/MCP composition."
+
+  tables:
+    - name: "platform.column_catalog"
+      purpose: >
+        Compiled runtime artifact containing one row per visible/effective field
+        in the current snapshot. Used by query generation, UI generation, and
+        security/masking enforcement.
+      primary_key: "(effective_snapshot_id, table_fqn, column_name)"
+      columns:
+        - { name: "effective_snapshot_id", type: "UUID NOT NULL", desc: "FK to platform.extension_snapshot.snapshot_id" }
+        - { name: "table_fqn", type: "TEXT NOT NULL", desc: "Fully-qualified canonical table name, e.g. mdm.person" }
+        - { name: "column_name", type: "TEXT NOT NULL", desc: "Effective column name in the current snapshot" }
+        - { name: "description", type: "TEXT NOT NULL", desc: "Human/agent-readable field description" }
+        - { name: "data_type", type: "TEXT NOT NULL", desc: "Database type or gateway contract type" }
+        - { name: "is_nullable", type: "BOOLEAN NOT NULL" }
+        - { name: "is_primary_key", type: "BOOLEAN NOT NULL DEFAULT false" }
+        - { name: "classification", type: "TEXT NOT NULL", desc: "PUBLIC / INTERNAL / CONFIDENTIAL / FINANCIAL_SENSITIVE / HR_SENSITIVE / etc." }
+        - { name: "visibility_scope", type: "TEXT NOT NULL", desc: "TENANT_PUBLIC / GROUP_SHARED / OWNER_CONFIDENTIAL / PARTNER_SHARED / etc." }
+        - { name: "default_masking_policy", type: "TEXT NOT NULL", desc: "NONE / MASK_LAST4 / HIDE / REDACT / etc." }
+        - { name: "field_owner_kind", type: "TEXT NOT NULL", desc: "core / extension / projection / gateway" }
+        - { name: "field_owner_id", type: "TEXT NULL", desc: "extension_id, gateway contract id, or NULL for core" }
+        - { name: "authoring_source", type: "TEXT NOT NULL", desc: "sqlalchemy_core / extension_patch / gateway_contract" }
+        - { name: "queryable", type: "BOOLEAN NOT NULL DEFAULT true" }
+        - { name: "writable", type: "BOOLEAN NOT NULL DEFAULT false" }
+        - { name: "sort_key_ordinal", type: "INTEGER NULL" }
+        - { name: "created_at", type: "TIMESTAMPTZ NOT NULL DEFAULT now()" }
+        - { name: "updated_at", type: "TIMESTAMPTZ NOT NULL DEFAULT now()" }
+      field_owner_kind_semantics:
+        core: "Framework/service-owned canonical field backed by a core table."
+        extension: "Field introduced by an activated extension package or extension-owned table."
+        projection: "Computed, denormalized, or materialized read-model field; not canonical writable source of truth."
+        gateway: "Field sourced from an external/proprietary service contract; usually read-only unless a delegated action exists."
+
+    - name: "platform.relationship_catalog"
+      purpose: >
+        Compiled runtime artifact describing safe relationship paths available
+        for generated and spec-defined queries.
+      primary_key: "(effective_snapshot_id, relationship_id)"
+      columns:
+        - { name: "effective_snapshot_id", type: "UUID NOT NULL" }
+        - { name: "relationship_id", type: "TEXT NOT NULL", desc: "Stable relationship key" }
+        - { name: "source_entity", type: "TEXT NOT NULL" }
+        - { name: "source_field", type: "TEXT NOT NULL" }
+        - { name: "target_entity", type: "TEXT NOT NULL" }
+        - { name: "target_field", type: "TEXT NOT NULL" }
+        - { name: "relationship_kind", type: "TEXT NOT NULL", desc: "FK / LINK / GATEWAY_REFERENCE / MATERIALIZED_PROJECTION" }
+        - { name: "cardinality", type: "TEXT NOT NULL", desc: "ONE_TO_ONE / ONE_TO_MANY / MANY_TO_ONE / MANY_TO_MANY" }
+        - { name: "join_kinds_allowed", type: "JSONB NOT NULL", desc: "e.g. ['INNER','LEFT']" }
+        - { name: "depth_cost", type: "INTEGER NOT NULL DEFAULT 1" }
+        - { name: "created_at", type: "TIMESTAMPTZ NOT NULL DEFAULT now()" }
+
+    - name: "platform.query_catalog"
+      purpose: >
+        Compiled runtime artifact storing APPROVED snapshot-aware read contracts.
+        Services load from this catalog at runtime instead of embedding SQL strings.
+      primary_key: "catalog_id"
+      unique_constraints:
+        - "(effective_snapshot_id, query_key, query_version_ordinal)"
+      columns:
+        - { name: "catalog_id", type: "UUID PRIMARY KEY DEFAULT gen_random_uuid()" }
+        - { name: "effective_snapshot_id", type: "UUID NOT NULL", desc: "FK to platform.extension_snapshot.snapshot_id" }
+        - { name: "query_key", type: "TEXT NOT NULL", desc: "Stable identifier, e.g. mdm.person/search_phonetic" }
+        - { name: "query_class", type: "TEXT NOT NULL", desc: "lookup / detail / list / aggregate / relationship_expansion / projection_read / gateway_read" }
+        - { name: "query_version", type: "TEXT NOT NULL", desc: "Human-facing version label, e.g. 1.0.0 or ext-notes-1.0.0" }
+        - { name: "query_version_ordinal", type: "INTEGER NOT NULL", desc: "Deterministic ordering field for selecting latest version within a snapshot" }
+        - { name: "query_revision_hash", type: "TEXT NOT NULL", desc: "SHA-256 hash of the full compiled contract (spec + params + metadata + SQL). Used for immutability verification and drift detection across compilations." }
+        - { name: "table_fqn", type: "TEXT NULL", desc: "Primary table for simple queries, null for multi-entity/gateway reads" }
+        - { name: "source_entities", type: "JSONB NOT NULL", desc: "List of entities/tables involved in the contract" }
+        - { name: "query_purpose", type: "TEXT NOT NULL", desc: "Short explanation of why this query exists" }
+        - { name: "classification", type: "TEXT NOT NULL", desc: "Data sensitivity of the overall result set" }
+        - { name: "visibility_scope", type: "TEXT NOT NULL" }
+        - { name: "required_capabilities", type: "JSONB NOT NULL", desc: "Capabilities required to execute this query" }
+        - { name: "field_masking_policy", type: "JSONB NOT NULL", desc: "Masking rules at query-result level" }
+        - { name: "projection_mode", type: "TEXT NOT NULL", desc: "LIVE_CORE_READ / MATERIALIZED_ONE_WAY / MATERIALIZED_MULTI_SOURCE / EXTERNAL_GATEWAY" }
+        - { name: "owner_kind", type: "TEXT NOT NULL", desc: "core / extension / bundle / gateway" }
+        - { name: "owner_id", type: "TEXT NULL", desc: "extension_id, bundle_id, or gateway id" }
+        - { name: "bundle_mode", type: "TEXT NOT NULL", desc: "UNMANAGED_DEV / MANAGED_RELEASE" }
+        - { name: "sql_text", type: "TEXT NOT NULL", desc: "Compiled SQL read contract. For gateway reads this may be a proxy SQL/select wrapper or a synthetic read descriptor encoded in json_spec." }
+        - { name: "param_spec", type: "JSONB NOT NULL", desc: "Ordered argument schema" }
+        - { name: "json_spec", type: "JSONB NULL", desc: "Normalized source-controlled query specification, if applicable" }
+        - { name: "status", type: "TEXT NOT NULL DEFAULT 'PENDING_REVIEW'" }
+        - { name: "approval_method", type: "TEXT NULL", desc: "AUTO_RULE / DETERMINISTIC_CHECK / HUMAN_HITL / later AI_REVIEW" }
+        - { name: "approved_by", type: "TEXT NULL" }
+        - { name: "change_summary", type: "TEXT NULL" }
+        - { name: "sha256", type: "TEXT NOT NULL", desc: "SHA-256 hash of sql_text only. Used for runtime integrity checks (loader verifies sql_text hasn't been tampered with post-compilation). Distinct from query_revision_hash which covers the full contract." }
+        - { name: "generated_at", type: "TIMESTAMPTZ NOT NULL DEFAULT now()" }
+        - { name: "approved_at", type: "TIMESTAMPTZ NULL" }
+
+    - name: "platform.query_catalog_audit"
+      purpose: "Append-only audit trail of query catalog state transitions."
+      primary_key: "audit_id"
+      columns:
+        - { name: "audit_id", type: "BIGSERIAL PRIMARY KEY" }
+        - { name: "catalog_id", type: "UUID NOT NULL" }
+        - { name: "old_status", type: "TEXT NULL" }
+        - { name: "new_status", type: "TEXT NOT NULL" }
+        - { name: "changed_by", type: "TEXT NULL" }
+        - { name: "reason", type: "TEXT NULL" }
+        - { name: "occurred_at", type: "TIMESTAMPTZ NOT NULL DEFAULT now()" }
+
+    - name: "platform.environment_reference"
+      purpose: >
+        Environment-specific indirection for external services, gateways,
+        and other deployment-varying references used by query specs and adapters.
+      primary_key: "reference_key"
+      columns:
+        - { name: "reference_key", type: "TEXT PRIMARY KEY" }
+        - { name: "environment_name", type: "TEXT NOT NULL" }
+        - { name: "reference_type", type: "TEXT NOT NULL", desc: "BASE_URL / CONNECTION / MODEL_ALIAS / WEBHOOK / etc." }
+        - { name: "reference_value", type: "TEXT NOT NULL" }
+        - { name: "created_at", type: "TIMESTAMPTZ NOT NULL DEFAULT now()" }
+        - { name: "updated_at", type: "TIMESTAMPTZ NOT NULL DEFAULT now()" }
+
+    - name: "platform.extension_migration_state"
+      purpose: >
+        CCF-owned ledger of applied extension SQL artifacts.
+      primary_key: "(extension_id, extension_version, migration_id)"
+      columns:
+        - { name: "tenant_id", type: "UUID NULL" }
+        - { name: "extension_id", type: "TEXT NOT NULL" }
+        - { name: "extension_version", type: "TEXT NOT NULL" }
+        - { name: "migration_id", type: "TEXT NOT NULL" }
+        - { name: "checksum", type: "TEXT NOT NULL" }
+        - { name: "applied_at", type: "TIMESTAMPTZ NOT NULL DEFAULT now()" }
+        - { name: "applied_by_plan_id", type: "UUID NOT NULL" }
+        - { name: "status", type: "TEXT NOT NULL" }
+
+  # --------------------------------------------------------------------------
+  # RLS policy for platform.* catalog tables
+  # --------------------------------------------------------------------------
+  rls_policy:
+    statement: >
+      platform.column_catalog, platform.relationship_catalog,
+      platform.query_catalog, and platform.query_catalog_audit are
+      tenant-agnostic schema metadata tables. They are NOT row-level
+      secured. Access is controlled by required_capabilities on individual
+      query_catalog entries, not by row ownership.
+      platform.environment_reference is tenant-agnostic deployment metadata.
+      platform.extension_migration_state includes tenant_id for
+      multi-tenant extension activation tracking and MAY be RLS-secured
+      in a later phase if per-tenant extension isolation is required.
+
+# ============================================================================
+# AUTHORING / COMPILATION MODEL
+# ============================================================================
+authoring_model:
+  source_of_truth_precedence:
+    - "1. core SQLAlchemy metadata (framework/service-owned fields)"
+    - "2. activated extension metadata patches (extension-owned fields/relations)"
+    - "3. gateway/contract metadata (external-service-backed fields where allowed)"
+  compilation_outputs:
+    - "platform.column_catalog"
+    - "platform.relationship_catalog"
+    - "platform.query_catalog"
+  explicit_statement: >
+    SQLAlchemy Column.info is NOT the only authoring source of truth.
+    It is one source. Extension metadata patches and gateway contracts are
+    also valid authoring sources. The platform.* catalog tables are always
+    compiled runtime artifacts, never the primary authoring source.
+
+  sqlalchemy_metadata_requirements:
+    comments:
+      - "Descriptions are mandatory."
+      - "Classifications and visibility metadata are mandatory for non-system fields."
+      - "DDL parity with actual schema is a hard prerequisite."
+    required_column_info_keys:
+      - "description"
+      - "classification"
+      - "visibility_scope"
+      - "default_masking_policy"
+      - "field_owner_kind"
+      - "field_owner_id"
+      - "queryable"
+      - "writable"
+    failure_policy: >
+      Compilation fails if required metadata are missing for any managed field.
+
+# ============================================================================
+# QUERY GENERATION POLICY
+# ============================================================================
+query_generation_policy:
+  comments:
+    - "The query catalog is for read contracts only."
+    - "Generated SQL must be deterministic, reviewed, and snapshot-aware."
+    - "Not every table is eligible for all generated operations."
+  classes:
+    lookup: "Small by-key or by-unique-field fetch."
+    detail: "Single rich object read."
+    list: "Paginated collection read."
+    aggregate: "Summaries, counts, totals."
+    relationship_expansion: "Controlled neighbor or related-object expansion."
+    projection_read: "Read from a materialized projection or denormalized view."
+    gateway_read: "Read delegated to an external/proprietary service boundary."
+
+  table_mutability_classes:
+    core_canonical:
+      allowed_generated_reads: ["lookup", "detail", "list", "aggregate"]
+    append_only_ledger:
+      allowed_generated_reads: ["lookup", "detail", "list", "aggregate"]
+      forbidden: ["generated_update", "generated_delete"]
+    projection:
+      allowed_generated_reads: ["projection_read", "list", "aggregate"]
+    gateway:
+      allowed_generated_reads: ["gateway_read"]
+    security_sensitive:
+      notes: "May still allow read contracts, but requires explicit classification and capability metadata."
+
+  standard_generation_rules:
+    generate_by_default_for:
+      - "lookup"
+      - "detail"
+      - "list"
+    never_auto_generate:
+      - "write queries"
+      - "relationship_expansion without declared paths"
+      - "gateway_read"
+      - "unsafe aggregates over unclassified fields"
+    optional_generated_reads:
+      aggregate:
+        requires:
+          - "explicit query spec or explicit aggregate policy"
+      relationship_expansion:
+        requires:
+          - "declared relationship paths"
+          - "join depth within policy"
+          - "explicit capability/classification review"
+
+  composite_query_policy:
+    statement: >
+      Complex queries are authored as source-controlled specs, not written
+      directly into the database. The compiler turns those specs into compiled
+      query_catalog rows for the active snapshot.
+    allowed_spec_sources:
+      - "core source-controlled YAML/JSON"
+      - "extension package artifacts"
+      - "bundle-owned spec artifacts"
+    not_allowed:
+      - "ad hoc production editing in platform.query_catalog"
+      - "manual SQL text edits directly in DB as source of truth"
+
+# ============================================================================
+# JOIN SAFETY
+# ============================================================================
+join_safety:
+  rules:
+    - "All joins must follow declared paths in platform.relationship_catalog."
+    - "Cartesian products are forbidden."
+    - "Maximum join depth default = 3."
+    - "Join fan-out beyond declared cardinality requires explicit composite spec review."
+    - "relationship_expansion queries must declare intended depth and target purpose."
+  enforcement:
+    deterministic_checks:
+      - "Every joined table must be reachable by declared relationship path."
+      - "Every join condition must map to source_field/target_field in relationship_catalog."
+      - "Depth cost total must not exceed max_join_depth unless explicitly allowed."
+      - "Specs with no join path are rejected."
+  configurable_defaults:
+    max_join_depth: 3
+
+# ============================================================================
+# CACHING
+# ============================================================================
+runtime_caching:
+  policy:
+    key: "(effective_snapshot_id, query_key, query_version_ordinal)"
+    cache_scope: "per-service-process"
+    invalidation:
+      - "snapshot replacement"
+      - "explicit admin flush"
+      - "service restart"
+    ttl: null
+    rationale: >
+      Snapshots are immutable. Snapshot replacement, not time expiry, is the
+      canonical cache invalidation boundary.
+  warmup:
+    recommended: true
+    trigger: "on activation / snapshot publish"
+
+# ============================================================================
+# BUNDLE / SOLUTION MODES
+# ============================================================================
+bundle_modes:
+  unmanaged_dev:
+    purpose: "Local iteration, preview installs, experimentation."
+    rules:
+      - "Allows generation and preview with reduced approval threshold."
+      - "Not valid for production sign-off."
+  managed_release:
+    purpose: "Signed, tested, production-safe bundle."
+    rules:
+      - "Requires full validation and sign-off."
+      - "Used for production activation."
+
+# ============================================================================
+# EXTENSION MIGRATION MODEL
+# ============================================================================
+migration_model:
+  core_service_schema:
+    owner: "Alembic"
+    policy: "Linear, unambiguous service-owned schema history only."
+  extension_schema:
+    owner: "CCF"
+    policy: "Extension SQL artifacts applied through activation plans and recorded in platform.extension_migration_state."
+  forbidden_patterns:
+    - "Optional extension revisions in the same Alembic lineage as core/service revisions."
+    - "Using alembic upgrade heads to model optional extension installation."
+    - "Treating extension DDL as part of core_api Alembic history."
+
+# ============================================================================
+# CURRENT EXTENSION REENGINEERING
+# ============================================================================
+current_extension_reengineering:
+  comments:
+    - "Because the repo is still in progress, existing development DBs may be dropped and recreated."
+    - "No backward migration/backfill or legacy-state reconciliation is required in this wave."
+  customer_notes:
+    current_problem: "Historical example migration logic is mixed with core Alembic expectations."
+    target:
+      - "Keep extension manifest and SQL artifact in example package."
+      - "Remove extension-specific schema evolution from core Alembic lineage."
+      - "Compile note fields into platform.column_catalog and relevant query contracts via CCF snapshot."
+  customer_linkedin_profile:
+    current_problem: "Same category as customer_notes."
+    target:
+      - "Extension-owned field stays in extension package."
+      - "No core Alembic ownership."
+      - "Catalog/compiler picks it up from extension metadata."
+  party_bank_accounts:
+    current_problem: "Large aggregate extension currently represented partly through example artifacts and historical core migration traces."
+    target:
+      - "Treat as extension-owned aggregate schema."
+      - "Apply SQL via CCF plan only."
+      - "Compile query contracts with explicit financial classification and masking."
+  public_example_code_read_paths:
+    target:
+      - "Convert existing read/query SQL to catalog-backed reads after foundation work is in place."
+
+# ============================================================================
+# TARGET LIBRARIES
+# ============================================================================
+target_libraries:
+  create:
+    - name: "libs/dibaso_query_contracts"
+      purpose: "Typed request/response contracts and query spec schemas."
+    - name: "libs/dibaso_query_catalog"
+      purpose: "Compiled query catalog repository, compiler helpers, runtime loader, and cache."
+    - name: "libs/dibaso_query_introspection"
+      purpose: "SQLAlchemy and extension metadata introspection to build compiled catalogs."
+  do_not_create:
+    - name: "libs/dibaso_query_runtime"
+      reason: "Runtime loader is tightly coupled to the catalog and belongs inside dibaso_query_catalog in this phase."
+
+# ============================================================================
+# TARGET FILES / DIRECTORIES
+# ============================================================================
+files_and_directories:
+  create:
+    - "libs/dibaso_query_contracts/README.md"
+    - "libs/dibaso_query_contracts/AGENT_CHECKLIST.md"
+    - "libs/dibaso_query_contracts/pyproject.toml"
+    - "libs/dibaso_query_contracts/src/dibaso_query_contracts/__init__.py"
+    - "libs/dibaso_query_contracts/src/dibaso_query_contracts/models.py"
+    - "libs/dibaso_query_contracts/src/dibaso_query_contracts/specs.py"
+
+    - "libs/dibaso_query_catalog/README.md"
+    - "libs/dibaso_query_catalog/AGENT_CHECKLIST.md"
+    - "libs/dibaso_query_catalog/pyproject.toml"
+    - "libs/dibaso_query_catalog/src/dibaso_query_catalog/__init__.py"
+    - "libs/dibaso_query_catalog/src/dibaso_query_catalog/repository.py"
+    - "libs/dibaso_query_catalog/src/dibaso_query_catalog/compiler.py"
+    - "libs/dibaso_query_catalog/src/dibaso_query_catalog/runtime_loader.py"
+    - "libs/dibaso_query_catalog/src/dibaso_query_catalog/cache.py"
+    - "libs/dibaso_query_catalog/src/dibaso_query_catalog/validation.py"
+
+    - "libs/dibaso_query_introspection/README.md"
+    - "libs/dibaso_query_introspection/AGENT_CHECKLIST.md"
+    - "libs/dibaso_query_introspection/pyproject.toml"
+    - "libs/dibaso_query_introspection/src/dibaso_query_introspection/__init__.py"
+    - "libs/dibaso_query_introspection/src/dibaso_query_introspection/sqlalchemy_scan.py"
+    - "libs/dibaso_query_introspection/src/dibaso_query_introspection/extension_scan.py"
+    - "libs/dibaso_query_introspection/src/dibaso_query_introspection/gateway_scan.py"
+
+    - "docs/architecture/query_catalog.md"
+    - "docs/architecture/query_generation_policy.md"
+    - "docs/architecture/ccf_extension_migrations.md"
+    - "docs/examples/query_catalog_examples.md"
+
+    - "scripts/generate_query_catalog.py"
+
+  modify:
+    - "infra/postgres/initdb/01_base.sql"
+    - "libs/dibaso_common/src/dibaso_common/db/sqlalchemy_core.py"
+    - "libs/dibaso_examples/src/dibaso_examples/sqlalchemy_models.py"
+    - "apps/core_api/alembic/env.py"
+    - "apps/core_api/alembic/versions/"
+    - "apps/core_api/src/core_api/main.py"
+    - "apps/mcp_server/src/mcp_server/main.py"
+    - "apps/agent_api/src/agent_api/master_data_chat.py"
+    - "libs/dibaso_examples/src/dibaso_examples/master_data.py"
+    - "libs/dibaso_examples/src/dibaso_examples/ui_customer_views.py"
+    - "libs/dibaso_examples/src/dibaso_examples/ui_action_flows.py"
+    - "README.md"
+    - "TECHNICAL_README.md"
+    - "ROADMAP.md"
+
+# ============================================================================
+# WORKSTREAMS
+# ============================================================================
+workstreams:
+
+  - id: "W1a"
+    title: "DDL / SQLAlchemy parity audit"
+    purpose: >
+      Ensure SQLAlchemy metadata matches the intended effective DDL before
+      introspection/catalog generation begins. This is the critical-path
+      blocker — without parity, W2 introspection produces wrong output.
+    depends_on: []
+    files_to_modify:
+      - "libs/dibaso_common/src/dibaso_common/db/sqlalchemy_core.py"
+      - "libs/dibaso_examples/src/dibaso_examples/sqlalchemy_models.py"
+    tasks:
+      - "Audit all active tables and columns against the current intended schema."
+      - "Sync sqlalchemy_models.py person Table to include all 8 columns added by migration 0007: surname_norm, given_names_norm, given_name_tokens, surname_cologne, surname_dm, surname_dmetaphone, surname_dmetaphone_alt, title. Currently ZERO of these columns exist in sqlalchemy_models.py despite being live in the DB via the Alembic migration."
+      - "Add missing norm_version to location if intended by current public examples."
+      - "Remove or mark obsolete SQLAlchemy fields that no longer belong."
+      - "Count all managed columns across sqlalchemy_core.py (framework tables) and sqlalchemy_models.py (example tables). Estimate Column.info annotation workload — likely 200+ column annotations."
+      - "Generate initial Column.info scaffolds from existing column types/names (script or manual) with placeholder classification/visibility values, then review and finalize."
+      - "Ensure all 8 required Column.info keys are present on every managed field: description, classification, visibility_scope, default_masking_policy, field_owner_kind, field_owner_id, queryable, writable."
+    deliverables:
+      - "Updated sqlalchemy_models.py with all person phonetic columns matching migration 0007."
+      - "Column.info annotations on every managed column in both sqlalchemy_core.py and sqlalchemy_models.py."
+      - "DDL parity report (diff-verifiable) stored in docs/maintenance/."
+    acceptance_criteria:
+      - "No missing intended columns in SQLAlchemy metadata."
+      - "No managed field missing any of the 8 required Column.info metadata keys."
+      - "Parity report is diff-verifiable and stored in docs/maintenance/."
+      - "sqlalchemy_scan.py --audit (from W2) can serve as the regression check."
+
+  - id: "W1"
+    title: "Create query catalog foundations"
+    purpose: >
+      Establish the compiled runtime catalog schema and supporting libraries.
+    depends_on: ["W1a"]
+    files_to_create:
+      - "libs/dibaso_query_contracts/*"
+      - "libs/dibaso_query_catalog/*"
+      - "libs/dibaso_query_introspection/*"
+      - "docs/architecture/query_catalog.md"
+      - "docs/architecture/query_generation_policy.md"
+      - "docs/architecture/ccf_extension_migrations.md"
+      - "docs/examples/query_catalog_examples.md"
+    files_to_modify:
+      - "infra/postgres/initdb/01_base.sql"
+      - "libs/dibaso_common/src/dibaso_common/db/sqlalchemy_core.py"
+    tasks:
+      - "Create platform.column_catalog table."
+      - "Create platform.relationship_catalog table."
+      - "Create platform.query_catalog table."
+      - "Create platform.query_catalog_audit table."
+      - "Create platform.environment_reference table."
+      - "Create platform.extension_migration_state table. NOTE: This table does NOT exist yet — not in initdb SQL, not in SQLAlchemy metadata. The CCF migrator.py executes SQL but has no ledger. This must be created."
+      - "Add explicit FK constraints for effective_snapshot_id → platform.extension_snapshot.snapshot_id in both initdb SQL and SQLAlchemy metadata. NOTE: Currently NO FK constraints exist anywhere in the repo referencing platform.extension_snapshot — not even extension_activation.snapshot_id has a declared FK. The snapshot-aware guarantee is currently documentational, not enforced."
+      - "Define SQLAlchemy Core metadata for all above tables."
+      - "Document field_owner_kind semantics."
+      - "Document query classes and projection modes."
+    acceptance_criteria:
+      - "All catalog tables are defined in init SQL and SQLAlchemy metadata."
+      - "effective_snapshot_id FK constraints are declared and enforced in both initdb SQL and SQLAlchemy Core metadata."
+      - "platform.extension_migration_state table exists and is registered in SQLAlchemy metadata."
+      - "No separate dibaso_query_runtime package exists."
+
+  - id: "W2"
+    title: "Implement introspection and compiled catalogs"
+    purpose: >
+      Build the introspection pipeline that compiles authoring metadata into
+      runtime catalog artifacts.
+    depends_on: ["W1"]
+    files_to_create:
+      - "libs/dibaso_query_introspection/src/dibaso_query_introspection/sqlalchemy_scan.py"
+      - "libs/dibaso_query_introspection/src/dibaso_query_introspection/extension_scan.py"
+      - "libs/dibaso_query_introspection/src/dibaso_query_introspection/gateway_scan.py"
+    tasks:
+      - "Scan core SQLAlchemy metadata."
+      - "Scan effective extension metadata patches from the current snapshot."
+      - "Scan gateway/contract metadata where allowed."
+      - "Compile platform.column_catalog rows."
+      - "Compile platform.relationship_catalog rows from FK metadata and extension relation metadata."
+      - "Enforce required metadata: description, classification, visibility_scope, default_masking_policy, field_owner_kind."
+      - "Reject missing metadata."
+    acceptance_criteria:
+      - "Compiled catalogs populate correctly for core and extension-owned fields."
+      - "Relationship catalog contains only declared safe paths."
+      - "Missing metadata fails compilation deterministically."
+
+  - id: "W3"
+    title: "Implement source-controlled query specs and compiler"
+    purpose: >
+      Turn query specifications into versioned compiled read contracts.
+    depends_on: ["W2"]
+    files_to_create:
+      - "libs/dibaso_query_contracts/src/dibaso_query_contracts/specs.py"
+      - "libs/dibaso_query_catalog/src/dibaso_query_catalog/compiler.py"
+      - "libs/dibaso_query_catalog/src/dibaso_query_catalog/validation.py"
+    tasks:
+      - "Define source-controlled query spec schema."
+      - "Support spec sources from core, extensions, and bundles."
+      - "Compile standard generated read contracts (lookup/detail/list)."
+      - "Compile explicit composite specs."
+      - "Generate query_version and query_version_ordinal deterministically."
+      - "Compute query_revision_hash and sha256."
+      - "Assign owner_kind, owner_id, projection_mode, classification, visibility_scope, required_capabilities."
+      - "Forbid read-contract generation if classification metadata are missing."
+      - "Forbid writes in query catalog."
+    acceptance_criteria:
+      - "Compiler emits versioned read contracts only."
+      - "Composite specs remain explicit and are not silently widened."
+      - "Generated contracts include deterministic version ordering."
+
+  - id: "W4"
+    title: "Implement runtime loader and snapshot-aware cache"
+    purpose: >
+      Provide runtime query lookup without embedding SQL in application code.
+    depends_on: ["W3"]
+    files_to_create:
+      - "libs/dibaso_query_catalog/src/dibaso_query_catalog/repository.py"
+      - "libs/dibaso_query_catalog/src/dibaso_query_catalog/runtime_loader.py"
+      - "libs/dibaso_query_catalog/src/dibaso_query_catalog/cache.py"
+    tasks:
+      - "Load APPROVED query contracts by effective_snapshot_id."
+      - "Cache by (effective_snapshot_id, query_key, query_version_ordinal)."
+      - "Invalidate cache on snapshot replacement and explicit admin flush."
+      - "Support warmup on activation."
+      - "Add runtime integrity check using sha256."
+    acceptance_criteria:
+      - "Runtime lookup is O(1) in-process after load."
+      - "Cache invalidates on snapshot replacement."
+      - "No DB round-trip is required for every query execution in the steady state."
+
+  - id: "W5"
+    title: "Join safety, classification, and deterministic approval rules"
+    purpose: >
+      Ensure generated and spec-defined queries remain safe, bounded, and
+      policy-aware.
+    depends_on: ["W3"]
+    files_to_modify:
+      - "libs/dibaso_query_catalog/src/dibaso_query_catalog/validation.py"
+      - "docs/architecture/query_generation_policy.md"
+    tasks:
+      - "Enforce declared-path joins only."
+      - "Reject Cartesian products."
+      - "Apply default max join depth = 3."
+      - "Require explicit review for relationship_expansion queries above policy limits."
+      - "Implement deterministic approval modes: AUTO_RULE, DETERMINISTIC_CHECK, HUMAN_HITL."
+      - "Auto-approve trivial additive read changes only."
+      - "Mark structural changes pending review."
+    acceptance_criteria:
+      - "Invalid join specs are rejected."
+      - "Query approvals are deterministic and auditable."
+      - "Structural changes do not auto-promote."
+
+  - id: "W6"
+    title: "Service-owned Alembic vs CCF extension migration separation"
+    purpose: >
+      Enforce the migration strategy separation and remove optional extension
+      schema evolution from the core Alembic stream.
+    depends_on: ["W1"]
+    files_to_modify:
+      - "apps/core_api/alembic/versions/"
+      - "libs/dibaso_composition/"
+      - "docs/architecture/ccf_extension_migrations.md"
+    tasks:
+      - "Ensure core/service Alembic history contains only service-owned schema changes."
+      - "Move extension-owned SQL to extension package artifacts."
+      - "Record extension SQL application in platform.extension_migration_state."
+      - "Update docs to state that no background migration/backfill is required in this in-progress wave."
+    acceptance_criteria:
+      - "No optional extension migration remains in core Alembic lineage."
+      - "CCF is the sole authority for optional extension SQL application."
+
+  - id: "W7"
+    title: "Reengineer current public extensions"
+    purpose: >
+      Align the current public example extensions to the new migration/query model.
+    depends_on: ["W6", "W3"]
+    tasks:
+      - "Reengineer customer-notes extension to use extension SQL artifact + snapshot-driven catalog compile."
+      - "Reengineer customer-linkedin-profile extension similarly."
+      - "Reengineer party-bank-accounts extension similarly, with financial classification and masking."
+      - "Remove any dependence on extension-specific core Alembic revisions."
+    acceptance_criteria:
+      - "All three public extensions fit the CCF migration/query model."
+      - "Compiled query contracts include extension-owned fields only when the extension is active."
+
+  - id: "W7b-pre"
+    title: "SQL inventory: classify READ vs WRITE per file"
+    purpose: >
+      Produce a per-file inventory of every embedded SQL string, classifying
+      each as READ or WRITE, before converting any to catalog-backed reads.
+      This prevents accidentally cataloging writes or skipping reads.
+    depends_on: ["W4"]
+    files_to_audit:
+      - "libs/dibaso_examples/src/dibaso_examples/master_data.py"
+      - "apps/mcp_server/src/mcp_server/main.py"
+      - "apps/agent_api/src/agent_api/master_data_chat.py"
+      - "libs/dibaso_examples/src/dibaso_examples/ui_customer_views.py"
+      - "libs/dibaso_examples/src/dibaso_examples/ui_action_flows.py"
+      - "apps/core_api/src/core_api/main.py"
+      - "apps/core_api/src/core_api/push_api.py"
+      - "libs/dibaso_common/src/dibaso_common/observability/audit.py"
+    tasks:
+      - "Grep each file for SELECT, INSERT, UPDATE, DELETE patterns."
+      - "Classify each SQL string as READ (SELECT-only) or WRITE (INSERT/UPDATE/DELETE)."
+      - "Record line numbers, function names, and classifications."
+      - "Annotate WRITE strings with '# WRITE — not catalog-managed' comment."
+    deliverables:
+      - "SQL inventory table (file, line, function, SQL summary, READ/WRITE) in docs/maintenance/."
+    acceptance_criteria:
+      - "Every embedded SQL string in target files is classified."
+      - "WRITE strings are annotated in-source."
+    known_writes:
+      master_data_py:
+        - "INSERT INTO mdm.party (line ~343)"
+        - "INSERT INTO mdm.person (line ~350)"
+      master_data_chat_py:
+        - "INSERT INTO workflow.hitl_request (line ~152)"
+        - "UPDATE workflow.hitl_request (line ~239)"
+      mcp_server_main_py:
+        - "INSERT INTO workflow.hitl_request (line ~272)"
+
+  - id: "W7b-core"
+    title: "Replace hardcoded SQL in core/framework read paths"
+    purpose: >
+      Convert core/framework module read SQL to catalog-backed reads.
+      These files do NOT depend on extension reengineering (W7).
+    depends_on: ["W4", "W5", "W7b-pre"]
+    files_to_modify:
+      - "apps/core_api/src/core_api/main.py"
+      - "apps/core_api/src/core_api/push_api.py"
+      - "libs/dibaso_common/src/dibaso_common/observability/audit.py"
+    tasks:
+      - "Convert READ-classified SQL strings in core_api and common libs to catalog-backed reads."
+      - "Leave WRITE strings as explicit service code."
+    acceptance_criteria:
+      - "Zero hardcoded READ SQL in core/framework files targeted by this sub-workstream."
+      - "Write actions remain explicit service code."
+
+  - id: "W7b-ext"
+    title: "Replace hardcoded SQL in example/extension read paths"
+    purpose: >
+      Convert example/extension module read SQL to catalog-backed reads.
+      Depends on W7 (extension reengineering) since these files reference
+      extension-owned tables and fields.
+    depends_on: ["W4", "W5", "W7", "W7b-pre"]
+    files_to_modify:
+      - "libs/dibaso_examples/src/dibaso_examples/master_data.py"
+      - "apps/mcp_server/src/mcp_server/main.py"
+      - "apps/agent_api/src/agent_api/master_data_chat.py"
+      - "libs/dibaso_examples/src/dibaso_examples/ui_customer_views.py"
+      - "libs/dibaso_examples/src/dibaso_examples/ui_action_flows.py"
+    tasks:
+      - "Convert READ-classified SQL strings in example/extension files to catalog-backed reads."
+      - "Convert MCP stewardship read queries to catalog-backed reads."
+      - "Convert agent/HITL lookup read queries to catalog-backed reads."
+      - "Leave WRITE strings (INSERT/UPDATE) as explicit service code."
+    acceptance_criteria:
+      - "Zero hardcoded READ SQL in example/extension files targeted by this sub-workstream."
+      - "Write actions remain explicit service code."
+      - "Extension-owned fields appear in catalog only when extension is active."
+
+  - id: "W8"
+    title: "Environment references and managed/unmanaged bundle mode"
+    purpose: >
+      Add ALM/deployment controls inspired by Dataverse while staying explicit
+      and inspectable.
+    depends_on: ["W1"]
+    tasks:
+      - "Implement platform.environment_reference support."
+      - "Thread environment references into gateway/query spec resolution."
+      - "Add bundle mode semantics: UNMANAGED_DEV vs MANAGED_RELEASE."
+      - "Make bundle mode influence approval and activation rules."
+    acceptance_criteria:
+      - "No environment-specific endpoint is hardcoded in query specs."
+      - "Bundle mode is explicit at activation and catalog compilation time."
+
+  - id: "W9"
+    title: "CLI and automated generation hooks"
+    purpose: >
+      Make the query/catalog pipeline repeatable and automatic.
+    depends_on: ["W2", "W3", "W4"]
+    files_to_create:
+      - "scripts/generate_query_catalog.py"
+    files_to_modify:
+      - "apps/core_api/alembic/env.py"
+      - "Makefile"
+      - ".github/workflows/ci.yml"
+    tasks:
+      - "Add dry-run, table-scoped, and force-review modes."
+      - "Wire generation after Alembic core migration execution."
+      - "Wire generation after extension activation in CCF flows."
+      - "Fail CI when compiled query contracts are stale or rejected."
+    acceptance_criteria:
+      - "Generation is repeatable from a single command."
+      - "CI gates on query catalog validity."
+      - "scripts/generate_query_catalog.py is registered in scripts/skill_extractor/skill_extractor.yaml under cli_scripts for agent discoverability."
+
+# ============================================================================
+# VALIDATION / ACCEPTANCE
+# ============================================================================
+validation:
+  commands:
+    - "python -m pytest tests/unit -q"
+    - "python -m pytest tests/integration -q"
+    - "python scripts/generate_query_catalog.py --database-url $DATABASE_URL --dry-run"
+    - "python scripts/generate_query_catalog.py --database-url $DATABASE_URL"
+    - "python -m alembic -c apps/core_api/alembic.ini upgrade head"
+    - "grep -R \"SELECT .* FROM\\|INSERT INTO\\|UPDATE .* SET\\|DELETE FROM\" apps libs | grep -v tests | grep -v _archive"
+  acceptance_gate:
+    all_of:
+      - "No optional extension schema change remains in core Alembic lineage."
+      - "DDL / SQLAlchemy parity audit is complete."
+      - "platform.column_catalog is populated from compiled metadata."
+      - "platform.relationship_catalog is populated and used for join validation."
+      - "platform.query_catalog entries are snapshot-aware, versioned, and approved."
+      - "Runtime loader uses snapshot-aware cache."
+      - "Public read-path hardcoded SQL targeted by W7b-core and W7b-ext is removed."
+      - "Managed/unmanaged bundle mode and environment references are operational."
+      - "Docs reflect the new model clearly."
+
+# ============================================================================
+# STOP CONDITIONS
+# ============================================================================
+stop_conditions:
+  - "Do not create dibaso_query_runtime as a separate library in this phase."
+  - "Do not reintroduce optional extension Alembic revisions into core history."
+  - "Do not use platform.query_catalog as an ad hoc write abstraction."
+  - "Do not allow query generation when mandatory field metadata are missing."
+  - "Do not permit arbitrary production editing of query specs in the DB."
+  - "Do not attempt backward-compatibility migration choreography in this wave."
+
+# ============================================================================
+# HUMAN REVIEW CHECKLIST
+# ============================================================================
+human_review_checklist:
+  - "Does the plan clearly distinguish authoring-time source of truth from compiled runtime artifacts?"
+  - "Is effective_snapshot_id explicitly tied to platform.extension_snapshot.snapshot_id?"
+  - "Are joins guaranteed to follow declared paths?"
+  - "Are query catalog entries read-only contracts, not hidden writes?"
+  - "Are current public extensions reengineered away from core Alembic ownership?"
+  - "Are public read-path hardcoded SQL strings actually removed?"
+  - "Are environment-specific bindings externalized?"
+  - "Does the plan avoid unnecessary migration/backfill complexity given the in-progress repo state?"
+
+# ============================================================================
+# REPORTING REQUIREMENTS
+# ============================================================================
+reporting:
+  required_outputs:
+    - "DDL / SQLAlchemy parity report"
+    - "catalog compilation report"
+    - "hardcoded SQL replacement report"
+    - "extension reengineering report"
+    - "query approval report"
+    - "updated docs index references"
+  final_summary_must_include:
+    - "what tables were created or recreated"
+    - "what example extensions were reengineered"
+    - "which hardcoded query surfaces were replaced"
+    - "whether any join specs were rejected"
+    - "what remains for later phases (semantic-core, advanced projections, graph backends)"

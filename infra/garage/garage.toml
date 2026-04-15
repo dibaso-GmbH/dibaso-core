@@ -1,0 +1,28 @@
+# Garage single-node config (local dev)
+# NOTE: Pin a Garage version and validate settings for your environment.
+
+metadata_dir = "/var/lib/garage/meta"
+data_dir = "/var/lib/garage/data"
+db_engine = "lmdb"
+metadata_auto_snapshot_interval = "6h"
+replication_factor = 1
+compression_level = 2
+
+# Secret used to encrypt RPC traffic between nodes.
+# For multi-node deployments, this must be identical on all nodes.
+rpc_secret = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+
+# Bind addresses
+rpc_bind_addr = "0.0.0.0:3902"
+rpc_public_addr = "garage:3902"
+
+[s3_api]
+api_bind_addr = "0.0.0.0:3900"
+s3_region = "garage"
+root_domain = ".s3.garage"
+
+[admin]
+api_bind_addr = "0.0.0.0:3901"
+
+[bootstrap]
+bootstrap_expect = 1

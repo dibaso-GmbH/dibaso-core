@@ -1,0 +1,912 @@
+# ===========================================================================
+# Execution Plan: Skill Registry v2
+# ===========================================================================
+# Source plan: _devel/dibaso_skill_registry_v2.yaml
+# Date:        2026-03-24
+# Total steps: 25
+# Sections:    7 (W1a prereqs, W1 component catalog, W2 resource+prompt,
+#              W3 source map, W4 drift detection+CI, W5 docs, FINAL validation)
+# ===========================================================================
+#
+# ARCHITECTURE CONTEXT
+# --------------------
+# The existing skill extractor pipeline lives at scripts/skill_extractor/ and
+# consists of 8 modules:
+#   config.py → preflight.py → scanner.py → policy.py → emitter.py
+#   + models.py (shared) + __main__.py (CLI) + __init__.py (package)
+#
+# It currently:
+#   - Scans 398 files via 14 specialist roles
+#   - Extracts 111 tools (FastAPI routes, MCP tools, Pydantic models, Rust FFI, CLI scripts)
+#   - Classifies by scope (public_framework/example/contract/mock/external_proprietary)
+#   - Tags by phase (from ROADMAP.md)
+#   - Emits OpenAI, Anthropic, and MCP tool schemas
+#   - Writes to scripts/skill_extractor/extracted_skills/
+#
+# This plan EXTENDS that pipeline with 4 new catalog generators
+# (component, resource, prompt, source_map) + verification + CI.
+# No modules are replaced; new modules are added alongside existing ones.
+#
+# EXECUTION SEQUENCE
+# ------------------
+# W1a: prerequisite model + config changes (enum & dataclass additions)
+# W1:  component_catalog.py + wire into __main__.py + tests
+# W2:  resource_catalog.py + prompt_catalog.py + wire + tests
+# W3:  source_map.py + provenance in emitter.py + version.json
+# W4:  verify_skill_registry.py + CI + Makefile
+# W5:  docs + index regeneration
+# FINAL: full pipeline run + verification gate
+# ===========================================================================
+
+execution_plan:
+
+  # =========================================================================
+  # W1a — Prerequisites: extend models.py and config
+  # =========================================================================
+  W1a:
+    title: "Model and config prerequisites"
+    purpose: "Add new enums, dataclasses, and --catalogs CLI flag before building catalog generators."
+
+    steps:
+
+      - id: "W1a-S1"
+        title: "Add PLANNED_ONLY and DEPRECATED to models.py enums"
+        action: "edit"
+        file: "scripts/skill_extractor/models.py"
+        target_location: "ScopeClassification enum (~line 36) and ImplementationStatus enum (~line 19)"
+        description: >
+          Add to ScopeClassification:
+            PLANNED_ONLY = "planned_only"
+          Add to ImplementationStatus:
+            DEPRECATED = "deprecated"
+          These values are used by the new catalogs to represent planned-only
+          components (e.g. semantic_core) and deprecated infrastructure.
+
+      - id: "W1a-S2"
+        title: "Add new catalog dataclasses to models.py"
+        action: "edit"
+        file: "scripts/skill_extractor/models.py"
+        target_location: "After ExtractionReport class (~end of file)"
+        description: >
+          Add 4 new dataclasses:
+
+          @dataclass
+          class ComponentCatalogEntry:
+              component_id: str          # e.g. "apps/core_api"
+              component_type: str        # app | lib | package | crate | example | infra
+              path: str                  # relative path
+              purpose: str               # first paragraph from README.md
+              implementation_scope: str  # ScopeClassification value
+              implementation_status: str # ImplementationStatus value
+              phase: str                 # from ROADMAP.md (e.g. "phase_1", "phase_2")
+              has_readme: bool = False
+              has_agent_checklist: bool = False
+              stable_surfaces: list[str] = field(default_factory=list)
+              validation_command: str = ""
+              source_file: str = ""      # README.md path that supplied purpose
+
+          @dataclass
+          class ResourceCatalogEntry:
+              resource_id: str           # file path as id
+              resource_type: str         # doc | contract | index | manifest | checklist | schema
+              path: str
+              purpose: str
+              source_priority_rank: int  # from source_priority config
+              audience: str = "both"     # agents | humans | both
+
+          @dataclass
+          class PromptCatalogEntry:
+              prompt_id: str             # e.g. "add_customer_notes"
+              path: str
+              purpose: str
+              depends_on_tools: list[str] = field(default_factory=list)
+              workflow_scope: str = ""
+
+          @dataclass
+          class SourceMapEntry:
+              catalog: str               # "tools" | "components" | "resources" | "prompts"
+              entry_id: str
+              source_file: str
+              source_line: int = 0
+              source_priority_rank: int = 0
+              extraction_timestamp: str = ""
+
+      - id: "W1a-S3"
+        title: "Add --catalogs CLI flag to __main__.py"
+        action: "edit"
+        file: "scripts/skill_extractor/__main__.py"
+        target_location: "_parse_args function, after --json flag (~line 583)"
+        description: >
+          Add argument:
+            parser.add_argument(
+                "--catalogs",
+                type=str,
+                default="all",
+                help="Comma-separated catalog list: tools,components,resources,prompts,all (default: all)",
+            )
+          In main(), parse this into a set:
+            catalogs = set(args.catalogs.split(",")) if args.catalogs != "all" else {"tools", "components", "resources", "prompts"}
+          Guard each catalog generation block with 'if "X" in catalogs'.
+          The existing tool extraction runs when "tools" is in the set.
+
+      - id: "W1a-S4"
+        title: "Add source_priority config to skill_extractor.yaml"
+        action: "edit"
+        file: "scripts/skill_extractor/skill_extractor.yaml"
+        target_location: "source_priority.order section"
+        description: >
+          Add two new priority entries after priority 7 (examples):
+            - priority: 7.1
+              source: "extension catalog_metadata sections"
+              purpose: "Column classification from CCF extension manifests (vNext)"
+            - priority: 7.2
+              source: "query catalog YAML specs (libs/dibaso_query_catalog/query_specs/)"
+              purpose: "Compiled query definitions"
+          Also add to cli_scripts:
+            - name: "verify_skill_registry"
+              path: "scripts/verify_skill_registry.py"
+              language: "python"
+              description: "Verify skill registry freshness — regenerate and diff against checked-in catalogs."
+              parameters: []
+
+    verification_gate: >
+      .venv/bin/python -c "
+        from scripts.skill_extractor.models import ScopeClassification, ImplementationStatus, ComponentCatalogEntry, ResourceCatalogEntry, PromptCatalogEntry, SourceMapEntry;
+        assert hasattr(ScopeClassification, 'PLANNED_ONLY');
+        assert hasattr(ImplementationStatus, 'DEPRECATED');
+        print('PASS: all new models importable')
+      "
+
+  # =========================================================================
+  # W1 — Component catalog
+  # =========================================================================
+  W1:
+    title: "Component catalog generator"
+    purpose: >
+      Machine-readable map of every app, lib, package, crate, example, and
+      infra component with scope, status, phase, stable surfaces, and
+      validation commands. THE highest-value new artifact.
+
+    steps:
+
+      - id: "W1-S1"
+        title: "Create component_catalog.py"
+        action: "create"
+        file: "scripts/skill_extractor/component_catalog.py"
+        description: >
+          Module: generate_component_catalog(repo_map, config, repo_root) → list[ComponentCatalogEntry]
+
+          For each ComponentInfo in repo_map.components:
+            1. Read README.md first paragraph (strip heading) → purpose
+               If no README, purpose = ""
+            2. Map component kind + path to implementation_scope:
+               - apps/enterprise_core_gateway → PUBLIC_CONTRACT
+               - apps/edge_gateway → PUBLIC_CONTRACT
+               - libs/dibaso_testkit → PUBLIC_MOCK
+               - examples/* → PUBLIC_EXAMPLE
+               - apps/* (other) → PUBLIC_FRAMEWORK
+               - libs/* (other) → PUBLIC_FRAMEWORK
+               - packages/* → PUBLIC_FRAMEWORK
+               - crates/* → PUBLIC_FRAMEWORK
+               - infra/* → PUBLIC_FRAMEWORK
+            3. Map to implementation_status:
+               - has_source == True → IMPLEMENTED
+               - has_source == False and has_readme == True → PLANNED or MISSING
+               - For scaffold apps (enterprise_core_gateway, edge_gateway): PLANNED
+            4. Map to phase using repo_map.phase_status:
+               - Look at phase_status dict keys. Use component README or
+                 ROADMAP.md to determine which phase the component belongs to.
+               - Default rule table:
+                 apps/core_api, apps/agent_api, apps/mcp_server → phase_1 (signed_off)
+                 apps/ui_shell → phase_2 (in_progress)
+                 libs/dibaso_common, libs/dibaso_ai_runtime → phase_1
+                 libs/dibaso_composition → phase_2
+                 libs/dibaso_examples → phase_1
+                 libs/dibaso_query_* → phase_2
+                 libs/dibaso_testkit → phase_1
+                 libs/dibaso_rust_bindings → phase_1
+                 apps/enterprise_core_gateway → phase_3 (started)
+                 apps/edge_gateway → phase_3.5 (planned)
+                 apps/job_worker → phase_3.5 (planned)
+                 packages/* → phase_2
+                 crates/* → phase_1
+                 examples/* → phase_2
+                 infra/* → phase_0 (signed_off)
+               Encode this as a dict lookup, not a long if-elif chain.
+            5. Detect stable_surfaces:
+               - Python apps: look for main.py with FastAPI app instance
+               - MCP server: look for @mcp.tool decorators in main.py
+               - Libs: look for __init__.py exports
+               - List relative paths of these files
+            6. Generate validation_command:
+               - apps: "uv run pytest tests/ -k <app_name>"
+               - libs: "uv run pytest tests/ -k <lib_name>"
+               - packages: "corepack pnpm --filter @dibaso/<name> test"
+               - crates: "cargo test -p <name>"
+               - examples: "" (no standard test)
+               - infra: "" (no standard test)
+            7. source_file = relative path to README.md (or "" if none)
+
+          Return sorted list by component_id.
+
+      - id: "W1-S2"
+        title: "Wire component catalog into __main__.py"
+        action: "edit"
+        file: "scripts/skill_extractor/__main__.py"
+        target_location: "After step 5 (emit schemas), before report building"
+        description: >
+          Import: from .component_catalog import generate_component_catalog
+
+          After schema emission:
+            component_entries = []
+            if "components" in catalogs:
+                _log("Step 6: Generating component catalog...", verbose)
+                component_entries = generate_component_catalog(repo_map, config, repo_root)
+                _log(f"  Components: {len(component_entries)}", verbose)
+
+          In the --json output block, add:
+            if component_entries:
+                output["component_catalog"] = [asdict(c) for c in component_entries]
+
+          In the file-write block, write component_catalog.yaml:
+            if component_entries:
+                import yaml
+                comp_path = Path(output_dir) / "component_catalog.yaml"
+                with open(comp_path, "w") as fh:
+                    yaml.dump(
+                        [asdict(c) for c in component_entries],
+                        fh,
+                        default_flow_style=False,
+                        sort_keys=False,
+                        allow_unicode=True,
+                    )
+                _log(f"Component catalog: {comp_path}", True)
+
+          Note: PyYAML (pyyaml) is already available in the venv.
+          Verify with: .venv/bin/python -c "import yaml; print(yaml.__version__)"
+
+      - id: "W1-S3"
+        title: "Unit tests for component catalog"
+        action: "create"
+        file: "tests/unit/test_component_catalog.py"
+        description: >
+          Tests (using mock RepoMap, no real filesystem needed):
+
+          1. test_all_component_kinds_discovered:
+             Build a RepoMap with 1 app, 1 lib, 1 package, 1 crate, 1 example, 1 infra.
+             Call generate_component_catalog. Assert 6 entries.
+
+          2. test_scaffold_apps_classified_as_public_contract:
+             Build RepoMap with ComponentInfo(name="enterprise_core_gateway", kind="app").
+             Assert scope == "public_contract" and status == "planned".
+
+          3. test_testkit_classified_as_public_mock:
+             Build RepoMap with ComponentInfo(name="dibaso_testkit", kind="lib").
+             Assert scope == "public_mock".
+
+          4. test_readme_purpose_extracted:
+             Create a temp dir with a README.md containing "# My Lib\n\nDoes stuff.\n".
+             Call the purpose-extraction helper. Assert purpose == "Does stuff."
+
+          5. test_phase_assignment:
+             Build RepoMap with phase_status from real ROADMAP.md parsing.
+             Assert core_api → phase_1, composition → phase_2.
+
+          6. test_validation_command_generated:
+             Assert apps get pytest command, packages get pnpm command, crates get cargo.
+
+          7. test_real_repo_generates_at_least_15_components:
+             Run generate_component_catalog against the real repo (if available).
+             Assert len >= 15. Mark as integration test if too slow.
+
+      - id: "W1-S4"
+        title: "Run pipeline and verify component catalog"
+        action: "run"
+        commands:
+          - ".venv/bin/python -m pytest tests/unit/test_component_catalog.py -v"
+          - ".venv/bin/python -m scripts.skill_extractor --catalogs components --verbose 2>&1 | tail -20"
+
+    verification_gate: >
+      .venv/bin/python -m scripts.skill_extractor --catalogs components --json 2>/dev/null | .venv/bin/python -c "
+        import sys, json; d = json.load(sys.stdin)
+        comps = d.get('component_catalog', [])
+        assert len(comps) >= 15, f'Expected >=15 components, got {len(comps)}'
+        scopes = {c['implementation_scope'] for c in comps}
+        assert 'public_contract' in scopes, 'Missing public_contract scope for scaffold apps'
+        types = {c['component_type'] for c in comps}
+        assert types >= {'app', 'lib'}, f'Missing component types: {types}'
+        print(f'PASS: {len(comps)} components, scopes={scopes}, types={types}')
+      "
+
+  # =========================================================================
+  # W2 — Resource catalog + Prompt catalog
+  # =========================================================================
+  W2:
+    title: "Resource and prompt catalog generators"
+    purpose: >
+      Index authoritative docs/contracts/manifests and curated agent
+      workflow prompts for programmatic discovery.
+
+    steps:
+
+      - id: "W2-S1"
+        title: "Create resource_catalog.py"
+        action: "create"
+        file: "scripts/skill_extractor/resource_catalog.py"
+        description: >
+          Module: generate_resource_catalog(repo_root, config) → list[ResourceCatalogEntry]
+
+          Scan these paths with their types and priority ranks (from config.source_priority):
+
+          RANK 1 — ROADMAP.md:
+            ResourceCatalogEntry(resource_id="ROADMAP.md", resource_type="doc",
+              path="ROADMAP.md", purpose="Phase status and signed-off capabilities",
+              source_priority_rank=1, audience="both")
+
+          RANK 2 — README.md:
+            resource_type="doc", purpose="Product identity and architecture overview"
+
+          RANK 3 — TECHNICAL_README.md:
+            resource_type="doc", purpose="Detailed technical architecture"
+
+          RANK 4 — Component README.md files:
+            Glob: apps/*/README.md + libs/*/README.md + examples/*/README.md
+            resource_type="doc", purpose=first paragraph
+            source_priority_rank=4
+
+          RANK 5 — AGENT_CHECKLIST.md files:
+            Glob: apps/*/AGENT_CHECKLIST.md + libs/*/AGENT_CHECKLIST.md
+            resource_type="checklist"
+            source_priority_rank=5
+
+          INDEXES (rank 2, since they're root-level navigation):
+            README_INDEX.md → type="index"
+            AGENT_CHECKLIST_INDEX.md → type="index"
+
+          ARCHITECTURE DOCS (rank 8):
+            Glob: docs/architecture/*.md
+            resource_type="doc"
+            audience="both"
+
+          AGENT DOCS (rank 8):
+            docs/agents/extension_playbook.md → type="doc", audience="agents"
+            docs/agents/agent_extension_contract.json → type="contract", audience="agents"
+
+          AGENT CHECKLISTS (rank 5):
+            Glob: docs/agents/checklists/*.yaml
+            resource_type="checklist", audience="agents"
+
+          EXTENSION MANIFESTS (rank 7):
+            Glob: examples/*/extension.manifest.json
+            resource_type="manifest", audience="both"
+
+          QUERY SPECS (rank 7.2):
+            Glob: libs/dibaso_query_catalog/query_specs/*.yaml
+            resource_type="schema", audience="agents"
+
+          Filter: skip any path matching _STALE_GLOBS patterns.
+          Sort output by (source_priority_rank, path).
+
+      - id: "W2-S2"
+        title: "Create prompt_catalog.py"
+        action: "create"
+        file: "scripts/skill_extractor/prompt_catalog.py"
+        description: >
+          Module: generate_prompt_catalog(repo_root, known_tool_names) → list[PromptCatalogEntry]
+
+          Scan: docs/agents/examples/*.md (skip README.md)
+
+          For each markdown file:
+            1. prompt_id: stem of filename without "_prompt" suffix
+               e.g. "add_customer_notes_prompt.md" → "add_customer_notes"
+            2. purpose: first non-heading, non-empty paragraph from file
+            3. depends_on_tools: scan file text for known MCP tool names.
+               known_tool_names is the set of tool names from the existing
+               extraction (e.g. {"customer_search", "customer_preview_create",
+               "customer_create", "check_inventory_levels", ...}).
+               Match by simple substring search on the tool's short name
+               (the part after "__" in the role__name pattern).
+            4. workflow_scope: derive from prompt_id prefix:
+               - "add_customer_*" → "extension_authoring"
+               - "create_customer_*" → "bundle_authoring"
+               - "customer_master_data_*" → "customer_stewardship"
+               - default → "general"
+
+          Return sorted by prompt_id.
+
+      - id: "W2-S3"
+        title: "Wire resource + prompt catalogs into __main__.py"
+        action: "edit"
+        file: "scripts/skill_extractor/__main__.py"
+        target_location: "After component catalog generation, before report building"
+        description: >
+          Import:
+            from .resource_catalog import generate_resource_catalog
+            from .prompt_catalog import generate_prompt_catalog
+
+          After component catalog:
+            resource_entries = []
+            if "resources" in catalogs:
+                _log("Step 7: Generating resource catalog...", verbose)
+                resource_entries = generate_resource_catalog(repo_root, config)
+                _log(f"  Resources: {len(resource_entries)}", verbose)
+
+            prompt_entries = []
+            if "prompts" in catalogs:
+                _log("Step 8: Generating prompt catalog...", verbose)
+                known_tools = {s.name.split("__")[-1] for s in schemas} if schemas else set()
+                prompt_entries = generate_prompt_catalog(repo_root, known_tools)
+                _log(f"  Prompts: {len(prompt_entries)}", verbose)
+
+          In --json output, add both lists.
+          In file-write block, write resource_catalog.yaml and prompt_catalog.yaml.
+
+          Update report summary to include catalog counts:
+            report_dict["catalog_summary"] = {
+                "tools": len(schemas),
+                "components": len(component_entries),
+                "resources": len(resource_entries),
+                "prompts": len(prompt_entries),
+            }
+
+      - id: "W2-S4"
+        title: "Unit tests for resource and prompt catalogs"
+        action: "create"
+        file: "tests/unit/test_resource_prompt_catalog.py"
+        description: >
+          Resource catalog tests:
+
+          1. test_roadmap_has_rank_1:
+             Assert ROADMAP.md entry has source_priority_rank == 1.
+
+          2. test_architecture_docs_discovered:
+             Assert docs/architecture/*.md entries exist with type="doc".
+
+          3. test_extension_manifests_discovered:
+             Assert examples/*/extension.manifest.json entries with type="manifest".
+
+          4. test_query_specs_discovered:
+             Assert libs/dibaso_query_catalog/query_specs/*.yaml entries with type="schema".
+
+          5. test_no_stale_resources:
+             Assert no entry has path starting with "docs/_archive/".
+
+          Prompt catalog tests:
+
+          6. test_all_six_prompts_discovered:
+             Assert len >= 6.
+
+          7. test_prompt_id_derived_from_filename:
+             Assert "add_customer_notes" in prompt_ids (not "add_customer_notes_prompt").
+
+          8. test_tool_dependencies_detected:
+             Mock known_tool_names = {"customer_search", "customer_create"}.
+             Assert the stewardship prompt depends_on_tools includes "customer_search".
+
+          9. test_workflow_scope_assigned:
+             Assert add_customer_* prompts have workflow_scope == "extension_authoring".
+
+      - id: "W2-S5"
+        title: "Run and verify"
+        action: "run"
+        commands:
+          - ".venv/bin/python -m pytest tests/unit/test_resource_prompt_catalog.py -v"
+          - ".venv/bin/python -m scripts.skill_extractor --catalogs resources,prompts --verbose 2>&1 | tail -20"
+
+    verification_gate: >
+      .venv/bin/python -m scripts.skill_extractor --catalogs resources,prompts --json 2>/dev/null | .venv/bin/python -c "
+        import sys, json; d = json.load(sys.stdin)
+        res = d.get('resource_catalog', [])
+        prompts = d.get('prompt_catalog', [])
+        assert len(res) >= 10, f'Expected >=10 resources, got {len(res)}'
+        assert len(prompts) >= 6, f'Expected >=6 prompts, got {len(prompts)}'
+        ranks = {r['source_priority_rank'] for r in res}
+        assert 1 in ranks, 'Missing rank-1 resource (ROADMAP.md)'
+        print(f'PASS: {len(res)} resources (ranks {sorted(ranks)}), {len(prompts)} prompts')
+      "
+
+  # =========================================================================
+  # W3 — Source map + provenance tracking
+  # =========================================================================
+  W3:
+    title: "Source map and provenance"
+    purpose: "Link every catalog entry to source file:line + governance rank."
+
+    steps:
+
+      - id: "W3-S1"
+        title: "Add source provenance to tool schemas in emitter.py"
+        action: "edit"
+        file: "scripts/skill_extractor/emitter.py"
+        target_location: "_metadata function and build_report_dict function"
+        description: >
+          In the _metadata(cf) function, add:
+            "source_file": cf.finding.source_file,
+            "source_line": cf.finding.line_number,
+          These fields already exist on RawFinding but are not currently
+          propagated to the ToolSchema metadata dict.
+
+          In build_report_dict, for each tool in tools_extracted, include:
+            "source_file": cf.finding.source_file,
+            "source_line": cf.finding.line_number,
+          (Currently only name and source_file path are in the rejected list.)
+
+      - id: "W3-S2"
+        title: "Create source_map.py"
+        action: "create"
+        file: "scripts/skill_extractor/source_map.py"
+        description: >
+          Module: build_source_map(
+              tools: list[ClassifiedFinding],
+              components: list[ComponentCatalogEntry],
+              resources: list[ResourceCatalogEntry],
+              prompts: list[PromptCatalogEntry],
+              config: SwarmConfig,
+              timestamp: str,
+          ) → list[SourceMapEntry]
+
+          For tools: catalog="tools", entry_id=finding.name,
+            source_file=finding.source_file, source_line=finding.line_number,
+            source_priority_rank=6 (source code)
+
+          For components: catalog="components", entry_id=component_id,
+            source_file=source_file (the README.md), source_line=0,
+            source_priority_rank=4 (component README)
+
+          For resources: catalog="resources", entry_id=resource_id,
+            source_file=path, source_line=0,
+            source_priority_rank=entry.source_priority_rank
+
+          For prompts: catalog="prompts", entry_id=prompt_id,
+            source_file=path, source_line=0,
+            source_priority_rank=8 (docs)
+
+          All entries get extraction_timestamp=timestamp.
+          Return sorted by (catalog, entry_id).
+
+      - id: "W3-S3"
+        title: "Wire source map + version.json into __main__.py"
+        action: "edit"
+        file: "scripts/skill_extractor/__main__.py"
+        target_location: "After all catalog generation, before final output"
+        description: >
+          Import: from .source_map import build_source_map
+          Import: from datetime import datetime, timezone
+
+          After all catalogs:
+            timestamp = datetime.now(timezone.utc).isoformat()
+            source_map_entries = build_source_map(
+                clean + flagged, component_entries, resource_entries, prompt_entries,
+                config, timestamp,
+            )
+
+          In --json output: output["source_map"] = [asdict(e) for e in source_map_entries]
+          In file-write: write source_map.yaml
+
+          Generate version.json:
+            version_info = {
+                "generation_timestamp": timestamp,
+                "git_head": repo_map.git_head,
+                "pipeline_version": config.version,
+                "tool_count": len(schemas),
+                "component_count": len(component_entries),
+                "resource_count": len(resource_entries),
+                "prompt_count": len(prompt_entries),
+                "source_map_count": len(source_map_entries),
+            }
+          Write version.json to output directory.
+          In --json output: output["version"] = version_info
+
+      - id: "W3-S4"
+        title: "Run full pipeline and verify source map"
+        action: "run"
+        commands:
+          - ".venv/bin/python -m scripts.skill_extractor --catalogs all --verbose 2>&1 | tail -30"
+
+    verification_gate: >
+      .venv/bin/python -m scripts.skill_extractor --catalogs all --json 2>/dev/null | .venv/bin/python -c "
+        import sys, json; d = json.load(sys.stdin)
+        sm = d.get('source_map', [])
+        ver = d.get('version', {})
+        assert len(sm) > 100, f'Expected >100 source map entries, got {len(sm)}'
+        assert all('source_file' in e for e in sm), 'Missing source_file'
+        assert 'generation_timestamp' in ver, 'Missing version.json timestamp'
+        assert ver.get('tool_count', 0) >= 100, 'Tool count too low'
+        print(f'PASS: {len(sm)} source_map entries, version={ver}')
+      "
+
+  # =========================================================================
+  # W4 — Drift detection + CI integration
+  # =========================================================================
+  W4:
+    title: "Verification script and CI gate"
+    purpose: "Prevent checked-in catalogs from drifting. CI blocks on stale registry."
+
+    steps:
+
+      - id: "W4-S1"
+        title: "Generate and commit baseline catalogs"
+        action: "run"
+        commands:
+          - ".venv/bin/python -m scripts.skill_extractor --catalogs all --verbose"
+        description: >
+          Run the full pipeline to generate all checked-in catalog files:
+            - extracted_skills/component_catalog.yaml
+            - extracted_skills/resource_catalog.yaml
+            - extracted_skills/prompt_catalog.yaml
+            - extracted_skills/source_map.yaml
+            - extracted_skills/version.json
+          These become the baseline for drift detection.
+          Verify all 5 new files + 3 existing files are present.
+
+      - id: "W4-S2"
+        title: "Create verify_skill_registry.py"
+        action: "create"
+        file: "scripts/verify_skill_registry.py"
+        description: >
+          Script that:
+          1. Creates a temp directory.
+          2. Runs the skill extractor pipeline with --catalogs all --output-dir <temp>.
+          3. Compares each generated file against the checked-in version:
+             - component_catalog.yaml
+             - resource_catalog.yaml
+             - prompt_catalog.yaml
+             - source_map.yaml
+             (Skip version.json — timestamp will always differ.)
+             (Skip extraction_report.json — tool schemas — these change with code.)
+          4. For YAML files, compare parsed content (not raw text) to avoid
+             whitespace/ordering false positives. Use:
+               yaml.safe_load(file_a) == yaml.safe_load(file_b)
+          5. Validate catalog integrity:
+             - No duplicate IDs within any catalog
+             - All implementation_scope values are valid ScopeClassification members
+             - All implementation_status values are valid ImplementationStatus members
+             - No entry with source_file matching "_archive" or "_devel/archive"
+               has implementation_status == "implemented"
+          6. Report:
+             - If all match: "Registry is up to date." → exit 0
+             - If drift: list files that differ, show entry-level diffs → exit 1
+             - If validation errors: list them → exit 1
+
+      - id: "W4-S3"
+        title: "Add CI step to ci.yml"
+        action: "edit"
+        file: ".github/workflows/ci.yml"
+        target_location: "After 'Pytest (unit)' step, before 'Query catalog dry-run'"
+        description: >
+          Add:
+            - name: Verify skill registry freshness
+              run: uv run python scripts/verify_skill_registry.py
+
+      - id: "W4-S4"
+        title: "Add Makefile targets"
+        action: "edit"
+        file: "Makefile"
+        target_location: ".PHONY line and help section"
+        description: >
+          Add to .PHONY: registry-generate registry-verify
+          Add to help:
+            @echo "  registry-generate - regenerate skill registry catalogs"
+            @echo "  registry-verify   - verify skill registry is not stale"
+          Add targets:
+            registry-generate:
+            	uv run python -m scripts.skill_extractor --catalogs all
+            registry-verify:
+            	uv run python scripts/verify_skill_registry.py
+
+      - id: "W4-S5"
+        title: "Run verification — must pass on fresh generation"
+        action: "run"
+        commands:
+          - ".venv/bin/python scripts/verify_skill_registry.py"
+
+    verification_gate: >
+      .venv/bin/python scripts/verify_skill_registry.py && echo "PASS: registry is up to date"
+
+  # =========================================================================
+  # W5 — Documentation
+  # =========================================================================
+  W5:
+    title: "Documentation and index updates"
+    purpose: "Document the registry for agents and humans."
+
+    steps:
+
+      - id: "W5-S1"
+        title: "Create docs/agents/skill_registry.md"
+        action: "create"
+        file: "docs/agents/skill_registry.md"
+        description: >
+          Structure:
+            # Skill Registry
+
+            ## What is it?
+            Machine-readable catalogs of framework capabilities generated from
+            the repository. Five catalogs: tools, components, resources, prompts,
+            source map.
+
+            ## Catalogs
+            | Catalog | File | Description |
+            |---------|------|-------------|
+            | Tools | extracted_skills/tools_*.json | MCP/OpenAI/Anthropic tool schemas |
+            | Components | extracted_skills/component_catalog.yaml | Apps, libs, packages map |
+            | Resources | extracted_skills/resource_catalog.yaml | Authoritative docs index |
+            | Prompts | extracted_skills/prompt_catalog.yaml | Agent workflow prompts |
+            | Source Map | extracted_skills/source_map.yaml | Provenance for every entry |
+            | Version | extracted_skills/version.json | Generation metadata |
+
+            ## For agents
+            - Always consult component_catalog BEFORE scanning code
+            - Use resource_catalog to find authoritative docs
+            - Use prompt_catalog to discover reusable workflows
+            - Archive material (docs/_archive/, _devel/archive/) is NEVER
+              included unless explicitly requested
+
+            ## Source-of-truth priority
+            [Link to skill_extractor.yaml source_priority section]
+
+            ## Regeneration
+            make registry-generate   # regenerate all catalogs
+            make registry-verify     # check for drift
+
+            ## CI enforcement
+            CI runs verify_skill_registry.py and blocks on drift.
+
+      - id: "W5-S2"
+        title: "Create docs/agents/checklists/skill_registry_generation.yaml"
+        action: "create"
+        file: "docs/agents/checklists/skill_registry_generation.yaml"
+        description: >
+          Machine-readable checklist for agents:
+            checklist_id: skill_registry_generation
+            title: "Skill Registry Regeneration"
+            preconditions:
+              - "ROADMAP.md reflects current phase status"
+              - "No unresolved naming conflicts exist"
+              - "All new components have README.md"
+            steps:
+              - "Run: make registry-generate"
+              - "Run: make registry-verify"
+              - "If verify fails, inspect diffs and commit updated catalogs"
+              - "Run: .venv/bin/python -m pytest tests/unit -k 'component_catalog or resource_prompt' -v"
+            postconditions:
+              - "CI passes"
+              - "No drift detected by verify script"
+              - "version.json generation_timestamp is recent"
+
+      - id: "W5-S3"
+        title: "Update existing docs with registry links"
+        action: "edit"
+        files:
+          - "docs/agents/README.md"
+          - "scripts/skill_extractor/README.md"
+        description: >
+          docs/agents/README.md:
+            In "## Start here" section, add:
+              - `docs/agents/skill_registry.md`
+            In "## What lives here", add:
+              - skill registry documentation and generation checklist
+
+          scripts/skill_extractor/README.md:
+            Add section:
+              ## Multi-catalog output
+              The pipeline generates 5 catalog files beyond tool schemas:
+              - component_catalog.yaml
+              - resource_catalog.yaml
+              - prompt_catalog.yaml
+              - source_map.yaml
+              - version.json
+
+              Use `--catalogs` flag to control which catalogs are generated.
+              Use `scripts/verify_skill_registry.py` to check freshness.
+
+      - id: "W5-S4"
+        title: "Regenerate README indexes"
+        action: "run"
+        commands:
+          - ".venv/bin/python scripts/generate_readme_index.py . -o README_INDEX.md"
+          - ".venv/bin/python scripts/generate_readme_index.py . -o AGENT_CHECKLIST_INDEX.md --checklists"
+
+    verification_gate: >
+      test -f docs/agents/skill_registry.md && \
+      test -f docs/agents/checklists/skill_registry_generation.yaml && \
+      grep -q "skill_registry" docs/agents/README.md && \
+      echo "PASS: docs complete"
+
+  # =========================================================================
+  # FINAL — Full validation
+  # =========================================================================
+  FINAL:
+    title: "Full pipeline validation"
+    purpose: "End-to-end validation: all tests pass, all catalogs generated, CI-ready."
+
+    steps:
+
+      - id: "FINAL-S1"
+        title: "Run all unit tests"
+        action: "run"
+        commands:
+          - ".venv/bin/python -m pytest tests/unit/test_component_catalog.py tests/unit/test_resource_prompt_catalog.py -v"
+
+      - id: "FINAL-S2"
+        title: "Run full pipeline with all catalogs"
+        action: "run"
+        commands:
+          - ".venv/bin/python -m scripts.skill_extractor --catalogs all --verbose"
+
+      - id: "FINAL-S3"
+        title: "Run verify to confirm freshness"
+        action: "run"
+        commands:
+          - ".venv/bin/python scripts/verify_skill_registry.py"
+
+      - id: "FINAL-S4"
+        title: "Verify existing tool extraction is unchanged"
+        action: "run"
+        commands:
+          - ".venv/bin/python -m scripts.skill_extractor --catalogs tools --json 2>/dev/null | .venv/bin/python -c \"import sys,json; d=json.load(sys.stdin); assert len(d['tools'])>=111, f'Tool count dropped: {len(d[chr(116)+chr(111)+chr(111)+chr(108)+chr(115)])}'; print(f'PASS: {len(d[chr(116)+chr(111)+chr(111)+chr(108)+chr(115)])} tools')\""
+        description: >
+          CRITICAL: confirm existing 111+ tool extraction still works.
+          The new catalog generators must not break the existing pipeline.
+
+      - id: "FINAL-S5"
+        title: "Print final summary"
+        action: "run"
+        commands:
+          - "echo '=== Skill Registry v2 — Final Summary ===' && cat scripts/skill_extractor/extracted_skills/version.json"
+
+    verification_gate: >
+      .venv/bin/python -c "
+        import json, pathlib
+        base = pathlib.Path('scripts/skill_extractor/extracted_skills')
+        files = ['component_catalog.yaml', 'resource_catalog.yaml', 'prompt_catalog.yaml', 'source_map.yaml', 'version.json', 'extraction_report.json', 'tools_openai_tool_schema.json']
+        missing = [f for f in files if not (base / f).exists()]
+        assert not missing, f'Missing output files: {missing}'
+        ver = json.loads((base / 'version.json').read_text())
+        assert ver['tool_count'] >= 111, f'Tool count dropped: {ver[\"tool_count\"]}'
+        assert ver['component_count'] >= 15, f'Component count low: {ver[\"component_count\"]}'
+        assert ver['resource_count'] >= 10, f'Resource count low: {ver[\"resource_count\"]}'
+        assert ver['prompt_count'] >= 6, f'Prompt count low: {ver[\"prompt_count\"]}'
+        print(f'FINAL PASS: {ver[\"tool_count\"]} tools, {ver[\"component_count\"]} components, {ver[\"resource_count\"]} resources, {ver[\"prompt_count\"]} prompts')
+      "
+
+# ===========================================================================
+# STEP INDEX
+# ===========================================================================
+# W1a-S1  Add PLANNED_ONLY + DEPRECATED enums          (edit models.py)
+# W1a-S2  Add 4 new catalog dataclasses                (edit models.py)
+# W1a-S3  Add --catalogs CLI flag                       (edit __main__.py)
+# W1a-S4  Add source_priority + CLI manifest entries    (edit skill_extractor.yaml)
+# W1-S1   Create component_catalog.py                   (create)
+# W1-S2   Wire component catalog into __main__.py       (edit __main__.py)
+# W1-S3   Unit tests for component catalog              (create test)
+# W1-S4   Run + verify component catalog                (run)
+# W2-S1   Create resource_catalog.py                    (create)
+# W2-S2   Create prompt_catalog.py                      (create)
+# W2-S3   Wire resource + prompt into __main__.py       (edit __main__.py)
+# W2-S4   Unit tests for resource + prompt catalogs     (create test)
+# W2-S5   Run + verify resource/prompt catalogs         (run)
+# W3-S1   Add source provenance to emitter.py           (edit emitter.py)
+# W3-S2   Create source_map.py                          (create)
+# W3-S3   Wire source map + version.json                (edit __main__.py)
+# W3-S4   Run full pipeline + verify source map         (run)
+# W4-S1   Generate baseline catalogs                    (run)
+# W4-S2   Create verify_skill_registry.py               (create)
+# W4-S3   Add CI step                                   (edit ci.yml)
+# W4-S4   Add Makefile targets                          (edit Makefile)
+# W4-S5   Run verification                              (run)
+# W5-S1   Create skill_registry.md                      (create)
+# W5-S2   Create generation checklist                   (create)
+# W5-S3   Update existing docs                          (edit 2 files)
+# W5-S4   Regenerate indexes                            (run)
+# FINAL-S1 through FINAL-S5                             (validation)
+# ===========================================================================
+# Total: 25 implementation steps + 5 validation steps = 30 steps
+# New files: 7 (component_catalog.py, resource_catalog.py, prompt_catalog.py,
+#               source_map.py, verify_skill_registry.py, skill_registry.md,
+#               skill_registry_generation.yaml)
+# Modified files: 7 (models.py, __main__.py, emitter.py,
+#                    skill_extractor.yaml, ci.yml, Makefile, 2× docs)
+# Test files: 2 (test_component_catalog.py, test_resource_prompt_catalog.py)
+# Generated output: 5 new files in extracted_skills/
+# ===========================================================================

@@ -1,0 +1,572 @@
+# Machine-readable remediation plan that combines:
+# 1) documentation cleanup/coherence repair
+# 2) roadmap reset from the current repository baseline
+#
+# IMPORTANT:
+# - Treat the CURRENT repository as the new status quo baseline.
+# - Historical "Phase 0" and "Phase 1" are no longer active roadmap items.
+# - The purpose of this plan is NOT to re-implement completed work.
+# - The purpose is to:
+#   a) remove stale/missing references,
+#   b) clean naming inconsistencies,
+#   c) archive historical phase/sign-off material cleanly,
+#   d) reset the active roadmap numbering so future work starts from the real current state.
+
+plan_id: documentation_remediation_and_roadmap_reset
+version: "1.0.0"
+generated_for_repo: "dibaso-core"
+generated_on: "2026-03-25"
+audience:
+  - human_maintainers
+  - programming_agents
+
+purpose:
+  primary: >
+    Make the repository documentation coherent, link-clean, naming-consistent, and aligned
+    to the current status quo baseline. Remove completed historical phases from the active roadmap,
+    preserve them as history, and renumber future work from the current state.
+  secondary: >
+    Ensure future agents do not treat historical Phase 0/Phase 1 artifacts as current work,
+    and do not get confused by stale component names such as knowledge_service,
+    edge_orchestrator, or worker where the repo has already moved toward
+    enterprise_core_gateway, edge_gateway, and job_worker.
+
+strict_assumptions:
+  - "Historical Phase 0 is complete and must not remain an active roadmap item."
+  - "Historical Phase 1 is complete for the public flagship/framework slice and must not remain an active roadmap item."
+  - "The current repository is the new baseline. Future phases start from the current repo state, not from old milestone assumptions."
+  - "Historical documents are allowed to remain in the repo, but they must be clearly marked and must not be referenced as active source-of-truth."
+  - "All active docs must use the canonical product/repo name: dibaso-core."
+  - "All active docs must use the current component names, not stale aliases."
+  - "The roadmap is a current-state planning document, not a museum of all past phases."
+
+source_of_truth_precedence:
+  - ROADMAP.md
+  - README.md
+  - TECHNICAL_README.md
+  - README_INDEX.md
+  - AGENT_CHECKLIST_INDEX.md
+  # NOTE: CHECKLIST_INDEX.md does not exist in the repo and is not planned.
+  # All checklist inventory is covered by AGENT_CHECKLIST_INDEX.md.
+  - docs/architecture/README.md
+  - docs/agents/README.md
+  - docs/testing/README.md
+  - component_README_files
+  - AGENT_CHECKLIST_files
+  - examples_README_files
+  - docs/_archive/**      # historical only; never active source-of-truth unless explicitly requested
+
+current_baseline:
+  description: >
+    The repository already contains a functioning public framework slice:
+    deterministic core API, agent API, MCP server, dynamic UI shell, shared common/runtime libs,
+    examples/extensions, composition scaffolding, observability/AI-runtime foundations, and
+    external-service gateway patterns. This baseline is not a roadmap phase; it is the starting point.
+  baseline_status: "active_starting_point"
+
+historical_phases_to_remove_from_active_roadmap:
+  - phase_id: historical_0
+    title: "Foundation and packaging"
+    state: "completed_historical"
+  - phase_id: historical_1
+    title: "Headless deterministic core + MCP MVP"
+    state: "completed_historical_for_public_slice"
+
+new_active_roadmap:
+  baseline:
+    name: "Current Repository Baseline"
+    status: "current"
+    description: >
+      The current repo state is the baseline for future work. Do not represent this baseline
+      as an active numbered phase.
+  phases:
+    - phase_id: 0
+      title: "Extension Lifecycle Completion"
+      status: "in_progress"
+      description: >
+        Finish extension activation/runtime publication, query-catalog adoption, validation gates,
+        deactivation/rollback semantics, and standard suite execution.
+    - phase_id: 1
+      title: "Collaboration Core"
+      status: "started"
+      description: >
+        Groups, memberships, comments, annotations, inbox, realtime delivery, internal vs external visibility.
+    - phase_id: 2
+      title: "External Service Boundaries and Enterprise-Core Integration"
+      status: "in_progress"
+      description: >
+        Public framework contracts/clients/mocks/gateways and service-availability integration.
+        NOTE: Substantial implementation completed (ARCH-001/002 execution): contracts, client,
+        mock, gateway refactor, 3 app integrations, UI degradation banner, CI pipeline, 29 tests.
+    - phase_id: 3
+      title: "Semantic Foundation"
+      status: "planned"
+      description: >
+        Public semantic scaffolding, ontology authoring structure, contracts, and non-runtime foundation work.
+    - phase_id: 4
+      title: "Wasm Skills Runtime"
+      status: "planned"
+      description: >
+        Governed skill packaging, capability-based host functions, signing, scanning, runtime policies.
+    - phase_id: 5
+      title: "Master Data Entity Resolution"
+      status: "planned"
+      description: >
+        Golden records, same_as logic, HITL ambiguity resolution, master-data matching.
+    - phase_id: 6
+      title: "Advanced Agent Platform"
+      status: "planned"
+      description: >
+        Broader workflow durability, richer approval patterns, stronger evidence-aware automation.
+    - phase_id: 7
+      title: "Vertical Domain Packs and Edge Execution"
+      status: "planned"
+      description: >
+        Domain packs, robotics/external edge patterns, and later specialized execution surfaces.
+
+problem_statements:
+  blockers:
+    - id: DOC-001
+      summary: "Active docs reference historical docs/maintenance Phase 1 sign-off files as current source-of-truth"
+      severity: blocker
+      note: >
+        The files exist in docs/maintenance/ but are historical artifacts from
+        completed Phase 1. The problem is that ~35 active docs treat them as
+        current guidance, not that the files themselves are missing.
+      examples:
+        - "docs/maintenance/PHASE1_SIGNOFF_PLAN.md"
+        - "docs/maintenance/PHASE1_SIGNOFF_REPORT.md"
+      desired_outcome: >
+        No active document in the repo may reference docs/maintenance sign-off files
+        as current source-of-truth. Historical sign-off material must be moved to
+        docs/history and active docs updated to point to ROADMAP.md or README.md instead.
+    - id: DOC-002
+      summary: "Broken markdown links exist in active docs"
+      severity: blocker
+      desired_outcome: "Zero broken local markdown links in active documentation."
+    - id: DOC-003
+      summary: "Historical docs are mixed with active docs without clear historical labeling"
+      severity: blocker
+      desired_outcome: >
+        Historical files are either moved under docs/history or clearly labeled as historical in-place.
+  high:
+    - id: DOC-004
+      summary: "Naming remediation is incomplete in active docs"
+      severity: high
+      examples:
+        - "knowledge_service should become enterprise_core_gateway"
+        - "edge_orchestrator should become edge_gateway"
+        - "worker should become job_worker in active docs where backend worker is meant"
+        - "dibaso-rad-framework / dibaso CORE should not be active canonical names"
+    - id: DOC-005
+      summary: "Index files still reference stale baseline versions or stale source-of-truth documents"
+      severity: high
+    - id: DOC-006
+      summary: "ROADMAP.md mixes historical phase sign-off with current active roadmap without baseline reset"
+      severity: high
+  medium:
+    - id: DOC-007
+      summary: "Some README/AGENT docs are too terse or too generic"
+      severity: medium
+    - id: DOC-008
+      summary: "Generated indexes may not reflect current README/checklist inventory"
+      severity: medium
+    - id: DOC-009
+      summary: "Historical package metadata/naming remnants may still appear in docs or generated surfaces"
+      severity: medium
+
+naming_canonicalization_rules:
+  canonical_product_name: "dibaso-core"
+  forbidden_active_primary_names:
+    - "dibaso-rad-framework"
+    - "dibaso CORE"
+  component_name_map:
+    knowledge_service: enterprise_core_gateway
+    edge_orchestrator: edge_gateway
+    worker: job_worker
+  wording_rules:
+    - "Use 'Enterprise Core gateway' or 'enterprise_core_gateway' for the OSS-facing boundary."
+    - "Use 'edge gateway' or 'edge_gateway' for the OSS-facing edge/robotics boundary."
+    - "Use 'job worker' or 'job_worker' when referring to the backend worker service."
+    - "Use 'PWA service worker' when referring to the browser/service-worker concept."
+    - "Do not use 'service' loosely when the intended role is gateway, server, worker, or API."
+
+historical_handling_rules:
+  allowed_patterns:
+    - "docs/_archive/**"
+    - "docs/history/**"
+  mandatory_banner_for_historical_docs: >
+    Historical internal milestone record. Not current source-of-truth. See README.md and ROADMAP.md for current status.
+  if_historical_docs_remain_in_place:
+    required_actions:
+      - "prepend historical banner"
+      - "remove active cross-links that treat the file as current guidance"
+
+workstreams:
+  - workstream_id: W1
+    title: "Eliminate missing/invalid active sign-off references"
+    size: M
+    risk: low
+    purpose: >
+      Remove or replace all active references to missing docs/maintenance Phase 1 sign-off files,
+      and ensure active docs only link to existing current-state sources.
+    dependencies: []
+    targets:
+      scan_globs:
+        - "**/*.md"
+        - "**/AGENT_CHECKLIST.md"
+      high_priority_files:
+        - README.md
+        - TECHNICAL_README.md
+        - ROADMAP.md
+        - CHECKLIST_INDEX.md
+        - README_INDEX.md
+        - AGENT_CHECKLIST_INDEX.md
+        - docs/architecture/README.md
+        - docs/agents/README.md
+        - docs/testing/README.md
+        - tests/README.md
+        - tests/integration/README.md
+        - tests/load/README.md
+        - apps/**/README.md
+        - libs/**/README.md
+        - examples/**/README.md
+    tasks:
+      - "Search the repo for references to docs/maintenance/PHASE1_SIGNOFF_PLAN.md and docs/maintenance/PHASE1_SIGNOFF_REPORT.md."
+      - "For each active file, replace those references with one of the following, depending on purpose:"
+      - "  a) ROADMAP.md if the reference is about current phase status"
+      - "  b) README.md or TECHNICAL_README.md if the reference is about current architecture or project overview"
+      - "  c) docs/_archive/... if the reference is explicitly historical"
+      - "Do not leave active docs pointing to non-existent docs/maintenance files."
+    acceptance_criteria:
+      - "grep -R for docs/maintenance/PHASE1_SIGNOFF_PLAN.md in active docs returns zero matches."
+      - "grep -R for docs/maintenance/PHASE1_SIGNOFF_REPORT.md in active docs returns zero matches."
+      - "Historical references, if any, point only into docs/_archive or docs/history."
+    validation:
+      - "grep -R \"docs/maintenance/PHASE1_SIGNOFF_PLAN.md\\|docs/maintenance/PHASE1_SIGNOFF_REPORT.md\" -n ."
+
+  - workstream_id: W2
+    title: "Repair broken markdown links"
+    size: M
+    risk: low
+    purpose: >
+      Ensure all active markdown links resolve successfully.
+    dependencies:
+      - W1
+    file_additions:
+      - path: scripts/check_markdown_links.py
+        required: true
+        purpose: "Local link validator for markdown docs."
+    tasks:
+      - "Create or update a markdown-link validation script."
+      - "Normalize path handling for links from nested docs."
+      - "Treat docs/_archive as valid only when explicitly referenced as history."
+      - "Fix every broken local markdown link in active docs."
+    acceptance_criteria:
+      - "Zero broken local markdown links in active documentation."
+    validation:
+      - "python scripts/check_markdown_links.py"
+
+  - workstream_id: W3
+    title: "Finish naming cleanup in active docs"
+    size: M
+    risk: medium
+    purpose: >
+      Ensure active documentation uses the canonical product name and current component names.
+    dependencies:
+      - W1
+    high_priority_files:
+      - README.md
+      - TECHNICAL_README.md
+      - ROADMAP.md
+      - CHECKLIST_INDEX.md
+      - README_INDEX.md
+      - AGENT_CHECKLIST_INDEX.md
+      - apps/edge_gateway/README.md
+      - apps/edge_gateway/AGENT_CHECKLIST.md
+      - apps/job_worker/README.md
+      - apps/job_worker/AGENT_CHECKLIST.md
+      - apps/enterprise_core_gateway/README.md
+      - apps/enterprise_core_gateway/AGENT_CHECKLIST.md
+      - apps/enterprise_core_gateway/alembic/README.md
+      - libs/**/README.md
+      - docs/**/README.md
+      - examples/**/README.md
+    tasks:
+      - "Replace dibaso-rad-framework and dibaso CORE with dibaso-core in active docs unless explicitly marked historical."
+      - "Replace knowledge_service with enterprise_core_gateway where the current OSS boundary is meant."
+      - "Replace edge_orchestrator with edge_gateway where the current OSS boundary is meant."
+      - "Replace worker with job_worker in active docs when referring to the backend worker app."
+      - "Where browser PWA behavior is meant, use 'PWA service worker' explicitly."
+      - "Ensure README_INDEX and AGENT_CHECKLIST_INDEX reflect current paths/names."
+    acceptance_criteria:
+      - "Active docs use dibaso-core as canonical product name."
+      - "Active docs do not refer to old component names unless marked historical."
+      - "README and checklist indexes reflect current component names."
+    validation:
+      - "grep -R \"dibaso-rad-framework\\|dibaso CORE\\|knowledge_service\\|edge_orchestrator\" -n README.md TECHNICAL_README.md ROADMAP.md docs apps libs examples tests"
+
+  - workstream_id: W4
+    title: "Archive or relabel historical sign-off material"
+    size: S
+    risk: low
+    purpose: >
+      Preserve historical phase records without letting them act as current source-of-truth.
+    dependencies:
+      - W1
+    file_additions:
+      - path: docs/history/README.md
+        required: true
+        purpose: "Index for historical documentation."
+      - path: docs/history/phase_signoff_history.md
+        required: true
+        purpose: "Short summary of historical Phase 0 / Phase 1 sign-off context."
+    tasks:
+      - "Create docs/history if it does not exist."
+      - "Move docs/maintenance/PHASE1_SIGNOFF_PLAN.md and PHASE1_SIGNOFF_REPORT.md into docs/history/."
+      - "Remove the now-empty docs/maintenance/ directory (or leave a redirect README if preferred)."
+      - "Add the mandatory historical banner to the moved files."
+      - "Add the mandatory historical banner to any remaining old milestone docs outside docs/history or docs/_archive."
+      - "Ensure active docs no longer use historical files as current guidance."
+    acceptance_criteria:
+      - "Historical phase/sign-off material is clearly separated from active docs."
+      - "A future agent can distinguish current source-of-truth from history without inference."
+      - "docs/maintenance/ is either removed or contains only a redirect README pointing to docs/history/."
+    validation:
+      - "grep -R \"Historical internal milestone record\" -n docs"
+      - "test ! -f docs/maintenance/PHASE1_SIGNOFF_PLAN.md || echo 'FAIL: signoff plan still in docs/maintenance'"
+
+  - workstream_id: W5
+    title: "Reset ROADMAP.md around the new baseline"
+    size: L
+    risk: medium
+    purpose: >
+      Rewrite the active roadmap so the current repo becomes the status quo baseline,
+      and historical Phase 0/1 are removed from the active roadmap.
+    dependencies:
+      - W1
+      - W3
+      - W4
+    targets:
+      high_priority_files:
+        - ROADMAP.md
+        - README.md
+        - TECHNICAL_README.md
+        - docs/architecture/README.md
+    tasks:
+      - "Introduce a 'Current Repository Baseline' section in ROADMAP.md."
+      - "Do not represent the current baseline as an active numbered phase."
+      - "Remove historical Phase 0 and Phase 1 from the active roadmap section."
+      - "Preserve historical sign-off only in docs/history or release notes."
+      - "Start active roadmap numbering from the first unfinished concern:"
+      - "  New Phase 0 = Extension Lifecycle Completion"
+      - "  New Phase 1 = Collaboration Core"
+      - "  New Phase 2 = External Service Boundaries and Enterprise-Core Integration"
+      - "  New Phase 3 = Semantic Foundation"
+      - "  New Phase 4 = Wasm Skills Runtime"
+      - "  New Phase 5 = Master Data Entity Resolution"
+      - "  New Phase 6 = Advanced Agent Platform"
+      - "  New Phase 7 = Vertical Domain Packs and Edge Execution"
+      - "In README.md and TECHNICAL_README.md, refer readers to ROADMAP.md as the authoritative current phase source."
+      - "If keeping language about past phases, make it explicitly historical."
+    acceptance_criteria:
+      - "ROADMAP.md contains a baseline section and only unfinished work in the active numbered phases."
+      - "Historical Phase 0/1 are not active roadmap items anymore."
+      - "README.md and TECHNICAL_README.md point to ROADMAP.md for current roadmap status."
+    validation:
+      - "grep -n \"Phase 0\\|Phase 1\" ROADMAP.md"
+
+  - workstream_id: W6
+    title: "Regenerate documentation indexes"
+    size: S
+    risk: low
+    purpose: >
+      Refresh generated documentation maps after link fixes, naming cleanup, and roadmap reset.
+    dependencies:
+      - W1
+      - W2
+      - W3
+      - W5
+    tasks:
+      - "Regenerate README_INDEX.md using the repo's generator."
+      - "Regenerate AGENT_CHECKLIST_INDEX.md manually (no generator script exists; follow the same pattern as README_INDEX.md)."
+      - "Ensure new history docs and roadmap docs are correctly represented."
+    acceptance_criteria:
+      - "Indexes reflect the current file inventory and naming."
+      - "Indexes do not describe the repo using stale baseline/version terminology."
+    note: >
+      Only scripts/generate_readme_index.py exists. There is no generate_agent_checklist_index.py.
+      CHECKLIST_INDEX.md does not exist in the repo — all checklist inventory is in AGENT_CHECKLIST_INDEX.md.
+    validation:
+      - "python scripts/generate_readme_index.py"
+      - "git diff -- README_INDEX.md AGENT_CHECKLIST_INDEX.md"
+
+  - workstream_id: W7
+    title: "Tighten terse docs where baseline reset changes meaning"
+    size: M
+    risk: low
+    purpose: >
+      Expand or clarify the most important terse docs so future readers do not misinterpret the reset.
+    dependencies:
+      - W5
+    targets:
+      priority_files:
+        - compose/README.md
+        - docs/examples/README.md
+        - docs/testing/README.md
+        - infra/ai/README.md
+        - infra/prometheus/README.md
+        - infra/grafana/README.md
+        - apps/enterprise_core_gateway/README.md
+        - apps/edge_gateway/README.md
+        - apps/job_worker/README.md
+    tasks:
+      - "Add a short current-purpose summary."
+      - "State whether the component is a real implementation, a gateway/facade, or a scaffold."
+      - "State how the component relates to the new roadmap."
+      - "Add validation steps or reference to authoritative validation docs."
+    acceptance_criteria:
+      - "No critical boundary/scaffold component is described so tersely that a future agent could mistake it for a mature subsystem."
+    validation:
+      - "manual_review_required: true"
+
+  - workstream_id: W8
+    title: "Verify generated/package metadata is not git-tracked with stale names"
+    size: S
+    risk: low
+    purpose: >
+      Confirm that generated metadata (*.egg-info) with stale names is not committed to the repo.
+      NOTE: .gitignore already contains '*.egg-info/' and zero egg-info dirs are git-tracked.
+      Stale-named local build artifacts (dibaso_knowledge_service.egg-info, etc.) exist only in
+      local working trees and never appear in fresh clones. This workstream is now a quick
+      verification-only task.
+    dependencies:
+      - W3
+    tasks:
+      - "Verify git ls-files '*.egg-info' returns zero results."
+      - "Verify .gitignore contains '*.egg-info/' entry."
+      - "If any egg-info dirs are unexpectedly tracked, remove them and update .gitignore."
+    acceptance_criteria:
+      - "Zero egg-info directories are git-tracked."
+      - ".gitignore excludes *.egg-info/."
+    validation:
+      - "git ls-files '*.egg-info' | wc -l  # must be 0"
+      - "grep -q 'egg-info' .gitignore && echo OK || echo FAIL"
+
+  - workstream_id: W9
+    title: "Final coherence pass"
+    size: M
+    risk: low
+    purpose: >
+      Ensure the repo tells one coherent story after the reset.
+    dependencies:
+      - W1
+      - W2
+      - W3
+      - W4
+      - W5
+      - W6
+      - W7
+      - W8
+    tasks:
+      - "Read README.md, TECHNICAL_README.md, ROADMAP.md, README_INDEX.md, AGENT_CHECKLIST_INDEX.md in order."
+      - "Verify they no longer contradict each other."
+      - "Verify active docs no longer depend on missing maintenance files."
+      - "Verify historical docs are clearly historical."
+      - "Verify current baseline and new roadmap numbering are aligned across root docs."
+    acceptance_criteria:
+      - "No active source-of-truth file contradicts another active source-of-truth file."
+      - "A new contributor can understand the current status without consulting archived docs."
+    validation:
+      - "manual_review_required: true"
+
+recommended_execution_order:
+  - W1
+  - W2
+  - W3
+  - W4
+  - W5
+  - W6
+  - W7
+  - W8
+  - W9
+
+deliverables:
+  required_file_updates:
+    - README.md
+    - TECHNICAL_README.md
+    - ROADMAP.md
+    - README_INDEX.md
+    - AGENT_CHECKLIST_INDEX.md
+    # CHECKLIST_INDEX.md does not exist and is not needed — covered by AGENT_CHECKLIST_INDEX.md.
+  required_new_files:
+    - docs/history/README.md
+    - docs/history/phase_signoff_history.md
+    - scripts/check_markdown_links.py
+  optional_new_files:
+    - docs/history/phase0_signoff_summary.md
+    - docs/history/phase1_signoff_summary.md
+  required_repo_state:
+    - "No active docs reference docs/maintenance sign-off files as current source-of-truth."
+    - "docs/maintenance/ sign-off files are moved to docs/history/."
+    - "Broken markdown links = 0."
+    - "Active roadmap starts from the new baseline and new Phase 0."
+    - "Canonical naming is applied in active docs."
+
+validation_pipeline:
+  ordered_steps:
+    - "Run W1 reference grep checks."
+    - "Run markdown link checker."
+    - "Run naming grep checks."
+    - "Regenerate README and checklist indexes."
+    - "Review ROADMAP.md baseline + active phases."
+    - "Review root docs for coherence."
+  commands:
+    - "grep -R \"docs/maintenance/PHASE1_SIGNOFF_PLAN.md\\|docs/maintenance/PHASE1_SIGNOFF_REPORT.md\" -n . || true"
+    - "python scripts/check_markdown_links.py"
+    - "grep -R \"dibaso-rad-framework\\|dibaso CORE\\|knowledge_service\\|edge_orchestrator\" -n README.md TECHNICAL_README.md ROADMAP.md docs apps libs examples tests || true"
+    - "python scripts/generate_readme_index.py"
+    - "# NOTE: No generate_agent_checklist_index.py script exists — AGENT_CHECKLIST_INDEX.md is maintained manually."
+    - "git diff -- README_INDEX.md AGENT_CHECKLIST_INDEX.md ROADMAP.md README.md TECHNICAL_README.md"
+
+acceptance_gate:
+  all_must_be_true:
+    - "Phase 0 and historical Phase 1 are removed from the active roadmap."
+    - "Current repo state is described as the baseline."
+    - "No active docs reference docs/maintenance sign-off files as current source-of-truth."
+    - "docs/maintenance/ sign-off files moved to docs/history/."
+    - "Broken active markdown links = 0."
+    - "Active docs use canonical product/component names."
+    - "Historical docs are clearly marked or moved under history/archive."
+    - "README and roadmap are mutually consistent."
+
+stop_conditions:
+  - condition: "Agent cannot determine whether a doc is active or historical."
+    action: "Stop and request human clarification."
+  - condition: "There is disagreement about the new active phase numbering."
+    action: "Stop and request human confirmation before rewriting ROADMAP.md."
+  - condition: "A doc appears to be intentionally historical but is still linked from active docs."
+    action: "Stop and ask whether to archive, relabel, or rewrite it."
+  - condition: "Generated indexes cannot be regenerated with repo-provided scripts."
+    action: "Stop and report the missing generator or execution issue."
+
+reporting_requirements:
+  final_report_must_include:
+    - "list_of_files_modified"
+    - "list_of_files_added"
+    - "count_of_removed_missing_signoff_references"
+    - "count_of_broken_links_fixed"
+    - "count_of_naming_replacements_applied"
+    - "new_active_roadmap_summary"
+    - "historical_docs_moved_or_rebannered"
+    - "any_open_questions_or_manual_reviews_remaining"
+
+human_review_checklist:
+  - "Open README.md and verify it no longer treats old phases as active."
+  - "Open ROADMAP.md and verify the current repository is described as the baseline, not as historical Phase 0/1."
+  - "Verify the first active numbered phase is the new Phase 0."
+  - "Open apps/enterprise_core_gateway/README.md and ensure it is clearly described as a gateway/boundary."
+  - "Open apps/edge_gateway/README.md and ensure it is clearly described as a gateway/boundary."
+  - "Open apps/job_worker/README.md and ensure worker vs PWA service worker terminology is clear."
+  - "Open docs/history/README.md and confirm historical material is easy to find without confusing active docs."
+  - "Verify README_INDEX.md and AGENT_CHECKLIST_INDEX.md reflect the current repository naming."

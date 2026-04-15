@@ -1,0 +1,722 @@
+schema_version: "2.0"
+id: "dibaso-010-query-catalog"
+title: "010 — Schema-Driven Query Catalog with AI Validation"
+status: proposed
+owner: "human_reviewer"
+last_reviewed: "2026-03-24"
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# PURPOSE
+# ═══════════════════════════════════════════════════════════════════════════════
+
+purpose: >
+  Eliminate all hardcoded SQL in application code. Replace it with a
+  database-backed query catalog that is:
+  (a) generated from SQLAlchemy Table metadata + mandatory column descriptions,
+  (b) regenerated automatically after Alembic migrations and in CI,
+  (c) validated by an AI heartbeat agent before promotion to 'active',
+  (d) loaded at runtime by application services without recompilation.
+
+  This is a foundational architectural change that makes dibaso-core
+  truly extension-friendly: when an extension adds a column, the query
+  catalog updates automatically, and no application code needs to change.
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# WHY — THE PROBLEM
+# ═══════════════════════════════════════════════════════════════════════════════
+
+problem:
+  summary: >
+    35+ hardcoded SQL strings are scattered across 10+ Python files.
+    Every schema change (new column, rename, extension activation)
+    requires manual updates to multiple SQL strings in multiple files.
+    This is fragile, error-prone, and fundamentally incompatible with
+    the extension composition framework's goal of additive schema evolution.
+
+  evidence:
+    - file: "apps/mcp_server/src/mcp_server/main.py"
+      count: 6
+      note: "customer_search, inventory, invoices, HITL queries"
+    - file: "libs/dibaso_examples/src/dibaso_examples/master_data.py"
+      count: 12
+      note: "Exact match, phonetic shortlist, INSERT party/person/location"
+    - file: "apps/agent_api/src/agent_api/master_data_chat.py"
+      count: 5
+      note: "HITL insert/select/update"
+    - file: "apps/core_api/src/core_api/main.py"
+      count: 2
+      note: "Inventory, invoices (duplicated from mcp_server)"
+    - file: "libs/dibaso_examples/src/dibaso_examples/ui_customer_views.py"
+      count: 8
+      note: "Already has ad-hoc SQL composition — proves the need"
+    - file: "libs/dibaso_examples/src/dibaso_examples/ui_action_flows.py"
+      count: 5
+      note: "HITL + report job queries"
+
+  consequences:
+    - "Extension adding a column to mdm.person requires updating INSERT in master_data.py, SELECT in mcp_server, SELECT in agent_api — manual, fragile."
+    - "Column descriptions exist nowhere — future AI agents cannot understand schema semantics."
+    - "Duplicate SQL across services (inventory query in core_api + mcp_server + agent_api)."
+    - "No single place to audit what queries run against which tables."
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# WHAT — THE SOLUTION
+# ═══════════════════════════════════════════════════════════════════════════════
+
+solution:
+  overview: >
+    Three new database tables in the 'platform' schema form the catalog.
+    A fix script reads SQLAlchemy Table objects and generates SQL statements.
+    A runtime loader provides the SQL to application code.
+    An AI heartbeat (CI job) validates changes before they go active.
+
+  # ─────────────────────────────────────────────────────────────────────────
+  # COMPONENT 1: Database Tables
+  # ─────────────────────────────────────────────────────────────────────────
+
+  tables:
+
+    - name: "platform.column_registry"
+      purpose: >
+        Single source of truth for column metadata. Every column in every
+        managed table is registered here with a mandatory description.
+        This is what AI agents read to understand the schema.
+      columns:
+        - { name: "table_fqn",          type: "TEXT NOT NULL",     desc: "Fully qualified table name (e.g. 'mdm.person')" }
+        - { name: "column_name",        type: "TEXT NOT NULL",     desc: "Column name" }
+        - { name: "description",        type: "TEXT NOT NULL",     desc: "Human/agent-readable description of what this column holds" }
+        - { name: "data_type",          type: "TEXT NOT NULL",     desc: "PostgreSQL data type (e.g. 'uuid', 'text', 'jsonb')" }
+        - { name: "is_nullable",        type: "BOOLEAN NOT NULL",  desc: "Whether the column accepts NULL" }
+        - { name: "is_primary_key",     type: "BOOLEAN NOT NULL DEFAULT false", desc: "Part of primary key" }
+        - { name: "added_by_extension", type: "TEXT NULL",         desc: "extension_id that added this column, NULL for core" }
+        - { name: "created_at",         type: "TIMESTAMPTZ NOT NULL DEFAULT now()", desc: "" }
+        - { name: "updated_at",         type: "TIMESTAMPTZ NOT NULL DEFAULT now()", desc: "" }
+      primary_key: "(table_fqn, column_name)"
+      why: >
+        Column descriptions are mandatory so that the AI heartbeat agent
+        and future coding agents understand what data each column holds.
+        The added_by_extension field lets agents know which columns came
+        from extensions vs core schema.
+
+    - name: "platform.query_catalog"
+      purpose: >
+        Stores generated SQL statements. Application code reads from here
+        at runtime instead of containing hardcoded SQL.
+      columns:
+        - { name: "catalog_id",        type: "UUID PRIMARY KEY DEFAULT gen_random_uuid()", desc: "" }
+        - { name: "table_fqn",         type: "TEXT NOT NULL",     desc: "Primary table this query targets" }
+        - { name: "query_name",        type: "TEXT NOT NULL",     desc: "Unique identifier: 'mdm.person/select_by_pk', 'mdm.person/insert', 'mdm.person/search_phonetic'" }
+        - { name: "operation",         type: "TEXT NOT NULL",     desc: "One of: SELECT, INSERT, UPDATE, DELETE, DDL" }
+        - { name: "sql_text",          type: "TEXT NOT NULL",     desc: "The SQL statement with $1/$2 positional params" }
+        - { name: "param_spec",        type: "JSONB NOT NULL",    desc: "Ordered array of {name, type, description} for each $N param" }
+        - { name: "version",           type: "INTEGER NOT NULL DEFAULT 1", desc: "Incremented on each regeneration" }
+        - { name: "status",            type: "TEXT NOT NULL DEFAULT 'PENDING_REVIEW'", desc: "PENDING_REVIEW → APPROVED / REJECTED / DEPRECATED" }
+        - { name: "approval_method",   type: "TEXT NULL",         desc: "AUTO (trivial change), AI_AGENT (heartbeat), HUMAN_HITL" }
+        - { name: "approved_by",       type: "TEXT NULL",         desc: "Agent ID, principal ID, or NULL" }
+        - { name: "change_summary",    type: "TEXT NULL",         desc: "What changed from previous version (for audit)" }
+        - { name: "sha256",            type: "TEXT NOT NULL",     desc: "Hash of sql_text for integrity verification" }
+        - { name: "generated_at",      type: "TIMESTAMPTZ NOT NULL DEFAULT now()", desc: "" }
+        - { name: "approved_at",       type: "TIMESTAMPTZ NULL",  desc: "" }
+      unique_constraint: "(query_name, version)"
+      why: >
+        The query_name is the stable identifier that application code uses.
+        Versioning preserves history. The status gate ensures only validated
+        SQL reaches production. The sha256 lets the runtime loader detect
+        tampering.
+
+    - name: "platform.query_catalog_audit"
+      purpose: >
+        Append-only audit log of all catalog state transitions.
+        Required for compliance and debugging.
+      columns:
+        - { name: "audit_id",     type: "BIGSERIAL PRIMARY KEY", desc: "" }
+        - { name: "catalog_id",   type: "UUID NOT NULL",    desc: "FK to query_catalog" }
+        - { name: "old_status",   type: "TEXT NULL",         desc: "" }
+        - { name: "new_status",   type: "TEXT NOT NULL",     desc: "" }
+        - { name: "changed_by",   type: "TEXT NULL",         desc: "" }
+        - { name: "reason",       type: "TEXT NULL",         desc: "" }
+        - { name: "occurred_at",  type: "TIMESTAMPTZ NOT NULL DEFAULT now()", desc: "" }
+      why: >
+        Tamper-evident history of who approved what and when.
+        The heartbeat agent writes here when it approves/rejects.
+
+  # ─────────────────────────────────────────────────────────────────────────
+  # COMPONENT 2: Column Descriptions in SA Table Objects
+  # ─────────────────────────────────────────────────────────────────────────
+
+  column_descriptions:
+    what: >
+      Every Column() in sqlalchemy_models.py and sqlalchemy_core.py gets an
+      info={"description": "..."} parameter. This is the authoritative
+      source that the fix script reads to populate platform.column_registry.
+
+    why: >
+      Descriptions live in code (SA Table objects) so they are version-
+      controlled and reviewed in PRs. The fix script copies them to the
+      DB so runtime agents can query them without importing Python.
+
+    enforcement: >
+      The fix script refuses to generate queries for any table that has
+      columns without descriptions. This makes descriptions mandatory
+      by construction, not convention.
+
+    extension_flow: >
+      When an extension adds a column via its manifest, the manifest must
+      include a column_description field. The composition framework's
+      activation runner copies this into the SA metadata info dict and
+      re-runs the fix script.
+
+    example_before: |
+      Column('surname_cologne', Text, nullable=True)
+
+    example_after: |
+      Column('surname_cologne', Text, nullable=True,
+             info={"description": "Cologne Phonetic (Kölner Phonetik) code for surname. Used for phonetic search blocking. Computed by application normalizer, not PG."})
+
+  # ─────────────────────────────────────────────────────────────────────────
+  # COMPONENT 3: Fix Script (Query Generator)
+  # ─────────────────────────────────────────────────────────────────────────
+
+  fix_script:
+    file: "scripts/generate_query_catalog.py"
+    trigger:
+      - "Post-Alembic hook: runs automatically after `alembic upgrade head`"
+      - "CI gate: runs in CI pipeline, fails if catalog is stale"
+      - "Manual: `python scripts/generate_query_catalog.py --database-url $URL`"
+
+    what_it_does:
+      step_1:
+        name: "Read SA Table metadata"
+        detail: >
+          Imports both MetaData registries (framework_metadata from
+          dibaso_common.db.sqlalchemy_core and example_metadata from
+          dibaso_examples.sqlalchemy_models). Iterates all Table objects.
+      step_2:
+        name: "Validate column descriptions"
+        detail: >
+          For each column, checks info.get("description"). If any column
+          lacks a description, the script prints an error and exits non-zero.
+          This enforces the mandatory description rule.
+      step_3:
+        name: "Populate column_registry"
+        detail: >
+          Upserts into platform.column_registry: one row per column per table.
+          Added_by_extension is set from info.get("added_by_extension").
+      step_4:
+        name: "Generate standard queries"
+        detail: >
+          For each table, generates these standard operations:
+            - SELECT_ALL: SELECT <all_columns> FROM <table> WHERE tenant_id = $1
+            - SELECT_BY_PK: SELECT <all_columns> FROM <table> WHERE <pk_cols> = $N
+            - INSERT: INSERT INTO <table> (<all_insertable_cols>) VALUES ($1, ...)
+            - UPDATE: UPDATE <table> SET <non_pk_cols> = $N WHERE <pk_cols> = $N
+            - DELETE: DELETE FROM <table> WHERE <pk_cols> = $N
+          Query names follow the pattern: "<schema>.<table>/<operation>"
+          Example: "mdm.person/insert", "mdm.person/select_by_pk"
+      step_5:
+        name: "Generate composite queries from registry"
+        detail: >
+          Reads a "composite query registry" — a JSONB config (stored either
+          in platform.query_catalog with operation='COMPOSITE_SPEC' or in a
+          config file) that specifies complex multi-table queries like:
+            - "mdm.person/search_phonetic" (the customer_search query)
+            - "mdm.person/exact_match_with_location" (create_or_merge tier 1)
+            - "mdm.person/phonetic_shortlist" (create_or_merge tier 2)
+          These specs declare which tables to join, which columns to select,
+          which WHERE clauses to apply, and which PG functions to call.
+          The fix script generates the actual SQL from this spec + the
+          current column lists.
+      step_6:
+        name: "Diff and version"
+        detail: >
+          Compares generated SQL (sha256) against the current active version
+          in platform.query_catalog. If unchanged, skip. If changed:
+            - Increment version
+            - Set status = 'PENDING_REVIEW'
+            - Compute change_summary (columns added/removed/renamed)
+      step_7:
+        name: "Auto-approve trivial changes"
+        detail: >
+          A change is trivial if:
+            - Only new columns were ADDED to a SELECT or INSERT (no removals)
+            - No join structure changed
+            - No WHERE clause changed
+          Trivial changes get status = 'APPROVED', approval_method = 'AUTO'.
+          Non-trivial changes stay 'PENDING_REVIEW' for the heartbeat agent.
+
+    arguments:
+      - "--database-url: PostgreSQL connection string"
+      - "--dry-run: Print generated SQL without writing to DB"
+      - "--table: Generate only for a specific table (e.g. mdm.person)"
+      - "--force-review: Mark all changes as PENDING_REVIEW even if trivial"
+
+  # ─────────────────────────────────────────────────────────────────────────
+  # COMPONENT 4: Runtime Query Loader
+  # ─────────────────────────────────────────────────────────────────────────
+
+  runtime_loader:
+    file: "libs/dibaso_common/src/dibaso_common/db/query_catalog.py"
+
+    what_it_does: >
+      Provides a fast, cached interface for application code to look up
+      SQL from the catalog at runtime. Application code never writes SQL.
+
+    api: |
+      class QueryCatalog:
+          """Cached query catalog loader.
+
+          Loads APPROVED queries from platform.query_catalog at startup
+          and caches them in a dict keyed by query_name.
+          """
+
+          async def load(self, pool) -> None:
+              """Load all APPROVED queries into memory."""
+
+          def get(self, query_name: str) -> CatalogEntry:
+              """Return the SQL and param spec for a query.
+
+              Raises KeyError if query_name not found or not APPROVED.
+              """
+
+          def sql(self, query_name: str) -> str:
+              """Shorthand: return just the SQL text."""
+
+          async def refresh(self, pool) -> None:
+              """Re-read from DB. Called after fix script runs."""
+
+    caching: >
+      Queries are loaded once at service startup into a Python dict.
+      The dict is keyed by query_name (str) → CatalogEntry (dataclass
+      with sql_text, param_spec, version, sha256).
+      Services call refresh() after the fix script runs (signaled by
+      a lightweight notification or periodic check).
+
+    usage_example: |
+      # In mcp_server/main.py — before:
+      sql = "SELECT p.party_id, pe.first_name ..."
+      rows = await conn.fetch(sql, cologne, surname, raw)
+
+      # After:
+      sql = catalog.sql("mdm.person/search_phonetic")
+      rows = await conn.fetch(sql, cologne, surname, raw)
+
+    why_db_not_json_file: >
+      Database storage wins on:
+      (1) No file I/O or deployment needed to update queries — the fix
+          script writes directly, the runtime reads directly.
+      (2) The heartbeat agent can query and update status without
+          filesystem access.
+      (3) Audit trail lives alongside the data.
+      (4) Extensions can add queries at activation time without a
+          redeploy.
+      JSON files would require a deployment cycle for every schema change.
+
+    performance: >
+      All APPROVED queries are loaded into a Python dict at startup.
+      Runtime lookup is a dict[str] access — O(1), zero DB round-trips.
+      The catalog table is small (< 500 rows even with many extensions).
+      Refresh is a single SELECT that replaces the dict.
+
+  # ─────────────────────────────────────────────────────────────────────────
+  # COMPONENT 5: Heartbeat AI Agent (CI Job)
+  # ─────────────────────────────────────────────────────────────────────────
+
+  heartbeat_agent:
+    what: >
+      A CI/CD job that runs after the fix script and uses an LLM to
+      validate PENDING_REVIEW queries before approving them.
+
+    when_it_runs:
+      - "CI pipeline: after fix script runs in the migration stage"
+      - "Scheduled: periodic check for any PENDING_REVIEW entries"
+
+    what_it_validates:
+      - "SQL syntax correctness (EXPLAIN without executing)"
+      - "All referenced columns exist in column_registry"
+      - "SELECT queries return all expected columns for the table"
+      - "INSERT queries include all NOT NULL columns"
+      - "UPDATE queries don't modify primary key columns"
+      - "Param order matches param_spec"
+      - "No SQL injection patterns (dynamic string interpolation)"
+      - "RLS compatibility (tenant_id filter present where required)"
+
+    approval_logic: |
+      IF all automated checks pass AND change is additive:
+          → status = APPROVED, approval_method = AI_AGENT
+      ELIF automated checks pass BUT change is structural:
+          → Create HITL review request in workflow.hitl_request
+          → status stays PENDING_REVIEW
+          → Human reviews via existing approve/reject UI flow
+      ELSE:
+          → status = REJECTED, reason = <validation errors>
+          → CI pipeline fails
+
+    structural_change_criteria:
+      - "New JOIN added or removed"
+      - "WHERE clause changed beyond adding column filters"
+      - "Aggregate functions added or removed"
+      - "Query uses new PG functions (similarity, daitch_mokotoff, etc.)"
+      - "Column removed from SELECT or INSERT"
+
+    implementation_note: >
+      Phase 1 (this plan): automated validation only (EXPLAIN, column
+      checks, RLS check). No LLM call yet — that's a future enhancement
+      once the infrastructure is stable. The AI_AGENT approval method
+      will initially mean "automated deterministic checks passed".
+      Phase 2: integrate with the existing ai_runtime to call an LLM
+      for semantic validation of complex queries.
+
+  # ─────────────────────────────────────────────────────────────────────────
+  # COMPONENT 6: Rename Support
+  # ─────────────────────────────────────────────────────────────────────────
+
+  rename_support:
+    what: >
+      When a column is renamed (ALTER TABLE ... RENAME COLUMN), the fix
+      script detects the change and:
+      (1) Updates column_registry (old name → new name)
+      (2) Regenerates all queries referencing the old column
+      (3) Marks affected queries as PENDING_REVIEW (never auto-approve renames)
+
+    detection: >
+      The fix script compares SA Table metadata against column_registry.
+      If a column in SA doesn't exist in the registry but a column in
+      the registry doesn't exist in SA, and they have the same type and
+      position, it's flagged as a likely rename. The human confirms in
+      the HITL review.
+
+    ddl_tracking: >
+      The fix script can optionally generate the ALTER TABLE RENAME
+      COLUMN DDL and store it in query_catalog with operation='DDL'.
+      This is informational — actual renames happen via Alembic migrations.
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# HOW — THE DATA FLOW
+# ═══════════════════════════════════════════════════════════════════════════════
+
+data_flow:
+  normal_migration: |
+    Developer writes Alembic migration (add column to mdm.person)
+        │
+        ├─ Updates SA Table object with Column(..., info={"description": "..."})
+        │
+        ▼
+    `alembic upgrade head` runs
+        │
+        ├─ Post-migration hook calls: scripts/generate_query_catalog.py
+        │
+        ▼
+    Fix script reads SA metadata
+        │
+        ├─ Validates all descriptions present (fails if not)
+        ├─ Updates platform.column_registry
+        ├─ Regenerates affected queries
+        ├─ Diffs against current catalog
+        │
+        ├─ Trivial (added column to INSERT/SELECT)?
+        │       → AUTO approve
+        │
+        ├─ Structural change?
+        │       → PENDING_REVIEW
+        │
+        ▼
+    CI pipeline runs heartbeat checks
+        │
+        ├─ EXPLAIN validates SQL
+        ├─ Column cross-reference checks
+        ├─ RLS checks
+        │
+        ├─ Pass + additive → APPROVED (AI_AGENT)
+        ├─ Pass + structural → Create HITL request → human reviews
+        ├─ Fail → REJECTED → CI fails
+        │
+        ▼
+    Application services call catalog.refresh()
+        │
+        ├─ New APPROVED queries loaded into cache
+        ├─ Application uses new SQL automatically
+        └─ No recompilation, no redeployment needed
+
+  extension_activation: |
+    Extension manifest declares new columns with descriptions
+        │
+        ▼
+    Composition activation runner
+        │
+        ├─ Creates Alembic migration for new columns
+        ├─ Copies descriptions into SA metadata info dict
+        ├─ Runs alembic upgrade (which triggers fix script)
+        │
+        ▼
+    Fix script
+        │
+        ├─ Sees new columns with added_by_extension = extension_id
+        ├─ Regenerates queries including new columns
+        ├─ Auto-approves additive changes
+        │
+        ▼
+    Application picks up new queries on next refresh
+        └─ Extension columns now included in all relevant SQL
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# COMPOSITE QUERY SPECIFICATIONS
+# ═══════════════════════════════════════════════════════════════════════════════
+
+composite_queries:
+  purpose: >
+    Standard queries (SELECT_ALL, INSERT, etc.) are fully auto-generated.
+    But complex queries with JOINs, PG functions, and custom WHERE clauses
+    need a specification. These specs are stored in the catalog itself
+    and used by the fix script to generate the actual SQL.
+
+  example_spec:
+    query_name: "mdm.person/search_phonetic"
+    operation: "SELECT"
+    description: "Search contacts by phonetic surname match or city. Used by customer_search MCP tool."
+    base_table: "mdm.person"
+    joins:
+      - { table: "mdm.party", type: "INNER", on: "USING (tenant_id, party_id)" }
+      - { table: "mdm.party_location", type: "LEFT", on: "ON pl.tenant_id = p.tenant_id AND pl.party_id = p.party_id AND pl.valid_to IS NULL" }
+      - { table: "mdm.location", type: "LEFT", on: "ON l.tenant_id = pl.tenant_id AND l.location_id = pl.location_id" }
+    select_columns:
+      - { source: "mdm.party", column: "party_id" }
+      - { source: "mdm.person", column: "first_name" }
+      - { source: "mdm.person", column: "last_name" }
+      - { source: "mdm.location", column: "city" }
+      - { expr: "similarity(pe.surname_norm, $3)", alias: "score" }
+    where: >
+      p.tenant_id = auth.current_tenant_id()
+      AND (pe.surname_cologne = $2
+           OR pe.surname_dm && daitch_mokotoff($3)
+           OR l.city ILIKE '%' || $4 || '%')
+    order_by: "score DESC NULLS LAST"
+    limit: 20
+    params:
+      - { name: "query_cologne", type: "text", description: "Cologne phonetic code of the query surname" }
+      - { name: "query_surname", type: "text", description: "Normalized surname extracted from query" }
+      - { name: "raw_query", type: "text", description: "Original search query string" }
+
+  how_specs_evolve: >
+    When the fix script runs, it takes each composite spec and generates
+    actual SQL by:
+    (1) Resolving select_columns against the current SA Table objects
+        (validating that each column exists)
+    (2) Applying the join/where/order/limit structure
+    (3) Numbering parameters as $1, $2, $3 etc.
+
+    If a column is added to mdm.person, the fix script does NOT auto-add
+    it to the composite query's select list (unlike standard queries).
+    Composite queries are explicit — their column lists change only when
+    the spec is updated.
+
+    This is intentional: a search query should return specific fields,
+    not "SELECT *".
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# IMPLEMENTATION PHASES
+# ═══════════════════════════════════════════════════════════════════════════════
+
+phases:
+
+  phase_1:
+    title: "Foundation — catalog tables + column descriptions + fix script"
+    tasks:
+      - id: "P1-T1"
+        title: "Add column descriptions to all SA Table objects"
+        files:
+          - "libs/dibaso_common/src/dibaso_common/db/sqlalchemy_core.py"
+          - "libs/dibaso_examples/src/dibaso_examples/sqlalchemy_models.py"
+        detail: >
+          Add info={"description": "..."} to every Column() in both files.
+          Also add missing columns to the person Table (surname_norm,
+          given_names_norm, given_name_tokens, surname_cologne, surname_dm,
+          surname_dmetaphone, surname_dmetaphone_alt, title) and
+          norm_version to location.
+
+      - id: "P1-T2"
+        title: "Create catalog tables in initdb + SA metadata"
+        files:
+          - "infra/postgres/initdb/01_base.sql"
+          - "libs/dibaso_common/src/dibaso_common/db/sqlalchemy_core.py"
+        detail: >
+          Add CREATE TABLE statements for platform.column_registry,
+          platform.query_catalog, platform.query_catalog_audit.
+          Add corresponding SA Table objects.
+
+      - id: "P1-T3"
+        title: "Alembic migration for catalog tables"
+        files:
+          - "apps/core_api/alembic/versions/20260324_0011_create_query_catalog.py"
+        detail: >
+          Migration creates the three catalog tables for existing databases.
+          Uses IF NOT EXISTS for idempotency with initdb.
+
+      - id: "P1-T4"
+        title: "Create fix script"
+        files:
+          - "scripts/generate_query_catalog.py"
+        detail: >
+          Implements steps 1-7 from the fix_script section above.
+          Generates standard queries for all tables.
+          Supports --dry-run, --table, --force-review.
+
+      - id: "P1-T5"
+        title: "Create runtime query loader"
+        files:
+          - "libs/dibaso_common/src/dibaso_common/db/query_catalog.py"
+        detail: >
+          QueryCatalog class with load(), get(), sql(), refresh().
+          Loaded at service startup, cached in dict.
+
+      - id: "P1-T6"
+        title: "Wire fix script into post-alembic hook"
+        files:
+          - "apps/core_api/alembic/env.py"
+        detail: >
+          After run_migrations(), call generate_query_catalog.
+          Also wire into the Makefile target.
+
+    acceptance_criteria:
+      - "All columns in SA Table objects have descriptions"
+      - "person Table has all phonetic columns"
+      - "Fix script generates standard queries for all tables"
+      - "Fix script populates column_registry"
+      - "QueryCatalog loads and returns SQL at runtime"
+      - "Post-alembic hook triggers fix script"
+
+  phase_2:
+    title: "Convert application code — eliminate hardcoded SQL"
+    tasks:
+      - id: "P2-T1"
+        title: "Convert master_data.py"
+        detail: >
+          Replace all 12 raw SQL strings with catalog.sql() calls.
+          Create composite query specs for exact_match, phonetic_shortlist,
+          and location lookup.
+
+      - id: "P2-T2"
+        title: "Convert mcp_server/main.py"
+        detail: >
+          Replace all 6 raw SQL strings. The customer_search query
+          becomes catalog.sql("mdm.person/search_phonetic").
+
+      - id: "P2-T3"
+        title: "Convert agent_api/master_data_chat.py"
+        detail: >
+          Replace HITL insert/select/update with catalog queries.
+
+      - id: "P2-T4"
+        title: "Convert remaining files"
+        detail: >
+          core_api/main.py, push_api.py, ui_action_flows.py,
+          ui_customer_views.py, rust_hooks.py (place alias loader),
+          audit.py.
+
+    acceptance_criteria:
+      - "Zero hardcoded SQL strings in application code (grep verification)"
+      - "All existing tests pass unchanged"
+      - "catalog.sql() calls replace every raw SQL string"
+
+  phase_3:
+    title: "Heartbeat validation agent"
+    tasks:
+      - id: "P3-T1"
+        title: "Deterministic validation checks"
+        detail: >
+          EXPLAIN validation, column cross-reference, RLS check,
+          NOT NULL coverage, PK immutability check.
+          Implemented as a CI script.
+
+      - id: "P3-T2"
+        title: "HITL integration for structural changes"
+        detail: >
+          When heartbeat detects a structural change, create a
+          workflow.hitl_request for human review.
+
+      - id: "P3-T3"
+        title: "CI pipeline integration"
+        detail: >
+          CI runs: alembic upgrade → fix script → heartbeat validation.
+          Pipeline fails if any query is REJECTED.
+
+    acceptance_criteria:
+      - "EXPLAIN catches syntactically invalid queries"
+      - "Missing columns are detected"
+      - "Structural changes create HITL requests"
+      - "CI pipeline gates on query approval"
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# RISKS AND MITIGATIONS
+# ═══════════════════════════════════════════════════════════════════════════════
+
+risks:
+  - risk: "Fix script generates incorrect SQL for complex queries"
+    severity: "high"
+    mitigation: >
+      Composite queries use explicit specs, not auto-generation.
+      The heartbeat runs EXPLAIN against a real DB to catch syntax errors.
+      Existing tests serve as integration validation.
+
+  - risk: "Runtime performance — DB lookup adds latency"
+    severity: "low"
+    mitigation: >
+      All queries are loaded into a Python dict at startup. Runtime is
+      a dict lookup — no DB round-trip. The catalog table is tiny.
+
+  - risk: "Chicken-and-egg: catalog tables don't exist on first migration"
+    severity: "medium"
+    mitigation: >
+      initdb creates the tables for fresh databases. For existing
+      databases, the migration creates them. The fix script checks table
+      existence and skips gracefully if not yet created.
+
+  - risk: "Column description enforcement slows development"
+    severity: "low"
+    mitigation: >
+      Descriptions are one-liners. The fix script error message tells
+      exactly which columns need descriptions. This is a feature, not
+      a bug — it forces schema documentation.
+
+  - risk: "Extensions fail to provide column descriptions"
+    severity: "medium"
+    mitigation: >
+      The composition framework's manifest validation rejects extensions
+      that add columns without descriptions. Enforced at activation time.
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# WHAT THIS PLAN DOES NOT DO
+# ═══════════════════════════════════════════════════════════════════════════════
+
+out_of_scope:
+  - >
+    ORM/model layer — this plan uses raw SQL stored in the catalog,
+    not SQLAlchemy ORM mapped classes. The framework stays ORM-free.
+  - >
+    LLM-based semantic validation — Phase 1-2 use deterministic checks.
+    LLM integration is a future enhancement.
+  - >
+    Query optimization — the catalog stores queries as-is. Index hints,
+    query plan optimization, etc. are separate concerns.
+  - >
+    Cross-database support — the catalog targets PostgreSQL only.
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# ACCEPTANCE GATE
+# ═══════════════════════════════════════════════════════════════════════════════
+
+acceptance_gate:
+  all_of:
+    - "Zero hardcoded SQL in application Python files"
+    - "Every column in every managed table has a description"
+    - "platform.column_registry is populated for all tables"
+    - "platform.query_catalog contains all required queries in APPROVED status"
+    - "QueryCatalog runtime loader returns correct SQL for all query_names"
+    - "Fix script runs automatically after alembic upgrade"
+    - "Fix script detects missing descriptions and fails"
+    - "All existing tests pass"
+    - "CI pipeline fails on REJECTED queries"
+
+stop_conditions:
+  - "If runtime loader adds measurable latency (> 1ms p99), switch to file-based cache."
+  - "If composite query specs become too complex, allow hybrid: spec + SQL override."
+  - "If extension activation flow cannot inject descriptions, defer enforcement to CI only."

@@ -1,0 +1,48 @@
+groups:
+  - name: dibaso-backend-runtime
+    rules:
+      - alert: DibasoBackendDown
+        expr: up == 0
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'dibaso backend target {{ $labels.job }} down'
+
+      - alert: DibasoHighErrorRate
+        expr: >
+          sum(rate(dibaso_http_requests_total{status_class="5xx"}[5m])) by (service)
+          / sum(rate(dibaso_http_requests_total[5m])) by (service) > 0.05
+        for: 3m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Error rate > 5% for {{ $labels.service }}'
+
+      - alert: DibasoAICircuitOpen
+        expr: dibaso_ai_circuit_open == 1
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'AI circuit breaker open for {{ $labels.provider_alias }}/{{ $labels.model_alias }}'
+
+      - alert: DibasoAIHighLatency
+        expr: >
+          histogram_quantile(0.95,
+            rate(dibaso_ai_request_duration_seconds_bucket[5m])
+          ) > 10
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'AI runtime p95 latency > 10s for {{ $labels.provider_alias }}/{{ $labels.model_alias }}'
+
+      - alert: DibasoWorkerHeartbeatFailing
+        expr: >
+          increase(dibaso_worker_heartbeat_total{status="error"}[5m]) > 3
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Worker heartbeat failures detected'

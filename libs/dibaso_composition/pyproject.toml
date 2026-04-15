@@ -1,0 +1,32 @@
+[project]
+name = "dibaso-composition"
+version = "0.1.0"
+description = "Core Composition Framework for dibaso extension packages and bundles."
+readme = "README.md"
+requires-python = ">=3.14"
+license = { text = "Apache-2.0" }
+authors = [{ name = "dibaso GmbH" }]
+dependencies = [
+  "fastapi>=0.110",
+  "asyncpg>=0.29.0",
+  "pydantic>=2.8",
+  "dibaso-common>=0.1.0",
+  "dibaso-examples>=0.1.0",
+  "opentelemetry-api>=1.20",
+  "opentelemetry-sdk>=1.20",
+  "prometheus-client>=0.19"
+]
+
+[tool.uv.sources]
+dibaso-common = { workspace = true }
+dibaso-examples = { workspace = true }
+
+[build-system]
+requires = ["setuptools>=70"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]

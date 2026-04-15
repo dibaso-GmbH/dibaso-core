@@ -1,0 +1,400 @@
+schema_version: "2.0"
+id: "dibaso-008-1-normalization-remediation"
+title: "008-1 — Normalization & Matching Remediation"
+status: implemented
+parent_plan: "dibaso-008-normalization-tiered-matching"
+owner: "future_agents_and_human_contributors"
+last_reviewed: "2026-03-24"
+purpose: >
+  Close the remaining implementation gaps identified during the 008 plan
+  review. L2 (libpostal) is intentionally excluded — it was deferred per the
+  stop condition in 008 after evaluation determined the rust-postal crate is
+  not yet compatible with the current toolchain.
+
+deferred:
+  - id: L2
+    title: "libpostal address text normalization"
+    reason: >
+      rust-postal crate evaluation (008 L2-T1) determined incompatibility
+      with the current Rust toolchain. Street normalization continues to use
+      the aliases.toml fallback. This is tracked in the parent plan and can
+      be revisited when rust-postal or a bindgen alternative becomes viable.
+
+gaps_addressed:
+  - "L3-T5: rphonetic crate not used — Cologne implemented inline (acceptable, document decision)"
+  - "L3-T8: Backfill migration for existing rows missing"
+  - "L5-T1: address_hash migration strategy not documented"
+  - "L5-T3: test_master_data_api.py does not assert new normalization fields"
+  - "L5-T4: master_data_address_management.md still references libpostal as future, not five-tier"
+  - "L5-T5: example_evidence_bundle.json missing new fields"
+  - "L7-T6a: mcp_server customer_search still uses ad-hoc similarity() on full_name_key"
+  - "L7-T6b: agent_api master_data_chat.py not wired to match scoring pipeline"
+
+operating_rules:
+  - "Do not break existing integration tests."
+  - "Do not re-introduce hardcoded name folding."
+  - "mcp_server customer_search is a search/listing tool — it should use phonetic+trigram shortlist, not the full 5-tier merge pipeline."
+  - "agent_api duplicate review should delegate scoring to the match_scoring module, not re-implement it."
+  - "Backfill migration must be idempotent and safe to run on a live database."
+  - "Evidence bundle is an example artifact — keep it illustrative, not exhaustive."
+
+dependency_graph:
+  R1: []
+  R2: ["R1"]
+  R3: []
+  R4: []
+  R5: []
+  R6: []
+  R7: ["R1", "R2", "R3", "R4", "R5", "R6"]
+
+additions:
+  - id: "R1"
+    title: "Backfill migration for phonetic columns on existing rows"
+    parent_ref: "008 L3-T8"
+    why_now: >
+      Existing rows in mdm.person have NULL surname_norm, given_names_norm,
+      given_name_tokens, and surname_cologne. The PG trigger populates
+      surname_dm/dmetaphone on INSERT/UPDATE of surname_norm, but existing
+      rows were never updated. Without backfill, the tiered matcher cannot
+      find existing records via phonetic shortlist.
+    tasks:
+      - id: "R1-T1"
+        description: >
+          Create a one-time Python backfill script (scripts/backfill_phonetic_columns.py)
+          that:
+          (a) Queries all rows in mdm.person where surname_norm IS NULL.
+          (b) For each row, splits full_name_key on '|' to recover
+              first_key / last_key.
+          (c) Runs the Python fallback normalizer (PythonFallbackNormalizer)
+              to compute surname_norm, given_names_norm, given_name_tokens,
+              title, and surname_cologne.
+          (d) UPDATEs the row with the computed values.
+              The PG trigger fires on UPDATE of surname_norm and populates
+              surname_dm, surname_dmetaphone, surname_dmetaphone_alt
+              automatically.
+          (e) Processes in batches of 500 with COMMIT per batch.
+          (f) Is idempotent — skips rows where surname_norm is already set.
+          (g) Logs progress: total rows, processed, skipped.
+          Script must accept --database-url and --batch-size arguments.
+          Uses psycopg (same as import_geonames_aliases.py).
+      - id: "R1-T2"
+        description: >
+          Add an Alembic data migration (stamp only — the script runs
+          separately) that records the backfill was applied, so future
+          contributors know the state. Add a comment in the migration
+          pointing to scripts/backfill_phonetic_columns.py.
+    create:
+      - "scripts/backfill_phonetic_columns.py"
+    acceptance_criteria:
+      - "After running the script, no rows in mdm.person have surname_norm IS NULL (where full_name_key is not null)."
+      - "surname_dm and surname_dmetaphone are populated by the trigger."
+      - "Script is idempotent — re-running produces no changes."
+      - "Script handles empty full_name_key gracefully (skip)."
+    validation_commands:
+      - "python scripts/backfill_phonetic_columns.py --database-url $DIBASO_DATABASE_URL"
+      - "psql -c \"SELECT count(*) FROM mdm.person WHERE full_name_key IS NOT NULL AND surname_norm IS NULL\""
+
+  - id: "R2"
+    title: "Document address_hash migration strategy"
+    parent_ref: "008 L5-T1"
+    why_now: >
+      Normalization improvements (libpostal in the future, GeoNames resolver
+      now) can change the output of canonical_city() and canonical_street(),
+      which changes address_hash. Existing rows use the old hash. Without a
+      documented strategy, contributors may silently break location dedup.
+    tasks:
+      - id: "R2-T1"
+        description: >
+          Add a section to docs/development/address_hash_migration.md that
+          documents the chosen strategy:
+          STRATEGY: Dual-lookup with version.
+          (a) Add a norm_version INTEGER DEFAULT 1 column to mdm.location
+              (via Alembic migration). Current rows get version 1.
+          (b) When normalization logic changes materially (e.g. libpostal
+              lands, GeoNames resolver changes canonical forms), bump
+              the version.
+          (c) The create_or_merge_contact() flow checks address_hash
+              against the current version first, then falls back to
+              previous versions.
+          (d) A backfill script can re-normalize and update hashes for
+              old-version rows.
+          Document the specific triggers that constitute a "material change"
+          (e.g. new libpostal expansion, GeoNames canonical name change for
+          a country already loaded).
+      - id: "R2-T2"
+        description: >
+          Add the norm_version column to mdm.location via a new Alembic
+          migration. Default 1. Nullable (zero-downtime). Backfill script
+          from R1 can set norm_version = 1 for existing rows.
+    create:
+      - "docs/development/address_hash_migration.md"
+    modify:
+      - "apps/core_api/alembic/versions/"
+    acceptance_criteria:
+      - "Migration strategy is documented."
+      - "mdm.location has norm_version column."
+      - "Existing rows default to version 1."
+
+  - id: "R3"
+    title: "Wire mcp_server customer_search to phonetic shortlist"
+    parent_ref: "008 L7-T6 (mcp_server)"
+    why_now: >
+      customer_search in apps/mcp_server/src/mcp_server/main.py still uses
+      a raw similarity(full_name_key, $2) query. This should use the
+      phonetic columns for the shortlist step (Cologne btree + trigram on
+      surname_norm) so search results benefit from the new infrastructure.
+      Note: customer_search is a SEARCH tool, not a merge-decision tool.
+      It does not need the full 5-tier pipeline with threshold routing —
+      it just needs better candidate retrieval.
+    tasks:
+      - id: "R3-T1"
+        description: >
+          Rewrite the SQL in customer_search to use a two-phase shortlist:
+          Phase 1 — Phonetic block:
+            WHERE surname_cologne = cologne_code_of_query
+            OR surname_dm && daitch_mokotoff(query_surname)
+          Phase 2 — Trigram ranking:
+            ORDER BY similarity(surname_norm, query_surname) DESC
+          The query input is a free-text string, not structured name fields.
+          Add a helper that extracts a likely surname (last whitespace-
+          separated token) from the query string and computes its Cologne
+          code via the Python _cologne_phonetic() function. If the query
+          is a single token, use it as the surname.
+          Keep the existing city ILIKE fallback for city-based searches.
+          Preserve the existing response shape and score field (now from
+          similarity(surname_norm, ...) instead of similarity(full_name_key, ...)).
+      - id: "R3-T2"
+        description: >
+          Add or update an integration test that verifies customer_search
+          finds "Meier" when searching for "Meyer" (phonetic match) and
+          a city-based search still works.
+    modify:
+      - "apps/mcp_server/src/mcp_server/main.py"
+    acceptance_criteria:
+      - "customer_search uses surname_cologne or surname_dm for candidate blocking."
+      - "Trigram similarity on surname_norm is used for ranking."
+      - "City-based search still works."
+      - "Response shape is unchanged."
+    validation_commands:
+      - "uv run pytest tests/integration -k mcp -v"
+
+  - id: "R4"
+    title: "Wire agent_api duplicate review to match scoring pipeline"
+    parent_ref: "008 L7-T6 (agent_api)"
+    why_now: >
+      agent_api/master_data_chat.py delegates contact creation to
+      create_or_merge_contact() in master_data.py, which already uses
+      the tiered pipeline. However, the chat_create_contact endpoint
+      constructs its evidence payload without surfacing the match score
+      or routing decision. The duplicate-review HITL flow should include
+      scoring evidence so reviewers understand why a duplicate was flagged.
+    tasks:
+      - id: "R4-T1"
+        description: >
+          Update chat_create_contact in master_data_chat.py to include
+          match scoring evidence in the HITL evidence payload when the
+          outcome is DUPLICATE_REVIEW_REQUIRED. Add fields:
+            match_score: combined score
+            match_routing: AUTO_MERGE / HITL_REVIEW / NO_MERGE
+            name_score: { surname_score, given_name_factor, combined }
+            address_score: { score }
+          These come from the UpsertResult returned by create_or_merge_contact().
+      - id: "R4-T2"
+        description: >
+          Update UpsertResult in master_data.py to carry optional match
+          evidence fields (match_score, match_routing, name_score_detail,
+          address_score_detail) so agent_api can surface them without
+          re-computing.
+      - id: "R4-T3"
+        description: >
+          Update test_master_data_chat_hitl.py to assert that the HITL
+          evidence includes match_score and match_routing.
+    modify:
+      - "apps/agent_api/src/agent_api/master_data_chat.py"
+      - "libs/dibaso_examples/src/dibaso_examples/master_data.py"
+      - "tests/integration/test_master_data_chat_hitl.py"
+    acceptance_criteria:
+      - "HITL evidence payload includes match scoring details."
+      - "No duplicate scoring computation — evidence comes from UpsertResult."
+      - "Existing HITL resolve/approve/reject flow is unaffected."
+    validation_commands:
+      - "uv run pytest tests/integration -k hitl -v"
+
+  - id: "R5"
+    title: "Update test_master_data_api.py to assert new normalization fields"
+    parent_ref: "008 L5-T3"
+    why_now: >
+      test_master_data_api.py asserts city == GENEVE but does not verify
+      the new fields (surname_norm, given_names_norm, surname_cologne,
+      given_name_tokens, title). Adding these assertions documents the
+      expected output contract and prevents regressions.
+    tasks:
+      - id: "R5-T1"
+        description: >
+          After the existing assert payload["normalized_address"]["city"] == "GENEVE",
+          add assertions for the new normalization fields in the response:
+            - surname_norm present and non-empty
+            - given_names_norm present and non-empty
+            - surname_cologne present and non-empty
+          NOTE: The current API response shape from create_or_merge_contact()
+          returns normalized_address, address_hash, name_key, and
+          normalizer_backend. The new fields (surname_norm, etc.) are stored
+          in the database but may not be in the HTTP response body. Check the
+          actual response shape first. If the fields are not returned, either:
+          (a) Add them to the UpsertResult → API response, or
+          (b) Verify them via a direct DB query in the test.
+          Prefer (a) if the response shape can be extended additively.
+    modify:
+      - "tests/integration/test_master_data_api.py"
+      - "libs/dibaso_examples/src/dibaso_examples/master_data.py (if response shape needs extension)"
+    acceptance_criteria:
+      - "test_master_data_api.py asserts at least surname_norm and surname_cologne."
+      - "Test still passes."
+    validation_commands:
+      - "uv run pytest tests/integration/test_master_data_api.py -v"
+
+  - id: "R6"
+    title: "Update docs and evidence bundle for new normalization output"
+    parent_ref: "008 L5-T4, L5-T5"
+    why_now: >
+      master_data_address_management.md still presents libpostal and phonetic
+      matching as future capabilities. The example evidence bundle uses the
+      old normalization shape (full_name_key with hardcoded MEIER folding,
+      no surname_cologne). Both should reflect the current implementation.
+    tasks:
+      - id: "R6-T1"
+        description: >
+          Rewrite the "Rust-backed normalization hook" section and the
+          "Why this is a framework example" section in
+          docs/examples/master_data_address_management.md to reflect
+          the actual current state:
+          - Cologne Phonetic is implemented (not future)
+          - Daitch-Mokotoff + Double Metaphone via PG triggers (not future)
+          - Five-tier match scoring with extension-scoped thresholds (implemented)
+          - GeoNames Place Alias Resolver (implemented)
+          - libpostal is deferred (evaluation showed toolchain incompatibility)
+          - Title stripping, hyphen normalization, initial detection (implemented)
+          Remove "planned" / "future" / "would use" language for features that
+          are already implemented. Keep "deferred" for libpostal.
+      - id: "R6-T2"
+        description: >
+          Update examples/customer_master_data_pack/evidence/example_evidence_bundle.json:
+          (a) In the "create_contact" entry's normalization block, add:
+              surname_norm, given_names_norm, surname_cologne, given_name_tokens.
+          (b) Update full_name_key to "RAINER|MEYER" (no longer folded to MEIER).
+          (c) In the "duplicate_detection" entry, add match scoring evidence:
+              match_score, match_routing, name_score, address_score.
+          (d) Ensure the evidence bundle is a valid JSON file.
+      - id: "R6-T3"
+        description: >
+          Add a brief note to the "Normalization backend" section of
+          TECHNICAL_README.md stating that L2 (libpostal) is deferred and
+          street normalization uses the aliases.toml fallback. This prevents
+          confusion since the section already describes the hybrid architecture
+          but doesn't mention that one component is not yet active.
+    modify:
+      - "docs/examples/master_data_address_management.md"
+      - "examples/customer_master_data_pack/evidence/example_evidence_bundle.json"
+      - "TECHNICAL_README.md"
+    acceptance_criteria:
+      - "Docs reflect actual implementation, not planned state."
+      - "Evidence bundle includes surname_norm, surname_cologne, given_name_tokens."
+      - "full_name_key in evidence uses MEYER (not folded to MEIER)."
+      - "TECHNICAL_README notes libpostal deferral."
+    validation_commands:
+      - "python -m json.tool examples/customer_master_data_pack/evidence/example_evidence_bundle.json"
+
+  - id: "R7"
+    title: "Validate all changes end-to-end"
+    parent_ref: "008 validation gate"
+    depends_on: ["R1", "R2", "R3", "R4", "R5", "R6"]
+    why_now: >
+      Final validation pass to confirm all remediation items work together
+      and existing tests still pass.
+    tasks:
+      - id: "R7-T1"
+        description: >
+          Run the full integration test suite and verify no regressions:
+            uv run pytest tests/integration -v
+      - id: "R7-T2"
+        description: >
+          Run the unit test suite including match scoring and parity tests:
+            uv run pytest tests/unit -v
+      - id: "R7-T3"
+        description: >
+          Run the Rust test suite:
+            cd crates/dibaso_rust_core && cargo test
+      - id: "R7-T4"
+        description: >
+          Verify docker compose config is valid:
+            docker compose -f compose/docker-compose.yml config
+      - id: "R7-T5"
+        description: >
+          Run the backfill script in dry-run (or against test DB) and
+          verify zero NULL surname_norm rows remain.
+    acceptance_criteria:
+      - "All integration tests pass."
+      - "All unit tests pass."
+      - "All Rust tests pass."
+      - "Docker compose config is valid."
+      - "No NULL surname_norm rows where full_name_key is populated."
+    validation_commands:
+      - "uv run pytest tests/ -v"
+      - "cd crates/dibaso_rust_core && cargo test"
+      - "docker compose -f compose/docker-compose.yml config"
+
+# --- Inline decision record ---
+# L3-T5 (rphonetic): The plan specified using the rphonetic crate for Cologne
+# Phonetic. In practice, Cologne Phonetic was implemented as an inline ~60-line
+# function in lib.rs. This is acceptable per the 008 stop condition:
+#   "If rphonetic crate does not support current Rust edition, implement
+#    Cologne algorithm manually (~60 lines)."
+# The inline implementation matches Wikipedia reference vectors
+# (Müller-Lüdenscheidt → 65752, Breschnew → 17863) and produces identical
+# codes for MEYER/MEIER and MUELLER/MULLER. No remediation needed.
+
+recommended_order:
+  - "R1 (backfill) — unblocks phonetic queries on existing data"
+  - "R2 (address_hash migration doc + column) — governance"
+  - "R3 (mcp_server search wiring) — can run in parallel with R4"
+  - "R4 (agent_api evidence wiring) — can run in parallel with R3"
+  - "R5 (test assertions) — can run in parallel with R3/R4"
+  - "R6 (docs + evidence bundle) — can run in parallel with R3/R4/R5"
+  - "R7 (end-to-end validation) — after all above"
+
+cross_plan_references:
+  - plan: "008"
+    relevance: "Parent plan. This closes remaining gaps."
+  - plan: "naming_remediation_plan"
+    relevance: >
+      Naming renames (knowledge_service → enterprise_core_gateway,
+      edge_orchestrator → edge_gateway, worker → job_worker) have been
+      applied. No naming conflicts with 008-1 scope.
+  - plan: "003_external_services_boundary"
+    relevance: "No overlap — 008-1 is internal normalization, not service boundaries."
+
+acceptance_gate:
+  all_of:
+    - "No NULL surname_norm rows where full_name_key is populated."
+    - "mcp_server customer_search uses phonetic shortlist, not raw full_name_key similarity."
+    - "agent_api HITL evidence includes match scoring details."
+    - "test_master_data_api.py asserts new normalization fields."
+    - "Docs reflect implemented state (Cologne, DM, GeoNames active; libpostal deferred)."
+    - "Evidence bundle includes surname_norm, surname_cologne, given_name_tokens."
+    - "address_hash migration strategy is documented and norm_version column exists."
+    - "All tests pass."
+
+stop_conditions:
+  - "If backfill script encounters rows with unparseable full_name_key, log and skip — do not abort."
+  - "If mcp_server SQL rewrite causes >100ms latency regression on customer_search, add a GUC or revert to hybrid approach."
+  - "If agent_api UpsertResult shape change breaks existing consumers, add the new fields as optional (None default)."
+
+reporting_requirements:
+  deliver:
+    - "008_1_normalization_remediation_completion_report.md"
+  report_must_include:
+    - "Backfill results (total, processed, skipped)"
+    - "mcp_server search query before/after"
+    - "agent_api evidence shape before/after"
+    - "Test results"
+    - "Files added and modified"

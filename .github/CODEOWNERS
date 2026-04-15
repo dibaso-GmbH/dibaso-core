@@ -1,0 +1,42 @@
+# CODEOWNERS — defines code ownership for review enforcement.
+# Rulesets/branch protection should require code-owner review for owned paths.
+#
+# Ownership rationale:
+#   - @dibaso/core-team owns all application and library code.
+#   - @dibaso/infra-team owns infrastructure and deployment config.
+#   - @dibaso/core-team owns CI/CD workflows — changes here affect all contributors.
+#
+# Update this file when new top-level directories are added.
+# See: docs/development/GITHUB_ACTIONS_DEVOPS_HOWTO.md
+
+# Default — catch-all
+*                                   @dibaso/core-team
+
+# Applications
+/apps/                              @dibaso/core-team
+
+# Libraries
+/libs/                              @dibaso/core-team
+
+# Frontend packages
+/packages/                          @dibaso/core-team
+
+# Infrastructure and deployment
+/infra/                             @dibaso/infra-team
+/compose/                           @dibaso/infra-team
+/docker/                            @dibaso/infra-team
+
+# CI/CD workflows and config
+/.github/                           @dibaso/core-team
+
+# Scripts and tooling
+/scripts/                           @dibaso/core-team
+
+# Documentation
+/docs/                              @dibaso/core-team
+
+# Examples and extensions
+/examples/                          @dibaso/core-team
+
+# Rust crates
+/crates/                            @dibaso/core-team

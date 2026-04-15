@@ -1,0 +1,17 @@
+{
+  "strategy": "preview_clone_apply_validate_promote",
+  "extensions": [
+    "customer-notes",
+    "customer-linkedin-profile"
+  ],
+  "zero_downtime_eligible": true,
+  "required_checks": [
+    "framework_standard_suite",
+    "customer_notes_extension_suite",
+    "customer_linkedin_extension_suite"
+  ],
+  "production_rollout": {
+    "mode": "ONLINE",
+    "expected_downtime": "virtually_zero"
+  }
+}

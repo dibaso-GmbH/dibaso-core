@@ -1,0 +1,47 @@
+# Reusable release-build — build and verify release zip + docker compose validation.
+# Called by the top-level ci.yml orchestrator and the release.yml workflow.
+name: release-build
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  release-verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5  # v4.3.1
+
+      - name: Set up Python 3.14
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
+        with:
+          python-version: "3.14"
+
+      - name: Build release zip
+        run: |
+          mkdir -p dist
+          python scripts/package_release.py --src . --output dist/dibaso-core-ci.zip --manifest dist/artifact-manifest.json
+
+      - name: Verify release zip
+        run: python scripts/verify_artifact.py dist/dibaso-core-ci.zip
+
+      - name: Validate docker compose (base)
+        run: docker compose -f compose/docker-compose.yml config --quiet
+
+      - name: Validate docker compose (full profile)
+        run: docker compose -f compose/docker-compose.yml --profile full config --quiet
+
+      - name: Validate docker compose (with-mocks profile)
+        run: docker compose -f compose/docker-compose.yml --profile with-mocks config --quiet
+
+      - name: Upload release zip
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        with:
+          name: release-zip
+          path: |
+            dist/dibaso-core-ci.zip
+            dist/artifact-manifest.json
+          retention-days: 7

@@ -1,0 +1,414 @@
+schema_version: "2.0"
+id: "dibaso-002-phase2-composition-hardening"
+title: "002 — Phase 2 Composition Hardening"
+status: "implemented"
+owner: "future_agents_and_human_contributors"
+last_reviewed: "2026-03-24"
+spec_version_notes: >
+  Extracted from prioritized_repo_additions.yaml (v1.0) after Phase 1 sign-off.
+  Covers the remaining Phase 2 work: manifest-driven test suite runner,
+  real activation execution, and Phase 2 observability.
+  Supersedes old R2, R3, and the non-superseded remnant of R4.
+  R2 is rewritten to extend dibaso_testkit instead of creating a new package.
+  R3 file paths are corrected to use full src/ paths.
+  R4 is scoped to Phase 2 observability only (Phase 1 observability is signed off).
+  v2.1 (2026-03-22): B1 and B5 moved to completed_work (already implemented).
+  B4 create list corrected (docs/examples/customer_master_data_stewardship.md
+  already exists). B3 task added for OTel dependency. CW-1 test count and
+  CW-4 Dockerfile paths corrected.
+
+goal: >
+  Complete Phase 2 by making extension activation executable, test-gated,
+  and snapshot-publishing — rather than plan-only.  Add manifest-driven test
+  execution and extend observability to composition/activation flows.
+
+current_state:
+  activator:
+    status: "plan-only"
+    detail: >
+      libs/dibaso_composition/src/dibaso_composition/activator.py records activation
+      plans and returns activation_recorded: True, applied_to_runtime: False,
+      migrations_executed: False.  It does not execute Alembic migrations, run
+      test suites, or publish runtime snapshots.
+  migrator:
+    status: "EXISTS — libs/dibaso_composition/src/dibaso_composition/migrator.py"
+    detail: "Classification and loading logic exists but is not invoked by the activator."
+  snapshot:
+    status: "EXISTS — libs/dibaso_composition/src/dibaso_composition/snapshot.py"
+    detail: "Snapshot persistence exists but is not invoked post-activation."
+  test_runner:
+    status: "EXISTS — libs/dibaso_testkit/src/dibaso_testkit/suite_runner/"
+    detail: >
+      Manifest-driven suite runner was implemented during pre-plan work.
+      Includes manifest.py, runner.py, reporters.py, schema.json.
+      Remaining gap: result persistence to platform.extension_test_run
+      is not yet wired (B1-T3, B1-T4).
+      Known issue: test_standard_suite_runner.py imports suite_runner at
+      module level, causing collection errors when dibaso_testkit is not
+      installed — addressed by 001 plan D1-T7.
+  test_infrastructure:
+    status: "EXISTS — libs/dibaso_testkit/"
+    detail: >
+      dibaso_testkit provides disposable Postgres environments, RLS-aware fixtures,
+      and API/DB assertion helpers.  The suite runner should extend this package
+      rather than creating a new one.
+  phase2_observability:
+    status: "NOT COVERED"
+    detail: >
+      Phase 1 observability (request correlation, metrics, traces, alerts, dashboards)
+      is signed off.  But composition/activation flows have no spans, metrics,
+      or structured logging specific to extension lifecycle events.
+  existing_libs:
+    enumerated:
+      - "libs/dibaso_common"
+      - "libs/dibaso_ai_runtime"
+      - "libs/dibaso_composition"
+      - "libs/dibaso_examples"
+      - "libs/dibaso_rust_bindings"
+      - "libs/dibaso_testkit"
+    note: "This plan does NOT add new libs.  It extends dibaso_testkit and dibaso_composition."
+
+operating_rules:
+  - "Do not create a new libs/dibaso_test_runner package.  Extend dibaso_testkit instead."
+  - "Use full src/ paths for all file modifications (not shorthand like libs/dibaso_composition/activator.py)."
+  - "Do not reference CHECKLIST_INDEX.md — it no longer exists."
+  - "Do not re-do Phase 1 observability work — only add activation/composition-specific instrumentation."
+  - "Prefer additive Alembic migrations only."
+  - "Wildcard file paths are forbidden — list every file explicitly."
+
+dependency_graph:
+  B2: []
+  B3: []
+  B4: ["B2"]
+  note: >
+    B1 and B5 are completed — moved to completed_work.
+    B2 (activation runner) can start immediately — it uses the existing
+    suite runner from the completed B1 work.
+    B3 (observability) can run in parallel with B2.
+    B4 (flagship workflow) depends on B2 because it exercises the full
+    activation path end-to-end.
+
+additions:
+  - id: "B2"
+    title: "Real activation runner (migrations, suite-gated, snapshot publication)"
+    origin: "R3 (corrected file paths)"
+    why_now: >
+      The Core Composition Framework must do more than plan.  It must execute
+      migrations, run the suite runner, and publish snapshots.
+    depends_on: []
+    tasks:
+      - id: "B2-T1"
+        description: >
+          Extend activator.py to invoke migrator.py and execute Alembic migrations
+          from activation plans.  Set migrations_executed to True on success.
+      - id: "B2-T2"
+        description: >
+          Integrate the suite runner (from B1) into activation.  Gate activation
+          on suite pass — if tests fail, activation must not proceed.
+      - id: "B2-T3"
+        description: >
+          After successful migration + suite pass, invoke snapshot.py to publish
+          the effective snapshot for runtime consumers.
+      - id: "B2-T4"
+        description: >
+          Record activation state transitions (PENDING_REVIEW → APPLYING →
+          ACTIVE or FAILED) and document rollback/deactivation policy.
+      - id: "B2-T5"
+        description: "Document the full activation flow and zero-downtime expectations."
+    create:
+      - "tests/integration/test_extension_activation_runner.py"
+      - "docs/architecture/extension_activation_runtime.md"
+    modify:
+      - "libs/dibaso_composition/src/dibaso_composition/activator.py"
+      - "libs/dibaso_composition/src/dibaso_composition/migrator.py"
+      - "libs/dibaso_composition/src/dibaso_composition/snapshot.py"
+      - "libs/dibaso_composition/README.md"
+      - "libs/dibaso_composition/AGENT_CHECKLIST.md"
+      - "apps/core_api/src/core_api/main.py"
+      - "apps/core_api/README.md"
+    acceptance_criteria:
+      - "A bundle activation plan executes migrations, runs the suite, and publishes a snapshot."
+      - "Activation status changes are persisted (PENDING_REVIEW → APPLYING → ACTIVE/FAILED)."
+      - "Failure in migrations or tests prevents activation and sets status to FAILED."
+      - "Snapshot consumers can resolve the newly active snapshot."
+      - "migrations_executed is True after successful activation."
+    validation_commands:
+      - "pytest tests/integration/test_extension_activation_runner.py -v"
+    stop_conditions:
+      - "If activation still only writes planning rows without executing migrations/tests, stop."
+      - "If rollback/deactivation policy is not documented, stop."
+
+  - id: "B3"
+    title: "Phase 2 composition/activation observability"
+    origin: "R4 (scoped to Phase 2 only — Phase 1 observability is signed off)"
+    why_now: >
+      Activation and composition flows are unobservable.  Adding spans and
+      metrics here closes the gap without re-doing Phase 1 work.
+    depends_on: []
+    tasks:
+      - id: "B3-T0"
+        description: >
+          Add opentelemetry-api and opentelemetry-sdk to
+          libs/dibaso_composition/pyproject.toml dependencies.
+      - id: "B3-T1"
+        description: >
+          Add OpenTelemetry spans to activation flow: plan creation, migration
+          execution, suite run, snapshot publication.
+      - id: "B3-T2"
+        description: >
+          Add Prometheus counters/histograms for activation events:
+          activation_attempts_total, activation_duration_seconds,
+          activation_failures_total, suite_run_duration_seconds.
+      - id: "B3-T3"
+        description: >
+          Add structured logging for activation state transitions with
+          activation_id, bundle_id, tenant_id, and status attributes.
+      - id: "B3-T4"
+        description: "Add unit test verifying activation span structure and metric emission."
+    create:
+      - "tests/unit/test_composition_observability.py"
+    modify:
+      - "libs/dibaso_composition/src/dibaso_composition/activator.py"
+      - "libs/dibaso_composition/src/dibaso_composition/planner.py"
+      - "libs/dibaso_composition/pyproject.toml"
+      - "docs/architecture/observability_ai_runtime.md"
+    acceptance_criteria:
+      - "Activation flows emit OpenTelemetry spans with activation_id and bundle_id."
+      - "Prometheus metrics track activation attempts, duration, and failures."
+      - "Structured logs include activation state transitions."
+      - "Phase 1 observability is NOT duplicated or regressed."
+    validation_commands:
+      - "pytest tests/unit/test_composition_observability.py -v"
+    stop_conditions:
+      - "If span/metric instrumentation conflicts with Phase 1 observability, stop."
+
+  - id: "B4"
+    title: "Customer Master Data Stewardship flagship workflow"
+    origin: "P1 from prioritized_repo_additions — not covered by any specialized plan"
+    why_now: >
+      The repo needs one polished, runnable end-to-end workflow that exercises
+      UI, API, MCP, agent routing, HITL, evidence, and extensions.  The seed
+      material already exists in examples/customer_master_data_pack/ and
+      docs/examples/.  This work wires existing material into a flagship demo.
+    depends_on: ["B2"]
+    note: >
+      customer_master_data_pack is the extension bundle (metadata, migrations,
+      MCP diffs). customer_master_data_stewardship is the end-to-end workflow
+      demonstration that exercises the pack through the framework.
+    tasks:
+      - id: "B4-T1"
+        description: >
+          Define the exact workflow scope and states: customer master data
+          stewardship covering creation, deduplication, enrichment, and
+          approval with HITL for ambiguous cases.
+      - id: "B4-T2"
+        description: >
+          Add deterministic seed dataset with at least 3 ambiguous customer/party
+          scenarios (duplicate names, partial addresses, conflicting sources).
+      - id: "B4-T3"
+        description: >
+          Expose one canonical API route sequence and one canonical agent/HITL
+          route sequence for the workflow.
+      - id: "B4-T4"
+        description: >
+          Add evidence bundle example showing retrieved inputs and final decision.
+      - id: "B4-T5"
+        description: >
+          Add integration tests covering the happy path and the ambiguity/HITL path.
+      - id: "B4-T6"
+        description: >
+          Add docs section explaining why this is the flagship workflow.
+          Reference from README.md.
+    create:
+      - "examples/customer_master_data_stewardship/README.md"
+      - "examples/customer_master_data_stewardship/seed/seed_data.json"
+      - "examples/customer_master_data_stewardship/docs/workflow.md"
+      - "examples/customer_master_data_stewardship/docs/evidence_bundle_example.json"
+      - "examples/customer_master_data_stewardship/tests/test_workflow_api.py"
+      - "examples/customer_master_data_stewardship/tests/test_workflow_ui.md"
+    modify:
+      - "apps/core_api/src/core_api/main.py"
+      - "apps/agent_api/src/agent_api/main.py"
+      - "docs/examples/customer_master_data_stewardship.md"
+      - "README.md"
+      - "ROADMAP.md"
+    acceptance_criteria:
+      - "One README-linked flagship workflow exists and is runnable."
+      - "Workflow has deterministic seed data with at least 3 ambiguous scenarios."
+      - "Workflow is covered by API and agent integration tests."
+      - "Docs clearly state inputs, outputs, approvals, and evidence behavior."
+      - "Workflow is referenced from README.md."
+    validation_commands:
+      - "pytest tests/integration -k 'customer_master_data_stewardship or master_data' -v"
+      - "python -m compileall examples/customer_master_data_stewardship"
+    stop_conditions:
+      - "If workflow requires unimplemented collaboration primitives, reduce scope."
+      - "If workflow cannot run end-to-end without private repo code, redesign."
+
+migration_contract:
+  note: >
+    B2 executes existing Alembic migrations from activation plans.
+    No new schema is introduced.  The platform.extension_test_run table
+    (for B1 result persistence) should be added via a core_api Alembic migration.
+  ordering:
+    - step: "B1 — Add platform.extension_test_run table migration"
+    - step: "B2 — Activation runner invokes existing migration infrastructure"
+  rules:
+    - "Each migration must be additive and zero-downtime eligible."
+    - "platform.extension_test_run must include tenant_id and RLS."
+
+acceptance_tests:
+  - id: "AT-B3"
+    test: "activation_executes_migrations"
+    command: "pytest tests/integration/test_extension_activation_runner.py::test_activation_runs_migrations -v"
+    expected: "Activation execution sets migrations_executed: True."
+  - id: "AT-B4"
+    test: "activation_fails_on_test_failure"
+    command: "pytest tests/integration/test_extension_activation_runner.py::test_activation_blocked_by_test_failure -v"
+    expected: "Activation status is FAILED when suite fails."
+  - id: "AT-B5"
+    test: "activation_publishes_snapshot"
+    command: "pytest tests/integration/test_extension_activation_runner.py::test_snapshot_published -v"
+    expected: "Runtime snapshot is published after successful activation."
+  - id: "AT-B6"
+    test: "activation_emits_spans"
+    command: "pytest tests/unit/test_composition_observability.py -v"
+    expected: "Activation spans and metrics are emitted."
+  - id: "AT-B7"
+    test: "flagship_workflow_integration"
+    command: "pytest tests/integration -k 'customer_master_data_stewardship or master_data' -v"
+    expected: "Flagship workflow happy path and HITL path tests pass."
+validation_gate:
+  all_of:
+    - "Activation executes migrations, runs suites, and publishes snapshots."
+    - "Activation failures are gated and recorded."
+    - "Composition flows emit observability spans and metrics."
+    - "Flagship workflow is runnable and covered by integration tests."
+
+completed_work:
+  session_date: "2026-03-22"
+  summary: >
+    Pre-plan work completed during audit and hardening session.
+    These items are done and should NOT be re-implemented.
+  items:
+    - id: "CW-1"
+      title: "Test suite audit — 6 bugs fixed"
+      detail: >
+        Fixed 6 test failures across 3 root causes:
+        (a) AIRuntimeError exception handler added to agent_api/main.py
+        (b) stream_chat generic exception catch added to openai_compatible.py
+        (c) testcontainers 4.x API migration in postgres_env.py and
+            test_core_composition_framework_api.py rewritten for factory.isolated_db()
+      files_modified:
+        - "apps/agent_api/src/agent_api/main.py"
+        - "apps/agent_api/src/agent_api/ai_runtime_demo.py"
+        - "libs/dibaso_ai_runtime/src/dibaso_ai_runtime/openai_compatible.py"
+        - "libs/dibaso_testkit/src/dibaso_testkit/postgres_env.py"
+        - "tests/integration/test_core_composition_framework_api.py"
+      result: "96 passed (unit), 0 failed, ~35 skipped/collection-errors (integration, Docker-dependent)"
+
+    - id: "CW-2"
+      title: "ORJSONResponse deprecation cleanup"
+      detail: >
+        Replaced all ORJSONResponse usage with JSONResponse across 3 locations.
+        Eliminated 15 FastAPIDeprecationWarning warnings.
+      files_modified:
+        - "libs/dibaso_testkit/src/dibaso_testkit/vllm_openai_mock.py"
+        - "libs/dibaso_common/src/dibaso_common/responses.py"
+        - "apps/edge_gateway/src/edge_gateway/main.py"
+      result: "0 warnings"
+
+    - id: "CW-3"
+      title: "settings.toml and 3-layer config precedence"
+      detail: >
+        Created settings.toml at repo root with [ai] section (model=mistral/ministral).
+        Rewrote config.py with 3-layer precedence: env > TOML > YAML > defaults.
+        Updated ai_runtime_demo.py to use shared load_ai_runtime_config().
+      files_created:
+        - "settings.toml"
+      files_modified:
+        - "libs/dibaso_ai_runtime/src/dibaso_ai_runtime/config.py"
+        - "apps/agent_api/src/agent_api/ai_runtime_demo.py"
+
+    - id: "CW-4"
+      title: "Docker build and compose settings integration"
+      detail: >
+        All 6 Python Dockerfiles now COPY settings.toml and infra/ai.
+        docker-compose.yml updated with DIBASO_SETTINGS env var and
+        read-only volume mounts for settings.toml and infra/ai.
+      files_modified:
+        - "apps/core_api/Dockerfile"
+        - "apps/agent_api/Dockerfile"
+        - "apps/mcp_server/Dockerfile"
+        - "apps/enterprise_core_gateway/Dockerfile"
+        - "apps/job_worker/Dockerfile"
+        - "apps/edge_gateway/Dockerfile"
+        - "compose/docker-compose.yml"
+
+    - id: "CW-5"
+      title: "Plan B additions (B4, B5) and prioritized_repo_additions annotation"
+      detail: >
+        Added B4 (flagship workflow) and B5 (README index) to this plan.
+        Annotated prioritized_repo_additions(1).yaml with review dispositions.
+      files_modified:
+        - "_devel/002_phase2_composition_hardening.yaml"
+        - "_devel/prioritized_repo_additions(1).yaml"
+
+    - id: "CW-B1"
+      title: "Manifest-driven suite runner (B1) — implemented"
+      detail: >
+        Suite runner submodule added to dibaso_testkit with manifest parsing,
+        execution, and structured result reporting.  JSON schema defined.
+        Example suite manifest for customer_master_data_pack created.
+        Unit and integration tests written. Documentation added.
+        Remaining gap: B1-T3 (result persistence to platform.extension_test_run)
+        and B1-T4 (API endpoint to trigger suite) are not yet wired.
+      files_created:
+        - "libs/dibaso_testkit/src/dibaso_testkit/suite_runner/__init__.py"
+        - "libs/dibaso_testkit/src/dibaso_testkit/suite_runner/manifest.py"
+        - "libs/dibaso_testkit/src/dibaso_testkit/suite_runner/runner.py"
+        - "libs/dibaso_testkit/src/dibaso_testkit/suite_runner/reporters.py"
+        - "libs/dibaso_testkit/src/dibaso_testkit/suite_runner/schema.json"
+        - "examples/customer_master_data_pack/tests/suite_manifest.json"
+        - "tests/unit/test_suite_runner_manifest.py"
+        - "tests/integration/test_standard_suite_runner.py"
+        - "docs/testing/standard_suite_runner.md"
+      remaining_tasks:
+        - "B1-T3: Wire result persistence to platform.extension_test_run"
+        - "B1-T4: Add API endpoint or internal command to trigger suite"
+
+    - id: "CW-B5"
+      title: "README index promotion and CI staleness check (B5) — implemented"
+      detail: >
+        README_INDEX.md and AGENT_CHECKLIST_INDEX.md generated at
+        docs/maintenance/ (not repo root — kept there for organization).
+        CI step added to .github/workflows/ci.yml that regenerates both
+        indexes and fails if checked-in versions are stale.
+        README.md links to docs/maintenance/README_INDEX.md.
+        scripts/README.md documents the generator.
+      files_modified:
+        - "README.md"
+        - ".github/workflows/ci.yml"
+        - "scripts/README.md"
+      files_created:
+        - "docs/maintenance/README_INDEX.md"
+        - "docs/maintenance/AGENT_CHECKLIST_INDEX.md"
+
+  related_new_plans:
+    - "_devel/001_ci_test_infrastructure_hardening.yaml"
+    - "_devel/003_external_services_boundary.yaml"
+    - "_devel/004_documentation_governance_remediation.yaml"
+    - "_devel/005_config_deployment_hygiene.yaml"
+
+reporting_requirements:
+  deliver:
+    - "002_composition_hardening_completion_report.md"
+  report_must_include:
+    - "which additions were completed (B2-B4)"
+    - "B1-T3 and B1-T4 remaining gap status"
+    - "files added and modified"
+    - "acceptance criteria results"
+    - "validation commands run"
+    - "flagship workflow status"
+    - "Phase 2 remaining gaps (if any)"
+    - "completed_work items from session 2026-03-22"

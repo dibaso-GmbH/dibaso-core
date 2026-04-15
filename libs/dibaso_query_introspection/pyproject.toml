@@ -1,0 +1,27 @@
+[project]
+name = "dibaso-query-introspection"
+version = "0.1.0"
+description = "SQLAlchemy and extension metadata scanning for the query catalog pipeline."
+readme = "README.md"
+requires-python = ">=3.14"
+license = { text = "Apache-2.0" }
+authors = [{ name = "dibaso GmbH" }]
+dependencies = [
+  "dibaso-common>=0.1.0",
+  "dibaso-query-contracts>=0.1.0",
+  "sqlalchemy>=2.0",
+]
+
+[tool.uv.sources]
+dibaso-common = { workspace = true }
+dibaso-query-contracts = { workspace = true }
+
+[build-system]
+requires = ["setuptools>=70"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]

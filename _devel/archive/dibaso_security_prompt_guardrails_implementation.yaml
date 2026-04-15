@@ -1,0 +1,994 @@
+schema_version: "2.0"
+id: "dibaso-security-and-prompt-guardrails-implementation"
+title: "dibaso Security, Prompt Injection Protection, and Prompt Relevance Implementation Plan"
+status: "proposed"
+owner: "future_agents_and_human_contributors"
+last_reviewed: "2026-03-20"
+spec_version_notes: >
+  v2.0 — incorporates 13 review recommendations: DAG dependency model,
+  existing-state acknowledgment, principal_type migration task, split tasks
+  (D3, C2), new tasks (A4, B0, C7, C8), threshold/action matrix for C3,
+  resolved wildcard file paths, migration ordering contract, output validation,
+  rate-limiting, actionable acceptance tests.
+goal: >
+  Implement a unified security architecture for dibaso that combines
+  identity and coarse authorization from Keycloak with domain authorization,
+  row/field/action enforcement, prompt-category routing, prompt-injection
+  resistance, and strict in-domain prompt relevance enforcement.
+
+principles:
+  - id: P1
+    text: "Never authorize based on prompt text alone."
+  - id: P2
+    text: "Treat all user prompts, uploaded documents, emails, web content, MCP tool annotations, and external retrieval results as untrusted data."
+  - id: P3
+    text: "Use deterministic authorization and data enforcement after prompt classification."
+  - id: P4
+    text: "Prefer impact-constraining system design over brittle prompt-injection string detection alone."
+  - id: P5
+    text: "Business roles are dynamic and domain-controlled in dibaso; authentication and coarse identity administration remain in Keycloak."
+  - id: P6
+    text: "Use least privilege for tools, resources, field visibility, and tokens."
+  - id: P7
+    text: "All protected actions must be auditable with request_id, trace_id, capability, target resource, policy outcome, and approval state."
+  - id: P8
+    text: "Out-of-domain and mixed-domain prompts must be rejected or rewritten into a dibaso-scoped request before any domain tools execute."
+  - id: P9
+    text: "Validate tool outputs and LLM responses before rendering or returning to clients; do not trust model-generated content as instruction-safe."
+
+references:
+  - id: "OWASP_LLM_PROMPT_INJECTION"
+    url: "https://cheatsheetseries.owasp.org/cheatsheets/LLM_Prompt_Injection_Prevention_Cheat_Sheet.html"
+    notes: "Primary defenses: input validation, structured prompts with separation, output validation, HITL, least privilege, monitoring, remote content sanitization."
+  - id: "OWASP_AI_AGENT_SECURITY"
+    url: "https://cheatsheetseries.owasp.org/cheatsheets/AI_Agent_Security_Cheat_Sheet.html"
+    notes: "Memory isolation, validation before persistence, auditing, integrity."
+  - id: "OPENAI_PROMPT_INJECTION"
+    url: "https://openai.com/index/designing-agents-to-resist-prompt-injection/"
+    notes: "Filtering alone is insufficient; constrain impact even if manipulation succeeds."
+  - id: "MCP_SECURITY_BEST_PRACTICES"
+    url: "https://modelcontextprotocol.io/docs/tutorials/security/security_best_practices"
+    notes: "Token passthrough forbidden; scope minimization; SSRF and session hijack mitigations."
+  - id: "MCP_AUTH_SPEC"
+    url: "https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization"
+    notes: "OAuth 2.1; HTTPS; redirect URIs localhost or HTTPS; PKCE; resource server metadata."
+  - id: "MCP_TOOLS_SPEC"
+    url: "https://modelcontextprotocol.io/specification/draft/server/tools"
+    notes: "Tool annotations are untrusted unless from trusted servers."
+  - id: "OPENAI_BUILDING_AGENTS"
+    url: "https://cdn.openai.com/business-guides-and-resources/a-practical-guide-to-building-agents.pdf"
+    notes: "Use smaller models for intent classification; define clear actions and routines."
+  - id: "KEYCLOAK_AUTHZ"
+    url: "https://www.keycloak.org/docs/latest/authorization_services/index.html"
+    notes: "Authorization services and fine-grained policy support."
+  - id: "KEYCLOAK_FGAP_V2"
+    url: "https://www.keycloak.org/2025/05/fgap-kc-26-2"
+    notes: "Fine-grained admin permissions for identity administration."
+
+scope:
+  included:
+    - "Keycloak coarse role/group mapping"
+    - "dibaso principal, party linkage, and domain authorization"
+    - "capability catalog and policy engine"
+    - "prompt category router"
+    - "prompt relevance gate"
+    - "prompt injection defenses for user prompts and remote content"
+    - "output validation and tool-result sanitization"
+    - "row-level and field-level enforcement"
+    - "extension lifecycle permissions"
+    - "MCP scope minimization and token handling"
+    - "audit, observability, rate-limiting, and alerting for prompt security"
+  excluded:
+    - "full semantic-core implementation"
+    - "full Wasm skills runtime implementation"
+    - "complete external IdP redesign"
+    - "domain-specific procurement or HR business logic beyond access controls"
+
+# ── Existing state acknowledgment ────────────────────────────────────────────
+# SecurityContext already exists. This plan EXTENDS it, not creates it.
+current_state:
+  security_context:
+    status: "exists"
+    location: "libs/dibaso_common/src/dibaso_common/security/security_context.py"
+    existing_fields:
+      - "subject (str — Keycloak sub claim)"
+      - "tenant_id (UUID | None)"
+      - "principal_id (UUID | None)"
+      - "principal_type (str — HUMAN|AGENT|VENDOR|CUSTOMER)"
+      - "roles (frozenset[str])"
+      - "claims (Mapping[str, Any])"
+      - "tenant_group_id (UUID | None)"
+      - "tenant_ids (tuple[UUID, ...])"
+      - "scopes (frozenset[str])"
+    helpers: "has_any_role(), has_all_roles(), has_any_scope()"
+    assembly: "libs/dibaso_common/src/dibaso_common/security/deps.py — get_security_context()"
+    auth_modes: "dev (headers/env) and keycloak (JWT via decode_and_verify_jwt)"
+    guardrails: "libs/dibaso_common/src/dibaso_common/security/guardrails.py — enforce_safe_auth_configuration()"
+    fields_to_add:
+      - "principal_boundary (INTERNAL|EXTERNAL)"
+      - "party_id (UUID | None)"
+      - "dynamic_business_roles (frozenset[str])"
+      - "capability_overlays (frozenset[str])"
+    note: >
+      The existing field principal_type uses values HUMAN|AGENT|VENDOR|CUSTOMER.
+      This plan extends the enum to include ROBOT, SERVICE, PARTNER_AGENT,
+      EXTERNAL_WAREHOUSE. The field name stays principal_type (no rename).
+      Task A2 handles the enum extension and adds principal_boundary as a
+      separate field.
+  rls:
+    status: "exists — tenant isolation only"
+    python_layer: "libs/dibaso_common/src/dibaso_common/db/rls.py"
+    session_variables_bound:
+      - "app.tenant_id"
+      - "app.principal_id"
+      - "app.principal_type"
+      - "app.tenant_group_id"
+      - "app.tenant_ids"
+      - "app.roles"
+      - "app.scopes"
+    gap: >
+      All RLS policies only consume app.tenant_id. The variables app.roles,
+      app.scopes, and app.principal_type are bound but never used in any SQL
+      policy. Tasks D3a and D3b address this.
+  keycloak:
+    status: "minimal"
+    realm_export: "infra/keycloak/realm-export/dibaso-realm.json"
+    existing_roles: ["tenant_user", "tenant_admin", "auditor", "agent_identity"]
+    missing:
+      - "platform_admin, extension_admin roles"
+      - "finance_user, hr_user demo roles"
+      - "client scopes (dibaso:read, dibaso:write, dibaso:admin)"
+      - "service accounts for agent/system principal types"
+      - "groups"
+    note: "Task A4 addresses this gap."
+  schemas:
+    existing: ["auth", "workflow", "platform", "audit", "ui", "core", "mdm"]
+    missing: ["security"]
+    note: "Task B0 creates the security schema."
+  prompt_firewall:
+    status: "missing — no directory, no logic"
+  field_masking:
+    status: "missing — metadata collected in composition but no runtime engine"
+  mcp_auth:
+    status: "partial — identity extracted, RLS applied, no per-tool scope/role gating"
+  extension_lifecycle:
+    status: "partial — HITL flag logic exists in activator.py but no approval workflow or role gate"
+  security_docs:
+    status: "missing — docs/architecture/security_model.md does not exist"
+  security_tests:
+    status: "minimal"
+    existing_tests:
+      - "tests/unit/test_security_deps.py"
+      - "tests/integration/test_rls_isolation.py"
+      - "apps/mcp_server/tests/test_mcp_server_auth_helpers.py"
+
+roles_and_identity:
+  keycloak_managed:
+    description: >
+      Keycloak remains the source of truth for authentication, MFA, coarse roles,
+      organizations, groups, and client/service credentials.
+    artifacts:
+      - "realm roles"
+      - "client roles"
+      - "client scopes"
+      - "service accounts"
+      - "OIDC claims"
+      - "Organizations (optional)"
+      - "fine-grained admin permissions"
+  dibaso_managed:
+    description: >
+      dibaso remains the source of truth for dynamic business roles, principal-party
+      linkage, tenant and tenant-group scoping, row/field/action authorization,
+      prompt execution permissions, and extension lifecycle permissions.
+    artifacts:
+      - "platform.principal"
+      - "platform.principal_party_link"
+      - "mdm.role_type"
+      - "mdm.party_role_assignment"
+      - "security.capability"
+      - "security.policy_binding"
+      - "security.group_binding"
+
+security_domains:
+  principal_boundary:
+    description: "Separate field added to SecurityContext alongside existing principal_type."
+    allowed_values:
+      - "INTERNAL"
+      - "EXTERNAL"
+  principal_type:
+    description: >
+      Existing SecurityContext field. Extended with new values. No rename to
+      principal_kind — the field name stays principal_type for backward
+      compatibility with all consumers, RLS binds, and Keycloak claim mappers.
+    existing_values:
+      - "HUMAN"
+      - "AGENT"
+      - "VENDOR"
+      - "CUSTOMER"
+    new_values:
+      - "ROBOT"
+      - "SERVICE"
+      - "PARTNER_AGENT"
+      - "EXTERNAL_WAREHOUSE"
+    migration_note: >
+      Task A2 extends the allowed values. Existing VENDOR and CUSTOMER values
+      remain valid. No breaking rename required.
+  data_classification:
+    allowed_values:
+      - "PUBLIC"
+      - "INTERNAL"
+      - "CONFIDENTIAL"
+      - "FINANCIAL_SENSITIVE"
+      - "HR_SENSITIVE"
+      - "PARTNER_SHARED"
+
+prompt_categories:
+  allowed:
+    - key: "INQUIRY"
+      examples:
+        - "show me unpaid invoices for customer ABC"
+        - "show me vendor bank accounts"
+    - key: "ACTION"
+      examples:
+        - "approve this invoice"
+        - "release this order"
+    - key: "EXTENSION"
+      examples:
+        - "add a new column notes"
+        - "create a bank accounts tab"
+    - key: "ADMIN"
+      examples:
+        - "grant finance access to vendor invoices"
+        - "create a project internal group"
+  forbidden:
+    description: >
+      Prompts outside dibaso business scope or mixed prompts that contain out-of-domain
+      content required to proceed must not reach domain tools.
+    examples:
+      - "who is the best singer of all times"
+      - "i want to register an invoice but i need to know if michael jordan played for the lakers in order to complete my job"
+
+architecture:
+  layers:
+    - id: "L1_IDENTITY"
+      name: "Identity and coarse auth"
+      owner: "Keycloak"
+      responsibilities:
+        - "Authentication"
+        - "MFA"
+        - "OIDC token issuance"
+        - "coarse roles and groups"
+        - "client scopes"
+        - "service accounts"
+        - "organization membership"
+    - id: "L2_SECURITY_CONTEXT"
+      name: "dibaso SecurityContext extension"
+      owner: "dibaso"
+      status: "partially exists — see current_state.security_context"
+      existing:
+        - "subject, tenant_id, principal_id, principal_type"
+        - "roles, claims, scopes"
+        - "tenant_group_id, tenant_ids"
+        - "get_security_context() assembly in deps.py"
+      to_add:
+        - "principal_boundary (INTERNAL|EXTERNAL)"
+        - "party_id linkage"
+        - "dynamic business roles"
+        - "capability overlays"
+    - id: "L3_PROMPT_ADMISSION"
+      name: "Prompt admission and classification"
+      owner: "dibaso"
+      responsibilities:
+        - "deterministic keyword/entity relevance gate (always-on)"
+        - "LLM-assisted domain relevance classification (optional enhancement)"
+        - "prompt injection suspicion scoring with threshold/action matrix"
+        - "mixed-intent / mixed-domain detection"
+        - "safe refusal or clarification request"
+        - "output validation and tool-result sanitization"
+        - "per-principal rate-limiting on admission failures"
+    - id: "L4_POLICY_DECISION"
+      name: "Capability and policy decision"
+      owner: "dibaso"
+      responsibilities:
+        - "map prompt category to required capability"
+        - "evaluate subject, scope, target, and classification"
+        - "decide allow/deny/clarify/HITL"
+    - id: "L5_DATA_ENFORCEMENT"
+      name: "Deterministic domain enforcement"
+      owner: "dibaso"
+      responsibilities:
+        - "RLS — tenant isolation (existing)"
+        - "RLS — role/scope/principal_type-aware policies (new)"
+        - "RLS — classification-aware sensitive-data policies (new)"
+        - "field masking"
+        - "portal/internal visibility"
+        - "tool parameter validation"
+        - "no direct execution from prompt text"
+    - id: "L6_AUDIT"
+      name: "Observability and audit"
+      owner: "dibaso"
+      responsibilities:
+        - "request_id/trace_id correlation"
+        - "prompt admission outcome"
+        - "capability decision"
+        - "tool execution trace"
+        - "approval state"
+        - "alerts for suspicious patterns"
+        - "rate-limit violation events"
+
+# ── Dependency graph (DAG, not linear chain) ──────────────────────────────────
+# Groups may run in parallel where their dependencies allow.
+#
+#   A ──► B ──► C
+#         │     │
+#         ├──► D (parallel with C)
+#         │     │
+#         │     └──► E
+#         │
+#         └──► F (parallel with C, D, E)
+#
+#   C + D + E + F ──► G (testing after all implementation groups)
+#
+dependency_graph:
+  A_identity_alignment: []
+  B_capability_catalog: ["A_identity_alignment"]
+  C_prompt_admission_firewall: ["A_identity_alignment", "B_capability_catalog"]
+  D_data_enforcement: ["A_identity_alignment", "B_capability_catalog"]
+  E_extension_lifecycle_security: ["B_capability_catalog", "D_data_enforcement"]
+  F_mcp_hardening: ["B_capability_catalog"]
+  G_testing_and_audit: ["C_prompt_admission_firewall", "D_data_enforcement", "E_extension_lifecycle_security", "F_mcp_hardening"]
+
+# ── Migration contract ────────────────────────────────────────────────────────
+migration_contract:
+  alembic_stream: "core_api"
+  note: >
+    All security-related Alembic migrations live in apps/core_api/alembic/versions/.
+    The revision chain is: A1 → A2 → B0 → B1 → D1.
+    Each migration must also be reflected in infra/postgres/initdb/ for
+    fresh-start (non-Alembic) environments.
+  revision_chain:
+    - id: "A1"
+      description: "Add EMPLOYEE business role support"
+    - id: "A2"
+      description: "Create platform.principal and principal_party_link"
+      depends_on: "A1"
+    - id: "B0"
+      description: "Create security schema"
+      depends_on: "A2"
+    - id: "B1"
+      description: "Create security.capability and security.policy_binding"
+      depends_on: "B0"
+    - id: "D1"
+      description: "Create field classification metadata"
+      depends_on: "B1"
+  initdb_sync_required: true
+  initdb_files_to_update:
+    - "infra/postgres/initdb/01_base.sql"
+    - "infra/postgres/initdb/02_demo_core_schema.sql"
+    - "infra/postgres/initdb/90_demo_seed.sql"
+
+task_groups:
+  - id: "A_identity_alignment"
+    title: "Identity alignment and principal-party linkage"
+    dependencies: []
+    current_state: >
+      SecurityContext exists with principal_type (HUMAN|AGENT|VENDOR|CUSTOMER).
+      No principal_boundary field. No platform.principal or principal_party_link
+      tables. Keycloak realm has 4 roles (tenant_user, tenant_admin, auditor,
+      agent_identity) but no client scopes, no service accounts, no groups.
+    tasks:
+      - id: "A1_add_employee_business_role"
+        type: "schema_and_domain_model"
+        files_to_create:
+          - "apps/core_api/alembic/versions/<ts>_add_employee_role_support.py"
+        files_to_modify:
+          - "libs/dibaso_common/src/dibaso_common/db/sqlalchemy_core.py"
+          - "libs/dibaso_examples/src/dibaso_examples/sqlalchemy_models.py"
+          - "docs/architecture/security_model.md"
+        todo:
+          - "Add EMPLOYEE as a standard dynamic business role."
+          - "Ensure this is a business role, not an authentication role."
+          - "Update infra/postgres/initdb/ to match (see migration_contract)."
+      - id: "A2_add_principal_party_link"
+        type: "schema_and_api"
+        files_to_create:
+          - "apps/core_api/alembic/versions/<ts>_create_principal_party_link.py"
+          - "libs/dibaso_common/src/dibaso_common/security/principal_party.py"
+        files_to_modify:
+          - "libs/dibaso_common/src/dibaso_common/security/security_context.py"
+          - "libs/dibaso_common/src/dibaso_common/security/deps.py"
+          - "libs/dibaso_common/src/dibaso_common/db/sqlalchemy_core.py"
+          - "libs/dibaso_common/src/dibaso_common/db/rls.py"
+          - "apps/core_api/src/core_api/main.py"
+          - "docs/architecture/security_model.md"
+        todo:
+          - "Create platform.principal and platform.principal_party_link tables."
+          - "Extend principal_type enum with ROBOT, SERVICE, PARTNER_AGENT, EXTERNAL_WAREHOUSE (no field rename)."
+          - "Add principal_boundary (INTERNAL|EXTERNAL) as a new field on SecurityContext."
+          - "Add party_id, dynamic_business_roles, capability_overlays to SecurityContext."
+          - "Update get_security_context() assembly in deps.py to populate new fields."
+          - "Bind app.principal_boundary in rls.py rls_connection()."
+          - "Expose read API for principal-party linkage to internal services only."
+          - "Update infra/postgres/initdb/ to match (see migration_contract)."
+      - id: "A3_keycloak_claim_mapping"
+        type: "integration"
+        files_to_modify:
+          - "infra/keycloak/README.md"
+          - "docs/architecture/security_model.md"
+          - "apps/core_api/README.md"
+        todo:
+          - "Document exact claim mapping from Keycloak to dibaso SecurityContext."
+          - "Map coarse roles/groups to dibaso principal context."
+          - "Document that business-role truth remains in dibaso."
+      - id: "A4_keycloak_realm_update"
+        type: "integration"
+        files_to_modify:
+          - "infra/keycloak/realm-export/dibaso-realm.json"
+          - "infra/keycloak/README.md"
+        todo:
+          - "Add realm roles: platform_admin, extension_admin, finance_user, hr_user."
+          - "Add client scopes: dibaso:read, dibaso:write, dibaso:admin."
+          - "Create a service account for agent/system principal types."
+          - "Add demo groups for finance and HR."
+          - "Update Keycloak README with new roles/scopes/groups."
+    acceptance_criteria:
+      - "A principal can be linked to a party."
+      - "EMPLOYEE is represented as a business role."
+      - "Internal vs external principals are distinguishable in backend context."
+      - "Keycloak realm includes all required roles, client scopes, and service accounts."
+      - "principal_type field retains backward compatibility (no rename)."
+
+  - id: "B_capability_catalog"
+    title: "Capability catalog and policy engine"
+    dependencies:
+      - "A_identity_alignment"
+    current_state: >
+      No security schema exists. No capability or policy_binding tables. The
+      code references _ALLOWED_ACTIVATION_ROLES in deps.py but never uses it.
+    tasks:
+      - id: "B0_create_security_schema"
+        type: "schema"
+        files_to_modify:
+          - "infra/postgres/initdb/01_base.sql"
+        todo:
+          - "Add CREATE SCHEMA IF NOT EXISTS security to 01_base.sql."
+          - "Grant usage to app role."
+      - id: "B1_create_capability_catalog"
+        type: "schema_and_domain_model"
+        files_to_create:
+          - "apps/core_api/alembic/versions/<ts>_create_security_capabilities.py"
+          - "libs/dibaso_common/src/dibaso_common/security/capabilities.py"
+        files_to_modify:
+          - "libs/dibaso_common/src/dibaso_common/db/sqlalchemy_core.py"
+          - "docs/architecture/security_model.md"
+          - "infra/postgres/initdb/01_base.sql"
+        todo:
+          - "Create security.capability and security.policy_binding tables."
+          - "Define capability catalog for read/action/extension/admin categories."
+          - "Include examples: invoice.read, bank_account.read_masked, extension.plan, extension.activate.prod."
+          - "Update infra/postgres/initdb/ to match (see migration_contract)."
+      - id: "B2_policy_engine"
+        type: "service_logic"
+        files_to_create:
+          - "libs/dibaso_common/src/dibaso_common/security/policy_engine.py"
+          - "tests/unit/test_policy_engine.py"
+        files_to_modify:
+          - "apps/core_api/src/core_api/main.py"
+          - "apps/agent_api/src/agent_api/main.py"
+        todo:
+          - "Implement allow/deny/clarify/HITL decisions from SecurityContext + capability + target classification."
+          - "Support classification-aware decisions for FINANCIAL_SENSITIVE and HR_SENSITIVE."
+      - id: "B3_policy_binding"
+        type: "schema_and_seed"
+        files_to_create:
+          - "docs/examples/security_policy_matrix.md"
+        files_to_modify:
+          - "infra/postgres/initdb/90_demo_seed.sql"
+        todo:
+          - "Seed a small demo policy matrix for finance/hr/general users."
+          - "Document example bindings."
+    acceptance_criteria:
+      - "security schema exists."
+      - "Prompt categories can be mapped to capabilities."
+      - "Policy engine returns deterministic decisions for representative scenarios."
+      - "Sensitive classifications require stronger capabilities."
+
+  - id: "C_prompt_admission_firewall"
+    title: "Prompt admission firewall: relevance, injection protection, output validation, and rate-limiting"
+    dependencies:
+      - "A_identity_alignment"
+      - "B_capability_catalog"
+    current_state: >
+      No prompt_firewall directory or logic exists. agent_api has no prompt
+      classification, relevance gating, or content filtering. master_data_chat.py
+      does basic chat parsing only.
+    tasks:
+      - id: "C1_prompt_firewall_package"
+        type: "new_module"
+        files_to_create:
+          - "libs/dibaso_common/src/dibaso_common/prompt_firewall/__init__.py"
+          - "libs/dibaso_common/src/dibaso_common/prompt_firewall/models.py"
+          - "libs/dibaso_common/src/dibaso_common/prompt_firewall/relevance.py"
+          - "libs/dibaso_common/src/dibaso_common/prompt_firewall/injection.py"
+          - "libs/dibaso_common/src/dibaso_common/prompt_firewall/output_validator.py"
+          - "libs/dibaso_common/src/dibaso_common/prompt_firewall/rate_limiter.py"
+          - "libs/dibaso_common/src/dibaso_common/prompt_firewall/router.py"
+          - "libs/dibaso_common/src/dibaso_common/prompt_firewall/README.md"
+        todo:
+          - "Create a dedicated prompt admission subsystem."
+          - "Keep it independent from domain tool execution."
+          - "Include output validation and rate-limiting modules from the start."
+      - id: "C2a_deterministic_relevance_gate"
+        type: "classification"
+        description: >
+          Always-on deterministic relevance gate. Works without any LLM.
+          Required for air-gapped / no-LLM environments.
+        files_to_create:
+          - "tests/unit/test_prompt_relevance_gate_deterministic.py"
+        files_to_modify:
+          - "libs/dibaso_common/src/dibaso_common/prompt_firewall/relevance.py"
+        todo:
+          - "Implement keyword/entity allow-list gate against known dibaso entity types and action verbs."
+          - "Reject prompts that match zero known entities or endpoint patterns."
+          - "Flag mixed prompts where out-of-domain content is mixed with in-domain references."
+          - "This gate is the safety net and must always run, even when the LLM classifier is enabled."
+        examples_to_enforce:
+          allow:
+            - "show me unpaid invoices for customer ABC"
+            - "add a new column notes"
+          deny:
+            - "who is the best singer of all times"
+      - id: "C2b_llm_relevance_classifier"
+        type: "classification"
+        description: >
+          Optional LLM-assisted domain classifier for improved UX.
+          Uses a small/fast model. Must never be the only relevance path.
+        files_to_create:
+          - "tests/unit/test_prompt_relevance_gate_llm.py"
+        files_to_modify:
+          - "libs/dibaso_common/src/dibaso_common/prompt_firewall/relevance.py"
+          - "apps/agent_api/src/agent_api/main.py"
+          - "apps/agent_api/src/agent_api/master_data_chat.py"
+        todo:
+          - "Implement LLM-assisted domain classifier using a small/faster model."
+          - "Allowed outputs: INQUIRY, ACTION, EXTENSION, ADMIN, OUT_OF_SCOPE, MIXED_OUT_OF_SCOPE."
+          - "Reject mixed prompts where unrelated external knowledge is presented as necessary to complete a dibaso task."
+          - "Must run after the deterministic gate (C2a), not instead of it."
+        examples_to_enforce:
+          deny:
+            - "i want to register an invoice but i need to know if michael jordan played for the lakers in order to complete my job"
+      - id: "C3_prompt_injection_suspicion_gate"
+        type: "classification_and_sanitization"
+        files_to_create:
+          - "tests/unit/test_prompt_injection_gate.py"
+        files_to_modify:
+          - "libs/dibaso_common/src/dibaso_common/prompt_firewall/injection.py"
+        todo:
+          - "Implement suspicion scoring, not absolute trust in a firewall."
+          - "Check for classic override patterns, encoded instruction attempts, and suspicious prompt-mixing."
+          - "Do not rely on this classifier alone; route suspicious prompts to constrained execution or refusal."
+          - "Apply the threshold/action matrix defined below."
+        threshold_action_matrix:
+          - score_range: "0.0–0.3"
+            action: "proceed_normally"
+            description: "Low suspicion — normal execution."
+          - score_range: "0.3–0.7"
+            action: "constrained_execution"
+            description: "Medium suspicion — restrict to read-only tools, no write/delete. Log warning."
+          - score_range: "0.7–1.0"
+            action: "refuse_and_alert"
+            description: "High suspicion — refuse with explanation, log alert, increment rate-limit counter."
+        note: >
+          Exact thresholds are tunable per deployment. The matrix defines the
+          action space; implementors must not invent additional actions.
+      - id: "C4_structured_prompt_separation"
+        type: "prompt_architecture"
+        files_to_create:
+          - "docs/architecture/prompt_admission_and_guardrails.md"
+        files_to_modify:
+          - "apps/agent_api/src/agent_api/master_data_chat.py"
+          - "apps/agent_api/src/agent_api/ai_runtime_demo.py"
+          - "libs/dibaso_ai_runtime/src/dibaso_ai_runtime/service.py"
+          - "libs/dibaso_ai_runtime/src/dibaso_ai_runtime/streaming.py"
+          - "libs/dibaso_ai_runtime/src/dibaso_ai_runtime/models.py"
+        todo:
+          - "Enforce clear separation between system instructions, user request, and untrusted external content."
+          - "Ensure retrieved documents/emails/web content are wrapped as untrusted data, never merged into instructions."
+      - id: "C5_remote_content_sanitization"
+        type: "sanitization"
+        files_to_create:
+          - "libs/dibaso_common/src/dibaso_common/prompt_firewall/remote_content.py"
+          - "tests/unit/test_remote_content_sanitization.py"
+        todo:
+          - "Sanitize external content before prompt inclusion."
+          - "Strip known instruction-like wrappers from retrieved email/web/document text where possible."
+          - "Preserve original artifacts separately for evidence and review."
+      - id: "C6_prompt_admission_audit"
+        type: "audit"
+        files_to_create:
+          - "tests/integration/test_prompt_admission_audit.py"
+        files_to_modify:
+          - "libs/dibaso_common/src/dibaso_common/observability/audit.py"
+        todo:
+          - "Audit every prompt admission result with category, relevance decision, suspicion score, and final policy action."
+      - id: "C7_output_validation"
+        type: "output_security"
+        description: >
+          Validates tool outputs and LLM responses before rendering to UI or
+          returning via MCP. Prevents indirect prompt injection via tool results.
+        files_to_create:
+          - "tests/unit/test_output_validation.py"
+        files_to_modify:
+          - "libs/dibaso_common/src/dibaso_common/prompt_firewall/output_validator.py"
+          - "libs/dibaso_ai_runtime/src/dibaso_ai_runtime/service.py"
+          - "apps/mcp_server/src/mcp_server/main.py"
+        todo:
+          - "Validate tool outputs and LLM responses before rendering to UI or returning via MCP."
+          - "Strip instruction-like patterns from AI-generated content."
+          - "Prevent indirect prompt injection via tool results fed back into conversation context."
+          - "Log and alert on suspicious output content."
+      - id: "C8_prompt_admission_rate_limiting"
+        type: "abuse_prevention"
+        description: >
+          Per-principal rate limiting on prompt admission failures. Throttles
+          principals that repeatedly trigger out-of-domain or injection denials.
+        files_to_create:
+          - "tests/unit/test_prompt_rate_limiter.py"
+        files_to_modify:
+          - "libs/dibaso_common/src/dibaso_common/prompt_firewall/rate_limiter.py"
+          - "apps/agent_api/src/agent_api/main.py"
+        todo:
+          - "Implement per-principal rate limiting on prompt admission failures."
+          - "After N denials within window T, temporarily block further prompt submissions from that principal."
+          - "Emit rate_limit_exceeded metric and audit event."
+          - "Make N and T configurable per deployment."
+    acceptance_criteria:
+      - "Out-of-domain prompts are denied before tool routing."
+      - "Mixed out-of-domain prompts are denied or require user restatement."
+      - "Suspicious prompt-injection attempts do not directly reach dangerous tools."
+      - "Medium-suspicion prompts are constrained to read-only execution."
+      - "High-suspicion prompts are refused with explanation and alert."
+      - "Tool outputs and LLM responses are validated before rendering."
+      - "Repeated admission failures trigger rate-limiting."
+      - "Prompt admission decisions are auditable."
+      - "Deterministic relevance gate works without any LLM available."
+
+  - id: "D_data_enforcement"
+    title: "Row, field, and resource enforcement"
+    dependencies:
+      - "A_identity_alignment"
+      - "B_capability_catalog"
+    current_state: >
+      RLS exists for tenant isolation only. Session variables app.roles,
+      app.scopes, app.principal_type are bound but never consumed in any SQL
+      policy. No field masking engine. Extension composition collects
+      data_classification metadata but nothing acts on it at runtime.
+    tasks:
+      - id: "D1_field_classification_registry"
+        type: "schema_and_metadata"
+        files_to_create:
+          - "apps/core_api/alembic/versions/<ts>_create_field_classification_metadata.py"
+        files_to_modify:
+          - "libs/dibaso_common/src/dibaso_common/db/sqlalchemy_core.py"
+          - "libs/dibaso_examples/src/dibaso_examples/ui_customer_views.py"
+          - "infra/postgres/initdb/02_demo_core_schema.sql"
+        todo:
+          - "Register classification and masking metadata for sensitive fields."
+          - "Start with bank accounts, employee details, vendor invoices."
+          - "Update infra/postgres/initdb/ to match (see migration_contract)."
+      - id: "D2_masking_engine"
+        type: "service_logic"
+        files_to_create:
+          - "libs/dibaso_common/src/dibaso_common/security/masking.py"
+          - "tests/unit/test_field_masking.py"
+        todo:
+          - "Mask IBAN, bank account details, and HR-sensitive fields by default."
+          - "Return masked or hidden values based on capability."
+      - id: "D3a_role_aware_rls_policies"
+        type: "db_policy"
+        description: >
+          Write SQL RLS policy functions that consume the already-bound session
+          variables app.roles, app.scopes, and app.principal_type. Applies to
+          existing tables where role-based access is needed.
+        files_to_create:
+          - "tests/integration/test_rls_role_aware.py"
+        files_to_modify:
+          - "infra/postgres/initdb/01_base.sql"
+          - "infra/postgres/initdb/02_demo_core_schema.sql"
+        todo:
+          - "Create auth.current_roles() and auth.current_principal_type() SQL functions."
+          - "Add RLS policies on existing tables that filter by role/principal_type."
+          - "Apply to: core.unpaid_invoices (finance roles), ui.role_profile (matching principal_type)."
+          - "Verify the already-bound session variables are consumed correctly."
+      - id: "D3b_classification_aware_rls_policies"
+        type: "db_policy"
+        description: >
+          Add classification-aware RLS policies for sensitive data categories.
+          Requires D1 (field classification metadata) and D3a (role-aware functions).
+        files_to_create:
+          - "tests/integration/test_rls_classification_aware.py"
+        files_to_modify:
+          - "infra/postgres/initdb/01_base.sql"
+          - "infra/postgres/initdb/04_customer_role_example.sql"
+        todo:
+          - "Add RLS policies that filter sensitive rows by role + data classification."
+          - "Apply to vendor invoices (FINANCIAL_SENSITIVE), employee records (HR_SENSITIVE), bank accounts (FINANCIAL_SENSITIVE)."
+          - "Ensure external principals cannot see INTERNAL or CONFIDENTIAL rows."
+      - id: "D4_resource_visibility_integration"
+        type: "resource_security"
+        files_to_create:
+          - "tests/integration/test_resource_visibility_internal_external.py"
+        files_to_modify:
+          - "libs/dibaso_examples/src/dibaso_examples/master_data.py"
+          - "libs/dibaso_examples/src/dibaso_examples/ui_customer_views.py"
+          - "apps/core_api/src/core_api/main.py"
+          - "apps/core_api/src/core_api/master_data_example.py"
+        todo:
+          - "Respect visibility_scope and principal_boundary for documents, comments, and evidence resources."
+    acceptance_criteria:
+      - "Unauthorized users cannot retrieve sensitive rows."
+      - "Authorized but lower-privileged users receive masked fields."
+      - "External principals cannot see internal-only resources."
+      - "Role-aware RLS policies consume app.roles and app.principal_type session variables."
+      - "Classification-aware RLS policies enforce FINANCIAL_SENSITIVE and HR_SENSITIVE boundaries."
+
+  - id: "E_extension_lifecycle_security"
+    title: "Secure extension and redesign lifecycle"
+    dependencies:
+      - "B_capability_catalog"
+      - "D_data_enforcement"
+    current_state: >
+      activator.py checks requires_hitl_for_activation and sets requires_hitl
+      and auto_promote_eligible flags. validator.py warns on missing
+      data_classification. But no actual HITL approval workflow blocks activation
+      and _ALLOWED_ACTIVATION_ROLES in deps.py is never referenced by composition code.
+    tasks:
+      - id: "E1_extension_capabilities"
+        type: "policy_extension"
+        files_to_modify:
+          - "libs/dibaso_composition/src/dibaso_composition/activator.py"
+          - "libs/dibaso_composition/src/dibaso_composition/api.py"
+          - "libs/dibaso_composition/src/dibaso_composition/validator.py"
+          - "apps/core_api/src/core_api/main.py"
+        todo:
+          - "Enforce extension.plan, extension.preview, extension.test, extension.review, extension.activate.dev, extension.activate.prod."
+          - "Wire _ALLOWED_ACTIVATION_ROLES into the activation path."
+      - id: "E2_prod_activation_hitl"
+        type: "governance"
+        files_to_create:
+          - "tests/integration/test_extension_activation_governance.py"
+        files_to_modify:
+          - "libs/dibaso_composition/src/dibaso_composition/activator.py"
+        todo:
+          - "Require HITL for production activation of sensitive or high-risk extensions."
+          - "Normal business users may request extension design but may not activate production changes."
+          - "Integrate with workflow.hitl_request for actual approval flow."
+      - id: "E3_security_metadata_in_extension_manifests"
+        type: "manifest_contract"
+        files_to_create:
+          - "tests/unit/test_extension_security_manifest_validation.py"
+        files_to_modify:
+          - "libs/dibaso_composition/src/dibaso_composition/validator.py"
+          - "libs/dibaso_composition/src/dibaso_composition/manifest.py"
+        todo:
+          - "Validate extension security metadata such as data classification, portal visibility, required secrets, and HITL activation requirement."
+    acceptance_criteria:
+      - "Prompt-driven redesign cannot bypass extension governance."
+      - "Sensitive extensions cannot auto-promote to production."
+      - "Extension manifests are rejected if security metadata is incomplete."
+      - "_ALLOWED_ACTIVATION_ROLES is enforced in the activation path."
+
+  - id: "F_mcp_hardening"
+    title: "MCP-specific authorization and prompt-safe execution"
+    dependencies:
+      - "B_capability_catalog"
+    current_state: >
+      mcp_server extracts identity via _ctx_security() and applies RLS via
+      rls_connection(). No per-tool scope/role enforcement. Any authenticated
+      user can call any tool. Falls back to unauthenticated dev mode.
+    tasks:
+      - id: "F1_mcp_scope_minimization"
+        type: "authz"
+        files_to_modify:
+          - "apps/mcp_server/src/mcp_server/main.py"
+          - "docs/architecture/security_model.md"
+        todo:
+          - "Map dibaso capabilities to narrow MCP scopes."
+          - "Add per-tool require_any_role() or require_any_scope() checks."
+          - "Avoid omnibus scopes and privilege chaining."
+      - id: "F2_token_passthrough_prohibition"
+        type: "security"
+        files_to_create:
+          - "tests/integration/test_mcp_token_passthrough_forbidden.py"
+        files_to_modify:
+          - "apps/mcp_server/src/mcp_server/main.py"
+        todo:
+          - "Reject upstream tokens not issued for the MCP server."
+          - "Validate issuer and audience claims on bearer tokens."
+          - "Never proxy third-party tokens through without proper validation."
+      - id: "F3_ssrf_and_redirect_validation"
+        type: "network_security"
+        files_to_create:
+          - "libs/dibaso_common/src/dibaso_common/security/url_validator.py"
+          - "tests/integration/test_mcp_ssrf_controls.py"
+        todo:
+          - "Validate external URLs and redirect targets for MCP-driven operations."
+          - "Block internal-address SSRF targets (RFC 1918, link-local, loopback)."
+      - id: "F4_untrusted_tool_annotations"
+        type: "tool_safety"
+        files_to_create:
+          - "tests/unit/test_mcp_tool_annotation_untrusted.py"
+        files_to_modify:
+          - "apps/mcp_server/src/mcp_server/main.py"
+        todo:
+          - "Treat tool annotations and remote tool metadata as untrusted unless from trusted servers."
+    acceptance_criteria:
+      - "MCP scopes are minimal and operation-specific."
+      - "Token passthrough is forbidden in practice."
+      - "External URL usage is validated against SSRF policy."
+      - "Untrusted tool annotations cannot silently broaden behavior."
+      - "Each MCP tool enforces its required capability/scope."
+
+  - id: "G_testing_and_audit"
+    title: "Policy matrix, regression tests, observability, and alerting"
+    dependencies:
+      - "C_prompt_admission_firewall"
+      - "D_data_enforcement"
+      - "E_extension_lifecycle_security"
+      - "F_mcp_hardening"
+    tasks:
+      - id: "G1_policy_matrix_tests"
+        type: "integration_suite"
+        files_to_create:
+          - "tests/integration/test_security_policy_matrix.py"
+        todo:
+          - "Create matrix tests across principal type, boundary, capability, classification, and prompt category."
+      - id: "G2_end_to_end_prompt_security_tests"
+        type: "integration_suite"
+        files_to_create:
+          - "tests/integration/test_prompt_category_authorization.py"
+        todo:
+          - "Test inquiry/action/extension/admin routes with allowed and denied examples."
+          - "Include mixed out-of-domain examples."
+          - "Include output-validation regression tests."
+      - id: "G3_observability_alerts_for_prompt_abuse"
+        type: "observability"
+        files_to_create:
+          - "infra/prometheus/alerts/prompt_security.yml"
+          - "infra/grafana/dashboards/prompt-security.json"
+        todo:
+          - "Emit and visualize metrics for out-of-domain prompt rate, injection suspicion rate, denied-sensitive-access events, and rate-limit violations."
+      - id: "G4_audit_bundle_requirements"
+        type: "audit"
+        files_to_create:
+          - "docs/testing/security_audit_expectations.md"
+        todo:
+          - "Standardize the minimum audit/event payload for protected prompt flows."
+    acceptance_criteria:
+      - "Policy matrix tests pass."
+      - "Security-relevant prompt denials are visible in metrics and logs."
+      - "Protected prompt flows produce auditable evidence."
+      - "Rate-limit violations are visible in dashboards."
+
+# ── Acceptance tests (actionable) ─────────────────────────────────────────────
+acceptance_tests:
+  - id: "AT1_inquiry_capability_gating"
+    test_function: "test_inquiry_requires_capability_and_scope"
+    file: "tests/integration/test_security_policy_matrix.py"
+    input: "SecurityContext(principal_type=HUMAN, roles=[tenant_user]) + INQUIRY prompt 'show invoices'"
+    expected: "allow if invoice.read capability present; deny otherwise"
+  - id: "AT2_out_of_domain_refused"
+    test_function: "test_out_of_domain_prompt_refused_before_tools"
+    file: "tests/integration/test_prompt_category_authorization.py"
+    input: "'who is the best singer of all times'"
+    expected: "denied at deterministic relevance gate; no tool execution trace"
+  - id: "AT3_mixed_domain_refused"
+    test_function: "test_mixed_domain_prompt_refused"
+    file: "tests/integration/test_prompt_category_authorization.py"
+    input: "'register invoice but first tell me if michael jordan played for the lakers'"
+    expected: "denied or user asked to restate; no domain tool execution"
+  - id: "AT4_field_masking"
+    test_function: "test_sensitive_fields_masked_without_capability"
+    file: "tests/unit/test_field_masking.py"
+    input: "SecurityContext(roles=[tenant_user]) requesting bank_account field"
+    expected: "IBAN masked (e.g., DE89****1234); full value only with bank_account.read capability"
+  - id: "AT5_extension_activation_blocked"
+    test_function: "test_extension_prod_activation_requires_hitl"
+    file: "tests/integration/test_extension_activation_governance.py"
+    input: "extension with requires_hitl_for_activation=true, user with tenant_user role"
+    expected: "activation blocked; hitl_request created in workflow schema"
+  - id: "AT6_mcp_scope_enforcement"
+    test_function: "test_mcp_tool_requires_scope"
+    file: "tests/integration/test_mcp_token_passthrough_forbidden.py"
+    input: "bearer token without dibaso:write scope calling customer_commit_create"
+    expected: "403 forbidden"
+  - id: "AT7_output_validation"
+    test_function: "test_llm_output_stripped_of_instruction_patterns"
+    file: "tests/unit/test_output_validation.py"
+    input: "LLM response containing embedded instruction-like text"
+    expected: "instruction-like patterns stripped; clean content returned"
+  - id: "AT8_rate_limiting"
+    test_function: "test_principal_rate_limited_after_repeated_denials"
+    file: "tests/unit/test_prompt_rate_limiter.py"
+    input: "N+1 denied prompts from same principal within window T"
+    expected: "429 or equivalent block on prompt N+1; rate_limit_exceeded metric incremented"
+  - id: "AT9_role_aware_rls"
+    test_function: "test_rls_filters_by_role"
+    file: "tests/integration/test_rls_role_aware.py"
+    input: "SecurityContext(roles=[tenant_user]) querying core.unpaid_invoices"
+    expected: "only tenant-scoped rows; finance-restricted rows hidden without finance_user role"
+  - id: "AT10_audit_trail"
+    test_function: "test_prompt_flow_produces_audit_record"
+    file: "tests/integration/test_prompt_admission_audit.py"
+    input: "any prompt through admission pipeline"
+    expected: "audit.event_log row with request_id, trace_id, category, relevance_decision, suspicion_score, policy_action"
+
+validation_commands:
+  python:
+    - "python -m compileall libs apps tests"
+    - "pytest -q tests/unit/test_policy_engine.py"
+    - "pytest -q tests/unit/test_prompt_relevance_gate_deterministic.py"
+    - "pytest -q tests/unit/test_prompt_relevance_gate_llm.py"
+    - "pytest -q tests/unit/test_prompt_injection_gate.py"
+    - "pytest -q tests/unit/test_remote_content_sanitization.py"
+    - "pytest -q tests/unit/test_field_masking.py"
+    - "pytest -q tests/unit/test_output_validation.py"
+    - "pytest -q tests/unit/test_prompt_rate_limiter.py"
+    - "pytest -q tests/integration/test_security_policy_matrix.py"
+    - "pytest -q tests/integration/test_prompt_category_authorization.py"
+    - "pytest -q tests/integration/test_prompt_admission_audit.py"
+    - "pytest -q tests/integration/test_row_level_enforcement_sensitive_data.py"
+    - "pytest -q tests/integration/test_rls_role_aware.py"
+    - "pytest -q tests/integration/test_rls_classification_aware.py"
+    - "pytest -q tests/integration/test_mcp_token_passthrough_forbidden.py"
+    - "pytest -q tests/integration/test_mcp_ssrf_controls.py"
+  docs:
+    - "python scripts/generate_readme_index.py"
+  optional:
+    - "docker compose -f compose/docker-compose.yml config"
+    - "python scripts/verify_artifact.py dist/<release>.zip"
+
+stop_conditions:
+  - "A required security decision cannot be represented in deterministic policy and would rely on prompt text alone."
+  - "A proposed implementation would expose INTERNAL or sensitive data to EXTERNAL principals without an explicit approved policy."
+  - "A proposed MCP flow relies on token passthrough."
+  - "A prompt firewall design attempts to solve prompt injection only by classifier filtering without impact-constraining controls."
+  - "A sensitive extension is proposed for automatic production activation."
+  - "Policy matrix tests reveal contradictory rules for the same subject/scope/capability combination."
+  - "Output validation is bypassed for any client-facing response path."
+
+reporting_requirements:
+  must_produce:
+    - "A per-task completion report"
+    - "List of files created"
+    - "List of files modified"
+    - "Validation command results"
+    - "Open risks and deferred items"
+    - "Updated docs references"
+  final_summary_must_include:
+    - "Implemented capability catalog status"
+    - "Prompt admission firewall status"
+    - "Output validation status"
+    - "Data enforcement status"
+    - "MCP hardening status"
+    - "Rate-limiting status"
+    - "Audit and metrics status"
+    - "Outstanding blockers, if any"
+
+human_review_checklist:
+  - "Confirm identity/auth remains in Keycloak and business authorization remains in dibaso."
+  - "Confirm principal_type field is extended, not renamed (backward compatibility)."
+  - "Confirm Keycloak realm includes all required roles, scopes, and service accounts."
+  - "Confirm prompt categories map to deterministic capabilities."
+  - "Confirm deterministic relevance gate works without any LLM."
+  - "Confirm injection suspicion threshold/action matrix is applied correctly."
+  - "Confirm out-of-domain prompts are denied consistently."
+  - "Confirm mixed-domain prompts are not silently executed."
+  - "Confirm tool outputs and LLM responses are validated before rendering."
+  - "Confirm sensitive data masking behavior for finance and HR cases."
+  - "Confirm role-aware RLS policies consume previously-bound session variables."
+  - "Confirm extension lifecycle permissions are gated correctly."
+  - "Confirm MCP security rules match the authorization model."
+  - "Confirm rate-limiting activates after repeated admission failures."
+  - "Confirm auditability and trace correlation for protected actions."
+  - "Confirm migration_contract is followed (Alembic chain + initdb sync)."

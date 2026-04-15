@@ -1,0 +1,11 @@
+{
+  "tool": "get_customer",
+  "change": {
+    "action": "add_output_field",
+    "field": {
+      "name": "notes",
+      "type": "string",
+      "visibility": "internal_only"
+    }
+  }
+}

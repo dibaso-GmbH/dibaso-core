@@ -1,0 +1,181 @@
+schema_version: "2.0"
+id: "dibaso-004-documentation-governance-remediation"
+title: "004 — Documentation Governance & Remediation"
+status: "complete"
+owner: "future_agents_and_human_contributors"
+last_reviewed: "2026-03-25"
+spec_version_notes: >
+  Narrowed 2026-03-25. Original plan had 3 workstreams (E1, E2, E3).
+  E1 (stale CHECKLIST_INDEX refs) was fully resolved during the documentation
+  remediation roadmap reset — all active-doc references replaced with
+  AGENT_CHECKLIST_INDEX.md. E2-T1 (infra/ai/README.md) was also completed
+  during that work. E3-T3 (README index CI integration) was already in place.
+  Remaining scope is E2-T2 through E2-T4 and E3-T1/T2.
+
+goal: >
+  Complete the remaining configuration documentation gaps (settings.toml.example,
+  config precedence, env-var reference table) and add a lightweight CI denylist
+  check to prevent stale-pattern regression.
+
+completed_workstreams:
+  - id: "E1"
+    title: "Remove all stale CHECKLIST_INDEX.md references"
+    status: "complete"
+    completed_by: "documentation_remediation_roadmap_reset (W3 naming cleanup)"
+    completed_date: "2026-03-25"
+    evidence: >
+      Zero stale CHECKLIST_INDEX.md references remain in active docs.
+      Remaining hits are only in _devel/ plan files (this plan, 006, 007)
+      and _devel/archive/ historical plans, which are not active docs.
+  - id: "E2-T1"
+    title: "Create infra/ai/README.md"
+    status: "complete"
+    completed_date: "2026-03-25"
+    evidence: "infra/ai/README.md exists with metadata compliance and documents model-registry.yaml."
+  - id: "E3-T3"
+    title: "Integrate with README index CI check"
+    status: "complete"
+    evidence: "CI already runs generate_readme_index.py with staleness check."
+
+current_state:
+  settings_toml_example:
+    status: "missing"
+    detail: >
+      settings.toml exists but settings.toml.example does not.
+      Contributors have no tracked example to copy.
+  config_precedence_docs:
+    status: "missing"
+    detail: >
+      infra/ai/README.md does not mention settings.toml, env var precedence,
+      or the 4-layer config model (env > TOML > YAML > defaults).
+      No dedicated config-precedence doc exists in docs/.
+  env_var_reference:
+    status: "missing"
+    detail: >
+      No DIBASO_AI_* env var reference table exists in active documentation.
+  ci_denylist:
+    status: "missing"
+    detail: >
+      No scripts/doc_denylist.txt or stale-pattern CI check exists.
+      The main stale references are already cleaned up, but a denylist
+      would prevent regression.
+
+operating_rules:
+  - "Do not introduce new documentation frameworks — use plain Markdown."
+  - "Every configuration file must have a companion README or inline schema doc."
+  - "CI doc checks must be fast (< 30s) and use only grep/find — no external tools."
+  - "Do not duplicate information that is already in docstrings."
+
+dependency_graph:
+  E2: []
+  E3: []
+  note: >
+    E2 (config docs) and E3 (CI denylist) are independent.
+    E1 dependency on E3 is satisfied (E1 is complete).
+
+additions:
+  - id: "E2"
+    title: "Complete configuration documentation"
+    why_now: >
+      infra/ai/README.md exists but does not cover settings.toml integration
+      or env var precedence. Contributors cannot discover the 4-layer config
+      model without reading source code.
+    depends_on: []
+    tasks:
+      - id: "E2-T2"
+        description: >
+          Create a settings.toml.example at repo root with all sections
+          documented via inline comments. Track settings.toml in .gitignore
+          (it may contain local overrides) and track settings.toml.example.
+      - id: "E2-T3"
+        description: >
+          Add a section to infra/ai/README.md or docs/architecture/ describing
+          the AI runtime configuration precedence:
+          1. Environment variables (DIBASO_AI_BASE_URL, DIBASO_AI_MODEL_ALIAS, etc.)
+          2. settings.toml [ai] section
+          3. infra/ai/model-registry.yaml
+          4. Hardcoded defaults in config.py
+      - id: "E2-T4"
+        description: >
+          Document all DIBASO_AI_* environment variables in a single reference
+          table with names, types, defaults, and examples.
+    create:
+      - "settings.toml.example"
+    modify:
+      - ".gitignore (if settings.toml not already ignored)"
+      - "infra/ai/README.md (add config precedence and env var table)"
+    acceptance_criteria:
+      - "settings.toml.example exists and documents all sections."
+      - "Config precedence is documented with examples."
+      - "All DIBASO_AI_* env vars are listed in a reference table."
+    validation_commands:
+      - "test -f settings.toml.example"
+      - "grep 'precedence\\|DIBASO_AI' infra/ai/README.md"
+    stop_conditions:
+      - "Do not duplicate information that is already in docstrings."
+
+  - id: "E3"
+    title: "Add CI documentation denylist check"
+    why_now: >
+      Stale references were cleaned up but could recur. A lightweight
+      CI denylist prevents regression without heavy tooling.
+    depends_on: []
+    tasks:
+      - id: "E3-T1"
+        description: >
+          Create scripts/doc_denylist.txt with known stale patterns
+          (e.g., bare CHECKLIST_INDEX.md, docs/maintenance/, deprecated
+          import paths). Add a CI step that greps active docs against
+          this denylist and fails on matches.
+      - id: "E3-T2"
+        description: >
+          Add a CI step that verifies every config directory under infra/
+          has a companion README.md. The docs/ directory coverage is
+          already handled by the README index generator.
+    create:
+      - "scripts/doc_denylist.txt"
+    modify:
+      - ".github/workflows/ci.yml"
+    acceptance_criteria:
+      - "CI fails if a denied pattern appears in active docs."
+      - "CI warns if an infra/ subdirectory lacks a README.md."
+    validation_commands:
+      - "grep 'doc_denylist' .github/workflows/ci.yml"
+    stop_conditions:
+      - "Keep the check under 30 seconds. Do not add heavy linting tools."
+
+migration_contract:
+  note: "No database or code changes. Documentation and CI only."
+
+acceptance_tests:
+  - id: "AT-E2"
+    test: "settings_example_exists"
+    command: "test -f settings.toml.example && echo 'exists'"
+    expected: "exists"
+  - id: "AT-E2b"
+    test: "config_precedence_documented"
+    command: "grep -c 'precedence' infra/ai/README.md"
+    expected: ">= 1"
+  - id: "AT-E2c"
+    test: "env_var_table_documented"
+    command: "grep -c 'DIBASO_AI' infra/ai/README.md"
+    expected: ">= 3"
+  - id: "AT-E3"
+    test: "ci_denylist_check_exists"
+    command: "grep -c 'doc_denylist' .github/workflows/ci.yml"
+    expected: ">= 1"
+
+validation_gate:
+  all_of:
+    - "settings.toml.example exists and is tracked."
+    - "Config precedence is documented in infra/ai/README.md or docs/architecture/."
+    - "DIBASO_AI_* env vars are listed in a reference table."
+    - "CI denylist check runs and passes."
+
+reporting_requirements:
+  deliver:
+    - "004_doc_remediation_completion_report.md"
+  report_must_include:
+    - "new documentation files created"
+    - "CI check description and execution time"
+    - "reference to previously completed E1, E2-T1, and E3-T3"

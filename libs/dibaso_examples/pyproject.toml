@@ -1,0 +1,32 @@
+[project]
+name = "dibaso-examples"
+version = "0.1.0"
+description = "Public example modules for dibaso-framework."
+readme = "README.md"
+requires-python = ">=3.14"
+license = { text = "Apache-2.0" }
+authors = [{ name = "dibaso GmbH" }]
+dependencies = [
+  "asyncpg>=0.29.0",
+  "fastapi>=0.110",
+  "pydantic>=2.8",
+  "dibaso-common>=0.1.0",
+  "sqlalchemy>=2.0",
+]
+
+[project.optional-dependencies]
+rust = ["dibaso-rust-bindings>=0.1.0"]
+
+[tool.uv.sources]
+dibaso-common = { workspace = true }
+dibaso-rust-bindings = { workspace = true }
+
+[build-system]
+requires = ["setuptools>=70"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]

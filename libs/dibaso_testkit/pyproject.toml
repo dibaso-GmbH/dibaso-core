@@ -1,0 +1,33 @@
+[project]
+name = "dibaso-testkit"
+version = "0.1.0"
+description = "Test environment factory & scenario helpers for dibaso-framework."
+readme = "README.md"
+requires-python = ">=3.14"
+license = { text = "Apache-2.0" }
+authors = [{ name = "dibaso GmbH" }]
+
+dependencies = [
+  "asyncpg>=0.29.0",
+  "orjson>=3.10.0",
+  "tenacity>=9.0.0",
+  "testcontainers>=4.7.1",
+  "fastapi>=0.110",
+  "httpx>=0.27",
+]
+
+[project.optional-dependencies]
+pytest = [
+  "pytest>=8.3.0",
+  "pytest-asyncio>=0.25.0",
+  "openai>=1.54.0",
+]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"

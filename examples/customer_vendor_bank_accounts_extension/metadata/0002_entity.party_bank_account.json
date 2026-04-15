@@ -1,0 +1,9 @@
+{
+  "entity_key": "party_bank_account",
+  "label": "Party Bank Account Link",
+  "kind": "link_entity",
+  "tables": [
+    "mdm.party_bank_account"
+  ],
+  "owner_extension": "party-bank-accounts"
+}

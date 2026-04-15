@@ -1,0 +1,24 @@
+{
+  "bundle_id": "customer-master-data-pack",
+  "version": "1.0.0",
+  "selected_extensions": [
+    "customer-notes",
+    "customer-linkedin-profile",
+    "party-bank-accounts"
+  ],
+  "resolved_order": [
+    "customer-notes",
+    "customer-linkedin-profile",
+    "party-bank-accounts"
+  ],
+  "requires_hitl": true,
+  "auto_promote_eligible": false,
+  "zero_downtime_eligible": true,
+  "reasoning": {
+    "sensitive_extensions": [
+      "party-bank-accounts"
+    ],
+    "hard_conflicts": [],
+    "soft_collisions": []
+  }
+}

@@ -1,0 +1,165 @@
+# Local compose stack
+
+**Audience:** humans and AI agents
+**Last reviewed:** 2026-03-20
+
+## Purpose
+
+The compose stack defines the complete local development environment. Services are organized into a **basic** (default) profile and a **full** profile.
+
+## Validate first
+
+Before using this compose file, validate it:
+
+```bash
+docker compose -f compose/docker-compose.yml config --quiet
+docker compose -f compose/docker-compose.yml --profile full config --quiet
+```
+
+## Host prerequisites (even with Docker)
+
+The compose stack containerizes service runtime dependencies, but several developer commands are host-executed and still require host tooling.
+
+Required on host for local run/test workflows:
+- `docker` + `docker compose`
+- `python3` + `uv`
+- `rustc` + `cargo`
+- `node` + `npm` + `corepack`
+
+Run this before local development:
+
+```bash
+make doctor
+```
+
+Why this is still required:
+- Commands like `make doctor`, `uv run ...`, `cargo test`, and `corepack pnpm ...` run in your host shell unless you explicitly invoke them inside a container.
+
+## Profiles and modes
+
+Garage image policy:
+- Compose pins Garage to a fixed Docker Hub tag by default: `dxflrs/garage:v2.2.0`.
+- Override with `GARAGE_IMAGE=...` if you need to test another version.
+- Prefer fixed tags over `latest`.
+
+Garage bootstrap defaults:
+- `GARAGE_ACCESS_KEY=GK0123456789abcdef01234567`
+- `GARAGE_SECRET_KEY=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef`
+- `GARAGE_BUCKET=dibaso-artifacts`
+
+### Basic stack (default)
+
+```bash
+docker compose -f compose/docker-compose.yml up -d --build
+```
+
+Starts the foundation services required for core development:
+
+| Service | Role |
+|---------|------|
+| `postgres` | Primary relational database |
+| `keycloak` | Identity provider / auth bootstrap |
+| `garage` | S3-compatible object storage |
+| `garage-bootstrap` | Runs Garage CLI bootstrap: initializes layout, imports access key, creates bucket, and grants bucket/key permissions |
+| `otel-collector` | OpenTelemetry trace/metric collector |
+| `core-api-migrator` | Runs Alembic migrations before core-api starts |
+| `core-api` | Main backend API |
+| `agent-api` | Agent/AI workflow API |
+| `mcp-server` | MCP (Model Context Protocol) server |
+| `ui-shell` | SvelteKit dynamic UI shell |
+
+### Full stack (`--profile full`)
+
+```bash
+docker compose -f compose/docker-compose.yml --profile full up -d --build
+```
+
+Adds observability, search, UI, and background processing services:
+
+| Service | Role |
+|---------|------|
+| `prometheus` | Metrics scraping and alerting |
+| `grafana` | Dashboard visualization |
+| `opensearch` | Full-text search (knowledge service backend) |
+| `enterprise-core-gateway` | Enterprise core gateway (OpenSearch-backed adapter) |
+| `job-worker` | Background task processing |
+| `edge-gateway` | Edge orchestration service |
+| `caddy` | TLS-terminating reverse proxy (dev-secure mode) |
+
+### Dev-fast mode
+
+For a quicker startup focused on backend services:
+
+### Local observability
+
+With the **full** profile running:
+
+1. **Prometheus**: http://localhost:9090 — query `dibaso_*` metrics
+2. **Grafana**: http://localhost:3000 — pre-provisioned dashboards:
+   - **HTTP Overview** — request rates, error rates, latency percentiles, HITL, push
+   - **AI Runtime** — AI request rates, token usage, retries, fallbacks, circuit breaker state
+3. **Backend metrics** endpoints (Prometheus exposition format):
+   - http://localhost:8010/metrics (core-api)
+   - http://localhost:8020/metrics (agent-api)
+   - http://localhost:8030/metrics (mcp-server)
+
+Grafana dashboards are sourced from `infra/grafana/dashboards/`.
+Prometheus config is at `infra/prometheus/prometheus.yml`.
+Alert rules are at `infra/prometheus/alerts/backend-runtime.yml`.
+
+See [Observability + AI Runtime docs](../docs/architecture/observability_ai_runtime.md) for full details.
+
+```bash
+scripts/dev_fast_up.sh
+# or directly:
+docker compose -f compose/docker-compose.dev-fast.yml up -d --build
+```
+
+### Dev-secure mode (local HTTPS)
+
+For local HTTPS development with Caddy and mkcert:
+
+```bash
+scripts/dev_secure_up.sh
+# or directly:
+docker compose -f compose/docker-compose.yml \
+               -f compose/docker-compose.dev-secure.yml \
+               up -d --build
+```
+
+See `docs/development/local_dev_modes.md` for full prerequisites and setup instructions, including mkcert installation and /etc/hosts configuration.
+
+## Startup order
+
+- `core-api` depends on `core-api-migrator` completing successfully (ensures DB schema is up to date).
+- `garage-bootstrap` waits for Garage health and runs Garage CLI bootstrap idempotently:
+   layout initialization (`layout assign` + `layout apply` for single-node),
+   key import, bucket creation, and permission grants (`bucket allow`, `key allow --create-bucket`).
+- Backend services wait for `garage-bootstrap` to complete successfully before startup.
+- Other service images may expose `migrator` targets for deployment uniformity even if they are currently no-ops.
+- `postgres` must be healthy before any migrator or API service starts.
+- `keycloak` must be ready before services that perform token validation.
+
+## Garage networking note
+
+This repository runs Garage in bridge networking mode for local compose interoperability.
+For multi-node/cluster deployments, Garage upstream guidance recommends host networking
+to avoid peer-discovery and IPv6 issues. Keep this compose setup as local-dev oriented.
+
+## Volumes
+
+| Volume | Purpose |
+|--------|---------|
+| `postgres_data` | Persistent PostgreSQL data |
+| `garage_data` | Persistent Garage object storage |
+| `caddy_data` | Caddy certificate storage |
+| `caddy_config` | Caddy runtime config |
+
+## Related docs
+
+- [infra/postgres/README.md](../infra/postgres/README.md)
+- [infra/keycloak/README.md](../infra/keycloak/README.md)
+- [infra/otel/README.md](../infra/otel/README.md)
+- [infra/caddy/README.md](../infra/caddy/README.md)
+- [scripts/README.md](../scripts/README.md)
+- [docs/development/local_dev_modes.md](../docs/development/local_dev_modes.md)

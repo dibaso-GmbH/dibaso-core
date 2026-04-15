@@ -1,0 +1,45 @@
+{
+  "extension_id": "party-bank-accounts",
+  "version": "1.0.0",
+  "description": "Adds reusable bank-account master-data aggregate for customer/vendor parties, including optional external validation, direct debit mandate details, PSP links, and reconciliation master data.",
+  "target_entities": [
+    "customer",
+    "vendor",
+    "party"
+  ],
+  "risk_class": "HIGH_SENSITIVITY_MASTER_DATA",
+  "dependencies": [],
+  "before": [],
+  "after": [
+    "customer-notes",
+    "customer-linkedin-profile"
+  ],
+  "priority": 140,
+  "artifacts": {
+    "metadata_patches": [
+      "metadata/0001_entity.bank_account.json",
+      "metadata/0002_entity.party_bank_account.json",
+      "metadata/0003_entity.direct_debit_mandate.json",
+      "metadata/0004_entity.payment_provider_link.json",
+      "metadata/0005_entity.bank_reconciliation_profile.json",
+      "metadata/0006_view.customer_bank_accounts_tab.json",
+      "metadata/0007_view.vendor_bank_accounts_tab.json",
+      "metadata/0008_security.bank_account_fields.json",
+      "metadata/0009_validation.iban_bic_mandate.json",
+      "metadata/0010_tests.party_bank_accounts.json"
+    ],
+    "sql_migration": "sql/20260226_0003_create_party_bank_accounts_tables.sql",
+    "ui_diffs": [
+      "ui/customer_detail.ui.diff.json",
+      "ui/vendor_detail.ui.diff.json",
+      "ui/bank_account_detail.ui.diff.json"
+    ],
+    "mcp_diffs": [
+      "mcp/bank_account.create.tool.diff.json",
+      "mcp/bank_account.validate.tool.diff.json",
+      "mcp/party.read.bank_accounts.tool.diff.json"
+    ],
+    "tests": "tests/generated_test_plan.json",
+    "security": "security/security_posture.md"
+  }
+}

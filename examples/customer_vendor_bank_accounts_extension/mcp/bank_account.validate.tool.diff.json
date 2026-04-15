@@ -1,0 +1,37 @@
+{
+  "tool": "validate_bank_account",
+  "change": {
+    "action": "new_tool",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "party_bank_account_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "party_bank_account_id"
+      ]
+    },
+    "output_schema": {
+      "type": "object",
+      "properties": {
+        "validation_status": {
+          "type": "string"
+        },
+        "bank_name_verified": {
+          "type": "string"
+        },
+        "account_holder_name_verified": {
+          "type": "string"
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

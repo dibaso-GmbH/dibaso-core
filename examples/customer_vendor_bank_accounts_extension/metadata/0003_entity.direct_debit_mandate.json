@@ -1,0 +1,9 @@
+{
+  "entity_key": "direct_debit_mandate",
+  "label": "Direct Debit Mandate",
+  "kind": "sub_entity",
+  "tables": [
+    "mdm.direct_debit_mandate"
+  ],
+  "owner_extension": "party-bank-accounts"
+}

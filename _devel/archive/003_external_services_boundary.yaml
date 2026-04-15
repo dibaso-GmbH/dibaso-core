@@ -1,0 +1,549 @@
+schema_version: "2.0"
+id: "dibaso-003-external-services-boundary"
+title: "003 — External Services Boundary Implementation"
+status: proposed
+last_reviewed: "2026-03-22"
+audience:
+  - human_contributors
+  - programming_agents
+purpose: >
+  Convert dibaso-core from an architecture that appears to contain incomplete in-repo
+  implementations of specialized subsystems into an architecture that clearly and intentionally
+  exposes those subsystems as external proprietary microservices. The goal is to make future
+  contributors understand that the open-source repository owns the framework, contracts,
+  clients, mocks, adapters, and documentation, while the deep runtime/business logic of
+  dibaso_enterprise_core and dibaso_semantic_core remains proprietary and is consumed over
+  service boundaries.
+
+executive_decision:
+  summary: >
+    Keep dibaso-core as the open framework. Do not implement the real Enterprise Core RAG service
+    or semantic core inside the open repository. Instead, provide first-class integration
+    boundaries: typed contracts, resilient clients, mock services, capability discovery,
+    graceful degradation, and explicit documentation of what is public versus proprietary.
+  rationale:
+    - "Avoid monolithic drift inside the open repository."
+    - "Prevent duplicated domain logic between OSS and proprietary services."
+    - "Make local development and CI possible without proprietary runtimes."
+    - "Preserve a clean public/private architectural split."
+    - "Allow the framework to evolve independently of the specialized service internals."
+
+scope:
+  in_scope:
+    - "Introduce contract packages for external proprietary services."
+    - "Introduce client packages with auth, retry, deadline, circuit, and observability hooks."
+    - "Introduce mock services for local development, tests, and demos."
+    - "Refactor existing enterprise_core_gateway messaging into an adapter/facade model."
+    - "Add capability discovery and graceful degradation patterns."
+    - "Update roadmap and architecture docs to reflect the microservice boundary."
+    - "Add config/env support for enabling/disabling external services."
+    - "Add tests proving the framework works with mocks and degrades safely without proprietary services."
+  out_of_scope:
+    - "Implement the proprietary retrieval/indexing internals of dibaso_enterprise_core."
+    - "Implement the proprietary ontology/entity-resolution/graph-runtime internals of dibaso_semantic_core."
+    - "Rebuild specialized private domain logic in the open repository."
+    - "Introduce a mandatory native graph backend."
+
+architectural_principles:
+  - id: AP-001
+    principle: "Framework-first, service-specialization second"
+    explanation: >
+      dibaso-core owns platform concerns such as deterministic APIs, metadata-driven UI,
+      extension composition, security context, observability, testing, and integration surfaces.
+      Specialized domain engines stay outside the OSS repo.
+  - id: AP-002
+    principle: "Contracts are public; implementation may be private"
+    explanation: >
+      Public code may define request/response schemas, health/capability endpoints, and
+      stable client behavior without embedding private ranking, retrieval, graph, or ER logic.
+  - id: AP-003
+    principle: "Mocks are mandatory for OSS usability"
+    explanation: >
+      If a proprietary service is external, the open repository must include a realistic
+      mock so humans and agents can run demos, tests, and flagship workflows.
+  - id: AP-004
+    principle: "Graceful degradation is required"
+    explanation: >
+      The framework must not crash or misrepresent capabilities when enterprise_core or
+      semantic_core is unavailable. Features should degrade predictably and visibly.
+  - id: AP-005
+    principle: "Security and observability cross service boundaries"
+    explanation: >
+      The OSS repo must propagate auth, request IDs, trace context, deadlines, and policy
+      information across boundaries to proprietary services.
+
+service_boundary_targets:
+  proprietary_services:
+    - service_id: dibaso_enterprise_core
+      role: >
+        Proprietary external service responsible for ingestion, extraction, indexing, hybrid
+        retrieval, ranking, and evidence-centric knowledge operations.
+      must_not_be_implemented_in_oss:
+        - "Real ranking/routing algorithms"
+        - "Production retrieval internals"
+        - "Enterprise-specific indexing heuristics"
+      oss_must_provide:
+        - "Typed contracts"
+        - "Typed client"
+        - "Capability endpoint model"
+        - "Mock service"
+        - "Docs and examples"
+    - service_id: dibaso_semantic_core
+      role: >
+        Proprietary external service responsible for ontology registry internals, assertion
+        graph internals, entity resolution, semantic query runtime, graph/materialization,
+        and provenance/confidence processing.
+      must_not_be_implemented_in_oss:
+        - "Full graph runtime"
+        - "Production entity-resolution internals"
+        - "Selective materialization internals"
+      oss_must_provide:
+        - "Typed contracts"
+        - "Typed client"
+        - "Capability endpoint model"
+        - "Mock service"
+        - "Public ontology authoring scaffolds"
+
+repo_changes:
+  create:
+    - path: "libs/dibaso_enterprise_core_contracts/"
+      purpose: "Public schemas and DTOs for the proprietary enterprise core."
+    - path: "libs/dibaso_enterprise_core_client/"
+      purpose: "Resilient typed client for calling dibaso_enterprise_core."
+    - path: "libs/dibaso_semantic_core_contracts/"
+      purpose: "Public schemas and DTOs for the proprietary semantic core."
+    - path: "libs/dibaso_semantic_core_client/"
+      purpose: "Resilient typed client for calling dibaso_semantic_core."
+    - path: "apps/mocks/enterprise_core_mock/"
+      purpose: "Mock implementation for local dev, tests, and demos."
+    - path: "apps/mocks/semantic_core_mock/"
+      purpose: "Mock implementation for semantic-core-facing local dev and tests."
+    - path: "docs/architecture/service_boundaries.md"
+      purpose: "Single source of truth for public/private service boundaries."
+    - path: "docs/architecture/external_services.md"
+      purpose: "Explain how dibaso-core integrates with proprietary external services."
+    - path: "docs/architecture/enterprise_core_integration.md"
+      purpose: "Detailed contract and usage guide for dibaso_enterprise_core."
+    - path: "docs/architecture/semantic_core_integration.md"
+      purpose: "Detailed contract and usage guide for dibaso_semantic_core."
+    - path: "docs/development/external_services_local_dev.md"
+      purpose: "How to run OSS repo with mocks instead of proprietary services."
+    - path: "ontologies/party-ontology/"
+      purpose: "Public ontology authoring example for party concepts."
+    - path: "ontologies/location-ontology/"
+      purpose: "Public ontology authoring example for locations."
+    - path: "ontologies/bank-account-ontology/"
+      purpose: "Public ontology authoring example for bank accounts."
+    - path: "ontologies/resource-ontology/"
+      purpose: "Public ontology authoring example for resources/documents."
+  modify:
+    - path: "apps/enterprise_core_gateway/"
+      purpose: >
+        Reframe from 'stubbed future implementation' to 'adapter/facade for external
+        dibaso_enterprise_core', with explicit contract and mock integration.
+    - path: "README.md"
+      purpose: "Clarify public/private split and explain that specialized services are external."
+    - path: "TECHNICAL_README.md"
+      purpose: "Document the framework-vs-proprietary-services architecture clearly."
+    - path: "ROADMAP.md"
+      purpose: "Rephrase phases so service integration is a framework concern, not in-repo reimplementation."
+    # NOTE: CHECKLIST_INDEX.md is deprecated. Use README_INDEX.md (generated by 002 B5).
+    - path: ".env.example"
+      purpose: "Add environment keys for external services and mock toggles."
+    - path: "compose/docker-compose.yml"
+      purpose: "Add optional mock services and explicit profiles for running with them."
+    - path: "apps/core_api/"
+      purpose: "Integrate capability probes, client wiring, and graceful degradation."
+    - path: "apps/agent_api/"
+      purpose: "Use typed clients instead of local assumptions for enterprise-core/semantic calls."
+    - path: "apps/mcp_server/"
+      purpose: "Expose framework features through service clients and degrade gracefully when unavailable."
+  drop_or_reword:
+    - path: "apps/enterprise_core_gateway/README.md"
+      purpose: >
+        Remove any wording that implies the OSS repo will eventually contain the full
+        production Enterprise Core RAG engine.
+    - path: "docs that imply semantic core will be fully implemented in OSS"
+      purpose: "Replace with boundary-aware language."
+
+workstreams:
+  - id: WS-1
+    name: "Contracts for proprietary services"
+    goal: >
+      Create public, versioned, machine-readable contracts that let the open repository
+      integrate with proprietary external services without embedding their internals.
+    tasks:
+      - id: WS-1.1
+        title: "Create enterprise core contracts package"
+        depends_on: []
+        purpose: >
+          Give the framework a stable, typed public interface for retrieval/evidence
+          requests and responses.
+        files_to_create:
+          - "libs/dibaso_enterprise_core_contracts/README.md"
+          - "libs/dibaso_enterprise_core_contracts/AGENT_CHECKLIST.md"
+          - "libs/dibaso_enterprise_core_contracts/pyproject.toml"
+          - "libs/dibaso_enterprise_core_contracts/src/dibaso_enterprise_core_contracts/__init__.py"
+          - "libs/dibaso_enterprise_core_contracts/src/dibaso_enterprise_core_contracts/models.py"
+          - "libs/dibaso_enterprise_core_contracts/src/dibaso_enterprise_core_contracts/errors.py"
+          - "libs/dibaso_enterprise_core_contracts/src/dibaso_enterprise_core_contracts/capabilities.py"
+          - "libs/dibaso_enterprise_core_contracts/src/dibaso_enterprise_core_contracts/search.py"
+          - "libs/dibaso_enterprise_core_contracts/src/dibaso_enterprise_core_contracts/documents.py"
+          - "libs/dibaso_enterprise_core_contracts/src/dibaso_enterprise_core_contracts/evidence.py"
+        acceptance_criteria:
+          - "Package installs in workspace."
+          - "Typed models exist for capability probe, search request/response, and evidence retrieval."
+          - "README clearly states this package is public contract only."
+      - id: WS-1.2
+        title: "Create semantic core contracts package"
+        depends_on: []
+        purpose: >
+          Give the framework a stable, typed public interface for ontology and semantic
+          query capabilities without exposing proprietary implementation logic.
+        files_to_create:
+          - "libs/dibaso_semantic_core_contracts/README.md"
+          - "libs/dibaso_semantic_core_contracts/AGENT_CHECKLIST.md"
+          - "libs/dibaso_semantic_core_contracts/pyproject.toml"
+          - "libs/dibaso_semantic_core_contracts/src/dibaso_semantic_core_contracts/__init__.py"
+          - "libs/dibaso_semantic_core_contracts/src/dibaso_semantic_core_contracts/models.py"
+          - "libs/dibaso_semantic_core_contracts/src/dibaso_semantic_core_contracts/errors.py"
+          - "libs/dibaso_semantic_core_contracts/src/dibaso_semantic_core_contracts/ontology.py"
+          - "libs/dibaso_semantic_core_contracts/src/dibaso_semantic_core_contracts/assertions.py"
+          - "libs/dibaso_semantic_core_contracts/src/dibaso_semantic_core_contracts/query.py"
+          - "libs/dibaso_semantic_core_contracts/src/dibaso_semantic_core_contracts/provenance.py"
+        acceptance_criteria:
+          - "Package installs in workspace."
+          - "Typed models exist for capability probe, ontology bundle metadata, resolve/query requests, and provenance-bearing responses."
+          - "README clearly states this package is public contract only."
+
+  - id: WS-2
+    name: "Resilient clients and service boundary behavior"
+    goal: >
+      Provide production-grade client libraries and make the framework consume external
+      services through explicit, resilient boundaries.
+    tasks:
+      - id: WS-2.1
+        title: "Create enterprise core client"
+        depends_on: ["WS-1.1"]
+        purpose: >
+          Ensure all calls to enterprise retrieval/evidence features go through one
+          typed, observable, resilient client instead of ad hoc service assumptions.
+        files_to_create:
+          - "libs/dibaso_enterprise_core_client/README.md"
+          - "libs/dibaso_enterprise_core_client/AGENT_CHECKLIST.md"
+          - "libs/dibaso_enterprise_core_client/pyproject.toml"
+          - "libs/dibaso_enterprise_core_client/src/dibaso_enterprise_core_client/__init__.py"
+          - "libs/dibaso_enterprise_core_client/src/dibaso_enterprise_core_client/config.py"
+          - "libs/dibaso_enterprise_core_client/src/dibaso_enterprise_core_client/client.py"
+          - "libs/dibaso_enterprise_core_client/src/dibaso_enterprise_core_client/errors.py"
+          - "libs/dibaso_enterprise_core_client/src/dibaso_enterprise_core_client/telemetry.py"
+          - "libs/dibaso_enterprise_core_client/src/dibaso_enterprise_core_client/testing.py"
+        files_to_modify:
+          - "apps/agent_api/"
+          - "apps/mcp_server/"
+          - "apps/core_api/"
+        requirements:
+          - "Propagate Authorization, x-request-id, traceparent."
+          - "Reuse and generalize the circuit breaker pattern from dibaso_ai_runtime.circuit (CircuitBreakerRegistry) — do not build a new one from scratch."
+          - "Use deadline, retry, and circuit policies from shared runtime/observability."
+          - "Expose health/version/capability probe."
+          - "Support mock mode."
+        acceptance_criteria:
+          - "Framework code no longer assumes a local in-repo Enterprise Core implementation."
+          - "Client can operate against mock service and real base URL."
+      - id: WS-2.2
+        title: "Create semantic core client"
+        depends_on: ["WS-1.2"]
+        purpose: >
+          Provide a clean boundary for future semantic-core integration so the framework
+          can consume ontology and graph capabilities without embedding private runtime logic.
+        files_to_create:
+          - "libs/dibaso_semantic_core_client/README.md"
+          - "libs/dibaso_semantic_core_client/AGENT_CHECKLIST.md"
+          - "libs/dibaso_semantic_core_client/pyproject.toml"
+          - "libs/dibaso_semantic_core_client/src/dibaso_semantic_core_client/__init__.py"
+          - "libs/dibaso_semantic_core_client/src/dibaso_semantic_core_client/config.py"
+          - "libs/dibaso_semantic_core_client/src/dibaso_semantic_core_client/client.py"
+          - "libs/dibaso_semantic_core_client/src/dibaso_semantic_core_client/errors.py"
+          - "libs/dibaso_semantic_core_client/src/dibaso_semantic_core_client/telemetry.py"
+          - "libs/dibaso_semantic_core_client/src/dibaso_semantic_core_client/testing.py"
+        acceptance_criteria:
+          - "Client supports capability probe, resolve/query calls, and graceful service-unavailable behavior."
+          - "Framework services can disable semantic features cleanly when service is absent."
+
+  - id: WS-3
+    name: "Mock services and local developer usability"
+    goal: >
+      Ensure the open repository is runnable, testable, and demonstrable without any
+      proprietary services present.
+    tasks:
+      - id: WS-3.1
+        title: "Create enterprise core mock service"
+        depends_on: ["WS-1.1"]
+        purpose: >
+          Replace the current ambiguous stub with a realistic mock that demonstrates the
+          public contract and supports tests, demos, and local workflows.
+        files_to_create:
+          - "apps/mocks/enterprise_core_mock/README.md"
+          - "apps/mocks/enterprise_core_mock/AGENT_CHECKLIST.md"
+          - "apps/mocks/enterprise_core_mock/pyproject.toml"
+          - "apps/mocks/enterprise_core_mock/src/enterprise_core_mock/main.py"
+          - "apps/mocks/enterprise_core_mock/src/enterprise_core_mock/routes.py"
+          - "apps/mocks/enterprise_core_mock/src/enterprise_core_mock/seed.py"
+        acceptance_criteria:
+          - "Returns deterministic capability, search, document, and evidence responses."
+          - "Supports health and version endpoints."
+          - "Used by local dev and tests."
+      - id: WS-3.2
+        title: "Create semantic core mock service"
+        depends_on: ["WS-1.2"]
+        purpose: >
+          Provide a realistic future-facing semantic-core boundary for local dev and tests,
+          even before proprietary semantic runtime exists in the OSS environment.
+        files_to_create:
+          - "apps/mocks/semantic_core_mock/README.md"
+          - "apps/mocks/semantic_core_mock/AGENT_CHECKLIST.md"
+          - "apps/mocks/semantic_core_mock/pyproject.toml"
+          - "apps/mocks/semantic_core_mock/src/semantic_core_mock/main.py"
+          - "apps/mocks/semantic_core_mock/src/semantic_core_mock/routes.py"
+          - "apps/mocks/semantic_core_mock/src/semantic_core_mock/seed.py"
+        acceptance_criteria:
+          - "Returns capability probe and deterministic semantic resolve/query examples."
+          - "Framework can run without semantic core enabled and with semantic mock enabled."
+
+  - id: WS-4
+    name: "Enterprise Core gateway refactor to explicit adapter/facade"
+    goal: >
+      Remove the misleading implication that the open repository is expected to grow a
+      full in-repo Enterprise Core RAG engine; replace it with a clear integration adapter role.
+    tasks:
+      - id: WS-4.1
+        title: "Reframe enterprise_core_gateway"
+        depends_on: ["WS-2.1", "WS-3.1"]
+        purpose: >
+          Convert apps/enterprise_core_gateway from an apparent unfinished implementation into
+          an explicit gateway/adapter that can proxy or coordinate calls to enterprise core.
+        files_to_modify:
+          - "apps/enterprise_core_gateway/src/enterprise_core_gateway/main.py"
+          - "apps/enterprise_core_gateway/README.md"
+          - "apps/enterprise_core_gateway/AGENT_CHECKLIST.md"
+        requirements:
+          - "README must explicitly state the proprietary service owns the real logic."
+          - "App must expose health/capability-oriented behavior only."
+          - "No proprietary ranking/retrieval logic added to OSS."
+        acceptance_criteria:
+          - "A reader cannot mistake enterprise_core_gateway for the real production search engine."
+          - "enterprise_core_gateway behavior is limited to adapter/facade duties."
+      - id: WS-4.2
+        title: "Update dependent services to use clients, not local service assumptions"
+        depends_on: ["WS-2.1", "WS-2.2", "WS-4.1"]
+        purpose: >
+          Ensure core_api, agent_api, mcp_server, and ui_shell depend on stable clients and
+          capability detection instead of assuming local implementation details.
+        files_to_modify:
+          - "apps/core_api/"
+          - "apps/agent_api/"
+          - "apps/mcp_server/"
+          - "apps/ui_shell/src/lib/server/backend.ts"
+        acceptance_criteria:
+          - "All service calls to enterprise/semantic capabilities go through typed clients."
+          - "Missing service capability leads to graceful degrade, not crash."
+          - "request_id and traceparent are forwarded."
+
+  - id: WS-5
+    name: "Ontology scaffolds and semantic public authoring surface"
+    goal: >
+      Expose the public ontology authoring and contract shape without open-sourcing the
+      proprietary semantic runtime internals.
+    tasks:
+      - id: WS-5.1
+        title: "Create ontology scaffolds"
+        depends_on: []
+        purpose: >
+          Make semantic-core approachable and discoverable while keeping runtime internals private.
+        files_to_create:
+          - "ontologies/README.md"
+          - "ontologies/party-ontology/README.md"
+          - "ontologies/party-ontology/extension.manifest.json"
+          - "ontologies/party-ontology/ontology.linkml.yaml"
+          - "ontologies/location-ontology/README.md"
+          - "ontologies/location-ontology/extension.manifest.json"
+          - "ontologies/location-ontology/ontology.linkml.yaml"
+          - "ontologies/bank-account-ontology/README.md"
+          - "ontologies/bank-account-ontology/extension.manifest.json"
+          - "ontologies/bank-account-ontology/ontology.linkml.yaml"
+          - "ontologies/resource-ontology/README.md"
+          - "ontologies/resource-ontology/extension.manifest.json"
+          - "ontologies/resource-ontology/ontology.linkml.yaml"
+        acceptance_criteria:
+          - "Ontology examples are public and comprehensible."
+          - "No proprietary graph/ER internals are embedded."
+      # WS-5.2 REMOVED: Semantic-core internal package scaffolds are owned by
+      # 007_semantic_core_foundation_roadmap.yaml (3 consolidated libs per SEM-ADR-006:
+      # dibaso_ontology_engine, dibaso_semantic_store, dibaso_semantic_query).
+      # This plan only owns the boundary contracts (WS-1.2) and client (WS-2.2).
+
+  - id: WS-6
+    name: "Config, capability discovery, and graceful degradation"
+    goal: >
+      Make external-service use explicit, configurable, observable, and safe under service absence.
+    tasks:
+      - id: WS-6.1
+        title: "Add environment/config model"
+        depends_on: ["WS-2.1", "WS-2.2"]
+        purpose: >
+          Ensure operators and contributors can clearly enable, disable, or point the framework
+          at real or mock proprietary services.
+        # NOTE: Coordinate with 005_config_deployment_hygiene.yaml (settings.toml,
+        # .gitignore, env var documentation) to avoid duplication.
+        files_to_modify:
+          - ".env.example"
+          - "README.md"
+          - "TECHNICAL_README.md"
+          - "compose/docker-compose.yml"
+        required_env:
+          - "DIBASO_ENTERPRISE_CORE_BASE_URL"
+          - "DIBASO_ENTERPRISE_CORE_AUTH_MODE"
+          - "DIBASO_ENTERPRISE_CORE_TIMEOUT_SECONDS"
+          - "DIBASO_ENTERPRISE_CORE_ENABLED"
+          - "DIBASO_SEMANTIC_CORE_BASE_URL"
+          - "DIBASO_SEMANTIC_CORE_AUTH_MODE"
+          - "DIBASO_SEMANTIC_CORE_TIMEOUT_SECONDS"
+          - "DIBASO_SEMANTIC_CORE_ENABLED"
+        acceptance_criteria:
+          - "Framework can start with services disabled."
+          - "Framework can start with mocks enabled."
+          - "Framework can start against real external service URLs."
+      - id: WS-6.2
+        title: "Implement capability discovery and graceful degrade"
+        depends_on: ["WS-2.1", "WS-2.2", "WS-3.1", "WS-3.2"]
+        purpose: >
+          Make feature availability explicit so UI/MCP/agent layers can adapt safely and predictably.
+        files_to_modify:
+          - "libs/dibaso_enterprise_core_client/"
+          - "libs/dibaso_semantic_core_client/"
+          - "apps/core_api/"
+          - "apps/agent_api/"
+          - "apps/mcp_server/"
+          - "apps/ui_shell/"
+        acceptance_criteria:
+          - "Capability probes are called and cached."
+          - "Unavailable features are hidden or degraded."
+          - "Errors clearly distinguish unavailable proprietary features from internal failures."
+
+  - id: WS-7
+    name: "Documentation and messaging cleanup"
+    goal: >
+      Remove monolithic expectations from public docs and make the public/private split obvious.
+    tasks:
+      - id: WS-7.1
+        title: "Rewrite active architecture docs"
+        depends_on: ["WS-4.1", "WS-5.1", "WS-6.1"]
+        purpose: >
+          Prevent future contributors from assuming the OSS repo should absorb proprietary logic.
+        files_to_modify:
+          # NOTE: Coordinate with 004_documentation_governance_remediation.yaml
+          # to avoid duplication. CHECKLIST_INDEX.md is deprecated — use README_INDEX.md.
+          - "README.md"
+          - "TECHNICAL_README.md"
+          - "ROADMAP.md"
+          - "docs/architecture/README.md"
+        acceptance_criteria:
+          - "README clearly states dibaso-core is a framework and specialized services are external."
+          - "ROADMAP distinguishes integration work from proprietary service implementation."
+      - id: WS-7.2
+        title: "Add architecture docs for service boundaries"
+        depends_on: ["WS-1.1", "WS-1.2", "WS-2.1", "WS-2.2"]
+        purpose: >
+          Make service ownership, contracts, and local-dev expectations explicit for humans and agents.
+        files_to_create:
+          - "docs/architecture/service_boundaries.md"
+          - "docs/architecture/external_services.md"
+          - "docs/architecture/enterprise_core_integration.md"
+          - "docs/architecture/semantic_core_integration.md"
+          - "docs/development/external_services_local_dev.md"
+        acceptance_criteria:
+          - "A contributor can tell what belongs in OSS vs proprietary services."
+          - "A contributor can run local dev with mocks using the docs alone."
+
+  - id: WS-8
+    name: "Tests proving boundary correctness"
+    goal: >
+      Prove the OSS framework is usable and safe without proprietary implementations.
+    tasks:
+      - id: WS-8.1
+        title: "Add mock-backed integration tests"
+        depends_on: ["WS-3.1", "WS-3.2", "WS-4.2", "WS-6.2"]
+        purpose: >
+          Ensure the framework can execute flagship flows using mocks, and degrade safely when services are disabled.
+        files_to_create:
+          - "tests/integration/test_enterprise_core_client_mock.py"
+          - "tests/integration/test_semantic_core_client_mock.py"
+          - "tests/integration/test_enterprise_core_capability_degrade.py"
+          - "tests/integration/test_semantic_core_capability_degrade.py"
+        acceptance_criteria:
+          - "Framework works against enterprise_core_mock."
+          - "Framework works against semantic_core_mock."
+          - "Framework degrades safely when either is disabled."
+      - id: WS-8.2
+        title: "Add observability and security boundary tests"
+        depends_on: ["WS-2.1", "WS-2.2", "WS-6.2"]
+        purpose: >
+          Verify that the service boundary preserves request/trace propagation and auth behavior.
+        files_to_create:
+          - "tests/integration/test_external_service_trace_propagation.py"
+          - "tests/integration/test_external_service_auth_propagation.py"
+        acceptance_criteria:
+          - "x-request-id is propagated."
+          - "traceparent is propagated."
+          - "Auth mode behavior is explicit and tested."
+
+recommended_order:
+  - "WS-1 (contracts)"
+  - "WS-2 (clients — reuse dibaso_ai_runtime.circuit pattern)"
+  - "WS-3 (mock services)"
+  - "WS-4 (enterprise_core_gateway refactor)"
+  - "WS-5 (ontology scaffolds only — WS-5.2 dropped, owned by 007)"
+  - "WS-6 (config/capability — coordinate with 005)"
+  - "WS-7 (docs — coordinate with 004)"
+  - "WS-8 (boundary tests)"
+
+cross_plan_coordination:
+  - plan: "004_documentation_governance_remediation"
+    overlap: "WS-7 (doc cleanup) overlaps with 004 E1/E3. This plan owns service-boundary docs; 004 owns general doc governance and stale-ref cleanup."
+  - plan: "005_config_deployment_hygiene"
+    overlap: "WS-6.1 (env/config) overlaps with 005 F1 (settings.toml gitignore). This plan owns external service env vars; 005 owns settings.toml template and general config hygiene."
+  - plan: "007_semantic_core_foundation_roadmap"
+    overlap: "WS-5.2 was dropped. 007 owns internal semantic lib scaffolds (3 consolidated libs per SEM-ADR-006). This plan owns only the boundary contracts (WS-1.2) and client (WS-2.2)."
+
+validation_commands:
+  - "uv sync --frozen --all-packages"
+  - "python -m compileall libs apps tests"
+  - "pytest tests/integration -q"
+  - "docker compose -f compose/docker-compose.yml config"
+  - "python scripts/generate_readme_index.py . README_INDEX.md"
+
+acceptance_gate:
+  must_be_true:
+    - "The open repository no longer presents specialized services as missing monolithic implementations."
+    - "A developer can run dibaso-core with enterprise_core_mock and semantic_core_mock."
+    - "Typed contract packages and typed clients exist for both proprietary services."
+    - "UI, API, agent, and MCP surfaces degrade safely when external services are absent."
+    - "Architecture docs clearly state the OSS/proprietary boundary."
+    - "No proprietary retrieval, ER, or graph internals are added to the OSS repo."
+
+stop_conditions:
+  - "If a proposed change starts re-implementing proprietary retrieval/ranking logic in OSS, stop and escalate."
+  - "If a proposed change starts embedding semantic runtime internals in OSS beyond contracts/scaffolds/mocks, stop and escalate."
+  - "If a service README still implies future in-repo implementation of proprietary logic, do not sign off."
+  - "If mocks are absent or too weak to support local dev and tests, do not sign off."
+
+reporting_requirements:
+  deliver:
+    - "003_external_services_boundary_completion_report.md"
+  report_must_include:
+    - "List of created packages, mocks, docs, and tests"
+    - "List of modified active docs"
+    - "Summary of graceful degradation behavior"
+    - "Summary of mock-backed local development flow"
+    - "Open issues intentionally left for proprietary services"

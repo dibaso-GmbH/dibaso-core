@@ -1,0 +1,80 @@
+{
+  "extension_id": "party-bank-accounts",
+  "version": "1.0.0",
+  "description": "Adds reusable bank-account master-data aggregate for customer/vendor parties, including optional external validation, direct debit mandate details, PSP links, and reconciliation master data.",
+  "target_entities": [
+    "customer",
+    "vendor",
+    "party"
+  ],
+  "risk_class": "HIGH_SENSITIVITY_MASTER_DATA",
+  "dependencies": [],
+  "before": [],
+  "after": [
+    "customer-notes",
+    "customer-linkedin-profile"
+  ],
+  "priority": 140,
+  "artifacts": {
+    "metadata_patches": [
+      "metadata/0001_entity.bank_account.json",
+      "metadata/0002_entity.party_bank_account.json",
+      "metadata/0003_entity.direct_debit_mandate.json",
+      "metadata/0004_entity.payment_provider_link.json",
+      "metadata/0005_entity.bank_reconciliation_profile.json",
+      "metadata/0006_view.customer_bank_accounts_tab.json",
+      "metadata/0007_view.vendor_bank_accounts_tab.json",
+      "metadata/0008_security.bank_account_fields.json",
+      "metadata/0009_validation.iban_bic_mandate.json",
+      "metadata/0010_tests.party_bank_accounts.json"
+    ],
+    "sql_migration": "sql/20260226_0003_create_party_bank_accounts_tables.sql",
+    "ui_diffs": [
+      "ui/customer_detail.ui.diff.json",
+      "ui/vendor_detail.ui.diff.json",
+      "ui/bank_account_detail.ui.diff.json"
+    ],
+    "mcp_diffs": [
+      "mcp/bank_account.create.tool.diff.json",
+      "mcp/bank_account.validate.tool.diff.json",
+      "mcp/party.read.bank_accounts.tool.diff.json"
+    ],
+    "tests": "tests/generated_test_plan.json",
+    "security": "security/security_posture.md",
+    "migrations": [
+      "sql/20260226_0003_create_party_bank_accounts_tables.sql"
+    ]
+  },
+  "framework_version_range": ">=0.10,<0.99",
+  "kind": "aggregate_extension",
+  "capabilities": [
+    "metadata.patch",
+    "ui.patch",
+    "mcp.patch",
+    "schema.additive",
+    "api.validation_adapter"
+  ],
+  "security": {
+    "data_classification": "FINANCIAL_SENSITIVE",
+    "portal_visibility": false,
+    "pii": true,
+    "requires_hitl_for_activation": true,
+    "required_secrets": [
+      "IBAN_VALIDATOR_API_URL"
+    ]
+  },
+  "catalog_metadata": {
+    "columns": [
+      {"table_fqn": "mdm.bank_account", "column_name": "iban_normalized", "column_type": "TEXT", "classification": "FINANCIAL_SENSITIVE", "default_masking_policy": "HIDE", "description": "Normalized IBAN (raw)"},
+      {"table_fqn": "mdm.bank_account", "column_name": "iban_masked", "column_type": "TEXT", "classification": "FINANCIAL_SENSITIVE", "default_masking_policy": "MASK_LAST4", "description": "Masked IBAN for display"},
+      {"table_fqn": "mdm.bank_account", "column_name": "account_holder_name_input", "column_type": "TEXT", "classification": "FINANCIAL_SENSITIVE", "default_masking_policy": "HIDE", "description": "Account holder name as entered"},
+      {"table_fqn": "mdm.bank_account", "column_name": "account_holder_name_verified", "column_type": "TEXT", "classification": "FINANCIAL_SENSITIVE", "default_masking_policy": "HIDE", "description": "Account holder name verified by bank"},
+      {"table_fqn": "mdm.bank_account", "column_name": "swift_bic", "column_type": "VARCHAR(11)", "classification": "FINANCIAL_SENSITIVE", "default_masking_policy": "NONE", "description": "SWIFT/BIC code"},
+      {"table_fqn": "mdm.direct_debit_mandate", "column_name": "mandate_reference", "column_type": "TEXT", "classification": "FINANCIAL_SENSITIVE", "default_masking_policy": "MASK_LAST4", "description": "Mandate reference number"},
+      {"table_fqn": "mdm.direct_debit_mandate", "column_name": "creditor_identifier", "column_type": "TEXT", "classification": "FINANCIAL_SENSITIVE", "default_masking_policy": "NONE", "description": "Creditor identifier"},
+      {"table_fqn": "mdm.payment_provider_link", "column_name": "provider_account_id", "column_type": "TEXT", "classification": "FINANCIAL_SENSITIVE", "default_masking_policy": "HIDE", "description": "Provider-side account ID"},
+      {"table_fqn": "mdm.payment_provider_link", "column_name": "provider_customer_id", "column_type": "TEXT", "classification": "FINANCIAL_SENSITIVE", "default_masking_policy": "HIDE", "description": "Provider-side customer ID"}
+    ],
+    "required_capabilities": ["financial_read"]
+  }
+}

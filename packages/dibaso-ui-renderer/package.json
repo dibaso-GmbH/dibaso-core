@@ -1,0 +1,13 @@
+{
+  "name": "@dibaso/ui-renderer",
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "svelte": "^5.0.0",
+    "@dibaso/ui-contracts": "workspace:*",
+    "@dibaso/formatting": "workspace:*"
+  }
+}

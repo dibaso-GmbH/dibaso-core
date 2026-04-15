@@ -1,0 +1,14 @@
+{
+  "form": "customer_detail",
+  "patch": {
+    "section": "delivery_logistics",
+    "insert_after": "delivery_instructions",
+    "field": {
+      "key": "notes",
+      "label": "Notes",
+      "widget": "textarea",
+      "rows": 4,
+      "placeholder": "Internal note for customer handling..."
+    }
+  }
+}

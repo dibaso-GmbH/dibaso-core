@@ -1,0 +1,290 @@
+schema_version: "2.0"
+id: "dibaso-006-phase3-collaboration-substrate"
+title: "006 — Phase 3 Collaboration Core Substrate"
+status: "proposed"
+owner: "future_agents_and_human_contributors"
+last_reviewed: "2026-03-20"
+spec_version_notes: >
+  Extracted from prioritized_repo_additions.yaml (v1.0) after Phase 1 sign-off.
+  Covers the Phase 3 collaboration skeleton and principal-party linkage.
+  Supersedes old R5.  R9 (semantic scaffolding) is fully superseded by
+  _devel/007_semantic_core_foundation_roadmap.yaml and is not included here.
+  Phase 3.5 awareness: this plan's principal-party link and visibility model
+  are listed prerequisites for Phase 3.5 Semantic Engine.
+
+goal: >
+  Build the Phase 3 Collaboration Core skeleton with principal-party linkage,
+  group/thread/comment/annotation models, notification substrate, and
+  architecture documentation.  This provides the stable visibility and identity
+  substrate required by Phase 3.5 (Semantic Engine) and Phase 4+ work.
+
+current_state:
+  collaboration:
+    status: "early substrate only"
+    detail: >
+      Push/PWA substrate exists (service worker, push subscription persistence,
+      basic notification plumbing).  No full collaboration data model
+      (thread, comment, annotation), no group/membership subsystem, no
+      notification event/inbox model, no internal/external visibility
+      integration.
+  principal_party:
+    status: "principal exists, party linkage incomplete"
+    detail: >
+      SecurityContext carries principal (user identity from Keycloak JWT).
+      Party model exists in core.party with person/organization.  The
+      principal-to-party linkage (which user maps to which party/role) is
+      not yet formalized.  EMPLOYEE as a standard business role does not
+      yet exist.
+  libs:
+    collaboration_lib: "MISSING — libs/dibaso_collaboration/ does not exist"
+    collaboration_doc: "MISSING — docs/architecture/collaboration_core.md does not exist"
+  phase_3_5_dependency:
+    note: >
+      Phase 3.5 Semantic Engine lists "Resource model and principal visibility
+      model are stable enough to attach provenance and visibility to semantic
+      assertions" as a prerequisite (source_phase: 3, status: STARTED).
+      This plan must deliver the visibility model that Phase 3.5 will consume.
+
+operating_rules:
+  - "Do not introduce a duplicate identity model — reuse principal and party."
+  - "Do not reference CHECKLIST_INDEX.md — use docs/maintenance/README_INDEX.md."
+  - "Wildcard file paths are forbidden — list every file explicitly."
+  - "README and AGENT_CHECKLIST files must comply with docs/maintenance/README_REMEDIATION_PLAN.md conventions."
+  - "Alembic migrations must be additive and zero-downtime eligible."
+  - "Do not implement full realtime collaboration in this plan — skeleton models only."
+
+dependency_graph:
+  C1: []
+  C2: ["C1"]
+  C3: ["C1"]
+  note: >
+    C1 (principal-party link) must come first because the collaboration models
+    and visibility model depend on the identity linkage.
+    C2 (collaboration skeleton) and C3 (architecture doc) can run in parallel
+    after C1.
+
+additions:
+  - id: "C1"
+    title: "Principal-party linkage and EMPLOYEE business role"
+    origin: "R5-T1 (rewritten)"
+    why_now: >
+      Every downstream subsystem (collaboration, semantic assertions, visibility)
+      needs to know which principal maps to which party and what business roles
+      they hold.  This is the identity substrate.
+    depends_on: []
+    tasks:
+      - id: "C1-T1"
+        description: >
+          Add principal_party_link model connecting auth.principal to core.party
+          with a role_type discriminator.  Include EMPLOYEE, CUSTOMER_CONTACT,
+          and VENDOR_CONTACT as initial role types.
+      - id: "C1-T2"
+        description: >
+          Add Alembic migration creating the principal_party_link table in
+          the auth schema.
+      - id: "C1-T3"
+        description: >
+          Add a visibility_group model that can hold a set of principals
+          for group-scoped access (threads, annotations, comments).
+      - id: "C1-T4"
+        description: >
+          Add unit tests verifying the link model, role types, and
+          visibility group membership.
+    create:
+      - "apps/core_api/alembic/versions/xxxx_create_principal_party_link.py"
+      - "tests/unit/test_principal_party_link.py"
+    modify:
+      - "libs/dibaso_common/src/dibaso_common/db/sqlalchemy_core.py"
+      - "libs/dibaso_common/src/dibaso_common/security/models.py"
+      - "libs/dibaso_common/README.md"
+    acceptance_criteria:
+      - "auth.principal_party_link table exists with principal_id, party_id, role_type."
+      - "EMPLOYEE, CUSTOMER_CONTACT, VENDOR_CONTACT role types are defined."
+      - "visibility_group model exists with membership tracking."
+      - "Unit tests cover link creation, role type validation, and group membership."
+    validation_commands:
+      - "pytest tests/unit/test_principal_party_link.py -v"
+      - "alembic -c apps/core_api/alembic.ini upgrade head --sql | grep principal_party_link"
+    stop_conditions:
+      - "If the link model duplicates or conflicts with existing auth/party models, stop."
+      - "If RLS implications of the link are unclear, stop and request human review."
+
+  - id: "C2"
+    title: "Collaboration Core skeleton library"
+    origin: "R5-T2/T3 (rewritten with Phase 3.5 awareness)"
+    why_now: >
+      The collaboration data model (groups, threads, comments, annotations,
+      notifications) is the substrate for all future multi-user features and
+      is a direct prerequisite for Phase 3.5 visibility requirements.
+    depends_on: ["C1"]
+    tasks:
+      - id: "C2-T1"
+        description: >
+          Create libs/dibaso_collaboration/ with README.md, AGENT_CHECKLIST.md,
+          pyproject.toml, and src/dibaso_collaboration/__init__.py.
+      - id: "C2-T2"
+        description: >
+          Add SQLAlchemy Core models for: collaboration.group,
+          collaboration.group_membership, collaboration.thread,
+          collaboration.comment, collaboration.annotation,
+          collaboration.notification_event, collaboration.inbox_entry,
+          collaboration.push_subscription.
+      - id: "C2-T3"
+        description: >
+          Add contracts.py defining DTOs for thread/comment/annotation
+          create/update/list operations.
+      - id: "C2-T4"
+        description: >
+          Add Alembic migration creating the collaboration schema and tables.
+      - id: "C2-T5"
+        description: >
+          Add unit tests verifying model structure, group membership,
+          and notification event creation.
+      - id: "C2-T6"
+        description: >
+          Register dibaso_collaboration as a workspace member in pyproject.toml.
+    create:
+      - "libs/dibaso_collaboration/README.md"
+      - "libs/dibaso_collaboration/AGENT_CHECKLIST.md"
+      - "libs/dibaso_collaboration/pyproject.toml"
+      - "libs/dibaso_collaboration/src/dibaso_collaboration/__init__.py"
+      - "libs/dibaso_collaboration/src/dibaso_collaboration/models.py"
+      - "libs/dibaso_collaboration/src/dibaso_collaboration/contracts.py"
+      - "apps/core_api/alembic/versions/xxxx_create_collaboration_schema.py"
+      - "tests/unit/test_collaboration_models.py"
+    modify:
+      - "pyproject.toml"
+      - "libs/dibaso_common/src/dibaso_common/db/sqlalchemy_core.py"
+    acceptance_criteria:
+      - "libs/dibaso_collaboration is registered as a workspace member."
+      - "All 8 collaboration table models exist with tenant_id where applicable."
+      - "DTOs for thread/comment/annotation operations exist."
+      - "Alembic migration creates the collaboration schema and tables."
+      - "README and AGENT_CHECKLIST comply with remediation plan templates."
+      - "Unit tests cover model structure and basic operations."
+    validation_commands:
+      - "uv sync --frozen --all-packages"
+      - "python -c \"from dibaso_collaboration import models, contracts\""
+      - "pytest tests/unit/test_collaboration_models.py -v"
+      - "alembic -c apps/core_api/alembic.ini upgrade head --sql | grep 'CREATE SCHEMA.*collaboration'"
+    stop_conditions:
+      - "If collaboration introduces a duplicate identity model instead of reusing principal/party, stop."
+      - "If the models cannot support the visibility_group model from C1, stop."
+      - "If full realtime collaboration implementation begins, stop — this plan covers skeleton only."
+
+  - id: "C3"
+    title: "Collaboration Core architecture documentation"
+    origin: "R5-T4 (rewritten with Phase 3.5 linkage)"
+    why_now: >
+      The collaboration architecture needs to be documented before implementation
+      deepens, and Phase 3.5 agents need to understand the visibility model
+      they will consume.
+    depends_on: ["C1"]
+    tasks:
+      - id: "C3-T1"
+        description: >
+          Create docs/architecture/collaboration_core.md covering: data model,
+          principal-party linkage, visibility groups, thread/comment/annotation
+          model, notification pipeline, and Phase 3.5 integration points.
+      - id: "C3-T2"
+        description: >
+          Update ROADMAP.md Phase 3 section with current state reflecting
+          the new models and documentation.
+      - id: "C3-T3"
+        description: >
+          Update TECHNICAL_README.md to list dibaso_collaboration in the
+          shared libraries table.
+    create:
+      - "docs/architecture/collaboration_core.md"
+    modify:
+      - "ROADMAP.md"
+      - "TECHNICAL_README.md"
+    acceptance_criteria:
+      - "docs/architecture/collaboration_core.md covers the data model, visibility groups, and Phase 3.5 integration."
+      - "ROADMAP.md Phase 3 section reflects the new models."
+      - "TECHNICAL_README.md lists dibaso_collaboration."
+    validation_commands:
+      - "python scripts/generate_readme_index.py"
+    stop_conditions:
+      - "If the documentation describes features not yet implemented, clearly mark them as 'planned'."
+
+migration_contract:
+  schemas:
+    - name: "auth (extended)"
+      migration: "xxxx_create_principal_party_link.py"
+      tables:
+        - "auth.principal_party_link"
+        - "auth.visibility_group"
+        - "auth.visibility_group_member"
+    - name: "collaboration (new)"
+      migration: "xxxx_create_collaboration_schema.py"
+      tables:
+        - "collaboration.group"
+        - "collaboration.group_membership"
+        - "collaboration.thread"
+        - "collaboration.comment"
+        - "collaboration.annotation"
+        - "collaboration.notification_event"
+        - "collaboration.inbox_entry"
+        - "collaboration.push_subscription"
+  migration_tool: "Alembic"
+  migration_home: "apps/core_api/alembic/versions/"
+  rules:
+    - "Each migration must be additive and zero-downtime eligible."
+    - "All tables must include tenant_id and RLS policies."
+    - "Timestamp fields must use timestamptz."
+    - "CREATE SCHEMA collaboration must use IF NOT EXISTS."
+
+phase_3_5_integration:
+  note: >
+    Phase 3.5 Semantic Engine requires the following from this plan:
+    1. Principal-party linkage (to attach provenance to semantic assertions)
+    2. Visibility group model (to scope semantic assertion visibility)
+    3. Stable auth.principal_party_link table (for SecurityContext enrichment)
+    These are the specific Phase 3 capabilities that Phase 3.5 lists as prerequisites.
+  deliverables_consumed_by_phase_3_5:
+    - "auth.principal_party_link — used for provenance attribution"
+    - "auth.visibility_group — used for assertion visibility scoping"
+    - "collaboration.group — used for group-scoped semantic content"
+
+acceptance_tests:
+  - id: "AT-C1"
+    test: "principal_party_link_exists"
+    command: "alembic -c apps/core_api/alembic.ini upgrade head --sql | grep principal_party_link"
+    expected: "Migration output includes CREATE TABLE auth.principal_party_link."
+  - id: "AT-C2"
+    test: "collaboration_lib_importable"
+    command: "python -c \"from dibaso_collaboration import models, contracts\""
+    expected: "Exit code 0, no ImportError."
+  - id: "AT-C3"
+    test: "collaboration_schema_created"
+    command: "alembic -c apps/core_api/alembic.ini upgrade head --sql | grep 'CREATE SCHEMA.*collaboration'"
+    expected: "Migration output includes CREATE SCHEMA."
+  - id: "AT-C4"
+    test: "collaboration_models_tested"
+    command: "pytest tests/unit/test_collaboration_models.py -v"
+    expected: "All tests pass."
+  - id: "AT-C5"
+    test: "principal_party_link_tested"
+    command: "pytest tests/unit/test_principal_party_link.py -v"
+    expected: "All tests pass."
+
+validation_gate:
+  all_of:
+    - "Principal-party linkage exists and is tested."
+    - "Visibility group model exists and supports group-scoped access."
+    - "Collaboration Core skeleton library is importable and registered."
+    - "All 8 collaboration table models exist with tenant_id."
+    - "Architecture documentation describes the data model and Phase 3.5 integration."
+    - "ROADMAP.md Phase 3 is updated."
+
+reporting_requirements:
+  deliver:
+    - "006_collaboration_substrate_completion_report.md"
+  report_must_include:
+    - "which additions were completed"
+    - "files added and modified"
+    - "database schema changes"
+    - "acceptance criteria results"
+    - "validation commands run"
+    - "Phase 3.5 readiness assessment"

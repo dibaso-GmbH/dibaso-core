@@ -1,0 +1,40 @@
+{
+  "bundle_id": "customer-master-data-pack",
+  "version": "1.0.0",
+  "description": "Curated built-in customer master-data extensions: notes, LinkedIn profile URL, and customer/vendor bank accounts.",
+  "extensions": [
+    {
+      "extension_id": "customer-notes",
+      "version": "1.0.0"
+    },
+    {
+      "extension_id": "customer-linkedin-profile",
+      "version": "1.0.0"
+    },
+    {
+      "extension_id": "party-bank-accounts",
+      "version": "1.0.0"
+    }
+  ],
+  "ordering_overrides": [],
+  "activation_policy": {
+    "default_enabled": true,
+    "tenant_override_allowed": true
+  },
+  "match_config": {
+    "name": {
+      "auto_merge_threshold": 0.95,
+      "review_threshold": 0.70,
+      "min_similarity": 0.40
+    },
+    "address": {
+      "auto_merge_threshold": 0.90,
+      "review_threshold": 0.60,
+      "min_similarity": 0.30
+    },
+    "weights": {
+      "name": 0.6,
+      "address": 0.4
+    }
+  }
+}

@@ -1,0 +1,653 @@
+from __future__ import annotations
+
+import contextlib
+import json
+import os
+import uuid
+from typing import Any
+
+from starlette.applications import Starlette
+from starlette.middleware import Middleware
+from starlette.requests import Request as StarletteRequest
+from starlette.responses import JSONResponse
+from starlette.routing import Mount, Route
+import uvicorn
+
+from mcp.server.fastmcp import Context, FastMCP
+
+from dibaso_common.db.pool import create_pool, load_database_dsn
+from dibaso_common.db.rls import rls_connection
+from dibaso_common.errors import AppError, app_error_handler
+from dibaso_common.observability import configure_logging
+from dibaso_common.observability import RequestContextMiddleware, init_tracing, metrics_response
+from dibaso_common.observability import current_request_id, current_trace_id
+from dibaso_common.http_security import configure_http_security
+from dibaso_common.security.deps import get_security_context
+from dibaso_common.settings import get_setting
+from dibaso_common.security.guardrails import enforce_safe_auth_configuration
+from dibaso_common.security.security_context import SecurityContext
+from dibaso_common.service_availability import ServiceDescriptor, ServiceRegistry
+from dibaso_enterprise_core_client import EnterpriseCoreClient, EnterpriseCoreConfig
+from dibaso_examples.master_data import create_or_merge_contact, force_create_contact
+from dibaso_examples.rust_hooks import _cologne_phonetic, _canonical_token
+
+SERVICE_NAME = 'mcp-server'
+
+mcp = FastMCP('dibaso-mvp', stateless_http=True, json_response=True)
+_pool = None
+_ec_client: EnterpriseCoreClient | None = None
+
+
+def _try_extract_bearer_from_ctx(ctx: Context) -> str | None:
+    req_ctx = getattr(ctx, 'request_context', None)
+    if req_ctx is None:
+        return None
+    meta = getattr(req_ctx, 'meta', None)
+    if isinstance(meta, dict):
+        headers = meta.get('headers')
+        if isinstance(headers, dict):
+            auth = headers.get('authorization') or headers.get('Authorization')
+            if isinstance(auth, str):
+                return auth
+    headers = getattr(req_ctx, 'headers', None)
+    if isinstance(headers, dict):
+        auth = headers.get('authorization') or headers.get('Authorization')
+        if isinstance(auth, str):
+            return auth
+    return None
+
+
+async def _ctx_security(ctx: Context, access_token: str | None) -> SecurityContext:
+    auth = _try_extract_bearer_from_ctx(ctx)
+    if auth and auth.lower().startswith('bearer '):
+        request = StarletteRequest({'type': 'http', 'headers': []})
+        return await get_security_context(request, authorization=auth)
+    if access_token:
+        request = StarletteRequest({'type': 'http', 'headers': []})
+        return await get_security_context(request, authorization=f'Bearer {access_token}')
+    request = StarletteRequest({'type': 'http', 'headers': []})
+    return await get_security_context(request, authorization=None)  # type: ignore[arg-type]
+
+
+@mcp.tool()
+async def check_inventory_levels(ctx: Context, item_id: str, access_token: str | None = None) -> dict[str, Any]:
+    global _pool
+    if _pool is None:
+        raise AppError('DB_NOT_READY')
+    sec = await _ctx_security(ctx, access_token)
+    # catalog: core.inventory_ledger/check_levels
+    sql = """
+    SELECT warehouse_id, COALESCE(SUM(quantity), 0) AS qty
+    FROM core.inventory_ledger
+    WHERE item_id = $1
+    GROUP BY warehouse_id
+    ORDER BY warehouse_id;
+    """
+    async with rls_connection(_pool, sec) as conn:
+        rows = await conn.fetch(sql, item_id)
+    return {'tenant_id': str(sec.tenant_id) if sec.tenant_id else None, 'item_id': item_id, 'by_warehouse': [{'warehouse_id': r['warehouse_id'], 'qty': str(r['qty'])} for r in rows]}
+
+
+@mcp.tool()
+async def generate_unpaid_invoice_report(ctx: Context, access_token: str | None = None) -> dict[str, Any]:
+    global _pool
+    if _pool is None:
+        raise AppError('DB_NOT_READY')
+    sec = await _ctx_security(ctx, access_token)
+    # catalog: core.unpaid_invoices/list_unpaid
+    sql = """
+    SELECT invoice_id, customer_id, due_date, amount, currency, status
+    FROM core.unpaid_invoices
+    ORDER BY due_date ASC
+    LIMIT 100;
+    """
+    async with rls_connection(_pool, sec) as conn:
+        rows = await conn.fetch(sql)
+    return {'tenant_id': str(sec.tenant_id) if sec.tenant_id else None, 'rows': [{'invoice_id': r['invoice_id'], 'customer_id': r['customer_id'], 'due_date': r['due_date'].isoformat(), 'amount': str(r['amount']), 'currency': r['currency'], 'status': r['status']} for r in rows]}
+
+
+# ── Customer master-data stewardship tools ──────────────────────────────────
+
+
+def _extract_query_surname(query: str) -> str:
+    """Extract the likely surname from a free-text search query.
+
+    Heuristic: the last whitespace-separated token is the surname.
+    If the query is a single token, use it as the surname.
+    """
+    tokens = _canonical_token(query).split()
+    return tokens[-1] if tokens else ""
+
+
+@mcp.tool()
+async def customer_search(ctx: Context, query: str, access_token: str | None = None) -> dict[str, Any]:
+    """Search contacts by name or city."""
+    global _pool
+    if _pool is None:
+        raise AppError('DB_NOT_READY')
+    if not query.strip():
+        return {'error': 'query must not be empty'}
+    sec = await _ctx_security(ctx, access_token)
+
+    query_clean = query.strip()
+    query_surname = _extract_query_surname(query_clean)
+    query_cologne = _cologne_phonetic(query_surname) if query_surname else ""
+
+    # Two-phase search:
+    # Phase 1 — Phonetic block: surname_cologne match OR surname_dm overlap
+    # Phase 2 — Trigram ranking on surname_norm
+    # Fallback: city ILIKE for city-based searches
+    # catalog: mdm.person/search_phonetic
+    sql = """
+    SELECT p.party_id, pe.first_name, pe.last_name, l.city,
+           similarity(pe.surname_norm, $3) AS score
+    FROM mdm.party p
+    JOIN mdm.person pe USING (tenant_id, party_id)
+    LEFT JOIN mdm.party_location pl ON pl.tenant_id = p.tenant_id AND pl.party_id = p.party_id AND pl.valid_to IS NULL
+    LEFT JOIN mdm.location l ON l.tenant_id = pl.tenant_id AND l.location_id = pl.location_id
+    WHERE p.tenant_id = auth.current_tenant_id()
+      AND (
+        pe.surname_cologne = $2
+        OR pe.surname_dm && daitch_mokotoff($3)
+        OR l.city ILIKE '%' || $4 || '%'
+      )
+    ORDER BY score DESC NULLS LAST
+    LIMIT 20;
+    """
+    async with rls_connection(_pool, sec) as conn:
+        rows = await conn.fetch(sql, query_cologne, query_surname, query_clean)
+    return {
+        'tenant_id': str(sec.tenant_id) if sec.tenant_id else None,
+        'matches': [
+            {
+                'party_id': str(r['party_id']),
+                'first_name': r['first_name'],
+                'last_name': r['last_name'],
+                'city': r['city'],
+                'score': float(r['score']) if r['score'] is not None else None,
+            }
+            for r in rows
+        ],
+        'request_id': current_request_id(),
+        'trace_id': current_trace_id(),
+    }
+
+
+@mcp.tool()
+async def customer_preview_create(
+    ctx: Context,
+    first_name: str,
+    last_name: str,
+    street_line: str,
+    postal_code: str,
+    city: str,
+    country_code: str,
+    access_token: str | None = None,
+) -> dict[str, Any]:
+    """Dry-run contact creation to detect duplicates and preview normalisation."""
+    global _pool
+    if _pool is None:
+        raise AppError('DB_NOT_READY')
+    sec = await _ctx_security(ctx, access_token)
+    if sec.tenant_id is None:
+        return {'error': 'Missing tenant context'}
+    from dibaso_examples.rust_hooks import get_contact_normalizer, PlaceAliasResolverPy
+    resolver = PlaceAliasResolverPy()
+    async with rls_connection(_pool, sec) as conn:
+        await resolver.load_from_db(conn)
+    place_aliases = resolver.to_alias_dict()
+    norm = get_contact_normalizer().normalize(
+        country_code=country_code, street_line=street_line,
+        postal_code=postal_code, city=city,
+        first_name=first_name, last_name=last_name,
+        place_aliases=place_aliases,
+    )
+    normalized = {
+        'country_code': norm.country_code, 'postal_code': norm.postal_code,
+        'city': norm.city, 'street_line': norm.street_line,
+    }
+    async with rls_connection(_pool, sec) as conn:
+        # catalog: mdm.location/lookup_by_hash
+        loc = await conn.fetchrow(
+            'SELECT location_id FROM mdm.location WHERE tenant_id = $1 AND address_hash = $2',
+            sec.tenant_id, norm.address_hash,
+        )
+        # catalog: mdm.person/lookup_by_name_key
+        person = await conn.fetchrow(
+            'SELECT party_id FROM mdm.person WHERE tenant_id = $1 AND full_name_key = $2',
+            sec.tenant_id, norm.full_name_key,
+        )
+    if person and loc:
+        outcome = 'existing_match'
+    elif person and not loc:
+        outcome = 'duplicate_requires_review'
+    elif loc:
+        outcome = 'created'
+    else:
+        outcome = 'created'
+    return {
+        'outcome': outcome,
+        'party_id': str(person['party_id']) if person else None,
+        'normalized_address': normalized,
+        'duplicates': [{'party_id': str(person['party_id'])}] if person and not loc else [],
+        'request_id': current_request_id(),
+        'trace_id': current_trace_id(),
+    }
+
+
+@mcp.tool()
+async def customer_commit_create(
+    ctx: Context,
+    first_name: str,
+    last_name: str,
+    street_line: str,
+    postal_code: str,
+    city: str,
+    country_code: str,
+    access_token: str | None = None,
+) -> dict[str, Any]:
+    """Create or merge a customer contact — same logic as the REST/chat paths."""
+    global _pool
+    if _pool is None:
+        raise AppError('DB_NOT_READY')
+    sec = await _ctx_security(ctx, access_token)
+    if sec.tenant_id is None:
+        return {'error': 'Missing tenant context'}
+
+    async with rls_connection(_pool, sec) as conn:
+        result = await create_or_merge_contact(
+            conn,
+            tenant_id=sec.tenant_id,
+            first_name=first_name, last_name=last_name,
+            street_line=street_line, postal_code=postal_code,
+            city=city, country_code=country_code,
+        )
+
+    status_map = {
+        'CREATED_NEW_PARTY_NEW_LOCATION': 'created',
+        'CREATED_NEW_PARTY_LINKED_EXISTING_LOCATION': 'merged',
+        'POSSIBLE_DUPLICATE_REVIEW_REQUIRED': 'awaiting_user_confirmation',
+        'EXISTING_MATCH_FOUND': 'existing_match',
+    }
+    status = status_map.get(result.outcome, result.outcome)
+
+    response_id = None
+    if status == 'awaiting_user_confirmation':
+        response_id = str(uuid.uuid4())
+        async with rls_connection(_pool, sec) as conn:
+            # WRITE — not catalog-managed
+            await conn.execute(
+                """
+                INSERT INTO workflow.hitl_request
+                    (tenant_id, response_id, kind, status, payload, request_id, trace_id)
+                VALUES
+                    ($1, $2, $3, 'PENDING', $4::jsonb, $5, $6)
+                """,
+                sec.tenant_id,
+                response_id,
+                'master_data_contact_review',
+                json.dumps({
+                    'first_name': first_name, 'last_name': last_name,
+                    'street_line': street_line, 'postal_code': postal_code,
+                    'city': city, 'country_code': country_code,
+                    'existing_party_id': result.existing_party_id,
+                }),
+                current_request_id(),
+                current_trace_id(),
+            )
+
+    return {
+        'status': status,
+        'party_id': result.party_id,
+        'response_id': response_id,
+        'message': result.message,
+        'request_id': current_request_id(),
+        'trace_id': current_trace_id(),
+    }
+
+
+@mcp.tool()
+async def customer_resolve_duplicate(
+    ctx: Context,
+    response_id: str,
+    decision: str,
+    access_token: str | None = None,
+) -> dict[str, Any]:
+    """Resolve a pending HITL duplicate review (create_new_at_new_location | cancel)."""
+    global _pool
+    if _pool is None:
+        raise AppError('DB_NOT_READY')
+    if decision not in ('create_new_at_new_location', 'cancel'):
+        return {'error': f'Invalid decision: {decision!r}. Must be create_new_at_new_location or cancel.'}
+    sec = await _ctx_security(ctx, access_token)
+    if sec.tenant_id is None:
+        return {'error': 'Missing tenant context'}
+
+    async with rls_connection(_pool, sec) as conn:
+        # catalog: workflow.hitl_request/lookup_by_response_id
+        row = await conn.fetchrow(
+            "SELECT payload, status FROM workflow.hitl_request WHERE tenant_id = $1 AND response_id = $2",
+            sec.tenant_id, response_id,
+        )
+        if not row:
+            return {'error': f'HITL request {response_id} not found'}
+        if row['status'] != 'PENDING':
+            return {'error': f'HITL request {response_id} already resolved'}
+
+        if decision == 'cancel':
+            # WRITE — not catalog-managed
+            await conn.execute(
+                "UPDATE workflow.hitl_request SET status = 'REJECTED' WHERE tenant_id = $1 AND response_id = $2",
+                sec.tenant_id, response_id,
+            )
+            return {
+                'status': 'cancelled', 'party_id': None,
+                'message': 'Contact creation cancelled.',
+                'request_id': current_request_id(), 'trace_id': current_trace_id(),
+            }
+
+        payload = json.loads(row['payload']) if isinstance(row['payload'], str) else row['payload']
+        result = await force_create_contact(
+            conn,
+            tenant_id=sec.tenant_id,
+            first_name=payload['first_name'], last_name=payload['last_name'],
+            street_line=payload['street_line'], postal_code=payload['postal_code'],
+            city=payload['city'], country_code=payload['country_code'],
+        )
+        # WRITE — not catalog-managed
+        await conn.execute(
+            "UPDATE workflow.hitl_request SET status = 'APPROVED' WHERE tenant_id = $1 AND response_id = $2",
+            sec.tenant_id, response_id,
+        )
+    return {
+        'status': 'created', 'party_id': result.party_id,
+        'message': result.message,
+        'request_id': current_request_id(), 'trace_id': current_trace_id(),
+    }
+
+
+# ── Workflow orchestration tools ─────────────────────────────────────────────
+
+@mcp.tool()
+async def start_workflow(
+    ctx: Context,
+    slug: str,
+    input_json: dict | None = None,
+    trigger_kind: str = "API",
+    primary_resource_urn: str | None = None,
+    idempotency_key: str | None = None,
+    access_token: str | None = None,
+) -> dict[str, Any]:
+    """Start a workflow run for the given workflow slug."""
+    global _pool
+    if _pool is None:
+        raise AppError('DB_NOT_READY')
+    sec = await _ctx_security(ctx, access_token)
+
+    import hashlib
+    from dibaso_workflows.compiler import compile as compile_workflow
+    from dibaso_workflows.notifications import create_run_thread
+    from dibaso_workflows.scheduler import emit_run_event
+    from datetime import datetime, timezone
+
+    async with rls_connection(_pool, sec) as conn:
+        row = await conn.fetchrow(
+            "SELECT workflow_id, slug, version, definition_yaml FROM workflow.biz_workflow_definition WHERE slug = $1 AND enabled = true ORDER BY version_ordinal DESC LIMIT 1",
+            slug,
+        )
+    if not row:
+        return {'error': f'No enabled workflow definition for slug={slug!r}'}
+
+    compiled = compile_workflow(row['definition_yaml'])
+    now = datetime.now(timezone.utc)
+    created_by = str(sec.principal_id or sec.subject)
+
+    async with rls_connection(_pool, sec) as conn:
+        run_row = await conn.fetchrow(
+            "INSERT INTO workflow.biz_workflow_run (tenant_id, workflow_id, slug, version, status, started_at, trigger_kind, input_json, idempotency_key, primary_resource_urn, created_by) VALUES ($1,$2,$3,$4,'QUEUED',$5,$6,$7,$8,$9,$10) RETURNING run_id",
+            sec.tenant_id, row['workflow_id'], row['slug'], row['version'], now,
+            trigger_kind, json.dumps(input_json) if input_json else None,
+            idempotency_key, primary_resource_urn, created_by,
+        )
+        root_node = compiled.nodes[compiled.start_node_key]
+        await conn.execute(
+            "INSERT INTO workflow.biz_task_instance (tenant_id, run_id, node_key, status, actor_kind, created_by) VALUES ($1,$2,$3,'QUEUED',$4,$5)",
+            sec.tenant_id, run_row['run_id'], compiled.start_node_key,
+            getattr(root_node, 'actor_kind', 'SYSTEM'), created_by,
+        )
+
+    return {'run_id': str(run_row['run_id']), 'slug': slug, 'status': 'QUEUED'}
+
+
+@mcp.tool()
+async def get_workflow_status(
+    ctx: Context,
+    run_id: str,
+    access_token: str | None = None,
+) -> dict[str, Any]:
+    """Get the status of a workflow run including tasks and recent events."""
+    global _pool
+    if _pool is None:
+        raise AppError('DB_NOT_READY')
+    sec = await _ctx_security(ctx, access_token)
+
+    async with rls_connection(_pool, sec) as conn:
+        run = await conn.fetchrow(
+            "SELECT run_id, slug, version, status, started_at, ended_at, trigger_kind, collab_thread_id, run_revision FROM workflow.biz_workflow_run WHERE run_id = $1",
+            run_id,
+        )
+        if not run:
+            return {'error': f'Run {run_id} not found'}
+        tasks = await conn.fetch(
+            "SELECT task_id, node_key, status, actor_kind, attempt, started_at, ended_at FROM workflow.biz_task_instance WHERE run_id = $1 ORDER BY created_at",
+            run_id,
+        )
+        events = await conn.fetch(
+            "SELECT event_type, from_status, to_status, actor, created_at FROM workflow.biz_run_event WHERE run_id = $1 ORDER BY created_at DESC LIMIT 20",
+            run_id,
+        )
+
+    return {
+        'run': dict(run),
+        'tasks': [dict(t) for t in tasks],
+        'recent_events': [dict(e) for e in events],
+    }
+
+
+@mcp.tool()
+async def list_pending_approvals(
+    ctx: Context,
+    access_token: str | None = None,
+) -> dict[str, Any]:
+    """List workflow tasks waiting for approval."""
+    global _pool
+    if _pool is None:
+        raise AppError('DB_NOT_READY')
+    sec = await _ctx_security(ctx, access_token)
+
+    async with rls_connection(_pool, sec) as conn:
+        rows = await conn.fetch(
+            "SELECT ti.task_id, ti.run_id, ti.node_key, ti.assignee_ref, wr.slug, wr.version FROM workflow.biz_task_instance ti JOIN workflow.biz_workflow_run wr ON wr.run_id = ti.run_id WHERE ti.status = 'WAITING_APPROVAL' ORDER BY ti.created_at LIMIT 50",
+        )
+
+    return {'pending_approvals': [dict(r) for r in rows]}
+
+
+@mcp.tool()
+async def approve_task(
+    ctx: Context,
+    task_id: str,
+    reason: str | None = None,
+    evidence_ref: str | None = None,
+    access_token: str | None = None,
+) -> dict[str, Any]:
+    """Approve a workflow task that is waiting for approval."""
+    global _pool
+    if _pool is None:
+        raise AppError('DB_NOT_READY')
+    sec = await _ctx_security(ctx, access_token)
+    from datetime import datetime, timezone
+    from dibaso_workflows.scheduler import emit_run_event
+
+    now = datetime.now(timezone.utc)
+    async with rls_connection(_pool, sec) as conn:
+        row = await conn.fetchrow(
+            "UPDATE workflow.biz_task_instance SET status = 'APPROVED', ended_at = $2 WHERE task_id = $1 AND status = 'WAITING_APPROVAL' RETURNING run_id, node_key, tenant_id",
+            task_id, now,
+        )
+    if not row:
+        return {'error': f'Task {task_id} not found or not in WAITING_APPROVAL state'}
+
+    await emit_run_event(
+        _pool, sec,
+        tenant_id=row['tenant_id'], run_id=row['run_id'], task_id=uuid.UUID(task_id),
+        event_type='TASK_APPROVED', from_status='WAITING_APPROVAL', to_status='APPROVED',
+        actor=str(sec.principal_id or sec.subject),
+        data_json={'reason': reason, 'evidence_ref': evidence_ref},
+    )
+    return {'task_id': task_id, 'status': 'APPROVED'}
+
+
+@mcp.tool()
+async def rewind_run(
+    ctx: Context,
+    run_id: str,
+    from_node_key: str,
+    mode: str = "reset_downstream",
+    reason: str | None = None,
+    access_token: str | None = None,
+) -> dict[str, Any]:
+    """Rewind a workflow run from a specific node."""
+    global _pool
+    if _pool is None:
+        raise AppError('DB_NOT_READY')
+    sec = await _ctx_security(ctx, access_token)
+    from datetime import datetime, timezone
+    from dibaso_workflows.scheduler import emit_run_event
+
+    now = datetime.now(timezone.utc)
+    async with rls_connection(_pool, sec) as conn:
+        run_row = await conn.fetchrow(
+            "UPDATE workflow.biz_workflow_run SET run_revision = run_revision + 1, status = 'RUNNING' WHERE run_id = $1 RETURNING run_revision, tenant_id",
+            run_id,
+        )
+        if not run_row:
+            return {'error': f'Run {run_id} not found'}
+        await conn.execute(
+            "UPDATE workflow.biz_task_instance SET status = 'CANCELED', ended_at = $3 WHERE run_id = $1 AND node_key = $2 AND status NOT IN ('CANCELED', 'ABORTED')",
+            run_id, from_node_key, now,
+        )
+        await conn.execute(
+            "INSERT INTO workflow.biz_task_instance (tenant_id, run_id, node_key, status, actor_kind, created_by) VALUES ($1, $2, $3, 'QUEUED', 'SYSTEM', $4)",
+            run_row['tenant_id'], run_id, from_node_key, str(sec.principal_id or sec.subject),
+        )
+
+    await emit_run_event(
+        _pool, sec,
+        tenant_id=run_row['tenant_id'], run_id=uuid.UUID(run_id),
+        event_type='RUN_REWOUND', actor=str(sec.principal_id or sec.subject),
+        data_json={'from_node_key': from_node_key, 'mode': mode, 'reason': reason, 'new_revision': run_row['run_revision']},
+    )
+    return {'run_id': run_id, 'run_revision': run_row['run_revision'], 'from_node_key': from_node_key}
+
+
+@mcp.tool()
+async def add_workflow_comment(
+    ctx: Context,
+    run_id: str,
+    body_markdown: str,
+    access_token: str | None = None,
+) -> dict[str, Any]:
+    """Add a comment to a workflow run's collaboration thread."""
+    global _pool
+    if _pool is None:
+        raise AppError('DB_NOT_READY')
+    sec = await _ctx_security(ctx, access_token)
+
+    async with rls_connection(_pool, sec) as conn:
+        row = await conn.fetchrow(
+            "SELECT collab_thread_id FROM workflow.biz_workflow_run WHERE run_id = $1",
+            run_id,
+        )
+    if not row or not row['collab_thread_id']:
+        return {'error': f'Run {run_id} not found or has no collab thread'}
+
+    from dibaso_collaboration.contracts import CommentCreateRequest
+    from dibaso_collaboration.services import add_comment_with_event
+
+    comment = await add_comment_with_event(
+        _pool, sec,
+        CommentCreateRequest(thread_id=row['collab_thread_id'], body_markdown=body_markdown),
+    )
+    return {'comment_id': str(comment.comment_id), 'thread_id': str(row['collab_thread_id'])}
+
+
+async def health(_: StarletteRequest) -> JSONResponse:
+    return JSONResponse({'status': 'ok', 'service': SERVICE_NAME})
+
+
+async def metrics(_: StarletteRequest):
+    return metrics_response()
+
+
+@contextlib.asynccontextmanager
+async def lifespan(app: Starlette):
+    enforce_safe_auth_configuration()
+    configure_logging(SERVICE_NAME)
+    init_tracing(SERVICE_NAME)
+    global _pool, _ec_client
+    dsn = load_database_dsn()
+    _pool = await create_pool(dsn, min_size=1, max_size=10)
+
+    # Wire Enterprise Core client + service registry
+    ec_config = EnterpriseCoreConfig.from_env()
+    _ec_client = EnterpriseCoreClient(ec_config)
+    registry = ServiceRegistry.instance()
+    registry.register(
+        ServiceDescriptor(
+            service_id="enterprise_core",
+            health_url=f"{ec_config.base_url}/health",
+            capabilities_url=f"{ec_config.base_url}/v1/capabilities",
+        ),
+        enabled=ec_config.enabled,
+    )
+
+    async with mcp.session_manager.run():
+        yield
+    if _ec_client is not None:
+        await _ec_client.close()
+        _ec_client = None
+    if _pool is not None:
+        await _pool.close()
+        _pool = None
+
+
+asgi_app = Starlette(
+    routes=[
+        Route('/health', health),
+        Route('/metrics', metrics),
+        Mount('/', mcp.streamable_http_app()),
+    ],
+    middleware=[Middleware(RequestContextMiddleware, service_name=SERVICE_NAME)],
+    lifespan=lifespan,
+    exception_handlers={AppError: app_error_handler},
+)
+
+# Apply shared HTTP security (HTTPS redirect, trusted hosts, HSTS)
+# mcp_server uses Starlette directly — wrap via a temporary FastAPI-compatible shim
+from starlette.middleware.httpsredirect import HTTPSRedirectMiddleware
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+if get_setting('DIBASO_ENFORCE_HTTPS_REDIRECT', 'false').lower() == 'true':
+    asgi_app.add_middleware(HTTPSRedirectMiddleware)
+_allowed = [h.strip() for h in get_setting('DIBASO_ALLOWED_HOSTS', '').split(',') if h.strip()]
+if _allowed:
+    asgi_app.add_middleware(TrustedHostMiddleware, allowed_hosts=_allowed)
+
+
+def main() -> None:
+    uvicorn.run(asgi_app, host='0.0.0.0', port=8030, log_level=get_setting('DIBASO_LOG_LEVEL', 'info').lower(),
+                proxy_headers=True, forwarded_allow_ips=get_setting('DIBASO_TRUSTED_PROXY_IPS', '*'))
+
+
+if __name__ == '__main__':
+    main()

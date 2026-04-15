@@ -1,0 +1,86 @@
+{
+  "strategy": "preview_clone_apply_validate_review_promote",
+  "extension_id": "party-bank-accounts",
+  "preview_environment": {
+    "kind": "isolated_database_clone",
+    "factory": "dibaso_testkit.PostgresTestEnvFactory",
+    "clone_source": "dibaso_template"
+  },
+  "migration": {
+    "file": "apps/core_api/alembic/versions/20260226_0003_create_party_bank_accounts_tables.py",
+    "classification": "ADDITIVE",
+    "zero_downtime_eligible": true,
+    "reasoning": "Only new tables and indexes are created; no existing hot-path table is rewritten."
+  },
+  "validation": {
+    "standard_test_suite": [
+      {
+        "name": "framework_rls_isolation",
+        "source": "tests/integration/test_rls_isolation.py"
+      },
+      {
+        "name": "framework_inventory_scenario",
+        "source": "tests/integration/test_inventory_scenario.py"
+      },
+      {
+        "name": "framework_master_data_duplicate_detection",
+        "source": "tests/integration/test_master_data_example.py"
+      }
+    ],
+    "extension_test_suite": [
+      {
+        "name": "schema_tables_exist"
+      },
+      {
+        "name": "api_roundtrip_create_bank_account"
+      },
+      {
+        "name": "local_validation_iban_bic"
+      },
+      {
+        "name": "external_validation_warning_only"
+      },
+      {
+        "name": "ui_tabs_present"
+      },
+      {
+        "name": "portal_hidden"
+      },
+      {
+        "name": "default_account_uniqueness"
+      },
+      {
+        "name": "extension_concurrence"
+      },
+      {
+        "name": "migration_additive"
+      }
+    ],
+    "all_tests_must_pass": true
+  },
+  "promotion_policy": {
+    "mode": "HITL_REQUIRED_FOR_THIS_EXTENSION",
+    "auto_promote_default_for_this_example": false,
+    "requires_human_review_when": [
+      "financial_master_data_exposed",
+      "new_tables_added",
+      "external_validation_adapter_present"
+    ],
+    "review_roles": [
+      "tenant_admin",
+      "finance_admin",
+      "security_admin"
+    ]
+  },
+  "production_rollout": {
+    "mode": "ONLINE",
+    "steps": [
+      "apply additive migration",
+      "refresh metadata cache",
+      "refresh API/tool schema cache",
+      "refresh UI schema cache",
+      "mark extension active"
+    ],
+    "expected_downtime": "virtually_zero"
+  }
+}

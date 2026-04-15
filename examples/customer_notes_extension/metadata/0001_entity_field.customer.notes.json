@@ -1,0 +1,17 @@
+{
+  "entity_key": "customer",
+  "field_key": "notes",
+  "label": "Notes",
+  "storage_class": "stable_companion",
+  "physical_table": "mdm.customer_profile_ext",
+  "physical_column": "notes",
+  "data_type": "text",
+  "nullable": true,
+  "widget": "textarea",
+  "max_length": 2000,
+  "default_projection": false,
+  "portal_visibility": {
+    "customer": false,
+    "vendor": false
+  }
+}

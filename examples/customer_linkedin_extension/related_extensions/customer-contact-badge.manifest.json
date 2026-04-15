@@ -1,0 +1,9 @@
+{
+  "extension_id": "customer-contact-links-badge",
+  "version": "1.0.0",
+  "description": "Adds a contact links factbox after the email field.",
+  "after": [
+    "customer-linkedin-profile"
+  ],
+  "priority": 130
+}

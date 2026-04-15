@@ -1,0 +1,578 @@
+version: 1
+checklist_id: phase0-remediation
+repository: dibaso-framework
+audience:
+  - human-maintainers
+  - ai-coding-agents
+purpose: Complete all remaining Phase 0 issues before Phase 0 is marked DONE.
+status_baseline: Phase 0 is NOT complete. This checklist is the authoritative patch plan.
+source_documents:
+  - PHASE0_REMEDIATION_CHECKLIST.txt
+  - docs/architecture/phase0_hardening.md
+  - docker/python/BUILD_MATRIX.md
+  - scripts/verify_artifact.py
+  - scripts/check_lockfiles.py
+operating_rules:
+  - id: RULE-0.1
+    status: pending
+    rule: Do NOT change product/domain behavior while executing this checklist.
+    allowed_changes:
+      - dependency_locking
+      - ci_workspace_install_discipline
+      - docker_build_discipline
+      - compose_correctness
+      - release_packaging_and_verification
+      - documentation_and_build_matrix
+      - build_and_test_automation
+  - id: RULE-0.2
+    status: pending
+    rule: Do NOT introduce new Phase 1/2/3 features while executing this checklist.
+  - id: RULE-0.3
+    status: pending
+    rule: Do NOT manually edit generated lockfiles beyond what the package manager writes.
+    escalate_if: lock_generation_cannot_complete_correctly
+  - id: RULE-0.4
+    status: pending
+    rule: Preserve repo modularity.
+    invariants:
+      - one_image_per_service
+      - apps_are_deployable_modules
+      - libs_are_shared_packages
+      - packages_are_frontend_workspace_packages
+  - id: RULE-0.5
+    status: pending
+    rule: Every completed task must be validated before moving on.
+  - id: RULE-0.6
+    status: pending
+    rule: If any task requires internet/package registry access and the environment is offline, STOP and escalate.
+definition_of_done:
+  - id: DONE-1
+    status: pending
+    requirement: A real uv.lock exists and is used with frozen installs.
+  - id: DONE-2
+    status: pending
+    requirement: A real pnpm-lock.yaml exists and is used with frozen installs.
+  - id: DONE-3
+    status: pending
+    requirement: Python CI uses uv workspace-native installs with --frozen.
+  - id: DONE-4
+    status: pending
+    requirement: Frontend CI uses pnpm workspace-native installs with --frozen-lockfile.
+  - id: DONE-5
+    status: pending
+    requirement: All schema-owning services expose runtime + migrator image targets.
+  - id: DONE-6
+    status: pending
+    requirement: All Dockerfiles use lockfile-enforced installs.
+  - id: DONE-7
+    status: pending
+    requirement: compose/docker-compose.yml is syntactically valid and operationally coherent.
+  - id: DONE-8
+    status: pending
+    requirement: Release packaging excludes all caches/build garbage.
+  - id: DONE-9
+    status: pending
+    requirement: Release verification fails on malformed lockfiles, malformed compose, or dirty artifacts.
+  - id: DONE-10
+    status: pending
+    requirement: Standard vs free-threaded Python build matrix is documented and represented in builds.
+  - id: DONE-11
+    status: pending
+    requirement: At least one free-threaded image path is smoke-tested.
+  - id: DONE-12
+    status: pending
+    requirement: Root docs explain the locked build/install path unambiguously.
+preflight:
+  - id: PREFLIGHT-2.1
+    status: pending
+    action: Create a new branch specifically for Phase 0 remediation.
+    suggested_value: phase0-hardening-final
+  - id: PREFLIGHT-2.2
+    status: pending
+    action: Ensure working tree is clean.
+    commands:
+      - git status --short
+    expected: no_uncommitted_changes
+  - id: PREFLIGHT-2.3
+    status: pending
+    action: Record current baseline commit SHA in the PR/issue.
+    commands:
+      - git rev-parse HEAD
+  - id: PREFLIGHT-2.4
+    status: pending
+    action: Verify Python version available locally.
+    commands:
+      - python --version
+    target: Python 3.14.x
+  - id: PREFLIGHT-2.5
+    status: pending
+    action: Verify Node/corepack availability.
+    commands:
+      - node --version
+      - corepack --version
+  - id: PREFLIGHT-2.6
+    status: pending
+    action: Verify Docker and Docker Compose availability.
+    commands:
+      - docker --version
+      - docker compose version
+  - id: PREFLIGHT-2.7
+    status: pending
+    action: Verify internet/package registry access before lock regeneration.
+    blocker_if_offline: true
+task_groups:
+  - id: A
+    title: Generate real lockfiles
+    goal: Replace placeholder or bogus lockfiles with real, resolved, committed lockfiles.
+    tasks:
+      - id: A1.1
+        status: pending
+        action: Inspect root pyproject.toml and workspace members for correctness before locking.
+        files:
+          - pyproject.toml
+      - id: A1.2
+        status: pending
+        action: Remove placeholder uv.lock if it contains only metadata and no resolved packages.
+        files:
+          - uv.lock
+      - id: A1.3
+        status: pending
+        action: Regenerate uv lockfile in a connected environment.
+        commands:
+          - uv lock
+      - id: A1.4
+        status: pending
+        action: Verify uv.lock is non-placeholder.
+        checks:
+          - file_not_only_comments_or_metadata
+          - contains_resolved_package_entries
+          - includes_workspace_resolution
+      - id: A1.5
+        status: pending
+        action: Run frozen sync using the new lockfile.
+        commands:
+          - uv sync --frozen --all-packages
+      - id: A1.6
+        status: pending
+        action: Stop and fix dependency graph if uv sync fails.
+        stop_condition: true
+      - id: A2.1
+        status: pending
+        action: Inspect root package.json and pnpm-workspace.yaml for correctness.
+        files:
+          - package.json
+          - pnpm-workspace.yaml
+      - id: A2.2
+        status: pending
+        action: Remove placeholder pnpm-lock.yaml if importers is empty.
+        files:
+          - pnpm-lock.yaml
+      - id: A2.3
+        status: pending
+        action: Regenerate frontend lockfile in a connected environment.
+        commands:
+          - corepack pnpm install
+      - id: A2.4
+        status: pending
+        action: Verify pnpm-lock.yaml is real.
+        checks:
+          - importers_not_empty
+          - workspace_packages_resolved
+          - dependency_graph_present
+      - id: A2.5
+        status: pending
+        action: Re-run frozen frontend install.
+        commands:
+          - corepack pnpm install --frozen-lockfile
+      - id: A2.6
+        status: pending
+        action: Stop and fix frontend workspace config if frozen install fails.
+        stop_condition: true
+      - id: A3.1
+        status: pending
+        action: Commit regenerated lockfiles after successful validation.
+        suggested_commit: phase0: add real uv and pnpm lockfiles
+  - id: B
+    title: Switch CI to strict workspace-native installs
+    goal: CI must use the same lock-enforced workflow as local/dev/prod builds.
+    files:
+      - .github/workflows/ci.yml
+    tasks:
+      - id: B1.1
+        status: pending
+        action: Remove any remaining manual editable install patterns from CI.
+        anti_patterns:
+          - pip install -e libs/...
+          - pip install -e apps/...
+      - id: B1.2
+        status: pending
+        action: Replace Python install steps with uv workspace-native frozen sync.
+        required_command: uv sync --frozen --all-packages
+      - id: B1.3
+        status: pending
+        action: Ensure uv is installed before sync.
+        suggested_command: python -m pip install uv
+      - id: B1.4
+        status: pending
+        action: Ensure lockfile validation runs before Python sync.
+        required_script: scripts/check_lockfiles.py
+      - id: B2.1
+        status: pending
+        action: Replace non-frozen frontend install command.
+        required_command: corepack pnpm install --frozen-lockfile
+      - id: B2.2
+        status: pending
+        action: Ensure corepack is enabled before pnpm install.
+      - id: B3.1
+        status: pending
+        action: Validate both frozen install commands locally.
+        commands:
+          - uv sync --frozen --all-packages
+          - corepack pnpm install --frozen-lockfile
+      - id: B3.2
+        status: pending
+        action: Confirm no CI step still bypasses lockfiles.
+  - id: C
+    title: Add and verify runtime + migrator image targets
+    goal: Every schema-owning service must expose a clean runtime image and a migrator image.
+    files:
+      - apps/core_api/Dockerfile
+      - apps/agent_api/Dockerfile
+      - apps/mcp_server/Dockerfile
+      - apps/knowledge_service/Dockerfile
+      - apps/worker/Dockerfile
+      - apps/edge_orchestrator/Dockerfile
+      - docker-bake.hcl
+    tasks:
+      - id: C1.1
+        status: pending
+        action: Ensure each Python service Dockerfile has base, runtime, and migrator targets.
+      - id: C1.2
+        status: pending
+        action: For schema-owning services, migrator target must run Alembic or equivalent.
+        example:
+          service: core_api
+          command: uv run --package dibaso-core-api alembic -c apps/core_api/alembic.ini upgrade head
+      - id: C1.3
+        status: pending
+        action: For non-schema-owning services, migrator target must be a clear no-op.
+      - id: C2.1
+        status: pending
+        action: Replace any non-frozen uv sync in Dockerfiles.
+        required_pattern: uv sync --frozen --package <package-name>
+      - id: C2.2
+        status: pending
+        action: Replace pnpm install --frozen-lockfile=false in ui_shell Dockerfile with --frozen-lockfile.
+        files:
+          - apps/ui_shell/Dockerfile
+      - id: C3.1
+        status: pending
+        action: Ensure docker-bake defines explicit runtime and migrator targets for each service.
+      - id: C3.2
+        status: pending
+        action: Ensure target names are consistent.
+      - id: C4.1
+        status: pending
+        action: Build core runtime and migrator images successfully.
+        commands:
+          - docker build -f apps/core_api/Dockerfile --target runtime .
+          - docker build -f apps/core_api/Dockerfile --target migrator .
+          - docker build -f apps/ui_shell/Dockerfile .
+      - id: C4.2
+        status: pending
+        action: Build via bake if used operationally.
+        commands:
+          - docker buildx bake core-api-runtime core-api-migrator
+  - id: D
+    title: Fix and validate compose
+    goal: compose/docker-compose.yml must be syntactically valid and operationally coherent.
+    files:
+      - compose/docker-compose.yml
+    tasks:
+      - id: D1.1
+        status: pending
+        action: Remove duplicate or malformed service blocks.
+      - id: D1.2
+        status: pending
+        action: Ensure each service key appears exactly once.
+      - id: D1.3
+        status: pending
+        action: Ensure indentation is valid YAML throughout.
+      - id: D2.1
+        status: pending
+        action: Add or document a migrator-first startup flow.
+        acceptable_options:
+          - one_off_migrator_commands
+          - compose_profiles_for_migrators
+          - init_job_pattern_for_k8s
+      - id: D2.2
+        status: pending
+        action: Ensure runtime services do not assume schema is already migrated unless operators are told how to guarantee it.
+      - id: D3.1
+        status: pending
+        action: Run syntax validation.
+        commands:
+          - docker compose -f compose/docker-compose.yml config
+      - id: D3.2
+        status: pending
+        action: Bring up the MVP stack successfully.
+        commands:
+          - docker compose -f compose/docker-compose.yml up -d --build
+      - id: D3.3
+        status: pending
+        action: Verify health endpoints for key services.
+        services:
+          - core-api
+          - agent-api
+          - mcp-server
+          - keycloak
+          - postgres
+  - id: E
+    title: Harden release packaging and verification
+    goal: Every release zip must be generated through the official script and validated automatically.
+    files:
+      - scripts/package_release.py
+      - scripts/check_lockfiles.py
+      - scripts/verify_artifact.py
+      - Makefile
+      - .github/workflows/ci.yml
+    tasks:
+      - id: E1.1
+        status: pending
+        action: Upgrade scripts/check_lockfiles.py so it rejects placeholder lockfiles.
+      - id: E1.2
+        status: pending
+        action: Add uv.lock quality checks.
+        checks:
+          - file_exists
+          - not_only_comments_or_metadata
+          - contains_resolved_package_pattern
+      - id: E1.3
+        status: pending
+        action: Add pnpm-lock.yaml quality checks.
+        checks:
+          - file_exists
+          - importers_not_empty
+          - workspace_package_importers_exist
+      - id: E1.4
+        status: pending
+        action: Make placeholder-like lockfiles fail validation.
+      - id: E2.1
+        status: pending
+        action: Ensure verify_artifact.py checks required files.
+        required_files:
+          - README.md
+          - LICENSE
+          - NOTICE
+          - artifact-manifest.json
+          - RELEASE_NOTES.md
+      - id: E2.2
+        status: pending
+        action: Ensure verify_artifact.py rejects banned generated artifacts.
+        banned_patterns:
+          - __pycache__/
+          - '*.pyc'
+          - .pytest_cache/
+          - .mypy_cache/
+          - .ruff_cache/
+          - .venv/
+          - node_modules/
+          - .svelte-kit/
+          - dist/
+          - build/
+          - coverage/
+          - .coverage
+      - id: E2.3
+        status: pending
+        action: Add validation that compose file is syntactically valid.
+        preferred_command:
+          - docker compose -f compose/docker-compose.yml config
+      - id: E2.4
+        status: pending
+        action: Add validation that artifact-manifest.json matches actual archive contents.
+      - id: E3.1
+        status: pending
+        action: Ensure Makefile includes canonical targets.
+        required_targets:
+          - check-lockfiles
+          - release-zip
+          - verify-artifact
+      - id: E3.2
+        status: pending
+        action: Ensure docs state that release zips must not be made manually.
+      - id: E4.1
+        status: pending
+        action: Ensure CI has a release verification job.
+        required_steps:
+          - check_lockfiles
+          - build_release_zip_via_script
+          - run_verify_artifact
+      - id: E4.2
+        status: pending
+        action: Ensure CI fails if any release verification step fails.
+  - id: F
+    title: Document and represent the Python build matrix
+    goal: Standard and free-threaded Python builds must be documented and partially operationalized.
+    files:
+      - docker/python/BUILD_MATRIX.md
+      - docker-bake.hcl
+      - .github/workflows/ci.yml
+    tasks:
+      - id: F1.1
+        status: pending
+        action: Review BUILD_MATRIX.md for accuracy and completeness.
+      - id: F1.2
+        status: pending
+        action: Ensure the document states standard Python is the default and free-threaded is opt-in/targeted.
+      - id: F2.1
+        status: pending
+        action: Ensure bake targets exist for at least one free-threaded service build.
+        example_target: core-api-runtime-ft
+      - id: F2.2
+        status: pending
+        action: Ensure build args are documented and usable from CLI.
+      - id: F3.1
+        status: pending
+        action: Add one CI or local smoke path for a free-threaded build.
+        minimum:
+          - build_ft_image
+          - hit_health_endpoint
+      - id: F3.2
+        status: pending
+        action: Document that not all services are required to run free-threaded by default.
+  - id: G
+    title: Document the locked build and release path
+    goal: Contributors must have one unambiguous path to build, test, and release.
+    files:
+      - README.md
+      - compose/README.md
+      - docs/development/lockfiles.md
+      - docs/architecture/phase0_hardening.md
+      - scripts/README.md
+    tasks:
+      - id: G1.1
+        status: pending
+        action: Add a short Build Discipline section to the root README.
+        must_cover:
+          - uv sync --frozen
+          - pnpm install --frozen-lockfile
+          - runtime_and_migrator_images
+          - release_zip_via_script
+      - id: G2.1
+        status: pending
+        action: Ensure docs/development/lockfiles.md clearly states regeneration rules and frozen install usage.
+      - id: G3.1
+        status: pending
+        action: Ensure compose/README.md explains migrator-first startup.
+      - id: G4.1
+        status: pending
+        action: Ensure scripts/README.md documents package_release.py, verify_artifact.py, and check_lockfiles.py.
+final_validation:
+  - id: V1
+    status: pending
+    check: uv lock has been run in a connected environment and committed.
+  - id: V2
+    status: pending
+    check: pnpm install has been run in a connected environment and committed.
+  - id: V3
+    status: pending
+    check: uv sync --frozen --all-packages succeeds locally.
+  - id: V4
+    status: pending
+    check: corepack pnpm install --frozen-lockfile succeeds locally.
+  - id: V5
+    status: pending
+    check: docker compose -f compose/docker-compose.yml config succeeds.
+  - id: V6
+    status: pending
+    check: docker build -f apps/core_api/Dockerfile --target runtime . succeeds.
+  - id: V7
+    status: pending
+    check: docker build -f apps/core_api/Dockerfile --target migrator . succeeds.
+  - id: V8
+    status: pending
+    check: docker build -f apps/ui_shell/Dockerfile . succeeds with frozen lockfile.
+  - id: V9
+    status: pending
+    check: python scripts/check_lockfiles.py succeeds and rejects placeholders when tested.
+  - id: V10
+    status: pending
+    check: python scripts/package_release.py produces a zip.
+  - id: V11
+    status: pending
+    check: python scripts/verify_artifact.py on the produced zip succeeds.
+  - id: V12
+    status: pending
+    check: release zip contains no banned generated files.
+  - id: V13
+    status: pending
+    check: at least one free-threaded image target builds and passes a health smoke test.
+signoff_rule:
+  text: Do NOT mark Phase 0 complete unless ALL items in task groups A-G and final validation V1-V13 are checked.
+  phase0_remains_open_if:
+    - lockfiles_are_placeholders
+    - ci_is_not_frozen
+    - dockerfiles_bypass_lockfiles
+    - compose_config_is_invalid
+    - release_verification_is_shallow_or_non_blocking
+    - no_free_threaded_smoke_path_exists
+agent_stop_conditions:
+  - id: STOP-1
+    status: pending
+    condition: internet/package registry access is unavailable during lockfile regeneration
+  - id: STOP-2
+    status: pending
+    condition: lock resolution produces conflicts that require dependency version decisions
+  - id: STOP-3
+    status: pending
+    condition: compose remains invalid after one repair pass
+  - id: STOP-4
+    status: pending
+    condition: any service fails to build after lockfile enforcement changes
+  - id: STOP-5
+    status: pending
+    condition: free-threaded build fails due to native dependency incompatibility
+  - id: STOP-6
+    status: pending
+    condition: artifact verification fails for reasons not directly traceable to packaging script or excluded paths
+recommended_commit_plan:
+  - id: COMMIT-1
+    status: pending
+    message: phase0: add real uv and pnpm lockfiles
+  - id: COMMIT-2
+    status: pending
+    message: phase0: switch ci to frozen workspace installs
+  - id: COMMIT-3
+    status: pending
+    message: phase0: add runtime and migrator docker targets
+  - id: COMMIT-4
+    status: pending
+    message: phase0: fix compose and migrator startup wiring
+  - id: COMMIT-5
+    status: pending
+    message: phase0: harden release packaging and verification
+  - id: COMMIT-6
+    status: pending
+    message: phase0: document python build matrix and locked build flow
+human_review:
+  - id: H1
+    status: pending
+    check: lockfiles are real, not placeholders
+  - id: H2
+    status: pending
+    check: CI uses frozen installs only
+  - id: H3
+    status: pending
+    check: ui_shell Docker build no longer bypasses pnpm lockfile
+  - id: H4
+    status: pending
+    check: compose is valid and stack starts
+  - id: H5
+    status: pending
+    check: release artifact is clean and verified
+  - id: H6
+    status: pending
+    check: build matrix docs are accurate
+  - id: H7
+    status: pending
+    check: no Phase 1/2/3 functionality was accidentally modified

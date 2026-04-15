@@ -1,0 +1,12 @@
+specs:
+  - query_key: "mdm.location/lookup_by_hash"
+    query_class: "lookup"
+    table_fqn: "mdm.location"
+    sql_template: >
+      SELECT location_id FROM mdm.location
+      WHERE tenant_id = $1 AND address_hash = $2
+    param_spec:
+      - { name: "tenant_id", type: "uuid" }
+      - { name: "address_hash", type: "text" }
+    classification: "CONFIDENTIAL"
+    visibility_scope: "TENANT_PUBLIC"

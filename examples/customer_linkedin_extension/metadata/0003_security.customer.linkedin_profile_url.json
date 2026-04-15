@@ -1,0 +1,9 @@
+{
+  "entity_key": "customer",
+  "field_key": "linkedin_profile_url",
+  "visible_to_internal": true,
+  "editable_by_internal": true,
+  "visible_to_customer_portal": false,
+  "visible_to_vendor_portal": false,
+  "visible_to_group_reports": false
+}

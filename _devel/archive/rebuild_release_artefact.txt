@@ -1,0 +1,2 @@
+python scripts/package_release.py --src . --output dist/dibaso-core-v0.1.zip --manifest dist/artifact-manifest.json
+python scripts/verify_artifact.py dist/dibaso-core-v0.1.zip

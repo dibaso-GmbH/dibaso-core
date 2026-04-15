@@ -1,0 +1,13 @@
+{
+  "form_key": "vendor_detail",
+  "action": "add_tab",
+  "tab": {
+    "key": "bank_accounts",
+    "title": "Bank Accounts",
+    "lazy_load": true,
+    "components": [
+      "bank_accounts_grid",
+      "provider_links_grid"
+    ]
+  }
+}

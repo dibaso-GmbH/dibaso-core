@@ -1,0 +1,13 @@
+{
+  "entity_key": "customer",
+  "field_key": "linkedin_profile_url",
+  "validators": [
+    {
+      "type": "uri"
+    },
+    {
+      "type": "host_contains",
+      "value": "linkedin.com"
+    }
+  ]
+}

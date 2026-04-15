@@ -1,0 +1,13 @@
+[package]
+name = "dibaso_rust_bindings"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+name = "dibaso_rust"
+crate-type = ["cdylib"]
+
+[dependencies]
+pyo3 = { version = "0.28.2", features = ["extension-module"] }
+dibaso_rust_core = { path = "../../crates/dibaso_rust_core" }

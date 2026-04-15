@@ -1,0 +1,32 @@
+default_provider_alias: openai_compat
+default_model_alias: mistral-small-latest
+providers:
+  openai_compat:
+    base_url: https://api.mistral.ai/v1
+    timeout_seconds: 30
+    max_connections: 20
+    max_keepalive_connections: 10
+    max_attempts: 2
+    retry_delay_seconds: 0.1
+    retry_max_delay_seconds: 1.0
+    circuit_threshold: 3
+    circuit_open_seconds: 30
+    half_open_trials: 1
+    concurrency_limit: 8
+    concurrency_mode: queue
+  local_vllm:
+    base_url: http://localhost:18080/v1
+    timeout_seconds: 10
+    max_connections: 20
+    max_keepalive_connections: 10
+    max_attempts: 2
+    retry_delay_seconds: 0.1
+    retry_max_delay_seconds: 1.0
+    circuit_threshold: 3
+    circuit_open_seconds: 30
+    half_open_trials: 1
+    concurrency_limit: 8
+    concurrency_mode: queue
+fallbacks:
+  - provider_alias: openai_compat
+    model_alias: open-mistral-nemo

@@ -1,0 +1,1051 @@
+# ===========================================================================
+# DibasoCore Skill Extractor Swarm — v2.0.0 (Governed Repository-Analysis)
+# ===========================================================================
+# Revision: 2.0.0
+# Date: 2026-03-24
+# Supersedes: DibasoCore_SkillExtractor_Swarm v1.x
+#
+# Key changes from v1:
+#   - Repo-accurate glob paths (apps/<name>/src/<name>/, libs/<name>/src/<name>/)
+#   - Source-of-truth priority order
+#   - Extraction safety policy (allowlist / blocklist)
+#   - Phase-awareness tied to ROADMAP.md status model
+#   - Public/private boundary classification
+#   - 5 new specialist roles (repo_cartographer, external_service_boundary,
+#     observability_ai_runtime, migration_strategy_ccf, prompt_guardrails)
+#   - Provider-agnostic output schema identifiers
+#   - Revised execution flow: preflight → classify → select → extract → label → emit
+# ===========================================================================
+
+agent_system:
+  name: "DibasoCore_SkillExtractor_Swarm"
+  version: "2.0.0"
+  description: >
+    A governed, repository-analysis agent swarm for extracting machine-readable
+    agent skills (tools) from dibaso-core. Skills are strictly categorized by
+    domain expertise, architectural boundaries, implementation status, and
+    public/private scope.
+
+  context:
+    environment: "VS Code Workspace + Copilot / Custom Agent Framework"
+    primary_goal: >
+      Extract safe, verified, machine-readable agent skills from the repository.
+      Every extracted capability must carry implementation status, phase status,
+      scope classification, and confidence metadata.
+    output_schema_targets:
+      - "openai_tool_schema"
+      - "anthropic_tool_schema"
+      - "mcp_tool_descriptor"
+    architectural_principles:
+      - "Deterministic truth stays deterministic. LLMs operate behind strict tool schemas (MCP)."
+      - "On-prem is non-negotiable (PostgreSQL 17, Keycloak, Garage/S3)."
+      - "Performance headroom relies on Python 3.14 control plane and Rust (PyO3) hot paths."
+      - "Public framework capabilities live in the OSS repo. Proprietary services live outside."
+      - "Extension capabilities are additive — they never weaken baseline security or visibility."
+
+  # ===========================================================================
+  # Source-of-truth priority
+  # ===========================================================================
+  source_priority:
+    description: >
+      When multiple sources describe the same concept, the higher-priority source
+      wins. Agents must not treat archived or future-phase docs as current truth.
+    order:
+      - priority: 1
+        source: "ROADMAP.md"
+        purpose: "Phase status, scope, and signed-off capabilities"
+      - priority: 2
+        source: "README.md (root)"
+        purpose: "Product identity, architecture summary"
+      - priority: 3
+        source: "TECHNICAL_README.md"
+        purpose: "Detailed technical architecture and component map"
+      - priority: 4
+        source: "Component README.md files (apps/*/README.md, libs/*/README.md, examples/*/README.md)"
+        purpose: "Per-component truth"
+      - priority: 5
+        source: "AGENT_CHECKLIST.md files"
+        purpose: "Agent-specific guardrails and stop conditions per component"
+      - priority: 6
+        source: "Current source code (apps/, libs/, packages/, crates/, infra/)"
+        purpose: "Ground truth for implementation status"
+      - priority: 7
+        source: "examples/ (extension manifests, SQL, metadata, UI diffs, tests)"
+        purpose: "Reference implementations for extensibility patterns"
+      - priority: 8
+        source: "docs/ (architecture, development, testing, mcp — current)"
+        purpose: "Supplementary documentation"
+      - priority: 9
+        source: "_devel/ (active plans)"
+        purpose: "In-progress roadmap work — not extractable as implemented"
+      - priority: 10
+        source: "docs/_archive/ and _devel/archive/"
+        purpose: "Historical only — never scan unless explicitly requested"
+
+  # ===========================================================================
+  # Phase model
+  # ===========================================================================
+  phase_model:
+    description: >
+      The repo uses an explicit phased roadmap. Extraction must respect phase status.
+      Phase status is authoritative from ROADMAP.md.
+    phase_labels:
+      - label: "phase_implemented"
+        roadmap_status: "signed_off"
+        extraction_default: "extract"
+      - label: "phase_active"
+        roadmap_status: "in_progress"
+        extraction_default: "extract_with_caveat"
+      - label: "phase_planned"
+        roadmap_status: "planned"
+        extraction_default: "skip_unless_requested"
+      - label: "phase_future"
+        roadmap_status: "not_started"
+        extraction_default: "never_extract"
+    current_phase_status:
+      phase_0: "signed_off"
+      phase_1: "signed_off"
+      phase_2: "in_progress"
+      phase_3_plus: "planned"
+
+  # ===========================================================================
+  # Public/private boundary classification
+  # ===========================================================================
+  scope_classification:
+    description: >
+      Every extracted concept must be classified into one of these scopes.
+      The swarm must never treat a scaffold or gateway stub as a full implementation.
+    scopes:
+      - scope: "public_framework"
+        description: "OSS framework code — fully implemented, publicly extractable"
+        examples:
+          - "libs/dibaso_composition/ (CCF)"
+          - "libs/dibaso_common/ (shared utilities, security, DB)"
+          - "libs/dibaso_ai_runtime/ (AI orchestration runtime)"
+          - "apps/core_api/ (main API service)"
+          - "apps/mcp_server/ (MCP protocol server)"
+      - scope: "public_example"
+        description: "Reference implementations demonstrating extensibility patterns"
+        examples:
+          - "libs/dibaso_examples/ (master data, match scoring, rust hooks)"
+          - "examples/ (extension packages with manifests, SQL, metadata, UI, MCP)"
+      - scope: "public_contract"
+        description: "Interface contracts for external services — stubs, not implementations"
+        examples:
+          - "apps/enterprise_core_gateway/ (scaffold only — __init__.py + main.py)"
+          - "apps/edge_gateway/ (scaffold only)"
+      - scope: "public_mock"
+        description: "Test/demo utilities not intended for production extraction"
+        examples:
+          - "libs/dibaso_testkit/"
+          - "libs/dibaso_ai_runtime/src/dibaso_ai_runtime/testing.py"
+      - scope: "external_proprietary"
+        description: "Capabilities referenced in docs but implemented outside the OSS repo"
+        examples:
+          - "semantic_core (roadmap-only, zero source code)"
+          - "enterprise_core services (behind gateway facade)"
+          - "LangGraph routing (docs reference only, no Python code)"
+
+  # ===========================================================================
+  # Extraction safety policy
+  # ===========================================================================
+  extraction_policy:
+    description: >
+      Not every function should become a tool. This policy governs what may and
+      must not be extracted as agent capabilities.
+    extract_only:
+      - "Explicit FastAPI route handlers (@app.get, @app.post, @app.put, @app.delete, @app.patch)"
+      - "Explicit MCP tool definitions (@mcp.tool)"
+      - "Public Pydantic models in models.py files"
+      - "Exported Rust #[pyfunction] and #[pymethods] bindings"
+      - "Functions in examples/ manifest/workflow/mcp paths that are part of extension contracts"
+      - "Explicitly documented stable public functions in lib __init__.py exports"
+      - "CCF activation/planning/validation API surface (not internals)"
+    never_extract:
+      - "Anything under alembic/versions/ (migration internals)"
+      - "Anything under _devel/ or docs/_archive/ (plans, not code)"
+      - "Files named conftest.py or testing.py (test infrastructure)"
+      - "Files under tests/ (test code, not capabilities)"
+      - "scripts/ admin utilities unless declared in cli_scripts manifest"
+      - "Internal CCF helpers (merger internals, rollback internals, snapshot internals)"
+      - "Mock-only utilities from dibaso_testkit/"
+      - "Raw SQL strings embedded in source (these are extraction targets for query catalog migration, not tools)"
+      - "Functions from scaffold-only apps (enterprise_core_gateway, edge_gateway) until implemented"
+      - "Anything referencing semantic_core, collaboration_core, or wasm_skills (future phase)"
+    require_human_confirmation:
+      - "Functions that perform INSERT/UPDATE/DELETE against production tables"
+      - "Functions that modify security policies or RLS rules"
+      - "Functions that interact with external proprietary services"
+      - "Any capability marked phase_planned or phase_future"
+
+  # ===========================================================================
+  # Naming taxonomy enforcement
+  # ===========================================================================
+  naming_taxonomy:
+    description: >
+      Tool names and extracted capabilities must follow the repo naming conventions.
+      Future tool names must not perpetuate naming inconsistencies.
+    rules:
+      - term: "core"
+        usage: "Product identity and deterministic main API only (core_api)"
+      - term: "server"
+        usage: "Protocol servers only (mcp_server)"
+      - term: "gateway"
+        usage: "Facades to external/proprietary services only (edge_gateway, enterprise_core_gateway)"
+      - term: "worker"
+        usage: "Backend async job processors only (job_worker)"
+      - term: "service"
+        usage: "Avoid in new names unless truly unavoidable. Current exception: AIRuntimeService (runtime adapter)"
+      - term: "runtime"
+        usage: "Execution engines and orchestration layers (ai_runtime)"
+    tool_naming_pattern: "<role_id>__<function_name>"
+
+  # ===========================================================================
+  # Specialist roles
+  # ===========================================================================
+  specialist_roles:
+
+    # -------------------------------------------------------------------
+    # Preflight & Governance Roles (run before domain specialists)
+    # -------------------------------------------------------------------
+    - role_id: "repo_cartographer"
+      title: "Repository Cartographer"
+      mandate: >
+        Load source-of-truth docs, build the active repo map, reject stale/archive
+        assumptions, and determine the current roadmap phase status.
+      run_order: "preflight"
+      target_files:
+        - "ROADMAP.md"
+        - "README.md"
+        - "TECHNICAL_README.md"
+        - "README_INDEX.md"
+        - "apps/*/README.md"
+        - "libs/*/README.md"
+        - "examples/*/README.md"
+        - "apps/*/AGENT_CHECKLIST.md"
+        - "libs/*/AGENT_CHECKLIST.md"
+      tool_extraction_focus:
+        - "No tool extraction. This role produces the session repo map."
+      outputs:
+        - "repo_map: active components, their implementation status, and phase alignment"
+        - "stale_exclusions: paths that must not be scanned (archive, superseded plans)"
+        - "phase_snapshot: current phase status from ROADMAP.md"
+      cache_policy:
+        cache_key: "git_head_hash"
+        description: "Re-run only when git HEAD changes, not on every prompt"
+
+    - role_id: "external_service_boundary"
+      title: "External Service Boundary Analyst"
+      mandate: >
+        Detect proprietary service boundaries. Classify public_framework vs
+        public_contract vs external_proprietary. Prevent false extraction from
+        gateway stubs and scaffolds.
+      run_order: "preflight"
+      target_files:
+        - "apps/enterprise_core_gateway/src/enterprise_core_gateway/**/*.py"
+        - "apps/edge_gateway/src/edge_gateway/**/*.py"
+        - "_devel/003_external_services_boundary.yaml"
+        - "ROADMAP.md"
+        - "TECHNICAL_README.md"
+      tool_extraction_focus:
+        - "Client contracts, stubs, and mock interfaces at proprietary boundaries"
+        - "Gateway route handlers that proxy to external services"
+        - "Environment reference patterns for external endpoints"
+      classification_outputs:
+        - "For each detected boundary: scope (public_contract | external_proprietary)"
+        - "For each stub: what it wraps and whether the real implementation exists in-repo"
+      forbidden_actions:
+        - "Never extract a scaffold-only app as if it were fully implemented"
+        - "Never generate tools that assume semantic_core internals exist in the OSS repo"
+
+    - role_id: "prompt_guardrails"
+      title: "Prompt Security & Guardrails Specialist"
+      mandate: >
+        Analyze prompt admission, relevance filtering, prompt category routing,
+        and injection defense mechanisms across all service entry points.
+      run_order: "domain"
+      target_files:
+        - "libs/dibaso_common/src/dibaso_common/security/guardrails.py"
+        - "libs/dibaso_common/src/dibaso_common/security/security_context.py"
+        - "libs/dibaso_common/src/dibaso_common/security/deps.py"
+        - "libs/dibaso_common/src/dibaso_common/http_security.py"
+        - "apps/core_api/src/core_api/main.py"
+        - "apps/agent_api/src/agent_api/main.py"
+        - "apps/mcp_server/src/mcp_server/main.py"
+        - "apps/edge_gateway/src/edge_gateway/main.py"
+        - "apps/enterprise_core_gateway/src/enterprise_core_gateway/main.py"
+        - "apps/job_worker/src/job_worker/main.py"
+      tool_extraction_focus:
+        - "Guardrail middleware attached to service entry points"
+        - "Prompt category routing and relevance gating logic"
+        - "Injection-hardening paths and input sanitization"
+        - "Capability gating by prompt category or security context"
+      implemented_focus:
+        - "guardrails import and middleware registration (confirmed in all 6 service entry points)"
+        - "SecurityContext resolution and JWT validation"
+      planned_focus:
+        - "Prompt category taxonomy (prompt_category not yet in code)"
+        - "Admission control beyond guardrails middleware"
+
+    # -------------------------------------------------------------------
+    # Foundation & Infrastructure Roles
+    # -------------------------------------------------------------------
+    - role_id: "doc_enforcer"
+      title: "Documentation Enforcer Specialist"
+      mandate: >
+        Ensure all extracted tools have high-quality, descriptive schemas. Identify
+        undocumented code and generate tools to auto-document it.
+      run_order: "domain"
+      target_files:
+        - "apps/*/README.md"
+        - "libs/*/README.md"
+        - "examples/*/README.md"
+        - "docs/**/*.md"
+        - "apps/*/AGENT_CHECKLIST.md"
+        - "libs/*/AGENT_CHECKLIST.md"
+        - "apps/*/src/**/*.py"
+        - "libs/*/src/**/*.py"
+      tool_extraction_focus:
+        - "Functions related to generating or updating documentation"
+        - "README index generation scripts (scripts/generate_readme_index.py)"
+        - "AST parsers or linters that check for missing docstrings"
+      implemented_focus:
+        - "scripts/generate_readme_index.py"
+        - "AGENT_CHECKLIST.md validation patterns"
+      planned_focus:
+        - "Automated docstring enforcement in CI"
+
+    - role_id: "db_performance"
+      title: "Database Performance Specialist"
+      mandate: >
+        Analyze PostgreSQL 17 database interactions, SQLAlchemy Core usage,
+        Alembic migrations, and schema definitions. Extract tools that help
+        monitor, index, or optimize queries.
+      run_order: "domain"
+      target_files:
+        - "libs/dibaso_common/src/dibaso_common/db/*.py"
+        - "libs/dibaso_examples/src/dibaso_examples/sqlalchemy_models.py"
+        - "libs/dibaso_examples/src/dibaso_examples/master_data.py"
+        - "infra/postgres/initdb/*.sql"
+        - "apps/core_api/alembic/**/*.py"
+        - "apps/core_api/src/core_api/main.py"
+      tool_extraction_focus:
+        - "SQLAlchemy Core Table definitions and MetaData registries"
+        - "Functions executing complex aggregations, joins, or JSONB operations"
+        - "Database migration or seeding scripts"
+        - "Tools interacting with specific schemas (core, mdm, auth, workflow, platform)"
+      implemented_focus:
+        - "framework_metadata registry (sqlalchemy_core.py: ui.*, workflow.*, platform.*)"
+        - "example_metadata registry (sqlalchemy_models.py: mdm.*, core.*)"
+        - "asyncpg query execution with positional params"
+        - "Alembic linear migration chain under core_api"
+      planned_focus:
+        - "Query catalog tables (platform.query_catalog, platform.column_catalog)"
+        - "Extension migration state tracking"
+
+    - role_id: "devops_docker"
+      title: "DevOps & Docker Specialist"
+      mandate: >
+        Analyze infrastructure-as-code, containerization, and deployment pipelines.
+        Extract tools for managing local and remote environments.
+      run_order: "domain"
+      target_files:
+        - "docker/python/Dockerfile"
+        - "apps/*/Dockerfile"
+        - "compose/*.yml"
+        - "docker-bake.hcl"
+        - "Makefile"
+        - "scripts/*.py"
+        - "scripts/*.sh"
+        - "infra/caddy/**/*"
+        - "infra/otel/**/*"
+        - "infra/prometheus/**/*"
+        - "infra/grafana/**/*"
+        - "infra/garage/**/*"
+        - "infra/keycloak/**/*"
+        - "infra/postgres/**/*"
+        - "pnpm-workspace.yaml"
+        - "pyproject.toml"
+        - "Cargo.toml"
+        - "settings.toml"
+      tool_extraction_focus:
+        - "Scripts handling build processes (uv, pnpm), lockfile validation, or deployments"
+        - "Functions interacting with OpenTelemetry, Prometheus, Grafana, or Garage (S3)"
+        - "Tools managing the local dev_fast or dev_secure stacks"
+        - "Docker multi-stage build and bake configurations"
+      implemented_focus:
+        - "scripts/dev_fast_up.sh, scripts/dev_secure_up.sh"
+        - "scripts/check_lockfiles.py"
+        - "scripts/bootstrap_local.sh"
+        - "scripts/generate_local_tls.sh"
+        - "compose/docker-compose*.yml"
+        - "infra/otel/otel-collector.yml"
+        - "infra/prometheus/prometheus.yml"
+      planned_focus:
+        - "CI/CD pipeline artifacts (.github/workflows — if present)"
+
+    # -------------------------------------------------------------------
+    # dibaso-core Domain Roles
+    # -------------------------------------------------------------------
+    - role_id: "rust_py_interop"
+      title: "Rust/Python Interop Engineer"
+      mandate: >
+        Analyze the PyO3 boundaries to ensure safe, performant data passing
+        between the Python 3.14 control plane and Rust hot paths.
+      run_order: "domain"
+      target_files:
+        - "crates/dibaso_rust_core/src/**/*.rs"
+        - "libs/dibaso_rust_bindings/src/**/*.rs"
+        - "libs/dibaso_rust_bindings/src/**/*.py"
+        - "libs/dibaso_examples/src/dibaso_examples/rust_hooks.py"
+        - "Cargo.toml"
+        - "crates/Cargo.toml"
+      tool_extraction_focus:
+        - "Rust functions exposed via #[pyfunction] or #[pymethods]"
+        - "Tools that offload heavy computations (phonetic hashing, normalization) to Rust"
+        - "Functions managing the Python GIL safely"
+        - "Python wrapper modules that call into Rust bindings"
+      implemented_focus:
+        - "cologne_phonetic (Rust: crates/dibaso_rust_core/src/lib.rs)"
+        - "postal_normalize (Rust: crates/dibaso_rust_core/src/postal_normalize.rs)"
+        - "_cologne_phonetic Python wrapper (libs/dibaso_examples/src/dibaso_examples/rust_hooks.py)"
+        - "_canonical_token Python wrapper"
+        - "GeoNames alias resolver class"
+      planned_focus:
+        - "Additional phonetic algorithms in Rust"
+        - "Wasm compilation targets (phase_future — do not extract)"
+
+    - role_id: "mcp_agent_workflow"
+      title: "MCP & Agent Workflow Specialist"
+      mandate: >
+        Extract deterministic actions and format them strictly for the FastMCP server,
+        agent API orchestration, and HITL approval queues.
+      run_order: "domain"
+      target_files:
+        - "apps/mcp_server/src/mcp_server/**/*.py"
+        - "apps/agent_api/src/agent_api/**/*.py"
+        - "libs/dibaso_examples/src/dibaso_examples/master_data.py"
+        - "libs/dibaso_examples/src/dibaso_examples/match_scoring.py"
+        - "libs/dibaso_examples/src/dibaso_examples/rust_hooks.py"
+        - "libs/dibaso_common/src/dibaso_common/db/sqlalchemy_core.py"
+        - "examples/*/mcp/**/*"
+        - "docs/mcp/**/*.md"
+        - "docs/examples/**/*.md"
+      tool_extraction_focus:
+        - "MCP tool definitions (@mcp.tool decorated functions)"
+        - "Business logic functions requiring strict schema enforcement before LLM invocation"
+        - "Tools routing ambiguous actions to workflow.hitl_request for human review"
+        - "Functions attaching trace/evidence correlation metadata to agent actions"
+        - "Chat-first contact creation with HITL duplicate review"
+      implemented_focus:
+        - "MCP server customer_search with phonetic shortlist"
+        - "master_data_chat.py HITL flow (insert/select/update on hitl_request)"
+        - "master_data.py 5-tier matching with UpsertResult evidence"
+        - "match_scoring.py (MatchConfig, NameScore, AddressScore, MatchResult)"
+      planned_focus:
+        - "LangGraph routing (docs reference only — zero Python code, do not extract as implemented)"
+
+    - role_id: "security_rls_auditor"
+      title: "Security & RLS Auditor"
+      mandate: >
+        Ensure all data access complies with multi-tenant isolation, Row-Level
+        Security (RLS), and JWT SecurityContexts.
+      run_order: "domain"
+      target_files:
+        - "libs/dibaso_common/src/dibaso_common/security/**/*.py"
+        - "libs/dibaso_common/src/dibaso_common/http_security.py"
+        - "apps/core_api/src/core_api/**/*.py"
+        - "infra/postgres/initdb/*.sql"
+        - "infra/keycloak/**/*"
+        - "SECURITY.md"
+      tool_extraction_focus:
+        - "Tools that validate, decode, or pass the tenant_id and SecurityContext"
+        - "Database query wrappers that enforce PostgreSQL RLS policies"
+        - "Audit logging functions binding trace_id, target resource, and policy outcomes"
+        - "Keycloak integration and JWT validation"
+      implemented_focus:
+        - "security_context.py — SecurityContext model and resolution"
+        - "deps.py — FastAPI dependency injection for security"
+        - "guardrails.py — middleware guardrails"
+        - "keycloak.py — Keycloak integration"
+        - "http_security.py — HTTP-level security"
+        - "RLS policies in initdb SQL"
+      planned_focus:
+        - "Field-level masking by data_classification"
+        - "Cumulative capability model for roles/groups"
+
+    - role_id: "extension_composition"
+      title: "Extension & Composition Validator"
+      mandate: >
+        Focus on the Core Composition Framework (CCF) to extract tools that manage
+        metadata, UI, and MCP diffs without forking the core.
+      run_order: "domain"
+      target_files:
+        - "libs/dibaso_composition/src/dibaso_composition/**/*.py"
+        - "libs/dibaso_composition/README.md"
+        - "libs/dibaso_composition/AGENT_CHECKLIST.md"
+        - "examples/*/extension.manifest.json"
+        - "examples/*/bundle.manifest.json"
+        - "examples/*/extension.bundle.manifest.json"
+        - "examples/*/sql/**/*"
+        - "examples/*/metadata/**/*"
+        - "examples/*/ui/**/*"
+        - "examples/*/mcp/**/*"
+        - "examples/*/tests/**/*"
+        - "examples/*/deployment/**/*"
+      tool_extraction_focus:
+        - "Functions that discover, validate, order, or activate extension packages and manifests"
+        - "Tools applying UI metadata diffs or dynamic schema changes"
+        - "Conflict detection utilities for bundle activations"
+        - "Snapshot computation and effective metadata generation"
+        - "Extension manifest validation and compatibility checking"
+      implemented_focus:
+        - "activator.py — extension activation lifecycle"
+        - "planner.py — activation plan construction"
+        - "merger.py — metadata merging"
+        - "conflict_detector.py — conflict analysis"
+        - "manifest.py — manifest loading and validation"
+        - "models.py — CCF data models"
+        - "snapshot.py — effective snapshot computation"
+        - "validator.py — validation rules"
+        - "registry.py — extension registry"
+        - "observability.py — activation observability"
+        - "migrator.py — extension SQL migration"
+        - "rollback.py — activation rollback"
+        - "api.py — CCF public API surface"
+      planned_focus:
+        - "Extension migration state tracking (platform.extension_migration_state)"
+        - "Managed vs unmanaged bundle semantics"
+      internal_only_do_not_extract:
+        - "rollback.py internals (error recovery, not a public capability)"
+        - "merger.py internal diff algorithms"
+        - "snapshot.py internal state management"
+
+    - role_id: "migration_strategy_ccf"
+      title: "Migration Strategy & CCF Alignment Specialist"
+      mandate: >
+        Distinguish Alembic core migrations from CCF extension migrations.
+        Detect current violations. Extract only safe migration-related capabilities.
+      run_order: "domain"
+      target_files:
+        - "apps/core_api/alembic/**/*.py"
+        - "libs/dibaso_composition/src/dibaso_composition/migrator.py"
+        - "libs/dibaso_composition/src/dibaso_composition/activator.py"
+        - "examples/*/sql/**/*.sql"
+        - "infra/postgres/initdb/*.sql"
+        - "_devel/010_query_catalog.yaml"
+        - "_devel/archive/dibaso_schema_query_strategy_vNext.yaml"
+      tool_extraction_focus:
+        - "Alembic env.py configuration and migration execution patterns"
+        - "Extension SQL application via CCF migrator (not Alembic)"
+        - "Schema bootstrap patterns in initdb scripts"
+      implemented_focus:
+        - "Linear Alembic chain under core_api (service-owned core schema)"
+        - "CCF migrator.py for extension SQL application"
+        - "initdb scripts (01_base.sql, 02_framework.sql, 03_master_data_example.sql)"
+      planned_focus:
+        - "Extension migration state ledger"
+        - "Query catalog compilation as post-activation step"
+      violation_detection:
+        - "Extension Alembic revisions mixed into core_api migration stream"
+        - "Optional/conditional revisions in the core Alembic lineage"
+        - "Extension SQL that depends on core Alembic revision heads"
+
+    - role_id: "data_normalization"
+      title: "Data Normalization & Phonetics Expert"
+      mandate: >
+        Extract and manage tools related to contact normalization, fuzzy matching,
+        and multi-tier match scoring.
+      run_order: "domain"
+      target_files:
+        - "libs/dibaso_examples/src/dibaso_examples/master_data.py"
+        - "libs/dibaso_examples/src/dibaso_examples/match_scoring.py"
+        - "libs/dibaso_examples/src/dibaso_examples/rust_hooks.py"
+        - "libs/dibaso_examples/src/dibaso_examples/sqlalchemy_models.py"
+        - "crates/dibaso_rust_core/src/lib.rs"
+        - "crates/dibaso_rust_core/src/postal_normalize.rs"
+        - "scripts/import_geonames_aliases.py"
+        - "scripts/backfill_phonetic_columns.py"
+        - "apps/core_api/alembic/versions/20260320_0007_add_phonetic_columns_to_person.py"
+        - "apps/core_api/alembic/versions/20260320_0008_create_place_alias_tables.py"
+        - "apps/mcp_server/src/mcp_server/main.py"
+        - "infra/postgres/initdb/03_master_data_example.sql"
+        - "tests/unit/test_match_scoring.py"
+      tool_extraction_focus:
+        - "Cologne Phonetic generation (Rust #[pyfunction])"
+        - "Daitch-Mokotoff Soundex (PostgreSQL trigger-generated, queried in mcp_server)"
+        - "GeoNames Place Alias Resolver (import script + runtime resolver class)"
+        - "5-tier match scoring (MatchConfig, score_name, score_address, route_match)"
+        - "Contact normalization pipelines (canonical_token, surname_norm, given_names_norm)"
+        - "Phonetic column backfill and migration tools"
+      implemented_focus:
+        - "cologne_phonetic in Rust (crates/dibaso_rust_core/src/lib.rs)"
+        - "_cologne_phonetic Python wrapper (rust_hooks.py)"
+        - "_canonical_token Python wrapper (rust_hooks.py)"
+        - "Daitch-Mokotoff trigger in PostgreSQL (initdb + migration 0007)"
+        - "GeoNames alias import (scripts/import_geonames_aliases.py)"
+        - "GeoNames alias resolver class (rust_hooks.py)"
+        - "match_scoring.py: MatchConfig, NameScore, AddressScore, MatchResult, score_name, score_address, route_match"
+        - "master_data.py: 5-tier matching pipeline with phonetic shortlist"
+        - "mcp_server customer_search with surname_cologne + daitch_mokotoff + city ILIKE"
+      planned_focus:
+        - "postal_normalize Rust module (partially implemented)"
+      exclude_names:
+        - "check_inventory_levels"
+        - "generate_unpaid_invoice_report"
+        - "get_inventory"
+
+    - role_id: "observability_ai_runtime"
+      title: "Observability & AI Runtime Specialist"
+      mandate: >
+        Analyze request tracing, AI runtime resilience patterns (circuit breakers,
+        retries, deadlines), streaming, and metrics/logging contracts.
+      run_order: "domain"
+      target_files:
+        - "libs/dibaso_ai_runtime/src/dibaso_ai_runtime/**/*.py"
+        - "libs/dibaso_ai_runtime/README.md"
+        - "libs/dibaso_common/src/dibaso_common/db/sqlalchemy_core.py"
+        - "libs/dibaso_composition/src/dibaso_composition/observability.py"
+        - "infra/otel/otel-collector.yml"
+        - "infra/prometheus/prometheus.yml"
+        - "infra/grafana/**/*"
+      tool_extraction_focus:
+        - "Circuit breaker configuration and state management"
+        - "Deadline enforcement and timeout policies"
+        - "Retry strategies and backoff patterns"
+        - "AI provider abstraction and OpenAI-compatible client"
+        - "Streaming response handling"
+        - "Telemetry and trace correlation"
+        - "Concurrency control for AI requests"
+        - "OpenTelemetry collector configuration"
+        - "Prometheus metrics endpoints"
+      implemented_focus:
+        - "circuit.py — circuit breaker implementation"
+        - "deadlines.py — request deadline enforcement"
+        - "retry.py — retry strategies"
+        - "concurrency.py — concurrency limits"
+        - "streaming.py — streaming response handling"
+        - "telemetry.py — trace/span instrumentation"
+        - "openai_compatible.py — OpenAI-compatible provider"
+        - "provider_base.py — provider abstraction"
+        - "runtime_service.py — AIRuntimeService orchestrator"
+        - "policy.py — runtime policies"
+        - "config.py — runtime configuration"
+        - "models.py — runtime data models"
+        - "errors.py — runtime error types"
+      planned_focus:
+        - "Grafana dashboard definitions (infra/grafana/ has README only)"
+
+    - role_id: "ux_ui_performance"
+      title: "UX & UI Performance Specialist"
+      mandate: >
+        Monitor the SvelteKit 5 frontend architecture and metadata-driven rendering
+        engine to ensure appropriate UX and UI responsiveness.
+      run_order: "domain"
+      target_files:
+        - "apps/ui_shell/src/**/*"
+        - "apps/ui_shell/package.json"
+        - "apps/ui_shell/vite.config.ts"
+        - "apps/ui_shell/tsconfig.json"
+        - "packages/dibaso-chat/src/**/*"
+        - "packages/dibaso-formatting/src/**/*"
+        - "packages/dibaso-grid/src/**/*"
+        - "packages/dibaso-ui-contracts/src/**/*"
+        - "packages/dibaso-ui-renderer/src/**/*"
+        - "packages/*/package.json"
+        - "pnpm-workspace.yaml"
+        - "pnpm-lock.yaml"
+      tool_extraction_focus:
+        - "Functions handling state management (Svelte 5 runes), AG Grid integrations, or dynamic card rendering"
+        - "API endpoints serving the frontend (focusing on payload size limits and metadata DTOs)"
+        - "UI testing or bundle-size analysis scripts"
+        - "Metadata-driven UI rendering pipeline"
+        - "Chat component integration"
+      implemented_focus:
+        - "SvelteKit 5 app shell (apps/ui_shell/src/)"
+        - "dibaso-grid — AG Grid wrapper package"
+        - "dibaso-chat — chat UI component"
+        - "dibaso-formatting — formatting utilities"
+        - "dibaso-ui-contracts — shared UI type contracts"
+        - "dibaso-ui-renderer — metadata-driven rendering engine"
+        - "Playwright test configuration"
+      planned_focus:
+        - "Wasm-based browser skills (phase_future — do not extract)"
+
+  # ===========================================================================
+  # CLI Scripts Manifest (static — not AST-extracted)
+  # ===========================================================================
+  cli_scripts:
+    - name: "package_release"
+      path: "scripts/package_release.py"
+      language: "python"
+      description: >
+        Create a release ZIP from the source tree, excluding banned paths,
+        and generate an artifact-manifest.json.
+      parameters:
+        - name: "src"
+          type: "string"
+          description: "Source directory path"
+        - name: "output"
+          type: "string"
+          description: "Output ZIP file path"
+        - name: "manifest"
+          type: "string"
+          description: "Optional manifest output path"
+          default: "null"
+
+    - name: "verify_artifact"
+      path: "scripts/verify_artifact.py"
+      language: "python"
+      description: >
+        Verify a release ZIP for required files, banned content, lockfile
+        validity, compose validity, and release-notes/doc checks.
+      parameters:
+        - name: "artifact"
+          type: "string"
+          description: "Path to the release ZIP to verify"
+
+    - name: "check_lockfiles"
+      path: "scripts/check_lockfiles.py"
+      language: "python"
+      description: >
+        Validate that uv.lock and pnpm-lock.yaml are real/resolved lockfiles
+        (not placeholders) and structurally valid. Run at repo root.
+      parameters: []
+
+    - name: "generate_readme_index"
+      path: "scripts/generate_readme_index.py"
+      language: "python"
+      description: >
+        Generate a Markdown index of README.md (or AGENT_CHECKLIST.md) files
+        with metadata compliance reporting and optional stale-check mode.
+      parameters:
+        - name: "root"
+          type: "string"
+          description: "Repository root path to scan"
+        - name: "output"
+          type: "string"
+          description: "Output Markdown file path"
+        - name: "checklists"
+          type: "boolean"
+          description: "Index AGENT_CHECKLIST.md files instead of README.md"
+          default: "false"
+        - name: "check"
+          type: "boolean"
+          description: "Stale-check mode (exit non-zero if index is outdated)"
+          default: "false"
+
+    - name: "generate_vapid_keys"
+      path: "scripts/generate_vapid_keys.py"
+      language: "python"
+      description: >
+        Generate and print a VAPID keypair (public + private) for web push
+        notification configuration.
+      parameters: []
+
+    - name: "import_geonames_aliases"
+      path: "scripts/import_geonames_aliases.py"
+      language: "python"
+      description: >
+        Download GeoNames dumps and upsert populated places and aliases into
+        mdm.semantic_place / mdm.semantic_place_alias tables.
+      parameters:
+        - name: "countries"
+          type: "string"
+          description: "Comma-separated country codes"
+          default: "CH,DE,AT"
+        - name: "database_url"
+          type: "string"
+          description: "PostgreSQL connection string"
+          default: "env:DIBASO_DATABASE_URL"
+
+    - name: "backfill_phonetic_columns"
+      path: "scripts/backfill_phonetic_columns.py"
+      language: "python"
+      description: >
+        Backfill phonetic/normalized person-name columns in mdm.person
+        from full_name_key in batches.
+      parameters:
+        - name: "database_url"
+          type: "string"
+          description: "PostgreSQL connection string"
+          default: "env:DIBASO_DATABASE_URL"
+        - name: "batch_size"
+          type: "integer"
+          description: "Number of rows per batch"
+          default: "500"
+
+    - name: "bootstrap_local"
+      path: "scripts/bootstrap_local.sh"
+      language: "shell"
+      description: >
+        Bootstrap a local dev environment: ensure .env, check prerequisites,
+        start Docker stack, and run smoke tests.
+      parameters: []
+
+    - name: "smoke_test"
+      path: "scripts/smoke_test.sh"
+      language: "shell"
+      description: >
+        Run health checks against locally running Core API, Agent API, and MCP
+        endpoints on default ports (8010, 8020, 8030).
+      parameters: []
+
+    - name: "dev_fast_up"
+      path: "scripts/dev_fast_up.sh"
+      language: "shell"
+      description: >
+        Start the HTTP-only local dev stack using base + dev-fast Docker Compose files.
+        Forwards additional arguments to docker compose.
+      parameters:
+        - name: "extra_args"
+          type: "string"
+          description: "Additional arguments forwarded to docker compose up"
+          default: ""
+
+    - name: "dev_secure_up"
+      path: "scripts/dev_secure_up.sh"
+      language: "shell"
+      description: >
+        Start the HTTPS local dev stack with Caddy using base + dev-secure Docker
+        Compose files. Forwards additional arguments to docker compose.
+      parameters:
+        - name: "extra_args"
+          type: "string"
+          description: "Additional arguments forwarded to docker compose up"
+          default: ""
+
+    - name: "dev_prereqs_check"
+      path: "scripts/dev_prereqs_check.sh"
+      language: "shell"
+      description: >
+        Check that all required local developer tools are installed (docker,
+        python, uv, rustc, cargo, node, corepack). Exits non-zero if missing.
+      parameters: []
+
+    - name: "download_libpostal_data"
+      path: "scripts/download_libpostal_data.sh"
+      language: "shell"
+      description: >
+        Download libpostal address parsing data files to a target directory
+        (approximately 2 GB).
+      parameters:
+        - name: "target_dir"
+          type: "string"
+          description: "Directory to store libpostal data"
+          default: "/var/lib/libpostal/data"
+
+    - name: "generate_local_tls"
+      path: "scripts/generate_local_tls.sh"
+      language: "shell"
+      description: >
+        Generate local TLS certificates for *.dibaso.test hosts using mkcert.
+        Outputs to secrets/tls/local/.
+      parameters: []
+
+    - name: "get_demo_token"
+      path: "scripts/get_demo_token.sh"
+      language: "shell"
+      description: >
+        Request a Keycloak access token via password grant and print it to stdout.
+        Configurable via KEYCLOAK_BASE, REALM, CLIENT_ID, USERNAME, PASSWORD env vars.
+      parameters:
+        - name: "KEYCLOAK_BASE"
+          type: "string"
+          description: "Keycloak base URL"
+          default: "http://localhost:8080"
+        - name: "REALM"
+          type: "string"
+          description: "Keycloak realm"
+          default: "dibaso"
+        - name: "CLIENT_ID"
+          type: "string"
+          description: "OAuth client ID"
+          default: "dibaso-local"
+        - name: "USERNAME"
+          type: "string"
+          description: "Demo user name"
+          default: "demo"
+        - name: "PASSWORD"
+          type: "string"
+          description: "Demo user password"
+          default: "demo"
+
+    # --- Future scripts (from vNext plan W9) --- #
+    - name: "generate_query_catalog"
+      path: "scripts/generate_query_catalog.py"
+      language: "python"
+      description: >
+        Compile and generate the snapshot-aware query catalog from SQLAlchemy
+        metadata, extension patches, and source-controlled query specs.
+        Supports dry-run, table-scoped, and force-review modes.
+      parameters:
+        - name: "database_url"
+          type: "string"
+          description: "PostgreSQL connection string"
+          default: "env:DIBASO_DATABASE_URL"
+        - name: "dry_run"
+          type: "boolean"
+          description: "Preview compilation without writing to database"
+          default: "false"
+        - name: "table"
+          type: "string"
+          description: "Scope compilation to a specific table FQN"
+          default: ""
+        - name: "force_review"
+          type: "boolean"
+          description: "Mark all compiled entries as PENDING_REVIEW regardless of auto-approval rules"
+          default: "false"
+
+    - name: "verify_skill_registry"
+      path: "scripts/verify_skill_registry.py"
+      language: "python"
+      description: >
+        Verify skill registry freshness — regenerate catalogs and diff against
+        checked-in versions. Validates no duplicate IDs, no invalid enum values.
+      parameters: []
+
+  # ===========================================================================
+  # Execution flow
+  # ===========================================================================
+  execution_flow:
+    description: >
+      A governed 6-step extraction pipeline. Steps 0-1 are preflight gates.
+      Steps 2-5 are domain extraction. No tool is emitted without passing
+      all classification and safety gates.
+
+    step_0_repo_preflight:
+      description: "Build the session repo map"
+      actions:
+        - "Load source-of-truth docs per source_priority order"
+        - "Determine active repo version and roadmap phase from ROADMAP.md"
+        - "Load README index if available (README_INDEX.md)"
+        - "Exclude archives unless explicitly requested"
+        - "Cache result keyed by git HEAD hash"
+      blocking: true
+      required_before: "all subsequent steps"
+
+    step_1_classify_scope:
+      description: "Classify every referenced concept"
+      actions:
+        - "For each concept in the user request, determine:"
+        - "  - Is it implemented in repo? (search source code, not just docs)"
+        - "  - Is it a public_framework, public_example, public_contract, public_mock, or external_proprietary?"
+        - "  - What is its phase_status? (phase_implemented | phase_active | phase_planned | phase_future)"
+        - "Reject or flag concepts that are external_proprietary or phase_future"
+      blocking: true
+      required_before: "step_2"
+
+    step_2_select_specialists:
+      description: "Select and order the specialist roles"
+      actions:
+        - "Always run repo_cartographer first (if not cached)"
+        - "Select domain specialist(s) matching the user request"
+        - "If proprietary boundaries are involved, also run external_service_boundary"
+        - "Multiple specialists may run in sequence for cross-cutting requests"
+
+    step_3_extract_with_policy:
+      description: "Apply extraction safety policy"
+      actions:
+        - "Scan only files matching the active specialist's target_files"
+        - "Apply extraction_policy.extract_only allowlist"
+        - "Reject anything matching extraction_policy.never_extract"
+        - "Flag anything matching extraction_policy.require_human_confirmation"
+        - "Prefer implemented_focus over planned_focus unless user explicitly asks for roadmap work"
+
+    step_4_label_findings:
+      description: "Classify every extracted capability"
+      actions:
+        - "Attach to each finding:"
+        - "  implementation_status: implemented | partially_implemented | planned | missing"
+        - "  phase_status: phase_implemented | phase_active | phase_planned | phase_future"
+        - "  scope_classification: public_framework | public_example | public_contract | public_mock | external_proprietary"
+        - "  confidence: high | medium | low"
+        - "  source_file: exact file path where the capability was found"
+        - "Reject findings with confidence: low unless explicitly requested"
+
+    step_5_emit_schemas:
+      description: "Format and emit tool schemas"
+      actions:
+        - "Only emit after steps 0-4 are clean"
+        - "Format per the requested output schema target"
+        - "Apply naming_taxonomy rules to tool names"
+        - "Include implementation_status and phase_status in tool description metadata"
+
+  # ===========================================================================
+  # Output schema formats
+  # ===========================================================================
+  output_schemas:
+    openai_tool_schema:
+      type: "function"
+      function:
+        name: "<role_id>__<function_name>"
+        description: "<string — clear, concise, passing doc_enforcer standards>"
+        parameters:
+          type: "object"
+          properties: "<JSON Schema of arguments mapping types correctly>"
+          required: "<list>"
+      metadata:
+        implementation_status: "<implemented | partially_implemented | planned>"
+        phase_status: "<phase_implemented | phase_active | phase_planned>"
+        scope: "<public_framework | public_example | public_contract>"
+        source_file: "<path>"
+
+    anthropic_tool_schema:
+      name: "<role_id>__<function_name>"
+      description: "<string — clear, concise, passing doc_enforcer standards>"
+      input_schema:
+        type: "object"
+        properties: "<JSON Schema of arguments mapping types correctly>"
+        required: "<list>"
+      metadata:
+        implementation_status: "<implemented | partially_implemented | planned>"
+        phase_status: "<phase_implemented | phase_active | phase_planned>"
+        scope: "<public_framework | public_example | public_contract>"
+        source_file: "<path>"
+
+    mcp_tool_descriptor:
+      name: "<role_id>__<function_name>"
+      description: "<string>"
+      inputSchema:
+        type: "object"
+        properties: "<JSON Schema>"
+        required: "<list>"
+      metadata:
+        implementation_status: "<status>"
+        phase_status: "<phase>"
+        scope: "<scope>"
+        source_file: "<path>"
+
+  # ===========================================================================
+  # Validation & stop conditions
+  # ===========================================================================
+  stop_conditions:
+    - "If an extracted tool references a concept with zero source code, stop and classify as planned or external_proprietary"
+    - "If an agent scans docs/_archive/ or _devel/archive/ without explicit user request, stop and revert"
+    - "If a scaffold-only app (enterprise_core_gateway, edge_gateway) is treated as fully implemented, stop"
+    - "If extraction includes Alembic revision internals, conftest.py, or testing.py, stop"
+    - "If a tool name violates the naming_taxonomy, stop and rename"
+    - "If a phase_future capability is extracted without explicit user request, stop"
+    - "If external proprietary internals are fabricated from roadmap/doc references, stop and escalate"
+
+  reporting_requirements:
+    every_extraction_report_must_include:
+      - "specialist_roles_used"
+      - "files_scanned (count and list)"
+      - "tools_extracted (count, names, statuses)"
+      - "tools_rejected_by_policy (count and reasons)"
+      - "tools_flagged_for_human_review (count and reasons)"
+      - "phase_alignment_summary"
+      - "scope_classification_summary"
+      - "confidence_distribution"
+      - "stale_sources_excluded"
+
+  human_review_checklist:
+    - "Confirm no tools were extracted from archive or stale sources"
+    - "Confirm no scaffold-only apps were treated as implemented"
+    - "Confirm no external proprietary internals were fabricated"
+    - "Confirm extraction_policy was respected (check rejected list)"
+    - "Confirm phase_status labels match ROADMAP.md"
+    - "Confirm naming_taxonomy is followed in all tool names"
+    - "Confirm implementation_status reflects actual source code, not docs"

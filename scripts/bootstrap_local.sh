@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ ! -f ".env" ]]; then
+  echo "No .env found; copying from .env.example"
+  cp .env.example .env
+fi
+
+echo "Checking local prerequisites..."
+./scripts/dev_prereqs_check.sh
+
+echo "Starting stack..."
+docker compose -f compose/docker-compose.yml up -d --build
+
+echo "Optional: enable the 'full' profile (OpenSearch + Knowledge Service)"
+echo "  docker compose -f compose/docker-compose.yml --profile full up -d --build"
+
+echo "Running smoke test..."
+./scripts/smoke_test.sh

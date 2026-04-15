@@ -1,0 +1,812 @@
+
+# Collaboration implementation strategy for dibaso-core.
+# IMPORTANT CONTEXT:
+# - The repository is the new baseline after historical Phase 0 / Phase 1 closure.
+# - This plan is for the next active roadmap concern previously called "Collaboration Core".
+# - Naming has been re-evaluated against the repo naming taxonomy:
+#   * "core" is reserved for the product identity (dibaso-core) and core_api.
+#   * "service" should only be used when a deployable service boundary is real and necessary.
+#   * "engine" should be used only for algorithmic/pure subsystems.
+# - Therefore the recommended phase/capability name is "Collaboration Foundation".
+# - Package-level implementation should use `dibaso_collaboration`, not `dibaso_collaboration_core`, `...service`, or `...engine`.
+# - No dedicated collaboration microservice is required in the first implementation wave.
+#   The best fit against the current repo is:
+#     * shared library: libs/dibaso_collaboration/
+#     * HTTP APIs in apps/core_api/
+#     * realtime fan-out + push delivery in apps/job_worker/
+#     * UI/inbox/comment panels in apps/ui_shell/
+# - The existing push/PWA slice is a substrate to reuse, not a reason to create a new standalone service.
+
+schema_version: "1.0"
+plan_id: "collaboration_foundation_v1"
+repository_baseline: "dibaso-core current baseline (post historical Phase 0 and Phase 1)"
+last_updated: "2026-03-26"
+status: "complete"
+completed_at: "2026-03-26"
+owner: "future agents + human maintainers"
+
+companion_plans:
+  - plan_id: "platform_event_envelope_v1"
+    file: "008_platform_event_envelope.yaml"
+    relationship: >-
+      PEE-001 from 008 creates the shared EventEnvelope in
+      libs/dibaso_common/src/dibaso_common/eventing/. COLLAB-003 in this plan
+      should import that base envelope rather than inventing its own.
+      PEE-001 should be executed before or in parallel with COLLAB-003.
+
+executive_decision:
+  phase_name:
+    old: "Collaboration Core"
+    current_phase_number: 1
+    phase_number_action: "Keep Phase 1 numbering; only rename the phase title."
+    alternatives_considered:
+      - "Collaboration Service"
+      - "Collaboration Engine"
+      - "Collaboration Layer"
+      - "Collaboration Foundation"
+    decision: "Collaboration Foundation"
+    rationale:
+      - "Core conflicts with the repo naming taxonomy, where core should refer only to the product identity and the deterministic main API."
+      - "Service would incorrectly imply a mandatory standalone deployable app; the current repo is better served by library + core_api + job_worker integration."
+      - "Engine would imply an algorithmic subsystem, which is not accurate for comments, annotations, groups, inboxes, and notification fan-out."
+      - "Foundation correctly signals a cross-cutting capability that other domain packs and future services will build upon."
+  package_name:
+    decision: "libs/dibaso_collaboration"
+    rationale:
+      - "Short, taxonomy-aligned, reusable across core_api, job_worker, and ui_shell."
+  deployable_boundary:
+    initial_decision: "No standalone collaboration service in the first wave."
+    rationale:
+      - "Current repo already has core_api for authenticated deterministic APIs, ui_shell for UX, and job_worker for async/runtime fan-out."
+      - "Creating a new service now would add infrastructure and docs burden before proving the domain model."
+    future_option:
+      service_name: "apps/collaboration_api"
+      trigger_conditions:
+        - "Cross-product collaboration traffic becomes materially heavy."
+        - "Independent scaling, ownership, or external exposure is needed."
+        - "The API surface becomes too large or operationally distinct for core_api."
+
+mission_alignment:
+  primary_goal: "Add first-class comments, annotations, mentions, subscriptions, inboxes, realtime updates, and push-notification support to the framework while preserving deterministic core writes, on-prem operability, row/field security, and agent-readability."
+  why_now:
+    - "The current repo already has a push/PWA substrate and a metadata-driven UI shell, making collaboration a natural next foundational capability."
+    - "Projects, approvals, document review, enterprise-core integration, and future semantic work all benefit from a resource-centric collaboration model."
+    - "The framework needs a clear way to attach discussion, evidence, and notifications to business objects and resources without inventing per-module silos."
+
+research_basis:
+  sources:
+    - id: "w3c_web_annotation"
+      url: "https://www.w3.org/TR/annotation-model/"
+      takeaway: "Use the Web Annotation Data Model as the conceptual basis for out-of-band annotations with bodies, targets, and selectors."
+    - id: "w3c_selectors_states"
+      url: "https://www.w3.org/TR/selectors-states/"
+      takeaway: "TextQuoteSelector, TextPositionSelector, and state concepts are useful for stable annotation anchoring."
+    - id: "mdn_sse"
+      url: "https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events"
+      takeaway: "SSE/EventSource is a good default for one-way realtime event delivery to browsers."
+    - id: "mdn_sse_usage"
+      url: "https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events/Using_server-sent_events"
+      takeaway: "SSE requires text/event-stream and is a simple fit for notifications and inbox updates."
+    - id: "mdn_websockets"
+      url: "https://developer.mozilla.org/en-US/docs/Web/API/WebSockets_API"
+      takeaway: "WebSockets are useful for bidirectional sessions but are not necessary for the first collaboration slice if one-way updates suffice."
+    - id: "mdn_service_worker"
+      url: "https://developer.mozilla.org/en-US/docs/Web/API/Service_Worker_API"
+      takeaway: "Service workers require secure contexts (HTTPS or localhost) and are the correct substrate for background push handling."
+    - id: "mdn_notifications"
+      url: "https://developer.mozilla.org/en-US/docs/Web/API/Notifications_API"
+      takeaway: "Notifications API enables system-level user notifications outside the page viewport."
+    - id: "mdn_notifications_usage"
+      url: "https://developer.mozilla.org/en-US/docs/Web/API/Notifications_API/Using_the_Notifications_API"
+      takeaway: "Use browser notifications carefully and only with user permission and a clear relevance policy."
+    - id: "cloudevents"
+      url: "https://cloudevents.io/"
+      takeaway: "A CloudEvents-like event envelope is a good inspiration for collaboration eventing and outbox semantics."
+    - id: "keycloak_authz_services"
+      url: "https://www.keycloak.org/docs/latest/authorization_services/index.html"
+      takeaway: "Keycloak should remain the coarse-grained authn/authz system; business-data collaboration permissions remain in dibaso."
+    - id: "keycloak_fgap_v2"
+      url: "https://www.keycloak.org/2025/05/fgap-kc-26-2"
+      takeaway: "Fine-grained admin permissions are useful for delegated administration in Keycloak itself, not as a replacement for dibaso domain authorization."
+    - id: "openfga_roles_permissions"
+      url: "https://openfga.dev/docs/modeling/roles-and-permissions"
+      takeaway: "Relationship-based access ideas are useful inspiration for group/resource membership modeling, but the first wave should stay within the current Postgres/RLS architecture."
+    - id: "openfga_object_relationships"
+      url: "https://openfga.dev/docs/modeling/building-blocks/object-to-object-relationships"
+      takeaway: "Object-to-object relationship modeling is a useful conceptual input for collaboration resources and group attachments."
+  summary:
+    - "Implement comments/annotations using a resource-centric model inspired by W3C Web Annotation, but keep persistence relational and framework-native."
+    - "Use SSE for active-session realtime delivery and reuse existing Web Push/PWA support for background notifications."
+    - "Use a CloudEvents-like envelope for collaboration events and outbox entries."
+    - "Keep Keycloak for authentication/coarse roles and use dibaso tables + RLS for collaboration-specific authorization."
+    - "Do not add OpenFGA or a standalone collaboration service in the first wave; borrow its relationship ideas conceptually only."
+
+current_repo_assessment:
+  existing_assets_to_reuse:
+    - component: "apps/core_api/src/core_api/push_api.py"
+      value: "Push subscription persistence and test-delivery endpoint already exist."
+    - component: "libs/dibaso_common/src/dibaso_common/notifications/web_push.py"
+      value: "Shared Web Push runtime exists and should be reused."
+    - component: "apps/ui_shell/src/service-worker.ts"
+      value: "PWA/service-worker substrate exists."
+    - component: "apps/ui_shell/src/lib/components/PushNotificationPanel.svelte"
+      value: "There is already a UI entry point for push notifications."
+    - component: "libs/dibaso_common/src/dibaso_common/security/security_context.py"
+      value: "SecurityContext can be extended to support collaboration authorization checks."
+    - component: "infra/postgres/initdb/01_base.sql"
+      value: "Platform/workflow/audit schemas already exist and can host collaboration tables."
+    - component: "libs/dibaso_common/src/dibaso_common/observability/*"
+      value: "Request tracing, metrics, and audit hooks are available for collaboration APIs and worker fan-out."
+  known_gaps:
+    - "No principal_party_link yet in the baseline framework tables."
+    - "No collaboration groups or memberships."
+    - "No generic resource registry / URN-based resource attachment model."
+    - "No thread/comment/annotation tables."
+    - "No notification event / inbox tables."
+    - "No SSE endpoint for live inbox/event delivery."
+    - "No framework-wide visibility model for collaboration entities."
+    - "No collaboration-specific APIs or UI components beyond the push substrate."
+
+principles:
+  - id: "P1"
+    text: "Deterministic truth stays deterministic: collaboration writes go through typed APIs and database constraints, never freeform model writes."
+  - id: "P2"
+    text: "Collaboration attaches to explicit resources/entities via stable identifiers (resource_urn / entity_ref), never to ad-hoc UI state."
+  - id: "P3"
+    text: "Authorization is layered: Keycloak handles identity and coarse role issuance; dibaso handles group membership, row/field visibility, and collaboration-specific policies."
+  - id: "P4"
+    text: "Realtime delivery is one-way by default (SSE) and background delivery uses Web Push; do not introduce bidirectional websocket complexity until a real use case exists."
+  - id: "P5"
+    text: "Annotations are out-of-band and survivable: the stored annotation model must remain valid even if the target document/resource changes representation."
+  - id: "P6"
+    text: "Every collaboration event must be observable, auditable, and replayable enough for support and governance."
+  - id: "P7"
+    text: "The first wave should create a foundation, not a product-complete messaging system; avoid overbuilding chat, CRDT, or federated collaboration too early."
+
+naming_taxonomy:
+  approved_terms:
+    roadmap_phase: "Collaboration Foundation"
+    library: "dibaso_collaboration"
+    eventual_optional_service: "collaboration_api"
+    browser_runtime_term: "PWA service worker"
+    backend_async_term: "job worker"
+  rejected_terms:
+    - term: "Collaboration Core"
+      reason: "Conflicts with the repo taxonomy where 'core' should be reserved for the product identity and core_api."
+    - term: "Collaboration Service"
+      reason: "Implies an immediate standalone deployable boundary, which is not the best first implementation against the current repo."
+    - term: "Collaboration Engine"
+      reason: "Implies a pure algorithmic subsystem; collaboration here is data model + APIs + delivery + UI + policy, not only an engine."
+
+target_repo_additions:
+  libraries:
+    - path: "libs/dibaso_collaboration/"
+      purpose: "Shared collaboration domain models, repositories, contracts, service functions, event envelopes, and authorization helpers."
+      required_files:
+        - "README.md"
+        - "AGENT_CHECKLIST.md"
+        - "pyproject.toml"
+        - "src/dibaso_collaboration/__init__.py"
+        - "src/dibaso_collaboration/models.py"
+        - "src/dibaso_collaboration/contracts.py"
+        - "src/dibaso_collaboration/repository.py"
+        - "src/dibaso_collaboration/services.py"
+        - "src/dibaso_collaboration/authorization.py"
+        - "src/dibaso_collaboration/events.py"
+        - "src/dibaso_collaboration/selectors.py"
+        - "src/dibaso_collaboration/sse.py"
+        - "src/dibaso_collaboration/testing.py"
+  backend_changes:
+    - path: "apps/core_api/src/core_api/collaboration_api.py"
+      purpose: "Collaboration Foundation HTTP routes."
+    - path: "apps/job_worker/src/job_worker/collaboration_jobs.py"
+      purpose: "Async fan-out, inbox delivery, push delivery, cleanup, and replay-safe event handling."
+  frontend_changes:
+    - path: "apps/ui_shell/src/lib/components/NotificationCenter.svelte"
+      purpose: "Framework inbox / unread state / notification list UI."
+    - path: "apps/ui_shell/src/lib/components/ThreadPanel.svelte"
+      purpose: "Thread/comment panel reusable across cards/resources."
+    - path: "apps/ui_shell/src/lib/components/AnnotationSidebar.svelte"
+      purpose: "Annotation list and create/edit UI."
+    - path: "apps/ui_shell/src/lib/collaboration/eventSource.ts"
+      purpose: "SSE client wrapper for collaboration events."
+    - path: "apps/ui_shell/src/lib/collaboration/annotations.ts"
+      purpose: "Annotation request/selector helper layer."
+  database:
+    schema: "collab"
+    note: "Use a dedicated schema to keep collaboration concerns explicit and separable from workflow/platform/auth."
+    required_tables:
+      - name: "collab.group"
+      - name: "collab.group_membership"
+      - name: "collab.resource_link"
+      - name: "collab.thread"
+      - name: "collab.comment"
+      - name: "collab.annotation"
+      - name: "collab.notification_event"
+      - name: "collab.notification_inbox"
+      - name: "collab.notification_delivery_attempt"
+      - name: "platform.principal_party_link"
+  docs:
+    - path: "docs/architecture/collaboration_foundation.md"
+    - path: "docs/examples/collaboration_foundation_demo.md"
+    - path: "docs/development/collaboration_local_dev.md"
+    - path: "docs/agents/checklists/collaboration_foundation.yaml"
+
+data_model:
+  principal_linking:
+    rationale: "A collaboration system must know whether a logged-in principal corresponds to a business party/person and whether they are internal or external."
+    tables:
+      - name: "platform.principal_party_link"
+        columns:
+          - "principal_id uuid pk/fk to platform principal or auth principal table"
+          - "party_id uuid not null"
+          - "link_type text not null"
+          - "login_allowed boolean not null default true"
+          - "active_from timestamptz null"
+          - "active_to timestamptz null"
+          - "created_at timestamptz not null default now()"
+        notes:
+          - "This table is a collaboration and security prerequisite, not optional nice-to-have."
+  groups:
+    tables:
+      - name: "collab.group"
+        columns:
+          - "group_id uuid pk"
+          - "tenant_id uuid not null"
+          - "group_type text not null"
+          - "name text not null"
+          - "system_managed boolean not null default false"
+          - "context_entity_type text null"
+          - "context_entity_id text null"
+          - "visibility_scope text not null default 'GROUP_SHARED'"
+          - "created_by uuid null"
+          - "created_at timestamptz not null default now()"
+          - "updated_at timestamptz not null default now()"
+        examples:
+          - "project:123:members"
+          - "project:123:internal"
+          - "partner:vendor-44:workspace"
+      - name: "collab.group_membership"
+        columns:
+          - "group_id uuid not null"
+          - "principal_id uuid not null"
+          - "role_in_group text not null default 'member'"
+          - "active_from timestamptz null"
+          - "active_to timestamptz null"
+          - "created_at timestamptz not null default now()"
+        constraints:
+          - "pk(group_id, principal_id)"
+  resource_linking:
+    rationale: "Comments and annotations must attach to stable resources/entities without forcing every domain pack to reinvent collaboration tables."
+    table:
+      name: "collab.resource_link"
+      columns:
+        - "resource_urn text not null"
+        - "tenant_id uuid not null"
+        - "resource_kind text not null"
+        - "entity_type text null"
+        - "entity_id text null"
+        - "visibility_scope text not null"
+        - "group_id uuid not null"
+        - "owner_principal_id uuid null"
+        - "metadata_json jsonb not null default '{}'::jsonb"
+        - "created_at timestamptz not null default now()"
+        - "updated_at timestamptz not null default now()"
+      constraints:
+        - "pk(resource_urn, group_id)"
+        - "unique(resource_urn, tenant_id, group_id)"
+      notes:
+        - "This is not a replacement for the main document/resource registries; it is the collaboration attachment index."
+        - "Composite PK allows the same resource to participate in multiple collaboration contexts (e.g., different groups or visibility scopes)."
+  threads_and_comments:
+    tables:
+      - name: "collab.thread"
+        columns:
+          - "thread_id uuid pk"
+          - "tenant_id uuid not null"
+          - "resource_urn text not null"
+          - "thread_kind text not null default 'discussion'"
+          - "visibility_scope text not null"
+          - "group_id uuid null"
+          - "status text not null default 'open'"
+          - "created_by uuid null"
+          - "created_at timestamptz not null default now()"
+          - "updated_at timestamptz not null default now()"
+      - name: "collab.comment"
+        columns:
+          - "comment_id uuid pk"
+          - "thread_id uuid not null"
+          - "parent_comment_id uuid null"
+          - "author_principal_id uuid not null"
+          - "body_markdown text not null"
+          - "mentions_json jsonb not null default '[]'::jsonb"
+          - "is_system_generated boolean not null default false"
+          - "edited_at timestamptz null"
+          - "created_at timestamptz not null default now()"
+          - "updated_at timestamptz not null default now()"
+        notes:
+          - "Use parent_comment_id for threads/replies; do not create a second reply table."
+  annotations:
+    rationale: "Adopt the concepts of the W3C Web Annotation model without forcing a full RDF runtime."
+    naming_guidance:
+      - "Use body + target language in docs and code comments."
+      - "Store selectors in JSON, validated against dibaso contracts."
+    table:
+      name: "collab.annotation"
+      columns:
+        - "annotation_id uuid pk"
+        - "tenant_id uuid not null"
+        - "resource_urn text not null"
+        - "thread_id uuid null"
+        - "author_principal_id uuid not null"
+        - "body_markdown text null"
+        - "target_selector_json jsonb not null"
+        - "selector_type text not null"
+        - "state_json jsonb null"
+        - "created_at timestamptz not null default now()"
+        - "updated_at timestamptz not null default now()"
+      selector_types_initial:
+        - "WHOLE_RESOURCE"
+        - "TEXT_QUOTE"
+        - "TEXT_POSITION"
+        - "PDF_PAGE_BOX"
+        - "IMAGE_REGION"
+        - "EMAIL_PART"
+      implementation_notes:
+        - "TEXT_QUOTE should store the quote and optionally prefix/suffix."
+        - "TEXT_POSITION should store start/end offsets and only be allowed when the rendering pipeline can guarantee a stable representation."
+        - "When using brittle selectors like text position, store state_json with resource revision/hash where possible."
+  notifications:
+    rationale: "Separate eventing from inbox delivery and channel delivery."
+    envelope_style: "CloudEvents-inspired, framework-native JSON envelope"
+    tables:
+      - name: "collab.notification_event"
+        columns:
+          - "event_id uuid pk"
+          - "tenant_id uuid not null"
+          - "type text not null"
+          - "source text not null"
+          - "subject text null"
+          - "resource_urn text null"
+          - "actor_principal_id uuid null"
+          - "data_json jsonb not null default '{}'::jsonb"
+          - "time timestamptz not null default now()"
+          - "trace_id text null"
+      - name: "collab.notification_inbox"
+        columns:
+          - "inbox_id uuid pk"
+          - "tenant_id uuid not null"
+          - "principal_id uuid not null"
+          - "event_id uuid not null"
+          - "delivery_state text not null default 'PENDING'"
+          - "read_at timestamptz null"
+          - "dismissed_at timestamptz null"
+          - "created_at timestamptz not null default now()"
+          - "updated_at timestamptz not null default now()"
+      - name: "collab.notification_delivery_attempt"
+        columns:
+          - "delivery_attempt_id uuid pk"
+          - "inbox_id uuid not null"
+          - "channel text not null"
+          - "status text not null"
+          - "provider_response_json jsonb not null default '{}'::jsonb"
+          - "created_at timestamptz not null default now()"
+    relationship_to_existing_push:
+      - "Reuse platform.push_subscription as the device-subscription store."
+      - "Do not duplicate push subscription persistence in collab schema."
+
+authorization_model:
+  decision: "Keep Keycloak for authentication and coarse role/group issuance. Keep collaboration-specific authorization in dibaso tables + RLS + policy logic."
+  principal_boundary:
+    values:
+      - "INTERNAL"
+      - "EXTERNAL"
+    notes:
+      - "EXTERNAL principals must never see PROJECT_INTERNAL or TENANT_INTERNAL collaboration data by default."
+  business_role_prerequisite:
+    required_role_addition: "EMPLOYEE"
+    rationale: "Internal employee status must be expressible in business identity, not only in Keycloak coarse roles."
+  visibility_scopes:
+    allowed_values:
+      - "TENANT_INTERNAL"
+      - "GROUP_SHARED"
+      - "OWNER_CONFIDENTIAL"
+      - "PROJECT_MEMBERS"
+      - "PROJECT_INTERNAL"
+      - "EXPLICIT_ACL"
+  policy_rules:
+    - id: "COLLAB-SEC-001"
+      text: "A thread/comment/annotation inherits resource visibility by default unless the requested visibility is a stricter subset."
+    - id: "COLLAB-SEC-002"
+      text: "EXTERNAL principals may not read TENANT_INTERNAL or PROJECT_INTERNAL collaboration entities unless a specific policy exception exists."
+    - id: "COLLAB-SEC-003"
+      text: "Mentions do not override visibility; a user may only be mentioned into a thread they are otherwise allowed to access."
+    - id: "COLLAB-SEC-004"
+      text: "All collaboration reads must remain tenant-scoped and RLS-protected."
+  relationship_model_note:
+    text: "OpenFGA/Zanzibar-style relationship-based authorization is conceptually useful, but the first wave should stay inside the existing Postgres/RLS architecture and model groups/resource links directly in dibaso tables."
+
+realtime_and_delivery:
+  active_session_delivery:
+    decision: "Use SSE/EventSource first."
+    rationale:
+      - "Notifications and inbox updates are primarily one-way server-to-client events."
+      - "SSE is simpler to operate than WebSockets for this case and fits the current repo well."
+    backend_endpoint: "/v1/collab/stream"
+    payload_style: "CloudEvents-inspired JSON event envelope"
+    connection_density_note: |
+      SSE connections are long-lived and hold a thread/connection open on core_api.
+      For the first wave this is acceptable at moderate scale. If connection density
+      becomes a concern, edge_gateway can front-end the SSE endpoint as a reverse
+      proxy, or the SSE handler can be extracted to a dedicated lightweight process.
+  background_delivery:
+    decision: "Reuse Web Push / service worker substrate already in the repo."
+    requirements:
+      - "Only in secure contexts / localhost dev rules."
+      - "Notification payloads must be compact and privacy-safe."
+      - "Push is for user attention; authoritative content remains in the inbox API."
+  explicit_non_goals_first_wave:
+    - "No collaborative document editing / CRDT."
+    - "No mandatory WebSocket layer."
+    - "No ActivityPub / federation."
+    - "No email digest service unless simple notification digests become necessary later."
+
+api_surface:
+  host_service: "apps/core_api"
+  routes_to_add:
+    - method: "POST"
+      path: "/v1/collab/threads"
+      purpose: "Create a thread attached to a resource_urn."
+    - method: "GET"
+      path: "/v1/collab/threads"
+      purpose: "List threads for a resource or filter by visibility/group."
+    - method: "POST"
+      path: "/v1/collab/comments"
+      purpose: "Add a comment or reply."
+    - method: "POST"
+      path: "/v1/collab/annotations"
+      purpose: "Create an annotation with selector validation."
+    - method: "GET"
+      path: "/v1/collab/annotations"
+      purpose: "List annotations for a resource."
+    - method: "GET"
+      path: "/v1/collab/inbox"
+      purpose: "List inbox items for the current principal."
+    - method: "POST"
+      path: "/v1/collab/inbox/{id}/read"
+      purpose: "Mark inbox item read."
+    - method: "POST"
+      path: "/v1/collab/inbox/{id}/dismiss"
+      purpose: "Dismiss inbox item."
+    - method: "GET"
+      path: "/v1/collab/stream"
+      purpose: "SSE stream for collaboration events and inbox updates."
+  api_design_notes:
+    - "Do not overload push_api; collaboration APIs should live in a dedicated collaboration_api router/module inside core_api."
+    - "Use typed DTOs in dibaso_collaboration/contracts.py."
+    - "All write routes must emit audit events and collaboration notification events."
+
+worker_integration:
+  host_service: "apps/job_worker"
+  jobs_to_add:
+    - name: "fanout_notification_event"
+      purpose: "Resolve recipients/groups and insert inbox rows."
+    - name: "deliver_push_notifications"
+      purpose: "Send push payloads to subscribed principals/devices."
+    - name: "expire_or_cleanup_subscriptions"
+      purpose: "Clean up expired/broken push subscriptions."
+    - name: "replay_inbox_repair"
+      purpose: "Repair inbox rows from events when necessary."
+  design_rules:
+    - "Use idempotent workers keyed by event_id/inbox_id."
+    - "Do not introduce a separate queue product in the first wave; use the repo's existing worker model and DB-driven job patterns."
+
+ui_shell_integration:
+  required_components:
+    - "NotificationCenter.svelte"
+    - "ThreadPanel.svelte"
+    - "AnnotationSidebar.svelte"
+    - "eventSource.ts"
+    - "annotations.ts"
+  integration_points:
+    - "AppShell.svelte should host the Notification Center entry point."
+    - "EvidenceDrawer and ApprovalDrawer patterns should inform the Collaboration UI, but comments/annotations must not be conflated with evidence."
+    - "PushNotificationPanel should be retained and integrated into notification preferences, not replaced."
+  user_experience_rules:
+    - "Inbox is the authoritative user-facing event list."
+    - "Push notifications should deep-link into inbox/resource views."
+    - "Comments and annotations should be attachable to resource_urn-backed pages, not only hardcoded example screens."
+
+documentation_updates:
+  update_existing:
+    - path: "README.md"
+      change: "Rename active roadmap concern from 'Collaboration Core' to 'Collaboration Foundation' and summarize the scope."
+    - path: "TECHNICAL_README.md"
+      change: "Add Collaboration Foundation subsystem section and explain why it is library-first, not service-first."
+    - path: "ROADMAP.md"
+      change: "Rename the phase and add explicit sub-scope: groups, threads, annotations, inbox, SSE, Web Push integration."
+    - path: "README_INDEX.md"
+      change: "Include new collaboration docs and package README entries."
+    - path: "AGENT_CHECKLIST_INDEX.md"
+      change: "Include collaboration package and new docs/checklists."
+    - path: "docs/architecture/README.md"
+      change: "List collaboration_foundation.md as an active architecture source-of-truth file."
+  add_new:
+    - path: "docs/architecture/collaboration_foundation.md"
+      purpose: "Primary architecture doc for the new subsystem."
+    - path: "docs/examples/collaboration_foundation_demo.md"
+      purpose: "Concrete example flow using comments/annotations/inbox."
+    - path: "docs/development/collaboration_local_dev.md"
+      purpose: "How to run and test collaboration locally, including dev_fast/dev_secure notes for SSE + Web Push."
+    - path: "docs/agents/checklists/collaboration_foundation.yaml"
+      purpose: "Execution/checklist doc for future agents."
+  package_docs:
+    - path: "libs/dibaso_collaboration/README.md"
+    - path: "libs/dibaso_collaboration/AGENT_CHECKLIST.md"
+    - path: "apps/core_api/README.md"
+      change: "Add collaboration router/module and API summary."
+    - path: "apps/job_worker/README.md"
+      change: "Add collaboration jobs section."
+    - path: "apps/ui_shell/README.md"
+      change: "Add inbox/comments/annotations section."
+
+testing_strategy:
+  unit_tests:
+    - "selector validation (text quote, text position, pdf box, image region)"
+    - "group membership authorization helper tests"
+    - "notification event envelope tests"
+    - "inbox recipient resolution tests"
+    - "visibility inheritance tests"
+  integration_tests:
+    - "create thread/comment against a resource_urn"
+    - "create annotation and retrieve it"
+    - "SSE stream receives collaboration events after comment creation"
+    - "push delivery path reuses existing push substrate"
+    - "external principal denied on PROJECT_INTERNAL content"
+    - "mention does not bypass visibility"
+  ui_tests:
+    - "notification center renders inbox entries"
+    - "thread panel posts a comment and updates state"
+    - "annotation sidebar loads/saves annotations"
+  acceptance_note: "No phase sign-off for Collaboration Foundation should occur without end-to-end API + SSE + push + UI evidence."
+
+workstreams:
+  - id: "COLLAB-001"
+    name: "Naming + roadmap correction"
+    size: "S"
+    risk: "low"
+    depends_on: []
+    purpose: "Align the phase and package naming with the repo taxonomy before adding implementation code."
+    tasks:
+      - "Rename Phase 1 in ROADMAP.md from 'Collaboration Core' to 'Collaboration Foundation' (keep Phase 1 numbering)."
+      - "Rename 'Collaboration Core' to 'Collaboration Foundation' in README.md phase summary."
+      - "Add a Collaboration Foundation subsystem section to TECHNICAL_README.md (it does not currently mention this phase)."
+      - "State explicitly that no standalone collaboration service is created in the first wave."
+      - "Reserve 'collaboration_api' only as a future optional boundary if scale justifies it."
+    acceptance_criteria:
+      - "ROADMAP.md Phase 1 is titled 'Collaboration Foundation'."
+      - "README.md phase summary uses 'Collaboration Foundation'."
+      - "TECHNICAL_README.md has a Collaboration Foundation subsystem section."
+  - id: "COLLAB-002"
+    name: "Database model foundation"
+    size: "M"
+    risk: "medium"
+    depends_on: ["COLLAB-001"]
+    purpose: "Create the collaboration schema and security prerequisites."
+    files_to_create_or_modify:
+      - "infra/postgres/initdb/01_base.sql  (schema creation only: CREATE SCHEMA IF NOT EXISTS collab)"
+      - "libs/dibaso_common/src/dibaso_common/db/sqlalchemy_core.py"
+      - "apps/core_api/alembic/versions/YYYYMMDD_0011_create_collaboration_schema.py  (all tables via Alembic; date and sequence at execution time)"
+    migration_naming_convention: "YYYYMMDD_NNNN_description.py — matches existing pattern (e.g., 20260324_0010_add_norm_version_to_location.py)"
+    tasks:
+      - "Add 'CREATE SCHEMA IF NOT EXISTS collab;' to infra/postgres/initdb/01_base.sql (schema creation only — no tables here)."
+      - "Create Alembic migration for platform.principal_party_link."
+      - "Create Alembic migration for collab.group and collab.group_membership."
+      - "Create Alembic migration for collab.resource_link, thread, comment, annotation, notification_event, notification_inbox, notification_delivery_attempt."
+      - "Enable RLS and create tenant-isolation policies for collaboration tables."
+    acceptance_criteria:
+      - "01_base.sql contains only the schema creation; all tables are in Alembic migrations."
+      - "All tables exist in SQLAlchemy Core metadata."
+      - "RLS policies prevent cross-tenant reads in collaboration tables."
+  - id: "COLLAB-003"
+    name: "Shared collaboration library"
+    size: "M"
+    risk: "medium"
+    depends_on: ["COLLAB-002"]
+    purpose: "Create the shared library that owns collaboration models, DTOs, repository logic, auth helpers, selectors, and event envelopes."
+    files_to_create:
+      - "libs/dibaso_collaboration/pyproject.toml"
+      - "libs/dibaso_collaboration/README.md"
+      - "libs/dibaso_collaboration/AGENT_CHECKLIST.md"
+      - "libs/dibaso_collaboration/src/dibaso_collaboration/__init__.py"
+      - "libs/dibaso_collaboration/src/dibaso_collaboration/models.py"
+      - "libs/dibaso_collaboration/src/dibaso_collaboration/contracts.py"
+      - "libs/dibaso_collaboration/src/dibaso_collaboration/repository.py"
+      - "libs/dibaso_collaboration/src/dibaso_collaboration/services.py"
+      - "libs/dibaso_collaboration/src/dibaso_collaboration/authorization.py"
+      - "libs/dibaso_collaboration/src/dibaso_collaboration/events.py"
+      - "libs/dibaso_collaboration/src/dibaso_collaboration/selectors.py"
+      - "libs/dibaso_collaboration/src/dibaso_collaboration/sse.py"
+      - "libs/dibaso_collaboration/src/dibaso_collaboration/testing.py"
+    tasks:
+      - "Implement selector validators inspired by the Web Annotation model, but keep contracts framework-native JSON DTOs."
+      - "Import EventEnvelope from dibaso_common.eventing (created by PEE-001 in 008_platform_event_envelope.yaml). Define collaboration-specific event types (CommentCreatedEvent, ThreadCreatedEvent, AnnotationCreatedEvent, etc.) that wrap the base envelope. Do NOT re-implement the envelope contract in this library."
+      - "Implement authorization helper functions over SecurityContext + group/resource tables."
+    acceptance_criteria:
+      - "The library can be imported by core_api, job_worker, and ui_shell tests."
+      - "Contracts clearly distinguish resource_urn, thread/comment, annotation selector, and inbox DTOs."
+  - id: "COLLAB-004"
+    name: "Core API routes"
+    size: "M"
+    risk: "medium"
+    depends_on: ["COLLAB-003"]
+    purpose: "Expose collaboration as deterministic framework APIs inside core_api."
+    files_to_create_or_modify:
+      - "apps/core_api/src/core_api/collaboration_api.py"
+      - "apps/core_api/src/core_api/main.py"
+      - "apps/core_api/README.md"
+      - "apps/core_api/AGENT_CHECKLIST.md"
+    tasks:
+      - "Implement routes for threads, comments, annotations, inbox, and SSE stream."
+      - "Ensure routes require authenticated SecurityContext and emit audit data with request/trace correlation."
+      - "Reuse dibaso_common observability middleware and dibaso_collaboration services."
+    acceptance_criteria:
+      - "Routes are registered in core_api."
+      - "Every mutating route creates collaboration events and audit entries."
+  - id: "COLLAB-005"
+    name: "Async delivery in job_worker"
+    size: "M"
+    risk: "medium"
+    depends_on: ["COLLAB-004"]
+    purpose: "Handle recipient fan-out, inbox insertion, and push delivery asynchronously."
+    files_to_create_or_modify:
+      - "apps/job_worker/src/job_worker/collaboration_jobs.py"
+      - "apps/job_worker/src/job_worker/main.py"
+      - "apps/job_worker/README.md"
+      - "apps/job_worker/AGENT_CHECKLIST.md"
+    tasks:
+      - "Add collaboration event fan-out loop or job runner integration."
+      - "Reuse existing Web Push helper for push channel delivery."
+      - "Implement idempotent processing keyed by event_id/inbox_id."
+    acceptance_criteria:
+      - "Comment creation leads to inbox rows and optional push delivery without duplicate fan-out."
+  - id: "COLLAB-006"
+    name: "UI shell integration"
+    size: "L"
+    risk: "high"
+    depends_on: ["COLLAB-004", "COLLAB-005"]
+    purpose: "Expose the collaboration capability in the metadata-driven UI shell without turning it into a separate frontend silo."
+    files_to_create_or_modify:
+      - "apps/ui_shell/src/lib/components/NotificationCenter.svelte"
+      - "apps/ui_shell/src/lib/components/ThreadPanel.svelte"
+      - "apps/ui_shell/src/lib/components/AnnotationSidebar.svelte"
+      - "apps/ui_shell/src/lib/collaboration/eventSource.ts"
+      - "apps/ui_shell/src/lib/collaboration/annotations.ts"
+      - "apps/ui_shell/src/lib/components/AppShell.svelte"
+      - "apps/ui_shell/README.md"
+      - "apps/ui_shell/AGENT_CHECKLIST.md"
+    tasks:
+      - "Implement inbox UI and unread state."
+      - "Implement thread/comment panel reusable on resource-backed pages."
+      - "Implement annotation sidebar with selector-aware creation and retrieval."
+      - "Use SSE for active updates and existing push UI for device/background notifications."
+    acceptance_criteria:
+      - "A user can see new inbox items live without manual refresh."
+      - "A user can create and read comments/annotations attached to a resource."
+  - id: "COLLAB-007"
+    name: "Security and visibility hardening"
+    size: "M"
+    risk: "high"
+    depends_on: ["COLLAB-004", "COLLAB-005"]
+    purpose: "Ensure collaboration data respects internal/external boundaries and visibility scopes."
+    files_to_create_or_modify:
+      - "libs/dibaso_common/src/dibaso_common/security/security_context.py"
+      - "libs/dibaso_collaboration/src/dibaso_collaboration/authorization.py"
+      - "tests/integration/*collab*"
+    tasks:
+      - "Introduce principal boundary usage (INTERNAL/EXTERNAL) in collaboration authorization logic."
+      - "Add EMPLOYEE business-role prerequisite or equivalent identity mapping requirement."
+      - "Enforce that mentions do not bypass visibility."
+      - "Enforce default inheritance from resource visibility."
+    acceptance_criteria:
+      - "External principals cannot access internal collaboration content by default."
+      - "Visibility inheritance and stricter-subset rules are covered by tests."
+  - id: "COLLAB-008"
+    name: "Documentation and examples"
+    size: "S"
+    risk: "low"
+    depends_on: ["COLLAB-001", "COLLAB-004", "COLLAB-006"]
+    purpose: "Make the new subsystem understandable to humans and future agents."
+    files_to_create_or_modify:
+      - "README.md"
+      - "TECHNICAL_README.md"
+      - "ROADMAP.md"
+      - "README_INDEX.md"
+      - "AGENT_CHECKLIST_INDEX.md"
+      - "docs/architecture/collaboration_foundation.md"
+      - "docs/examples/collaboration_foundation_demo.md"
+      - "docs/development/collaboration_local_dev.md"
+      - "docs/agents/checklists/collaboration_foundation.yaml"
+    tasks:
+      - "Document the naming decision and architecture."
+      - "Document current implemented scope vs non-goals."
+      - "Add a demo walkthrough showing comments + annotation + inbox + push."
+      - "Update indexes."
+    acceptance_criteria:
+      - "There are no stale references to 'Collaboration Core' as the active phase name."
+      - "README and technical docs explain how collaboration fits the framework mission."
+  - id: "COLLAB-009"
+    name: "Validation and sign-off"
+    size: "M"
+    risk: "medium"
+    depends_on: ["COLLAB-002", "COLLAB-003", "COLLAB-004", "COLLAB-005", "COLLAB-006", "COLLAB-007", "COLLAB-008"]
+    purpose: "Provide enough evidence to decide whether Collaboration Foundation is complete enough for roadmap closure later."
+    tasks:
+      - "Add unit tests, integration tests, and UI tests described in this plan."
+      - "Add load sanity tests for SSE fan-out and inbox retrieval."
+      - "Collect screenshots or artifacts for docs/examples."
+      - "Write a validation note/report under docs/architecture (docs/maintenance was removed; current convention is docs/architecture for active docs and docs/history for historical artifacts)."
+    acceptance_criteria:
+      - "The subsystem can be explained, exercised locally, and validated end-to-end."
+      - "Roadmap status may be updated only after validation evidence exists."
+
+recommended_execution_order:
+  - "COLLAB-001"
+  - "COLLAB-002"
+  - "COLLAB-003"
+  - "COLLAB-004"
+  - "COLLAB-005"
+  - "COLLAB-007"
+  - "COLLAB-006"
+  - "COLLAB-008"
+  - "COLLAB-009"
+
+validation_commands:
+  - "pytest -q tests/unit -k collab"
+  - "pytest -q tests/integration -k collab"
+  - "pnpm test --filter ui_shell -- collaboration || true"
+  - "python scripts/generate_readme_index.py"
+  - "python scripts/check_lockfiles.py"
+  - "docker compose -f compose/docker-compose.yml --profile full config"
+  - "python scripts/package_release.py --src . --output dist/dibaso-core-collab-check.zip --manifest dist/artifact-manifest.json"
+  - "python scripts/verify_artifact.py dist/dibaso-core-collab-check.zip"
+
+non_goals_first_wave:
+  - "No full chat/messaging replacement."
+  - "No collaborative rich-text editing or CRDT."
+  - "No dedicated collaboration microservice unless scale later justifies it."
+  - "No federation / ActivityPub."
+  - "No OpenFGA/SpiceDB dependency in the first wave."
+  - "No semantic-core dependency; collaboration must stand on current repo capabilities plus light prerequisites."
+
+acceptance_gate:
+  must_be_true:
+    - "The naming is consistent: Collaboration Foundation in roadmap/docs, dibaso_collaboration as the shared library, no accidental use of Service/Engine/Core for the subsystem."
+    - "A logged-in principal can subscribe to push, receive inbox entries, receive active-session realtime updates, and view related comments/annotations according to policy."
+    - "Comments/annotations attach to stable resource identifiers rather than hardcoded screens."
+    - "External principals are prevented from seeing internal collaboration content by default."
+    - "The existing push/PWA substrate is reused rather than duplicated."
+    - "Documentation is updated and indexes regenerate cleanly."
+
+stop_conditions:
+  - "Stop if implementation starts creating a second parallel notification stack separate from the existing push substrate."
+  - "Stop if a new standalone service is introduced without an explicit architecture decision and demonstrated need."
+  - "Stop if collaborators propose CRDT/live co-editing as part of the first wave."
+  - "Stop if visibility is implemented only in the UI and not at the API/data layer."
+  - "Stop if annotations are modeled as arbitrary frontend blobs without selector contracts."
+  - "Stop if events.py defines its own EventEnvelope instead of importing from dibaso_common.eventing."
+
+reporting_requirements:
+  final_report_must_include:
+    - "What was implemented"
+    - "What was intentionally deferred"
+    - "Which docs were updated"
+    - "Which tests were added and passed"
+    - "What remaining risks or follow-up phases exist"
+
+human_review_checklist:
+  - "Is the subsystem name now consistent everywhere?"
+  - "Are comments/annotations/inbox clearly separated from evidence and from generic push plumbing?"
+  - "Does the current implementation fit the repo mission as a framework, not as a monolithic app?"
+  - "Is realtime delivery intentionally simple (SSE + push), not overengineered?"
+  - "Can a future semantic/resource layer attach cleanly to this model later?"

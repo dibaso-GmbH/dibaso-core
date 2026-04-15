@@ -1,0 +1,8 @@
+FROM golang:1.24-alpine AS builder
+RUN go install github.com/caddyserver/xcaddy/cmd/xcaddy@latest
+RUN xcaddy build v2.10.0 \
+    --with github.com/caddy-dns/scaleway \
+    --with github.com/caddy-dns/hetzner \
+    --output /usr/bin/caddy
+FROM caddy:2.10
+COPY --from=builder /usr/bin/caddy /usr/bin/caddy

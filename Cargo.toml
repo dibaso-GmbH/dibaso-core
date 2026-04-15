@@ -1,0 +1,6 @@
+[workspace]
+resolver = "2"
+members = [
+  "crates/dibaso_rust_core",
+  "libs/dibaso_rust_bindings",
+]

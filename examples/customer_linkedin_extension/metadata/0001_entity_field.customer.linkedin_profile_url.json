@@ -1,0 +1,17 @@
+{
+  "entity_key": "customer",
+  "field_key": "linkedin_profile_url",
+  "label": "LinkedIn Profile URL",
+  "storage_class": "stable_companion",
+  "physical_table": "mdm.customer_profile_ext",
+  "physical_column": "linkedin_profile_url",
+  "data_type": "url",
+  "nullable": true,
+  "widget": "url",
+  "max_length": 512,
+  "default_projection": false,
+  "portal_visibility": {
+    "customer": false,
+    "vendor": false
+  }
+}

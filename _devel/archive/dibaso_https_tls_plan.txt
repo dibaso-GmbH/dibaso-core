@@ -1,0 +1,723 @@
+DIBASO HTTPS / TLS IMPLEMENTATION PLAN
+======================================
+
+STATUS CHECK
+------------
+Current repo state is NOT fully HTTPS-secured.
+
+Evidence from the current repo:
+- compose/docker-compose.yml publishes plain HTTP ports for browser-facing and API services:
+  - keycloak: 8080
+  - core-api: 8010
+  - agent-api: 8020
+  - mcp-server: 8030
+  - knowledge-service: 8040
+  - ui-shell: 4173
+- .env.example uses http:// values for:
+  - DIBASO_UI_ALLOWED_ORIGINS
+  - KEYCLOAK_URL
+  - GARAGE_ENDPOINT
+  - CORE_API_URL
+  - AGENT_API_URL
+  - MCP_SERVER_URL
+  - DIBASO_API_BASE_URL
+  - OTEL_EXPORTER_OTLP_ENDPOINT
+  - VITE_DIBASO_API_BASE_URL
+- FastAPI apps do not currently add HTTPS redirect middleware.
+- No reverse proxy / TLS terminator is configured.
+- No certificate folder policy exists yet in .gitignore.
+
+IMPORTANT ARCHITECTURAL DECISION
+--------------------------------
+We need to distinguish two meanings of "all requests":
+
+A) Browser/public requests:
+   Browser -> UI shell
+   Browser -> Keycloak
+   Browser/PWA/service worker -> backend endpoints
+   This MUST be HTTPS immediately.
+
+B) Internal east-west requests:
+   ui-shell SSR -> core-api
+   core-api -> keycloak OIDC metadata/JWKS
+   agent-api -> core-api (if introduced later)
+   service -> service over Docker network
+   This SHOULD become TLS-encrypted too if the requirement literally means all requests.
+
+Recommended delivery approach:
+- Phase 1 (mandatory): enforce HTTPS for all public/browser-facing traffic.
+- Phase 2 (strict hardening): encrypt internal service-to-service traffic and add mTLS where appropriate.
+
+Why this split is correct:
+- PWA features, service workers, Push API, and notifications require a secure context in browsers.
+- Reverse-proxy TLS termination is the normal deployment pattern for FastAPI apps.
+- Trying to solve public HTTPS and internal mTLS in one step will slow delivery and increase breakage risk.
+
+TARGET END STATE
+----------------
+1) No browser-accessible Dibaso endpoint is available over plain HTTP.
+2) HTTP on port 80 redirects to HTTPS on port 443.
+3) TLS certificates and private keys live in a dedicated gitignored folder.
+4) Keycloak runs behind the proxy with correct forwarded-header and hostname settings.
+5) UI/PWA/service-worker/push flows run only on HTTPS origins.
+6) Stage/prod send HSTS headers.
+7) Optional strict mode later encrypts east-west traffic as well.
+
+RECOMMENDED TECHNICAL SHAPE
+---------------------------
+Use an edge reverse proxy for TLS termination.
+Recommended choice: Caddy.
+
+Why Caddy is the best fit here:
+- Simple Docker Compose integration.
+- Strong TLS defaults.
+- Easy HTTP->HTTPS redirect.
+- Easy manual certificate loading from a mounted folder.
+- Works well for both local and production-style deployments.
+
+Do NOT make each FastAPI process manage its own public TLS as the primary design.
+Uvicorn can do it, but Dibaso will be cleaner and easier to operate with a dedicated TLS proxy.
+
+HOSTNAME STRATEGY
+-----------------
+Use stable public hostnames instead of raw localhost ports.
+Recommended layout:
+
+Local / dev examples:
+- https://app.dibaso.test        -> ui-shell
+- https://auth.dibaso.test       -> keycloak
+- https://api.dibaso.test        -> core-api
+- https://agent.dibaso.test      -> agent-api
+- https://mcp.dibaso.test        -> mcp-server
+- https://knowledge.dibaso.test  -> knowledge-service (only if needed)
+
+Staging / prod examples:
+- https://app.example.com
+- https://auth.example.com
+- https://api.example.com
+- https://agent.example.com
+- https://mcp.example.com
+- https://knowledge.example.com
+
+Reason for subdomains instead of path-prefix routing:
+- Current apps expect to run at root.
+- Avoids immediate root_path/path-prefix rewrites across FastAPI, SvelteKit, Keycloak, and docs endpoints.
+- Reduces risk during rollout.
+
+CERTIFICATE STORAGE POLICY (MANDATORY)
+--------------------------------------
+Create a dedicated non-synced folder inside the repo:
+
+secrets/
+  tls/
+    README.txt          (tracked)
+    .gitkeep            (tracked)
+    local/              (ignored contents)
+    staging/            (ignored contents)
+    prod/               (ignored contents)
+
+Add these .gitignore rules:
+
+# TLS certs and private keys
+secrets/tls/**
+!secrets/tls/
+!secrets/tls/.gitkeep
+!secrets/tls/README.txt
+
+Tracked README.txt should explain:
+- Never commit private keys.
+- Local certs are generated per developer machine.
+- Staging/prod certs are mounted from secure storage or copied by ops, never checked into git.
+- If mkcert is used locally, rootCA-key.pem must never be shared or committed.
+
+Recommended naming convention:
+- secrets/tls/local/app.dibaso.test.crt
+- secrets/tls/local/app.dibaso.test.key
+- secrets/tls/local/auth.dibaso.test.crt
+- secrets/tls/local/auth.dibaso.test.key
+- ...
+
+If using a wildcard cert:
+- secrets/tls/local/wildcard.dibaso.test.crt
+- secrets/tls/local/wildcard.dibaso.test.key
+
+PHASE 1 TODO: PUBLIC HTTPS FOR ALL BROWSER-FACING TRAFFIC
+--------------------------------------------------------
+
+TODO 1. Add a reverse proxy service to Docker Compose
+- File: compose/docker-compose.yml
+- Add service: caddy (or gateway)
+- Expose only:
+  - 80:80
+  - 443:443
+- Mount:
+  - ../infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+  - ../secrets/tls:/certs:ro
+  - caddy_data:/data
+  - caddy_config:/config
+- Put all app services on the same Docker network.
+
+Example compose sketch:
+
+services:
+  caddy:
+    image: caddy:2.8
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ../infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ../secrets/tls:/certs:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - ui-shell
+      - core-api
+      - agent-api
+      - mcp-server
+      - keycloak
+
+volumes:
+  caddy_data:
+  caddy_config:
+
+TODO 2. Stop exposing raw service ports to the host for browser-facing services
+- File: compose/docker-compose.yml
+- Change browser/API services from host-level ports to internal-only expose.
+- Keep direct host ports only for services that truly need local operator access and are not public.
+
+Recommended:
+- Remove host ports from ui-shell, keycloak, core-api, agent-api, mcp-server, knowledge-service.
+- Use expose instead:
+  - ui-shell expose 4173
+  - core-api expose 8010
+  - agent-api expose 8020
+  - mcp-server expose 8030
+  - knowledge-service expose 8040
+  - keycloak expose 8080
+
+Why:
+- Prevents bypassing TLS.
+- Makes the proxy the only public ingress.
+
+TODO 3. Add Caddy configuration with explicit HTTP->HTTPS redirect
+- New file: infra/caddy/Caddyfile
+
+Recommended Caddyfile skeleton:
+
+{
+    auto_https off
+}
+
+http://app.dibaso.test, http://auth.dibaso.test, http://api.dibaso.test, http://agent.dibaso.test, http://mcp.dibaso.test, http://knowledge.dibaso.test {
+    redir https://{host}{uri} permanent
+}
+
+app.dibaso.test {
+    tls /certs/local/app.dibaso.test.crt /certs/local/app.dibaso.test.key
+    encode gzip zstd
+    reverse_proxy ui-shell:4173
+}
+
+auth.dibaso.test {
+    tls /certs/local/auth.dibaso.test.crt /certs/local/auth.dibaso.test.key
+    encode gzip zstd
+    reverse_proxy keycloak:8080 {
+        header_up X-Forwarded-Proto https
+        header_up X-Forwarded-Host {host}
+        header_up X-Forwarded-Port 443
+    }
+}
+
+api.dibaso.test {
+    tls /certs/local/api.dibaso.test.crt /certs/local/api.dibaso.test.key
+    encode gzip zstd
+    reverse_proxy core-api:8010 {
+        header_up X-Forwarded-Proto https
+        header_up X-Forwarded-Host {host}
+        header_up X-Forwarded-Port 443
+    }
+}
+
+agent.dibaso.test {
+    tls /certs/local/agent.dibaso.test.crt /certs/local/agent.dibaso.test.key
+    encode gzip zstd
+    reverse_proxy agent-api:8020 {
+        header_up X-Forwarded-Proto https
+        header_up X-Forwarded-Host {host}
+        header_up X-Forwarded-Port 443
+    }
+}
+
+mcp.dibaso.test {
+    tls /certs/local/mcp.dibaso.test.crt /certs/local/mcp.dibaso.test.key
+    encode gzip zstd
+    reverse_proxy mcp-server:8030 {
+        header_up X-Forwarded-Proto https
+        header_up X-Forwarded-Host {host}
+        header_up X-Forwarded-Port 443
+    }
+}
+
+knowledge.dibaso.test {
+    tls /certs/local/knowledge.dibaso.test.crt /certs/local/knowledge.dibaso.test.key
+    encode gzip zstd
+    reverse_proxy knowledge-service:8040 {
+        header_up X-Forwarded-Proto https
+        header_up X-Forwarded-Host {host}
+        header_up X-Forwarded-Port 443
+    }
+}
+
+Notes:
+- For staging/prod, use environment-specific cert paths.
+- Later, HSTS and extra headers should be added here.
+
+TODO 4. Add HTTPS-related environment variables
+- File: .env.example
+
+Add new vars:
+- DIBASO_PUBLIC_UI_URL=https://app.dibaso.test
+- DIBASO_PUBLIC_AUTH_URL=https://auth.dibaso.test
+- DIBASO_PUBLIC_CORE_API_URL=https://api.dibaso.test
+- DIBASO_PUBLIC_AGENT_API_URL=https://agent.dibaso.test
+- DIBASO_PUBLIC_MCP_URL=https://mcp.dibaso.test
+- DIBASO_TRUST_PROXY_HEADERS=true
+- DIBASO_TRUSTED_PROXY_IPS=*
+- DIBASO_ENFORCE_HTTPS_REDIRECT=true
+- DIBASO_HSTS_ENABLED=false    # local only
+- DIBASO_TLS_CERTS_DIR=./secrets/tls/local
+
+Update existing vars for browser-facing values:
+- DIBASO_UI_ALLOWED_ORIGINS=https://app.dibaso.test
+- VITE_DIBASO_API_BASE_URL=https://api.dibaso.test
+
+Important distinction:
+- Keep internal service discovery vars if needed for service-to-service traffic.
+- Add separate PUBLIC_ vars for redirect URIs, frontend config, and user-visible links.
+
+TODO 5. Make FastAPI apps proxy-aware and HTTPS-aware
+- Files:
+  - apps/core_api/src/core_api/main.py
+  - apps/agent_api/src/agent_api/main.py
+  - apps/knowledge_service/src/knowledge_service/main.py
+  - apps/edge_orchestrator/src/edge_orchestrator/main.py
+  - any other ASGI apps that become public
+  - ideally centralize in libs/dibaso_common
+
+Recommended shared helper:
+- New file: libs/dibaso_common/src/dibaso_common/http_security.py
+
+Responsibilities of helper:
+- Add HTTPSRedirectMiddleware when DIBASO_ENFORCE_HTTPS_REDIRECT=true
+- Add TrustedHostMiddleware with allowed hosts from env
+- Add optional HSTS middleware/header helper (stage/prod only)
+- Possibly add X-Content-Type-Options, Referrer-Policy, X-Frame-Options or CSP at the proxy layer, not inside apps, unless app-specific
+
+Example helper sketch:
+
+from fastapi import FastAPI
+from fastapi.middleware.httpsredirect import HTTPSRedirectMiddleware
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+import os
+
+
+def configure_http_security(app: FastAPI) -> None:
+    if os.getenv("DIBASO_ENFORCE_HTTPS_REDIRECT", "false").lower() == "true":
+        app.add_middleware(HTTPSRedirectMiddleware)
+
+    allowed_hosts = [h.strip() for h in os.getenv("DIBASO_ALLOWED_HOSTS", "").split(",") if h.strip()]
+    if allowed_hosts:
+        app.add_middleware(TrustedHostMiddleware, allowed_hosts=allowed_hosts)
+
+Then call configure_http_security(app) in each app startup path.
+
+IMPORTANT:
+- Redirect middleware only works correctly when the app trusts proxy forwarded headers.
+- Otherwise redirects may incorrectly point to http:// URLs.
+
+TODO 6. Make Uvicorn trust the proxy headers
+- Files:
+  - apps/core_api/src/core_api/main.py
+  - apps/agent_api/src/agent_api/main.py
+  - apps/knowledge_service/src/knowledge_service/main.py
+  - apps/edge_orchestrator/src/edge_orchestrator/main.py
+  - apps/mcp_server startup if it is Uvicorn-based
+  - Dockerfiles / entrypoints if startup moves there
+
+Current pattern uses uvicorn.run(...).
+Update each to include:
+- proxy_headers=True
+- forwarded_allow_ips=os.getenv("DIBASO_TRUSTED_PROXY_IPS", "*")
+
+Example:
+
+uvicorn.run(
+    "core_api.main:app",
+    host="0.0.0.0",
+    port=8010,
+    log_level=os.getenv("DIBASO_LOG_LEVEL", "info").lower(),
+    proxy_headers=True,
+    forwarded_allow_ips=os.getenv("DIBASO_TRUSTED_PROXY_IPS", "*")
+)
+
+This is mandatory for correct redirects, request.scheme, and absolute URL generation behind TLS termination.
+
+TODO 7. Configure Keycloak for reverse proxy + public HTTPS hostname
+- File: compose/docker-compose.yml
+- Possibly also realm/client config docs
+
+Add / update Keycloak env:
+- KC_PROXY_HEADERS=xforwarded
+- KC_HOSTNAME=https://auth.dibaso.test
+- optionally KC_HOSTNAME_STRICT=true when stable
+- optionally KC_HOSTNAME_ADMIN=... if admin console should use a different public host
+
+Why:
+- Keycloak must know the public HTTPS hostname.
+- Keycloak must trust proxy headers and generate HTTPS redirect URIs.
+- If this is wrong, login redirects, issuer, and origin checks will break.
+
+IMPORTANT KEYCLOAK INTEGRATION NOTE:
+- Backend JWT verification code currently uses KEYCLOAK_URL from env.
+- Decide intentionally whether backends fetch OIDC metadata from:
+  A) internal http://keycloak:8080
+  B) public https://auth.dibaso.test
+- If using B in local dev with a local CA, containers must trust that CA.
+- For the first rollout, keep browser/OIDC redirect behavior correct first, then standardize backend OIDC fetch behavior.
+
+TODO 8. Make UI and PWA use HTTPS public origins
+- Files:
+  - .env.example
+  - compose/docker-compose.yml
+  - apps/ui_shell/src/lib/server/backend.ts
+  - apps/ui_shell/playwright.config.ts
+  - docs / README references
+
+Actions:
+- Replace public-facing http://localhost and http://... URLs with https://app... / https://api... examples.
+- Ensure browser calls remain same-origin or HTTPS cross-origin only.
+- Ensure service worker registration and push subscriptions run on the HTTPS host.
+- Update Playwright baseURL to HTTPS once test certs are in place.
+
+Why this matters especially for Dibaso:
+- Service workers require secure contexts.
+- Notifications and Push API require secure contexts.
+- Mixed content rules will block insecure requests from an HTTPS page.
+
+TODO 9. Add HSTS for stage/prod only
+- File: infra/caddy/Caddyfile
+
+Do NOT enable aggressive HSTS immediately in local development.
+Do enable in staging/prod once HTTPS is stable and all subdomains are ready.
+
+Recommended stage/prod header example:
+
+header {
+    Strict-Transport-Security "max-age=31536000; includeSubDomains"
+    X-Content-Type-Options "nosniff"
+    X-Frame-Options "DENY"
+    Referrer-Policy "strict-origin-when-cross-origin"
+}
+
+Notes:
+- Add preload only after careful review.
+- HSTS applies by hostname, not IP address.
+
+TODO 10. Update documentation and quickstart commands
+- Files:
+  - README.md
+  - apps/core_api/README.md
+  - apps/agent_api/README.md
+  - docs/implementation/* if needed
+
+Replace examples like:
+- http://localhost:8010
+- http://localhost:8020
+- http://localhost:4173
+with HTTPS hostnames and proxy-based access.
+
+Also document:
+- where certificates live
+- how to generate local certs
+- how to start the stack
+- how to test on a phone / tablet (prefer staging with a public CA; local phone testing needs trusted local CA)
+
+PHASE 1A TODO: LOCAL CERTIFICATE WORKFLOW
+----------------------------------------
+
+TODO 11. Define a local certificate generation workflow
+Recommended tool for local dev certs: mkcert.
+
+Why:
+- Generates locally trusted certificates.
+- Good fit for local HTTPS development.
+
+Suggested commands (developer machine, not committed):
+
+mkcert -install
+mkcert -cert-file secrets/tls/local/app.dibaso.test.crt -key-file secrets/tls/local/app.dibaso.test.key app.dibaso.test
+mkcert -cert-file secrets/tls/local/auth.dibaso.test.crt -key-file secrets/tls/local/auth.dibaso.test.key auth.dibaso.test
+mkcert -cert-file secrets/tls/local/api.dibaso.test.crt -key-file secrets/tls/local/api.dibaso.test.key api.dibaso.test
+mkcert -cert-file secrets/tls/local/agent.dibaso.test.crt -key-file secrets/tls/local/agent.dibaso.test.key agent.dibaso.test
+mkcert -cert-file secrets/tls/local/mcp.dibaso.test.crt -key-file secrets/tls/local/mcp.dibaso.test.key mcp.dibaso.test
+
+Alternative: one wildcard cert for *.dibaso.test if your workflow supports it.
+
+IMPORTANT:
+- If Node-based containers need to trust the local CA, set NODE_EXTRA_CA_CERTS to the mkcert root CA pem when necessary.
+- Never commit mkcert CA private key material.
+
+TODO 12. Define local host resolution
+Choose ONE of these:
+
+Option A: /etc/hosts entries
+- 127.0.0.1 app.dibaso.test auth.dibaso.test api.dibaso.test agent.dibaso.test mcp.dibaso.test
+
+Option B: local DNS / dnsmasq / corporate dev DNS
+- better for team environments
+
+For mobile-device testing over LAN:
+- use a proper staging domain with a public CA whenever possible
+- local phone testing with a local CA is possible but operationally heavier
+
+PHASE 2 TODO: STRICT INTERNAL TLS / "LITERALLY ALL REQUESTS"
+------------------------------------------------------------
+If the requirement truly means that even Docker-internal traffic must be encrypted, Phase 1 is not enough.
+
+Scope examples:
+- ui-shell SSR -> core-api must use HTTPS
+- core-api -> Keycloak OIDC metadata/JWKS fetch must use HTTPS
+- any future core-api -> agent-api or worker callbacks must use HTTPS
+- optionally Postgres / Garage / OpenSearch TLS too
+
+Recommended sequence for Phase 2:
+
+TODO 13. Decide the east-west TLS model
+Choose one of these:
+
+Model A: edge TLS only (stop here)
+- simplest
+- enough for browser/PWA security
+- internal Docker traffic remains plain HTTP
+
+Model B: central internal HTTPS gateway
+- ui-shell and backends talk to an internal gateway hostname over HTTPS
+- requires container CA trust setup
+- simpler than per-service TLS, but still work
+
+Model C: per-service TLS / mTLS
+- each service has its own cert
+- strongest isolation
+- highest implementation cost
+- best for zero-trust or multi-host cluster environments
+
+Recommended for Dibaso after Phase 1:
+- Model B first if strict encryption-in-transit is required soon
+- Model C later only if compliance / zero-trust demands it
+
+TODO 14. Trust the CA inside containers if internal HTTPS is used
+Needed if any container must call HTTPS endpoints signed by the local/dev CA.
+
+Examples:
+- ui-shell Node runtime -> trust local CA
+- Python backends -> trust local CA for httpx / TLS validation
+
+Implementation choices:
+- install the CA certificate into container trust stores during image build
+- or mount the CA certificate and point runtimes at it
+
+This is especially important for:
+- backend KEYCLOAK_URL over HTTPS
+- SSR requests from ui-shell to backend over HTTPS
+
+TODO 15. Make backend OIDC discovery fully HTTPS
+- File: .env.example
+- File: libs/dibaso_common/src/dibaso_common/security/deps.py
+- File: libs/dibaso_common/src/dibaso_common/security/keycloak.py
+
+Goal:
+- KEYCLOAK_URL should eventually be https://auth....
+- OIDC metadata fetch and JWKS fetch should succeed with certificate validation
+- No HTTP fallback should remain in browser-visible or auth-sensitive flows
+
+TODO 16. Decide whether Postgres / Garage / OpenSearch need TLS in local Compose
+This is optional for many local setups but may be mandatory in staging/prod.
+
+At minimum for production hardening, evaluate:
+- Postgres TLS
+- S3 endpoint TLS
+- OpenSearch TLS
+- OTEL collector ingress TLS if exposed outside the Docker network
+
+SECURITY HEADERS / HTTPS POLICY
+-------------------------------
+Recommended policy by environment:
+
+Local:
+- HTTPS enabled
+- HSTS disabled or very conservative
+- CSP optional while stabilizing
+
+Staging:
+- HTTPS enforced
+- HSTS enabled (start without preload)
+- secure hostnames only
+
+Production:
+- HTTPS enforced
+- HSTS enabled
+- evaluate preload after stability review
+- no public raw service ports
+- no http:// examples in public docs
+
+OPTIONAL PROXY-LEVEL HEADERS
+----------------------------
+Add at proxy layer after TLS is stable:
+- Strict-Transport-Security
+- X-Content-Type-Options: nosniff
+- X-Frame-Options: DENY (unless UI embeds are needed)
+- Referrer-Policy: strict-origin-when-cross-origin
+- Content-Security-Policy (requires careful UI review)
+
+DO NOT add an aggressive CSP until the UI is tested thoroughly.
+
+TEST / VALIDATION TODO LIST
+---------------------------
+
+TODO 17. Config validation tests
+- docker compose config succeeds
+- Caddyfile validates
+- services start behind the gateway
+
+TODO 18. Redirect tests
+Verify:
+- curl -I http://app.dibaso.test returns 301/308 to https://app.dibaso.test/...
+- curl -I http://api.dibaso.test/... returns redirect to HTTPS
+- same for auth/agent/mcp if public
+
+TODO 19. Certificate tests
+Verify:
+- browser shows valid certificate for app/auth/api hosts
+- no certificate warnings on the target environment
+- local CA trust documented for developers if using mkcert
+
+TODO 20. Mixed content tests
+Verify from browser devtools / Playwright:
+- no http:// XHR/fetch requests from the HTTPS UI
+- no blocked mixed-content assets
+- no insecure service-worker registration errors
+
+TODO 21. PWA / push tests
+Verify on HTTPS host:
+- service worker registers
+- push permission can be requested
+- subscription POST succeeds
+- test notification arrives
+
+TODO 22. Keycloak auth flow tests
+Verify:
+- login redirect goes to https://auth....
+- redirect back to app uses HTTPS
+- issuer and token verification still work
+- no origin-check 403 caused by missing forwarded header config
+
+TODO 23. FastAPI behavior tests
+Add tests for:
+- request.url.scheme reports https when proxied
+- redirects generated by app use HTTPS
+- allowed hosts reject bad Host headers if TrustedHostMiddleware enabled
+
+TODO 24. Docs/tests/search cleanup
+Search the repo for stale http:// examples and update them.
+Suggested search commands:
+- rg -n "http://localhost|http://core-api|http://keycloak|http://agent-api|http://mcp-server|http://" .
+
+ACCEPTANCE CRITERIA
+-------------------
+The HTTPS implementation is done only when ALL of the following are true:
+
+1) Browser users can access Dibaso only through HTTPS.
+2) HTTP endpoints redirect to HTTPS.
+3) UI, service worker, notifications, and push work on the HTTPS origin.
+4) Keycloak auth/login flows use correct HTTPS public URLs.
+5) No raw public service ports bypass TLS in the default compose stack.
+6) Certificates live only under secrets/tls and are not committed.
+7) README / docs / env examples no longer normalize HTTP.
+8) Optional strict phase: internal service-to-service calls are also TLS-encrypted.
+
+RECOMMENDED IMPLEMENTATION ORDER
+--------------------------------
+1. Create secrets/tls policy + .gitignore rules.
+2. Add Caddy service and Caddyfile.
+3. Move public ingress to 80/443 only.
+4. Update public env vars and docs.
+5. Make FastAPI apps trust proxy headers and add HTTPS redirect middleware.
+6. Configure Keycloak hostname/proxy headers.
+7. Validate browser HTTPS, service worker, and push.
+8. Decide whether to stop at public HTTPS or continue to internal TLS.
+9. If continuing, add CA trust inside containers and migrate internal callers to HTTPS.
+
+FILE-BY-FILE CHANGE LIST
+------------------------
+Must change:
+- .gitignore
+- .env.example
+- compose/docker-compose.yml
+- infra/caddy/Caddyfile (new)
+- secrets/tls/README.txt (new)
+- secrets/tls/.gitkeep (new)
+- apps/core_api/src/core_api/main.py
+- apps/agent_api/src/agent_api/main.py
+- apps/knowledge_service/src/knowledge_service/main.py
+- apps/edge_orchestrator/src/edge_orchestrator/main.py
+- any Uvicorn entrypoint used by public services
+- README.md and service READMEs
+
+Strongly recommended shared addition:
+- libs/dibaso_common/src/dibaso_common/http_security.py (new)
+
+WEB SOURCES / IMPLEMENTATION REFERENCES
+---------------------------------------
+1) FastAPI HTTPS / TLS / reverse proxy guidance
+   - https://fastapi.tiangolo.com/deployment/https/
+   - https://fastapi.tiangolo.com/advanced/behind-a-proxy/
+   - https://fastapi.tiangolo.com/advanced/middleware/
+
+2) Uvicorn proxy / HTTPS settings
+   - https://www.uvicorn.org/settings/
+   - https://www.uvicorn.org/deployment/
+
+3) Keycloak reverse proxy + hostname config
+   - https://www.keycloak.org/server/reverseproxy
+   - https://www.keycloak.org/server/hostname
+   - https://www.keycloak.org/server/configuration-production
+
+4) PWA / service worker / notifications / push secure-context requirements
+   - https://developer.mozilla.org/en-US/docs/Web/API/Service_Worker_API
+   - https://developer.mozilla.org/en-US/docs/Web/API/Notifications_API/Using_the_Notifications_API
+   - https://developer.mozilla.org/en-US/docs/Web/API/Push_API
+   - https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Secure_Contexts/features_restricted_to_secure_contexts
+
+5) HSTS and TLS headers
+   - https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Strict-Transport-Security
+   - https://developer.mozilla.org/en-US/docs/Web/Security/Practical_implementation_guides/TLS
+
+6) Caddy reverse proxy + TLS
+   - https://caddyserver.com/docs/quick-starts/reverse-proxy
+   - https://caddyserver.com/docs/caddyfile/directives/tls
+   - https://caddyserver.com/docs/caddyfile/directives/header
+
+7) Local certificate workflow
+   - https://github.com/FiloSottile/mkcert
+
+BOTTOM LINE
+-----------
+The current repo is NOT HTTPS-secured end-to-end.
+
+The correct next implementation step is:
+- add a TLS reverse proxy,
+- move public access to 80/443 only,
+- store certs under secrets/tls/ (gitignored),
+- make FastAPI and Keycloak proxy-aware,
+- then decide whether strict internal TLS is required beyond public HTTPS.

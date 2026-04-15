@@ -1,0 +1,14 @@
+{
+  "name": "@dibaso/grid",
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "ag-grid-community": "^35.0.0",
+    "@dibaso/ui-contracts": "workspace:*",
+    "@dibaso/formatting": "workspace:*",
+    "svelte": "^5.0.0"
+  }
+}

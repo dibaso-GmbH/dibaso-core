@@ -1,0 +1,310 @@
+name: dibaso
+
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: ${DATABASE_DB:-dibaso}
+      POSTGRES_USER: ${DATABASE_USER:-dibaso}
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:-dibaso}
+    ports: ["127.0.0.1:5432:5432"]
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ../infra/postgres/initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DATABASE_USER:-dibaso} -d ${DATABASE_DB:-dibaso}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  keycloak:
+    image: ${KEYCLOAK_IMAGE:-quay.io/keycloak/keycloak:26.0.7}
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KEYCLOAK_ADMIN: admin
+      KEYCLOAK_ADMIN_PASSWORD: admin
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/${DATABASE_DB:-dibaso}
+      KC_DB_USERNAME: ${DATABASE_USER:-dibaso}
+      KC_DB_PASSWORD: ${DATABASE_PASSWORD:-dibaso}
+      KC_HTTP_PORT: 8080
+      KC_PROXY_HEADERS: xforwarded
+      KC_HOSTNAME: https://auth.dibaso.test
+    depends_on:
+      postgres:
+        condition: service_healthy
+    expose: ["8080"]
+    volumes:
+      - ../infra/keycloak/realm-export:/opt/keycloak/data/import:ro
+
+  garage:
+    image: ${GARAGE_IMAGE:-dxflrs/garage:v2.2.0}
+    environment:
+      RUST_LOG: info
+    ports: ["127.0.0.1:3900:3900", "127.0.0.1:3901:3901", "127.0.0.1:3902:3902"]
+    volumes:
+      - garage_data:/var/lib/garage
+      - ../infra/garage/garage.toml:/etc/garage.toml:ro
+    command: ["/garage", "-c", "/etc/garage.toml", "server"]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "/garage", "-c", "/etc/garage.toml", "status"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  garage-bootstrap:
+    build:
+      context: ..
+      dockerfile: infra/garage/Dockerfile.bootstrap
+    image: dibaso/garage-bootstrap:local
+    environment:
+      GARAGE_ACCESS_KEY: ${GARAGE_ACCESS_KEY:-GK0123456789abcdef01234567}
+      GARAGE_SECRET_KEY: ${GARAGE_SECRET_KEY:-0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef}
+      GARAGE_BUCKET: ${GARAGE_BUCKET:-dibaso-artifacts}
+      GARAGE_LAYOUT_ZONE: ${GARAGE_LAYOUT_ZONE:-dc1}
+      GARAGE_LAYOUT_CAPACITY: ${GARAGE_LAYOUT_CAPACITY:-1G}
+    depends_on:
+      garage:
+        condition: service_healthy
+    volumes:
+      - garage_data:/var/lib/garage:ro
+      - ../infra/garage/garage.toml:/etc/garage.toml:ro
+    restart: "no"
+
+  otel-collector:
+    image: ${OTEL_COLLECTOR_IMAGE:-otel/opentelemetry-collector-contrib:0.111.0}
+    command: ["--config=/etc/otel-collector.yml"]
+    volumes:
+      - ../infra/otel/otel-collector.yml:/etc/otel-collector.yml:ro
+    ports: ["127.0.0.1:4317:4317", "127.0.0.1:4318:4318"]
+
+  prometheus:
+    profiles: ["full"]
+    image: prom/prometheus:v2.54.1
+    command: ["--config.file=/etc/prometheus/prometheus.yml"]
+    volumes:
+      - ../infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ../infra/prometheus/alerts:/etc/prometheus/alerts:ro
+    ports: ["127.0.0.1:9090:9090"]
+
+  grafana:
+    profiles: ["full"]
+    image: grafana/grafana:11.2.0
+    ports: ["127.0.0.1:3000:3000"]
+    volumes:
+      - ../infra/grafana/dashboards:/var/lib/grafana/dashboards:ro
+
+  core-api-migrator:
+    build:
+      context: ..
+      dockerfile: apps/core_api/Dockerfile
+      target: migrator
+    image: dibaso/core-api-migrator:local
+    env_file: ../.env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      garage-bootstrap:
+        condition: service_completed_successfully
+    restart: "no"
+
+  core-api:
+    build:
+      context: ..
+      dockerfile: apps/core_api/Dockerfile
+      target: runtime
+    image: dibaso/core-api:local
+    env_file: ../.env
+    environment:
+      OTEL_SERVICE_NAME: core-api
+      DIBASO_SETTINGS: /app/settings.toml
+    volumes:
+      - ../settings.toml.example:/app/settings.toml:ro
+      - ../infra/ai:/app/infra/ai:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      keycloak:
+        condition: service_started
+      core-api-migrator:
+        condition: service_completed_successfully
+      garage-bootstrap:
+        condition: service_completed_successfully
+    expose: ["8010"]
+
+  agent-api:
+    build:
+      context: ..
+      dockerfile: apps/agent_api/Dockerfile
+      target: runtime
+    image: dibaso/agent-api:local
+    env_file: ../.env
+    environment:
+      OTEL_SERVICE_NAME: agent-api
+      DIBASO_SETTINGS: /app/settings.toml
+    volumes:
+      - ../settings.toml.example:/app/settings.toml:ro
+      - ../infra/ai:/app/infra/ai:ro
+    depends_on:
+      core-api:
+        condition: service_started
+      garage-bootstrap:
+        condition: service_completed_successfully
+    expose: ["8020"]
+
+  mcp-server:
+    build:
+      context: ..
+      dockerfile: apps/mcp_server/Dockerfile
+      target: runtime
+    image: dibaso/mcp-server:local
+    env_file: ../.env
+    environment:
+      OTEL_SERVICE_NAME: mcp-server
+      DIBASO_SETTINGS: /app/settings.toml
+    volumes:
+      - ../settings.toml.example:/app/settings.toml:ro
+      - ../infra/ai:/app/infra/ai:ro
+    depends_on:
+      core-api:
+        condition: service_started
+      garage-bootstrap:
+        condition: service_completed_successfully
+    expose: ["8030"]
+
+  job-worker:
+    profiles: ["full"]
+    build:
+      context: ..
+      dockerfile: apps/job_worker/Dockerfile
+      target: runtime
+    image: dibaso/job-worker:local
+    env_file: ../.env
+    environment:
+      OTEL_SERVICE_NAME: job-worker
+      DIBASO_SETTINGS: /app/settings.toml
+    volumes:
+      - ../settings.toml.example:/app/settings.toml:ro
+      - ../infra/ai:/app/infra/ai:ro
+    depends_on:
+      core-api:
+        condition: service_started
+      garage-bootstrap:
+        condition: service_completed_successfully
+    expose: ["8060"]
+
+  edge-gateway:
+    profiles: ["full"]
+    build:
+      context: ..
+      dockerfile: apps/edge_gateway/Dockerfile
+      target: runtime
+    image: dibaso/edge-gateway:local
+    env_file: ../.env
+    environment:
+      OTEL_SERVICE_NAME: edge-gateway
+      DIBASO_SETTINGS: /app/settings.toml
+    volumes:
+      - ../settings.toml.example:/app/settings.toml:ro
+      - ../infra/ai:/app/infra/ai:ro
+    depends_on:
+      core-api:
+        condition: service_started
+      garage-bootstrap:
+        condition: service_completed_successfully
+    expose: ["8050"]
+
+  opensearch:
+    profiles: ["full"]
+    image: opensearchproject/opensearch:2.15.0
+    environment:
+      discovery.type: single-node
+      plugins.security.disabled: 'true'
+      OPENSEARCH_JAVA_OPTS: -Xms512m -Xmx512m
+    ulimits:
+      memlock: {soft: -1, hard: -1}
+      nofile: {soft: 65536, hard: 65536}
+    ports: ["127.0.0.1:9200:9200", "127.0.0.1:9600:9600"]
+
+  enterprise-core-gateway:
+    profiles: ["full"]
+    build:
+      context: ..
+      dockerfile: apps/enterprise_core_gateway/Dockerfile
+      target: runtime
+    image: dibaso/enterprise-core-gateway:local
+    env_file: ../.env
+    environment:
+      OTEL_SERVICE_NAME: enterprise-core-gateway
+      DIBASO_ENTERPRISE_CORE_BASE_URL: http://enterprise-core-mock:8055
+      DIBASO_SETTINGS: /app/settings.toml
+    volumes:
+      - ../settings.toml.example:/app/settings.toml:ro
+      - ../infra/ai:/app/infra/ai:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      garage-bootstrap:
+        condition: service_completed_successfully
+    expose: ["8040"]
+
+  enterprise-core-mock:
+    profiles: ["with-mocks"]
+    build:
+      context: ..
+      dockerfile: apps/mocks/enterprise_core_mock/Dockerfile
+    image: dibaso/enterprise-core-mock:local
+    env_file: ../.env
+    environment:
+      DIBASO_MOCK_SEED_DATA: "true"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8055/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    expose: ["8055"]
+
+  ui-shell:
+    build:
+      context: ..
+      dockerfile: apps/ui_shell/Dockerfile
+    image: dibaso/ui-shell:local
+    environment:
+      DIBASO_API_BASE_URL: http://core-api:8010
+      VITE_DIBASO_API_BASE_URL: https://api.dibaso.test
+    depends_on:
+      core-api:
+        condition: service_started
+    expose: ["4173"]
+
+  caddy:
+    profiles: ["full"]
+    build:
+      context: ../infra/caddy
+      dockerfile: Dockerfile.caddy
+    ports: ["127.0.0.1:80:80", "127.0.0.1:443:443"]
+    environment:
+      TLS_MODE: ${TLS_MODE:-static}
+      DIBASO_DOMAIN: ${DIBASO_DOMAIN:-dibaso.test}
+      DNS_PROVIDER: ${DNS_PROVIDER:-scaleway}
+      DNS_API_TOKEN: ${DNS_API_TOKEN:-}
+      SCW_SECRET_KEY: ${SCW_SECRET_KEY:-}
+      HETZNER_API_TOKEN: ${HETZNER_API_TOKEN:-}
+    volumes:
+      - ../infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ../secrets/tls:/certs:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - ui-shell
+      - core-api
+      - agent-api
+      - mcp-server
+      - keycloak
+
+volumes:
+  postgres_data:
+  garage_data:
+  caddy_data:
+  caddy_config:

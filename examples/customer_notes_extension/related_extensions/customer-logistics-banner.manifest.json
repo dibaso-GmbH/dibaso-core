@@ -1,0 +1,9 @@
+{
+  "extension_id": "customer-logistics-banner",
+  "version": "1.0.0",
+  "description": "Adds a logistics banner after delivery instructions.",
+  "after": [
+    "customer-notes"
+  ],
+  "priority": 120
+}

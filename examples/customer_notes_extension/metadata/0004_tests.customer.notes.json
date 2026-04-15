@@ -1,0 +1,9 @@
+{
+  "generated_tests": [
+    "schema_roundtrip",
+    "api_roundtrip",
+    "ui_render",
+    "portal_hidden",
+    "migration_additive"
+  ]
+}

@@ -1,0 +1,28 @@
+name: add_bank_account_extension
+version: 1
+purpose: >-
+  Checklist for AI agents and human contributors adding or modifying the
+  party-bank-accounts master-data extension.
+steps:
+  - id: identify_logical_scope
+    description: Confirm this is master data only and not payment execution or reconciliation logic.
+  - id: choose_physical_targets
+    description: Use mdm.bank_account, mdm.party_bank_account, mdm.direct_debit_mandate, mdm.payment_provider_link, mdm.bank_reconciliation_profile.
+  - id: classify_security
+    description: Mark full IBAN/BIC as finance-sensitive, masked by default, hidden from partner portals.
+  - id: local_validation_first
+    description: Add deterministic validators (IBAN shape + checksum, BIC regex, mandate required fields).
+  - id: external_validation_optional
+    description: External IBAN validation must be best-effort; unavailability creates warning only.
+  - id: generate_artifacts
+    description: Generate metadata patches, Alembic migration, UI diffs, MCP diffs, tests, manifest, delivery plan.
+  - id: lazy_load_ui
+    description: Ensure bank accounts render in a dedicated tab and do not bloat default list/card payloads.
+  - id: concurrency_check
+    description: Run extension planner to ensure no hard conflicts with existing customer/vendor extensions.
+  - id: promotion_policy
+    description: Default to HITL promotion because the extension is additive but security-sensitive.
+stop_conditions:
+  - Any proposal exposes full IBAN to partner portals.
+  - The extension adds payment execution functionality.
+  - The extension requires the external validation service for save success.

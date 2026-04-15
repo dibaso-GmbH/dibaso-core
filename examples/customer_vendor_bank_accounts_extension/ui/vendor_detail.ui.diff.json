@@ -1,0 +1,23 @@
+{
+  "form": "vendor_detail",
+  "patch": {
+    "action": "add_tab",
+    "tab": {
+      "key": "bank_accounts",
+      "title": "Bank Accounts",
+      "lazyLoad": true,
+      "components": [
+        {
+          "kind": "inline_grid",
+          "entity": "party_bank_account",
+          "title": "Vendor Bank Accounts"
+        },
+        {
+          "kind": "inline_grid",
+          "entity": "payment_provider_link",
+          "title": "Provider Links"
+        }
+      ]
+    }
+  }
+}

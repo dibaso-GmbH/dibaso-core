@@ -1,0 +1,11 @@
+{
+  "name": "@dibaso/chat",
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "svelte": "^5.0.0"
+  }
+}

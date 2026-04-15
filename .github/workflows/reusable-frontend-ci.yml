@@ -1,0 +1,35 @@
+# Reusable Frontend CI — typecheck, lint, test.
+# Called by the top-level ci.yml orchestrator.
+name: frontend-ci
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5  # v4.3.1
+
+      - name: Set up Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0
+        with:
+          node-version: "22"
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Enable corepack
+        run: corepack enable
+
+      - name: Install frontend workspace (frozen)
+        run: corepack pnpm install --frozen-lockfile
+
+      - name: Frontend checks
+        run: |
+          corepack pnpm --filter @dibaso/ui-shell check
+          corepack pnpm --filter @dibaso/ui-shell lint
+          corepack pnpm --filter @dibaso/ui-shell test

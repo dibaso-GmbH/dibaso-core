@@ -1,0 +1,60 @@
+{
+  "form": "bank_account_detail",
+  "patch": {
+    "action": "define_card",
+    "tabs": [
+      {
+        "key": "identity",
+        "title": "Identity",
+        "sections": [
+          {
+            "key": "bank_identity",
+            "title": "Bank Account Identity",
+            "kind": "section",
+            "fields": [
+              "iban_masked",
+              "swift_bic",
+              "bank_name_verified",
+              "account_holder_name_verified",
+              "validation_status"
+            ]
+          }
+        ]
+      },
+      {
+        "key": "direct_debit",
+        "title": "Direct Debit",
+        "sections": [
+          {
+            "key": "mandate",
+            "title": "Mandate",
+            "kind": "accordion",
+            "fields": [
+              "scheme",
+              "mandate_reference",
+              "creditor_identifier",
+              "signed_on",
+              "status"
+            ]
+          }
+        ]
+      },
+      {
+        "key": "reconciliation",
+        "title": "Reconciliation",
+        "sections": [
+          {
+            "key": "recon",
+            "title": "Reconciliation Metadata",
+            "kind": "section",
+            "fields": [
+              "statement_format",
+              "statement_account_reference",
+              "invoice_reference_mode"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

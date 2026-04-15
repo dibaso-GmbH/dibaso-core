@@ -1,0 +1,96 @@
+# ==========================================================
+# Global options
+# ==========================================================
+{
+    # auto_https is off because we explicitly configure tls per site block.
+    # In static mode we use mkcert/offline certs; in dynamic mode we configure
+    # DNS-01 via the tls_dynamic snippet. Either way Caddy should not attempt
+    # its default ACME flow.
+    auto_https off
+}
+
+# ==========================================================
+# TLS SNIPPETS — selected at parse time via import tls_{env.TLS_MODE}
+# ==========================================================
+
+# --- Dynamic: Let's Encrypt via DNS-01 ---
+(tls_dynamic) {
+    tls {
+        dns {env.DNS_PROVIDER} {env.DNS_API_TOKEN}
+    }
+}
+
+# --- Static: offline/commercial/mkcert certificates ---
+(tls_static) {
+    tls /certs/local/{args[0]}.crt /certs/local/{args[0]}.key
+}
+
+# ==========================================================
+# HTTP → HTTPS redirect (all hostnames)
+# ==========================================================
+http://*.{env.DIBASO_DOMAIN} {
+    redir https://{host}{uri} permanent
+}
+
+# ==========================================================
+# MAIN WILDCARD BLOCK — per-service routing
+# ==========================================================
+*.{env.DIBASO_DOMAIN} {
+    import tls_{env.TLS_MODE} {host}
+    encode gzip zstd
+
+    @app host app.{env.DIBASO_DOMAIN}
+    handle @app {
+        reverse_proxy ui-shell:4173
+    }
+
+    @auth host auth.{env.DIBASO_DOMAIN}
+    handle @auth {
+        reverse_proxy keycloak:8080 {
+            header_up X-Forwarded-Proto https
+            header_up X-Forwarded-Host {host}
+            header_up X-Forwarded-Port 443
+        }
+    }
+
+    @api host api.{env.DIBASO_DOMAIN}
+    handle @api {
+        reverse_proxy core-api:8010 {
+            header_up X-Forwarded-Proto https
+            header_up X-Forwarded-Host {host}
+            header_up X-Forwarded-Port 443
+        }
+    }
+
+    @agent host agent.{env.DIBASO_DOMAIN}
+    handle @agent {
+        reverse_proxy agent-api:8020 {
+            header_up X-Forwarded-Proto https
+            header_up X-Forwarded-Host {host}
+            header_up X-Forwarded-Port 443
+        }
+    }
+
+    @mcp host mcp.{env.DIBASO_DOMAIN}
+    handle @mcp {
+        reverse_proxy mcp-server:8030 {
+            header_up X-Forwarded-Proto https
+            header_up X-Forwarded-Host {host}
+            header_up X-Forwarded-Port 443
+        }
+    }
+
+    @knowledge host knowledge.{env.DIBASO_DOMAIN}
+    handle @knowledge {
+        reverse_proxy knowledge-service:8040 {
+            header_up X-Forwarded-Proto https
+            header_up X-Forwarded-Host {host}
+            header_up X-Forwarded-Port 443
+        }
+    }
+
+    # Fallback: return 421 for unrecognized subdomains
+    handle {
+        respond "Unknown host" 421
+    }
+}

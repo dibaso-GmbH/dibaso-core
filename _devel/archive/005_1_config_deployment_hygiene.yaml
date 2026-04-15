@@ -1,0 +1,244 @@
+schema_version: "2.0"
+id: "dibaso-005-config-deployment-hygiene"
+title: "005 — Configuration, Deployment & Service Hygiene"
+status: "complete"
+owner: "future_agents_and_human_contributors"
+last_reviewed: "2026-03-25"
+spec_version_notes: >
+  New plan. Addresses configuration hygiene gaps (settings.toml gitignore,
+  env var documentation), agent API demo/production boundary, worker service
+  stub hardening, and tracking of already-completed cleanup work.
+
+goal: >
+  Harden the configuration and deployment layer so that local overrides
+  are safe, service boundaries are clear, and stub services have explicit
+  contracts for future implementation.
+
+current_state:
+  settings_toml:
+    status: "partially addressed"
+    detail: >
+      settings.toml exists at repo root and is COPY'd into Docker images.
+      settings.toml.example has been created (004 implementation). 
+      settings.local.toml is gitignored. However settings.toml itself
+      is NOT in .gitignore, so local overrides can still be committed.
+      Dockerfiles hardcode COPY settings.toml which will fail if
+      settings.toml is gitignored and absent from a fresh clone.
+  agent_api_boundary:
+    status: "demo code in production paths"
+    detail: >
+      agent_api has ai_runtime_demo.py with /chat and /stream endpoints
+      that are mounted at the app level. These demo endpoints use
+      DIBASO_AI_DEMO_MOCK=1 for testing but are served alongside
+      production endpoints with no clear separation or documentation.
+  worker_service:
+    status: "stub"
+    detail: >
+      apps/job_worker/src/job_worker/main.py has basic FastAPI setup with
+      health endpoint and a heartbeat loop, but no actual job processing
+      infrastructure. There is no contract defining what jobs the worker
+      should process or how they are dispatched.
+  orjsonresponse_cleanup:
+    status: "completed"
+    detail: >
+      All ORJSONResponse usage was replaced with JSONResponse in this session.
+      This item exists for tracking — no further work needed.
+  exception_handler_pattern:
+    status: "implemented in agent_api only"
+    detail: >
+      AIRuntimeError exception handler was added to agent_api/main.py.
+      Other services (core_api, mcp_server, etc.) may need the same
+      pattern if they integrate AI runtime in the future.
+
+operating_rules:
+  - "settings.toml must be in .gitignore — only settings.toml.example is tracked."
+  - "Demo endpoints must be clearly marked and documented as non-production."
+  - "Stub services must define their future contract even if unimplemented."
+  - "Already-completed work must be recorded to prevent duplicate effort."
+
+dependency_graph:
+  F1: []
+  F2: []
+  F3: []
+  F4: []
+  note: >
+    All items are independent. F1 is quick hygiene, F2 is boundary
+    clarification, F3 is contract definition, F4 is tracking only.
+
+additions:
+  - id: "F1"
+    title: "Settings.toml gitignore and Docker alignment"
+    why_now: >
+      Without .gitignore protection, contributors will accidentally commit
+      their local settings.toml with custom model URLs or API keys.
+    depends_on: []
+    tasks:
+      - id: "F1-T1"
+        description: >
+          Add settings.toml to .gitignore (settings.local.toml is already
+          gitignored). This means a fresh clone will NOT have settings.toml —
+          the Dockerfiles must fall back to settings.toml.example.
+      - id: "F1-T2"
+        description: >
+          Update config.py load_ai_runtime_config() to handle missing
+          settings.toml gracefully (it should already return {} if file
+          not found, but verify the error path).
+      - id: "F1-T3"
+        description: >
+          Update all 5 Dockerfiles that COPY settings.toml (core_api,
+          agent_api, job_worker, mcp_server, edge_gateway,
+          enterprise_core_gateway): copy settings.toml.example
+          and rename to settings.toml during build. ui_shell has no
+          settings.toml COPY and needs no change.
+      - id: "F1-T4"
+        description: >
+          Verify docker compose up works with and without settings.toml present.
+    modify:
+      - ".gitignore"
+      - "libs/dibaso_ai_runtime/src/dibaso_ai_runtime/config.py"
+      - "apps/agent_api/Dockerfile"
+      - "apps/core_api/Dockerfile"
+      - "apps/job_worker/Dockerfile"
+      - "apps/mcp_server/Dockerfile"
+      - "apps/edge_gateway/Dockerfile"
+      - "apps/enterprise_core_gateway/Dockerfile"
+    acceptance_criteria:
+      - "settings.toml is in .gitignore."
+      - "A fresh clone + docker compose up works without settings.toml."
+      - "Local settings.toml overrides work when present."
+    validation_commands:
+      - "grep 'settings.toml' .gitignore"
+      - "python -c \"from dibaso_ai_runtime.config import load_ai_runtime_config; print(load_ai_runtime_config())\""
+    stop_conditions:
+      - "settings.toml.example already exists (created during 004 implementation). Safe to gitignore settings.toml."
+
+  - id: "F2"
+    title: "Agent API demo vs production boundary"
+    why_now: >
+      Demo endpoints (/chat, /stream) are mounted alongside production
+      endpoints with no gating, documentation, or lifecycle management.
+      A production deployment could unintentionally expose demo routes.
+    depends_on: []
+    tasks:
+      - id: "F2-T1"
+        description: >
+          Move demo endpoints behind a feature flag or environment variable
+          (e.g., DIBASO_ENABLE_DEMO_ENDPOINTS=1). When disabled, the demo
+          router is not mounted.
+      - id: "F2-T2"
+        description: >
+          Add a /docs or OpenAPI tag that clearly marks demo endpoints
+          as non-production.
+      - id: "F2-T3"
+        description: >
+          Document the demo endpoint lifecycle in agent_api/README.md:
+          when to use them, how to enable/disable, and the plan for
+          replacing them with production batch/conversation endpoints.
+    modify:
+      - "apps/agent_api/src/agent_api/main.py"
+      - "apps/agent_api/src/agent_api/ai_runtime_demo.py"
+    create:
+      - "apps/agent_api/README.md (if not exists)"
+    acceptance_criteria:
+      - "Demo endpoints are gated behind an environment variable."
+      - "Demo endpoints are tagged in OpenAPI as 'demo'."
+      - "README documents the demo endpoint lifecycle."
+    validation_commands:
+      - "grep 'DEMO' apps/agent_api/src/agent_api/main.py"
+    stop_conditions:
+      - "Do not remove demo endpoints — they are needed for testing and development."
+
+  - id: "F3"
+    title: "Worker service contract definition"
+    why_now: >
+      The worker is a stub with only a health endpoint. Without a defined
+      contract, future implementation will start from scratch. Defining
+      the contract now prevents integration surprises later.
+    depends_on: []
+    tasks:
+      - id: "F3-T1"
+        description: >
+          Define the worker's job interface: what types of jobs it will
+          process, how jobs are dispatched (queue, polling, events),
+          and what the job lifecycle looks like (pending, running,
+          completed, failed, retrying).
+      - id: "F3-T2"
+        description: >
+          Create a worker/README.md documenting the intended architecture,
+          job types, dispatch mechanism, and integration points with
+          other services (core_api, agent_api).
+      - id: "F3-T3"
+        description: >
+          Add placeholder job type definitions (Pydantic models or
+          TypedDict) in worker so that other services can import the
+          contract types even before jobs are implemented.
+    create:
+      - "apps/job_worker/src/job_worker/contracts.py"
+    acceptance_criteria:
+      - "Worker README describes the job architecture and contract."
+      - "Job type definitions exist and are importable."
+      - "Other services know how to dispatch jobs to the worker."
+    validation_commands:
+      - "grep 'contract' apps/job_worker/README.md"
+      - "python -c 'from job_worker.contracts import *'"
+    stop_conditions:
+      - "Do not implement actual job processing — this is contract-only."
+
+  - id: "F4"
+    title: "Record completed session work (tracking only)"
+    status: "complete"
+    completed_date: "2026-03-22"
+    why_now: >
+      Several improvements were made in a prior session that are not recorded
+      in any plan. Recording them prevents duplicate effort and provides
+      an audit trail.
+    depends_on: []
+    notes: >
+      Already done. _devel/archive/002_phase2_composition_hardening.yaml
+      contains a completed_work section (4 entries). No further action needed.
+
+migration_contract:
+  note: "No database changes. Configuration, documentation, and contracts only."
+
+cross_references:
+  - plan: "004_documentation_governance_remediation"
+    items: ["E2-T2 (settings.toml.example) — COMPLETE. Dependency satisfied."]
+  - plan: "002_phase2_composition_hardening"
+    items: ["F4 (completed_work recording) — COMPLETE. Already in archive."]
+  - plan: "006_collaboration_foundation_implementation"
+    items: ["COLLAB-005 (job_worker collaboration_jobs) will depend on F3 contract definitions."]
+
+acceptance_tests:
+  - id: "AT-F1"
+    test: "settings_toml_gitignored"
+    command: "grep 'settings.toml' .gitignore"
+    expected: "settings.toml is listed in .gitignore"
+  - id: "AT-F2"
+    test: "demo_endpoints_gated"
+    command: "grep -c 'DEMO' apps/agent_api/src/agent_api/main.py"
+    expected: "At least 1 match"
+  - id: "AT-F3"
+    test: "worker_contract_exists"
+    command: "test -f apps/job_worker/src/job_worker/contracts.py && echo 'exists'"
+    expected: "exists"
+  - id: "AT-F4"
+    test: "completed_work_recorded"
+    command: "grep 'completed_work' _devel/archive/002_phase2_composition_hardening.yaml"
+    expected: "Section exists (already done)"
+    status: "pass"
+
+validation_gate:
+  all_of:
+    - "settings.toml is safely gitignored with example template."
+    - "Demo endpoints are gated and documented."
+    - "Worker has a defined job contract."
+    - "All session work is recorded in 002."
+
+reporting_requirements:
+  deliver:
+    - "005_config_hygiene_completion_report.md"
+  report_must_include:
+    - "gitignore changes and Docker build verification"
+    - "demo endpoint gating mechanism"
+    - "worker contract summary"
+    - "completed work inventory"

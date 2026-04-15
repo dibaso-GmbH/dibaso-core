@@ -1,0 +1,586 @@
+PHASE 0 REMEDIATION CHECKLIST
+Repository: dibaso-framework
+Audience: Human maintainers and AI coding agents
+Purpose: Complete all remaining Phase 0 issues before Phase 0 is marked DONE.
+Status baseline: Phase 0 is NOT complete. This checklist is the authoritative patch plan.
+
+====================================================================
+0. OPERATING RULES (READ FIRST)
+====================================================================
+
+[ ] RULE-0.1: Do NOT change product/domain behavior while executing this checklist.
+        Allowed changes:
+        - dependency locking
+        - CI/workspace install discipline
+        - Docker build discipline
+        - compose correctness
+        - release packaging/verification
+        - documentation/build matrix
+        - build/test automation
+
+[ ] RULE-0.2: Do NOT introduce new Phase 1/2/3 features while executing this checklist.
+        This patch plan is ONLY for Phase 0 hardening.
+
+[ ] RULE-0.3: Do NOT manually edit generated lockfiles beyond what the package manager writes.
+        If lock generation cannot be completed correctly, STOP and escalate.
+
+[ ] RULE-0.4: Every change must preserve the current repo modularity:
+        - one image per service
+        - apps/* remain deployable modules
+        - libs/* remain shared packages
+        - packages/* remain frontend workspace packages
+
+[ ] RULE-0.5: Every completed task must be validated before moving on.
+        Do not batch multiple unvalidated changes.
+
+[ ] RULE-0.6: If any task requires internet/package index access and the environment is offline,
+        STOP, note the blocker, and request a connected environment.
+
+====================================================================
+1. PHASE 0 DEFINITION OF DONE (TARGET STATE)
+====================================================================
+
+Phase 0 is DONE only when ALL of the following are true:
+
+[ ] DONE-1: A real uv.lock exists and is used with frozen installs.
+[ ] DONE-2: A real pnpm-lock.yaml exists and is used with frozen installs.
+[ ] DONE-3: Python CI uses uv workspace-native installs with --frozen.
+[ ] DONE-4: Frontend CI uses pnpm workspace-native installs with --frozen-lockfile.
+[ ] DONE-5: All schema-owning services expose runtime + migrator image targets.
+[ ] DONE-6: All Dockerfiles use lockfile-enforced installs.
+[ ] DONE-7: compose/docker-compose.yml is syntactically valid and operationally coherent.
+[ ] DONE-8: Release packaging excludes all caches/build garbage.
+[ ] DONE-9: Release verification fails on malformed lockfiles, malformed compose, or dirty artifacts.
+[ ] DONE-10: Standard vs free-threaded Python build matrix is documented and represented in builds.
+[ ] DONE-11: At least one free-threaded image path is smoke-tested.
+[ ] DONE-12: Root docs explain the locked build/install path unambiguously.
+
+====================================================================
+2. PRE-FLIGHT CHECKLIST
+====================================================================
+
+[ ] PREFLIGHT-2.1: Create a new branch specifically for Phase 0 remediation.
+        Suggested name:
+        phase0-hardening-final
+
+[ ] PREFLIGHT-2.2: Ensure working tree is clean.
+        Command:
+        git status --short
+        Expected: no uncommitted changes.
+
+[ ] PREFLIGHT-2.3: Record current baseline commit SHA in the PR/issue.
+        Command:
+        git rev-parse HEAD
+
+[ ] PREFLIGHT-2.4: Verify Python version available locally.
+        Command:
+        python --version
+        Target: Python 3.14.x
+        If not available, document deviation.
+
+[ ] PREFLIGHT-2.5: Verify Node/corepack availability.
+        Commands:
+        node --version
+        corepack --version
+
+[ ] PREFLIGHT-2.6: Verify Docker and Docker Compose availability.
+        Commands:
+        docker --version
+        docker compose version
+
+[ ] PREFLIGHT-2.7: Verify internet/package registry access before lock regeneration.
+        If offline, STOP before Task Group A.
+
+====================================================================
+3. TASK GROUP A — GENERATE REAL LOCKFILES
+====================================================================
+
+Goal: Replace placeholder/bogus lockfiles with real, resolved, committed lockfiles.
+This is a hard blocker for Phase 0 completion.
+
+--------------------------------------------------------------------
+A1. Python lockfile (uv.lock)
+--------------------------------------------------------------------
+
+[ ] A1.1: Inspect root pyproject.toml and workspace members for correctness before locking.
+        Confirm all required packages are listed in [tool.uv.workspace].
+
+[ ] A1.2: Remove placeholder uv.lock if it contains only metadata and no resolved packages.
+        Action: backup old file if needed, then regenerate.
+
+[ ] A1.3: Regenerate uv lockfile in a connected environment.
+        Command:
+        uv lock
+
+[ ] A1.4: Verify uv.lock is non-placeholder.
+        Checklist:
+        - file is not just comments + minimal metadata
+        - contains resolved package entries
+        - includes workspace package resolution
+
+[ ] A1.5: Run frozen sync using the new lockfile.
+        Command:
+        uv sync --frozen --all-packages
+        Expected: completes successfully.
+
+[ ] A1.6: If uv sync fails, STOP and fix dependency graph before proceeding.
+        Do NOT continue with a broken lockfile.
+
+--------------------------------------------------------------------
+A2. Frontend lockfile (pnpm-lock.yaml)
+--------------------------------------------------------------------
+
+[ ] A2.1: Inspect root package.json and pnpm-workspace.yaml for correctness.
+
+[ ] A2.2: Remove placeholder pnpm-lock.yaml if it has empty importers.
+
+[ ] A2.3: Regenerate lockfile in a connected environment.
+        Command:
+        corepack pnpm install
+
+[ ] A2.4: Verify pnpm-lock.yaml is real.
+        Checklist:
+        - importers section is populated
+        - workspace packages resolved
+        - lockfile references actual dependencies
+
+[ ] A2.5: Re-run frozen install.
+        Command:
+        corepack pnpm install --frozen-lockfile
+        Expected: completes successfully.
+
+[ ] A2.6: If frozen install fails, STOP and fix workspace config before continuing.
+
+--------------------------------------------------------------------
+A3. Commit discipline
+--------------------------------------------------------------------
+
+[ ] A3.1: Commit regenerated lockfiles immediately after successful validation.
+        Suggested commit message:
+        phase0: add real uv and pnpm lockfiles
+
+====================================================================
+4. TASK GROUP B — SWITCH CI TO STRICT WORKSPACE-NATIVE INSTALLS
+====================================================================
+
+Goal: CI must use the same lock-enforced workflow as local/dev/prod builds.
+
+Target file:
+- .github/workflows/ci.yml
+
+--------------------------------------------------------------------
+B1. Python CI
+--------------------------------------------------------------------
+
+[ ] B1.1: Locate any remaining manual package installation patterns such as:
+        - pip install -e libs/... 
+        - pip install -e apps/...
+
+[ ] B1.2: Replace them with uv workspace-native sync.
+        Required command:
+        uv sync --frozen --all-packages
+
+[ ] B1.3: Ensure uv itself is installed in CI before sync.
+        Example:
+        python -m pip install uv
+
+[ ] B1.4: Ensure lockfile presence check runs before sync.
+        Use scripts/check_lockfiles.py after it is upgraded in Task Group E.
+
+--------------------------------------------------------------------
+B2. Frontend CI
+--------------------------------------------------------------------
+
+[ ] B2.1: Replace any non-frozen frontend install command.
+        Required command:
+        corepack pnpm install --frozen-lockfile
+
+[ ] B2.2: Ensure corepack is enabled in CI before pnpm install.
+
+--------------------------------------------------------------------
+B3. Verification
+--------------------------------------------------------------------
+
+[ ] B3.1: Run CI workflow locally if possible (or equivalent local commands):
+        uv sync --frozen --all-packages
+        corepack pnpm install --frozen-lockfile
+
+[ ] B3.2: Ensure no step still bypasses lockfiles.
+
+====================================================================
+5. TASK GROUP C — ADD AND VERIFY RUNTIME + MIGRATOR IMAGE TARGETS
+====================================================================
+
+Goal: Every schema-owning service must expose a clean runtime image and a migrator image.
+Non-schema-owning services may expose a no-op migrator target for deployment uniformity.
+
+Target files:
+- apps/core_api/Dockerfile
+- apps/agent_api/Dockerfile
+- apps/mcp_server/Dockerfile
+- apps/knowledge_service/Dockerfile
+- apps/worker/Dockerfile
+- apps/edge_orchestrator/Dockerfile
+- docker-bake.hcl
+
+--------------------------------------------------------------------
+C1. Dockerfile structure
+--------------------------------------------------------------------
+
+[ ] C1.1: Ensure each Python service Dockerfile has explicit multi-stage targets:
+        - base
+        - runtime
+        - migrator
+
+[ ] C1.2: For schema-owning services, migrator target must run Alembic (or equivalent).
+        Example target command for core_api:
+        uv run --package dibaso-core-api alembic -c apps/core_api/alembic.ini upgrade head
+
+[ ] C1.3: For non-schema-owning services, migrator target must be a clear no-op.
+        Example:
+        CMD ["/bin/sh", "-c", "echo no schema migrations for this service"]
+
+--------------------------------------------------------------------
+C2. Lockfile enforcement inside Dockerfiles
+--------------------------------------------------------------------
+
+[ ] C2.1: Replace any non-frozen uv sync in Dockerfiles.
+        Required form:
+        uv sync --frozen --package <package-name>
+
+[ ] C2.2: For ui_shell Dockerfile, replace:
+        pnpm install --frozen-lockfile=false
+        with:
+        pnpm install --frozen-lockfile
+
+--------------------------------------------------------------------
+C3. Bake targets
+--------------------------------------------------------------------
+
+[ ] C3.1: Ensure docker-bake.hcl defines explicit runtime + migrator targets for each service.
+
+[ ] C3.2: Ensure target names are consistent, e.g.:
+        - core-api-runtime
+        - core-api-migrator
+        - agent-api-runtime
+        - agent-api-migrator
+
+--------------------------------------------------------------------
+C4. Validation
+--------------------------------------------------------------------
+
+[ ] C4.1: Build at least these targets successfully:
+        docker build -f apps/core_api/Dockerfile --target runtime .
+        docker build -f apps/core_api/Dockerfile --target migrator .
+        docker build -f apps/ui_shell/Dockerfile .
+
+[ ] C4.2: Build via bake if used operationally.
+        Example:
+        docker buildx bake core-api-runtime core-api-migrator
+
+====================================================================
+6. TASK GROUP D — FIX AND VALIDATE COMPOSE
+====================================================================
+
+Goal: compose/docker-compose.yml must be syntactically valid and operationally coherent.
+
+Current risk noted in prior audit:
+- duplicate / malformed blocks around core-api-migrator
+- likely invalid YAML structure
+
+Target file:
+- compose/docker-compose.yml
+
+--------------------------------------------------------------------
+D1. Structural cleanup
+--------------------------------------------------------------------
+
+[ ] D1.1: Open compose/docker-compose.yml and remove duplicate or malformed service blocks.
+
+[ ] D1.2: Ensure each service key appears exactly once.
+
+[ ] D1.3: Ensure indentation is valid YAML throughout.
+
+--------------------------------------------------------------------
+D2. Migrator-first pattern
+--------------------------------------------------------------------
+
+[ ] D2.1: Add or document a startup flow where migrator runs before runtime service.
+        Acceptable options:
+        - explicit one-off migrator commands in docs
+        - compose profiles for migrators
+        - init job pattern documented for k8s
+
+[ ] D2.2: Ensure runtime services do not assume schema is already migrated unless the docs tell operators how to guarantee that.
+
+--------------------------------------------------------------------
+D3. Validation
+--------------------------------------------------------------------
+
+[ ] D3.1: Run syntax validation.
+        Command:
+        docker compose -f compose/docker-compose.yml config
+        Expected: no errors.
+
+[ ] D3.2: Bring up the MVP stack successfully.
+        Command:
+        docker compose -f compose/docker-compose.yml up -d --build
+
+[ ] D3.3: Verify health endpoints for at least:
+        - core-api
+        - agent-api
+        - mcp-server
+        - keycloak
+        - postgres
+
+====================================================================
+7. TASK GROUP E — HARDEN RELEASE PACKAGING AND VERIFICATION
+====================================================================
+
+Goal: Every release zip must be generated through the official script and validated automatically.
+
+Target files:
+- scripts/package_release.py
+- scripts/check_lockfiles.py
+- scripts/verify_artifact.py
+- Makefile
+- .github/workflows/ci.yml
+
+--------------------------------------------------------------------
+E1. check_lockfiles.py must validate quality, not just existence
+--------------------------------------------------------------------
+
+[ ] E1.1: Upgrade scripts/check_lockfiles.py so it rejects placeholder lockfiles.
+
+[ ] E1.2: Required checks for uv.lock:
+        - file exists
+        - file is not only comments/metadata
+        - contains at least one resolved package entry signature/pattern
+
+[ ] E1.3: Required checks for pnpm-lock.yaml:
+        - file exists
+        - importers is not empty
+        - workspace package importer entries exist
+
+[ ] E1.4: If lockfile looks placeholder-like, script must exit non-zero.
+
+--------------------------------------------------------------------
+E2. verify_artifact.py must become stricter
+--------------------------------------------------------------------
+
+[ ] E2.1: Ensure verify_artifact.py checks required files:
+        - README.md
+        - LICENSE
+        - NOTICE
+        - artifact-manifest.json
+        - RELEASE_NOTES.md
+
+[ ] E2.2: Ensure it rejects banned generated artifacts:
+        - __pycache__/
+        - *.pyc
+        - .pytest_cache/
+        - .mypy_cache/
+        - .ruff_cache/
+        - .venv/
+        - node_modules/
+        - .svelte-kit/
+        - dist/
+        - build/
+        - coverage/
+        - .coverage
+
+[ ] E2.3: Add validation that compose file is syntactically valid.
+        Suggested: shell out to
+        docker compose -f compose/docker-compose.yml config
+        or perform a YAML parse + optional semantic check.
+
+[ ] E2.4: Add validation that artifact-manifest.json matches actual archive contents.
+
+--------------------------------------------------------------------
+E3. Official packaging path
+--------------------------------------------------------------------
+
+[ ] E3.1: Ensure Makefile includes canonical targets:
+        - check-lockfiles
+        - release-zip
+        - verify-artifact
+
+[ ] E3.2: Ensure docs state that release zips must NOT be made manually.
+        Only scripts/package_release.py is allowed.
+
+--------------------------------------------------------------------
+E4. CI release verification
+--------------------------------------------------------------------
+
+[ ] E4.1: Ensure CI has a release verification job that:
+        1. checks lockfiles
+        2. builds release zip via script
+        3. runs verify_artifact.py on the produced zip
+
+[ ] E4.2: CI must fail if any of the above checks fail.
+
+====================================================================
+8. TASK GROUP F — DOCUMENT AND REPRESENT THE PYTHON BUILD MATRIX
+====================================================================
+
+Goal: Standard and free-threaded Python builds must be documented and partially operationalized.
+
+Target files:
+- docker/python/BUILD_MATRIX.md
+- docker-bake.hcl
+- optional CI workflows
+
+--------------------------------------------------------------------
+F1. Documentation
+--------------------------------------------------------------------
+
+[ ] F1.1: Review docker/python/BUILD_MATRIX.md for accuracy and completeness.
+
+[ ] F1.2: Ensure it states clearly:
+        - default = standard CPython 3.14
+        - free-threaded = opt-in / experimental or targeted
+        - which services are recommended for each mode
+        - compatibility caveat for native extensions
+
+--------------------------------------------------------------------
+F2. Build target representation
+--------------------------------------------------------------------
+
+[ ] F2.1: Ensure bake targets exist for at least one free-threaded service build.
+        Example:
+        core-api-runtime-ft
+
+[ ] F2.2: Ensure build args are documented and actually usable from the CLI.
+
+--------------------------------------------------------------------
+F3. Smoke testing
+--------------------------------------------------------------------
+
+[ ] F3.1: Add one CI or local smoke path for free-threaded build.
+        Minimum acceptable:
+        - build the ft image
+        - run /health endpoint
+
+[ ] F3.2: Document that not all services are required to run ft by default.
+
+====================================================================
+9. TASK GROUP G — DOCUMENT THE LOCKED BUILD/RELEASE PATH
+====================================================================
+
+Goal: Contributors must have one unambiguous path to build, test, and release.
+
+Target docs:
+- README.md
+- compose/README.md
+- docs/development/lockfiles.md
+- docs/architecture/phase0_hardening.md
+- scripts/README.md
+
+--------------------------------------------------------------------
+G1. Root README
+--------------------------------------------------------------------
+
+[ ] G1.1: Add a short “Build discipline” section covering:
+        - uv sync --frozen
+        - pnpm install --frozen-lockfile
+        - runtime + migrator images
+        - release zip via packaging script
+
+--------------------------------------------------------------------
+G2. Lockfile doc
+--------------------------------------------------------------------
+
+[ ] G2.1: Ensure docs/development/lockfiles.md clearly states:
+        - how to regenerate lockfiles
+        - when regeneration is allowed
+        - that CI and Docker use frozen installs
+
+--------------------------------------------------------------------
+G3. Compose / migrator doc
+--------------------------------------------------------------------
+
+[ ] G3.1: Ensure compose/README.md explains migrator-first startup.
+
+--------------------------------------------------------------------
+G4. Scripts doc
+--------------------------------------------------------------------
+
+[ ] G4.1: Ensure scripts/README.md documents:
+        - package_release.py
+        - verify_artifact.py
+        - check_lockfiles.py
+
+====================================================================
+10. FINAL VALIDATION CHECKLIST (MUST ALL PASS)
+====================================================================
+
+[ ] V1: `uv lock` has been run in a connected environment and committed.
+[ ] V2: `pnpm install` has been run in a connected environment and committed.
+[ ] V3: `uv sync --frozen --all-packages` succeeds locally.
+[ ] V4: `corepack pnpm install --frozen-lockfile` succeeds locally.
+[ ] V5: `docker compose -f compose/docker-compose.yml config` succeeds.
+[ ] V6: `docker build -f apps/core_api/Dockerfile --target runtime .` succeeds.
+[ ] V7: `docker build -f apps/core_api/Dockerfile --target migrator .` succeeds.
+[ ] V8: `docker build -f apps/ui_shell/Dockerfile .` succeeds with frozen lockfile.
+[ ] V9: `python scripts/check_lockfiles.py` succeeds and rejects placeholder locks if tested against placeholders.
+[ ] V10: `python scripts/package_release.py ...` produces a zip.
+[ ] V11: `python scripts/verify_artifact.py <zip>` succeeds.
+[ ] V12: Release zip contains no banned generated files.
+[ ] V13: At least one free-threaded image target builds and passes a health smoke test.
+
+====================================================================
+11. STRICT PHASE 0 SIGN-OFF RULE
+====================================================================
+
+Do NOT mark Phase 0 complete unless ALL items in sections 3–10 are checked.
+
+If any of the following are still true, Phase 0 remains OPEN:
+
+[ ] lockfiles are placeholders
+[ ] CI is not frozen
+[ ] Dockerfiles bypass lockfiles
+[ ] compose config is invalid
+[ ] release verification is shallow or non-blocking
+[ ] no free-threaded smoke path exists
+
+====================================================================
+12. AGENT STOP CONDITIONS
+====================================================================
+
+An AI coding agent executing this checklist MUST STOP and escalate to a human if:
+
+[ ] internet/package registry access is unavailable during lockfile regeneration
+[ ] lock resolution produces conflicts that require dependency version decisions
+[ ] compose remains invalid after one repair pass
+[ ] any service fails to build after lockfile enforcement changes
+[ ] free-threaded build fails due to native dependency incompatibility
+[ ] artifact verification fails for reasons not directly traceable to packaging script or excluded paths
+
+====================================================================
+13. RECOMMENDED COMMIT PLAN
+====================================================================
+
+Suggested incremental commits:
+
+[ ] COMMIT-1: `phase0: add real uv and pnpm lockfiles`
+[ ] COMMIT-2: `phase0: switch ci to frozen workspace installs`
+[ ] COMMIT-3: `phase0: add runtime and migrator docker targets`
+[ ] COMMIT-4: `phase0: fix compose and migrator startup wiring`
+[ ] COMMIT-5: `phase0: harden release packaging and verification`
+[ ] COMMIT-6: `phase0: document python build matrix and locked build flow`
+
+====================================================================
+14. FINAL HUMAN REVIEW BEFORE MERGE
+====================================================================
+
+Before merging the Phase 0 remediation PR, a human reviewer must confirm:
+
+[ ] H1: lockfiles are real, not placeholders
+[ ] H2: CI uses frozen installs only
+[ ] H3: ui_shell Docker build no longer bypasses pnpm lockfile
+[ ] H4: compose is valid and stack starts
+[ ] H5: release artifact is clean and verified
+[ ] H6: build matrix docs are accurate
+[ ] H7: no Phase 1/2/3 functionality was accidentally modified
+
+END OF CHECKLIST

@@ -1,0 +1,49 @@
+{
+  "entity_key": "bank_account",
+  "field_security": {
+    "iban_normalized": {
+      "internal_roles": [
+        "finance_admin",
+        "treasury",
+        "ap_clerk",
+        "ar_clerk"
+      ],
+      "display": "full",
+      "portal_visible": false
+    },
+    "iban_masked": {
+      "internal_roles": [
+        "tenant_user",
+        "finance_admin",
+        "treasury",
+        "ap_clerk",
+        "ar_clerk"
+      ],
+      "display": "masked",
+      "portal_visible": false
+    },
+    "swift_bic": {
+      "internal_roles": [
+        "tenant_user",
+        "finance_admin",
+        "treasury",
+        "ap_clerk",
+        "ar_clerk"
+      ],
+      "display": "full",
+      "portal_visible": false
+    },
+    "bank_name_verified": {
+      "internal_roles": [
+        "tenant_user",
+        "finance_admin",
+        "treasury",
+        "ap_clerk",
+        "ar_clerk"
+      ],
+      "display": "full",
+      "portal_visible": false
+    }
+  },
+  "partner_visibility": "hidden"
+}

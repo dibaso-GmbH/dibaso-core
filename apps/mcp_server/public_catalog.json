@@ -1,0 +1,196 @@
+{
+  "schema": "dibaso-mcp-catalog/v1",
+  "server": "dibaso-mvp",
+  "transport": "streamable-http",
+  "generated_at": "2026-03-20",
+  "tools": [
+    {
+      "name": "customer_search",
+      "domain": "customer_master_data_stewardship",
+      "description": "Search contacts by name or city within the current tenant.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "query": {"type": "string", "description": "Fuzzy name or city search term"},
+          "access_token": {"type": "string", "description": "Bearer token (optional)"}
+        },
+        "required": ["query"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "tenant_id": {"type": "string"},
+          "matches": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "party_id": {"type": "string"},
+                "first_name": {"type": "string"},
+                "last_name": {"type": "string"},
+                "city": {"type": ["string", "null"]},
+                "score": {"type": ["number", "null"]}
+              }
+            }
+          },
+          "request_id": {"type": "string"},
+          "trace_id": {"type": "string"}
+        }
+      }
+    },
+    {
+      "name": "customer_preview_create",
+      "domain": "customer_master_data_stewardship",
+      "description": "Dry-run contact creation to detect duplicates and preview address normalization.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "first_name": {"type": "string"},
+          "last_name": {"type": "string"},
+          "street_line": {"type": "string"},
+          "postal_code": {"type": "string"},
+          "city": {"type": "string"},
+          "country_code": {"type": "string", "description": "ISO 3166-1 alpha-2"},
+          "access_token": {"type": "string", "description": "Bearer token (optional)"}
+        },
+        "required": ["first_name", "last_name", "street_line", "postal_code", "city", "country_code"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "outcome": {"type": "string", "enum": ["created", "existing_match", "duplicate_requires_review"]},
+          "party_id": {"type": ["string", "null"]},
+          "normalized_address": {
+            "type": "object",
+            "properties": {
+              "country_code": {"type": "string"},
+              "postal_code": {"type": "string"},
+              "city": {"type": "string"},
+              "street_line": {"type": "string"}
+            }
+          },
+          "duplicates": {"type": "array", "items": {"type": "object", "properties": {"party_id": {"type": "string"}}}},
+          "request_id": {"type": "string"},
+          "trace_id": {"type": "string"}
+        }
+      }
+    },
+    {
+      "name": "customer_commit_create",
+      "domain": "customer_master_data_stewardship",
+      "description": "Create or merge a customer contact. Same logic as the REST and chat paths.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "first_name": {"type": "string"},
+          "last_name": {"type": "string"},
+          "street_line": {"type": "string"},
+          "postal_code": {"type": "string"},
+          "city": {"type": "string"},
+          "country_code": {"type": "string", "description": "ISO 3166-1 alpha-2"},
+          "access_token": {"type": "string", "description": "Bearer token (optional)"}
+        },
+        "required": ["first_name", "last_name", "street_line", "postal_code", "city", "country_code"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "status": {"type": "string", "enum": ["created", "merged", "awaiting_user_confirmation", "existing_match"]},
+          "party_id": {"type": ["string", "null"]},
+          "response_id": {"type": ["string", "null"]},
+          "message": {"type": "string"},
+          "request_id": {"type": "string"},
+          "trace_id": {"type": "string"}
+        }
+      }
+    },
+    {
+      "name": "customer_resolve_duplicate",
+      "domain": "customer_master_data_stewardship",
+      "description": "Resolve a pending HITL duplicate review.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "response_id": {"type": "string", "description": "UUID from customer_commit_create response"},
+          "decision": {"type": "string", "enum": ["create_new_at_new_location", "cancel"]},
+          "access_token": {"type": "string", "description": "Bearer token (optional)"}
+        },
+        "required": ["response_id", "decision"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "status": {"type": "string", "enum": ["created", "cancelled"]},
+          "party_id": {"type": ["string", "null"]},
+          "message": {"type": "string"},
+          "request_id": {"type": "string"},
+          "trace_id": {"type": "string"}
+        }
+      }
+    },
+    {
+      "name": "check_inventory_levels",
+      "domain": "inventory",
+      "description": "Check inventory levels for an item across warehouses.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "item_id": {"type": "string", "description": "The item identifier"},
+          "access_token": {"type": "string", "description": "Bearer token (optional)"}
+        },
+        "required": ["item_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "tenant_id": {"type": ["string", "null"]},
+          "item_id": {"type": "string"},
+          "by_warehouse": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "warehouse_id": {"type": "string"},
+                "qty": {"type": "string"}
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "generate_unpaid_invoice_report",
+      "domain": "invoicing",
+      "description": "Generate a report of unpaid invoices (up to 100, ordered by due date).",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "access_token": {"type": "string", "description": "Bearer token (optional)"}
+        },
+        "required": []
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "tenant_id": {"type": ["string", "null"]},
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "invoice_id": {"type": "string"},
+                "customer_id": {"type": "string"},
+                "due_date": {"type": "string", "format": "date"},
+                "amount": {"type": "string"},
+                "currency": {"type": "string"},
+                "status": {"type": "string"}
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "resources": [],
+  "prompts": []
+}

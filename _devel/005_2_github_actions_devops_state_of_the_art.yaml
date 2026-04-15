@@ -1,0 +1,622 @@
+plan_id: github_actions_devops_state_of_the_art_v1
+owner: dibaso-core
+status: proposed
+purpose: >
+  Bring the dibaso-core repository to a state-of-the-art GitHub-native CI/CD and DevOps posture:
+  protected default branch, rulesets, merge queue, least-privilege workflows, reusable workflows,
+  release automation, supply-chain provenance, dependency/security automation, and clear manual setup.
+  This plan assumes the current repository already has a solid CI baseline and focuses on modernization,
+  hardening, and release automation rather than initial bootstrap.
+
+current_state_analysis:
+  strengths:
+    - Current CI already validates lockfiles, runs Ruff, Python tests, integration tests, frontend checks, release verification, and docker compose validation.
+    - The repo already uses uv and pnpm lockfiles, which is a strong reproducibility foundation.
+    - The repo already has separate jobs for Python, frontend, Docker/integration, Rust bindings, and release verification.
+  gaps:
+    - No explicit workflow/job-level permissions blocks using least privilege.
+    - Third-party and first-party actions are referenced by mutable major tags instead of immutable SHAs.
+    - No merge_queue / merge_group support in required workflows.
+    - No CODEOWNERS-backed review enforcement is defined in-repo.
+    - No repository ruleset / branch protection setup is captured as code-like operational guidance.
+    - No release workflow that publishes tagged releases, signed provenance, and package/container outputs.
+    - No Dependabot configuration for ecosystems and GitHub Actions updates.
+    - No dependency-review action on pull requests.
+    - No CodeQL/code-scanning workflow or documented default-setup enablement.
+    - No explicit concurrency controls to cancel superseded branch/PR runs.
+    - No release environments with required reviewers and deployment protection guidance.
+    - No artifact attestation generation/verification in release workflows.
+    - No reusable workflow breakdown for shared CI logic.
+    - on:push has no branch filter, causing duplicate CI runs for every feature-branch push + its PR.
+    - free-threaded-smoke and rust-bindings jobs have no documented status (required vs advisory). rust-bindings uses continue-on-error:true, silently swallowing failures.
+
+goals:
+  - Protect the default branch with GitHub rulesets and required checks.
+  - Make all critical CI jobs compatible with merge queue by adding merge_group triggers.
+  - Reduce workflow token permissions to the minimum required.
+  - Pin actions to immutable SHAs for supply-chain safety.
+  - Introduce reusable workflows for Python, frontend, and release logic.
+  - Add release automation for tags and manual dispatch.
+  - Generate artifact attestations for release artifacts and container images.
+  - Use Trusted Publishing for PyPI releases where applicable.
+  - Add dependency-review, Dependabot, and CodeQL/code-scanning.
+  - Add caching, concurrency, and timeout discipline.
+  - Provide a human HOWTO for manual GitHub repository/org configuration that cannot be fully stored in the repo.
+
+external_research_basis:
+  github_rulesets:
+    summary: >
+      GitHub rulesets are the modern way to define branch and tag protections, including required
+      status checks and review requirements; they can complement or supersede classic branch protection.
+    source: "https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets"
+  github_required_status_checks:
+    summary: >
+      Required status checks are a standard gate for protected branches and merges.
+    source: "https://docs.github.com/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches"
+  github_merge_queue:
+    summary: >
+      If merge queue is required, workflows that provide required checks must also trigger on merge_group,
+      otherwise checks will not run for queued merges.
+    source: "https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-a-merge-queue"
+  github_codeowners:
+    summary: >
+      CODEOWNERS can be required in branch protections/rulesets so changes to owned paths require review.
+    source: "https://docs.github.com/articles/about-code-owners"
+  github_permissions_least_privilege:
+    summary: >
+      GitHub recommends using the permissions key to minimize GITHUB_TOKEN access at workflow/job scope.
+    source: "https://docs.github.com/actions/reference/authentication-in-a-workflow"
+  github_pin_actions_sha:
+    summary: >
+      Pinning actions to a full-length commit SHA is the only immutable way to reference an action.
+    source: "https://docs.github.com/en/actions/reference/security/secure-use"
+  github_reusable_workflows:
+    summary: >
+      Reusable workflows reduce duplication and should be referenced carefully; using a commit SHA is the most stable option.
+    source: "https://docs.github.com/en/actions/concepts/workflows-and-actions/reusing-workflow-configurations"
+  github_artifact_attestations:
+    summary: >
+      GitHub can generate artifact attestations that establish build provenance for artifacts and containers.
+    source: "https://docs.github.com/actions/security-for-github-actions/using-artifact-attestations/using-artifact-attestations-to-establish-provenance-for-builds"
+  github_environments:
+    summary: >
+      Environments provide deployment protection rules, required reviewers, and branch restrictions.
+    source: "https://docs.github.com/actions/deployment/targeting-different-environments/using-environments-for-deployment"
+  github_custom_deployment_protection:
+    summary: >
+      GitHub supports custom deployment protection rules via GitHub Apps if deeper policy gates are needed.
+    source: "https://docs.github.com/actions/managing-workflow-runs-and-deployments/managing-deployments/creating-custom-deployment-protection-rules"
+  github_dependency_review:
+    summary: >
+      Dependency Review can fail PRs that introduce vulnerable dependencies.
+    source: "https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/manage-your-dependency-security/configuring-the-dependency-review-action"
+  github_dependabot_actions:
+    summary: >
+      Dependabot can update GitHub Actions references and package ecosystems, but workflows triggered by Dependabot have restrictions.
+    source: "https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-on-actions"
+  github_codeql:
+    summary: >
+      GitHub supports CodeQL code scanning via default or advanced setup, including scheduled scans.
+    source: "https://docs.github.com/code-security/code-scanning/introduction-to-code-scanning/about-code-scanning-with-codeql"
+  pypi_trusted_publishing:
+    summary: >
+      PyPI Trusted Publishing uses GitHub OIDC to mint short-lived tokens instead of storing long-lived API tokens.
+    source: "https://docs.pypi.org/trusted-publishers/"
+  uv_github_actions:
+    summary: >
+      uv has official GitHub Actions integration guidance and supports reproducible lockfile-based installs and publishing workflows.
+    source: "https://docs.astral.sh/uv/guides/integration/github/"
+  uv_docker_best_practices:
+    summary: >
+      uv has official Docker guidance including layered installs and --no-install-project optimization for faster builds.
+    source: "https://docs.astral.sh/uv/guides/integration/docker/"
+  uv_cache_dir:
+    summary: >
+      uv exposes a stable cache directory, enabling cache actions around the uv cache.
+    source: "https://docs.astral.sh/uv/reference/cli/"
+  setup_node_cache:
+    summary: >
+      setup-node supports dependency caching; cache-dependency-path is important for multi-directory lockfile scenarios.
+    source: "https://github.com/actions/setup-node"
+
+state_of_the_art_target:
+  repository_controls:
+    - rulesets on default branch and protected release tags
+    - CODEOWNERS enforced for owned paths
+    - merge queue enabled on main/default branch
+    - required checks bound to reusable workflows and merge_group event
+  workflow_security:
+    - explicit permissions blocks on every workflow/job
+    - actions pinned to immutable SHAs
+    - no unreviewed third-party actions
+    - secretless publishing via OIDC where possible
+  ci_architecture:
+    - reusable workflows for python, frontend, and release (evaluate composite actions as lighter alternative for shared step sequences)
+    - standalone security workflows where trigger requirements differ (e.g. scheduled CodeQL)
+    - concurrency groups canceling superseded runs on branch pushes and PR updates
+    - timeout-minutes on all jobs
+    - dependency caching for uv and pnpm
+    - path-aware optimization inside jobs (not brittle workflow-level required-check skips)
+  security_automation:
+    - Dependency Review on pull requests
+    - Dependabot for python, npm/pnpm, cargo, docker, github-actions
+    - CodeQL enabled
+    - artifact attestations on release artifacts and images
+  release_automation:
+    - semantic version tags trigger release workflow
+    - optional manual workflow_dispatch release
+    - build release zip, wheels/sdists, containers
+    - create GitHub Release
+    - publish to PyPI via Trusted Publishing
+    - publish containers to GHCR
+    - attach provenance attestations
+  operational_quality:
+    - human HOWTO for required manual setup
+    - repo-contained policy docs for rulesets, environments, release process
+    - periodic scheduled security / docs drift jobs
+
+workstreams:
+  - id: GA-001
+    title: "Refactor current CI into reusable workflows"
+    size: L
+    risk: medium
+    dependencies: []
+    purpose: >
+      Reduce duplication, improve consistency, and make required checks easier to manage and require
+      in rulesets/merge queue.
+    design_notes: >
+      Trade-off: reusable workflows (workflow_call) add indirection — secrets must be forwarded
+      explicitly (or via secrets:inherit), errors are harder to trace, and nesting depth is limited
+      to 1 level.  For shared *step* sequences (e.g. Python setup + uv sync, Node setup + pnpm
+      install) composite actions may be simpler.  Evaluate both approaches during implementation
+      and prefer the lighter option.  Limit reusable workflow count to 2-3; security checks with
+      different trigger requirements (e.g. scheduled CodeQL) are better as standalone workflows.
+    create:
+      - ".github/workflows/reusable-python-ci.yml"
+      - ".github/workflows/reusable-frontend-ci.yml"
+      - ".github/workflows/reusable-release-build.yml"
+      # NOTE: reusable-security-checks.yml may be better as standalone workflows
+      # (dependency-review, codeql) because they have distinct trigger requirements.
+      # Evaluate during implementation and keep standalone if cleaner.
+    modify:
+      - ".github/workflows/ci.yml"
+    tasks:
+      - "Before refactoring, snapshot all current job names that will become required status checks."
+      - "Establish a workflow testing approach (branch-based dry runs, workflow_dispatch with dry-run input, or act for local syntax validation) and document it."
+      - "Move the current python lint/test logic into reusable-python-ci.yml using workflow_call."
+      - "Move the frontend install/check/test logic into reusable-frontend-ci.yml."
+      - "Move release zip build/verify logic into reusable-release-build.yml."
+      - "Evaluate whether security tasks (dependency-review, CodeQL) belong in a single reusable workflow or as standalone workflow files; prefer standalone if trigger requirements differ."
+      - "Make the top-level ci.yml primarily orchestrate reusable workflows."
+      - "Keep job names stable if they are intended to become required status checks."
+      - "Decide on the fate of free-threaded-smoke and rust-bindings jobs: (a) make them required checks, (b) keep as advisory/optional, or (c) remove. Document the decision. Note: rust-bindings currently uses continue-on-error:true which silently swallows failures."
+      - "Consolidate lockfile validation (python scripts/check_lockfiles.py) so it runs exactly once rather than being duplicated across lint-and-tests and frontend jobs."
+      - "Prepare a revert-ready commit so that if job names change and break required checks, the old ci.yml can be restored immediately."
+    acceptance_criteria:
+      - "Existing CI coverage is preserved."
+      - "Required status check names are deterministic and documented."
+      - "Top-level ci.yml is shorter and delegates to reusable workflows."
+      - "Lockfile validation runs exactly once, not duplicated across reusable workflows."
+      - "free-threaded-smoke and rust-bindings jobs have an explicit documented status (required, advisory, or removed)."
+      - "A rollback commit exists that can restore the previous CI configuration."
+    validation:
+      - "gh workflow view ci.yml || true"
+      - "yamllint .github/workflows || true"
+
+  - id: GA-002
+    title: "Add least-privilege permissions and workflow hardening"
+    size: M
+    risk: low
+    dependencies: [GA-001]
+    purpose: >
+      Reduce token blast radius and align workflows with GitHub secure-use guidance.
+    modify:
+      - ".github/workflows/ci.yml"
+      - ".github/workflows/reusable-python-ci.yml"
+      - ".github/workflows/reusable-frontend-ci.yml"
+      - ".github/workflows/reusable-release-build.yml"
+      # Also apply to any standalone security workflows created by GA-001/GA-006
+    tasks:
+      - "Add explicit top-level or job-level permissions blocks."
+      - "Default to contents:read unless a job needs more."
+      - "Grant id-token:write only to jobs that need OIDC (PyPI publishing, attestations, cloud deploys)."
+      - "Grant packages:write only to jobs that publish to GHCR."
+      - "Grant attestations:write only to jobs that generate provenance."
+      - "Document the permission rationale in comments."
+    acceptance_criteria:
+      - "No workflow relies on implicit broad GITHUB_TOKEN permissions."
+      - "Each privileged job has minimal scope."
+    validation:
+      - "grep -R \"permissions:\" .github/workflows"
+
+  - id: GA-003
+    title: "Pin all Actions to immutable SHAs"
+    size: M
+    risk: medium
+    dependencies: [GA-001]
+    purpose: >
+      Protect the supply chain of the CI system itself.
+    modify:
+      - ".github/workflows/*.yml"
+    tasks:
+      - "Replace major-version references like actions/checkout@v4 with full-length commit SHAs."
+      - "Record the human-readable version in a comment next to each pinned SHA."
+      - "Document the update policy: Dependabot updates action SHAs through PRs."
+      - "Prefer first-party GitHub actions and reviewed ecosystem actions only."
+    acceptance_criteria:
+      - "All external actions are pinned to full-length SHAs."
+      - "A reviewer can map each SHA to the intended upstream release/tag."
+    validation:
+      - "grep -R \"uses:\" .github/workflows"
+
+  - id: GA-004
+    title: "Add concurrency, timeouts, and merge-queue support"
+    size: M
+    risk: low
+    dependencies: [GA-001, GA-002]
+    purpose: >
+      Prevent duplicate wasteful runs, improve determinism, and support merge queue correctly.
+    modify:
+      - ".github/workflows/ci.yml"
+      - ".github/workflows/reusable-python-ci.yml"
+      - ".github/workflows/reusable-frontend-ci.yml"
+    tasks:
+      - "Restrict on.push to branches:[main] (or the default branch) to eliminate duplicate CI runs. Feature branches already get coverage via pull_request and merge_group triggers."
+      - "Add merge_group to workflows that back required checks."
+      - "Add concurrency groups that cancel in-progress runs for branch pushes and PR updates."
+      - "Do not cancel release workflows once they start publishing."
+      - "Add timeout-minutes to every job."
+      - "Document the merge_group requirement in comments and HOWTO."
+    design_notes: >
+      Merge queue adds serialization cost that may not be warranted for small teams (<5 active
+      contributors).  The workflow changes (adding merge_group trigger) should be made regardless
+      so activation can happen later without code changes.  Only enable merge queue in repository
+      settings after confirming team velocity warrants it.
+    acceptance_criteria:
+      - "Required workflows trigger on pull_request and merge_group."
+      - "on.push is restricted to the default branch only — no duplicate runs for feature branches."
+      - "Superseded branch runs are auto-cancelled."
+      - "No job is unbounded in runtime."
+    validation:
+      - "grep -R \"merge_group\" .github/workflows"
+      - "grep -R \"concurrency:\" .github/workflows"
+
+  - id: GA-005
+    title: "Add dependency caching for uv and pnpm"
+    size: M
+    risk: low
+    dependencies: [GA-001]
+    purpose: >
+      Improve CI speed without sacrificing correctness.
+    modify:
+      - ".github/workflows/reusable-python-ci.yml"
+      - ".github/workflows/reusable-frontend-ci.yml"
+    tasks:
+      - "Cache uv's cache directory using actions/cache or equivalent, keyed on uv.lock and runner OS."
+      - "Use setup-node cache support (or explicit cache) for pnpm store, keyed on pnpm-lock.yaml."
+      - "If using setup-node cache, set cache-dependency-path appropriately for workspace lockfile layout."
+      - "Do not cache node_modules directly unless there is a proven, documented reason."
+    acceptance_criteria:
+      - "CI wall-clock time improves measurably on repeated runs."
+      - "Cache keys are tied to lockfiles and OS."
+      - "Cache behavior is documented."
+    validation:
+      - "grep -R \"cache\" .github/workflows"
+
+  - id: GA-006
+    title: "Add security workflows: Dependency Review, Dependabot, CodeQL"
+    size: L
+    risk: medium
+    dependencies: [GA-001, GA-002, GA-003]
+    purpose: >
+      Bring the repo to a modern GitHub security baseline.
+    create:
+      - ".github/dependabot.yml"
+      - ".github/workflows/dependency-review.yml"
+      - ".github/workflows/codeql.yml"
+    tasks:
+      - "Configure Dependabot for: github-actions, pip/pyproject, npm, cargo, docker."
+      - "Configure Dependabot groups to batch github-actions updates into a single PR (reduces reviewer fatigue from SHA-pinned action updates)."
+      - "Define an auto-merge policy for patch/minor Dependabot PRs that pass CI, and document the policy."
+      - "Add dependency-review-action to PRs and fail on vulnerable dependency introductions above the chosen severity threshold."
+      - "Enable CodeQL via advanced workflow. Specify language matrix: [python, javascript-typescript]. Document that Rust is not covered by CodeQL and note any alternative static analysis for Rust if applicable."
+      - "Document Dependabot restrictions and policy for bot PRs."
+    acceptance_criteria:
+      - "Dependabot opens update PRs for all critical ecosystems."
+      - "Dependabot groups are configured so github-actions updates are batched into single PRs."
+      - "Dependency Review runs on pull requests."
+      - "CodeQL/code scanning is enabled for python and javascript-typescript and documented."
+    validation:
+      - "test -f .github/dependabot.yml"
+      - "test -f .github/workflows/dependency-review.yml"
+      - "test -f .github/workflows/codeql.yml"
+      - "grep -q 'groups' .github/dependabot.yml"
+
+  - id: GA-007
+    title: "Create release automation workflow"
+    size: L
+    risk: medium
+    dependencies: [GA-001, GA-002, GA-003, GA-004]
+    purpose: >
+      Move from release verification only to actual release automation.
+    create:
+      - ".github/workflows/release.yml"
+    tasks:
+      - "Trigger on semantic version tags (e.g. v*.*.*) and optional workflow_dispatch."
+      - "Build release zip using the existing package_release.py."
+      - "Build Python artifacts (wheels / sdists) for publishable packages as appropriate."
+      - "Build and push container images to GHCR."
+      - "Create or update a GitHub Release with changelog/assets."
+      - "Use environments for protected release steps."
+      - "Separate dry-run build from actual publish steps."
+      - "Set concurrency: { group: release-${{ github.ref }}, cancel-in-progress: false } to prevent concurrent release publishes while preserving the no-cancel requirement from GA-004."
+    acceptance_criteria:
+      - "A signed/tagged release can be produced without manual file uploading."
+      - "Release outputs are deterministic and documented."
+      - "Release workflow is protected by an environment or equivalent manual gate."
+      - "Concurrent release publishes for the same ref are prevented."
+    validation:
+      - "test -f .github/workflows/release.yml"
+      - "grep -q 'concurrency' .github/workflows/release.yml"
+
+  - id: GA-008
+    title: "Add artifact attestations and provenance"
+    size: M
+    risk: low
+    dependencies: [GA-007, GA-002]
+    purpose: >
+      Provide build provenance for release artifacts and container images.
+    modify:
+      - ".github/workflows/release.yml"
+      - ".github/workflows/reusable-release-build.yml"
+    tasks:
+      - "Add permissions id-token:write and attestations:write to attesting jobs."
+      - "Generate artifact attestations for release zip and any binary artifacts."
+      - "Generate attestation for published container images or document the image attestation path."
+      - "Document offline verification with gh attestation verify."
+    acceptance_criteria:
+      - "Release artifacts have attestations."
+      - "Human HOWTO documents how to verify provenance."
+    validation:
+      - "grep -R \"attest\" .github/workflows"
+
+  - id: GA-009
+    title: "Add PyPI Trusted Publishing (conditional)"
+    size: M
+    risk: medium
+    dependencies: [GA-007, GA-002]
+    conditional: true
+    condition: "Execute only if public PyPI publishing is a confirmed requirement for this repository."
+    purpose: >
+      Eliminate long-lived PyPI credentials and align with modern package publishing.
+      This workstream is conditional — skip if no packages are published to PyPI.
+    modify:
+      - ".github/workflows/release.yml"
+      - "README.md"
+      - "TECHNICAL_README.md"
+    tasks:
+      - "Publish selected public Python packages using PyPI Trusted Publishing (OIDC)."
+      - "Use a dedicated release environment for publishing."
+      - "Document manual PyPI-side trusted publisher registration in the HOWTO."
+      - "Avoid storing PyPI API tokens in GitHub secrets if Trusted Publishing is used."
+    acceptance_criteria:
+      - "Release workflow can publish to PyPI without static credentials."
+      - "PyPI-side setup steps are documented for humans."
+    validation:
+      - "grep -R \"id-token:\" .github/workflows/release.yml"
+
+  - id: GA-010
+    title: "Introduce CODEOWNERS and protected review rules"
+    size: M
+    risk: low
+    dependencies: []
+    purpose: >
+      Make code ownership explicit and enforce review on critical surfaces.
+    create:
+      - ".github/CODEOWNERS"
+    tasks:
+      - "Define owners for apps/, libs/, packages/, infra/, docs/, scripts/, and workflow files."
+      - "Ensure rulesets/branch protection require code-owner review for owned paths."
+      - "Document ownership rationale and update process."
+    acceptance_criteria:
+      - "CODEOWNERS exists and covers critical paths."
+      - "Branch/ruleset setup requires code-owner review."
+    validation:
+      - "test -f .github/CODEOWNERS"
+
+  - id: GA-011
+    title: "Adopt repository rulesets / protected branch and tag policy"
+    size: L
+    risk: medium
+    dependencies: [GA-004, GA-010]
+    purpose: >
+      Protect main and release tags with modern GitHub controls.
+    manual_setup_required: true
+    tasks:
+      - "Define a ruleset for the default branch with: PR required, required checks, code-owner review, stale review dismissal policy as desired, merge queue, linear history if desired."
+      - "Define a tag ruleset for release tags (e.g. v*)."
+      - "Mark required status checks using the stable workflow/job names."
+      - "Ensure merge queue is enabled if the repo volume warrants it."
+      - "Document the exact ruleset configuration in the HOWTO."
+    acceptance_criteria:
+      - "Main/default branch cannot be pushed to directly except by allowed automation/admin policy."
+      - "Release tags are protected."
+      - "Required checks align with actual workflows."
+    validation:
+      - "human verification in repository settings"
+
+  - id: GA-012
+    title: "Set up release environments and deployment protection"
+    size: M
+    risk: medium
+    dependencies: [GA-007]
+    manual_setup_required: true
+    purpose: >
+      Require human approval or branch restrictions for publishing/deploying sensitive outputs.
+    tasks:
+      - "Create GitHub environments such as: release, pypi, ghcr-prod, docs-prod if relevant."
+      - "Add required reviewers for release/publish environments."
+      - "Restrict environments to allowed branches/tags."
+      - "Optionally define custom deployment protection rules later if external approval systems are needed."
+    acceptance_criteria:
+      - "Publishing jobs cannot proceed without the configured environment gates."
+      - "Environment names are documented and used consistently."
+    validation:
+      - "human verification in repository settings"
+
+  - id: GA-013
+    title: "Add human HOWTO and repo policy docs"
+    size: M
+    risk: low
+    dependencies: [GA-006, GA-007, GA-011, GA-012]
+    purpose: >
+      Ensure the repo can be administered by humans without reverse engineering CI/CD policy from workflows.
+    create:
+      - "docs/development/GITHUB_ACTIONS_DEVOPS_HOWTO.md"
+      - "docs/architecture/github_devops_policy.md"
+    tasks:
+      - "Document branch/tag rulesets setup."
+      - "Document CODEOWNERS expectations."
+      - "Document release flow by tag and manual dispatch."
+      - "Document environment setup and reviewers."
+      - "Document PyPI Trusted Publishing setup."
+      - "Document Dependabot policy."
+      - "Document artifact attestation verification."
+      - "Document how to rotate or remove old workflows safely."
+    acceptance_criteria:
+      - "A human maintainer can configure a new repository or organization using only the HOWTO."
+      - "Policy decisions are explicit and not hidden in workflow YAML."
+    validation:
+      - "markdown lint if available"
+      - "check links from README/TECHNICAL_README to HOWTO"
+
+  - id: GA-014
+    title: "Optional: split current ci.yml into stable required-check entrypoints"
+    size: M
+    risk: low
+    dependencies: [GA-001, GA-011]
+    purpose: >
+      Make required checks stable and easy to reason about across rulesets and merge queue.
+    tasks:
+      - "Decide which top-level workflows should correspond to required checks (e.g. ci-python, ci-frontend, ci-integration, ci-security)."
+      - "Ensure required checks are not hidden behind unstable job naming."
+      - "Keep one simple mapping between ruleset required checks and workflow/job names."
+    acceptance_criteria:
+      - "Ruleset configuration is straightforward."
+      - "Future refactors do not silently break required-check names."
+    validation:
+      - "human check against ruleset"
+
+recommended_execution_order:
+  # GA-001 first: it is the dependency root for 10 of 13 downstream workstreams.
+  # GA-010 (CODEOWNERS) moved later — it is advisory-only until GA-011 (rulesets)
+  # enforces code-owner review, so there is no benefit to doing it before CI refactoring.
+  - GA-001
+  - GA-010
+  - GA-002
+  - GA-003
+  - GA-004
+  - GA-005
+  - GA-006
+  - GA-007
+  - GA-008
+  - GA-009  # conditional — skip if no PyPI publishing requirement
+  - GA-011
+  - GA-012
+  - GA-013
+  - GA-014
+
+manual_setup_required:
+  repository_settings:
+    - "Create/confirm the default branch name and make it the protected/ruleset target."
+    - "Create repository or organization rulesets for the default branch and release tags."
+    - "Require pull requests, required checks, and code-owner reviews."
+    - "Enable merge queue if desired and ensure workflows support merge_group."
+    - "Disable or restrict force pushes and deletions for protected refs."
+  actions_org_settings:
+    - "Restrict allowed GitHub Actions / reusable workflows if your organization policy supports it."
+    - "Prefer allowing only GitHub-authored actions and vetted org-local/reusable workflows."
+  environments:
+    - "Create environments for release/publish steps and assign required reviewers."
+    - "Restrict environments to the proper branches/tags."
+  pypi:
+    - "Register GitHub Actions as a Trusted Publisher for each public PyPI project."
+    - "Verify the workflow file path, environment, and ref filters match the PyPI publisher configuration."
+  ghcr:
+    - "Confirm package visibility and naming policy for published images."
+  code_security:
+    - "Enable GitHub code scanning / CodeQL if not managed entirely by workflow files."
+    - "Enable dependency graph and Dependabot alerts."
+  optional_enterprise:
+    - "If using custom deployment protection rules, install and configure the required GitHub App."
+    - "If using enterprise/org rulesets, ensure repo-level docs reflect org-level inherited rules."
+
+non_goals:
+  - "This plan does not require adopting a cloud deployment target."
+  - "This plan does not require replacing uv or pnpm."
+  - "This plan does not require semantic-release/Changesets specifically, though such tooling may be layered later."
+  - "This plan does not require self-hosted runners; hosted runners remain acceptable unless workload/security requirements change."
+  - "This plan does not require implementing all possible GitHub Advanced Security features if the licensing plan does not support them."
+
+acceptance_gate:
+  must_be_true:
+    - "Default branch is protected by ruleset/branch protections and cannot be merged without required checks."
+    - "Required checks are stable, merge-queue-compatible, and documented."
+    - "All workflows use explicit minimal permissions."
+    - "All referenced actions are pinned to immutable SHAs."
+    - "Release automation exists for tags and produces release artifacts."
+    - "At least one provenance attestation path is implemented for release outputs."
+    - "Dependabot and Dependency Review are active."
+    - "Code scanning is enabled or explicitly documented as pending due to plan constraints."
+    - "CODEOWNERS is in place and required by branch/ruleset policy."
+    - "A human maintainer HOWTO exists and is linked from the main docs."
+
+validation_commands:
+  local_repo_checks:
+    - "python scripts/check_lockfiles.py"
+    - "python scripts/generate_readme_index.py . -o README_INDEX.md --check"
+    - "python scripts/generate_readme_index.py . -o AGENT_CHECKLIST_INDEX.md --checklists --check"
+    - "python scripts/verify_skill_registry.py || true"
+    - "python scripts/generate_query_catalog.py --dry-run || true"
+    - "docker compose -f compose/docker-compose.yml config --quiet"
+    - "docker compose -f compose/docker-compose.yml --profile full config --quiet"
+  workflow_checks:
+    - "grep -R \"permissions:\" .github/workflows"
+    - "grep -R \"merge_group\" .github/workflows"
+    - "grep -R \"concurrency:\" .github/workflows"
+    - "grep -R \"attest\" .github/workflows || true"
+    - "test -f .github/CODEOWNERS"
+    - "test -f .github/dependabot.yml"
+  human_checks:
+    - "Verify repository/org rulesets in GitHub settings."
+    - "Verify required checks match real workflow/job names."
+    - "Verify environment reviewers and restrictions are configured."
+    - "Verify PyPI Trusted Publisher is configured correctly."
+    - "Verify GHCR package publish path and visibility."
+
+reporting_requirements:
+  deliverables:
+    - "Updated workflow files"
+    - "CODEOWNERS"
+    - "dependabot.yml"
+    - "release workflow"
+    - "Dependency Review workflow"
+    - "CodeQL workflow or explicit decision note"
+    - "HOWTO document"
+    - "policy document"
+  report_format:
+    sections:
+      - "Current workflow analysis"
+      - "Changes applied"
+      - "Manual setup required"
+      - "Remaining optional improvements"
+      - "Validation evidence"
+      - "Known constraints / plan-dependent features"
+
+stop_conditions:
+  - "Do not enable merge queue in docs/policy without also adding merge_group to required workflows."
+  - "Do not add publishing jobs that require long-lived secrets when Trusted Publishing/OIDC can be used."
+  - "Do not keep mutable major-tag action references if the policy is to pin actions."
+  - "Do not introduce workflow-level path filters that can suppress required checks without a documented strategy for required status behavior."
+  - "Do not mark release automation complete until artifact creation, verification, and publication flows are all documented and testable."
+  - "Do not silently change required-check names after rulesets are configured; coordinate with ruleset updates."

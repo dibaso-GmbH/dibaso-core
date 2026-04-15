@@ -1,0 +1,48 @@
+# dev-secure overlay: local HTTPS via Caddy + mkcert certificates.
+# Usage: docker compose -f docker-compose.yml -f docker-compose.dev-secure.yml up -d
+#
+# Prerequisites:
+#   1. Install mkcert: https://github.com/FiloSottile/mkcert
+#   2. Run: scripts/generate_local_tls.sh
+#   3. Add to /etc/hosts:
+#      127.0.0.1  app.dibaso.test api.dibaso.test agent.dibaso.test auth.dibaso.test mcp.dibaso.test knowledge.dibaso.test
+services:
+  caddy:
+    environment:
+      TLS_MODE: static
+      DIBASO_DOMAIN: dibaso.test
+    ports:
+      - "127.0.0.1:80:80"
+      - "127.0.0.1:443:443"
+
+  ui-shell:
+    environment:
+      VITE_DIBASO_API_BASE_URL: https://api.dibaso.test
+
+  core-api:
+    environment:
+      DIBASO_ENFORCE_HTTPS_REDIRECT: "true"
+      DIBASO_ALLOWED_HOSTS: "api.dibaso.test"
+
+  agent-api:
+    environment:
+      DIBASO_ENFORCE_HTTPS_REDIRECT: "true"
+      DIBASO_ALLOWED_HOSTS: "agent.dibaso.test"
+
+  mcp-server:
+    environment:
+      DIBASO_ENFORCE_HTTPS_REDIRECT: "true"
+      DIBASO_ALLOWED_HOSTS: "mcp.dibaso.test"
+
+  enterprise-core-gateway:
+    environment:
+      DIBASO_ENFORCE_HTTPS_REDIRECT: "true"
+      DIBASO_ALLOWED_HOSTS: "knowledge.dibaso.test"
+
+  enterprise-core-mock:
+    environment:
+      DIBASO_ENFORCE_HTTPS_REDIRECT: "true"
+
+  keycloak:
+    environment:
+      KC_HOSTNAME: https://auth.dibaso.test

@@ -1,0 +1,13 @@
+checklist: add_view_component
+version: 1
+required_steps:
+  - identify_view_type
+  - identify_role_profile_defaults
+  - identify_user_preference_merge_behavior
+  - update_card_or_list_metadata
+  - update_renderer_registry_if_new_component_kind
+  - add_component_tests
+  - add_e2e_navigation_test
+stop_conditions:
+  - component_requires_business_logic_in_ui_shell
+  - hidden_fields_only_filtered_client_side

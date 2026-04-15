@@ -1,0 +1,222 @@
+# Platform event envelope and cross-cutting conventions extracted from
+# collaboration research. This plan covers only the genuinely reusable
+# platform-grade primitives that should exist BEFORE or ALONGSIDE the
+# Collaboration Foundation implementation (006).
+#
+# Origin: cross_cutting_application_of_collaboration_research.yaml analysis.
+# That document identified 9 workstreams; this plan retains only the items
+# that are (a) not already implemented, (b) not already covered by 006, and
+# (c) concretely implementable now.
+
+schema_version: "1.0"
+plan_id: "platform_event_envelope_v1"
+title: "008 — Platform Event Envelope & Delivery Conventions"
+status: "complete"
+completed_at: "2026-03-26"
+completion_notes: >
+  All 3 workstreams implemented: PEE-001 (eventing package + 14 unit tests),
+  PEE-002 (realtime_delivery.md), PEE-003 (composition + extension docs).
+  Indexes regenerated, package release validated (771 files).
+last_updated: "2026-03-26"
+owner: "future agents + human maintainers"
+repository_baseline: "dibaso-core current baseline (post Phase 0/1 closure)"
+
+supersedes:
+  document: "cross_cutting_application_of_collaboration_research.yaml"
+  disposition: "Archived. Useful architecture findings extracted into this plan. Overlap with 006 removed."
+  retained_items:
+    - "CROSS-001 (event envelope) → PEE-001 below"
+    - "CROSS-005 partial (SSE conventions doc) → PEE-002 below"
+    - "CROSS-006 partial (composition event guidance) → PEE-003 below"
+  dropped_items:
+    - item: "CROSS-003 (service availability)"
+      reason: "Already fully implemented in libs/dibaso_common/src/dibaso_common/service_availability/ and consumed by core_api, agent_api, mcp_server, and ui_shell."
+    - item: "CROSS-002 (resource anchors)"
+      reason: "Covered by collab.resource_link in 006_collaboration_foundation_implementation.yaml (COLLAB-002/003)."
+    - item: "CROSS-004 (visibility/group overlays)"
+      reason: "Covered by collab.group + visibility scopes in 006 (COLLAB-002/003/007)."
+    - item: "CROSS-007 (prompt-security docs)"
+      reason: "No prompt security system exists yet. Deferred until prompt routing is implemented."
+    - item: "CROSS-008 (gateway/semantic boundary docs)"
+      reason: "Premature without active gateway or semantic implementation work. Can be done when those phases start."
+    - item: "CROSS-009 (doc index updates)"
+      reason: "Covered by COLLAB-008 in 006."
+
+goal: >
+  Create a shared platform event envelope in dibaso_common so that collaboration,
+  background workers, extension activation, and gateway events all use the same
+  normalized shape. Document SSE delivery conventions. Provide extension lifecycle
+  integration guidance. These are prerequisites or companions to 006 (Collaboration
+  Foundation), not replacements for it.
+
+architecture_decisions:
+  - id: "AD-001"
+    decision: "Event envelope contract lives in libs/dibaso_common/src/dibaso_common/eventing/"
+    rationale: >
+      Non-collaboration consumers (job_worker, dibaso_composition, enterprise_core_gateway)
+      should not depend on libs/dibaso_collaboration just to emit an event. The envelope
+      is a platform primitive. dibaso_collaboration/events.py will import and specialize
+      the base envelope for collaboration-specific event types.
+  - id: "AD-002"
+    decision: "SSE is the default one-way realtime transport; Web Push is for background delivery"
+    rationale: >
+      SSE is sufficient for inbox updates, worker progress, extension activation status,
+      and service availability changes. WebSockets add complexity not justified in the
+      current phase.
+  - id: "AD-003"
+    decision: "Extension lifecycle events should use the shared envelope"
+    rationale: >
+      Extension activation, review, and snapshot events currently have no normalized
+      shape. Using the shared envelope lets the collaboration inbox and worker
+      infrastructure consume them without custom one-off parsers.
+
+anti_patterns:
+  - "Do not force every subsystem to depend on dibaso_collaboration for eventing."
+  - "Do not replace deterministic audit/workflow records with event envelope records."
+  - "Do not introduce WebSockets as the default transport."
+  - "Do not add OpenFGA or external authorization dependencies."
+
+workstreams:
+  - id: "PEE-001"
+    name: "Shared event envelope in dibaso_common"
+    size: "M"
+    risk: "medium"
+    depends_on: []
+    purpose: >
+      Create a CloudEvents-inspired internal event envelope that can be reused
+      by collaboration, workers, extension activation, and gateway events.
+    files_to_create:
+      - "libs/dibaso_common/src/dibaso_common/eventing/__init__.py"
+      - "libs/dibaso_common/src/dibaso_common/eventing/envelope.py"
+      - "libs/dibaso_common/src/dibaso_common/eventing/categories.py"
+      - "tests/unit/test_event_envelope.py"
+    files_to_modify:
+      - "libs/dibaso_common/README.md"
+      - "TECHNICAL_README.md"
+    tasks:
+      - id: "PEE-001-T1"
+        description: >
+          Define EventEnvelope Pydantic model with fields: event_id (uuid),
+          type (str), source (str), subject (str, optional), resource_urn
+          (str, optional), tenant_id (uuid), visibility_scope (str, optional),
+          actor_principal_id (uuid, optional), data (dict), occurred_at
+          (datetime), trace_id (str, optional), request_id (str, optional).
+      - id: "PEE-001-T2"
+        description: >
+          Define EventCategory enum with initial values: COLLABORATION,
+          APPROVAL, EXTENSION, WORKER, GATEWAY, SECURITY, SYSTEM.
+      - id: "PEE-001-T3"
+        description: >
+          Add helper functions: build_envelope() for creating envelopes from
+          service context, and serialize_envelope() for JSON output.
+      - id: "PEE-001-T4"
+        description: >
+          Add unit tests validating required fields, serialization round-trip,
+          and category enum values.
+      - id: "PEE-001-T5"
+        description: >
+          Update libs/dibaso_common/README.md to document the eventing module.
+    acceptance_criteria:
+      - "EventEnvelope and EventCategory are importable from dibaso_common.eventing."
+      - "Unit tests validate serialization and required fields."
+      - "No dependency on dibaso_collaboration or any external CloudEvents library."
+
+  - id: "PEE-002"
+    name: "SSE and push delivery conventions doc"
+    size: "S"
+    risk: "low"
+    depends_on: ["PEE-001"]
+    purpose: >
+      Document when to use SSE vs Web Push, the standard event shape for
+      SSE streams, and the secure-context requirements for push.
+    files_to_create:
+      - "docs/development/realtime_delivery.md"
+    files_to_modify:
+      - "docs/development/README.md"
+    tasks:
+      - id: "PEE-002-T1"
+        description: >
+          Create docs/development/realtime_delivery.md covering:
+          - SSE as default one-way transport (text/event-stream, EventEnvelope JSON)
+          - Web Push for background delivery (existing substrate in push_api + service worker)
+          - WebSockets explicitly deferred with rationale
+          - Secure-context requirements for push (HTTPS or localhost)
+          - dev_fast vs dev_secure notes for local testing
+          - Connection-density guidance (edge_gateway as future SSE proxy option)
+      - id: "PEE-002-T2"
+        description: >
+          Update docs/development/README.md to list the new document.
+    acceptance_criteria:
+      - "docs/development/realtime_delivery.md exists with SSE and Push guidance."
+      - "At least one non-collaboration use case is named (e.g., extension activation progress, worker status)."
+
+  - id: "PEE-003"
+    name: "Extension lifecycle event guidance"
+    size: "S"
+    risk: "low"
+    depends_on: ["PEE-001"]
+    purpose: >
+      Document which extension lifecycle events should use the shared envelope
+      and how resource anchors from 006 can reference activation/review artifacts.
+    files_to_modify:
+      - "libs/dibaso_composition/README.md"
+      - "docs/architecture/extension_lifecycle.md"
+    tasks:
+      - id: "PEE-003-T1"
+        description: >
+          Add a section to libs/dibaso_composition/README.md documenting that
+          extension activation, snapshot creation, and review events should
+          emit EventEnvelope records when the collaboration infrastructure
+          is available.
+      - id: "PEE-003-T2"
+        description: >
+          Add a section to docs/architecture/extension_lifecycle.md noting
+          that activation artifacts can be referenced by resource_urn for
+          comments/annotations via the collaboration model.
+    acceptance_criteria:
+      - "Composition docs mention the shared event envelope convention."
+      - "Extension lifecycle docs reference resource_urn anchoring for review artifacts."
+      - "No code changes to activator.py or snapshot.py — documentation only in this plan."
+
+recommended_execution_order:
+  - "PEE-001"
+  - "PEE-002"
+  - "PEE-003"
+
+relationship_to_006:
+  note: >
+    PEE-001 should be executed before or in parallel with COLLAB-003 from 006.
+    When COLLAB-003 creates libs/dibaso_collaboration/events.py, it should import
+    EventEnvelope from dibaso_common.eventing and define collaboration-specific
+    event types (e.g., CommentCreatedEvent, ThreadCreatedEvent) that wrap the
+    base envelope. This avoids duplicating the envelope contract.
+  execution_guidance:
+    - "PEE-001 can run independently of 006."
+    - "PEE-002 can run independently of 006."
+    - "PEE-003 can run after PEE-001 and independently of 006."
+    - "COLLAB-003 from 006 should import from dibaso_common.eventing once PEE-001 is done."
+
+validation_commands:
+  - "pytest tests/unit/test_event_envelope.py -v"
+  - "python -c \"from dibaso_common.eventing import EventEnvelope, EventCategory\""
+  - "test -f docs/development/realtime_delivery.md"
+  - "python scripts/generate_readme_index.py . -o README_INDEX.md --check"
+  - "python scripts/check_markdown_links.py --root ."
+
+acceptance_gate:
+  must_be_true:
+    - "EventEnvelope and EventCategory exist in dibaso_common.eventing and are tested."
+    - "SSE/Push delivery conventions are documented."
+    - "Extension lifecycle docs reference the shared event envelope."
+    - "No collaboration-specific logic leaked into dibaso_common."
+
+stop_conditions:
+  - "Stop if the envelope model starts including collaboration-specific fields (thread_id, comment_id, etc.) — those belong in dibaso_collaboration."
+  - "Stop if implementation begins modifying activator.py or snapshot.py code — this plan is documentation-only for composition."
+  - "Stop if WebSockets are introduced as a transport."
+
+reporting_requirements:
+  final_report_must_include:
+    - "Files created and modified"
+    - "Test results"
+    - "Relationship to 006 execution status"

@@ -1,0 +1,928 @@
+schema_version: "2.0"
+id: "dibaso-008-normalization-tiered-matching"
+title: "008 — Normalization, Tiered Name/Address Matching & Duplicate Resolution"
+status: "proposed"
+owner: "future_agents_and_human_contributors"
+last_reviewed: "2026-03-23"
+spec_version_notes: >
+  Five-tier matching architecture:
+  Tier 1 — exact normalized match (deterministic)
+  Tier 2 — locale-aware phonetic match (Cologne via rphonetic in app code,
+           Daitch-Mokotoff + Double Metaphone via PostgreSQL fuzzystrmatch)
+  Tier 3 — fuzzy similarity (pg_trgm trigrams + Levenshtein)
+  Tier 4 — contextual enrichment (address, org, country, identifiers)
+  Tier 5 — HITL for ambiguous results
+  Hybrid phonetic architecture: Cologne Phonetic is NOT available in
+  PostgreSQL’s fuzzystrmatch — soundex() is Russell Soundex (English only).
+  Cologne codes are computed in Rust (rphonetic crate) and Python at
+  normalization time, stored as TEXT, queried via btree equality.
+  Daitch-Mokotoff and Double Metaphone ARE native to PostgreSQL and
+  computed via triggers. Requires PostgreSQL 17 for daitch_mokotoff().
+  Match thresholds are extension-scoped, not global.
+  v3.1 (2026-03-23): Critical review fixes. Hybrid phonetic computation
+  (Cologne in app code, D-M+DM in PG triggers). PG 17 upgrade required.
+  pg_trgm gap fixed. Dedup characterization corrected. L1/L3 boundary
+  clarified. L4 deps fixed. Manifest loader task added. Plan id updated.
+  v3.0 (2026-03-23): Five-tier matcher. L3 rewritten for PostgreSQL phonetics.
+  v2.0 (2026-03-22): L2 scope narrowed. L6 added for Place Alias Resolver.
+  v1.0 (2026-03-22): Initial plan with libpostal + Double Metaphone.
+
+goal: >
+  Replace hand-maintained normalization and deterministic-only duplicate
+  detection with a five-tier matching architecture:
+  (1) Exact normalized match on full_name_key / address_hash.
+  (2) Locale-aware phonetic shortlist: Cologne Phonetic (computed in app
+      code via rphonetic, stored in PG, queried via btree) for DACH,
+      Daitch-Mokotoff (computed by PG 17 trigger, GIN-indexed arrays) for
+      multilingual, Double Metaphone (computed by PG trigger) as optional.
+  (3) Fuzzy similarity via pg_trgm trigrams + Levenshtein distance.
+  (4) Contextual scoring weighted by address, org, country, identifiers.
+  (5) HITL routing when score falls in the ambiguity band.
+  Normalization layers: libpostal for address text, GeoNames for place
+  aliases, name pre-processing (title stripping, hyphen normalization,
+  initial detection, token-set subset matching).
+  Match thresholds (auto_merge_threshold, review_threshold,
+  min_similarity) are per-extension parameters in match_config,
+  separate for name and address scoring.
+  Preserve the normalize_contact API contract. Keep it a pure function.
+
+current_state:
+  rust_core:
+    file: "crates/dibaso_rust_core/src/lib.rs"
+    issues:
+      - "canonical_city() has hardcoded CH city aliases (GENF→GENEVE, ZUERICH→ZURICH)"
+      - "canonical_street() has hardcoded CH street aliases (RUE DU RHONE→RHONE, etc.)"
+      - "normalize_contact() has hardcoded name folding (MEYER→MEIER, MUELLER→MULLER)"
+      - "No tests exist for the Rust crate (no #[test] blocks)"
+      - "Adding a new country or alias requires code changes and recompilation"
+  python_fallback:
+    file: "libs/dibaso_examples/src/dibaso_examples/rust_hooks.py"
+    issues:
+      - "Duplicates the same hardcoded MEYER/MEIER, MUELLER/MULLER folding"
+      - "No city/street aliases — Python fallback is less capable than Rust"
+      - "Comment explicitly says: 'replace this via Rust/libpostal + multi-lingual phonetics'"
+  pyo3_bindings:
+    file: "libs/dibaso_rust_bindings/src/lib.rs"
+    detail: >
+      Thin PyO3 wrapper calling dibaso_rust_core::normalize_contact().
+      Returns a Python dict. API contract: country_code, postal_code, city,
+      street_line, first_name_key, last_name_key, full_name_key,
+      phonetic_tokens, address_hash, backend.
+  consumers:
+    - file: "libs/dibaso_examples/src/dibaso_examples/master_data.py"
+      usage: "Calls get_contact_normalizer().normalize(), uses address_hash for location dedup, full_name_key for person dedup"
+    - file: "apps/mcp_server/src/mcp_server/main.py"
+      usage: "Calls get_contact_normalizer().normalize(), SQL similarity() on full_name_key"
+    - file: "apps/agent_api/src/agent_api/master_data_chat.py"
+      usage: "Reads normalization evidence (address_hash, name_key, normalizer_backend)"
+  schema:
+    tables:
+      - "mdm.person: full_name_key TEXT, phonetic_tokens TEXT[]"
+      - "mdm.location: address_hash TEXT (unique per tenant)"
+    indexes:
+      - "idx_location_address_hash"
+      - "similarity() trigram index on full_name_key"
+  tests:
+    - "tests/integration/test_master_data_api.py — asserts city == 'GENEVE', checks normalizer_backend"
+    - "tests/integration/test_master_data_example.py — asserts dedup outcomes"
+    - "tests/integration/test_customer_master_data_stewardship_api.py — inserts full_name_key/phonetic_tokens"
+    - "tests/integration/test_customer_master_data_stewardship_mcp.py — exercises duplicate detection"
+    - "tests/integration/test_master_data_chat_hitl.py — duplicate review path"
+  existing_references:
+    - "docs/examples/master_data_address_management.md mentions libpostal as target"
+    - "rust_hooks.py comment says to replace with Rust/libpostal"
+
+operating_rules:
+  - "The normalize_contact() return shape must not change — it is a contract."
+  - "normalize_contact() must remain a pure function — no DB calls inside it."
+  - "Place alias data is loaded into an in-memory HashMap at service startup."
+  - "address_hash values WILL change when normalization improves. Plan migration."
+  - "Python fallback must remain functional when Rust bindings are unavailable."
+  - "libpostal data files (~2GB) must not be checked into the repo."
+  - "GeoNames data (~200MB alternateNamesV2) must not be checked into the repo."
+  - "CI must work without libpostal installed (use feature flags or fallback)."
+  - "Do not break the existing integration tests — update expected values."
+  - "libpostal is for address text normalization ONLY — not city alias resolution."
+  - "City alias resolution is a dataset problem (GeoNames), not a library problem."
+  - "Phonetic storage and querying happens in PostgreSQL. Phonetic computation happens where the algorithm is natively available."
+  - "Cologne Phonetic is computed in Rust (rphonetic) and Python at normalization time, stored as surname_cologne TEXT, queried via btree."
+  - "Daitch-Mokotoff and Double Metaphone are computed by PostgreSQL triggers (fuzzystrmatch native functions)."
+  - "PostgreSQL soundex() is Russell Soundex (English) — NOT Cologne Phonetic. Never conflate them."
+  - "Match thresholds are extension-scoped — each extension defines its own auto_merge, review, and min_similarity values."
+  - "Never auto-merge when only initials match — route to HITL."
+  - "Subset name matches (Dragos Dinicut vs Dragos-Ovidiu Dinicut) are penalized, not rejected."
+  - "Titles (Dr., Prof., Dipl.-Ing.) are metadata — strip before name key generation."
+
+dependency_graph:
+  L1: []
+  L2: ["L1"]
+  L3: ["L1"]
+  L6: ["L1"]
+  L7: ["L3", "L6"]
+  L4: ["L2", "L3", "L6"]
+  L5: ["L4", "L7"]
+  note: >
+    L1 (Rust core refactor + name pre-processing) is the foundation.
+    L2 (libpostal for address text), L3 (PostgreSQL phonetics + schema
+    + Cologne computation in Rust), and L6 (Place Alias Resolver) can
+    run in parallel after L1.
+    L7 (match scoring pipeline) depends on L3 (phonetic columns) and
+    L6 (place resolution) being in place.
+    L4 (Python fallback) depends on L2, L3, L6 but NOT L7 — the
+    fallback produces normalization output, it doesn’t consume scores.
+    L5 (migration + tests + docs) depends on both L4 and L7.
+
+additions:
+  - id: "L1"
+    title: "Refactor Rust core: aliases, name pre-processing, and tests"
+    why_now: >
+      Before adding libpostal or the place alias resolver, extract the hardcoded
+      aliases into a data-driven lookup as a temporary bridge. This aliases.toml
+      will be replaced by the GeoNames-backed resolver in L6, but it provides
+      a safe refactoring step and a fallback for environments without GeoNames.
+      Also add name pre-processing (title stripping, hyphen normalization,
+      initial detection) and the missing Rust unit tests.
+    depends_on: []
+    tasks:
+      - id: "L1-T1"
+        description: >
+          Create crates/dibaso_rust_core/src/aliases.toml with country-scoped
+          city and street alias tables PLUS a title_prefixes list for DACH:
+          [title_prefixes]
+          strip = [
+            "Dr.", "Prof.", "Prof. Dr.", "Dr. med.", "Dr. jur.", "Dr. phil.",
+            "Dr. h.c.", "Dr. rer. nat.", "Dipl.-Ing.", "Ing.", "Dipl.-Kfm.",
+            "Dipl.-Inf.", "Mag.", "lic.", "Herr", "Frau", "Hr.", "Fr.",
+            "Mr.", "Mrs.", "Ms.", "Mme", "M."
+          ]
+          Use include_str!() to embed at compile time. Parse with the toml
+          crate into a static LazyLock<AliasMap>.
+      - id: "L1-T2"
+        description: >
+          Rewrite canonical_city() and canonical_street() to look up aliases
+          from the embedded AliasMap instead of hardcoded match/if blocks.
+          Same behavior, data-driven implementation.
+      - id: "L1-T3"
+        description: >
+          Add name pre-processing to normalize_contact(), before name key generation:
+          (a) Strip title prefixes from the full name (match against title_prefixes
+              list, case-insensitive, with and without trailing period).
+          (b) Normalize hyphens in given names: replace '-' with space
+              ("Dragos-Ovidiu" → "DRAGOS OVIDIU"). For surnames, keep the
+              hyphen but also store a space-separated variant for matching.
+          (c) Detect initials: if a given name token is a single character
+              (or single char + period), flag it as is_initial in the output.
+          (d) Tokenize given names into an ordered list for token-set matching.
+          Store the extracted title separately (if needed downstream).
+      - id: "L1-T4"
+        description: >
+          Add #[cfg(test)] mod tests to lib.rs with unit tests covering:
+          - canonical_token edge cases (accents, multiple spaces, empty)
+          - canonical_city CH aliases (GENF→GENEVE, ZUERICH→ZURICH)
+          - canonical_street CH aliases (RUE DU RHONE 42 → RHONE 42)
+          - title stripping ("Dr. Max Muster" → "MAX MUSTER", title="Dr.")
+          - hyphen normalization ("Hans-Peter" → "HANS PETER" in given name)
+          - initial detection ("H. Muster" → given_tokens=[{token:"H", is_initial:true}])
+          - normalize_contact full round-trip (existing integration test values)
+          - sum_squares correctness
+      - id: "L1-T5"
+        description: >
+          Add the toml crate to crates/dibaso_rust_core/Cargo.toml dependencies.
+    create:
+      - "crates/dibaso_rust_core/src/aliases.toml"
+    modify:
+      - "crates/dibaso_rust_core/src/lib.rs"
+      - "crates/dibaso_rust_core/Cargo.toml"
+    acceptance_criteria:
+      - "All hardcoded city/street aliases live in aliases.toml, not in Rust match blocks."
+      - "Title prefixes are stripped before name key generation."
+      - "Hyphens in given names are normalized to spaces."
+      - "Single-char given name tokens are flagged as initials."
+      - "cargo test passes with full coverage of normalization logic."
+      - "normalize_contact output is byte-identical to the current implementation (for inputs without titles/hyphens/initials)."
+    validation_commands:
+      - "cd crates/dibaso_rust_core && cargo test"
+    stop_conditions:
+      - "If toml parsing adds >5ms to first-call latency, use a build script to codegen instead."
+
+  - id: "L2"
+    title: "Add libpostal for address text normalization (Layer A)"
+    why_now: >
+      libpostal handles address text normalization: abbreviations, street type
+      expansion, punctuation/casing cleanup, multilingual address forms.
+      It does NOT resolve city exonyms (Hermannstadt↔Sibiu) — that is L6's job.
+      Use libpostal for canonical_street() only. City alias resolution moves to L6.
+    depends_on: ["L1"]
+    tasks:
+      - id: "L2-T1"
+        description: >
+          Evaluate the rust-postal crate (https://crates.io/crates/postal)
+          for compatibility with the current Rust toolchain. If it builds
+          cleanly, add it as an optional dependency behind a feature flag
+          "libpostal" in Cargo.toml.
+      - id: "L2-T2"
+        description: >
+          Add a postal_normalize module to dibaso_rust_core that calls
+          expand_address() for street/address text normalization only.
+          Select the best expansion (shortest, most canonical) as the
+          normalized form. Fall back to the aliases.toml street entries
+          when the libpostal feature is disabled.
+      - id: "L2-T3"
+        description: >
+          Update canonical_street() to prefer libpostal when the feature
+          is enabled, falling back to alias table lookup.
+          Do NOT use libpostal for canonical_city() — city resolution
+          is handled by the Place Alias Resolver (L6).
+      - id: "L2-T4"
+        description: >
+          Add Docker instructions for libpostal data download. The ~2GB
+          data directory must be volume-mounted, not baked into images.
+          Add a script (scripts/download_libpostal_data.sh) and document
+          the one-time setup.
+      - id: "L2-T5"
+        description: >
+          Add Rust tests for libpostal-backed street normalization behind
+          #[cfg(feature = "libpostal")] so they only run when the data
+          is available.
+    create:
+      - "crates/dibaso_rust_core/src/postal_normalize.rs"
+      - "scripts/download_libpostal_data.sh"
+    modify:
+      - "crates/dibaso_rust_core/Cargo.toml"
+      - "crates/dibaso_rust_core/src/lib.rs"
+    acceptance_criteria:
+      - "With libpostal feature enabled, street normalization uses libpostal expand_address()."
+      - "libpostal is NOT used for city alias resolution — only address text."
+      - "Without libpostal feature, alias table fallback works identically to L1 output."
+      - "cargo test (without libpostal) passes."
+      - "cargo test --features libpostal (with data installed) passes."
+    validation_commands:
+      - "cd crates/dibaso_rust_core && cargo test"
+      - "cd crates/dibaso_rust_core && cargo test --features libpostal"
+    stop_conditions:
+      - "If rust-postal does not compile on the current toolchain, use libpostal's C API via bindgen instead."
+      - "If libpostal data download fails or is unreliable, defer L2 and keep alias-table-only."
+
+  - id: "L3"
+    title: "PostgreSQL phonetic infrastructure + Cologne in Rust (Tier 2)"
+    why_now: >
+      Hybrid phonetic architecture: some algorithms are native to PostgreSQL
+      (Daitch-Mokotoff, Double Metaphone), others are not (Cologne Phonetic).
+      Cologne is computed in application code (Rust rphonetic / Python) at
+      normalization time and stored as a TEXT column. Daitch-Mokotoff and
+      Double Metaphone are computed by PostgreSQL triggers using fuzzystrmatch.
+      IMPORTANT: PostgreSQL soundex() is Russell Soundex (English, 1918) —
+      it is NOT Cologne Phonetic (Kölner Phonetik, German). Never use
+      soundex() as a substitute for Cologne.
+      Requires PostgreSQL 17 for daitch_mokotoff(). The compose stack must
+      be upgraded from postgres:16 to postgres:17.
+    depends_on: ["L1"]
+    tasks:
+      - id: "L3-T0"
+        description: >
+          PREREQUISITE: Upgrade PostgreSQL from 16 to 17.
+          (a) Update compose/docker-compose.yml: image: postgres:16 → postgres:17
+          (b) Verify all existing init scripts (infra/postgres/initdb/*.sql)
+              work on PG 17 — run full test suite against the new image.
+          (c) Document the PG 17 requirement in TECHNICAL_README.md.
+          This is required because daitch_mokotoff() was added in PG 17.
+      - id: "L3-T1"
+        description: >
+          Create an Alembic migration (under apps/core_api/alembic/versions/) that:
+          (a) Creates the pg_trgm extension: CREATE EXTENSION IF NOT EXISTS pg_trgm
+              (NOTE: this is currently missing from infra/postgres/initdb/00_extensions.sql
+              yet mcp_server already uses similarity() — this fixes an existing gap)
+          (b) Creates the fuzzystrmatch extension: CREATE EXTENSION IF NOT EXISTS fuzzystrmatch
+          Also add both extensions to infra/postgres/initdb/00_extensions.sql so
+          fresh deployments have them from the start.
+      - id: "L3-T2"
+        description: >
+          Add phonetic columns to mdm.person via Alembic migration:
+            ALTER TABLE mdm.person
+              ADD COLUMN surname_norm        TEXT,    -- canonical ASCII surname (from normalize_contact)
+              ADD COLUMN given_names_norm    TEXT,    -- canonical ASCII given names (from normalize_contact)
+              ADD COLUMN given_name_tokens   JSONB,   -- [{"token":"DRAGOS","is_initial":false}]
+              ADD COLUMN surname_cologne     TEXT,    -- Kölner Phonetik (computed in Rust/Python, NOT by PG)
+              ADD COLUMN surname_dm          TEXT[],  -- daitch_mokotoff(surname_norm) (computed by PG trigger)
+              ADD COLUMN surname_dmetaphone  TEXT,    -- dmetaphone(surname_norm) (computed by PG trigger)
+              ADD COLUMN surname_dmetaphone_alt TEXT; -- dmetaphone_alt(surname_norm) (computed by PG trigger)
+          All columns nullable for zero-downtime migration.
+      - id: "L3-T3"
+        description: >
+          Add PostgreSQL indexes for phonetic shortlist generation:
+            CREATE INDEX idx_person_surname_cologne ON mdm.person (surname_cologne);
+            -- Enables: WHERE surname_cologne = :input_cologne (btree equality, fast)
+            CREATE INDEX idx_person_surname_dm ON mdm.person USING GIN (surname_dm);
+            -- Enables: WHERE surname_dm && daitch_mokotoff('MEIER') (array overlap)
+            CREATE INDEX idx_person_surname_trgm ON mdm.person USING GIN (surname_norm gin_trgm_ops);
+            -- Enables: WHERE surname_norm % 'MEIER' (trigram similarity)
+      - id: "L3-T4"
+        description: >
+          Create a PostgreSQL trigger that auto-populates ONLY the columns
+          where PostgreSQL has native algorithms — on INSERT/UPDATE of
+          mdm.person when surname_norm changes:
+            surname_dm          = daitch_mokotoff(surname_norm)
+            surname_dmetaphone  = dmetaphone(surname_norm)
+            surname_dmetaphone_alt = dmetaphone_alt(surname_norm)
+          The trigger does NOT compute surname_cologne — that is set by
+          application code at INSERT time (computed by Rust rphonetic or
+          Python fallback during normalization).
+      - id: "L3-T5"
+        description: >
+          Add rphonetic crate to crates/dibaso_rust_core/Cargo.toml.
+          Add a cologne_phonetic() function that computes the Kölner Phonetik
+          code for a name string. Use this in normalize_contact() to output
+          a surname_cologne field in the ContactNormalization struct.
+          This follows the same pattern as address_hash — computed in app
+          code during normalization, stored in the database, queried via index.
+      - id: "L3-T6"
+        description: >
+          Update normalize_contact() in Rust to:
+          (a) Remove the hardcoded .replace("MEYER", "MEIER") and
+              .replace("MUELLER", "MULLER") calls — phonetic equivalence
+              replaces string replacement.
+          (b) Output surname_norm and given_names_norm as separate fields.
+              L1-T3 adds the name pre-processing (title stripping, hyphen
+              normalization, initial detection, tokenization). L3-T6 adds
+              the split into surname_norm vs given_names_norm and removes
+              the hardcoded replacements. The boundary: L1 changes HOW names
+              are cleaned, L3 changes WHAT fields are output and removes
+              the legacy folding.
+          (c) Compute surname_cologne via rphonetic and include in output.
+          (d) Output given_name_tokens as structured data.
+      - id: "L3-T7"
+        description: >
+          Update the ContactNormalization struct to include:
+            surname_norm: String,
+            given_names_norm: String,
+            given_name_tokens: Vec<NameToken>,  // [{token, is_initial}]
+            surname_cologne: String,            // Kölner Phonetik code
+          This is additive (not breaking). Update the PyO3 wrapper to
+          include these in the returned dict.
+      - id: "L3-T8"
+        description: >
+          Create a backfill migration that populates the new columns for
+          existing rows. Split surname from full_name_key (last token),
+          compute Cologne code via a one-time Python script (not PG function),
+          trigger fills surname_dm/dmetaphone. Run as a one-time data migration.
+      - id: "L3-T9"
+        description: >
+          Add Rust tests verifying:
+          - normalize_contact() output includes surname_norm, given_names_norm,
+            given_name_tokens, surname_cologne
+          - "Dr. Dragos-Ovidiu Dinicut" → surname_norm="DINICUT",
+            given_names_norm="DRAGOS OVIDIU", tokens=[{DRAGOS, false}, {OVIDIU, false}]
+          - "H. Muster" → tokens=[{H, true}]
+          - "MEYER" surname → surname_norm="MEYER" (no hardcoded replacement)
+          - surname_cologne for MEYER and MEIER produce the same Cologne code
+          - surname_cologne for MUELLER and MULLER produce the same Cologne code
+    modify:
+      - "compose/docker-compose.yml"
+      - "infra/postgres/initdb/00_extensions.sql"
+      - "crates/dibaso_rust_core/src/lib.rs"
+      - "crates/dibaso_rust_core/Cargo.toml"
+      - "libs/dibaso_rust_bindings/src/lib.rs"
+    acceptance_criteria:
+      - "PostgreSQL is version 17."
+      - "pg_trgm and fuzzystrmatch extensions are enabled (both in initdb and via Alembic)."
+      - "mdm.person has surname_cologne (TEXT, btree-indexed), surname_dm (TEXT[], GIN-indexed)."
+      - "surname_cologne is computed by Rust rphonetic at normalization time — NOT by PostgreSQL."
+      - "surname_dm and surname_dmetaphone are computed by PostgreSQL trigger — NOT by app code."
+      - "No hardcoded name replacement strings remain in Rust code."
+      - "normalize_contact() outputs surname_norm, given_names_norm, given_name_tokens, surname_cologne."
+      - "Existing rows are backfilled."
+      - "MEYER and MEIER produce the same Cologne code."
+    validation_commands:
+      - "cd crates/dibaso_rust_core && cargo test"
+      - "cd apps/core_api && uv run alembic upgrade head"
+      - "psql -c \"SELECT daitch_mokotoff('MEIER');\" -- verify PG 17 fuzzystrmatch"
+    stop_conditions:
+      - "If rphonetic crate does not support current Rust edition, implement Cologne algorithm manually (~60 lines)."
+      - "If PG 17 upgrade breaks existing functionality, fix before proceeding."
+
+  - id: "L6"
+    title: "Place Alias Resolver — GeoNames-backed city/place equivalence (Layer B)"
+    why_now: >
+      libpostal normalizes address text but cannot resolve place exonyms
+      (Hermannstadt↔Sibiu, Genf↔Genève, Klausenburg↔Cluj-Napoca).
+      This requires a dataset: GeoNames alternateNamesV2 provides
+      multilingual place name aliases for every populated place on Earth.
+      A PlaceAliasResolver trait keeps the architecture pluggable —
+      the PostgreSQL-backed implementation is the first concrete adapter.
+      This layer replaces the hardcoded city aliases in aliases.toml.
+    depends_on: ["L1"]
+    tasks:
+      - id: "L6-T1"
+        description: >
+          Define PlaceAliasResolver trait in Rust:
+            trait PlaceAliasResolver {
+              fn resolve_place(&self, raw_city: &str, country_code: &str)
+                -> Option<PlaceResolution>;
+            }
+            struct PlaceResolution {
+              canonical_name: String,
+              geoname_id: Option<u64>,
+              confidence: f32,  // 1.0 = exact alias match
+            }
+          The trait is object-safe so it can be injected via &dyn.
+      - id: "L6-T2"
+        description: >
+          Design PostgreSQL tables for place alias storage:
+            CREATE TABLE semantic_place (
+              place_id     BIGINT PRIMARY KEY,  -- GeoNames geonameid
+              canonical_name TEXT NOT NULL,
+              country_code   CHAR(2) NOT NULL,
+              feature_class  CHAR(1),           -- P = populated place
+              feature_code   VARCHAR(10),
+              latitude       DOUBLE PRECISION,
+              longitude      DOUBLE PRECISION
+            );
+            CREATE TABLE semantic_place_alias (
+              alias_id       BIGSERIAL PRIMARY KEY,
+              place_id       BIGINT REFERENCES semantic_place(place_id),
+              alias          TEXT NOT NULL,
+              language_code  VARCHAR(10),
+              is_preferred   BOOLEAN DEFAULT false,
+              is_colloquial  BOOLEAN DEFAULT false,
+              is_historic    BOOLEAN DEFAULT false,
+              source         VARCHAR(20) DEFAULT 'geonames'
+            );
+            CREATE INDEX idx_place_alias_upper ON semantic_place_alias (UPPER(alias));
+          Add Alembic migration for these tables.
+      - id: "L6-T3"
+        description: >
+          Create scripts/import_geonames_aliases.py that:
+          (a) Downloads alternateNamesV2.zip from GeoNames
+          (b) Filters for relevant countries (CH, DE, AT initially, expandable)
+          (c) Filters for feature_class='P' (populated places)
+          (d) Loads into semantic_place + semantic_place_alias tables
+          (e) Idempotent — can be re-run on GeoNames updates
+          Document the one-time setup in docs/development/.
+      - id: "L6-T4"
+        description: >
+          Implement HashMapPlaceResolver: loads all aliases for configured
+          countries into an in-memory HashMap<String, PlaceResolution> at
+          service startup. Key is UPPER(alias). This keeps normalize_contact()
+          pure — the resolver is passed as a parameter, not called via DB.
+      - id: "L6-T5"
+        description: >
+          Update canonical_city() to accept &dyn PlaceAliasResolver.
+          Lookup chain: (1) PlaceAliasResolver (GeoNames), (2) aliases.toml
+          fallback, (3) return uppercased input unchanged. This replaces
+          the hardcoded city alias match blocks entirely.
+      - id: "L6-T6"
+        description: >
+          Add Rust tests with a MockPlaceResolver for:
+          - Hermannstadt → Sibiu (Romanian city, German exonym)
+          - Klausenburg → Cluj-Napoca (same pattern)
+          - Genf → Genève (Swiss city, German vs French)
+          - München → Munich (German vs English)
+          - Unknown city → returns None, falls back to aliases.toml
+      - id: "L6-T7"
+        description: >
+          Update normalize_contact() signature to accept an optional
+          &dyn PlaceAliasResolver parameter. When None, falls back to
+          aliases.toml (backward compatible). Update PyO3 wrapper accordingly.
+    create:
+      - "scripts/import_geonames_aliases.py"
+    modify:
+      - "crates/dibaso_rust_core/src/lib.rs"
+      - "crates/dibaso_rust_core/Cargo.toml"
+      - "libs/dibaso_rust_bindings/src/lib.rs"
+    acceptance_criteria:
+      - "PlaceAliasResolver trait is defined and object-safe."
+      - "PostgreSQL tables exist with GeoNames-seeded DACH aliases."
+      - "HashMapPlaceResolver resolves Hermannstadt→Sibiu and Genf→Genève."
+      - "canonical_city() uses resolver when provided, falls back to aliases.toml."
+      - "normalize_contact() signature is backward compatible (resolver is optional)."
+      - "Rust tests pass with MockPlaceResolver."
+    validation_commands:
+      - "cd crates/dibaso_rust_core && cargo test place"
+      - "uv run python scripts/import_geonames_aliases.py --countries CH,DE,AT --dry-run"
+    stop_conditions:
+      - "If GeoNames download is blocked or data is too large for CI, use a pre-seeded test fixture."
+      - "If alternateNamesV2 has poor coverage for DACH, supplement with manual entries."
+
+  - id: "L7"
+    title: "Match scoring pipeline with extension-scoped thresholds (Tiers 1-5)"
+    why_now: >
+      The phonetic columns (L3) and place resolver (L6) produce candidate
+      data, but the matching logic — how candidates are shortlisted, scored,
+      and routed — needs a formal pipeline. This deliverable implements the
+      five-tier matcher and introduces extension-scoped threshold parameters
+      so each extension (e.g. customer_master_data_pack) can tune its own
+      merge aggressiveness independent of global settings.
+    depends_on: ["L3", "L6"]
+    tasks:
+      - id: "L7-T1"
+        description: >
+          Define a match_config schema that lives in the extension manifest
+          (extension.manifest.json), not in settings.toml. Example:
+            "match_config": {
+              "name": {
+                "auto_merge_threshold": 0.95,
+                "review_threshold": 0.70,
+                "min_similarity": 0.40
+              },
+              "address": {
+                "auto_merge_threshold": 0.90,
+                "review_threshold": 0.60,
+                "min_similarity": 0.30
+              }
+            }
+          Semantics:
+          - score >= auto_merge_threshold → automatic merge (no human needed)
+          - review_threshold <= score < auto_merge_threshold → route to HITL
+          - score < min_similarity → no merge, treat as distinct records
+          Provide sensible defaults in the framework so extensions that omit
+          match_config get conservative behavior (high auto_merge, wide HITL band).
+      - id: "L7-T2"
+        description: >
+          Add match_config to the customer_master_data_pack bundle manifest
+          and the master_data extension as the first real consumer. Start
+          with conservative defaults:
+            name.auto_merge_threshold:  0.95
+            name.review_threshold:      0.70
+            name.min_similarity:        0.40
+            address.auto_merge_threshold: 0.90
+            address.review_threshold:   0.60
+            address.min_similarity:     0.30
+          These values are deliberately conservative — prefer false negatives
+          (missed duplicates) over false positives (wrong merges).
+      - id: "L7-T3"
+        description: >
+          Implement the five-tier matching pipeline as a Python service
+          (libs/dibaso_examples or a new module in apps/core_api):
+          Tier 1 — Exact normalized match:
+            surname_norm = :input_surname AND given_names_norm = :input_given
+            If match → score = 1.0 → auto-merge (above any threshold)
+          Tier 2 — Phonetic shortlist:
+            (a) Cologne: WHERE surname_cologne = :input_cologne (btree equality;
+                Cologne code is computed by application code, NOT by PostgreSQL)
+            (b) Daitch-Mokotoff: WHERE surname_dm && daitch_mokotoff(:input_surname)
+            (c) Optional: WHERE surname_dmetaphone = dmetaphone(:input_surname)
+            Combine results as candidate block.
+          Tier 3 — Fuzzy similarity:
+            similarity(surname_norm, :input_surname) for trigram score
+            levenshtein_less_equal(surname_norm, :input_surname, 3) for typo tolerance
+          Tier 4 — Contextual enrichment:
+            Weight by: address_hash match (+0.15), organization match (+0.10),
+            country_code match (+0.05), email/phone match (+0.20),
+            legal identifiers (tax ID, commercial register) (+0.25)
+          Tier 5 — Threshold routing:
+            Read match_config from the active extension context.
+            If combined_score >= name.auto_merge_threshold → auto-merge
+            If combined_score >= name.review_threshold → route to HITL queue
+            If combined_score < name.min_similarity → no merge
+      - id: "L7-T4"
+        description: >
+          Implement token-level given name scoring within the pipeline:
+          (a) Full token match: all tokens match, same count → factor 1.0
+          (b) Subset match: all of A's tokens in B (A ⊂ B) → factor 0.7
+              Example: "DRAGOS" ⊂ {"DRAGOS", "OVIDIU"} → 0.7
+          (c) Partial match: first given name matches, extras differ → factor 0.5
+          (d) Initial match: initial "D" matches "DRAGOS" → factor 0.4
+          (e) No overlap → factor 0.0
+          This factor multiplies the surname match score.
+          Additional penalty: token_count_ratio = min(|A|,|B|)/max(|A|,|B|)
+          to penalize large gaps (1 token vs 4 tokens).
+      - id: "L7-T5"
+        description: >
+          Implement address scoring within the pipeline:
+          (a) Exact address_hash match → score 1.0
+          (b) Same city (via PlaceAliasResolver canonical) + same postal_code → 0.8
+          (c) Same city + different postal_code → 0.5
+          (d) Same country only → 0.2
+          (e) No address overlap → 0.0
+          Apply address.auto_merge_threshold / address.review_threshold / address.min_similarity
+          independently from name scoring. Combined score is a weighted
+          average: e.g. 0.6 × name_score + 0.4 × address_score (weights
+          configurable in match_config).
+      - id: "L7-T6"
+        description: >
+          Wire the match scoring pipeline into the existing duplicate
+          detection flows. NOTE: the current dedup in master_data.py is
+          purely deterministic (exact full_name_key + address_hash match).
+          mcp_server/main.py uses similarity() for search, not for creation
+          dedup. This task replaces both:
+          - master_data.py create_or_merge_contact(): replace deterministic
+            exact-match dedup with the tiered scoring pipeline
+          - mcp_server/main.py customer_search(): replace ad-hoc similarity()
+            query with pipeline-based scoring
+          - agent_api/master_data_chat.py: use pipeline for duplicate review
+          The HITL routing connects to the existing workflow.hitl_request
+          table and the master_data_chat resolve/approve/reject endpoints.
+      - id: "L7-T7"
+        description: >
+          Add framework-level default match_config that applies when an
+          extension does not specify its own. Load priority:
+          (1) Extension manifest match_config (if present)
+          (2) Framework defaults (conservative)
+          Framework defaults:
+            name.auto_merge_threshold: 0.98
+            name.review_threshold:     0.65
+            name.min_similarity:       0.35
+            address.auto_merge_threshold: 0.95
+            address.review_threshold:  0.55
+            address.min_similarity:    0.25
+      - id: "L7-T8"
+        description: >
+          Add tests for the match scoring pipeline:
+          - MEYER vs MEIER: phonetic match, high score → depends on context
+          - Dr. Dragos-Ovidiu Dinicut vs Dragos Dinicut: subset match,
+            score ~0.85 → HITL (below auto_merge, above review)
+          - D. Dinicut vs Dragos Dinicut: initial match, score ~0.6 → HITL
+          - Completely different names: score < min_similarity → no merge
+          - Same name + same address: score > auto_merge → auto-merge
+          - Same name + different address: HITL band
+      - id: "L7-T9"
+        description: >
+          Update the extension manifest loader to support match_config:
+          (a) Add match_config field to ExtensionPackage dataclass in
+              libs/dibaso_composition/src/dibaso_composition/models.py
+          (b) Update load_extension_manifest() in manifest.py to read
+              and validate match_config from the JSON manifest
+          (c) Add validation: auto_merge_threshold >= 0.70 (enforced floor),
+              review_threshold < auto_merge_threshold (non-zero HITL band),
+              min_similarity < review_threshold, all values in [0.0, 1.0]
+          (d) Log a warning if auto_merge_threshold < 0.85
+          Note: the current manifest loader uses dict.get() with defaults
+          and has no schema validation. This task adds targeted validation
+          for match_config specifically.
+    modify:
+      - "libs/dibaso_examples/src/dibaso_examples/master_data.py"
+      - "apps/mcp_server/src/mcp_server/main.py"
+      - "apps/agent_api/src/agent_api/master_data_chat.py"
+      - "examples/customer_master_data_pack/bundle.manifest.json"
+      - "libs/dibaso_composition/src/dibaso_composition/models.py"
+      - "libs/dibaso_composition/src/dibaso_composition/manifest.py"
+    acceptance_criteria:
+      - "match_config is read from extension manifest, with framework defaults as fallback."
+      - "Five-tier pipeline produces a combined score for name + address."
+      - "score >= auto_merge_threshold → auto-merge without human review."
+      - "review_threshold <= score < auto_merge_threshold → routed to HITL queue."
+      - "score < min_similarity → no merge, records treated as distinct."
+      - "Token-level given name comparison handles subsets and initials."
+      - "Existing HITL flow (master_data_chat_hitl) receives routed candidates."
+    validation_commands:
+      - "uv run pytest tests/integration -k master_data -v"
+      - "uv run pytest tests/unit -k match_scoring -v"
+    stop_conditions:
+      - "If Daitch-Mokotoff (PG 17+) is unavailable after upgrade attempt, use Cologne (app-computed) + Double Metaphone (PG native) as Tier 2 fallback."
+      - "If match scoring adds >50ms latency per record, add query result caching."
+
+  - id: "L4"
+    title: "Update Python fallback and PyO3 wrapper"
+    why_now: >
+      The Python fallback in rust_hooks.py must mirror the Rust changes
+      so behavior is consistent regardless of backend.
+    depends_on: ["L2", "L3", "L6"]
+    tasks:
+      - id: "L4-T1"
+        description: >
+          Update PythonFallbackNormalizer in rust_hooks.py:
+          (a) Remove hardcoded MEYER/MEIER and MUELLER/MULLER replacements
+          (b) Add name pre-processing: title stripping (from aliases.toml
+              title_prefixes list), hyphen normalization in given names,
+              initial detection
+          (c) Output surname_norm, given_names_norm, given_name_tokens
+          (d) Compute surname_cologne via a Python Cologne Phonetic
+              implementation (e.g. pyphonetics or inline — algorithm is
+              ~60 lines). This mirrors the Rust rphonetic computation.
+          (e) For address normalization, keep the canonical_token approach
+              (Python fallback does not need libpostal — it’s the lightweight path)
+          (f) For city resolution, query the place_alias table via the same
+              PlaceAliasResolver interface used by the Rust path
+      - id: "L4-T2"
+        description: >
+          Update the ContactNormalization dataclass to include the new
+          fields: surname_norm, given_names_norm, given_name_tokens,
+          surname_cologne.
+      - id: "L4-T3"
+        description: >
+          Update RustBackedNormalizer to read the new surname_norm,
+          given_names_norm, given_name_tokens, and surname_cologne
+          from the PyO3 dict.
+      - id: "L4-T4"
+        description: >
+          Ensure both backends produce identical output structure for
+          surname_norm, given_names_norm, given_name_tokens, and
+          surname_cologne. Cologne codes MUST match between Rust
+          rphonetic and Python implementation (same algorithm).
+          Daitch-Mokotoff and Double Metaphone are computed by
+          PostgreSQL triggers — not by either backend.
+      - id: "L4-T5"
+        description: >
+          Add a PlaceAliasResolver Python client that loads the place_alias
+          table into a dict at startup. Pass to PythonFallbackNormalizer
+          so it resolves city names the same way as the Rust path.
+    modify:
+      - "libs/dibaso_examples/src/dibaso_examples/rust_hooks.py"
+    acceptance_criteria:
+      - "No hardcoded name replacements remain in Python code."
+      - "Python fallback outputs surname_norm, given_names_norm, given_name_tokens, surname_cologne."
+      - "Cologne codes match between Rust and Python backends."
+      - "Rust-backed and Python-fallback outputs have the same dict shape."
+      - "Title stripping and hyphen normalization work in Python fallback."
+    validation_commands:
+      - "python -m pytest tests/integration/test_master_data_api.py -v"
+
+  - id: "L5"
+    title: "Migration, test updates, and documentation"
+    why_now: >
+      Changing normalization logic changes address_hash values. Existing
+      data needs a migration strategy. Tests need updated expected values.
+    depends_on: ["L4", "L7"]
+    tasks:
+      - id: "L5-T1"
+        description: >
+          Assess address_hash impact: if libpostal produces different
+          normalized forms, existing address_hash values in mdm.location
+          will not match new normalizations. Options:
+          (a) Add a re-normalization migration that recomputes hashes
+          (b) Store normalization version alongside hash
+          (c) Keep old hashes and only use new logic for new records
+          Document the chosen approach.
+      - id: "L5-T2"
+        description: >
+          The phonetic columns migration is handled in L3-T2. L5-T2 handles
+          any remaining schema changes: verify that all new columns from
+          L3 (surname_norm, given_names_norm, given_name_tokens, surname_dm,
+          surname_cologne, surname_dmetaphone, surname_dmetaphone_alt) and
+          L7 (match_config references) are additive and zero-downtime.
+      - id: "L5-T3"
+        description: >
+          Update integration tests:
+          - test_master_data_api.py: update expected normalized values
+          - test_master_data_example.py: verify dedup outcomes still hold
+          - test_customer_master_data_stewardship_api.py: update seed SQL
+          - test_customer_master_data_stewardship_mcp.py: update seed SQL
+          - test_master_data_chat_hitl.py: update seed SQL
+      - id: "L5-T4"
+        description: >
+          Update docs/examples/master_data_address_management.md to reflect
+          libpostal integration. Remove "planned" language, add setup instructions.
+      - id: "L5-T5"
+        description: >
+          Update examples/customer_master_data_pack/evidence/example_evidence_bundle.json
+          to reflect new normalization output shape.
+      - id: "L5-T6"
+        description: >
+          Add a section to TECHNICAL_README.md under "Architectural layers"
+          describing the normalization backend strategy: hybrid phonetic
+          architecture (Cologne Phonetic via rphonetic in app code, Daitch-
+          Mokotoff + Double Metaphone via PostgreSQL triggers, GeoNames Place
+          Alias Resolver for city equivalence, libpostal for address text,
+          five-tier match scoring, extension-scoped thresholds, HITL for
+          ambiguous results). Document that PostgreSQL soundex() is Russell
+          Soundex, not Cologne Phonetic.
+    modify:
+      - "tests/integration/test_master_data_api.py"
+      - "tests/integration/test_master_data_example.py"
+      - "tests/integration/test_customer_master_data_stewardship_api.py"
+      - "tests/integration/test_customer_master_data_stewardship_mcp.py"
+      - "tests/integration/test_master_data_chat_hitl.py"
+      - "docs/examples/master_data_address_management.md"
+      - "examples/customer_master_data_pack/evidence/example_evidence_bundle.json"
+      - "TECHNICAL_README.md"
+    acceptance_criteria:
+      - "All integration tests pass with updated normalization logic."
+      - "Migration strategy for existing address_hash values is documented."
+      - "All new columns are additive and nullable (zero-downtime)."
+      - "Documentation reflects actual implementation, not planned state."
+    validation_commands:
+      - "uv run pytest tests/integration -v"
+    stop_conditions:
+      - "If address_hash migration would require downtime, choose option (c) — dual-hash with version."
+
+# --- Review audit trail ---
+# v3.1 critical review fixes applied (2026-03-23):
+#   B1: Cologne Phonetic is NOT in PostgreSQL. Moved to app code (rphonetic in Rust,
+#       pyphonetics/inline in Python). Stored as TEXT, queried via btree. Removed all
+#       soundex()-as-Cologne references.
+#   B2: Added L3-T0 to upgrade postgres:16 → postgres:17 for daitch_mokotoff().
+#   B3: L3-T1 now CREATEs pg_trgm (was missing from 00_extensions.sql). Also adds
+#       to initdb for fresh deploys.
+#   H1: L7-T6 accurately describes current dedup as deterministic exact-match, not
+#       fuzzy. similarity() is only in mcp_server search, not creation dedup.
+#   H2: L1-T3/L3-T6 boundary clarified: L1 changes HOW names are cleaned (pre-processing),
+#       L3 changes WHAT fields are output (surname_norm split, Cologne code, remove folding).
+#   H3: L4 deps changed from [L2,L3,L6,L7] to [L2,L3,L6]. L5 now depends on [L4,L7].
+#   H4: Added L7-T9 for manifest loader update (ExtensionPackage dataclass, validation).
+#   H5: Plan id changed to dibaso-008-normalization-tiered-matching.
+#   L1: Cross-plan ref 001 updated from L3-T4 to L3-T7.
+#   L2: Alembic validation command fixed to cd apps/core_api.
+#   M6: Double Metaphone reclassified as important fallback, not merely optional.
+
+known_risks:
+  - risk: "libpostal data files are ~2GB and require a one-time download"
+    mitigation: "Feature flag in Cargo.toml. CI runs without libpostal. Docker uses volume mount."
+  - risk: "rust-postal crate may not compile on current toolchain or Python 3.14"
+    mitigation: "L2-T1 is an evaluation step. Fall back to bindgen or defer."
+  - risk: "Changing normalization changes address_hash — breaks existing data lookups"
+    mitigation: "L5-T1 explicitly addresses migration strategy before any production use."
+  - risk: "rphonetic Cologne codes may not match a Python Cologne implementation exactly"
+    mitigation: "L4-T4 adds cross-backend parity tests. Cologne Phonetic is a deterministic algorithm — given the same input, Rust and Python must produce identical codes. If they diverge, add a shared test vector file."
+  - risk: "Rust bindings are currently broken on Python 3.14 (pyo3 issue)"
+    mitigation: "L3 and L7 changes are additive. Python fallback works without Rust. 001 plan D2 tracks the pyo3 fix."
+  - risk: "GeoNames alternateNamesV2.zip is ~200MB and updates monthly"
+    mitigation: "Import script is idempotent. Data is not checked into repo. CI uses a pre-seeded test fixture with 100 entries. Full import runs only in dev/staging."
+  - risk: "PlaceAliasResolver adds a parameter to normalize_contact() signature"
+    mitigation: "Parameter is optional (Option<&dyn PlaceAliasResolver>). None falls back to aliases.toml. Backward compatible."
+  - risk: "GeoNames data may have duplicate or low-quality aliases for some regions"
+    mitigation: "Import script filters by feature_class='P' and prioritizes preferred names. Manual override entries can be added to aliases.toml as fallback."
+  - risk: "daitch_mokotoff() requires PostgreSQL 17+ (added via fuzzystrmatch)"
+    mitigation: "L3-T0 explicitly upgrades compose stack to PG 17. If upgrade breaks existing functionality, fix before proceeding. Fallback: use Cologne (app-computed) + dmetaphone (PG native, available since PG 8) as Tier 2."
+  - risk: "Extension-scoped match_config may be set with dangerously low auto_merge thresholds"
+    mitigation: "Framework enforces a floor: auto_merge_threshold cannot be < 0.70. Warn in logs if below 0.85. HITL band cannot be zero-width."
+  - risk: "PostgreSQL 17 upgrade may introduce breaking changes or incompatibilities"
+    mitigation: "L3-T0 runs full test suite against PG 17 before proceeding. PG 16→17 is a minor version upgrade with no breaking SQL changes for standard usage. All init scripts are standard SQL."
+
+  - risk: "Token-level name scoring adds complexity to duplicate detection"
+    mitigation: "Pipeline is well-tested (L7-T8). Scoring factors are configurable. Conservative defaults favor HITL over auto-merge."
+  - risk: "pg_trgm extension is missing from init scripts — existing mcp_server similarity() may fail on fresh deploy"
+    mitigation: "L3-T1 fixes this by adding pg_trgm to both Alembic migration and initdb/00_extensions.sql. This is a pre-existing bug independent of the 008 plan."
+
+cross_plan_references:
+  - plan: "001"
+    relevance: "D2 fixes Rust bindings build — required for L3-T7 PyO3 wrapper changes"
+  - plan: "002"
+    relevance: "B4 flagship workflow exercises normalization end-to-end"
+  - plan: "007"
+    relevance: >
+      Semantic-core roadmap (phase 3.5) includes location ontology and
+      same_as relationships. The semantic_place + semantic_place_alias
+      tables from L6 are a natural foundation for the location ontology.
+      These tables should be designed with 007 alignment in mind.
+
+acceptance_tests:
+  - id: "AT-L1"
+    test: "rust_tests_pass"
+    command: "cd crates/dibaso_rust_core && cargo test"
+    expected: "All Rust unit tests pass including normalization, title stripping, hyphen normalization, initial detection."
+  - id: "AT-L2"
+    test: "alias_table_normalization"
+    command: "cd crates/dibaso_rust_core && cargo test canonical"
+    expected: "GENF→GENEVE, RUE DU RHONE→RHONE still work via alias table."
+  - id: "AT-L3"
+    test: "phonetic_columns_and_indexes"
+    command: "psql -c \"SELECT daitch_mokotoff('MEIER'); SELECT dmetaphone('MEIER');\""
+    expected: "daitch_mokotoff returns TEXT[] (PG 17), dmetaphone returns a code. GIN index on surname_dm + btree on surname_cologne exist."
+  - id: "AT-L4"
+    test: "integration_tests_pass"
+    command: "uv run pytest tests/integration -k master_data -v"
+    expected: "All master data integration tests pass with updated normalization."
+  - id: "AT-L5"
+    test: "python_fallback_parity"
+    command: "uv run pytest tests/unit -k normalize -v"
+    expected: "Python fallback produces same shape as Rust backend (surname_norm, given_names_norm, given_name_tokens, surname_cologne). Cologne codes match."
+  - id: "AT-L6"
+    test: "place_alias_resolution"
+    command: "cd crates/dibaso_rust_core && cargo test place"
+    expected: "Hermannstadt→Sibiu, Genf→Genève, unknown city→None via MockPlaceResolver."
+  - id: "AT-L7"
+    test: "match_scoring_pipeline"
+    command: "uv run pytest tests/unit -k match_scoring -v"
+    expected: "Five-tier pipeline scores correctly: exact>phonetic>fuzzy>contextual. Thresholds route to auto-merge/HITL/no-merge."
+  - id: "AT-L7b"
+    test: "extension_scoped_thresholds"
+    command: "uv run pytest tests/integration -k threshold -v"
+    expected: "match_config from extension manifest overrides framework defaults. Conservative defaults apply when absent."
+  - id: "AT-L7c"
+    test: "name_token_scoring"
+    command: "uv run pytest tests/unit -k token_scoring -v"
+    expected: "Subset match (Dragos vs Dragos-Ovidiu) scores 0.7. Initial match (D. vs Dragos) scores 0.4."
+
+validation_gate:
+  all_of:
+    - "No hardcoded city/street aliases remain in Rust or Python code."
+    - "No hardcoded name replacements remain in Rust or Python code."
+    - "Title prefixes are stripped before name key generation."
+    - "Hyphens in given names are normalized to spaces."
+    - "Alias table fallback works when libpostal is not available."
+    - "PostgreSQL fuzzystrmatch phonetic columns are populated (Cologne via app code, D-M + DM via triggers)."
+    - "Cologne Phonetic codes are computed in Rust/Python, NOT by PostgreSQL soundex()."
+    - "GIN index on surname_dm enables efficient phonetic shortlist queries."
+    - "Five-tier match scoring pipeline produces correct scores."
+    - "Match thresholds are extension-scoped via match_config in extension manifest."
+    - "score >= auto_merge → auto-merge. review ≤ score < auto_merge → HITL. score < min → no merge."
+    - "Token-level given name comparison handles subsets and initials."
+    - "All integration tests pass."
+    - "Place alias resolution works for DACH exonyms (Hermannstadt→Sibiu, Genf→Genève)."
+    - "address_hash migration strategy is documented."
+
+reporting_requirements:
+  deliver:
+    - "008_normalization_matching_completion_report.md"
+  report_must_include:
+    - "which additions were completed (L1-L7)"
+    - "libpostal evaluation outcome (rust-postal compatibility)"
+    - "GeoNames import coverage and alias quality for DACH"
+    - "PostgreSQL phonetic strategy: hybrid architecture (Cologne in app code via rphonetic, Daitch-Mokotoff + Double Metaphone via PG triggers)"
+    - "match scoring pipeline design and threshold calibration"
+    - "extension-scoped match_config schema and defaults"
+    - "name pre-processing: title stripping, hyphen normalization, initial detection"
+    - "token-level given name scoring factors"
+    - "address_hash migration strategy chosen"
+    - "integration test results before and after"
+    - "files added and modified"

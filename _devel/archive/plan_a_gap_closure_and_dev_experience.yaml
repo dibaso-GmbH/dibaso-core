@@ -1,0 +1,269 @@
+schema_version: "2.0"
+id: "dibaso-plan-a-gap-closure-dev-experience"
+title: "Plan A — Gap Closure and Developer Experience"
+status: "proposed"
+owner: "future_agents_and_human_contributors"
+last_reviewed: "2026-03-20"
+spec_version_notes: >
+  Extracted from prioritized_repo_additions.yaml (v1.0) after Phase 1 sign-off.
+  Covers the remaining gaps in already-delivered or partially-delivered capabilities.
+  No new architecture.  All items are parallelizable.
+  Supersedes old R1 (remainder), R6 (remainder), R7 (remainder), and R8.
+
+goal: >
+  Close gaps in flagship workflow tests, local development modes, documentation
+  index enforcement, and MCP discoverability — all work that strengthens what
+  already exists without introducing new subsystems.
+
+current_state:
+  flagship_workflow:
+    doc: "EXISTS — docs/examples/customer_master_data_stewardship.md"
+    example_pack: "EXISTS — examples/customer_master_data_pack/ with bundle manifest and deployment artifacts"
+    integration_tests: "MISSING — no test_customer_master_data_stewardship_*.py files"
+    evidence_bundle_example: "MISSING"
+    note: >
+      The end-to-end workflow document and the master data pack exist.
+      What remains is integration tests exercising API, MCP, and HITL paths
+      plus a small evidence-bundle example artifact.
+  dev_modes:
+    dev_fast_compose: "EXISTS — compose/docker-compose.dev-fast.yml"
+    dev_fast_script: "EXISTS — scripts/dev_fast_up.sh"
+    dev_secure_script: "EXISTS — scripts/dev_secure_up.sh"
+    dev_secure_compose: "MISSING — compose/docker-compose.dev-secure.yml"
+    generate_local_tls: "EXISTS — scripts/generate_local_tls.sh"
+    local_dev_modes_doc: "MISSING — docs/development/local_dev_modes.md"
+    caddy_readme: "EXISTS — infra/caddy/README.md"
+  readme_index:
+    generated_index: "EXISTS — docs/maintenance/README_INDEX.md"
+    agent_checklist_index: "EXISTS — docs/maintenance/AGENT_CHECKLIST_INDEX.md"
+    generator_script: "EXISTS — scripts/generate_readme_index.py"
+    ci_workflow: "EXISTS — .github/workflows/ci.yml"
+    pre_commit: "MISSING — .pre-commit-config.yaml"
+    ci_staleness_check: "MISSING — no CI step checks index freshness"
+  mcp_catalog:
+    mcp_server_readme: "EXISTS — apps/mcp_server/README.md (high-level only)"
+    docs_mcp_dir: "MISSING — no docs/mcp/ directory"
+    tools_dir: "MISSING — no apps/mcp_server/src/mcp_server/tools/ directory"
+    public_catalog: "MISSING — no apps/mcp_server/public_catalog.json"
+    note: >
+      MCP tools are registered in main.py but there is no user-facing catalog,
+      no docs/mcp/ directory, and no structured tool/resource/prompt documentation.
+
+operating_rules:
+  - "Do not introduce new subsystems or architecture — only close gaps."
+  - "Prefer additive changes and backward-compatible interfaces."
+  - "Every new file must include README.md where appropriate."
+  - "Do not modify CHECKLIST_INDEX.md — it no longer exists.  Use docs/maintenance/README_INDEX.md and AGENT_CHECKLIST_INDEX.md."
+  - "README and AGENT_CHECKLIST files must comply with docs/maintenance/README_REMEDIATION_PLAN.md conventions."
+
+dependency_graph:
+  A1: []
+  A2: []
+  A3: []
+  A4: []
+  note: "All items are independent and can be executed in parallel."
+
+additions:
+  - id: "A1"
+    title: "Flagship workflow integration tests and evidence example"
+    origin: "R1 (remainder — doc and pack already exist)"
+    why_now: >
+      The flagship workflow documentation exists but has no automated test coverage.
+      Adding integration tests makes the workflow credible and reproducible.
+    depends_on: []
+    tasks:
+      - id: "A1-T1"
+        description: >
+          Add API integration test exercising the customer master data stewardship flow:
+          create → ambiguity detection → HITL review → commit.
+      - id: "A1-T2"
+        description: >
+          Add MCP integration test exercising customer_search, customer_preview_create,
+          customer_commit_create, customer_resolve_duplicate tools.
+      - id: "A1-T3"
+        description: >
+          Add a small evidence-bundle example artifact and a transcript example
+          in examples/customer_master_data_pack/evidence/.
+      - id: "A1-T4"
+        description: >
+          Add deterministic seed data for the flagship workflow in
+          examples/customer_master_data_pack/seed/.
+    create:
+      - "tests/integration/test_customer_master_data_stewardship_api.py"
+      - "tests/integration/test_customer_master_data_stewardship_mcp.py"
+      - "examples/customer_master_data_pack/evidence/example_evidence_bundle.json"
+      - "examples/customer_master_data_pack/evidence/example_transcript.json"
+      - "examples/customer_master_data_pack/seed/README.md"
+      - "examples/customer_master_data_pack/seed/customer_master_data_seed.json"
+    modify:
+      - "examples/customer_master_data_pack/README.md"
+      - "docs/examples/customer_master_data_stewardship.md"
+    acceptance_criteria:
+      - "Integration tests exercise the API and MCP paths of the flagship workflow."
+      - "At least one HITL ambiguity path is tested deterministically."
+      - "Evidence bundle and transcript examples are present and referenced from the workflow doc."
+      - "Seed data enables repeatable test execution."
+    validation_commands:
+      - "pytest tests/integration/test_customer_master_data_stewardship_api.py -v"
+      - "pytest tests/integration/test_customer_master_data_stewardship_mcp.py -v"
+    stop_conditions:
+      - "If the workflow cannot be demonstrated end-to-end without undocumented manual setup, stop."
+      - "If ambiguity/HITL cannot be exercised in a deterministic test, stop."
+
+  - id: "A2"
+    title: "Complete local dev-secure mode and document both modes"
+    origin: "R6 (remainder — dev-fast and TLS script already exist)"
+    why_now: >
+      dev_fast is usable but dev_secure has no compose file and neither mode is
+      documented in a single reference doc.
+    depends_on: []
+    tasks:
+      - id: "A2-T1"
+        description: >
+          Create compose/docker-compose.dev-secure.yml overlay for HTTPS mode
+          with Caddy, mkcert certs, and *.dibaso.test routing.
+      - id: "A2-T2"
+        description: >
+          Create docs/development/local_dev_modes.md documenting both modes:
+          prerequisites, startup commands, Keycloak redirect/cookie expectations,
+          loopback-only guidance.
+      - id: "A2-T3"
+        description: "Verify scripts/dev_secure_up.sh references the new compose file correctly."
+    create:
+      - "compose/docker-compose.dev-secure.yml"
+      - "docs/development/local_dev_modes.md"
+    modify:
+      - "compose/README.md"
+      - "scripts/dev_secure_up.sh"
+    acceptance_criteria:
+      - "docker compose -f compose/docker-compose.yml -f compose/docker-compose.dev-secure.yml config succeeds."
+      - "docs/development/local_dev_modes.md documents both dev_fast and dev_secure with prerequisites."
+      - "Loopback-only binding guidance is explicit."
+      - "Keycloak redirect expectations are documented for both modes."
+    validation_commands:
+      - "docker compose -f compose/docker-compose.yml -f compose/docker-compose.dev-secure.yml config"
+      - "shellcheck scripts/dev_secure_up.sh"
+    stop_conditions:
+      - "If local secure mode exposes services broadly on the LAN by default, stop."
+
+  - id: "A3"
+    title: "CI enforcement of README index freshness"
+    origin: "R7 (remainder — index and generator already exist)"
+    why_now: >
+      The README index is generated but never enforced.  A stale index misleads
+      agents and contributors.
+    depends_on: []
+    tasks:
+      - id: "A3-T1"
+        description: >
+          Add a CI step to .github/workflows/ci.yml that runs
+          scripts/generate_readme_index.py and fails if the output differs
+          from the committed docs/maintenance/README_INDEX.md.
+      - id: "A3-T2"
+        description: >
+          Add .pre-commit-config.yaml with a local hook running the index generator.
+      - id: "A3-T3"
+        description: >
+          Add the same staleness check for docs/maintenance/AGENT_CHECKLIST_INDEX.md.
+    create:
+      - ".pre-commit-config.yaml"
+    modify:
+      - ".github/workflows/ci.yml"
+      - "scripts/generate_readme_index.py"
+    acceptance_criteria:
+      - "CI fails when the committed README index is stale."
+      - "pre-commit hook regenerates the index on commit."
+      - "AGENT_CHECKLIST_INDEX.md is also covered by the staleness check."
+    validation_commands:
+      - "python scripts/generate_readme_index.py --check"
+    stop_conditions:
+      - "If the generator cannot run without network or docker, stop and simplify."
+
+  - id: "A4"
+    title: "MCP tool, resource, and prompt catalog"
+    origin: "R8 (rewritten — dropped stale R4 dependency)"
+    why_now: >
+      MCP is a primary discovery channel.  Tools exist but have no user-facing catalog.
+    depends_on: []
+    tasks:
+      - id: "A4-T1"
+        description: >
+          Create docs/mcp/ directory with tool_catalog.md, resource_catalog.md,
+          and prompt_catalog.md documenting all registered MCP tools, resources,
+          and prompts with input/output schemas.
+      - id: "A4-T2"
+        description: >
+          Create apps/mcp_server/public_catalog.json — a machine-readable
+          catalog of all tools with name, description, input schema, and
+          output schema.
+      - id: "A4-T3"
+        description: "Update apps/mcp_server/README.md with a link to the catalog and a summary table of tools."
+    create:
+      - "docs/mcp/README.md"
+      - "docs/mcp/tool_catalog.md"
+      - "docs/mcp/resource_catalog.md"
+      - "docs/mcp/prompt_catalog.md"
+      - "apps/mcp_server/public_catalog.json"
+    modify:
+      - "apps/mcp_server/README.md"
+    acceptance_criteria:
+      - "A newcomer can understand the full MCP surface without reading source code."
+      - "All 4 shipped tools (customer_search, customer_preview_create, customer_commit_create, customer_resolve_duplicate) are documented."
+      - "Resource and prompt catalogs exist (even if initially small)."
+      - "public_catalog.json is valid JSON and parseable by tooling."
+    validation_commands:
+      - "python3 -c \"import json; json.load(open('apps/mcp_server/public_catalog.json'))\""
+      - "python -m compileall apps/mcp_server"
+    stop_conditions:
+      - "If MCP is still presented as tools-only without resources/prompts, stop."
+
+cross_cutting_requirements:
+  documentation:
+    - "Every new directory must include README.md."
+    - "Update docs/maintenance/README_INDEX.md references (auto-generated on next index run)."
+    - "Do not reference CHECKLIST_INDEX.md — it no longer exists."
+  testing:
+    - "Every new integration test must run against the test environment factory."
+  security:
+    - "Do not introduce browser-facing features without auth considerations."
+    - "dev_secure mode must require valid TLS and loopback-only binding."
+
+acceptance_tests:
+  - id: "AT-A1"
+    test: "flagship_api_test_runs"
+    command: "pytest tests/integration/test_customer_master_data_stewardship_api.py -v"
+    expected: "All tests pass."
+  - id: "AT-A2"
+    test: "flagship_mcp_test_runs"
+    command: "pytest tests/integration/test_customer_master_data_stewardship_mcp.py -v"
+    expected: "All tests pass."
+  - id: "AT-A3"
+    test: "dev_secure_compose_valid"
+    command: "docker compose -f compose/docker-compose.yml -f compose/docker-compose.dev-secure.yml config"
+    expected: "Exit code 0, valid compose config."
+  - id: "AT-A4"
+    test: "readme_index_fresh"
+    command: "python scripts/generate_readme_index.py --check"
+    expected: "Exit code 0 if index is fresh, non-zero if stale."
+  - id: "AT-A5"
+    test: "mcp_catalog_valid_json"
+    command: "python3 -c \"import json; json.load(open('apps/mcp_server/public_catalog.json'))\""
+    expected: "Exit code 0, no JSON parse error."
+
+validation_gate:
+  all_of:
+    - "Flagship workflow integration tests exist and pass."
+    - "dev_secure compose overlay exists and validates."
+    - "Local dev modes documentation covers both modes."
+    - "CI enforces README index freshness."
+    - "MCP catalog documents all shipped tools."
+
+reporting_requirements:
+  deliver:
+    - "plan_a_completion_report.md"
+  report_must_include:
+    - "which additions were completed"
+    - "files added and modified"
+    - "acceptance criteria results"
+    - "validation commands run"
+    - "items blocked and why"

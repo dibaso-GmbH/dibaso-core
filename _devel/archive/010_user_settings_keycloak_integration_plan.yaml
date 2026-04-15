@@ -1,0 +1,303 @@
+# User Settings + Keycloak Integration Plan
+#
+# Goal: enable end users to view, change, and persist account settings,
+# including password reset and email update, with full Keycloak integration
+# and clear visibility in the UI.
+
+schema_version: "1.0"
+plan_id: "user_settings_keycloak_integration_v1"
+status: "proposed"
+last_updated: "2026-03-26"
+owners:
+  - "core-api"
+  - "ui-shell"
+  - "security/platform"
+
+goals:
+  - "Users can view and edit personal settings in the UI."
+  - "User preferences are stored and loaded consistently."
+  - "Password reset and email update are handled via Keycloak-native flows."
+  - "Auditability and security controls are in place for all account changes."
+
+non_goals:
+  - "Replacing Keycloak with a custom identity provider."
+  - "Building custom password storage or password policy logic in dibaso-core."
+  - "Introducing social login in this phase."
+
+constraints:
+  - "Authentication and credential lifecycle remain owned by Keycloak."
+  - "No password hashes are stored in dibaso-core databases."
+  - "RLS and tenant boundaries must be preserved for preference data."
+  - "All user-facing errors must use AppError with cataloged codes and translations (en/de)."
+
+assumptions:
+  - "Keycloak realm is available and managed by platform team."
+  - "UI shell already has authenticated session context."
+  - "Principal mapping between Keycloak subject and dibaso principal_id is stable."
+
+success_metrics:
+  - "100% of authenticated users can open a Settings page without manual support."
+  - "Password reset and email change complete through Keycloak with verification."
+  - "Preference write/read p95 latency < 250ms in core-api."
+  - "All settings actions have trace_id/request_id and audit events."
+
+operating_rules:
+  - "Use Keycloak account actions for password/email credential changes."
+  - "Store application preferences in dibaso tables, not in Keycloak unless needed for identity claims."
+  - "Never expose admin tokens to browser clients."
+  - "Every state-changing endpoint requires CSRF/session protections according to existing auth model."
+
+phases:
+  - id: "PHASE-1"
+    title: "Domain Model and UX Contract"
+    outcome: "Clear contract for what is stored in Keycloak vs dibaso-core and how UI presents settings."
+    steps:
+      - id: "1.1"
+        action: "Define settings domains"
+        detail: >
+          Split settings into: identity settings (email, password, display name),
+          app preferences (locale, timezone, notification preferences), and
+          security controls (sessions, MFA visibility/links).
+      - id: "1.2"
+        action: "Define source-of-truth matrix"
+        detail: >
+          Map each field to system of record:
+          Keycloak: email, email_verified, required actions, password policy state.
+          dibaso DB: locale, formatting prefs, UI density, notification channel prefs.
+      - id: "1.3"
+        action: "Define UI information architecture"
+        detail: >
+          Add /settings route with tabs/sections:
+          Profile, Security, Preferences, Notifications.
+      - id: "1.4"
+        action: "Define acceptance contract"
+        detail: >
+          Produce API and UI contract doc including field validations,
+          optimistic locking strategy, and expected error codes.
+
+  - id: "PHASE-2"
+    title: "Data Model for Stored User Preferences"
+    outcome: "Persistent storage for app-level user settings."
+    steps:
+      - id: "2.1"
+        action: "Create user settings table"
+        detail: >
+          Add table (example: core.user_settings) keyed by tenant_id + principal_id.
+          Include columns: locale_code, timezone, ui_density, notification_prefs_json,
+          created_at, updated_at, updated_by.
+      - id: "2.2"
+        action: "Enable RLS policies"
+        detail: >
+          Enforce row-level access so users only access their own settings,
+          while tenant admins can read with explicit role-based policy.
+      - id: "2.3"
+        action: "Add defaults and migrations"
+        detail: >
+          Provide deterministic defaults for missing rows (e.g., locale en-US,
+          timezone UTC or tenant default).
+      - id: "2.4"
+        action: "Add audit trail"
+        detail: >
+          Emit append-only events for settings_changed with principal and diff summary.
+
+  - id: "PHASE-3"
+    title: "Core API Endpoints"
+    outcome: "Secure API for read/update settings and triggering Keycloak-managed flows."
+    steps:
+      - id: "3.1"
+        action: "GET /v1/me/settings"
+        detail: >
+          Return merged view: identity metadata from token/Keycloak userinfo +
+          app preferences from dibaso DB.
+      - id: "3.2"
+        action: "PATCH /v1/me/settings/preferences"
+        detail: >
+          Update locale, timezone, notification prefs, UI preferences.
+          Validate against allowed locale list (initially en-US, de-DE).
+      - id: "3.3"
+        action: "POST /v1/me/settings/password-reset"
+        detail: >
+          Trigger Keycloak required action (UPDATE_PASSWORD) or execute-actions-email flow.
+          Return neutral success response to avoid account enumeration patterns.
+      - id: "3.4"
+        action: "POST /v1/me/settings/email-change"
+        detail: >
+          Validate new email format, submit Keycloak email update workflow,
+          enforce verification before final activation.
+      - id: "3.5"
+        action: "POST /v1/me/settings/email-change/verify-status"
+        detail: >
+          Pollable endpoint for UI to check pending/verified/rejected status.
+      - id: "3.6"
+        action: "Error and locale integration"
+        detail: >
+          Add AppError codes for new settings flows and translate in en/de catalogs.
+          Use ctx.locale for response formatting/messages.
+
+  - id: "PHASE-4"
+    title: "Keycloak Integration Layer"
+    outcome: "Robust service abstraction for Keycloak account operations."
+    steps:
+      - id: "4.1"
+        action: "Implement keycloak_account_service"
+        detail: >
+          Add service methods: start_password_reset(), request_email_change(),
+          get_email_verification_status(), get_user_profile().
+      - id: "4.2"
+        action: "Choose integration mechanism"
+        detail: >
+          Prefer OAuth/OIDC user endpoints for user-context operations;
+          use admin API only from backend with least privilege service account.
+      - id: "4.3"
+        action: "Resilience controls"
+        detail: >
+          Add retries/timeouts/circuit breaker with mapped AppError codes:
+          EC/IDP timeout, unavailable, forbidden.
+      - id: "4.4"
+        action: "Security hardening"
+        detail: >
+          Restrict scopes/roles, rotate secrets, and prevent leaking upstream
+          error internals to clients.
+
+  - id: "PHASE-5"
+    title: "UI Shell Settings Experience"
+    outcome: "Visible, usable settings interface in the product."
+    steps:
+      - id: "5.1"
+        action: "Add settings route and navigation"
+        detail: >
+          Add /settings page, include entry in user/profile menu and side nav.
+      - id: "5.2"
+        action: "Profile section"
+        detail: >
+          Show email and verification state, display name, principal info.
+          Email change form with status banner.
+      - id: "5.3"
+        action: "Security section"
+        detail: >
+          Provide password reset action button and guidance text.
+          Show recent security events if available.
+      - id: "5.4"
+        action: "Preferences section"
+        detail: >
+          Locale selector (en-US, de-DE), timezone selector,
+          notification preference toggles.
+      - id: "5.5"
+        action: "UX states"
+        detail: >
+          Implement loading/success/error states, unsaved-change guard,
+          and optimistic UI rollback on API failure.
+
+  - id: "PHASE-6"
+    title: "Observability and Audit"
+    outcome: "Operational visibility for settings workflows."
+    steps:
+      - id: "6.1"
+        action: "Structured logs and traces"
+        detail: >
+          Add request_id/trace_id correlated logs for all settings and
+          Keycloak interaction paths.
+      - id: "6.2"
+        action: "Metrics"
+        detail: >
+          Track counters and latency for settings read/update,
+          password reset trigger, email change trigger, and failures by code.
+      - id: "6.3"
+        action: "Audit events"
+        detail: >
+          Emit event records for user_settings_updated,
+          user_password_reset_requested, user_email_change_requested,
+          user_email_change_verified.
+
+  - id: "PHASE-7"
+    title: "Testing and Rollout"
+    outcome: "Production-ready implementation with safe rollout controls."
+    steps:
+      - id: "7.1"
+        action: "Unit tests"
+        detail: >
+          Cover validation, fallback defaults, locale handling,
+          and keycloak service error mapping.
+      - id: "7.2"
+        action: "Integration tests"
+        detail: >
+          Verify end-to-end API + DB persistence and mocked/realistic
+          Keycloak interaction contracts.
+      - id: "7.3"
+        action: "UI tests"
+        detail: >
+          Add component/e2e tests for settings page flows,
+          including password reset and email update feedback.
+      - id: "7.4"
+        action: "Feature flag rollout"
+        detail: >
+          Gate /settings with feature flag for staged rollout per tenant.
+      - id: "7.5"
+        action: "Go-live checklist"
+        detail: >
+          Security review, privacy review, localization review (en/de),
+          runbooks and support playbook updates.
+
+api_surface_draft:
+  endpoints:
+    - "GET /v1/me/settings"
+    - "PATCH /v1/me/settings/preferences"
+    - "POST /v1/me/settings/password-reset"
+    - "POST /v1/me/settings/email-change"
+    - "POST /v1/me/settings/email-change/verify-status"
+
+data_contract_draft:
+  user_settings:
+    key: "tenant_id + principal_id"
+    fields:
+      - "locale_code"
+      - "timezone"
+      - "ui_density"
+      - "notification_prefs_json"
+      - "created_at"
+      - "updated_at"
+      - "updated_by"
+
+error_code_candidates:
+  - "SETTINGS_NOT_FOUND"
+  - "SETTINGS_INVALID_LOCALE"
+  - "SETTINGS_INVALID_TIMEZONE"
+  - "SETTINGS_EMAIL_UPDATE_REJECTED"
+  - "SETTINGS_EMAIL_VERIFICATION_PENDING"
+  - "SETTINGS_PASSWORD_RESET_UNAVAILABLE"
+  - "SETTINGS_KEYCLOAK_UNAVAILABLE"
+
+deliverables:
+  - "Architecture note for settings ownership matrix"
+  - "DB migration + RLS policies"
+  - "Core API endpoints + Keycloak adapter"
+  - "UI settings pages and navigation"
+  - "Tests (unit, integration, e2e)"
+  - "Operational dashboards and alerts"
+
+acceptance_criteria:
+  - "User can open /settings and view current profile/preferences."
+  - "User can update locale/timezone/preferences and see persisted values after reload."
+  - "Password reset trigger works through Keycloak and returns user-safe response."
+  - "Email update triggers verification flow and status is visible in UI."
+  - "All actions are logged, traced, and audited with tenant/principal context."
+  - "All new errors mapped to AppError codes and translated in en/de catalogs."
+
+risks:
+  - id: "R1"
+    risk: "Mismatch between dibaso principal records and Keycloak subject identifiers"
+    mitigation: "Add preflight consistency checks and repair tooling."
+  - id: "R2"
+    risk: "Keycloak latency/outage impacts settings UX"
+    mitigation: "Resilience patterns + graceful UI degradation + retry guidance."
+  - id: "R3"
+    risk: "Email update abuse/spam vectors"
+    mitigation: "Rate limit per principal/IP and require verification workflow."
+  - id: "R4"
+    risk: "Tenant admins overreaching into user-private settings"
+    mitigation: "Strict RLS + explicit role checks + audit visibility."
+
+open_questions:
+  - "Should MFA enrollment status/actions be included in phase 1 or postponed?"
+  - "Should locale/timezone also be mirrored into Keycloak user attributes for token claims?"
+  - "What retention period is required for settings audit events by compliance policy?"

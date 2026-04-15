@@ -1,0 +1,56 @@
+{
+  "tool": "get_party_bank_accounts",
+  "change": {
+    "action": "new_tool",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "party_id": {
+          "type": "string"
+        },
+        "role_scope": {
+          "type": "string",
+          "enum": [
+            "CUSTOMER",
+            "VENDOR",
+            "BOTH"
+          ]
+        }
+      },
+      "required": [
+        "party_id"
+      ]
+    },
+    "output_schema": {
+      "type": "object",
+      "properties": {
+        "accounts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "party_bank_account_id": {
+                "type": "string"
+              },
+              "iban_masked": {
+                "type": "string"
+              },
+              "swift_bic": {
+                "type": "string"
+              },
+              "is_default": {
+                "type": "boolean"
+              },
+              "direct_debit_enabled": {
+                "type": "boolean"
+              },
+              "validation_status": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

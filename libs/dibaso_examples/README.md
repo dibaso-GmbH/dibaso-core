@@ -1,0 +1,35 @@
+# dibaso_examples
+
+**Audience:** humans and AI agents
+**Last reviewed:** 2026-03-19
+
+## Purpose
+
+`dibaso_examples` contains public, runnable example logic used to demonstrate how the framework is meant to be extended and consumed. This library is the **runtime home** for example domains — it provides the actual routers, metadata, and endpoints that power the example scenarios.
+
+## Responsibilities
+
+- Hold example routers, metadata, and public demo domain behavior
+- Expose realistic examples for UI metadata, extension previews, and composition
+- Remain clearly separated from proprietary ERP logic
+
+## Typical contents
+
+| Area | Description |
+|------|-------------|
+| Customer master-data examples | Example CRUD/list endpoints for customer entities |
+| Extension preview helpers | Endpoints showing how extension metadata is surfaced |
+| UI metadata/data example endpoints | Metadata-driven list/card rendering examples |
+| Session/bootstrap example endpoints | Auth/session demonstration routes |
+
+## Public flagship workflow
+
+This component participates in the **Customer Master Data Stewardship** workflow that is being used as the primary public Phase 1 sign-off reference. See:
+- [docs/examples/customer_master_data_stewardship.md](../../docs/examples/customer_master_data_stewardship.md)
+- [ROADMAP.md](../../ROADMAP.md)
+
+## Related docs
+
+- [examples/](../../examples/) — extension package source code
+- [libs/dibaso_examples/AGENT_CHECKLIST.md](AGENT_CHECKLIST.md)
+- [docs/agents/extension_playbook.md](../../docs/agents/extension_playbook.md)

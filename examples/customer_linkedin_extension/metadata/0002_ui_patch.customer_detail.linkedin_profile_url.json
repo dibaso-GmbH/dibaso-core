@@ -1,0 +1,9 @@
+{
+  "form_key": "customer_detail",
+  "section_key": "contact_information",
+  "insert_mode": "after",
+  "anchor_control": "email",
+  "control_key": "linkedin_profile_url",
+  "label": "LinkedIn Profile URL",
+  "widget": "url"
+}

@@ -1,0 +1,12 @@
+{
+  "tool": "get_customer",
+  "change": {
+    "action": "add_output_field",
+    "field": {
+      "name": "linkedin_profile_url",
+      "type": "string",
+      "format": "uri",
+      "visibility": "internal_only"
+    }
+  }
+}

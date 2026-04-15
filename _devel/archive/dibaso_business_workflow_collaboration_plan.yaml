@@ -1,0 +1,840 @@
+# dibaso-core — State-of-the-art Business Workflow Module plan (integrated with Collaboration Foundation)
+# Created: 2026-03-26 (Europe/Berlin)
+#
+# This document supersedes and consolidates:
+# - business_workflow_foundation_implementation.yaml
+# - workflow_collaboration_integration_delta.yaml
+#
+# Key rule: ALL human/agent-facing notifications MUST flow through Collaboration Foundation:
+# - collab.notification_event -> collab.notification_inbox -> job_worker delivery (push/email/etc)
+# The workflow module must NOT implement its own notification channel.
+
+plan:
+  id: "WF-CORE-001"
+  name: "Business Workflow Module (durable orchestration) integrated with Collaboration Foundation"
+  target_repo: "dibaso-core"
+  baseline: "current repo snapshot (status-quo)"
+  status: "PROPOSED"
+  owner: "dibaso GmbH"
+  intended_audience:
+    - "future programming agents"
+    - "human contributors"
+  scope:
+    in_scope:
+      - "Configurable, durable business workflows (humans + agents + robots)"
+      - "Deterministic workflow state machine persisted in PostgreSQL"
+      - "Scheduler/heartbeat execution via apps/job_worker"
+      - "All notifications via libs/dibaso_collaboration + apps/job_worker delivery loop"
+      - "Deep auditability (audit.event_log + workflow event log + OTEL traces)"
+      - "Restart/rewind & partial reruns (e.g., restart from task 2)"
+      - "Role-based assignment (Keycloak roles) + group-based assignment (collab.user_group)"
+      - "Workflow definitions shipped as CCF-compatible bundles (optional) AND stored in DB"
+      - "Test routing: workflow/role/data tested via integration tests + deterministic fixtures"
+    out_of_scope:
+      - "Full BPMN 2.0 engine compatibility in v1"
+      - "Full Temporal/Camunda/Zeebe adoption as a mandatory runtime"
+      - "Graph-native semantic core integration (stub only)"
+      - "Proprietary enterprise_core logic (handled via enterprise_core_gateway)"
+  non_negotiables:
+    - "On-prem first; no required SaaS dependencies"
+    - "Multi-tenant isolation via tenant_id everywhere + PostgreSQL RLS"
+    - "Agent actions must remain behind strict tool contracts (MCP) and policy checks"
+    - "No direct push/email notifications from workflow runtime; collaboration owns delivery"
+    - "Idempotency + safe retries (at-least-once execution) by design"
+  existing_repo_integration_points:
+    collaboration_foundation:
+      library: "libs/dibaso_collaboration"
+      db_schema: "collab.* (threads, comments, notifications, groups, resource links)"
+      delivery_runtime: "apps/job_worker (collaboration fan-out + push/email delivery stubs)"
+      api_surface: "apps/core_api/src/core_api/collaboration_api.py (SSE + CRUD)"
+    audit:
+      db_table: "audit.event_log"
+      rule: "Every workflow state transition emits an audit event with trace_id correlation"
+    workflow_schema_preexisting:
+      tables:
+        - "workflow.checkpoint"
+        - "workflow.hitl_request"
+        - "workflow.report_job"
+      note: >
+        These tables exist already. No backward compatibility required.
+        Migration 0004 will DROP these three legacy tables and replace them with the
+        new biz_* tables. Any data they contain is considered disposable.
+        All new tables use the workflow.biz_* prefix under the existing 'workflow' schema.
+    job_worker:
+      service: "apps/job_worker"
+      note: "Will be extended with workflow scheduler/executor loops."
+
+naming_and_taxonomy:
+  # Keep consistent with existing naming taxonomy: core_api, agent_api, mcp_server, ui_shell, job_worker.
+  module_name: "Business Workflow Module"
+  python_package: "dibaso_workflows"
+  # Single package with a contracts subpackage (dibaso_workflows.contracts).
+  # Avoids workspace member proliferation; contracts are importable without
+  # pulling the full runtime via: from dibaso_workflows.contracts import ...
+  database:
+    schema: "workflow"
+    table_prefix: "biz_"
+    legacy_table_disposition: "DROP in migration 0004 (no backward compatibility)"
+  notification_rule:
+    statement: "All notifications go through collab.notification_event"
+    forbidden:
+      - "workflow module sending push/email directly"
+      - "workflow module creating its own inbox tables outside collab.*"
+  statuses:
+    # Use TEXT + CHECK constraints in PostgreSQL (flexible, migration-friendly).
+    # Also define Pydantic literal unions in contracts.
+    workflow_run_status:
+      - "QUEUED"
+      - "RUNNING"
+      - "WAITING_APPROVAL"
+      - "WAITING_INPUT"
+      - "COMPLETED"
+      - "FAILED"
+      - "TIMED_OUT"
+      - "CANCELED"
+      - "ABORTED"
+    task_status:
+      - "QUEUED"
+      - "RUNNING"
+      - "WAITING_APPROVAL"
+      - "WAITING_INPUT"
+      - "RETRY_WAIT"
+      - "COMPLETED"
+      - "FAILED"
+      - "TIMED_OUT"
+      - "CANCELED"
+      - "ABORTED"
+      - "APPROVED"   # terminal marker for approval-type tasks
+  actor_kinds:
+    - "HUMAN"
+    - "AGENT"
+    - "ROBOT"
+    - "SYSTEM"
+
+architecture:
+  overview: >
+    Implement a durable workflow state machine (PostgreSQL) and a scheduler (job_worker)
+    that executes workflow tasks. The workflow module orchestrates humans, agents and robots
+    by emitting collaboration notifications, invoking deterministic skills/tools, and recording
+    every decision in audit logs. Workflows are defined in YAML (author-friendly) and stored
+    in the DB as versioned definitions (optionally sourced from extension bundles).
+  components:
+    - name: "libs/dibaso_workflows"
+      role: "Single library: contracts subpackage (DTOs + DSL) + runtime (compiler + scheduler + executors)."
+      responsibilities_contracts:
+        - "Pydantic models for WorkflowDefinition, Nodes, Gateways, Triggers, RetryPolicy, TimeoutPolicy"
+        - "Literal unions for statuses and actor kinds"
+        - "Validation helpers (schema-level validation only; runtime validation elsewhere)"
+      # --- runtime responsibilities below ---
+      role_runtime: "Runtime compiler + scheduler logic + executor adapters (no network API)."
+      responsibilities:
+        - "Compile YAML definitions -> internal DAG representation"
+        - "Validate transitions (no dangling nodes, no cycles unless explicit loop gateways)"
+        - "Compute next runnable tasks for a run"
+        - "Retry + timeout calculus (deterministic; policy-driven)"
+        - "Emit collab.notification_event (via dibaso_collaboration.services — already exposes create_notification_event + fan_out_inbox)"
+        - "Write workflow event log rows + audit.event_log"
+        - "Provide pluggable 'TaskExecutor' interface (human/agent/robot/system)"
+        - "Extend EventCategory enum in dibaso_common.eventing with WORKFLOW value"
+    - name: "apps/core_api"
+      role: "Authoritative API for workflow definitions and workflow runs."
+      responsibilities:
+        - "CRUD workflow definitions (admin-only)"
+        - "Start workflow run; resume/approve tasks; cancel run; rewind run"
+        - "Expose workflow run/task state to UI and MCP tools"
+        - "Enforce SecurityContext and tenant isolation"
+    - name: "apps/job_worker"
+      role: "Scheduler/heartbeat + execution worker for workflow tasks."
+      responsibilities:
+        - "Trigger new runs on schedule (cron/interval) per workflow"
+        - "Pick runnable tasks via SELECT FOR UPDATE SKIP LOCKED"
+        - "Execute tasks using dibaso_workflows runtime + executor adapters"
+        - "Set task/run statuses; enforce timeouts; schedule retries"
+        - "Publish collab notifications for WAITING_* states and for run completions"
+        - "Continue existing collab notification delivery responsibilities"
+    - name: "apps/mcp_server"
+      role: "Expose workflows to agents as strict tools (MCP)."
+      responsibilities:
+        - "Tools: start_workflow, get_workflow_status, list_pending_approvals, approve_task, rewind_run"
+        - "Tools: add_workflow_comment (writes to collab thread) for agent traceability"
+    - name: "apps/ui_shell"
+      role: "User-facing surfaces; uses Collaboration as the inbox and activity stream."
+      responsibilities:
+        - "Inbox view for workflow tasks (collab.notification_inbox + workflow.biz_task_instance join)"
+        - "Workflow run detail page (timeline + task list + thread + evidence links)"
+        - "Approval UI and manual input forms (metadata-driven rendering)"
+
+data_model:
+  # New tables under existing workflow schema.
+  # All tables MUST include tenant_id and enforce RLS.
+  postgres:
+    new_tables:
+      - name: "workflow.biz_workflow_definition"
+        purpose: "Versioned workflow definitions stored in DB; optionally sourced from bundles."
+        columns:
+          - "tenant_id uuid not null"
+          - "workflow_id uuid pk"
+          - "slug text not null"
+          - "version text not null"          # semver recommended (e.g., 1.0.0)
+          - "version_ordinal int not null"   # deterministic ordering for 'latest'
+          - "enabled boolean not null default true"
+          - "schedule_json jsonb"            # cron/interval config
+          - "definition_yaml text not null"  # authoring surface stored verbatim
+          - "definition_hash text not null"  # sha256 of canonicalized yaml for immutability checks
+          - "source_kind text not null"      # core|extension|tenant
+          - "source_ref text"                # bundle_id@version or similar
+          - "effective_snapshot_id uuid"     # FK -> platform.extension_snapshot.id (optional)
+          - "created_at timestamptz not null"
+          - "created_by text not null"
+        immutability_rule: >
+          Definitions are INSERT-ONLY. A new version = a new row.
+          No UPDATE on definition_yaml or definition_hash is permitted.
+          The API enforces this: POST /v1/workflows always creates a new version row.
+          The migration adds a DB trigger that rejects UPDATE on (definition_yaml, definition_hash).
+        constraints:
+          - "unique(tenant_id, slug, version)"
+        indexes:
+          - "index on (tenant_id, slug, enabled)"
+          - "index on (tenant_id, effective_snapshot_id)"
+      - name: "workflow.biz_workflow_run"
+        purpose: "A single execution of a workflow definition."
+        columns:
+          - "tenant_id uuid not null"
+          - "run_id uuid pk"
+          - "workflow_id uuid not null fk -> workflow.biz_workflow_definition.workflow_id"
+          - "slug text not null"
+          - "version text not null"
+          - "status text not null"
+          - "started_at timestamptz"
+          - "ended_at timestamptz"
+          - "next_tick_at timestamptz"               # scheduler uses this for interval runs
+          - "trigger_kind text not null"             # manual|cron|interval|event|api
+          - "trigger_ref text"                       # e.g. schedule_id or event id
+          - "input_json jsonb"                       # initial inputs
+          - "context_json jsonb not null default '{}'"
+          - "output_json jsonb"
+          - "idempotency_key text"                   # prevent duplicate start
+          - "collab_thread_id uuid"                  # workflow activity thread
+          - "primary_resource_urn text"              # what the workflow is about
+          - "run_revision int not null default 1"     # increments on rewind/restart
+          - "last_heartbeat_at timestamptz"
+          - "created_at timestamptz not null"
+          - "created_by text not null"
+        indexes:
+          - "index on (tenant_id, status, next_tick_at)"
+          - "index on (tenant_id, slug, started_at desc)"
+      - name: "workflow.biz_task_instance"
+        purpose: "A node execution within a run; represents human/agent/robot work."
+        columns:
+          - "tenant_id uuid not null"
+          - "task_id uuid pk"
+          - "run_id uuid not null fk -> workflow.biz_workflow_run.run_id"
+          - "node_key text not null"                 # stable ID inside workflow YAML
+          - "status text not null"
+          - "actor_kind text not null"               # HUMAN|AGENT|ROBOT|SYSTEM
+          - "assignee_kind text"                     # principal|group|role|service
+          - "assignee_ref text"                      # principal_id or group_id or role name
+          - "priority int not null default 0"
+          - "attempt int not null default 0"
+          - "max_attempts int not null default 3"
+          - "retry_policy_json jsonb"
+          - "timeout_seconds int"
+          - "timeout_at timestamptz"
+          - "retry_at timestamptz"                   # if status=RETRY_WAIT
+          - "started_at timestamptz"
+          - "ended_at timestamptz"
+          - "last_error text"
+          - "last_error_json jsonb"
+          - "input_json jsonb"
+          - "output_json jsonb"
+          - "collab_thread_id uuid"                  # optional per-task thread; default inherit run thread
+          - "created_at timestamptz not null"
+          - "created_by text not null"
+        constraints:
+          - "unique(tenant_id, run_id, node_key, attempt)"  # attempts are explicit
+        indexes:
+          - "index on (tenant_id, status, retry_at)"
+          - "index on (tenant_id, run_id)"
+      - name: "workflow.biz_task_attempt"
+        purpose: "Execution attempt log for deterministic replay and auditing."
+        columns:
+          - "tenant_id uuid not null"
+          - "attempt_id uuid pk"
+          - "task_id uuid not null fk -> workflow.biz_task_instance.task_id"
+          - "attempt_no int not null"
+          - "started_at timestamptz not null"
+          - "ended_at timestamptz"
+          - "executor_id text"                       # worker id or principal id
+          - "trace_id text"
+          - "span_id text"
+          - "status text not null"                   # same as task_status terminal subset
+          - "log_json jsonb"                         # small log; large logs go to object storage later
+          - "evidence_ref text"                      # s3://... optional stub
+        constraints:
+          - "unique(tenant_id, task_id, attempt_no)"
+      - name: "workflow.biz_run_event"
+        purpose: "Append-only timeline of workflow/run state transitions and decisions."
+        columns:
+          - "tenant_id uuid not null"
+          - "event_id uuid pk"
+          - "run_id uuid not null fk -> workflow.biz_workflow_run.run_id"
+          - "task_id uuid"                           # nullable for run-level events
+          - "event_type text not null"               # e.g., TASK_STATUS_CHANGED, RUN_REWOUND, APPROVED
+          - "from_status text"
+          - "to_status text"
+          - "actor text"                             # principal id or 'system'
+          - "data_json jsonb"
+          - "created_at timestamptz not null"
+          - "trace_id text"
+        indexes:
+          - "index on (tenant_id, run_id, created_at)"
+    rls:
+      rules:
+        - "Enable RLS on all workflow.biz_* tables"
+        - "Policy: tenant_id = current_setting('app.tenant_id')::uuid"
+        - "Write path: core_api sets app.tenant_id and app.actor via SET LOCAL"
+      note: "Reuse existing SecurityContext patterns used by core_api and collaboration."
+
+workflow_definition_dsl:
+  # Authoring surface: YAML. Stored verbatim in workflow.biz_workflow_definition.definition_yaml.
+  # Contracts package provides Pydantic models for validation & compilation.
+  version: "1"
+  minimal_structure:
+    keys:
+      - "metadata"
+      - "schedule (optional)"
+      - "inputs_schema (optional)"
+      - "nodes"
+      - "edges"
+  supported_node_types_v1:
+    - "task"
+    - "gateway"
+    - "timer"
+    - "subworkflow"
+  gateway_types_v1:
+    - "if"
+    - "switch"
+    - "loop"
+  condition_language:
+    chosen: "CEL (Common Expression Language)"
+    rationale: "CEL is a proper expression language with built-in sandboxing, boolean logic, and arithmetic. JMESPath is query-only and cannot express conditions naturally."
+    implementation: "Use cel-python (pure Python CEL interpreter) pinned in pyproject.toml."
+    rule: "Must be sandboxed; never eval() Python."
+  task_kinds_v1:
+    - "human_form"
+    - "agent_tool"
+    - "system_step"
+    - "robot_call"      # STUB-ONLY in v1 (edge_gateway /v1/robotics/dispatch is a stub)
+    - "external_call"   # via *_gateway clients
+  retry_and_timeout:
+    defaults:
+      task_timeout_seconds: 600
+      max_attempts: 3
+      backoff_strategy: "exponential"
+    override_locations:
+      - "workflow.schedule defaults"
+      - "node.task.retry_policy"
+      - "node.task.timeout_seconds"
+  example_files_to_add:
+    - path: "examples/workflows/product_development_new_item.yaml"
+      purpose: "Flagship business workflow example (humans + approvals + iteration loop)."
+    - path: "examples/workflows/customer_dedupe_then_extension_pivot.yaml"
+      purpose: "Short hero workflow aligned with dibaso demo narrative."
+
+notification_integration:
+  rule: "No direct notifications; create collab.notification_event records only."
+  event_types_to_standardize:
+    - "workflow.run.started"
+    - "workflow.run.completed"
+    - "workflow.run.failed"
+    - "workflow.task.queued"
+    - "workflow.task.waiting_approval"
+    - "workflow.task.waiting_input"
+    - "workflow.task.completed"
+    - "workflow.task.failed"
+    - "workflow.task.timed_out"
+    - "workflow.run.rewound"
+  recipients_resolution:
+    order_of_precedence:
+      - "explicit assignee_kind=principal"
+      - "assignee_kind=group (collab.user_group)"
+      - "assignee_kind=role (Keycloak realm/client role mapped to principals)"
+      - "fallback: workflow owner/creator"
+    required_controls:
+      - "Never notify principals lacking access to primary_resource_urn visibility group"
+      - "For external collaborators, enforce restricted visibility via collab.resource_link"
+  collaboration_artifacts:
+    per_run:
+      - "Create collab.thread for the run (title includes slug + run_id)"
+      - "Create collab.resource_link from primary_resource_urn -> collab.thread_id"
+    per_task:
+      - "Optionally add a collab.comment when task enters WAITING_*"
+      - "Store task_id and run_id in collab.notification_event.data_json for deep linking"
+
+scheduler_and_execution:
+  owner_service: "apps/job_worker"
+  loops_to_add:
+    - name: "workflow_trigger_loop"
+      interval_seconds: 5
+      purpose: "Starts new runs based on cron/interval definitions."
+      algorithm:
+        - "Load enabled workflow definitions"
+        - "For each, compute next due time (cron parser + timezone)"
+        - "If due, create workflow.biz_workflow_run (idempotent by (workflow_id, due_time))"
+        - "Create initial tasks (root nodes) in workflow.biz_task_instance status=QUEUED"
+        - "Emit collab.notification_event workflow.run.started (optional)"
+    - name: "workflow_ready_task_loop"
+      interval_seconds: 1
+      purpose: "Claims and executes runnable tasks; enforces retries/timeouts."
+      algorithm:
+        - "SELECT tasks WHERE status in (QUEUED, RETRY_WAIT with retry_at<=now()) ORDER BY priority desc, created_at FOR UPDATE SKIP LOCKED LIMIT N"
+        - "Mark task RUNNING; increment attempt; create biz_task_attempt row"
+        - "Execute via TaskExecutor (by task_kind/actor_kind)"
+        - "On success: status=COMPLETED; write output_json; enqueue next nodes"
+        - "On failure: if attempts < max_attempts => status=RETRY_WAIT and set retry_at"
+        - "Else status=FAILED"
+        - "Emit workflow.biz_run_event + audit.event_log for each transition"
+        - "If task enters WAITING_* => emit collab.notification_event"
+    - name: "workflow_timeout_sweeper_loop"
+      interval_seconds: 5
+      purpose: "Marks RUNNING tasks timed out and escalates."
+      algorithm:
+        - "Find RUNNING tasks with timeout_at <= now()"
+        - "Mark TIMED_OUT; write run_event + audit"
+        - "If retry allowed => schedule RETRY_WAIT; else fail run"
+        - "Emit collab.notification_event workflow.task.timed_out"
+  heartbeat_fields:
+    - "workflow.biz_workflow_run.last_heartbeat_at"
+    - "workflow.biz_task_instance.started_at/ended_at"
+    - "workflow.biz_task_attempt.started_at/ended_at"
+  idempotency_and_safety:
+    rules:
+      - "All task executors must be idempotent or provide idempotency_key support"
+      - "At-least-once execution is assumed"
+      - "Use SKIP LOCKED to prevent double execution in multi-worker deployment"
+  retry_policy_alignment:
+    recommendation: "Reuse concepts similar to AI runtime retry/backoff (exponential + jitter)."
+    fields:
+      - "initial_interval_seconds"
+      - "max_interval_seconds"
+      - "backoff_coefficient"
+      - "max_attempts"
+      - "non_retryable_error_codes"
+
+control_plane_api:
+  owner_service: "apps/core_api"
+  endpoints_to_add:
+    - method: "GET"
+      path: "/v1/workflows"
+      purpose: "List available workflow definitions for tenant"
+      authz: "role: workflow.viewer"
+    - method: "POST"
+      path: "/v1/workflows"
+      purpose: "Create/upgrade a workflow definition (admin)"
+      authz: "role: workflow.admin"
+    - method: "POST"
+      path: "/v1/workflows/{slug}/runs"
+      purpose: "Start a workflow run (manual trigger)"
+      authz: "role: workflow.operator"
+    - method: "GET"
+      path: "/v1/workflow-runs/{run_id}"
+      purpose: "Get run detail (status, tasks, timeline, links)"
+      authz: "resource-based + role"
+    - method: "POST"
+      path: "/v1/workflow-runs/{run_id}/cancel"
+      purpose: "Cancel a run"
+      authz: "role: workflow.operator"
+    - method: "POST"
+      path: "/v1/workflow-runs/{run_id}/rewind"
+      purpose: "Restart from a node (e.g., task 2); increments run_revision and resets downstream tasks"
+      authz: "role: workflow.operator"
+      body_schema:
+        from_node_key: "string"
+        mode: "reset_downstream|reset_subgraph"
+        reason: "string"
+    - method: "POST"
+      path: "/v1/workflow-tasks/{task_id}/approve"
+      purpose: "Approve an approval-type task"
+      authz: "role: workflow.approver"
+    - method: "POST"
+      path: "/v1/workflow-tasks/{task_id}/submit"
+      purpose: "Submit manual input for a human_form task"
+      authz: "role: workflow.operator"
+    - method: "POST"
+      path: "/v1/workflow-tasks/{task_id}/retry"
+      purpose: "Manual retry of a failed/timed out task"
+      authz: "role: workflow.operator"
+  integration_with_collaboration_api:
+    rule: "Approval/submit endpoints should optionally add a collab.comment to the run thread."
+    additional_endpoints:
+      - "POST /v1/workflow-runs/{run_id}/comment (proxy to collab.comments)"
+
+restart_and_recovery:
+  capabilities:
+    - "Rewind run from node_key (restart from task 2) with deterministic reset semantics"
+    - "Restart a subworkflow node only (subgraph reset)"
+    - "Cancel run (sets remaining tasks to CANCELED)"
+    - "Abort run (hard stop; requires admin)"
+  reset_semantics:
+    rules:
+      - "Never delete history rows (biz_run_event, biz_task_attempt). Append new events."
+      - "Rewind increments run_revision; creates new task attempts with attempt_no reset per task_id or new task_ids"
+      - "Audit log must include who initiated rewind, reason, and trace_id"
+  escalation:
+    - "Timed out tasks generate collab notifications to assignee + fallback to workflow owner"
+    - "Repeated failures (max attempts hit) generate collab notifications to admins"
+
+observability_and_audit:
+  open_telemetry:
+    spans:
+      - "workflow.trigger"
+      - "workflow.run"
+      - "workflow.task"
+      - "workflow.task.executor"
+    attributes:
+      - "tenant_id"
+      - "workflow.slug"
+      - "workflow.version"
+      - "run_id"
+      - "task_id"
+      - "node_key"
+      - "actor_kind"
+      - "assignee_kind"
+      - "trace_id"
+  audit_log:
+    sink: "audit.event_log"
+    required_events:
+      - "workflow.run.created"
+      - "workflow.run.status_changed"
+      - "workflow.task.created"
+      - "workflow.task.status_changed"
+      - "workflow.task.approved"
+      - "workflow.run.rewound"
+      - "workflow.run.canceled"
+  retention:
+    note: "Keep DB logs compact; large artifacts go to object storage in a later phase."
+
+tests_and_validation:
+  required_test_layers:
+    unit:
+      - "DSL validation (contracts) rejects invalid graphs"
+      - "Retry policy computation yields expected retry_at values"
+      - "Timeout sweeper marks tasks correctly"
+    integration:
+      - "Start run via core_api; job_worker executes system tasks; verify state transitions"
+      - "Approval flow: task -> WAITING_APPROVAL -> notification_inbox row created -> approve -> continues"
+      - "Manual input flow: task -> WAITING_INPUT -> submit -> continues"
+      - "Rewind flow: run with 7 tasks -> rewind from task 2 -> downstream reset + audit events"
+      - "Multi-worker safety: two workers do not double-execute the same task (SKIP LOCKED)"
+      - "Notification rule: no emails/push sent directly; only collab.notification_event created"
+  fixtures:
+    required_seed_data:
+      - "tenant"
+      - "principals with roles: workflow.admin, workflow.operator, workflow.approver"
+      - "collab.user_group for a sample project/team"
+      - "collab.group_member rows"
+  acceptance_criteria:
+    - "End-to-end demo workflow completes with deterministic logs and collab notifications"
+    - "All workflow tables enforce tenant_id RLS"
+    - "Restart/rewind produces append-only audit trail"
+    - "Timeout + retry policies function deterministically"
+    - "No direct notification implementation in workflow runtime (enforced by tests/grep rule)"
+
+documentation_updates:
+  files_to_add:
+    - path: "docs/architecture/business_workflows.md"
+      contents:
+        - "What problem this solves (ERP role-based processes)"
+        - "How workflow DSL works"
+        - "How Collaboration provides notifications/inbox"
+        - "How job_worker executes tasks"
+        - "Security & RLS model"
+        - "How to add a new workflow (agent checklist)"
+    - path: "libs/dibaso_workflows/README.md"
+      contents:
+        - "Package overview (contracts subpackage + runtime modules)"
+        - "DSL schema + examples"
+        - "Status vocabulary and validation rules"
+        - "Runtime architecture and executor adapters"
+        - "Integration with collaboration + audit + OTEL"
+    - path: "apps/job_worker/README.md"
+      patch:
+        - "Add workflow loops and operational runbook"
+    - path: "README_INDEX.md"
+      rule: "Must be regenerated after adding READMEs"
+  howto_sections_required:
+    - "How to create a workflow definition YAML"
+    - "How to assign tasks to roles/groups"
+    - "How to test a workflow locally (docker compose + make target)"
+    - "How to rewind/retry safely"
+  doc_quality_gates:
+    - "Every new directory must include README.md and AGENT_CHECKLIST.md"
+
+implementation_workstreams:
+  - id: "WS1_PACKAGE"
+    title: "Create libs/dibaso_workflows package (contracts + runtime shell)"
+    size: "M"
+    dependencies: []
+    tasks:
+      - id: "WS1.1"
+        title: "Create libs/dibaso_workflows package with contracts subpackage"
+        purpose: "Single package: contracts subpackage for DTOs/DSL, runtime modules for compiler/scheduler/executors."
+        file_ops:
+          create_dirs:
+            - "libs/dibaso_workflows/src/dibaso_workflows"
+            - "libs/dibaso_workflows/src/dibaso_workflows/contracts"
+            - "libs/dibaso_workflows/src/dibaso_workflows/executors"
+          create_files:
+            - "libs/dibaso_workflows/pyproject.toml  # deps: dibaso_common, dibaso_collaboration, cel-python"
+            - "libs/dibaso_workflows/src/dibaso_workflows/__init__.py"
+            - "libs/dibaso_workflows/src/dibaso_workflows/contracts/__init__.py"
+            - "libs/dibaso_workflows/src/dibaso_workflows/contracts/statuses.py"
+            - "libs/dibaso_workflows/src/dibaso_workflows/contracts/dsl.py"
+            - "libs/dibaso_workflows/src/dibaso_workflows/contracts/api.py"
+            - "libs/dibaso_workflows/README.md"
+            - "libs/dibaso_workflows/AGENT_CHECKLIST.md"
+        acceptance:
+          - "uv sync recognizes package"
+          - "from dibaso_workflows.contracts import WorkflowDefinition works"
+          - "Pydantic validation catches invalid workflow YAML"
+      - id: "WS1.2"
+        title: "Wire package into workspace + add EventCategory.WORKFLOW"
+        purpose: "Make package importable; extend eventing categories for workflow events."
+        file_ops:
+          modify_files:
+            - path: "pyproject.toml"
+              edit: "Add libs/dibaso_workflows to [tool.uv.workspace].members"
+            - path: "libs/dibaso_common/src/dibaso_common/eventing/categories.py"
+              edit: "Add WORKFLOW = 'workflow' to EventCategory enum"
+        acceptance:
+          - "uv sync --frozen passes in CI"
+          - "EventCategory.WORKFLOW is importable"
+
+  - id: "WS2_DB"
+    title: "Workflow persistence schema (PostgreSQL + Alembic)"
+    size: "L"
+    dependencies: ["WS1_PACKAGE"]
+    tasks:
+      - id: "WS2.1"
+        title: "Add Alembic migration: DROP legacy tables + CREATE workflow.biz_* tables"
+        purpose: "Replace legacy workflow.checkpoint / workflow.hitl_request / workflow.report_job with new biz_* tables. No backward compatibility."
+        file_ops:
+          create_files:
+            - "apps/core_api/alembic/versions/0004_business_workflow_schema.py"
+        migration_steps:
+          - "DROP TABLE IF EXISTS workflow.checkpoint CASCADE"
+          - "DROP TABLE IF EXISTS workflow.hitl_request CASCADE"
+          - "DROP TABLE IF EXISTS workflow.report_job CASCADE"
+          - "CREATE TABLE workflow.biz_workflow_definition ..."
+          - "CREATE TABLE workflow.biz_workflow_run ..."
+          - "CREATE TABLE workflow.biz_task_instance ..."
+          - "CREATE TABLE workflow.biz_task_attempt ..."
+          - "CREATE TABLE workflow.biz_run_event ..."
+          - "Add immutability trigger on biz_workflow_definition (reject UPDATE on definition_yaml/definition_hash)"
+          - "ENABLE ROW LEVEL SECURITY on all biz_* tables"
+          - "CREATE POLICY tenant_isolation on each biz_* table"
+        acceptance:
+          - "alembic upgrade head succeeds"
+          - "All new tables exist with indexes and RLS enabled"
+          - "Legacy tables no longer exist"
+          - "UPDATE on definition_yaml is rejected by trigger"
+      - id: "WS2.2"
+        title: "Add core_api SQLAlchemy models for ALL workflow tables"
+        purpose: "SA Core Table definitions for all 5 new biz_* tables. Remove any references to dropped legacy tables."
+        file_ops:
+          modify_files:
+            - path: "apps/core_api/src/core_api/sqlalchemy_models.py"
+              edit: "Add Table definitions for workflow.biz_* tables; remove any legacy workflow table refs"
+        acceptance:
+          - "Static introspection scripts (if any) reflect new columns"
+          - "No references to checkpoint, hitl_request, or report_job remain in sqlalchemy_models.py"
+      - id: "WS2.3"
+        title: "Add server-side safeguards"
+        purpose: "Prevent unsafe deletes and enforce append-only event logs."
+        acceptance:
+          - "Attempting to delete biz_run_event is rejected (policy or no endpoint)"
+          - "Rewind uses append-only semantics"
+
+  - id: "WS3_RUNTIME"
+    title: "Workflow runtime modules (compiler + scheduler primitives + executors)"
+    size: "L"
+    dependencies: ["WS1_PACKAGE", "WS2_DB"]
+    tasks:
+      - id: "WS3.1"
+        title: "Add runtime modules to libs/dibaso_workflows"
+        purpose: "Encapsulate compilation, transition logic, retry/timeout rules, and collab notification emission. Package already created in WS1."
+        file_ops:
+          create_files:
+            - "libs/dibaso_workflows/src/dibaso_workflows/compiler.py"
+            - "libs/dibaso_workflows/src/dibaso_workflows/runtime.py"
+            - "libs/dibaso_workflows/src/dibaso_workflows/scheduler.py"
+            - "libs/dibaso_workflows/src/dibaso_workflows/executors/__init__.py"
+            - "libs/dibaso_workflows/src/dibaso_workflows/executors/base.py"
+            - "libs/dibaso_workflows/src/dibaso_workflows/executors/human_form.py"
+            - "libs/dibaso_workflows/src/dibaso_workflows/executors/agent_tool.py"
+            - "libs/dibaso_workflows/src/dibaso_workflows/executors/system_step.py"
+            - "libs/dibaso_workflows/src/dibaso_workflows/executors/robot_call.py   # STUB-ONLY v1"
+            - "libs/dibaso_workflows/src/dibaso_workflows/executors/external_call.py"
+            - "libs/dibaso_workflows/src/dibaso_workflows/notifications.py"
+        acceptance:
+          - "Compiler builds a runnable graph from YAML"
+          - "CEL expressions evaluate correctly in gateway conditions"
+          - "Runtime can compute next runnable nodes deterministically"
+          - "Notification emission uses dibaso_collaboration.services.create_notification_event (not custom channel)"
+          - "robot_call executor raises NotImplementedError with clear message"
+          - "external_call executor delegates to *_gateway typed clients"
+
+  - id: "WS4_CORE_API"
+    title: "Workflow control plane endpoints"
+    size: "L"
+    dependencies: ["WS2_DB", "WS3_RUNTIME"]
+    tasks:
+      - id: "WS4.1"
+        title: "Add core_api routes for workflow defs/runs/tasks"
+        file_ops:
+          create_files:
+            - "apps/core_api/src/core_api/workflow_api.py"
+          modify_files:
+            - path: "apps/core_api/src/core_api/main.py"
+              edit: "Include workflow_api router"
+        acceptance:
+          - "OpenAPI shows /v1/workflows and /v1/workflow-runs endpoints"
+          - "RLS enforced: cross-tenant access denied"
+      - id: "WS4.2"
+        title: "Authorization policy"
+        purpose: "Enforce who can define workflows, start runs, approve steps, and rewind."
+        acceptance:
+          - "Non-admin cannot POST /v1/workflows"
+          - "Approver role required for approve endpoint"
+
+  - id: "WS5_JOB_WORKER"
+    title: "Scheduler + executor loops in job_worker"
+    size: "L"
+    dependencies: ["WS3_RUNTIME", "WS4_CORE_API"]  # WS5 builds on runtime + API
+    tasks:
+      - id: "WS5.1"
+        title: "Implement workflow_trigger_loop"
+        file_ops:
+          modify_files:
+            - path: "apps/job_worker/src/job_worker/main.py"
+              edit: "Add background task for workflow_trigger_loop"
+            - path: "apps/job_worker/src/job_worker/db.py"
+              edit: "Add DB helpers to claim workflow triggers safely"
+        acceptance:
+          - "Scheduled workflow starts run automatically"
+      - id: "WS5.2"
+        title: "Implement workflow_ready_task_loop + timeout_sweeper"
+        acceptance:
+          - "Queued tasks get executed"
+          - "Timeout tasks get marked TIMED_OUT"
+          - "Retries move tasks to RETRY_WAIT and then re-run"
+      - id: "WS5.3"
+        title: "Ensure all WAITING_* transitions create collab.notification_event"
+        acceptance:
+          - "WAITING_APPROVAL creates notification_event + inbox for assignees"
+          - "No direct push/email logic added in workflow loops"
+
+  - id: "WS6_UI_AND_MCP"
+    title: "Expose workflows to humans and agents"
+    size: "M"
+    dependencies: ["WS4_CORE_API", "WS5_JOB_WORKER"]
+    tasks:
+      - id: "WS6.1"
+        title: "Add MCP tools for workflow operations"
+        file_ops:
+          modify_files:
+            - path: "apps/mcp_server/src/mcp_server/main.py"
+              edit: "Register workflow tools calling core_api"
+        acceptance:
+          - "Agents can start run and approve task via MCP"
+      - id: "WS6.2"
+        title: "Add minimal UI surfaces"
+        purpose: "Make workflows usable without custom frontend coding."
+        file_ops:
+          modify_files:
+            - path: "apps/ui_shell/src/routes"
+              edit: "Add /workflows and /workflow-runs/[id] pages"
+        acceptance:
+          - "User can see pending tasks and open run detail"
+
+  - id: "WS7_EXAMPLES"
+    title: "Flagship workflow examples (product developer + demo pivot)"
+    size: "M"
+    dependencies: ["WS1_PACKAGE"]
+    tasks:
+      - id: "WS7.1"
+        title: "Add examples/workflows/product_development_new_item.yaml"
+        purpose: "Demonstrates role-based, iterative workflow with approvals and loops."
+        file_ops:
+          create_files:
+            - "examples/workflows/product_development_new_item.yaml"
+        acceptance:
+          - "Example validates against DSL"
+      - id: "WS7.2"
+        title: "Add examples/workflows/customer_dedupe_then_extension_pivot.yaml"
+        purpose: "Aligns with dibaso hero narrative (safe failure -> extension draft)."
+        file_ops:
+          create_files:
+            - "examples/workflows/customer_dedupe_then_extension_pivot.yaml"
+        acceptance:
+          - "Example validates against DSL"
+
+  - id: "WS8_TESTS"
+    title: "End-to-end tests and invariants"
+    size: "L"
+    dependencies: ["WS4_CORE_API", "WS5_JOB_WORKER", "WS7_EXAMPLES"]
+    tasks:
+      - id: "WS8.1"
+        title: "Integration test: scheduled run + notifications + approval + rewind"
+        file_ops:
+          create_files:
+            - "tests/integration/test_business_workflow_e2e.py"
+        acceptance:
+          - "CI integration job passes"
+          - "Test asserts notification_event/inbox created in collab.*"
+      - id: "WS8.2"
+        title: "Negative tests: authz and tenant isolation"
+        file_ops:
+          create_files:
+            - "tests/integration/test_business_workflow_security.py"
+        acceptance:
+          - "Cross-tenant access blocked"
+          - "Missing roles blocked"
+
+  - id: "WS9_DOCS"
+    title: "Documentation and contributor guidance"
+    size: "M"
+    dependencies: ["WS1_PACKAGE", "WS3_RUNTIME", "WS4_CORE_API", "WS5_JOB_WORKER"]
+    tasks:
+      - id: "WS9.1"
+        title: "Add docs/architecture/business_workflows.md"
+        file_ops:
+          create_files:
+            - "docs/architecture/business_workflows.md"
+        acceptance:
+          - "Explains DSL, scheduler, notifications, security, rewind"
+      - id: "WS9.2"
+        title: "Update README index"
+        file_ops:
+          modify_files:
+            - path: "README_INDEX.md"
+              edit: "Regenerate via scripts/generate_readme_index.py"
+        acceptance:
+          - "CI README index freshness check passes"
+
+notes_for_future_agents:
+  guardrails:
+    - "Do not introduce a second notification pipeline (no direct push/email)."
+    - "Do not eval() expressions; use a sandboxed expression engine."
+    - "Prefer append-only logs; never delete workflow history."
+    - "Keep workflow runtime deterministic; LLM usage only via agent_tool tasks and strict schemas."
+  implementation_order_strict:
+    - "WS1_PACKAGE"     # single package: contracts subpackage + package shell + EventCategory.WORKFLOW
+    - "WS2_DB"          # DROP legacy tables + CREATE biz_* + SA Core models
+    - "WS3_RUNTIME"     # compiler, scheduler, executors (incl. external_call; robot_call stub)
+    - "WS4_CORE_API"    # workflow API endpoints
+    - "WS5_JOB_WORKER"  # scheduler loops + timeout sweeper
+    - "WS7_EXAMPLES"    # flagship YAML examples
+    - "WS8_TESTS"       # integration + security tests
+    - "WS6_UI_AND_MCP"  # MCP tools + minimal UI (depends on WS5 being testable)
+    - "WS9_DOCS"        # architecture doc + index regeneration

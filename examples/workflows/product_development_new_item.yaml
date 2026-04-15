@@ -1,0 +1,97 @@
+# Product Development — New Item Workflow
+#
+# Demonstrates: if-gateway, loop, timer, multi-actor types, retry policy.
+# Validates against WorkflowDefinitionDSL.
+
+metadata:
+  name: "Product Development — New Item"
+  description: "Full product development lifecycle from draft to release."
+  owner: "product-team"
+
+nodes:
+  - node_type: task
+    node_key: draft
+    task_kind: human_form
+    actor_kind: HUMAN
+    assignee_kind: ROLE
+    assignee_ref: "product.author"
+    input_mapping:
+      form_template: "product_draft_form"
+
+  - node_type: timer
+    node_key: review_deadline
+    delay_seconds: 86400  # 24h review deadline
+
+  - node_type: task
+    node_key: review
+    task_kind: human_form
+    actor_kind: HUMAN
+    assignee_kind: ROLE
+    assignee_ref: "product.reviewer"
+
+  - node_type: task
+    node_key: approval
+    task_kind: human_form
+    actor_kind: HUMAN
+    assignee_kind: ROLE
+    assignee_ref: "product.approver"
+
+  - node_type: gateway
+    node_key: approval_check
+    gateway_type: "if"
+    condition_cel: "status == 'approved'"
+
+  - node_type: task
+    node_key: rejection_notify
+    task_kind: system_step
+    actor_kind: SYSTEM
+    input_mapping:
+      task_kind: system_step
+      action: "notify_rejection"
+
+  - node_type: task
+    node_key: engineering
+    task_kind: agent_tool
+    actor_kind: AGENT
+    retry_policy:
+      initial_interval_seconds: 10
+      max_interval_seconds: 120
+      backoff_coefficient: 2.0
+      max_attempts: 2
+    input_mapping:
+      tool_name: "analyze_product_spec"
+
+  - node_type: task
+    node_key: qa_validation
+    task_kind: system_step
+    actor_kind: SYSTEM
+    input_mapping:
+      task_kind: system_step
+
+  - node_type: task
+    node_key: release
+    task_kind: system_step
+    actor_kind: SYSTEM
+    input_mapping:
+      task_kind: system_step
+      action: "publish_release"
+
+edges:
+  - from_node: draft
+    to_node: review_deadline
+  - from_node: review_deadline
+    to_node: review
+  - from_node: review
+    to_node: approval
+  - from_node: approval
+    to_node: approval_check
+  - from_node: approval_check
+    to_node: engineering
+    condition_cel: "status == 'approved'"
+  - from_node: approval_check
+    to_node: rejection_notify
+    condition_cel: "status != 'approved'"
+  - from_node: engineering
+    to_node: qa_validation
+  - from_node: qa_validation
+    to_node: release

@@ -1,0 +1,13 @@
+specs:
+  - query_key: "mdm.party/lookup"
+    query_class: "lookup"
+    table_fqn: "mdm.party"
+    sql_template: >
+      SELECT party_id, party_type, tenant_id
+      FROM mdm.party
+      WHERE tenant_id = $1 AND party_id = $2
+    param_spec:
+      - { name: "tenant_id", type: "uuid" }
+      - { name: "party_id", type: "uuid" }
+    classification: "CONFIDENTIAL"
+    visibility_scope: "TENANT_PUBLIC"

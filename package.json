@@ -1,0 +1,14 @@
+{
+  "name": "dibaso-framework-frontend",
+  "private": true,
+  "packageManager": "pnpm@10.0.0",
+  "scripts": {
+    "ui:install": "pnpm install",
+    "ui:dev": "pnpm --filter @dibaso/ui-shell dev",
+    "ui:build": "pnpm --filter @dibaso/ui-shell build",
+    "ui:test": "pnpm -r test",
+    "ui:check": "pnpm -r check",
+    "ui:lint": "pnpm -r lint",
+    "ui:test:e2e": "pnpm --filter @dibaso/ui-shell test:e2e"
+  }
+}

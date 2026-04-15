@@ -1,0 +1,63 @@
+[tool.uv]
+# This repo is a workspace. Each app has its own pyproject.toml and dependencies.
+# You can optionally use uv to manage Python versions and installs in a monorepo-friendly way.
+dev-dependencies = [
+  "pytest>=8.3.0",
+  "pytest-asyncio>=0.25.0",
+  "pytest-cov>=5.0.0",
+  "pytest-timeout>=2.3.0",
+  "ruff>=0.11.0",
+]
+
+[tool.uv.workspace]
+members = [
+  "libs/dibaso_common",
+  "libs/dibaso_rust_bindings",
+  "libs/dibaso_testkit",
+  "libs/dibaso_ai_runtime",
+  "libs/dibaso_examples",
+  "libs/dibaso_composition",
+  "libs/dibaso_collaboration",
+  "libs/dibaso_workflows",
+  "libs/dibaso_query_contracts",
+  "libs/dibaso_query_catalog",
+  "libs/dibaso_query_introspection",
+  "apps/core_api",
+  "apps/agent_api",
+  "apps/mcp_server",
+  "apps/enterprise_core_gateway",
+  "apps/job_worker",
+  "apps/edge_gateway",
+  "libs/dibaso_enterprise_core_contracts",
+  "libs/dibaso_enterprise_core_client",
+  "apps/mocks/enterprise_core_mock",
+]
+
+[tool.ruff]
+target-version = "py314"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+ignore = ["E501"]
+
+[tool.pytest.ini_options]
+addopts = "-ra --import-mode=importlib"
+testpaths = ["apps", "libs", "tests"]
+asyncio_mode = "auto"
+markers = [
+  "integration: requires Docker (spins up ephemeral services)",
+]
+
+[tool.coverage.run]
+omit = [
+  "apps/job_worker/*",
+  "apps/edge_gateway/*",
+  "apps/enterprise_core_gateway/*",
+  "apps/ui_shell/*",
+]
+
+[tool.dibaso]
+# Lockfile policy:
+# - `uv.lock` is the canonical Python workspace lockfile path.
+# - Regenerate it in a connected Python 3.14 environment before production releases.

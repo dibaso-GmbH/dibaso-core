@@ -1,0 +1,749 @@
+schema_version: '1.1'
+plan_id: dibaso.phase1_https_public_ingress
+title: Dibaso Phase 1 HTTPS / TLS public ingress implementation
+last_audit: '2026-03-18'
+audit_summary: >
+  Nothing has been implemented yet — all 10 tasks are greenfield.
+  Plan is well-structured and security-aware. Audit identified 11 findings:
+  worker service missing from port handling, edge-orchestrator inconsistency,
+  HSTS per-request env read, trusted proxy IP hardening note needed,
+  double-redirect interaction to document, wildcard cert simplification option,
+  automated smoke tests needed, CORS gap for agent-api, rollback procedure
+  missing, and Caddyfile auto_https comment needed.
+implementation_status: not-started
+source:
+  derived_from: dibaso_https_tls_plan.txt
+  scope: phase_1_public_https_only
+  intent: Implement HTTPS for all browser/public traffic using a reverse proxy and a gitignored certificate folder.
+goal:
+  summary: Add a TLS reverse proxy, force HTTP to HTTPS redirects for public hostnames, keep certificate material under a gitignored secrets/tls directory, update FastAPI and Keycloak to be proxy-aware, and validate PWA/service-worker/push flows over HTTPS.
+  non_goals:
+  - Do not implement phase 2 internal east-west TLS.
+  - Do not implement per-service mTLS.
+  - Do not implement database, Garage, or OpenSearch TLS in phase 1.
+  - Do not keep raw public service ports available in the default compose path for browser-facing services.
+execution_policy:
+  order: sequential
+  stop_on_failure: true
+  validate_after_each_task: true
+  idempotent: true
+  create_backup_branch_or_commit_before_changes: true
+  require_repo_specific_verification_before_patch: true
+inputs:
+  repo_root: .
+  compose_file: compose/docker-compose.yml
+  env_example_file: .env.example
+  caddyfile_path: infra/caddy/Caddyfile
+  tls_root: secrets/tls
+  public_hostnames:
+    app: app.dibaso.test
+    auth: auth.dibaso.test
+    api: api.dibaso.test
+    agent: agent.dibaso.test
+    mcp: mcp.dibaso.test
+    knowledge: knowledge.dibaso.test
+  internal_service_ports:
+    ui-shell: 4173
+    keycloak: 8080
+    core-api: 8010
+    agent-api: 8020
+    mcp-server: 8030
+    knowledge-service: 8040
+    worker: 8060
+    edge-orchestrator: 8050
+  public_ingress_ports:
+    http: 80
+    https: 443
+important_decisions:
+- id: DEC-001
+  decision: Use Caddy as the edge TLS terminator and only public ingress.
+  reason: This is the cleanest way to force HTTPS for browser and PWA traffic without embedding public TLS into each app process.
+- id: DEC-002
+  decision: In phase 1, keep internal service-to-service traffic on existing internal HTTP URLs unless a specific component must use the public HTTPS origin.
+  reason: The scope of phase 1 is public/browser HTTPS. Internal east-west TLS belongs to phase 2.
+- id: DEC-003
+  decision: Split public URLs from internal service URLs.
+  reason: Browser-facing config must point to HTTPS public origins, but server-side SSR and backend calls may still use internal HTTP URLs during phase 1.
+- id: DEC-004
+  decision: Store certificates only under secrets/tls and keep all cert/key material out of git.
+  reason: This satisfies the requirement that SSL material must live in a special folder that is not synced with GitHub.
+- id: DEC-005
+  decision: Do not enable HSTS in local development; enable it later in staging/production only.
+  reason: Aggressive HSTS complicates iterative local development and hostname changes.
+preflight_checks:
+- id: PF-001
+  description: Confirm the repository contains the expected files and directories.
+  commands:
+  - test -f compose/docker-compose.yml
+  - test -f .env.example
+  - test -d apps/core_api
+  - test -d apps/agent_api
+  - test -d apps/mcp_server
+  - test -d apps/ui_shell
+  - test -d libs/dibaso_common
+- id: PF-002
+  description: Snapshot current public HTTP exposure and URL usage before changing anything.
+  commands:
+  - rg -n "ports:|http://|https://" compose .env.example apps libs README.md docs
+- id: PF-003
+  description: Verify a clean branch or backup exists before applying patches.
+  commands:
+  - git status --short
+  - git branch --show-current
+- id: PF-004
+  description: Inspect existing env-var usage so public and internal URLs are split correctly.
+  commands:
+  - rg -n "DIBASO_API_BASE_URL|VITE_DIBASO_API_BASE_URL|CORE_API_URL|KEYCLOAK_URL|DIBASO_UI_ALLOWED_ORIGINS" .
+watchouts:
+- Do not convert all internal URLs to HTTPS in phase 1. That would silently begin phase 2 and can break SSR/backends if container trust stores are not prepared.
+- FastAPI HTTPS redirects only behave correctly behind TLS termination if proxy headers are trusted by Uvicorn.
+- Keycloak will break login redirects and issuer/origin behavior if hostname and forwarded-header settings are wrong.
+- Any browser code, service worker registration, push subscription flow, or notification permission request must run on an HTTPS origin (except localhost-only browser exceptions).
+- The UI currently uses DIBASO_API_BASE_URL for server-side access and VITE_DIBASO_API_BASE_URL for browser code. Preserve that split intentionally.
+- "[AUDIT] DIBASO_TRUSTED_PROXY_IPS='*' trusts forwarded headers from any IP. This is acceptable for local dev only. In staging/production, restrict to the Caddy container IP or Docker network subnet."
+- "[AUDIT] Caddy already handles HTTP-to-HTTPS redirect at the edge. Adding HTTPSRedirectMiddleware to FastAPI provides defense-in-depth but creates a subtle interaction: requests that bypass Caddy and reach the app without X-Forwarded-Proto: https will get a redirect loop. The plan already sets proxy_headers=True on Uvicorn which resolves this if Caddy sets the header — but document this interaction for operators."
+- "[AUDIT] The worker service (port 8060) is not browser-facing but has /health and /metrics endpoints exposed on the host. Decide whether to keep its host port or convert to expose-only."
+- "[AUDIT] edge-orchestrator has no public hostname in the Caddyfile but P1-006 wires http_security into it. HTTPSRedirectMiddleware on a non-publicly-routed service is harmless but inconsistent — either skip the wiring or add a hostname."
+tasks:
+- id: P1-001
+  title: Create dedicated gitignored TLS storage under secrets/tls
+  depends_on:
+  - PF-001
+  - PF-003
+  target_files:
+    create:
+    - secrets/tls/README.txt
+    - secrets/tls/.gitkeep
+    modify:
+    - .gitignore
+  actions:
+  - type: ensure_directory
+    path: secrets/tls
+  - type: ensure_directory
+    path: secrets/tls/local
+  - type: ensure_directory
+    path: secrets/tls/staging
+  - type: ensure_directory
+    path: secrets/tls/prod
+  - type: merge_block
+    path: .gitignore
+    block_id: dibaso_tls_secrets
+    content: |-
+      # TLS certs and private keys
+      secrets/tls/**
+      !secrets/tls/
+      !secrets/tls/.gitkeep
+      !secrets/tls/README.txt
+  - type: write_text
+    path: secrets/tls/README.txt
+    content: |-
+      Purpose: store TLS certificates and private keys outside git.
+
+      Rules:
+      - Never commit private keys.
+      - Local certificates are per-developer and machine-specific.
+      - Staging and production certificates are provisioned by operations, not synced to git.
+      - If mkcert is used locally, never share or commit the mkcert CA private key.
+  - type: write_text
+    path: secrets/tls/.gitkeep
+    content: ''
+  validation:
+  - test -f secrets/tls/README.txt
+  - test -f secrets/tls/.gitkeep
+  - rg -n "secrets/tls/\*\*" .gitignore
+  done_when:
+  - The repo contains secrets/tls with local, staging, and prod subdirectories.
+  - Git ignores all certificate and private-key material under secrets/tls except the tracked placeholders.
+- id: P1-002
+  title: Add Caddy as the only public HTTPS ingress in Docker Compose
+  depends_on:
+  - P1-001
+  - PF-001
+  target_files:
+    modify:
+    - compose/docker-compose.yml
+  actions:
+  - type: add_service
+    path: compose/docker-compose.yml
+    service_name: caddy
+    requirements:
+      image: caddy:2.8
+      ports:
+      - 80:80
+      - 443:443
+      volumes:
+      - ../infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ../secrets/tls:/certs:ro
+      - caddy_data:/data
+      - caddy_config:/config
+      depends_on:
+      - ui-shell
+      - core-api
+      - agent-api
+      - mcp-server
+      - keycloak
+  - type: add_named_volumes
+    path: compose/docker-compose.yml
+    volumes:
+    - caddy_data
+    - caddy_config
+  - type: replace_host_ports_with_expose
+    path: compose/docker-compose.yml
+    services:
+      ui-shell:
+        remove_ports: true
+        expose:
+        - 4173
+      keycloak:
+        remove_ports: true
+        expose:
+        - 8080
+      core-api:
+        remove_ports: true
+        expose:
+        - 8010
+      agent-api:
+        remove_ports: true
+        expose:
+        - 8020
+      mcp-server:
+        remove_ports: true
+        expose:
+        - 8030
+      knowledge-service:
+        remove_ports: true
+        expose:
+        - 8040
+  - type: replace_host_ports_with_expose
+    path: compose/docker-compose.yml
+    audit_note: "[AUDIT] Worker added — not browser-facing but should not expose host ports in default compose for consistency."
+    services:
+      worker:
+        remove_ports: true
+        expose:
+        - 8060
+  - type: preserve_existing_host_ports
+    path: compose/docker-compose.yml
+    audit_note: "[AUDIT] edge-orchestrator port 8050 should be handled here too if it exists in compose."
+    services:
+    - postgres
+    - garage
+    - otel-collector
+    - opensearch
+    - edge-orchestrator
+  validation:
+  - docker compose -f compose/docker-compose.yml config > /tmp/dibaso_phase1_compose_rendered.yml
+  - |-
+    python - <<'PY'
+    import yaml
+    data = yaml.safe_load(open('/tmp/dibaso_phase1_compose_rendered.yml'))
+    assert 'caddy' in data['services']
+    for name in ['ui-shell', 'keycloak', 'core-api', 'agent-api', 'mcp-server']:
+        service = data['services'].get(name, {})
+        assert 'ports' not in service or not service['ports']
+    print('compose validation ok')
+    PY
+  done_when:
+  - Only the caddy service exposes 80 and 443 for public browser/API ingress.
+  - Browser-facing services are no longer directly reachable on host ports in the default compose stack.
+- id: P1-003
+  title: Create infra/caddy/Caddyfile with explicit HTTP to HTTPS redirects and per-host reverse proxies
+  depends_on:
+  - P1-002
+  target_files:
+    create:
+    - infra/caddy/Caddyfile
+  actions:
+  - type: write_text
+    path: infra/caddy/Caddyfile
+    content: |-
+      {
+          # auto_https is disabled because we use mkcert-generated certificates
+          # for local development. Caddy's default ACME provider cannot issue
+          # certificates for .test domains. Each site block specifies its own
+          # tls directive pointing to the mkcert-generated cert/key pair.
+          auto_https off
+      }
+
+      http://app.dibaso.test, http://auth.dibaso.test, http://api.dibaso.test, http://agent.dibaso.test, http://mcp.dibaso.test, http://knowledge.dibaso.test {
+          redir https://{host}{uri} permanent
+      }
+
+      app.dibaso.test {
+          tls /certs/local/app.dibaso.test.crt /certs/local/app.dibaso.test.key
+          encode gzip zstd
+          reverse_proxy ui-shell:4173
+      }
+
+      auth.dibaso.test {
+          tls /certs/local/auth.dibaso.test.crt /certs/local/auth.dibaso.test.key
+          encode gzip zstd
+          reverse_proxy keycloak:8080 {
+              header_up X-Forwarded-Proto https
+              header_up X-Forwarded-Host {host}
+              header_up X-Forwarded-Port 443
+          }
+      }
+
+      api.dibaso.test {
+          tls /certs/local/api.dibaso.test.crt /certs/local/api.dibaso.test.key
+          encode gzip zstd
+          reverse_proxy core-api:8010 {
+              header_up X-Forwarded-Proto https
+              header_up X-Forwarded-Host {host}
+              header_up X-Forwarded-Port 443
+          }
+      }
+
+      agent.dibaso.test {
+          tls /certs/local/agent.dibaso.test.crt /certs/local/agent.dibaso.test.key
+          encode gzip zstd
+          reverse_proxy agent-api:8020 {
+              header_up X-Forwarded-Proto https
+              header_up X-Forwarded-Host {host}
+              header_up X-Forwarded-Port 443
+          }
+      }
+
+      mcp.dibaso.test {
+          tls /certs/local/mcp.dibaso.test.crt /certs/local/mcp.dibaso.test.key
+          encode gzip zstd
+          reverse_proxy mcp-server:8030 {
+              header_up X-Forwarded-Proto https
+              header_up X-Forwarded-Host {host}
+              header_up X-Forwarded-Port 443
+          }
+      }
+
+      knowledge.dibaso.test {
+          tls /certs/local/knowledge.dibaso.test.crt /certs/local/knowledge.dibaso.test.key
+          encode gzip zstd
+          reverse_proxy knowledge-service:8040 {
+              header_up X-Forwarded-Proto https
+              header_up X-Forwarded-Host {host}
+              header_up X-Forwarded-Port 443
+          }
+      }
+  validation:
+  - docker run --rm -v "$PWD/infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2.8 caddy validate --config /etc/caddy/Caddyfile
+  done_when:
+  - Caddyfile exists and validates.
+  - HTTP requests on public hostnames are redirected to HTTPS.
+  - Each public hostname reverse-proxies to the correct internal service.
+- id: P1-004
+  title: Split public HTTPS URLs from internal service URLs in env and compose configuration
+  depends_on:
+  - PF-004
+  - P1-002
+  target_files:
+    modify:
+    - .env.example
+    - compose/docker-compose.yml
+  actions:
+  - type: add_or_update_env_vars
+    path: .env.example
+    vars:
+      DIBASO_PUBLIC_UI_URL: https://app.dibaso.test
+      DIBASO_PUBLIC_AUTH_URL: https://auth.dibaso.test
+      DIBASO_PUBLIC_CORE_API_URL: https://api.dibaso.test
+      DIBASO_PUBLIC_AGENT_API_URL: https://agent.dibaso.test
+      DIBASO_PUBLIC_MCP_URL: https://mcp.dibaso.test
+      DIBASO_ENFORCE_HTTPS_REDIRECT: 'true'
+      DIBASO_TRUST_PROXY_HEADERS: 'true'
+      DIBASO_TRUSTED_PROXY_IPS: '*'  # [AUDIT] Restrict to Caddy IP/subnet in staging/production
+      DIBASO_ALLOWED_HOSTS: app.dibaso.test,auth.dibaso.test,api.dibaso.test,agent.dibaso.test,mcp.dibaso.test,knowledge.dibaso.test
+      DIBASO_HSTS_ENABLED: 'false'
+      DIBASO_TLS_CERTS_DIR: ./secrets/tls/local
+      DIBASO_UI_ALLOWED_ORIGINS: https://app.dibaso.test
+      VITE_DIBASO_API_BASE_URL: https://api.dibaso.test
+  - type: preserve_internal_service_envs
+    path: .env.example
+    vars:
+      CORE_API_URL: http://core-api:8010
+      AGENT_API_URL: http://agent-api:8020
+      MCP_SERVER_URL: http://mcp-server:8030
+      KEYCLOAK_URL: http://keycloak:8080
+  - type: update_ui_shell_compose_env
+    path: compose/docker-compose.yml
+    service_name: ui-shell
+    requirements:
+      DIBASO_API_BASE_URL: http://core-api:8010
+      VITE_DIBASO_API_BASE_URL: https://api.dibaso.test
+  validation:
+  - rg -n "DIBASO_PUBLIC_UI_URL=https://app\.dibaso\.test" .env.example
+  - rg -n "VITE_DIBASO_API_BASE_URL=https://api\.dibaso\.test" .env.example compose/docker-compose.yml
+  - rg -n "KEYCLOAK_URL=http://keycloak:8080" .env.example
+  done_when:
+  - Public browser-facing URLs use HTTPS hostnames.
+  - Internal service discovery URLs remain unchanged for phase 1 unless a specific component requires otherwise.
+  - The UI container keeps an internal server-side backend URL and a separate public browser URL.
+- id: P1-005
+  title: Add shared HTTP security helper in libs/dibaso_common
+  depends_on:
+  - P1-004
+  target_files:
+    create:
+    - libs/dibaso_common/src/dibaso_common/http_security.py
+  actions:
+  - type: write_text
+    path: libs/dibaso_common/src/dibaso_common/http_security.py
+    audit_note: "[AUDIT] HSTSMiddleware now caches the enabled flag at __init__ time instead of reading os.getenv on every request."
+    content: |-
+      from __future__ import annotations
+
+      import os
+
+      from fastapi import FastAPI
+      from starlette.middleware.base import BaseHTTPMiddleware
+      from starlette.middleware.httpsredirect import HTTPSRedirectMiddleware
+      from starlette.middleware.trustedhost import TrustedHostMiddleware
+      from starlette.requests import Request
+      from starlette.responses import Response
+
+
+      class HSTSMiddleware(BaseHTTPMiddleware):
+          """Conditionally add Strict-Transport-Security header.
+
+          The enabled flag is read once at init time, not per-request.
+          """
+
+          def __init__(self, app, *, enabled: bool = False) -> None:
+              super().__init__(app)
+              self._enabled = enabled
+
+          async def dispatch(self, request: Request, call_next):
+              response: Response = await call_next(request)
+              if self._enabled:
+                  response.headers.setdefault(
+                      "Strict-Transport-Security",
+                      "max-age=31536000; includeSubDomains",
+                  )
+              return response
+
+
+      def configure_http_security(app: FastAPI) -> None:
+          """Apply shared HTTP security middleware.
+
+          Reads all configuration from environment variables once at startup.
+          """
+          if os.getenv("DIBASO_ENFORCE_HTTPS_REDIRECT", "false").lower() == "true":
+              app.add_middleware(HTTPSRedirectMiddleware)
+
+          allowed_hosts = [
+              h.strip()
+              for h in os.getenv("DIBASO_ALLOWED_HOSTS", "").split(",")
+              if h.strip()
+          ]
+          if allowed_hosts:
+              app.add_middleware(TrustedHostMiddleware, allowed_hosts=allowed_hosts)
+
+          hsts_enabled = os.getenv("DIBASO_HSTS_ENABLED", "false").lower() == "true"
+          app.add_middleware(HSTSMiddleware, enabled=hsts_enabled)
+  validation:
+  - python -m py_compile libs/dibaso_common/src/dibaso_common/http_security.py
+  done_when:
+  - A single shared helper exists for HTTPS redirect, trusted hosts, and optional HSTS.
+  - Future apps can reuse the same HTTP security configuration rather than duplicating middleware.
+- id: P1-006
+  title: Wire proxy-aware HTTPS security into ASGI apps and Uvicorn entrypoints
+  depends_on:
+  - P1-005
+  target_files:
+    modify:
+    - apps/core_api/src/core_api/main.py
+    - apps/agent_api/src/agent_api/main.py
+    - apps/knowledge_service/src/knowledge_service/main.py
+    - apps/mcp_server/src/mcp_server/main.py
+    - apps/edge_orchestrator/src/edge_orchestrator/main.py
+  actions:
+  - type: apply_shared_helper
+    import_from: dibaso_common.http_security
+    function: configure_http_security
+    paths:
+    - apps/core_api/src/core_api/main.py
+    - apps/agent_api/src/agent_api/main.py
+    - apps/knowledge_service/src/knowledge_service/main.py
+    - apps/mcp_server/src/mcp_server/main.py
+    - apps/edge_orchestrator/src/edge_orchestrator/main.py
+    instruction: Call configure_http_security(app) during app setup, before the app starts serving requests.
+  - type: update_uvicorn_run_options
+    paths:
+    - apps/core_api/src/core_api/main.py
+    - apps/agent_api/src/agent_api/main.py
+    - apps/knowledge_service/src/knowledge_service/main.py
+    - apps/mcp_server/src/mcp_server/main.py
+    - apps/edge_orchestrator/src/edge_orchestrator/main.py
+    required_kwargs:
+      proxy_headers: true
+      forwarded_allow_ips_env: DIBASO_TRUSTED_PROXY_IPS
+  - type: update_cors_defaults_if_needed
+    paths:
+    - apps/core_api/src/core_api/main.py
+    instruction: Use DIBASO_UI_ALLOWED_ORIGINS with an HTTPS default rather than an HTTP localhost default.
+    audit_note: "[AUDIT] agent-api currently does not have CORSMiddleware. If it gains browser-facing endpoints in phase 1, apply the same CORS update. For now this is a non-issue."
+  - type: skip_or_document_edge_orchestrator_wiring
+    audit_note: >
+      [AUDIT] edge-orchestrator has no public hostname routed through Caddy.
+      Wiring configure_http_security into it adds HTTPSRedirectMiddleware to a
+      service that never receives HTTPS traffic from the proxy. Options:
+      (a) skip the wiring for edge-orchestrator, or
+      (b) wire it for future-proofing but document that it is not publicly routed yet.
+      Current plan chooses (b) — acceptable but should be documented.
+  validation:
+  - python -m compileall apps/core_api/src apps/agent_api/src apps/knowledge_service/src apps/mcp_server/src apps/edge_orchestrator/src libs/dibaso_common/src
+  - rg -n "proxy_headers\s*=\s*True" apps/core_api/src/core_api/main.py apps/agent_api/src/agent_api/main.py apps/knowledge_service/src/knowledge_service/main.py apps/mcp_server/src/mcp_server/main.py apps/edge_orchestrator/src/edge_orchestrator/main.py
+  done_when:
+  - Every public or potentially public Uvicorn app trusts forwarded proxy headers.
+  - HTTPS redirect and trusted-host behavior are centralized and enabled consistently.
+- id: P1-007
+  title: Configure Keycloak for reverse proxy and public HTTPS hostname
+  depends_on:
+  - P1-002
+  - P1-003
+  - P1-004
+  target_files:
+    modify:
+    - compose/docker-compose.yml
+    - .env.example
+  actions:
+  - type: update_keycloak_service_env
+    path: compose/docker-compose.yml
+    service_name: keycloak
+    vars:
+      KC_PROXY_HEADERS: xforwarded
+      KC_HOSTNAME: https://auth.dibaso.test
+  - type: preserve_backend_keycloak_url_for_phase_1
+    path: .env.example
+    instruction: Leave KEYCLOAK_URL pointing to internal http://keycloak:8080 in phase 1 unless the backend OIDC fetch path is explicitly migrated and trusted.
+  validation:
+  - 'rg -n "KC_PROXY_HEADERS: xforwarded|KC_PROXY_HEADERS=xforwarded" compose/docker-compose.yml'
+  - 'rg -n "KC_HOSTNAME: https://auth\.dibaso\.test|KC_HOSTNAME=https://auth\.dibaso\.test" compose/docker-compose.yml'
+  done_when:
+  - Keycloak knows its public HTTPS hostname.
+  - Forwarded proxy headers are trusted so login redirects and issuer/origin behavior work behind the TLS proxy.
+- id: P1-008
+  title: Update UI, PWA, and documentation to treat HTTPS public origins as the default
+  depends_on:
+  - P1-004
+  - P1-006
+  - P1-007
+  target_files:
+    modify:
+    - apps/ui_shell/src/lib/server/backend.ts
+    - README.md
+    - apps/core_api/README.md
+    - apps/agent_api/README.md
+  actions:
+  - type: inspect_and_preserve_backend_split
+    path: apps/ui_shell/src/lib/server/backend.ts
+    instruction: Keep DIBASO_API_BASE_URL as the server-side internal URL source. Keep VITE_DIBASO_API_BASE_URL as the browser/public URL source. Do not collapse them into one variable.
+  - type: replace_http_docs_examples
+    paths:
+    - README.md
+    - apps/core_api/README.md
+    - apps/agent_api/README.md
+    instruction: Replace browser-facing examples that use raw http://localhost or raw host ports with HTTPS public hostnames served through Caddy.
+  - type: document_secure_context_requirement
+    paths:
+    - README.md
+    instruction: Explain that service worker, notifications, and push must run on the HTTPS origin and that raw host ports are not the default public entrypoint anymore.
+  validation:
+  - rg -n "http://localhost:4173|http://localhost:8010|http://localhost:8080" README.md apps/core_api/README.md apps/agent_api/README.md || true
+  done_when:
+  - Public-facing documentation normalizes HTTPS public hostnames.
+  - The UI environment split between internal SSR URLs and public browser URLs remains explicit.
+- id: P1-009
+  title: Add local certificate generation and host-resolution guidance for developers
+  depends_on:
+  - P1-001
+  - P1-003
+  target_files:
+    create:
+    - docs/implementation/https_local_dev.md
+    - scripts/generate_local_tls.sh
+  actions:
+  - type: write_text
+    path: docs/implementation/https_local_dev.md
+    content: |-
+      Local HTTPS workflow
+
+      1. Install mkcert on the developer machine.
+      2. Run mkcert -install.
+      3. Generate certificates into secrets/tls/local for:
+         - app.dibaso.test
+         - auth.dibaso.test
+         - api.dibaso.test
+         - agent.dibaso.test
+         - mcp.dibaso.test
+         - knowledge.dibaso.test
+      4. Add local host resolution, for example:
+         127.0.0.1 app.dibaso.test auth.dibaso.test api.dibaso.test agent.dibaso.test mcp.dibaso.test knowledge.dibaso.test
+      5. Start compose and open https://app.dibaso.test.
+
+      Never commit generated certificate or private-key files.
+  - type: write_text
+    path: scripts/generate_local_tls.sh
+    content: |-
+      #!/usr/bin/env bash
+      set -euo pipefail
+
+      mkdir -p secrets/tls/local
+
+      mkcert -install
+      mkcert -cert-file secrets/tls/local/app.dibaso.test.crt -key-file secrets/tls/local/app.dibaso.test.key app.dibaso.test
+      mkcert -cert-file secrets/tls/local/auth.dibaso.test.crt -key-file secrets/tls/local/auth.dibaso.test.key auth.dibaso.test
+      mkcert -cert-file secrets/tls/local/api.dibaso.test.crt -key-file secrets/tls/local/api.dibaso.test.key api.dibaso.test
+      mkcert -cert-file secrets/tls/local/agent.dibaso.test.crt -key-file secrets/tls/local/agent.dibaso.test.key agent.dibaso.test
+      mkcert -cert-file secrets/tls/local/mcp.dibaso.test.crt -key-file secrets/tls/local/mcp.dibaso.test.key mcp.dibaso.test
+      mkcert -cert-file secrets/tls/local/knowledge.dibaso.test.crt -key-file secrets/tls/local/knowledge.dibaso.test.key knowledge.dibaso.test
+
+      echo ""
+      echo "[AUDIT NOTE] You may alternatively generate a single wildcard certificate:"
+      echo "  mkcert -cert-file secrets/tls/local/dibaso.test.crt \\"
+      echo "         -key-file secrets/tls/local/dibaso.test.key \\"
+      echo "         '*.dibaso.test' dibaso.test"
+      echo "Then update the Caddyfile to use the wildcard cert for all site blocks."
+      echo ""
+  - type: chmod
+    path: scripts/generate_local_tls.sh
+    mode: +x
+  validation:
+  - bash -n scripts/generate_local_tls.sh
+  - test -f docs/implementation/https_local_dev.md
+  done_when:
+  - Developers have a repeatable documented way to create local certificates.
+  - The certificate workflow writes only under secrets/tls/local.
+- id: P1-010
+  title: Run validation for redirects, certificates, secure context, and auth flows
+  depends_on:
+  - P1-001
+  - P1-002
+  - P1-003
+  - P1-004
+  - P1-005
+  - P1-006
+  - P1-007
+  - P1-008
+  - P1-009
+  target_files:
+    create:
+    - docs/implementation/https_validation_checklist.txt
+  actions:
+  - type: write_text
+    path: docs/implementation/https_validation_checklist.txt
+    content: |-
+      Validation checklist
+
+      1. docker compose config succeeds.
+      2. Caddyfile validates.
+      3. The stack starts with caddy as the only browser-facing ingress.
+      4. curl -I http://app.dibaso.test returns a redirect to https://app.dibaso.test.
+      5. curl -I http://api.dibaso.test returns a redirect to https://api.dibaso.test.
+      6. The browser shows valid certificates for app/auth/api hostnames.
+      7. No mixed-content requests appear in browser devtools.
+      8. Service worker registration succeeds on https://app.dibaso.test.
+      9. Push subscription and test notification flows succeed over HTTPS.
+      10. Keycloak login and redirect back to the app use HTTPS URLs only.
+
+      Automated smoke tests (run after stack is up):
+        curl -sSk -o /dev/null -w '%{redirect_url}' http://app.dibaso.test | grep -q 'https://'
+        curl -sSk -o /dev/null -w '%{redirect_url}' http://api.dibaso.test | grep -q 'https://'
+        curl -sSk https://api.dibaso.test/health | grep -q '"status"'
+        curl -sSk https://app.dibaso.test | grep -q '</html>'
+  validation:
+  - docker compose -f compose/docker-compose.yml config >/dev/null
+  - test -f docs/implementation/https_validation_checklist.txt
+  done_when:
+  - There is a concrete post-change validation checklist covering redirects, certificates, secure context behavior, and Keycloak auth.
+  - Automated smoke tests for redirect and health endpoints are documented and runnable.
+rollback_procedure:
+  description: >
+    If any task breaks the stack, revert to the backup branch/commit created
+    before changes. Tasks are designed to be independently revertible via git.
+  steps:
+  - "git stash or git checkout -- <files> for partial reverts."
+  - "git reset --hard <backup-commit> for full revert."
+  - "docker compose down && docker compose up -d --build to restart from clean state."
+  note: >
+    [AUDIT] The original plan required create_backup_branch_or_commit_before_changes
+    but did not define a rollback procedure. This section closes that gap.
+final_acceptance_criteria:
+- Browser users reach Dibaso through HTTPS only in the default compose setup.
+- HTTP requests for public hostnames redirect to HTTPS.
+- No raw public host ports remain for ui-shell, keycloak, core-api, agent-api, mcp-server, knowledge-service, or worker in the default public compose path.
+- Certificates and private keys live under secrets/tls and are not synced to git.
+- FastAPI apps trust proxy headers and apply shared HTTPS security behavior.
+- Keycloak is proxy-aware and uses the public HTTPS hostname.
+- The UI, service worker, notifications, and push use HTTPS public origins.
+- Documentation and environment examples no longer normalize plain HTTP for browser-facing access.
+- Automated smoke tests for HTTP-to-HTTPS redirect and /health pass.
+web_references:
+- name: FastAPI HTTPS and reverse proxy
+  url: https://fastapi.tiangolo.com/deployment/https/
+- name: FastAPI behind a proxy
+  url: https://fastapi.tiangolo.com/advanced/behind-a-proxy/
+- name: FastAPI middleware
+  url: https://fastapi.tiangolo.com/advanced/middleware/
+- name: Uvicorn settings
+  url: https://www.uvicorn.org/settings/
+- name: Keycloak reverse proxy
+  url: https://www.keycloak.org/server/reverseproxy
+- name: Keycloak hostname configuration
+  url: https://www.keycloak.org/server/hostname
+- name: MDN Service Worker API
+  url: https://developer.mozilla.org/en-US/docs/Web/API/Service_Worker_API
+- name: MDN Push API
+  url: https://developer.mozilla.org/en-US/docs/Web/API/Push_API
+- name: MDN Notifications API
+  url: https://developer.mozilla.org/en-US/docs/Web/API/Notifications_API/Using_the_Notifications_API
+- name: MDN Strict-Transport-Security
+  url: https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Strict-Transport-Security
+- name: Caddy reverse proxy quick start
+  url: https://caddyserver.com/docs/quick-starts/reverse-proxy
+- name: Caddy tls directive
+  url: https://caddyserver.com/docs/caddyfile/directives/tls
+- name: mkcert
+  url: https://github.com/FiloSottile/mkcert
+known_risks:
+- id: RISK-001
+  severity: medium
+  title: Worker service port exposed on host
+  description: >
+    The worker service (port 8060) was not in the original plan's port-handling
+    scope. It is not browser-facing but exposes /health and /metrics on the host.
+    P1-002 has been updated to convert it to expose-only.
+- id: RISK-002
+  severity: medium
+  title: Trusted proxy IPs set to wildcard
+  description: >
+    DIBASO_TRUSTED_PROXY_IPS='*' trusts forwarded headers from any source IP.
+    Acceptable for local dev. Must be restricted to the Caddy container IP or
+    Docker network subnet in staging/production to prevent header spoofing.
+- id: RISK-003
+  severity: low
+  title: Double HTTP-to-HTTPS redirect layer
+  description: >
+    Caddy redirects HTTP to HTTPS at the edge. FastAPI's HTTPSRedirectMiddleware
+    provides defense-in-depth but creates a subtle interaction if requests bypass
+    Caddy. Mitigated by proxy_headers=True on Uvicorn, but operators should
+    understand the layering.
+- id: RISK-004
+  severity: low
+  title: edge-orchestrator wired but not publicly routed
+  description: >
+    P1-006 wires configure_http_security into edge-orchestrator, but no Caddy
+    route exists for it. HTTPSRedirectMiddleware on a non-publicly-routed service
+    is harmless but inconsistent. Documented as intentional future-proofing.
+- id: RISK-005
+  severity: low
+  title: No rollback procedure was defined
+  description: >
+    Original plan required backup branch/commit but did not define rollback steps.
+    A rollback_procedure section has been added to close this gap.
+- id: RISK-006
+  severity: low
+  title: Per-host certificates create maintenance friction
+  description: >
+    The plan generates 6 separate cert/key pairs. A single wildcard certificate
+    for *.dibaso.test would simplify the Caddyfile and adding new subdomains.
+    The generate_local_tls.sh script now includes a note about this option.

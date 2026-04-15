@@ -1,0 +1,13 @@
+{
+  "generated_tests": [
+    "schema_tables_exist",
+    "api_roundtrip_create_bank_account",
+    "local_validation_iban_bic",
+    "external_validation_warning_only",
+    "ui_tabs_present",
+    "portal_hidden",
+    "default_account_uniqueness",
+    "extension_concurrence",
+    "migration_additive"
+  ]
+}

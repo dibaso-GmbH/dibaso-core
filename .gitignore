@@ -1,0 +1,68 @@
+# Python
+__pycache__/
+*.py[cod]
+*.so
+*.pyd
+*.pyo
+*.egg-info/
+.dist/
+build/
+.venv/
+.venv-*/
+.env
+.env.*
+!.env.example
+
+# Logs & artifacts
+*.log
+*.sqlite
+data/
+tmp/
+.cache/
+.DS_Store
+
+# IDE
+.vscode/
+.idea/
+
+# Rust
+target/
+
+# OS / misc
+Thumbs.db
+
+# Rust / maturin
+/target/
+**/*.so
+**/*.pyd
+**/*.dll
+**/*.dylib
+
+# Frontend
+node_modules/
+.pnpm-store/
+apps/ui_shell/.svelte-kit/
+apps/ui_shell/build/
+
+# TLS certs and private keys
+secrets/tls/**
+!secrets/tls/
+!secrets/tls/.gitkeep
+!secrets/tls/README.txt
+
+# Skill extractor outputs
+.skill_extractor_cache.json
+scripts/skill_extractor/extracted_skills/
+
+# Local settings overrides (tracked example: settings.toml.example)
+settings.toml
+settings.local.toml
+
+# Local Garage/S3 data
+.tmp_garage_data/
+# Coverage outputs
+coverage-html/
+.coverage
+htmlcov/
+# Dist artifacts
+dist/

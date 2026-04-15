@@ -1,0 +1,152 @@
+# dibaso Central Settings — Example Configuration
+#
+# Copy this file to settings.toml and adjust values for your environment.
+# This file is tracked in the repository; settings.toml may contain local
+# overrides and should be .gitignored if it holds secrets.
+#
+# Every value can be overridden by an equally-named environment variable.
+#
+# Key naming:
+#   TOML field name (lowercased) → env var name (UPPERCASED)
+#   Sections are purely organisational; the field name alone determines
+#   the matching env var.  Example:  keycloak_url  →  KEYCLOAK_URL
+#
+# Path: controlled by DIBASO_SETTINGS env var (default: settings.toml)
+
+# ---------------------------------------------------------------------------
+# Common
+# ---------------------------------------------------------------------------
+[common]
+dibaso_env                = "local"          # Environment name: local | staging | production
+dibaso_log_level          = "INFO"           # Python log level: DEBUG | INFO | WARNING | ERROR
+dibaso_auth_mode          = "dev"            # Auth mode: dev (header-based) | keycloak (OIDC)
+dibaso_allow_insecure_auth = "false"         # Allow unencrypted auth tokens (dev only)
+dibaso_ui_allowed_origins = "https://app.dibaso.test"  # CORS allowed origins
+
+# ---------------------------------------------------------------------------
+# Dev auth fallback headers (used when auth_mode = "dev")
+# ---------------------------------------------------------------------------
+[dev_auth]
+dibaso_dev_tenant_id      = "00000000-0000-0000-0000-000000000001"
+dibaso_dev_principal_id   = "00000000-0000-0000-0000-000000000010"
+dibaso_dev_principal_type = "HUMAN"          # HUMAN | AGENT
+dibaso_dev_roles          = "tenant_user,extension_admin"
+dibaso_dev_scopes         = "openid profile email"
+dibaso_dev_tenant_group_id = ""
+dibaso_dev_tenant_ids     = "00000000-0000-0000-0000-000000000001"
+
+# ---------------------------------------------------------------------------
+# Database
+# ---------------------------------------------------------------------------
+# Special: load_database_dsn() reads host/port/db/user/password directly
+# and maps them to DATABASE_HOST, DATABASE_PORT, etc.
+[database]
+host     = "localhost"
+port     = 5432
+db       = "dibaso"
+user     = "dibaso"
+password = "dibaso"                          # Use env var in production
+
+# ---------------------------------------------------------------------------
+# Keycloak (identity provider)
+# ---------------------------------------------------------------------------
+[keycloak]
+keycloak_url              = "http://keycloak:8080"
+keycloak_realm            = "dibaso"
+keycloak_client_id        = "dibaso-local"
+keycloak_verify_audience  = "true"
+
+# ---------------------------------------------------------------------------
+# Garage (S3-compatible object storage)
+# ---------------------------------------------------------------------------
+[garage]
+garage_endpoint   = "http://garage:3900"
+garage_access_key = "GK0123456789abcdef01234567"  # Use env var in production
+garage_secret_key = ""                             # Use env var in production
+garage_bucket     = "dibaso-artifacts"
+garage_region     = "garage"
+
+# ---------------------------------------------------------------------------
+# Internal service URLs (backend-to-backend)
+# ---------------------------------------------------------------------------
+[services]
+core_api_url        = "http://core-api:8010"
+agent_api_url       = "http://agent-api:8020"
+mcp_server_url      = "http://mcp-server:8030"
+dibaso_api_base_url = "http://core-api:8010"
+
+# ---------------------------------------------------------------------------
+# Public HTTPS URLs (browser-facing)
+# ---------------------------------------------------------------------------
+[public_urls]
+dibaso_public_ui_url        = "https://app.dibaso.test"
+dibaso_public_auth_url      = "https://auth.dibaso.test"
+dibaso_public_core_api_url  = "https://api.dibaso.test"
+dibaso_public_agent_api_url = "https://agent.dibaso.test"
+dibaso_public_mcp_url       = "https://mcp.dibaso.test"
+
+# ---------------------------------------------------------------------------
+# OpenTelemetry
+# ---------------------------------------------------------------------------
+[otel]
+otel_exporter_otlp_endpoint = ""             # e.g., "http://otel-collector:4317"
+otel_service_name           = "dibaso-local"
+
+# ---------------------------------------------------------------------------
+# Web Push / PWA notifications
+# ---------------------------------------------------------------------------
+# Generate VAPID keys with: python scripts/generate_vapid_keys.py
+[web_push]
+dibaso_web_push_vapid_public_key  = ""       # Base64url-encoded VAPID public key
+dibaso_web_push_vapid_private_key = ""       # Base64url-encoded VAPID private key
+dibaso_web_push_subject           = "mailto:ops@example.invalid"
+dibaso_web_push_ttl_seconds       = "300"
+dibaso_web_push_icon_path         = "/icons/pwa-192x192.png"
+dibaso_web_push_badge_path        = "/icons/badge-72x72.png"
+
+# ---------------------------------------------------------------------------
+# HTTP / TLS
+# ---------------------------------------------------------------------------
+[http]
+dibaso_trusted_proxy_ips       = "*"         # Comma-separated or "*" for all
+dibaso_enforce_https_redirect  = "false"     # Enable in production with TLS
+dibaso_allowed_hosts           = ""          # Comma-separated allowed host headers
+dibaso_heartbeat_seconds       = "15"
+tls_mode                       = "static"   # static | acme
+dibaso_domain                  = "dibaso.test"
+
+# ---------------------------------------------------------------------------
+# AI runtime
+# ---------------------------------------------------------------------------
+# See infra/ai/README.md for the full configuration precedence:
+#   env vars (DIBASO_AI_*) > settings.toml [ai] > model-registry.yaml > defaults
+[ai]
+provider_alias = "openai_compat"             # Provider key from model-registry.yaml
+model_alias    = "mistral-small-latest"      # Model alias for the selected provider
+base_url       = "https://api.mistral.ai/v1" # Provider endpoint base URL
+api_key        = ""                          # API key — use DIBASO_AI_API_KEY env var in prod
+timeout_seconds         = 30.0               # HTTP request timeout
+max_connections         = 20                 # httpx connection pool maximum
+max_keepalive_connections = 10               # httpx keep-alive pool
+
+[ai.retry]
+max_attempts       = 2                       # Total attempts (1 = no retry)
+base_delay_seconds = 0.1                     # Initial retry backoff delay
+max_delay_seconds  = 1.0                     # Cap on exponential backoff delay
+jitter             = true                    # Add random jitter to retry delays
+
+[ai.circuit]
+failure_threshold   = 3                      # Consecutive failures before circuit opens
+open_seconds        = 30.0                   # How long circuit stays open
+half_open_max_trials = 1                     # Probes allowed during half-open state
+
+[ai.concurrency]
+limit = 8                                    # Max concurrent AI requests
+mode  = "queue"                              # queue (wait) | reject (fail-fast)
+
+[ai.fallbacks]
+# Each [[ai.fallbacks.targets]] block defines one fallback provider/model.
+# Uncomment and duplicate to add fallbacks.
+# [[ai.fallbacks.targets]]
+# provider_alias = "openai_compat"
+# model_alias    = "open-mistral-nemo"

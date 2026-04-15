@@ -1,0 +1,21 @@
+name: compose_bundle
+purpose: Create or update a dibaso extension bundle safely
+steps:
+  - id: discover_packages
+    instruction: Load all selected extension manifests and verify they exist.
+  - id: validate_manifests
+    instruction: Check manifest completeness, framework version compatibility, and required secrets.
+  - id: detect_conflicts
+    instruction: Detect hard conflicts and soft collisions before planning.
+  - id: resolve_order
+    instruction: Build a deterministic DAG order using dependencies, before/after rules, and bundle overrides.
+  - id: merge_snapshots
+    instruction: Merge metadata patches, UI diffs, MCP diffs, and security posture into one effective snapshot.
+  - id: classify_migrations
+    instruction: Mark each migration as ADDITIVE_SAFE, ADDITIVE_REQUIRES_BACKFILL, DESTRUCTIVE, or MANUAL.
+  - id: build_test_plan
+    instruction: Combine standard framework suite with extension-specific suites and composition sanity checks.
+  - id: stop_conditions
+    instruction: Stop and request human review if a hard conflict exists, a destructive migration exists, required secrets are missing, or security classification is sensitive.
+  - id: emit_plan
+    instruction: Produce activation plan, bundle summary, effective snapshot hash, and HITL requirement.

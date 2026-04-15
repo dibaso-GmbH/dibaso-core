@@ -1,0 +1,630 @@
+version: 1
+artifact_type: naming_remediation_plan
+plan_id: dibaso-naming-remediation
+repository_baseline: dibaso-core
+status: proposed
+purpose: >
+  Normalize naming across the repository so that each architectural term has one
+  clear role. The goal is to reduce ambiguity for human contributors and future
+  agents, especially around overloaded words such as core, service, worker,
+  engine, and gateway.
+
+objectives:
+  - establish a single canonical product/repository name
+  - define a strict naming taxonomy for apps, libraries, crates, docs, and SQL artifacts
+  - remove ambiguous or misleading names that imply responsibilities the OSS repo does not own
+  - align documentation terminology with architectural intent
+  - provide a deterministic rename order with minimal disruption
+
+scope:
+  in_scope:
+    - repository-level naming
+    - deployable application names
+    - shared library names
+    - crate names
+    - selected infrastructure SQL artifact names
+    - documentation wording and terminology
+  out_of_scope:
+    - business-domain schema redesign
+    - API contract redesign unrelated to naming
+    - code-level refactors not required by renames
+    - brand/logo/visual identity redesign beyond canonical repo/framework naming
+
+principles:
+  - one_word_one_role
+  - avoid_overloaded_terms
+  - prefer_boundary_honesty_over_marketing
+  - preserve_existing_good_names_when_they_match_the_taxonomy
+  - rename_highest_ambiguity_components_first
+  - update_docs_and_tests_in_the_same_change_as_code_renames
+
+canonical_product_naming:
+  keep:
+    - dibaso-core
+  historical_aliases:
+    - dibaso-rad-framework
+    - dibaso CORE
+  rules:
+    - use "dibaso-core" as the canonical product, repository, and framework name in active documentation
+    - historical aliases may remain only in archived docs, migration notes, or compatibility references
+    - do not mix multiple active public names in README, roadmap, release notes, or component docs
+
+naming_taxonomy:
+  deployable_apps:
+    api:
+      suffix: "_api"
+      use_for:
+        - deterministic or orchestrated HTTP APIs owned by the framework
+      examples:
+        - core_api
+        - agent_api
+      avoid_for:
+        - external protocol servers
+        - facade/gateway components
+    server:
+      suffix: "_server"
+      use_for:
+        - protocol-defined external servers
+      examples:
+        - mcp_server
+      rationale: >
+        Use "server" only when the protocol itself uses server terminology, as MCP does.
+    gateway:
+      suffix: "_gateway"
+      use_for:
+        - facade
+        - adapter
+        - boundary proxy
+        - external or proprietary system integration surface
+      examples:
+        - enterprise_core_gateway
+        - edge_gateway
+        - semantic_core_gateway
+      avoid_for:
+        - fully implemented in-repo domain engines
+    worker:
+      suffix: "_worker"
+      use_for:
+        - backend background job execution services
+      examples:
+        - job_worker
+        - background_worker
+      avoid_for:
+        - browser service workers
+        - generic references in docs without qualification
+    shell:
+      suffix: "_shell"
+      use_for:
+        - user-facing application shells
+      examples:
+        - ui_shell
+
+  shared_libraries:
+    runtime:
+      suffix: "_runtime"
+      use_for:
+        - execution policy
+        - provider lifecycle
+        - deadlines
+        - retries
+        - circuit breakers
+        - concurrency
+      examples:
+        - dibaso_ai_runtime
+    contracts:
+      suffix: "_contracts"
+      use_for:
+        - typed interface models
+        - API DTOs
+        - schema contracts
+      future_examples:
+        - dibaso_enterprise_core_contracts
+        - dibaso_semantic_core_contracts
+    client:
+      suffix: "_client"
+      use_for:
+        - typed clients for external or proprietary services
+      future_examples:
+        - dibaso_enterprise_core_client
+        - dibaso_semantic_core_client
+    adapter:
+      suffix: "_adapter"
+      use_for:
+        - internal integration shim layers inside libraries
+      avoid_for:
+        - top-level deployable apps
+    common:
+      suffix: "_common"
+      use_for:
+        - established shared cross-cutting library only
+      notes:
+        - dibaso_common may remain for now
+        - avoid turning dibaso_common into an unbounded dumping ground
+
+reserved_terms:
+  core:
+    allowed_meanings:
+      - product identity: dibaso-core
+      - deterministic main API: core_api
+      - Rust compute layer: dibaso_rust_core (justified — it IS the core compute engine that Python delegates to)
+      - external product proper noun: Enterprise Core (ORPRA.AI RAG module — proper noun, not generic "core")
+    forbidden_patterns:
+      - use as a suffix or prefix for unrelated crates, demos, schemas, or helper modules
+      - generic/unqualified use of "core" for new components that are not the main API or product identity
+  server:
+    allowed_meanings:
+      - protocol server only
+  gateway:
+    allowed_meanings:
+      - facade to external or proprietary systems
+  worker:
+    allowed_meanings:
+      - backend async job runner
+    notes:
+      - in documentation, distinguish clearly between "job worker" and "PWA service worker"
+  runtime:
+    allowed_meanings:
+      - execution/runtime policy libraries
+  engine:
+    allowed_meanings:
+      - pure algorithmic subsystem only
+    notes:
+      - use sparingly
+      - avoid for networked services, orchestration layers, or vague branding
+  service:
+    policy: avoid_in_new_names_unless_unavoidable
+    rationale: >
+      "service" is too generic and currently overloaded across backend apps, helper modules,
+      and browser service-worker terminology.
+
+keep_rename_matrix:
+  - target: repository_name
+    current_names:
+      - dibaso-rad-framework
+      - dibaso CORE
+      - dibaso-core
+    decision: keep
+    canonical_name: dibaso-core
+    action: relabel_historical_aliases
+    reason: >
+      dibaso-core is the clearest, shortest, and most coherent public name.
+  - target: apps/core_api
+    current_name: apps/core_api
+    decision: keep
+    canonical_name: apps/core_api
+    reason: >
+      This is the one place where "core" is justified because it is the deterministic main API.
+    doc_rule: use_core_api_consistently
+  - target: apps/agent_api
+    current_name: apps/agent_api
+    decision: keep
+    canonical_name: apps/agent_api
+    reason: clear, accurate, and parallel to core_api
+  - target: apps/mcp_server
+    current_name: apps/mcp_server
+    decision: keep
+    canonical_name: apps/mcp_server
+    reason: MCP explicitly uses the term "server"
+  - target: apps/ui_shell
+    current_name: apps/ui_shell
+    decision: keep
+    canonical_name: apps/ui_shell
+    reason: >
+      Accurate for a user-facing shell and avoids overclaiming as a general frontend platform
+  - target: apps/worker
+    current_name: apps/worker
+    decision: rename
+    canonical_name: apps/job_worker
+    alternatives:
+      - apps/background_worker
+    reason: >
+      Distinguishes the backend async job runner from the browser PWA service worker
+      and prepares the repo for more specialized workers later.
+  - target: apps/edge_orchestrator
+    current_name: apps/edge_orchestrator
+    decision: rename
+    canonical_name: apps/edge_gateway
+    alternatives:
+      - apps/robotics_gateway
+    reason: >
+      The OSS repo currently exposes a boundary/facade rather than the full orchestration engine.
+      "gateway" better matches the actual role.
+  - target: apps/knowledge_service
+    current_name: apps/knowledge_service
+    decision: rename
+    canonical_name: apps/enterprise_core_gateway
+    alternatives:
+      - apps/knowledge_gateway
+      - apps/enterprise_core_adapter
+    reason: >
+      Enterprise Core is an external ORPRA.AI RAG module. This OSS app is a gateway that
+      exposes in-app RAG capabilities served by that external service. The name
+      enterprise_core_gateway clearly communicates the boundary role. "core" here is a
+      proper noun (the product name), not the generic overloaded term.
+    priority_note: highest_priority_rename
+    external_service:
+      name: Enterprise Core
+      vendor: ORPRA.AI
+      type: RAG (Retrieval-Augmented Generation)
+      relationship: >-
+        The OSS gateway delegates document ingestion, retrieval, and search to the
+        external Enterprise Core RAG service. The gateway handles auth, tenancy,
+        observability, and protocol translation.
+  - target: libs/dibaso_ai_runtime
+    current_name: libs/dibaso_ai_runtime
+    decision: keep
+    canonical_name: libs/dibaso_ai_runtime
+    reason: >
+      Good use of "runtime" and accurately describes responsibility.
+  - target: libs/dibaso_ai_runtime/service.py
+    current_name: libs/dibaso_ai_runtime/service.py
+    decision: rename
+    canonical_name: libs/dibaso_ai_runtime/runtime_service.py
+    alternatives:
+      - libs/dibaso_ai_runtime/client_runtime.py
+      - libs/dibaso_ai_runtime/orchestrator.py
+    reason: >
+      service.py is too generic inside a runtime package.
+  - target: libs/dibaso_common
+    current_name: libs/dibaso_common
+    decision: keep_for_now
+    canonical_name: libs/dibaso_common
+    reason: already established and renaming now would cause too much churn
+    longer_term_note: gradually_split_when_scope_becomes_too_broad
+  - target: crates/dibaso_rust_core
+    current_name: crates/dibaso_rust_core
+    decision: keep
+    canonical_name: crates/dibaso_rust_core
+    reason: >
+      This crate IS the core compute engine — all performance-critical logic outsourced from
+      Python to Rust lives here (normalization, phonetic encoding, hashing, and future additions).
+      The "rust" prefix disambiguates it from the product name (dibaso-core) and the main API
+      (core_api). The crate will grow to include all processing-heavy logic, so a narrow name
+      like "primitives" or "normalization" would be quickly outgrown.
+  - target: infra/postgres/initdb/02_demo_core_schema.sql
+    current_name: infra/postgres/initdb/02_demo_core_schema.sql
+    decision: rename
+    canonical_name: infra/postgres/initdb/02_demo_schema.sql
+    reason: >
+      The word "core" is unnecessary and contributes to overload.
+
+documentation_term_fixes:
+  replace_phrases:
+    - find: knowledge service
+      when_meaning: external_rag_boundary
+      replace_with_options:
+        - Enterprise Core gateway
+        - ORPRA.AI Enterprise Core RAG boundary
+        - external RAG service integration
+    - find: edge orchestrator
+      when_meaning: oss_boundary_facade
+      replace_with_options:
+        - edge gateway
+        - robotics gateway
+    - find: worker
+      when_meaning: browser_context
+      replace_with: PWA service worker
+    - find: worker
+      when_meaning: backend_async_job_runner
+      replace_with: job worker
+  notes:
+    - do not use "worker" generically in docs without qualifier
+    - use "core_api" consistently; avoid mixing with "core service" or "dibaso core backend"
+    - do not describe gateway components as full in-repo engines
+
+recommended_rename_order:
+  priority_1:
+    description: highest_value_least_ambiguity
+    tasks:
+      - from: apps/knowledge_service
+        to: apps/enterprise_core_gateway
+      - from: apps/edge_orchestrator
+        to: apps/edge_gateway
+      - from: repo/docs canonical naming variants
+        to: dibaso-core
+  priority_2:
+    description: clarity_improvements
+    tasks:
+      - from: apps/worker
+        to: apps/job_worker
+      - from: libs/dibaso_ai_runtime/service.py
+        to: libs/dibaso_ai_runtime/runtime_service.py
+  priority_3:
+    description: lower_level_cleanup
+    tasks:
+      - from: crates/dibaso_rust_core
+        to: crates/dibaso_rust_primitives
+      - from: infra/postgres/initdb/02_demo_core_schema.sql
+        to: infra/postgres/initdb/02_demo_schema.sql
+
+workstreams:
+  - id: NRM-001
+    title: canonicalize public product naming
+    purpose: >
+      Ensure the repo has one active public name so all contributor-facing docs and future automation
+      can treat dibaso-core as the single source of truth.
+    depends_on: []
+    create: []
+    modify:
+      - README.md
+      - TECHNICAL_README.md
+      - ROADMAP.md
+      - CHECKLIST_INDEX.md
+      - RELEASE_NOTES.md
+      - docs/architecture/README.md
+      - docs/agents/README.md
+      - docs/examples/README.md
+      - docs/maintenance/README_REMEDIATION_PLAN.md
+      - artifact-manifest.json
+      - any component README or checklist still using dibaso-rad-framework or dibaso CORE as active name
+    tasks:
+      - replace active product/repo references with "dibaso-core"
+      - relabel older names as historical aliases where retention is useful
+      - ensure versioned release docs refer to the canonical name consistently
+    acceptance_criteria:
+      - no active root or component doc presents dibaso-rad-framework as the primary current name
+      - dibaso CORE appears only as stylistic or historical context if retained at all
+      - README and TECHNICAL_README use dibaso-core consistently
+    validation:
+      - grep for "dibaso-rad-framework" and confirm only historical references remain
+      - grep for "dibaso CORE" and confirm only historical/stylistic references remain
+
+  - id: NRM-002
+    title: rename knowledge boundary app to Enterprise Core gateway
+    purpose: >
+      Align the OSS component name with its architectural role as a gateway to the external
+      ORPRA.AI Enterprise Core RAG module. The current name "knowledge_service" implies the
+      OSS repo ships a full knowledge engine, when it actually provides a boundary/facade that
+      delegates RAG operations to the external Enterprise Core service.
+    depends_on:
+      - NRM-001
+    create: []
+    modify:
+      - apps/knowledge_service/**
+      - apps/knowledge_service/pyproject.toml (package name and entry points)
+      - apps/knowledge_service/src/knowledge_service/ (rename Python package dir)
+      - compose/docker-compose.yml
+      - compose/docker-compose.dev-fast.yml
+      - compose/docker-compose.dev-secure.yml
+      - docker-bake.hcl
+      - settings.toml (service URLs if applicable)
+      - any imports, bake targets, docs, tests, and scripts that point to apps/knowledge_service
+    tasks:
+      - rename directory apps/knowledge_service -> apps/enterprise_core_gateway
+      - rename Python package dir src/knowledge_service/ -> src/enterprise_core_gateway/
+      - update pyproject.toml name, package references, and console_scripts entry points
+      - update Dockerfile paths, compose service names, and bake targets
+      - update all compose files (main, dev-fast, dev-secure) service names and image refs
+      - update README to describe Enterprise Core as an external ORPRA.AI RAG module
+      - update AGENT_CHECKLIST to reflect gateway/boundary role and external service dependency
+      - update docs to remove wording that implies the proprietary RAG logic lives in OSS
+      - update test imports and any integration test references
+    acceptance_criteria:
+      - all source and docs use enterprise_core_gateway or clearly documented equivalent
+      - README explicitly identifies Enterprise Core as an external ORPRA.AI RAG service
+      - no active docs describe the OSS repo as containing the full knowledge/RAG engine
+      - tests and compose references resolve the new path/name correctly
+      - pyproject.toml has correct package name
+    validation:
+      - grep for "knowledge_service" and verify only acceptable historical or compatibility mentions remain
+      - verify import/module references compile after rename
+      - verify compose up resolves the renamed service
+
+  - id: NRM-003
+    title: rename edge boundary app
+    purpose: >
+      Bring the OSS edge component name in line with its role as a gateway/facade instead of a full orchestration engine.
+    depends_on:
+      - NRM-001
+    create: []
+    modify:
+      - apps/edge_orchestrator/**
+      - apps/edge_orchestrator/pyproject.toml
+      - apps/edge_orchestrator/src/edge_orchestrator/ (rename Python package dir)
+      - compose/docker-compose.yml
+      - compose/docker-compose.dev-fast.yml
+      - compose/docker-compose.dev-secure.yml
+      - docker-bake.hcl
+      - docs referencing edge_orchestrator
+    tasks:
+      - rename apps/edge_orchestrator -> apps/edge_gateway
+      - update imports, build references, compose references, and docs
+      - rewrite README and AGENT_CHECKLIST terminology from "orchestrator" to "gateway" where appropriate
+    acceptance_criteria:
+      - active naming consistently uses edge_gateway
+      - docs no longer overstate orchestration capabilities in the OSS repo
+    validation:
+      - grep for "edge_orchestrator" and confirm only historical references remain
+
+  - id: NRM-004
+    title: disambiguate backend worker naming
+    purpose: >
+      Eliminate confusion between browser service workers and backend async job workers.
+    depends_on:
+      - NRM-001
+    create: []
+    modify:
+      - apps/worker/**
+      - docs referencing worker
+      - compose and build references
+    tasks:
+      - rename apps/worker -> apps/job_worker
+      - update imports, bake targets, compose names, and docs
+      - revise docs to use "PWA service worker" for browser context and "job worker" for backend context
+    acceptance_criteria:
+      - backend async app is named job_worker
+      - documentation clearly distinguishes job worker vs PWA service worker
+    validation:
+      - grep for standalone "worker" in active docs and confirm qualified usage where needed
+
+  - id: NRM-005
+    title: clarify runtime library entrypoint naming
+    purpose: >
+      Remove generic file-level naming inside dibaso_ai_runtime and make the library role easier to understand.
+    depends_on:
+      - NRM-001
+    create: []
+    modify:
+      - libs/dibaso_ai_runtime/service.py
+      - libs/dibaso_ai_runtime/__init__.py
+      - any imports/tests/docs referencing service.py
+    tasks:
+      - rename service.py -> runtime_service.py
+      - update imports and documentation
+      - ensure README uses runtime terminology consistently
+    acceptance_criteria:
+      - no active imports rely on libs/dibaso_ai_runtime/service.py
+      - runtime_service.py is the canonical entrypoint module name
+    validation:
+      - run repo-wide search for "dibaso_ai_runtime.service"
+
+  - id: NRM-006
+    title: keep Rust crate name
+    status: resolved_no_action
+    purpose: >
+      Originally proposed renaming crates/dibaso_rust_core to reduce "core" overload.
+      After review, the crate IS the core compute engine for Python→Rust delegation
+      (normalization, phonetic encoding, hashing, and all future processing-heavy logic).
+      The "rust" prefix already disambiguates from product name and main API.
+      A narrow name would be quickly outgrown as more algorithms are added.
+    decision: keep
+    canonical_name: crates/dibaso_rust_core
+    tasks: []
+    acceptance_criteria:
+      - crate retains the name dibaso_rust_core
+      - docs clarify it is the compute layer, not the product itself
+
+  - id: NRM-007
+    title: clean SQL artifact naming
+    purpose: >
+      Remove unnecessary use of "core" in demo/init SQL artifacts to reduce lexical overload.
+    depends_on:
+      - NRM-001
+    create: []
+    modify:
+      - infra/postgres/initdb/02_demo_core_schema.sql
+      - any references to that file in docs/scripts
+    tasks:
+      - rename 02_demo_core_schema.sql -> 02_demo_schema.sql
+      - update references
+    acceptance_criteria:
+      - file and references use 02_demo_schema.sql
+    validation:
+      - grep for "02_demo_core_schema.sql" and confirm no active references remain
+
+  - id: NRM-008
+    title: documentation terminology normalization
+    purpose: >
+      Normalize wording across docs so the same architectural concept is described consistently everywhere.
+    depends_on:
+      - NRM-002
+      - NRM-003
+      - NRM-004
+    create: []
+    modify:
+      - all README.md files
+      - all AGENT_CHECKLIST.md files
+      - docs/**
+    tasks:
+      - replace "knowledge service" with approved gateway/boundary phrasing when referring to the proprietary external system
+      - replace "edge orchestrator" with edge gateway / robotics gateway wording where the OSS boundary is meant
+      - replace ambiguous "worker" with "job worker" or "PWA service worker" depending on context
+      - ensure "core_api" is used consistently instead of mixed phrases like "core service" or "dibaso core backend"
+    acceptance_criteria:
+      - active docs use the naming taxonomy consistently
+      - architectural role is clear from wording without requiring prior project context
+    validation:
+      - sample audit of root docs, app READMEs, AGENT_CHECKLISTs, and architecture docs
+      - grep for deprecated terms and review remaining occurrences
+
+  - id: NRM-009
+    title: add naming taxonomy to contributor docs
+    purpose: >
+      Make the taxonomy part of the repo's governance so future humans and agents do not reintroduce ambiguity.
+    depends_on:
+      - NRM-008
+    create:
+      - docs/architecture/NAMING_TAXONOMY.md
+    modify:
+      - CHECKLIST_INDEX.md
+      - docs/agents/README.md
+      - docs/maintenance/README_REMEDIATION_PLAN.md
+      - CONTRIBUTING.md
+    tasks:
+      - create a short naming taxonomy reference from this plan
+      - link it from contributor-facing docs
+      - add a rule that new names must conform to the taxonomy
+    acceptance_criteria:
+      - contributors can find the taxonomy from root-level contributor docs
+      - future naming decisions have an explicit standard to follow
+    validation:
+      - verify links from root/contributor docs to NAMING_TAXONOMY.md
+
+recommended_execution_batches:
+  - batch: 1
+    includes:
+      - NRM-001
+      - NRM-002
+      - NRM-003
+    rationale: >
+      Establish the largest architectural boundary clarifications first.
+  - batch: 2
+    includes:
+      - NRM-004
+      - NRM-005
+    rationale: >
+      Clear the most visible term collisions in app and library naming.
+  - batch: 3
+    includes:
+      - NRM-007
+    rationale: >
+      Perform lower-level SQL artifact cleanup after top-level names are stabilized.
+      NRM-006 (Rust crate) resolved as keep — no action needed.
+  - batch: 4
+    includes:
+      - NRM-008
+      - NRM-009
+    rationale: >
+      Normalize docs and institutionalize the taxonomy once the physical renames are done.
+
+acceptance_gate:
+  criteria:
+    - canonical public name is dibaso-core across active docs
+    - apps are named according to suffix taxonomy
+    - no active component name overstates proprietary or missing functionality
+    - docs distinguish PWA service worker from job worker
+    - reserved terms are used consistently
+    - contributor docs contain the naming taxonomy reference
+  final_validation:
+    - run repository-wide grep for deprecated active names and review each match
+    - ensure compose/build/test paths still resolve after renames
+    - ensure docs links remain valid
+    - ensure README index generation is rerun after README changes
+
+stop_conditions:
+  - stop if a rename would break public package import paths that must remain stable without an explicit compatibility plan
+  - stop if a proprietary/public boundary is unclear and requires architectural clarification
+  - stop if documentation cannot be updated in the same change as the rename
+  - stop if tests/build references cannot be deterministically rewritten
+  - stop if a historical alias is still required for compatibility and needs a deprecation policy first
+
+reporting_requirements:
+  implementation_report_must_include:
+    - files and directories renamed
+    - imports/build references updated
+    - docs updated
+    - deprecated names still present and why
+    - any compatibility aliases introduced
+    - validation commands run
+    - remaining follow-up items
+  signoff_statement_template: >
+    Naming remediation is complete when the repo uses dibaso-core as the sole active product name,
+    deployable components follow the suffix taxonomy, overloaded terms are either removed or constrained,
+    and contributor documentation links to the official naming taxonomy.
+
+human_review_checklist:
+  - verify that "dibaso-core" is the only active public product name
+  - verify that enterprise_core_gateway and edge_gateway wording accurately reflects architecture
+  - verify that backend worker vs PWA service worker terminology is unambiguous
+  - verify that no README or roadmap page accidentally implies proprietary engines are shipped in OSS
+  - verify that crate/library names no longer overload "core" unnecessarily

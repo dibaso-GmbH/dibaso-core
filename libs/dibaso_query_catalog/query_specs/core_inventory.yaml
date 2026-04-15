@@ -1,0 +1,31 @@
+specs:
+  - query_key: "core.inventory_ledger/check_levels"
+    query_class: "aggregate"
+    table_fqn: "inventory.ledger"
+    sql_template: >
+      SELECT warehouse_id, SUM(quantity) AS total_quantity
+      FROM inventory.inventory_ledger
+      WHERE tenant_id = $1
+      GROUP BY warehouse_id
+      ORDER BY warehouse_id
+    param_spec:
+      - { name: "tenant_id", type: "uuid" }
+    classification: "INTERNAL"
+    visibility_scope: "TENANT_PUBLIC"
+
+  - query_key: "core.invoice/unpaid_report"
+    query_class: "list"
+    table_fqn: "billing.invoice"
+    sql_template: >
+      SELECT invoice_id, customer_id, amount, due_date, status
+      FROM billing.invoice
+      WHERE tenant_id = $1 AND status = 'UNPAID'
+      ORDER BY due_date ASC
+      LIMIT $2 OFFSET $3
+    param_spec:
+      - { name: "tenant_id", type: "uuid" }
+      - { name: "limit", type: "integer" }
+      - { name: "offset", type: "integer" }
+    classification: "FINANCIAL_SENSITIVE"
+    visibility_scope: "TENANT_PUBLIC"
+    required_capabilities: ["financial_read"]

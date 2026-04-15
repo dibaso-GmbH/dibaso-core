@@ -1,0 +1,83 @@
+{
+  "schema": "dibaso-seed-data/v1",
+  "description": "Deterministic seed contacts for the Customer Master Data Stewardship flagship workflow. Contains 4 scenarios with at least 3 ambiguous cases.",
+  "contacts": [
+    {
+      "label": "contact_a",
+      "comment": "Swiss German contact — clean create baseline. No existing records.",
+      "first_name": "Rainer",
+      "last_name": "Meyer",
+      "street_line": "Rhonestrasse 14",
+      "postal_code": "1204",
+      "city": "Genf",
+      "country_code": "CH",
+      "expected_outcome_first_insert": "CREATED_NEW_PARTY_NEW_LOCATION",
+      "expected_normalization": {
+        "city_normalized": "GENEVE",
+        "street_normalized": "RUE DU RHONE 14",
+        "address_hash_prefix": "ch:1204:geneve",
+        "name_key": "RAINER|MEIER"
+      }
+    },
+    {
+      "label": "contact_b",
+      "comment": "Different name, same normalized address as contact_a — tests address-collision path. The address normalizes to the same hash because 'Rue du Rhône 14, 1204 Genève' and 'Rhonestrasse 14, 1204 Genf' are the same location.",
+      "first_name": "Acme",
+      "last_name": "Corp",
+      "street_line": "Rue du Rhône 14",
+      "postal_code": "1204",
+      "city": "Genève",
+      "country_code": "CH",
+      "expected_outcome_after_a": "CREATED_NEW_PARTY_LINKED_EXISTING_LOCATION",
+      "expected_normalization": {
+        "city_normalized": "GENEVE",
+        "street_normalized": "RUE DU RHONE 14",
+        "address_hash_prefix": "ch:1204:geneve"
+      }
+    },
+    {
+      "label": "contact_c",
+      "comment": "Fuzzy name match with contact_a (Reiner/Rainer, Meier/Meyer), different address — tests duplicate-review HITL path. Phonetic encoding produces the same key.",
+      "first_name": "Reiner",
+      "last_name": "Meier",
+      "street_line": "Bahnhofstrasse 1",
+      "postal_code": "8001",
+      "city": "Zurich",
+      "country_code": "CH",
+      "expected_outcome_after_a": "POSSIBLE_DUPLICATE_REVIEW_REQUIRED",
+      "hitl_scenario": {
+        "type": "duplicate_review",
+        "similar_party": "contact_a",
+        "resolution_options": ["create_new", "merge", "cancel"],
+        "default_test_resolution": "create_new"
+      },
+      "expected_normalization": {
+        "city_normalized": "ZUERICH",
+        "street_normalized": "BAHNHOFSTRASSE 1",
+        "name_key": "REINER|MEIER"
+      }
+    },
+    {
+      "label": "contact_d",
+      "comment": "Identical normalized name + address as contact_a when Meier/Meyer and Genève/Genf collapse. Tests existing-match path (no write).",
+      "first_name": "Rainer",
+      "last_name": "Meier",
+      "street_line": "Rue du Rhône 14",
+      "postal_code": "1204",
+      "city": "Genève",
+      "country_code": "CH",
+      "expected_outcome_after_a": "EXISTING_MATCH_FOUND",
+      "expected_normalization": {
+        "city_normalized": "GENEVE",
+        "street_normalized": "RUE DU RHONE 14",
+        "name_key": "RAINER|MEIER"
+      }
+    }
+  ],
+  "recommended_order": [
+    "contact_a first (establish baseline)",
+    "contact_b second (address collision with a)",
+    "contact_c third (fuzzy duplicate of a → HITL)",
+    "contact_d last (exact match with a → no write)"
+  ]
+}

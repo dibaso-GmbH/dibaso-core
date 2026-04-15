@@ -1,0 +1,595 @@
+version: "1.1"
+plan_id: "documentation-remediation-v0.2.3"
+title: "Machine-readable documentation remediation plan for dibaso-core"
+repository_baseline: "dibaso-core v0.2.3"
+created_utc: "2026-03-19T12:00:00Z"
+last_updated_utc: "2026-03-19T12:00:00Z"
+authoring_context:
+  source: "Strict documentation audit of dibaso-core-v0.2.3-phase1-signoff-plan.zip"
+  objective: >
+    Remove contradictions, stale references, missing index documentation,
+    and weak contributor guidance from the current repository documentation set.
+  success_definition: >
+    The repository has a single coherent current-state story, all critical entry-point
+    directories have index READMEs, historical docs are clearly labeled or moved,
+    and major component READMEs / AGENT_CHECKLISTs are sufficiently specific for
+    both human and AI contributors.
+
+operating_rules:
+  - "Treat ROADMAP.md as the single source of truth for phase status unless explicitly superseded."
+  - "Do not delete historical documents without either archiving them or preserving their content elsewhere."
+  - "When a document is historical, add an explicit banner stating that it is not current source-of-truth."
+  - "Do not update phase status in scattered component docs beyond a short pointer to ROADMAP.md and the current sign-off plan."
+  - "Any README modified by this plan must remain accurate against the current repo structure."
+  - "When in doubt, prefer adding a short index README over leaving a directory unexplained."
+  - "Do not invent component behavior that is not implemented in the repository."
+  - "All changed docs must preserve Apache 2.0 / public-framework positioning."
+  - "When a task has a precondition that is not met, skip the task and record it in the final report."
+  - "When a task has depends_on entries, complete those tasks first."
+
+definition_of_done:
+  required_outcomes:
+    - "No active document contradicts the signed-off status of Phase 0."
+    - "No top-level index document refers to v0.2.2 as the current repository baseline."
+    - "Historical implementation or blocker documents are clearly labeled or moved under a history/archive path."
+    - "Every critical operational/docs directory has a README.md index."
+    - "High-priority terse READMEs are expanded to include purpose, scope, validation, and related docs."
+    - "Major AGENT_CHECKLIST files provide actionable validation and stop conditions."
+    - "README.md, CHECKLIST_INDEX.md, ROADMAP.md, and maintenance docs all agree on the current repo status."
+  validation_requirements:
+    - "All local markdown links resolve."
+    - "No README or checklist points to a missing file."
+    - "Updated docs mention the correct repository baseline v0.2.3 or later."
+    - "Historical docs are not presented as active remediation instructions."
+
+severity_levels:
+  # NOTE: These levels correspond to the 'priority' field on each task_group.
+  blocker: "Must be fixed before docs can be considered coherent."
+  high: "Should be fixed in the current remediation pass."
+  medium: "Fix if time allows after blockers/high-priority items."
+  low: "Can be deferred if repository coherence is otherwise restored."
+
+task_sizing:
+  # Relative size guide for effort estimation within each priority tier.
+  S: "A single-file edit or small new file; typically < 30 minutes."
+  M: "Multiple files or moderate research needed; typically 30–90 minutes."
+  L: "Broad scope, many files, or significant research/rewriting; typically > 90 minutes."
+
+execution_order_notes: >
+  Tasks should be executed in group order (DOC-0 → DOC-1 → … → DOC-6).
+  Within a group, respect depends_on constraints.  Tasks without depends_on
+  within the same group may be parallelized, but watch for file ownership
+  overlaps noted in the 'shared_files_note' field.
+
+task_groups:
+  - group_id: "DOC-0"
+    title: "Pre-flight inventory and branch discipline"
+    priority: "blocker"
+    tasks:
+      - task_id: "DOC-001"
+        title: "Create a documentation remediation branch"
+        status: "skipped"
+        skip_reason: "Branch management deferred to user; changes applied in working tree."
+        size: "S"
+        files_to_create_or_modify: []
+        instructions:
+          - "Create a dedicated branch for the documentation remediation work."
+          - "Do not mix source-code behavior changes into this branch unless a doc cannot be made truthful without them."
+        acceptance_criteria:
+          - "All documentation changes are isolated and reviewable."
+      - task_id: "DOC-002"
+        title: "Rebuild markdown inventory before editing"
+        status: "done"
+        size: "M"
+        depends_on: ["DOC-001"]
+        files_to_create_or_modify:
+          - "docs/maintenance/README_REMEDIATION_PLAN.md"
+        instructions:
+          - "Enumerate all README.md, AGENT_CHECKLIST.md, and key roadmap/maintenance docs."
+          - "Confirm the list of high-priority stale or contradictory docs from the latest audit."
+        acceptance_criteria:
+          - "A current inventory exists before remediation begins."
+
+  - group_id: "DOC-1"
+    title: "Blocker fixes — current-state contradictions"
+    priority: "blocker"
+    depends_on_groups: ["DOC-0"]
+    tasks:
+      - task_id: "DOC-101"
+        title: "Resolve Phase 0 contradiction document"
+        status: "done"
+        size: "S"
+        precondition: "File docs/architecture/phase0_signoff_blockers.md must exist; skip task if absent."
+        files_to_create_or_modify:
+          - "docs/architecture/phase0_signoff_blockers.md"
+        instructions:
+          - "Verify the file exists. If it does not, mark this task skipped and record in the final report."
+          - "Open the file and confirm that it still states Phase 0 cannot be signed off."
+          - "Choose one of two strategies:"
+          - "  A) Move it to a historical/archive path (e.g. docs/history/architecture/), OR"
+          - "  B) Keep the file in place but add a prominent banner at the top:"
+          - "     'Historical record only. Phase 0 has been signed off as of v0.1.0 and this file is no longer current source of truth.'"
+          - "If keeping the file, add a pointer to ROADMAP.md and the current release notes."
+        acceptance_criteria:
+          - "The repository no longer contains an active-looking document that says Phase 0 is unsigned."
+      - task_id: "DOC-102"
+        title: "Update stale repository baseline in CHECKLIST_INDEX.md"
+        status: "done"
+        size: "S"
+        precondition: "File CHECKLIST_INDEX.md must exist."
+        files_to_create_or_modify:
+          - "CHECKLIST_INDEX.md"
+        instructions:
+          - "Replace any repository baseline references to v0.2.2 with v0.2.3."
+          - "Verify the file points to current docs, especially ROADMAP.md and phase sign-off planning docs."
+        acceptance_criteria:
+          - "CHECKLIST_INDEX.md reflects v0.2.3 or a later current baseline."
+      - task_id: "DOC-103"
+        title: "Update stale repository baseline in README remediation plan"
+        status: "done"
+        size: "S"
+        depends_on: ["DOC-002"]
+        precondition: "File docs/maintenance/README_REMEDIATION_PLAN.md must exist (created or updated by DOC-002)."
+        shared_files_note: "This file is also created/modified by DOC-002. Execute after DOC-002."
+        files_to_create_or_modify:
+          - "docs/maintenance/README_REMEDIATION_PLAN.md"
+        instructions:
+          - "Replace any repository baseline references to v0.2.2 with v0.2.3."
+          - "Confirm the plan points to the current roadmap and current documentation objectives."
+        acceptance_criteria:
+          - "README remediation plan baseline is current."
+      - task_id: "DOC-104"
+        title: "Archive or relabel old v12.1 implementation docs"
+        status: "done"
+        size: "M"
+        depends_on: ["DOC-601"]
+        precondition: >
+          At least one of docs/implementation/hardening_plan_v12_1.md or
+          docs/implementation/hardening_validation_report_v12_1.md must exist;
+          skip for any file that is absent.
+        files_to_create_or_modify:
+          - "docs/implementation/hardening_plan_v12_1.md"
+          - "docs/implementation/hardening_validation_report_v12_1.md"
+        instructions:
+          - "Do not delete these outright."
+          - "Prefer moving them into docs/history/implementation/ (created by DOC-601)."
+          - "If docs/history/ is not yet available, add a prominent banner at the top of each file:"
+          - "  'Historical internal milestone record. Not current source of truth.'"
+          - "Add a link to ROADMAP.md for the current state."
+        acceptance_criteria:
+          - "Old milestone docs no longer read like active implementation instructions."
+
+  - group_id: "DOC-2"
+    title: "High-priority missing index READMEs"
+    priority: "high"
+    depends_on_groups: ["DOC-1"]
+    tasks:
+      - task_id: "DOC-201"
+        title: "Add README for infra/ai"
+        status: "done"
+        size: "S"
+        files_to_create_or_modify:
+          - "infra/ai/README.md"
+        instructions:
+          - "Create an index README covering the content sections listed below."
+          - "Do not invent behavior; describe only what exists in the directory."
+        content_sections:
+          - "Purpose of directory"
+          - "What files belong here"
+          - "Whether contents are current or experimental"
+          - "How it relates to AI runtime and model registry"
+          - "Related docs"
+      - task_id: "DOC-202"
+        title: "Add README for infra/caddy"
+        status: "done"
+        size: "S"
+        files_to_create_or_modify:
+          - "infra/caddy/README.md"
+        instructions:
+          - "Create an index README covering the content sections listed below."
+        content_sections:
+          - "Purpose of directory"
+          - "How local HTTPS / dev-secure mode uses these files"
+          - "What not to edit casually"
+      - task_id: "DOC-203"
+        title: "Add README for infra/grafana"
+        status: "done"
+        size: "S"
+        files_to_create_or_modify:
+          - "infra/grafana/README.md"
+        instructions:
+          - "Create an index README covering the content sections listed below."
+        content_sections:
+          - "Dashboard purpose"
+          - "How dashboards are provisioned"
+          - "Relationship to observability plan"
+      - task_id: "DOC-204"
+        title: "Add README for infra/prometheus"
+        status: "done"
+        size: "S"
+        files_to_create_or_modify:
+          - "infra/prometheus/README.md"
+        instructions:
+          - "Create an index README covering the content sections listed below."
+        content_sections:
+          - "Scrape config purpose"
+          - "Alert rule purpose"
+          - "How to validate locally"
+      - task_id: "DOC-205"
+        title: "Add README for docs/development"
+        status: "done"
+        size: "S"
+        files_to_create_or_modify:
+          - "docs/development/README.md"
+        instructions:
+          - "Create an index README covering the content sections listed below."
+        content_sections:
+          - "What belongs in development docs"
+          - "Which docs are current vs historical"
+      - task_id: "DOC-206"
+        title: "Add README for docs/implementation"
+        status: "done"
+        size: "S"
+        shared_files_note: >
+          docs/implementation/README.md is also touched by DOC-601. If DOC-601 has
+          already been completed, merge content rather than overwriting.
+        files_to_create_or_modify:
+          - "docs/implementation/README.md"
+        instructions:
+          - "Create an index README covering the content sections listed below."
+          - "If DOC-601 has already created this file, update it in place rather than replacing it."
+        content_sections:
+          - "Explain that some files may be milestone-specific"
+          - "Point to current source-of-truth docs"
+      - task_id: "DOC-207"
+        title: "Add README for docs/maintenance"
+        status: "done"
+        size: "S"
+        shared_files_note: >
+          docs/maintenance/README.md is also touched by DOC-601. If DOC-601 has
+          already been completed, merge content rather than overwriting.
+        files_to_create_or_modify:
+          - "docs/maintenance/README.md"
+        instructions:
+          - "Create an index README covering the content sections listed below."
+          - "If DOC-601 has already created this file, update it in place rather than replacing it."
+        content_sections:
+          - "Purpose of maintenance docs"
+          - "Which documents drive current work"
+          - "How historical remediation plans should be treated"
+
+  - group_id: "DOC-3"
+    title: "High-priority README expansions"
+    priority: "high"
+    depends_on_groups: ["DOC-1"]
+    tasks:
+      - task_id: "DOC-301"
+        title: "Expand compose/README.md"
+        status: "done"
+        size: "M"
+        precondition: "File compose/README.md must exist."
+        files_to_create_or_modify:
+          - "compose/README.md"
+        instructions:
+          - "Add explanation of available compose modes/profiles."
+          - "Document startup order, including migrators if applicable."
+          - "Clarify which services are foundation, optional, or full-profile."
+          - "Add links to dev-fast/dev-secure or local HTTPS docs if they exist."
+        acceptance_criteria:
+          - "A new contributor can understand how to start the local stack and what each profile means."
+      - task_id: "DOC-302"
+        title: "Expand docs/examples/README.md"
+        status: "done"
+        size: "S"
+        precondition: "File docs/examples/README.md must exist; create it if absent."
+        files_to_create_or_modify:
+          - "docs/examples/README.md"
+        instructions:
+          - "Explain what counts as an example."
+          - "List the flagship examples and extension examples."
+          - "Point to the primary public flagship workflow."
+      - task_id: "DOC-303"
+        title: "Expand examples/customer_bundle_extension/README.md"
+        status: "done"
+        size: "S"
+        precondition: "File examples/customer_bundle_extension/README.md must exist; create it if absent."
+        files_to_create_or_modify:
+          - "examples/customer_bundle_extension/README.md"
+        instructions:
+          - "Describe purpose of the bundle example."
+          - "List included extension artifacts and how they relate."
+          - "Explain whether it is superseded by customer_master_data_pack."
+      - task_id: "DOC-304"
+        title: "Expand infra/keycloak/README.md"
+        status: "done"
+        size: "S"
+        precondition: "File infra/keycloak/README.md must exist; create it if absent."
+        files_to_create_or_modify:
+          - "infra/keycloak/README.md"
+        instructions:
+          - "Explain realm export purpose."
+          - "Document local dev assumptions and security warnings."
+          - "Point to current identity model docs."
+      - task_id: "DOC-305"
+        title: "Expand infra/garage/README.md"
+        status: "done"
+        size: "S"
+        precondition: "File infra/garage/README.md must exist; create it if absent."
+        files_to_create_or_modify:
+          - "infra/garage/README.md"
+        instructions:
+          - "Explain Garage role in framework."
+          - "Clarify artifact/evidence/report usage."
+          - "Document current maturity (core vs future)."
+      - task_id: "DOC-306"
+        title: "Expand infra/otel/README.md"
+        status: "done"
+        size: "S"
+        precondition: "File infra/otel/README.md must exist; create it if absent."
+        files_to_create_or_modify:
+          - "infra/otel/README.md"
+        instructions:
+          - "Explain OTEL collector role."
+          - "Document trace/metric/log expectations."
+          - "Point to observability architecture docs."
+      - task_id: "DOC-307"
+        title: "Expand tests/README.md and test sub-readmes"
+        status: "done"
+        size: "M"
+        files_to_create_or_modify:
+          - "tests/README.md"
+          - "tests/unit/README.md"
+          - "tests/integration/README.md"
+          - "tests/load/README.md"
+        instructions:
+          - "Clarify the testing pyramid and current maturity."
+          - "Document which suites are authoritative for Phase 0 / Phase 1 sign-off."
+          - "Add concrete commands."
+      - task_id: "DOC-308"
+        title: "Expand libs/dibaso_examples/README.md"
+        status: "done"
+        size: "S"
+        precondition: "File libs/dibaso_examples/README.md must exist; create it if absent."
+        files_to_create_or_modify:
+          - "libs/dibaso_examples/README.md"
+        instructions:
+          - "Explain that this library contains public example domains and extension examples."
+          - "Point to the flagship workflow docs."
+      - task_id: "DOC-309"
+        title: "Expand crates/README.md and wasm/README.md if still too terse"
+        status: "done"
+        size: "S"
+        files_to_create_or_modify:
+          - "crates/README.md"
+          - "wasm/README.md"
+        instructions:
+          - "Clarify current phase relevance."
+          - "Explain whether contents are active, planned, or experimental."
+
+  - group_id: "DOC-4"
+    title: "Agent checklist tightening"
+    priority: "medium"
+    depends_on_groups: ["DOC-1"]
+    tasks:
+      - task_id: "DOC-401a"
+        title: "Strengthen AGENT_CHECKLIST for apps/core_api"
+        status: "done"
+        size: "S"
+        precondition: "File apps/core_api/AGENT_CHECKLIST.md must exist."
+        files_to_create_or_modify:
+          - "apps/core_api/AGENT_CHECKLIST.md"
+        instructions:
+          - "Add exact validation commands where missing."
+          - "Add explicit stop conditions where missing."
+          - "Add exact docs/artifacts that must be updated when modifying schemas/APIs."
+          - "Avoid generic wording like 'run relevant tests' if a more precise instruction is possible."
+        acceptance_criteria:
+          - "A future agent can act on apps/core_api without guessing which commands or docs are required."
+      - task_id: "DOC-401b"
+        title: "Strengthen AGENT_CHECKLIST for apps/agent_api"
+        status: "done"
+        size: "S"
+        precondition: "File apps/agent_api/AGENT_CHECKLIST.md must exist."
+        files_to_create_or_modify:
+          - "apps/agent_api/AGENT_CHECKLIST.md"
+        instructions:
+          - "Add exact validation commands where missing."
+          - "Add explicit stop conditions where missing."
+          - "Add exact docs/artifacts that must be updated when modifying schemas/APIs."
+          - "Avoid generic wording like 'run relevant tests' if a more precise instruction is possible."
+        acceptance_criteria:
+          - "A future agent can act on apps/agent_api without guessing which commands or docs are required."
+      - task_id: "DOC-401c"
+        title: "Strengthen AGENT_CHECKLIST for apps/mcp_server"
+        status: "done"
+        size: "S"
+        precondition: "File apps/mcp_server/AGENT_CHECKLIST.md must exist."
+        files_to_create_or_modify:
+          - "apps/mcp_server/AGENT_CHECKLIST.md"
+        instructions:
+          - "Add exact validation commands where missing."
+          - "Add explicit stop conditions where missing."
+          - "Add exact docs/artifacts that must be updated when modifying schemas/APIs."
+          - "Avoid generic wording like 'run relevant tests' if a more precise instruction is possible."
+        acceptance_criteria:
+          - "A future agent can act on apps/mcp_server without guessing which commands or docs are required."
+      - task_id: "DOC-401d"
+        title: "Strengthen AGENT_CHECKLIST for apps/ui_shell"
+        status: "done"
+        size: "S"
+        precondition: "File apps/ui_shell/AGENT_CHECKLIST.md must exist; skip if absent."
+        files_to_create_or_modify:
+          - "apps/ui_shell/AGENT_CHECKLIST.md"
+        instructions:
+          - "Add exact validation commands where missing."
+          - "Add explicit stop conditions where missing."
+          - "Add exact docs/artifacts that must be updated when modifying schemas/APIs."
+          - "Avoid generic wording like 'run relevant tests' if a more precise instruction is possible."
+        acceptance_criteria:
+          - "A future agent can act on apps/ui_shell without guessing which commands or docs are required."
+      - task_id: "DOC-401e"
+        title: "Strengthen AGENT_CHECKLIST for libs/dibaso_common"
+        status: "done"
+        size: "S"
+        precondition: "File libs/dibaso_common/AGENT_CHECKLIST.md must exist; skip if absent."
+        files_to_create_or_modify:
+          - "libs/dibaso_common/AGENT_CHECKLIST.md"
+        instructions:
+          - "Add exact validation commands where missing."
+          - "Add explicit stop conditions where missing."
+          - "Add exact docs/artifacts that must be updated when modifying schemas/APIs."
+          - "Avoid generic wording like 'run relevant tests' if a more precise instruction is possible."
+        acceptance_criteria:
+          - "A future agent can act on libs/dibaso_common without guessing which commands or docs are required."
+      - task_id: "DOC-401f"
+        title: "Strengthen AGENT_CHECKLIST for libs/dibaso_ai_runtime"
+        status: "done"
+        size: "S"
+        precondition: "File libs/dibaso_ai_runtime/AGENT_CHECKLIST.md must exist; skip if absent."
+        files_to_create_or_modify:
+          - "libs/dibaso_ai_runtime/AGENT_CHECKLIST.md"
+        instructions:
+          - "Add exact validation commands where missing."
+          - "Add explicit stop conditions where missing."
+          - "Add exact docs/artifacts that must be updated when modifying schemas/APIs."
+          - "Avoid generic wording like 'run relevant tests' if a more precise instruction is possible."
+        acceptance_criteria:
+          - "A future agent can act on libs/dibaso_ai_runtime without guessing which commands or docs are required."
+      - task_id: "DOC-401g"
+        title: "Strengthen AGENT_CHECKLIST for libs/dibaso_composition"
+        status: "done"
+        size: "S"
+        precondition: "File libs/dibaso_composition/AGENT_CHECKLIST.md must exist; skip if absent."
+        files_to_create_or_modify:
+          - "libs/dibaso_composition/AGENT_CHECKLIST.md"
+        instructions:
+          - "Add exact validation commands where missing."
+          - "Add explicit stop conditions where missing."
+          - "Add exact docs/artifacts that must be updated when modifying schemas/APIs."
+          - "Avoid generic wording like 'run relevant tests' if a more precise instruction is possible."
+        acceptance_criteria:
+          - "A future agent can act on libs/dibaso_composition without guessing which commands or docs are required."
+      - task_id: "DOC-401h"
+        title: "Strengthen AGENT_CHECKLIST for libs/dibaso_testkit"
+        status: "done"
+        size: "S"
+        precondition: "File libs/dibaso_testkit/AGENT_CHECKLIST.md must exist; skip if absent."
+        files_to_create_or_modify:
+          - "libs/dibaso_testkit/AGENT_CHECKLIST.md"
+        instructions:
+          - "Add exact validation commands where missing."
+          - "Add explicit stop conditions where missing."
+          - "Add exact docs/artifacts that must be updated when modifying schemas/APIs."
+          - "Avoid generic wording like 'run relevant tests' if a more precise instruction is possible."
+        acceptance_criteria:
+          - "A future agent can act on libs/dibaso_testkit without guessing which commands or docs are required."
+
+  - group_id: "DOC-5"
+    title: "Reduce duplicated phase-status prose"
+    priority: "medium"
+    depends_on_groups: ["DOC-1"]
+    tasks:
+      - task_id: "DOC-501"
+        title: "Normalize phase-status references in component docs"
+        status: "done"
+        size: "L"
+        instructions:
+          - "Search for docs that restate current phase status in prose."
+          - "Where possible, replace with a short pointer to ROADMAP.md and PHASE1_SIGNOFF_PLAN.md."
+          - "Do not duplicate evolving phase status in many places unless the file genuinely needs a local status note."
+        acceptance_criteria:
+          - "ROADMAP.md becomes the practical single source of truth for phase status."
+
+  - group_id: "DOC-6"
+    title: "Historical document hygiene"
+    priority: "medium"
+    tasks:
+      - task_id: "DOC-601"
+        title: "Create a clear history/archive convention"
+        status: "done"
+        size: "M"
+        shared_files_note: >
+          docs/implementation/README.md and docs/maintenance/README.md are also created
+          by DOC-206 and DOC-207. Whichever task runs first should create the file;
+          the later task should merge content into the existing file.
+        files_to_create_or_modify:
+          - "docs/history/README.md"
+          - "docs/implementation/README.md"
+          - "docs/maintenance/README.md"
+        instructions:
+          - "If docs/history/ does not exist, create it."
+          - "Document how old milestone or remediation docs are archived."
+          - "Future historical docs must be either moved into docs/history/ or clearly marked in place."
+          - "If docs/implementation/README.md or docs/maintenance/README.md already exist (from DOC-206/DOC-207), add the archive convention section to them rather than overwriting."
+        acceptance_criteria:
+          - "Contributors can distinguish live docs from historical records without guesswork."
+
+validation:
+  commands:
+    - description: "Check for stale v0.2.2 baseline references"
+      cmd: "grep -rn 'v0\\.2\\.2' --include='*.md' . | grep -v docs/history/ | grep -v _devel/"
+      expect: "No matches in non-historical, non-_devel files."
+    - description: "Check for Phase 0 contradiction language"
+      cmd: "grep -rn 'Phase 0 cannot be signed off' --include='*.md' . | grep -v docs/history/"
+      expect: "No matches outside of clearly historical files."
+    - description: "Find directories missing README.md"
+      cmd: "for d in infra/ai infra/caddy infra/grafana infra/prometheus docs/development docs/implementation docs/maintenance; do [ ! -f \"$d/README.md\" ] && echo \"MISSING: $d/README.md\"; done"
+      expect: "Empty output (all index READMEs present)."
+    - description: "Find very short READMEs in critical directories"
+      cmd: "find infra docs tests examples libs apps compose crates wasm -maxdepth 2 -name 'README.md' -exec awk 'END{if(NR<25) print FILENAME\" (\"NR\" lines)\"}' {} \\;"
+      expect: "No high-priority README is still under 25 non-empty lines."
+    - description: "Validate markdown links (if tooling available)"
+      cmd: "npx --yes markdown-link-check README.md ROADMAP.md CHECKLIST_INDEX.md 2>/dev/null || echo 'markdown-link-check not available; verify links manually.'"
+      expect: "All links resolve or tool reports availability issue."
+    - description: "Verify narrative consistency across index docs"
+      cmd: "echo 'Manual step: review ROADMAP.md, README.md, CHECKLIST_INDEX.md, and docs/maintenance/ together for narrative consistency.'"
+      expect: "All four areas tell the same current-state story."
+  expected_results:
+    - "No active doc contradicts Phase 0 signed-off status."
+    - "Current baseline references match v0.2.3 or later."
+    - "Critical operational and documentation directories have index READMEs."
+    - "High-priority terse docs have been expanded."
+
+signoff_rule:
+  milestones:
+    blockers_clear:
+      condition: >
+        All tasks in blocker-priority groups (DOC-0, DOC-1) are completed.
+        The repository has no active contradictory docs regarding Phase 0
+        status or repository baseline.
+      allows: "Proceed to high-priority tasks with confidence that the repo is internally consistent."
+    high_priority_complete:
+      condition: >
+        All blocker and high-priority tasks (DOC-0 through DOC-3) are completed.
+        All critical directories have index READMEs and terse docs are expanded.
+      allows: "Documentation remediation may be considered substantially complete."
+    full_remediation:
+      condition: >
+        All tasks across all groups are completed, including medium-priority
+        agent-checklist tightening, phase-status normalization, and archive conventions.
+      allows: "Mark documentation remediation fully complete."
+
+agent_stop_conditions:
+  - "Stop if you are unsure whether a document is historical or active; escalate and do not silently rewrite history."
+  - "Stop if a README would need to describe behavior not actually implemented in the repo."
+  - "Stop if you cannot determine the current authoritative source for a subsystem."
+  - "Stop if moving or renaming historical docs would break important known links and you cannot update them safely."
+  - "Stop if a precondition for a task is not met; record the skip and move to the next task."
+
+reporting_requirements:
+  final_report_must_include:
+    - "List of blocker docs fixed"
+    - "List of new index READMEs added"
+    - "List of expanded terse READMEs"
+    - "List of AGENT_CHECKLIST files strengthened (per component)"
+    - "Any docs intentionally left historical and why"
+    - "Any tasks skipped due to unmet preconditions"
+    - "Any unresolved ambiguities"
+    - "Which signoff milestone was reached (blockers_clear / high_priority_complete / full_remediation)"
+
+human_review_checklist:
+  - "Verify root README, ROADMAP, and CHECKLIST_INDEX tell a consistent current-state story."
+  - "Open at least one README from each major area (apps, libs, packages, infra, docs, tests, examples) and confirm it is current."
+  - "Confirm historical docs are clearly labeled or moved."
+  - "Confirm no high-priority directories remain without an index README."
+  - "Verify that shared files (docs/implementation/README.md, docs/maintenance/README.md, docs/maintenance/README_REMEDIATION_PLAN.md) have coherent merged content from all contributing tasks."

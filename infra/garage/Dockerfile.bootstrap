@@ -1,0 +1,10 @@
+# syntax=docker/dockerfile:1.7
+
+FROM dxflrs/garage:v2.2.0 AS garage_bin
+
+FROM alpine:3.20
+RUN apk add --no-cache ca-certificates
+COPY --from=garage_bin /garage /usr/local/bin/garage
+COPY infra/garage/bootstrap.sh /bootstrap.sh
+RUN chmod +x /bootstrap.sh
+ENTRYPOINT ["/bin/sh", "/bootstrap.sh"]

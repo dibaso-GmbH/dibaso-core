@@ -1,0 +1,1376 @@
+# ===========================================================================
+# Execution Plan — Schema / Query Strategy vNext
+# ===========================================================================
+# Source: _devel/dibaso_schema_query_strategy_vNext_fully_revised.yaml
+# Created: 2026-03-24
+# Status: ready_for_execution
+#
+# This is the step-by-step implementation guide. Each step references the
+# source plan workstream, names the exact files and lines, specifies
+# inputs/outputs, and defines verification commands.
+# ===========================================================================
+
+execution_plan:
+  id: "vnext-exec-plan-v1"
+  source_plan: "_devel/dibaso_schema_query_strategy_vNext_fully_revised.yaml"
+  total_workstreams: 13
+  total_steps: 67
+
+  # =========================================================================
+  # DEPENDENCY GRAPH (topological order)
+  # =========================================================================
+  #
+  #  W1a ──────────┬──> W1 ──┬──> W2 ──> W3 ──┬──> W4 ──┬──> W7b-pre ──┬──> W7b-core
+  #                │         │                 │         │              │
+  #                │         ├──> W6 ──> W7 ───┤         ├──> W5        ├──> W7b-ext
+  #                │         │                 │         │              │
+  #                │         ├──> W8           ├──────> W9             │
+  #                │         │                 │                        │
+  #                │         └─────────────────┘                        │
+  #                │                                                    │
+  #                └────────────────────────────────────────────────────┘
+  #
+  # Parallelism opportunities:
+  #   - After W1: W2, W6, W8 can run in parallel
+  #   - After W3: W4, W5 can run in parallel
+  #   - After W4: W7b-pre, W9 can start
+  #   - W7b-core does NOT depend on W7 (core files only)
+  #   - W7b-ext depends on W7 (extension reengineering must finish first)
+  #
+  # Critical path: W1a → W1 → W2 → W3 → W4 → W7b-pre → W7b-ext
+  # =========================================================================
+
+  # =========================================================================
+  # REPO BASELINE (verified 2026-03-24)
+  # =========================================================================
+  repo_baseline:
+    sqlalchemy_core_tables: 11
+    sqlalchemy_core_columns: 92
+    sqlalchemy_models_tables: 15
+    sqlalchemy_models_columns: 137
+    total_managed_columns: 229
+    column_info_annotations_existing: 0
+    alembic_migrations_total: 10
+    alembic_migrations_core: 7
+    alembic_migrations_extension: 3
+    existing_platform_tables: 7
+    platform_tables_to_create: 6
+    extension_manifests_with_sql: 3
+    hardcoded_sql_strings_in_w7b_files: 38
+
+  # =========================================================================
+  # W1a — DDL / SQLAlchemy parity audit
+  # =========================================================================
+  W1a:
+    workstream: "W1a"
+    title: "DDL / SQLAlchemy parity audit"
+    depends_on: []
+    blocks: ["W1"]
+    estimated_column_info_annotations: 229
+
+    steps:
+
+      # --- W1a-S1: Sync person phonetic columns ---
+      - id: "W1a-S1"
+        title: "Sync person phonetic columns to sqlalchemy_models.py"
+        action: "edit"
+        file: "libs/dibaso_examples/src/dibaso_examples/sqlalchemy_models.py"
+        target_location: "mdm.person Table at line 67"
+        description: >
+          Add 8 missing columns to the person Table definition to match
+          migration 20260320_0007. Currently the person Table has only 6
+          columns (tenant_id, party_id, first_name, last_name, full_name_key,
+          phonetic_tokens). The migration adds: surname_norm, given_names_norm,
+          given_name_tokens, surname_cologne, surname_dm, surname_dmetaphone,
+          surname_dmetaphone_alt, title.
+        columns_to_add:
+          - { name: "title", type: "Text", nullable: true, info: "Salutation or title (Dr., Prof., etc.)" }
+          - { name: "surname_norm", type: "Text", nullable: true, info: "Normalized surname (lowered, stripped)" }
+          - { name: "given_names_norm", type: "Text", nullable: true, info: "Normalized given names (lowered, stripped)" }
+          - { name: "given_name_tokens", type: "Text", nullable: true, info: "Tokenized given name variants (space-separated)" }
+          - { name: "surname_cologne", type: "Text", nullable: true, info: "Cologne phonetic code for surname" }
+          - { name: "surname_dm", type: "Text", nullable: true, info: "Daitch-Mokotoff soundex for surname (trigger-generated)" }
+          - { name: "surname_dmetaphone", type: "Text", nullable: true, info: "Double Metaphone primary for surname (trigger-generated)" }
+          - { name: "surname_dmetaphone_alt", type: "Text", nullable: true, info: "Double Metaphone secondary for surname (trigger-generated)" }
+        reference_migration: "apps/core_api/alembic/versions/20260320_0007_add_phonetic_columns_to_person.py"
+        verify: |
+          python -c "
+          import importlib, sys
+          sys.path.insert(0, 'libs/dibaso_examples/src')
+          from dibaso_examples.sqlalchemy_models import example_metadata
+          person = example_metadata.tables['mdm.person']
+          expected = {'surname_norm','given_names_norm','given_name_tokens',
+                      'surname_cologne','surname_dm','surname_dmetaphone',
+                      'surname_dmetaphone_alt','title'}
+          actual = set(c.name for c in person.columns)
+          missing = expected - actual
+          assert not missing, f'Missing columns: {missing}'
+          print(f'OK: person has {len(person.columns)} columns, all expected present')
+          "
+
+      # --- W1a-S2: Add norm_version to location ---
+      - id: "W1a-S2"
+        title: "Add norm_version column to mdm.location"
+        action: "edit"
+        file: "libs/dibaso_examples/src/dibaso_examples/sqlalchemy_models.py"
+        target_location: "mdm.location Table at line 106"
+        description: >
+          Add norm_version column (Integer, nullable, default 0) to match
+          migration 20260324_0010. Currently has 9 columns.
+        reference_migration: "apps/core_api/alembic/versions/20260324_0010_add_norm_version_to_location.py"
+        verify: |
+          python -c "
+          import sys; sys.path.insert(0, 'libs/dibaso_examples/src')
+          from dibaso_examples.sqlalchemy_models import example_metadata
+          loc = example_metadata.tables['mdm.location']
+          assert 'norm_version' in [c.name for c in loc.columns], 'norm_version missing'
+          print('OK: location has norm_version')
+          "
+
+      # --- W1a-S3: Column inventory audit ---
+      - id: "W1a-S3"
+        title: "Produce full column inventory"
+        action: "script"
+        description: >
+          Count all managed columns across both metadata registries.
+          Current counts: sqlalchemy_core.py = 92 columns (11 tables),
+          sqlalchemy_models.py = 137 columns (15 tables). After S1+S2,
+          sqlalchemy_models.py will have ~146 columns.
+          Total ~238 Column.info annotations required.
+        output: "Console report with table/column/status matrix"
+        verify: |
+          python -c "
+          import sys; sys.path.insert(0, 'libs/dibaso_common/src'); sys.path.insert(0, 'libs/dibaso_examples/src')
+          from dibaso_common.db.sqlalchemy_core import framework_metadata
+          from dibaso_examples.sqlalchemy_models import example_metadata
+          fw = sum(len(t.columns) for t in framework_metadata.tables.values())
+          ex = sum(len(t.columns) for t in example_metadata.tables.values())
+          print(f'Framework columns: {fw}')
+          print(f'Example columns: {ex}')
+          print(f'Total annotations needed: {fw + ex}')
+          "
+
+      # --- W1a-S4: Add Column.info to sqlalchemy_core.py framework tables ---
+      - id: "W1a-S4"
+        title: "Annotate all framework table columns with Column.info"
+        action: "edit"
+        file: "libs/dibaso_common/src/dibaso_common/db/sqlalchemy_core.py"
+        description: >
+          Add Column.info dicts to all 92 columns across 11 tables:
+            - ui.role_profile (7 cols)
+            - ui.user_view_preference (7 cols)
+            - workflow.checkpoint (10 cols)
+            - workflow.report_job (11 cols)
+            - workflow.hitl_request (10 cols)
+            - platform.extension_package (7 cols)
+            - platform.extension_bundle (6 cols)
+            - platform.extension_plan (9 cols)
+            - platform.extension_snapshot (9 cols)
+            - platform.extension_activation (9 cols)
+            - platform.extension_test_run (7 cols)
+          Each Column.info must contain 8 keys: description, classification,
+          visibility_scope, default_masking_policy, field_owner_kind,
+          field_owner_id, queryable, writable.
+        approach: >
+          1. Generate initial scaffolds with field_owner_kind="core",
+             field_owner_id=null, queryable=true, writable=false.
+          2. Set classification based on table domain:
+             - platform.* → INTERNAL
+             - workflow.hitl_request → CONFIDENTIAL (contains request payloads)
+             - ui.* → TENANT_PUBLIC / INTERNAL
+          3. Human-review the classification/visibility choices.
+        verify: |
+          python -c "
+          import sys; sys.path.insert(0, 'libs/dibaso_common/src')
+          from dibaso_common.db.sqlalchemy_core import framework_metadata
+          REQUIRED = {'description','classification','visibility_scope',
+                      'default_masking_policy','field_owner_kind','field_owner_id',
+                      'queryable','writable'}
+          missing = []
+          for t in framework_metadata.tables.values():
+              for c in t.columns:
+                  have = set(c.info.keys()) if c.info else set()
+                  diff = REQUIRED - have
+                  if diff:
+                      missing.append(f'{t.fullname}.{c.name}: missing {diff}')
+          if missing:
+              for m in missing[:10]: print(m)
+              raise AssertionError(f'{len(missing)} columns missing info keys')
+          print(f'OK: all framework columns have required Column.info keys')
+          "
+
+      # --- W1a-S5: Add Column.info to sqlalchemy_models.py example tables ---
+      - id: "W1a-S5"
+        title: "Annotate all example table columns with Column.info"
+        action: "edit"
+        file: "libs/dibaso_examples/src/dibaso_examples/sqlalchemy_models.py"
+        description: >
+          Add Column.info dicts to all ~146 columns across 15 tables.
+          Key classification decisions per domain:
+            - platform.tenant → INTERNAL
+            - workflow.checkpoint → INTERNAL (agent state)
+            - mdm.party, mdm.person, mdm.organization → CONFIDENTIAL (PII)
+            - mdm.party_role, mdm.party_location, mdm.party_relationship → CONFIDENTIAL
+            - mdm.location → CONFIDENTIAL (address data)
+            - mdm.customer_profile_ext → CONFIDENTIAL
+            - mdm.bank_account → FINANCIAL_SENSITIVE
+            - mdm.party_bank_account → FINANCIAL_SENSITIVE
+            - mdm.direct_debit_mandate → FINANCIAL_SENSITIVE
+            - mdm.payment_provider_link → FINANCIAL_SENSITIVE
+            - mdm.bank_reconciliation_profile → FINANCIAL_SENSITIVE
+          Financial tables require default_masking_policy=MASK_LAST4 or HIDE
+          for sensitive columns (IBAN, account holder names, etc.)
+        verify: |
+          python -c "
+          import sys; sys.path.insert(0, 'libs/dibaso_examples/src')
+          from dibaso_examples.sqlalchemy_models import example_metadata
+          REQUIRED = {'description','classification','visibility_scope',
+                      'default_masking_policy','field_owner_kind','field_owner_id',
+                      'queryable','writable'}
+          missing = []
+          for t in example_metadata.tables.values():
+              for c in t.columns:
+                  have = set(c.info.keys()) if c.info else set()
+                  diff = REQUIRED - have
+                  if diff:
+                      missing.append(f'{t.fullname}.{c.name}: missing {diff}')
+          if missing:
+              for m in missing[:10]: print(m)
+              raise AssertionError(f'{len(missing)} columns missing info keys')
+          print(f'OK: all example columns have required Column.info keys')
+          "
+
+      # --- W1a-S6: Generate parity report ---
+      - id: "W1a-S6"
+        title: "Generate DDL parity report"
+        action: "create"
+        file: "docs/maintenance/ddl_parity_report.md"
+        description: >
+          Produce a Markdown table listing every table and column in
+          sqlalchemy_core.py and sqlalchemy_models.py, cross-referenced
+          against initdb SQL and Alembic migration state. Store in
+          docs/maintenance/ for diff-based regression tracking.
+        verify: "test -f docs/maintenance/ddl_parity_report.md"
+
+    verification_gate: |
+      python -c "
+      import sys; sys.path.insert(0, 'libs/dibaso_common/src'); sys.path.insert(0, 'libs/dibaso_examples/src')
+      from dibaso_common.db.sqlalchemy_core import framework_metadata
+      from dibaso_examples.sqlalchemy_models import example_metadata
+      REQUIRED = {'description','classification','visibility_scope',
+                  'default_masking_policy','field_owner_kind','field_owner_id',
+                  'queryable','writable'}
+      errors = []
+      for md_name, md in [('framework', framework_metadata), ('example', example_metadata)]:
+          for t in md.tables.values():
+              for c in t.columns:
+                  have = set(c.info.keys()) if c.info else set()
+                  diff = REQUIRED - have
+                  if diff: errors.append(f'{md_name}/{t.fullname}.{c.name}: {diff}')
+      assert not errors, f'FAIL: {len(errors)} columns missing info: {errors[:5]}'
+      # Check person phonetic columns
+      person = example_metadata.tables['mdm.person']
+      cols = {c.name for c in person.columns}
+      for needed in ['surname_norm','surname_cologne','surname_dm','title']:
+          assert needed in cols, f'person missing {needed}'
+      print('W1a gate: PASS')
+      "
+
+  # =========================================================================
+  # W1 — Create query catalog foundations
+  # =========================================================================
+  W1:
+    workstream: "W1"
+    title: "Create query catalog foundations"
+    depends_on: ["W1a"]
+    blocks: ["W2", "W6", "W8"]
+
+    steps:
+
+      # --- W1-S1: Create platform tables in initdb SQL ---
+      - id: "W1-S1"
+        title: "Add 6 new platform tables to initdb/01_base.sql"
+        action: "edit"
+        file: "infra/postgres/initdb/01_base.sql"
+        target_location: "After platform.push_subscription (line ~229)"
+        description: >
+          Add DDL for 6 new tables in this order:
+            1. platform.extension_migration_state (PK: extension_id, extension_version, migration_id)
+            2. platform.column_catalog (PK: effective_snapshot_id, table_fqn, column_name)
+            3. platform.relationship_catalog (PK: effective_snapshot_id, relationship_id)
+            4. platform.query_catalog (PK: catalog_id UUID, UNIQUE: snapshot+key+ordinal)
+            5. platform.query_catalog_audit (PK: audit_id BIGSERIAL)
+            6. platform.environment_reference (PK: reference_key TEXT)
+          Include FK constraint: effective_snapshot_id REFERENCES platform.extension_snapshot(snapshot_id)
+          on column_catalog, relationship_catalog, and query_catalog.
+        constraints_to_add:
+          - "platform.column_catalog.effective_snapshot_id REFERENCES platform.extension_snapshot(snapshot_id)"
+          - "platform.relationship_catalog.effective_snapshot_id REFERENCES platform.extension_snapshot(snapshot_id)"
+          - "platform.query_catalog.effective_snapshot_id REFERENCES platform.extension_snapshot(snapshot_id)"
+        verify: |
+          grep -c 'CREATE TABLE platform\.' infra/postgres/initdb/01_base.sql
+          # Expected: 13 (7 existing + 6 new)
+
+      # --- W1-S2: Add FK to existing extension_activation table ---
+      - id: "W1-S2"
+        title: "Add FK constraint to extension_activation.snapshot_id"
+        action: "edit"
+        file: "infra/postgres/initdb/01_base.sql"
+        target_location: "platform.extension_activation definition (line ~206)"
+        description: >
+          Add REFERENCES platform.extension_snapshot(snapshot_id) to the
+          existing snapshot_id column in platform.extension_activation.
+          Currently this column is nullable UUID with no FK declared.
+
+      # --- W1-S3: Register new tables in SQLAlchemy Core metadata ---
+      - id: "W1-S3"
+        title: "Define SQLAlchemy Table objects for 6 new platform tables"
+        action: "edit"
+        file: "libs/dibaso_common/src/dibaso_common/db/sqlalchemy_core.py"
+        target_location: "After platform.extension_test_run (line ~195)"
+        description: >
+          Define Table objects with ForeignKey constraints for:
+            1. extension_migration_state
+            2. column_catalog (FK: effective_snapshot_id → extension_snapshot.snapshot_id)
+            3. relationship_catalog (FK: effective_snapshot_id → extension_snapshot.snapshot_id)
+            4. query_catalog (FK: effective_snapshot_id → extension_snapshot.snapshot_id)
+            5. query_catalog_audit
+            6. environment_reference
+          Include Column.info on all columns (8 required keys per W1a pattern).
+          Add ForeignKey to existing extension_activation.snapshot_id.
+
+      # --- W1-S4: Create dibaso_query_contracts library skeleton ---
+      - id: "W1-S4"
+        title: "Scaffold libs/dibaso_query_contracts/"
+        action: "create_multiple"
+        files:
+          - path: "libs/dibaso_query_contracts/pyproject.toml"
+            template: "Follow libs/dibaso_composition/pyproject.toml pattern: PEP 621, src layout, uv workspace sources"
+            dependencies: ["pydantic"]
+          - path: "libs/dibaso_query_contracts/src/dibaso_query_contracts/__init__.py"
+            content: "Exports for query contract models"
+          - path: "libs/dibaso_query_contracts/src/dibaso_query_contracts/models.py"
+            content: >
+              Pydantic models for query catalog contracts:
+                - QuerySpec (source-controlled query specification)
+                - QueryContract (compiled runtime query contract)
+                - ColumnCatalogEntry, RelationshipCatalogEntry
+                - QueryClass enum (lookup/detail/list/aggregate/relationship_expansion/projection_read/gateway_read)
+                - ProjectionMode enum (LIVE_CORE_READ/MATERIALIZED_ONE_WAY/MATERIALIZED_MULTI_SOURCE/EXTERNAL_GATEWAY)
+                - OwnerKind enum (core/extension/bundle/gateway)
+                - BundleMode enum (UNMANAGED_DEV/MANAGED_RELEASE)
+                - ApprovalMethod enum (AUTO_RULE/DETERMINISTIC_CHECK/HUMAN_HITL)
+                - FieldClassification enum (PUBLIC/INTERNAL/CONFIDENTIAL/FINANCIAL_SENSITIVE/HR_SENSITIVE)
+                - VisibilityScope enum (TENANT_PUBLIC/GROUP_SHARED/OWNER_CONFIDENTIAL/PARTNER_SHARED)
+                - MaskingPolicy enum (NONE/MASK_LAST4/HIDE/REDACT)
+          - path: "libs/dibaso_query_contracts/README.md"
+            content: "Library purpose, API reference, usage examples"
+          - path: "libs/dibaso_query_contracts/AGENT_CHECKLIST.md"
+            content: "Agent stop conditions and guardrails for this library"
+        verify: |
+          python -c "
+          import sys; sys.path.insert(0, 'libs/dibaso_query_contracts/src')
+          from dibaso_query_contracts.models import QuerySpec, QueryContract, QueryClass
+          print('OK: dibaso_query_contracts imports successfully')
+          "
+
+      # --- W1-S5: Create dibaso_query_catalog library skeleton ---
+      - id: "W1-S5"
+        title: "Scaffold libs/dibaso_query_catalog/"
+        action: "create_multiple"
+        files:
+          - path: "libs/dibaso_query_catalog/pyproject.toml"
+            dependencies: ["dibaso-query-contracts", "dibaso-common", "asyncpg"]
+          - path: "libs/dibaso_query_catalog/src/dibaso_query_catalog/__init__.py"
+          - path: "libs/dibaso_query_catalog/README.md"
+          - path: "libs/dibaso_query_catalog/AGENT_CHECKLIST.md"
+        note: >
+          Module files (compiler.py, repository.py, runtime_loader.py, cache.py,
+          validation.py) are created in W2–W5 when their content is implemented.
+
+      # --- W1-S6: Create dibaso_query_introspection library skeleton ---
+      - id: "W1-S6"
+        title: "Scaffold libs/dibaso_query_introspection/"
+        action: "create_multiple"
+        files:
+          - path: "libs/dibaso_query_introspection/pyproject.toml"
+            dependencies: ["dibaso-common", "dibaso-query-contracts"]
+          - path: "libs/dibaso_query_introspection/src/dibaso_query_introspection/__init__.py"
+          - path: "libs/dibaso_query_introspection/README.md"
+          - path: "libs/dibaso_query_introspection/AGENT_CHECKLIST.md"
+
+      # --- W1-S7: Register new libs in workspace ---
+      - id: "W1-S7"
+        title: "Register new libraries in pyproject.toml workspace"
+        action: "edit"
+        file: "pyproject.toml"
+        description: >
+          Add libs/dibaso_query_contracts, libs/dibaso_query_catalog,
+          libs/dibaso_query_introspection to [tool.uv.workspace] members.
+
+      # --- W1-S8: Create architecture docs ---
+      - id: "W1-S8"
+        title: "Create architecture documentation stubs"
+        action: "create_multiple"
+        files:
+          - path: "docs/architecture/query_catalog.md"
+            content: >
+              Defines the query catalog architecture: snapshot-aware read contracts,
+              column/relationship/query catalogs, compilation pipeline, caching model.
+          - path: "docs/architecture/query_generation_policy.md"
+            content: >
+              Defines generation rules per query class, table mutability, join safety,
+              approval modes, classification requirements.
+          - path: "docs/architecture/ccf_extension_migrations.md"
+            content: >
+              Defines the separation: Alembic for core, CCF migrator for extensions,
+              extension_migration_state ledger, forbidden patterns.
+          - path: "docs/examples/query_catalog_examples.md"
+            content: >
+              Worked examples: lookup by party_id, phonetic search, extension-owned
+              field queries, relationship expansion.
+
+    verification_gate: |
+      # 1. New tables exist in initdb SQL
+      count=$(grep -c 'CREATE TABLE platform\.' infra/postgres/initdb/01_base.sql)
+      [ "$count" -ge 13 ] || { echo "FAIL: expected >=13 platform tables, got $count"; exit 1; }
+
+      # 2. FK constraints exist
+      grep -q 'REFERENCES platform.extension_snapshot' infra/postgres/initdb/01_base.sql || \
+        { echo "FAIL: no FK to extension_snapshot in initdb SQL"; exit 1; }
+
+      # 3. Library skeletons importable
+      python -c "
+      import sys
+      sys.path.insert(0, 'libs/dibaso_query_contracts/src')
+      sys.path.insert(0, 'libs/dibaso_query_catalog/src')
+      sys.path.insert(0, 'libs/dibaso_query_introspection/src')
+      import dibaso_query_contracts
+      import dibaso_query_catalog
+      import dibaso_query_introspection
+      print('W1 gate: PASS')
+      "
+
+  # =========================================================================
+  # W2 — Introspection and compiled catalogs
+  # =========================================================================
+  W2:
+    workstream: "W2"
+    title: "Implement introspection and compiled catalogs"
+    depends_on: ["W1"]
+    blocks: ["W3", "W9"]
+
+    steps:
+
+      - id: "W2-S1"
+        title: "Implement sqlalchemy_scan.py"
+        action: "create"
+        file: "libs/dibaso_query_introspection/src/dibaso_query_introspection/sqlalchemy_scan.py"
+        description: >
+          Scan SQLAlchemy MetaData objects and produce ColumnCatalogEntry +
+          RelationshipCatalogEntry objects.
+          Inputs: framework_metadata, example_metadata (or any MetaData)
+          Process:
+            1. Iterate all Table objects in the MetaData
+            2. For each Column, read Column.info dict
+            3. Validate all 8 required keys present (fail if missing)
+            4. Emit ColumnCatalogEntry per column
+            5. Discover ForeignKey constraints → emit RelationshipCatalogEntry
+               with cardinality inferred from FK nullability
+          Outputs: list[ColumnCatalogEntry], list[RelationshipCatalogEntry]
+          Must include --audit CLI mode for W1a regression checks.
+
+      - id: "W2-S2"
+        title: "Implement extension_scan.py"
+        action: "create"
+        file: "libs/dibaso_query_introspection/src/dibaso_query_introspection/extension_scan.py"
+        description: >
+          Scan effective extension metadata patches from a CCF snapshot.
+          Inputs: snapshot entity_snapshot_json from platform.extension_snapshot
+          Process:
+            1. Parse entity_snapshot_json for extension-added columns
+            2. Read metadata patches from extension manifests
+            3. Produce ColumnCatalogEntry with field_owner_kind="extension"
+            4. Produce RelationshipCatalogEntry if extensions declare relations
+          Note: Extension fields appear in catalog ONLY when extension is active.
+
+      - id: "W2-S3"
+        title: "Implement gateway_scan.py"
+        action: "create"
+        file: "libs/dibaso_query_introspection/src/dibaso_query_introspection/gateway_scan.py"
+        description: >
+          Stub for gateway/contract metadata scanning.
+          Inputs: gateway contract definitions (if any)
+          Process: Produce ColumnCatalogEntry with field_owner_kind="gateway"
+          Status: Minimal implementation in this phase — no production gateways
+          exist yet. Wire the interface for future use.
+
+      - id: "W2-S4"
+        title: "Implement catalog compilation pipeline"
+        action: "create"
+        file: "libs/dibaso_query_introspection/src/dibaso_query_introspection/compile_catalog.py"
+        description: >
+          Orchestrator that:
+            1. Calls sqlalchemy_scan for core fields
+            2. Calls extension_scan for extension fields
+            3. Calls gateway_scan for gateway fields
+            4. Merges results, deduplicates by (table_fqn, column_name)
+            5. Validates no missing metadata (fail-fast)
+            6. Writes to platform.column_catalog and platform.relationship_catalog
+               via asyncpg, scoped to a given effective_snapshot_id
+          Must support: --dry-run, --snapshot-id, --table filters
+
+      - id: "W2-S5"
+        title: "Write unit tests for introspection"
+        action: "create"
+        file: "tests/unit/test_query_introspection.py"
+        description: >
+          Test cases:
+            - sqlalchemy_scan produces correct entries from a test MetaData
+            - Missing Column.info fails with descriptive error
+            - FK detection produces correct relationship entries
+            - extension_scan merges extension fields correctly
+            - Deduplication works across sources
+
+    verification_gate: |
+      python -m pytest tests/unit/test_query_introspection.py -v
+
+  # =========================================================================
+  # W3 — Source-controlled query specs and compiler
+  # =========================================================================
+  W3:
+    workstream: "W3"
+    title: "Implement source-controlled query specs and compiler"
+    depends_on: ["W2"]
+    blocks: ["W4", "W5", "W7", "W9"]
+
+    steps:
+
+      - id: "W3-S1"
+        title: "Define query spec schema"
+        action: "create"
+        file: "libs/dibaso_query_contracts/src/dibaso_query_contracts/specs.py"
+        description: >
+          Pydantic models for source-controlled query specifications:
+            - QuerySpecSource: where the spec comes from (core YAML, extension artifact, bundle)
+            - QuerySpecV1: versioned spec with fields for query_key, query_class,
+              table_fqn, source_entities, sql_template, param_spec, join_paths,
+              classification, visibility_scope, required_capabilities, owner_kind, owner_id
+            - CompositeQuerySpec: for multi-entity joins with explicit relationship paths
+
+      - id: "W3-S2"
+        title: "Implement query compiler"
+        action: "create"
+        file: "libs/dibaso_query_catalog/src/dibaso_query_catalog/compiler.py"
+        description: >
+          Compiler that turns QuerySpecV1 into query_catalog rows:
+            1. Load query specs from YAML/JSON source files
+            2. For each spec:
+               a. Resolve sql_template against current column_catalog
+               b. Generate deterministic query_version_ordinal
+               c. Compute query_revision_hash = SHA-256(spec + params + metadata + sql)
+               d. Compute sha256 = SHA-256(sql_text only)
+               e. Set owner_kind, owner_id, projection_mode from spec
+               f. Set bundle_mode from activation context
+               g. Validate classification metadata present (fail if missing per D11)
+               h. Validate joins follow declared paths (fail if Cartesian per D10)
+            3. For "standard" tables, auto-generate lookup/detail/list specs
+            4. Emit compiled QueryContract objects
+          Must enforce: read-only contracts only (D8), no writes in query catalog.
+
+      - id: "W3-S3"
+        title: "Implement auto-generation for standard reads"
+        action: "part_of W3-S2"
+        description: >
+          Compiler auto-generates three query classes per eligible table:
+            1. lookup: SELECT * FROM <table> WHERE <pk_columns> = $N
+            2. detail: SELECT <all_queryable_columns> FROM <table> WHERE <pk> = $1
+            3. list:   SELECT <all_queryable_columns> FROM <table> ORDER BY <sort_key> LIMIT $1 OFFSET $2
+          Only for tables with table_mutability_class = core_canonical or append_only_ledger.
+          Projection and gateway tables require explicit specs.
+
+      - id: "W3-S4"
+        title: "Create initial core query specs"
+        action: "create"
+        file: "libs/dibaso_query_catalog/query_specs/"
+        description: >
+          YAML files defining the initial set of source-controlled query specs
+          for core tables. One YAML per entity domain:
+            - query_specs/mdm_person.yaml (search_phonetic, detail, list)
+            - query_specs/mdm_party.yaml (lookup, detail, list)
+            - query_specs/mdm_location.yaml (lookup_by_hash, detail)
+            - query_specs/workflow_hitl.yaml (lookup_by_response_id, list_pending)
+            - query_specs/core_inventory.yaml (check_levels, unpaid_invoices)
+
+      - id: "W3-S5"
+        title: "Write unit tests for compiler"
+        action: "create"
+        file: "tests/unit/test_query_compiler.py"
+        description: >
+          Test cases:
+            - Standard auto-generation produces correct lookup/detail/list
+            - Hash computation is deterministic
+            - Version ordinal increments correctly
+            - Missing classification fails compilation
+            - Write specs are rejected
+            - Cartesian joins are rejected
+
+    verification_gate: |
+      python -m pytest tests/unit/test_query_compiler.py -v
+
+  # =========================================================================
+  # W4 — Runtime loader and snapshot-aware cache
+  # =========================================================================
+  W4:
+    workstream: "W4"
+    title: "Implement runtime loader and snapshot-aware cache"
+    depends_on: ["W3"]
+    blocks: ["W7b-pre", "W9"]
+
+    steps:
+
+      - id: "W4-S1"
+        title: "Implement query catalog repository"
+        action: "create"
+        file: "libs/dibaso_query_catalog/src/dibaso_query_catalog/repository.py"
+        description: >
+          Async repository for platform.query_catalog CRUD:
+            - load_approved_queries(snapshot_id) → list[QueryContract]
+            - load_query(snapshot_id, query_key) → QueryContract | None
+            - insert_compiled(contracts: list[QueryContract])
+            - update_status(catalog_id, new_status, changed_by, reason) + audit row
+
+      - id: "W4-S2"
+        title: "Implement snapshot-aware cache"
+        action: "create"
+        file: "libs/dibaso_query_catalog/src/dibaso_query_catalog/cache.py"
+        description: >
+          In-process cache keyed by (effective_snapshot_id, query_key, query_version_ordinal).
+          API:
+            - get(snapshot_id, query_key) → QueryContract | None
+            - warmup(snapshot_id) — bulk-load all APPROVED contracts for a snapshot
+            - invalidate(snapshot_id) — drop all entries for a snapshot
+            - flush() — clear entire cache
+          No TTL (D9: snapshots are immutable, replacement is the invalidation boundary).
+          Thread-safe dict with asyncio lock.
+
+      - id: "W4-S3"
+        title: "Implement runtime loader"
+        action: "create"
+        file: "libs/dibaso_query_catalog/src/dibaso_query_catalog/runtime_loader.py"
+        description: >
+          High-level API for service code to resolve queries:
+            - resolve(query_key, snapshot_id=None) → (sql_text, param_spec)
+            - Checks cache first, falls back to DB load
+            - Verifies sha256 integrity on load
+            - Raises IntegrityError if hash mismatch
+            - Auto-detects current effective snapshot from CCF if snapshot_id=None
+
+      - id: "W4-S4"
+        title: "Write unit tests for loader and cache"
+        action: "create"
+        file: "tests/unit/test_query_runtime.py"
+        description: >
+          Test cases:
+            - Cache warmup loads correct entries
+            - Cache invalidation clears all entries for a snapshot
+            - Loader returns cached result without DB hit
+            - Loader falls back to DB when cache misses
+            - sha256 mismatch raises IntegrityError
+            - Stale snapshot returns no results after invalidation
+
+    verification_gate: |
+      python -m pytest tests/unit/test_query_runtime.py -v
+
+  # =========================================================================
+  # W5 — Join safety and deterministic approval
+  # =========================================================================
+  W5:
+    workstream: "W5"
+    title: "Join safety, classification, and deterministic approval rules"
+    depends_on: ["W3"]
+    blocks: ["W7b-core", "W7b-ext"]
+    parallel_with: ["W4"]
+
+    steps:
+
+      - id: "W5-S1"
+        title: "Implement join validation in compiler"
+        action: "create"
+        file: "libs/dibaso_query_catalog/src/dibaso_query_catalog/validation.py"
+        description: >
+          Validation rules enforced during compilation:
+            1. Every JOIN in a spec must reference a declared relationship path
+               in platform.relationship_catalog (or in-memory equivalent)
+            2. Cartesian products (joins with no ON condition mapping to catalog) → reject
+            3. Total depth_cost across all joins ≤ max_join_depth (default 3)
+            4. relationship_expansion queries must declare intended depth
+            5. Classification-gated: if result set contains FINANCIAL_SENSITIVE fields,
+               required_capabilities must include appropriate capability
+          Returns: ValidationResult with pass/fail, violations list, depth_cost_total
+
+      - id: "W5-S2"
+        title: "Implement deterministic approval rules"
+        action: "part_of_W5-S1"
+        description: >
+          Approval logic:
+            - AUTO_RULE: auto-approve if all of:
+              (a) query_class in (lookup, detail, list)
+              (b) no joins (single-table read)
+              (c) no FINANCIAL_SENSITIVE classification
+              (d) diff from prior version is additive columns only
+            - DETERMINISTIC_CHECK: auto-approve if all of:
+              (a) joins follow declared paths
+              (b) depth_cost ≤ max_join_depth
+              (c) classification metadata complete
+              (d) no structural SQL changes beyond column additions
+            - HUMAN_HITL: required for:
+              (a) structural changes (new joins, removed columns)
+              (b) queries touching FINANCIAL_SENSITIVE data first time
+              (c) relationship_expansion above depth 2
+
+      - id: "W5-S3"
+        title: "Update query_generation_policy.md"
+        action: "edit"
+        file: "docs/architecture/query_generation_policy.md"
+        description: >
+          Document the implemented rules, thresholds, and examples.
+
+      - id: "W5-S4"
+        title: "Write unit tests for validation"
+        action: "create"
+        file: "tests/unit/test_query_validation.py"
+        description: >
+          Test cases:
+            - Valid single-table lookup auto-approved
+            - Cartesian join rejected
+            - Depth exceeding max_join_depth rejected
+            - FINANCIAL_SENSITIVE query requires human review
+            - Additive column change auto-approved
+            - Structural change marked PENDING_REVIEW
+
+    verification_gate: |
+      python -m pytest tests/unit/test_query_validation.py -v
+
+  # =========================================================================
+  # W6 — Alembic vs CCF migration separation
+  # =========================================================================
+  W6:
+    workstream: "W6"
+    title: "Service-owned Alembic vs CCF extension migration separation"
+    depends_on: ["W1"]
+    blocks: ["W7"]
+    parallel_with: ["W2", "W8"]
+
+    steps:
+
+      - id: "W6-S1"
+        title: "Identify extension migrations in Alembic"
+        action: "audit"
+        description: >
+          Three extension-related migrations exist in core Alembic lineage:
+            1. 20260226_0001_add_notes_to_customer_profile_ext.py (notes column)
+            2. 20260226_0002_add_linkedin_profile_url_to_customer_profile_ext.py (linkedin URL)
+            3. 20260226_0003_create_party_bank_accounts_tables.py (bank accounts schema)
+          These must be removed from Alembic and their schema changes handled
+          by extension SQL artifacts via CCF.
+          IMPORTANT: The current Alembic chain is linear with inter-dependencies.
+          After removal, the chain must remain linear and valid.
+
+      - id: "W6-S2"
+        title: "Verify extension SQL artifacts exist in extension packages"
+        action: "verify"
+        description: >
+          Already verified (2026-03-24): all three extensions have sql/ directories
+          with matching SQL files:
+            - examples/customer_notes_extension/sql/20260226_0001_add_notes_to_customer_profile_ext.sql
+            - examples/customer_linkedin_extension/sql/20260226_0002_add_linkedin_profile_url_to_customer_profile_ext.sql
+            - examples/customer_vendor_bank_accounts_extension/sql/20260226_0003_create_party_bank_accounts_tables.sql
+
+      - id: "W6-S3"
+        title: "Remove extension migrations from Alembic chain"
+        action: "edit"
+        files:
+          - "apps/core_api/alembic/versions/20260226_0001_add_notes_to_customer_profile_ext.py"
+          - "apps/core_api/alembic/versions/20260226_0002_add_linkedin_profile_url_to_customer_profile_ext.py"
+          - "apps/core_api/alembic/versions/20260226_0003_create_party_bank_accounts_tables.py"
+        description: >
+          Since the repo is in-progress (D7) and tables can be dropped/recreated:
+            1. Delete or archive the 3 extension migration files
+            2. Fix the Alembic chain: revision 0004 currently depends on 0003.
+               Rebase 0004's down_revision to point to None (it becomes the new base)
+               OR merge 0001-0003's core-compatible DDL into initdb if needed.
+            3. Validate chain: `alembic check` must pass with no branches/multiple heads.
+          This is safe because D7 allows dropping/recreating dev tables.
+        risk: >
+          Existing dev databases will need to be recreated after this change.
+          Document this in the commit message.
+        verify: |
+          cd apps/core_api && python -m alembic check
+          cd apps/core_api && python -m alembic heads
+          # Must show exactly 1 head
+
+      - id: "W6-S4"
+        title: "Update CCF migrator to record in extension_migration_state"
+        action: "edit"
+        file: "libs/dibaso_composition/src/dibaso_composition/migrator.py"
+        description: >
+          The current migrator (execute_migration_plan) executes SQL but does
+          NOT persist any record of what was applied. Add:
+            1. After each successful SQL execution (line ~80-85), INSERT a row
+               into platform.extension_migration_state with extension_id,
+               extension_version, migration_id, checksum, applied_by_plan_id, status.
+            2. Before execution, CHECK if a migration was already applied
+               (by extension_id + version + migration_id). Skip if checksums match;
+               fail if checksums differ (corruption/drift detection).
+          This makes the migrator idempotent and auditable.
+
+      - id: "W6-S5"
+        title: "Update ccf_extension_migrations.md"
+        action: "edit"
+        file: "docs/architecture/ccf_extension_migrations.md"
+        description: >
+          Document the separation model, the migration_state ledger, forbidden
+          patterns, and the in-progress repo assumption (no backfill needed).
+
+      - id: "W6-S6"
+        title: "Write tests for migration separation"
+        action: "create"
+        file: "tests/unit/test_migration_separation.py"
+        description: >
+          Test cases:
+            - No Alembic migration file references extension tables
+            - Migrator records applied migrations in extension_migration_state
+            - Re-running same migration is idempotent (skip if same checksum)
+            - Different checksum raises error (drift detection)
+
+    verification_gate: |
+      # 1. Only core migrations remain
+      ls apps/core_api/alembic/versions/ | grep -c '_ext\.'
+      # Expected: 0
+
+      # 2. Single Alembic head
+      cd apps/core_api && python -m alembic heads | wc -l
+      # Expected: 1
+
+  # =========================================================================
+  # W7 — Reengineer current public extensions
+  # =========================================================================
+  W7:
+    workstream: "W7"
+    title: "Reengineer current public extensions"
+    depends_on: ["W6", "W3"]
+    blocks: ["W7b-ext"]
+
+    steps:
+
+      - id: "W7-S1"
+        title: "Reengineer customer-notes extension"
+        action: "edit"
+        files:
+          - "examples/customer_notes_extension/extension.manifest.json"
+          - "examples/customer_notes_extension/sql/20260226_0001_add_notes_to_customer_profile_ext.sql"
+        description: >
+          1. Ensure extension.manifest.json correctly references sql_migration artifact
+          2. Add metadata patch section describing the "notes" column with
+             classification, visibility_scope, description, field_owner_kind="extension"
+          3. Add query spec for notes-related reads (if any)
+          4. Verify the extension SQL artifact is compatible with CCF migrator
+
+      - id: "W7-S2"
+        title: "Reengineer customer-linkedin extension"
+        action: "edit"
+        files:
+          - "examples/customer_linkedin_extension/extension.manifest.json"
+          - "examples/customer_linkedin_extension/sql/20260226_0002_add_linkedin_profile_url_to_customer_profile_ext.sql"
+        description: >
+          Same pattern as W7-S1 but for linkedin_profile_url column.
+          classification: CONFIDENTIAL (external profile URL).
+
+      - id: "W7-S3"
+        title: "Reengineer vendor bank accounts extension"
+        action: "edit"
+        files:
+          - "examples/customer_vendor_bank_accounts_extension/extension.manifest.json"
+          - "examples/customer_vendor_bank_accounts_extension/sql/*.sql"
+        description: >
+          1. Most complex extension — creates 5 tables:
+             mdm.bank_account, mdm.party_bank_account, mdm.direct_debit_mandate,
+             mdm.payment_provider_link, mdm.bank_reconciliation_profile
+          2. Add full metadata patches with FINANCIAL_SENSITIVE classification
+          3. Add masking policies: IBAN → MASK_LAST4, account_holder_name → HIDE
+          4. Add query specs with required_capabilities for financial data access
+          5. Verify query contracts include financial masking policy
+
+      - id: "W7-S4"
+        title: "Integration test: activate extension → verify catalog population"
+        action: "create"
+        file: "tests/integration/test_extension_catalog.py"
+        description: >
+          End-to-end test:
+            1. Start with base snapshot (no extensions)
+            2. Compile catalog → only core fields present
+            3. Activate customer_notes extension via CCF
+            4. Verify extension_migration_state records the SQL application
+            5. Recompile catalog → notes field appears with correct metadata
+            6. Deactivate extension → recompile → notes field removed
+
+    verification_gate: |
+      python -m pytest tests/integration/test_extension_catalog.py -v
+
+  # =========================================================================
+  # W7b-pre — SQL inventory
+  # =========================================================================
+  W7b_pre:
+    workstream: "W7b-pre"
+    title: "SQL inventory: classify READ vs WRITE per file"
+    depends_on: ["W4"]
+    blocks: ["W7b-core", "W7b-ext"]
+
+    steps:
+
+      - id: "W7b-pre-S1"
+        title: "Inventory all SQL strings in target files"
+        action: "audit"
+        description: >
+          Classified SQL strings from grep analysis (verified 2026-03-24):
+
+          master_data.py (8 SQL strings):
+            READ:  L140 SELECT p.party_id, p.full_name_key (phonetic search)
+            READ:  L175 SELECT p.party_id, p.full_name_key, p.surname_norm (extended search)
+            READ:  L276 SELECT location_id FROM mdm.location WHERE address_hash
+            READ:  L336 SELECT location_id FROM mdm.location WHERE address_hash
+            WRITE: L343 INSERT INTO mdm.party
+            WRITE: L350 INSERT INTO mdm.person
+            WRITE: L379 INSERT INTO mdm.location
+            WRITE: L397 INSERT INTO mdm.party_location
+
+          mcp_server/main.py (10 SQL strings):
+            READ:  L76  SELECT warehouse_id, SUM(quantity) (inventory)
+            READ:  L94  SELECT invoice_id, customer_id (invoices)
+            READ:  L136 SELECT p.party_id, pe.first_name (customer search)
+            READ:  L205 SELECT location_id FROM mdm.location
+            READ:  L209 SELECT party_id FROM mdm.person
+            WRITE: L272 INSERT INTO workflow.hitl_request
+            READ:  L319 SELECT payload, status FROM workflow.hitl_request
+            WRITE: L329 UPDATE workflow.hitl_request SET status = 'REJECTED'
+            WRITE: L347 UPDATE workflow.hitl_request SET status = 'APPROVED'
+
+          master_data_chat.py (3 SQL strings):
+            WRITE: L152 INSERT INTO workflow.hitl_request
+            READ:  L221 SELECT status, payload FROM workflow.hitl_request
+            READ:  L328 SELECT response_id, status, payload
+
+          ui_customer_views.py (9 SQL strings):
+            READ:  L59  SELECT column_name (metadata query)
+            READ:  L227 SELECT l.street_line, l.postal_code (location)
+            READ:  L363 SELECT COUNT(*) (count)
+            READ:  L371 SELECT customer_list_columns (list)
+            READ:  L422 SELECT payload (view preference)
+            WRITE: L451 INSERT INTO ui.user_view_preference
+            READ:  L500 SELECT cols (detail)
+            READ:  L506 SELECT l.street_line (location detail)
+            READ:  L529 SELECT p.party_id, full_name (name lookup)
+
+          ui_action_flows.py (3 SQL strings):
+            WRITE: L53  INSERT INTO workflow.hitl_request
+            WRITE: L74  INSERT INTO workflow.report_job
+            READ:  L93  SELECT job_id, report_key, status (job status)
+
+          core_api/main.py (2 SQL strings):
+            READ:  L122 SELECT warehouse_id, SUM(quantity) (inventory)
+            READ:  L148 SELECT invoice_id, customer_id (invoices)
+
+          push_api.py (4 SQL strings):
+            WRITE: L101 INSERT INTO platform.push_subscription
+            WRITE: L173 DELETE FROM platform.push_subscription
+            READ:  L200 SELECT subscription_id, endpoint
+            WRITE: L253 DELETE FROM platform.push_subscription
+
+          audit.py (1 SQL string):
+            WRITE: L35  INSERT INTO audit.event_log
+
+          TOTALS: 38 SQL strings
+            READ:  22 (conversion targets)
+            WRITE: 16 (remain as explicit service code)
+
+      - id: "W7b-pre-S2"
+        title: "Annotate WRITE SQL strings in-source"
+        action: "edit"
+        files:
+          - "libs/dibaso_examples/src/dibaso_examples/master_data.py"
+          - "apps/mcp_server/src/mcp_server/main.py"
+          - "apps/agent_api/src/agent_api/master_data_chat.py"
+          - "libs/dibaso_examples/src/dibaso_examples/ui_customer_views.py"
+          - "libs/dibaso_examples/src/dibaso_examples/ui_action_flows.py"
+          - "apps/core_api/src/core_api/push_api.py"
+          - "libs/dibaso_common/src/dibaso_common/observability/audit.py"
+        description: >
+          Add "# WRITE — not catalog-managed" comment before each of the 16
+          WRITE SQL strings identified in W7b-pre-S1.
+
+      - id: "W7b-pre-S3"
+        title: "Create SQL inventory document"
+        action: "create"
+        file: "docs/maintenance/sql_inventory.md"
+        description: >
+          Markdown table with columns: File, Line, Function, SQL Summary,
+          READ/WRITE, Catalog Target (Y/N), Migration Status.
+
+    verification_gate: |
+      test -f docs/maintenance/sql_inventory.md
+      # Verify all WRITE strings annotated
+      count=$(grep -r '# WRITE' apps libs --include='*.py' | grep -v tests | wc -l)
+      [ "$count" -ge 16 ] || { echo "FAIL: expected >=16 WRITE annotations, got $count"; exit 1; }
+
+  # =========================================================================
+  # W7b-core — Replace hardcoded SQL in core/framework read paths
+  # =========================================================================
+  W7b_core:
+    workstream: "W7b-core"
+    title: "Replace hardcoded SQL in core/framework read paths"
+    depends_on: ["W4", "W5", "W7b-pre"]
+    parallel_with: ["W7b-ext (after W7)"]
+
+    steps:
+
+      - id: "W7b-core-S1"
+        title: "Convert core_api/main.py reads to catalog-backed"
+        action: "edit"
+        file: "apps/core_api/src/core_api/main.py"
+        description: >
+          2 READ SQL strings to convert:
+            L122: SELECT warehouse_id, SUM(quantity) → catalog: core.inventory_ledger/check_levels
+            L148: SELECT invoice_id, customer_id → catalog: core.invoice/unpaid_report
+          Replace with: runtime_loader.resolve("core.inventory_ledger/check_levels", ...)
+        sql_to_convert: 2
+        sql_to_keep: 0
+
+      - id: "W7b-core-S2"
+        title: "Convert push_api.py reads to catalog-backed"
+        action: "edit"
+        file: "apps/core_api/src/core_api/push_api.py"
+        description: >
+          1 READ SQL string to convert:
+            L200: SELECT subscription_id, endpoint → catalog: platform.push_subscription/list
+          3 WRITE SQL strings to keep:
+            L101: INSERT INTO platform.push_subscription (WRITE)
+            L173: DELETE FROM platform.push_subscription (WRITE)
+            L253: DELETE FROM platform.push_subscription (WRITE)
+        sql_to_convert: 1
+        sql_to_keep: 3
+
+      - id: "W7b-core-S3"
+        title: "Review audit.py"
+        action: "review"
+        file: "libs/dibaso_common/src/dibaso_common/observability/audit.py"
+        description: >
+          1 WRITE SQL string only:
+            L35: INSERT INTO audit.event_log (WRITE — append-only audit, keep)
+          No reads to convert. Mark as reviewed, no changes needed.
+        sql_to_convert: 0
+        sql_to_keep: 1
+
+    verification_gate: |
+      # No hardcoded SELECT in core files
+      count=$(grep -E 'SELECT.*FROM' apps/core_api/src/core_api/main.py | wc -l)
+      [ "$count" -eq 0 ] || { echo "FAIL: $count SELECT still in main.py"; exit 1; }
+
+  # =========================================================================
+  # W7b-ext — Replace hardcoded SQL in example/extension read paths
+  # =========================================================================
+  W7b_ext:
+    workstream: "W7b-ext"
+    title: "Replace hardcoded SQL in example/extension read paths"
+    depends_on: ["W4", "W5", "W7", "W7b-pre"]
+
+    steps:
+
+      - id: "W7b-ext-S1"
+        title: "Convert master_data.py reads"
+        action: "edit"
+        file: "libs/dibaso_examples/src/dibaso_examples/master_data.py"
+        description: >
+          4 READ SQL strings to convert:
+            L140: phonetic search → catalog: mdm.person/search_phonetic
+            L175: extended phonetic search → catalog: mdm.person/search_phonetic_extended
+            L276: location by hash → catalog: mdm.location/lookup_by_hash
+            L336: location by hash (duplicate) → same catalog entry
+          4 WRITE SQL strings to keep:
+            L343, L350, L379, L397 — party/person/location creation
+        sql_to_convert: 4
+        sql_to_keep: 4
+
+      - id: "W7b-ext-S2"
+        title: "Convert mcp_server/main.py reads"
+        action: "edit"
+        file: "apps/mcp_server/src/mcp_server/main.py"
+        description: >
+          5 READ SQL strings to convert:
+            L76:  inventory check → catalog: core.inventory_ledger/check_levels
+            L94:  unpaid invoices → catalog: core.invoice/unpaid_report
+            L136: customer search → catalog: mdm.person/search_phonetic
+            L205: location by hash → catalog: mdm.location/lookup_by_hash
+            L209: person by name_key → catalog: mdm.person/lookup_by_name_key
+            L319: hitl request status → catalog: workflow.hitl_request/lookup_by_response_id
+          3 WRITE SQL strings to keep:
+            L272, L329, L347 — hitl_request insert/update
+        sql_to_convert: 6
+        sql_to_keep: 3
+
+      - id: "W7b-ext-S3"
+        title: "Convert master_data_chat.py reads"
+        action: "edit"
+        file: "apps/agent_api/src/agent_api/master_data_chat.py"
+        description: >
+          2 READ SQL strings to convert:
+            L221: hitl status check → catalog: workflow.hitl_request/lookup_by_response_id
+            L328: hitl list → catalog: workflow.hitl_request/list_for_response
+          1 WRITE SQL string to keep:
+            L152 — hitl_request insert
+        sql_to_convert: 2
+        sql_to_keep: 1
+
+      - id: "W7b-ext-S4"
+        title: "Convert ui_customer_views.py reads"
+        action: "edit"
+        file: "libs/dibaso_examples/src/dibaso_examples/ui_customer_views.py"
+        description: >
+          7 READ SQL strings to convert:
+            L59:  column metadata → catalog: metadata introspection (may use sqlalchemy directly)
+            L227: location detail → catalog: mdm.location/detail
+            L363: customer count → catalog: mdm.person/count or generated aggregate
+            L371: customer list → catalog: mdm.person/list
+            L422: view preference → catalog: ui.user_view_preference/lookup
+            L500: customer detail → catalog: mdm.person/detail
+            L506: location for detail → catalog: mdm.location/detail
+            L529: party name lookup → catalog: mdm.person/search_name
+          1 WRITE SQL string to keep:
+            L451 — user view preference insert
+        sql_to_convert: 8
+        sql_to_keep: 1
+
+      - id: "W7b-ext-S5"
+        title: "Convert ui_action_flows.py reads"
+        action: "edit"
+        file: "libs/dibaso_examples/src/dibaso_examples/ui_action_flows.py"
+        description: >
+          1 READ SQL string to convert:
+            L93: report job status → catalog: workflow.report_job/list_for_request
+          2 WRITE SQL strings to keep:
+            L53, L74 — hitl_request and report_job inserts
+        sql_to_convert: 1
+        sql_to_keep: 2
+
+    verification_gate: |
+      # Count remaining hardcoded SELECT in example/extension files
+      total=0
+      for f in \
+        libs/dibaso_examples/src/dibaso_examples/master_data.py \
+        apps/mcp_server/src/mcp_server/main.py \
+        apps/agent_api/src/agent_api/master_data_chat.py \
+        libs/dibaso_examples/src/dibaso_examples/ui_customer_views.py \
+        libs/dibaso_examples/src/dibaso_examples/ui_action_flows.py; do
+        c=$(grep -c 'SELECT.*FROM' "$f" 2>/dev/null || echo 0)
+        total=$((total + c))
+      done
+      [ "$total" -eq 0 ] || { echo "FAIL: $total SELECT strings remain"; exit 1; }
+
+  # =========================================================================
+  # W8 — Environment references and bundle modes
+  # =========================================================================
+  W8:
+    workstream: "W8"
+    title: "Environment references and managed/unmanaged bundle mode"
+    depends_on: ["W1"]
+    parallel_with: ["W2", "W6"]
+
+    steps:
+
+      - id: "W8-S1"
+        title: "Implement environment_reference repository"
+        action: "create"
+        file: "libs/dibaso_query_catalog/src/dibaso_query_catalog/env_reference.py"
+        description: >
+          CRUD for platform.environment_reference:
+            - get_reference(key, environment) → value
+            - set_reference(key, environment, type, value)
+            - list_references(environment) → list
+
+      - id: "W8-S2"
+        title: "Wire environment references into query spec resolution"
+        action: "edit"
+        file: "libs/dibaso_query_catalog/src/dibaso_query_catalog/compiler.py"
+        description: >
+          When compiling a query spec that references an external service
+          (gateway_read), resolve environment references from
+          platform.environment_reference instead of hardcoding URLs.
+
+      - id: "W8-S3"
+        title: "Implement bundle mode semantics"
+        action: "edit"
+        files:
+          - "libs/dibaso_query_catalog/src/dibaso_query_catalog/compiler.py"
+          - "libs/dibaso_query_catalog/src/dibaso_query_catalog/validation.py"
+        description: >
+          Add bundle_mode parameter to compilation:
+            - UNMANAGED_DEV: reduced approval threshold, auto-approve more
+            - MANAGED_RELEASE: full validation, all approval rules apply
+          Set bundle_mode in compiled query_catalog rows.
+
+      - id: "W8-S4"
+        title: "Write tests for env references and bundle modes"
+        action: "create"
+        file: "tests/unit/test_env_reference.py"
+
+    verification_gate: |
+      python -m pytest tests/unit/test_env_reference.py -v
+
+  # =========================================================================
+  # W9 — CLI and automated generation hooks
+  # =========================================================================
+  W9:
+    workstream: "W9"
+    title: "CLI and automated generation hooks"
+    depends_on: ["W2", "W3", "W4"]
+
+    steps:
+
+      - id: "W9-S1"
+        title: "Create scripts/generate_query_catalog.py"
+        action: "create"
+        file: "scripts/generate_query_catalog.py"
+        description: >
+          CLI tool combining introspection + compilation + loading:
+            python scripts/generate_query_catalog.py \
+              --database-url $DATABASE_URL \
+              [--dry-run] [--table mdm.person] [--force-review] [--snapshot-id UUID]
+          Steps:
+            1. Connect to database
+            2. Run sqlalchemy_scan + extension_scan
+            3. Compile column_catalog + relationship_catalog
+            4. Load query specs from query_specs/ directory
+            5. Compile query_catalog entries
+            6. Validate (join safety, classification)
+            7. Write to DB (or dry-run report)
+
+      - id: "W9-S2"
+        title: "Wire generation into Alembic post-migration hook"
+        action: "edit"
+        file: "apps/core_api/alembic/env.py"
+        target_location: "run_migrations_online function (line ~44)"
+        description: >
+          After Alembic migration completes, optionally trigger catalog
+          recompilation if DIBASO_AUTO_COMPILE_CATALOG=true env var is set.
+          Keep it opt-in to avoid surprising devs.
+
+      - id: "W9-S3"
+        title: "Wire generation into CCF activation flow"
+        action: "edit"
+        file: "libs/dibaso_composition/src/dibaso_composition/activator.py"
+        description: >
+          After extension activation succeeds, trigger catalog recompilation
+          for the new effective snapshot. This ensures extension-owned fields
+          appear in the catalog immediately after activation.
+
+      - id: "W9-S4"
+        title: "Add Makefile targets"
+        action: "edit"
+        file: "Makefile"
+        description: >
+          Add targets:
+            make catalog-compile — run generate_query_catalog.py
+            make catalog-dry-run — run with --dry-run
+            make catalog-audit — run sqlalchemy_scan --audit
+
+      - id: "W9-S5"
+        title: "Add CI gate"
+        action: "edit"
+        file: ".github/workflows/ci.yml"
+        description: >
+          Add a CI step that runs generate_query_catalog.py --dry-run and
+          fails if:
+            - Any column is missing required metadata
+            - Any compiled query has stale hash (drift)
+            - Any query is in REJECTED status
+
+      - id: "W9-S6"
+        title: "Register in skill extractor CLI manifest"
+        action: "verify"
+        description: >
+          Already done (2026-03-24): generate_query_catalog is registered in
+          scripts/skill_extractor/skill_extractor.yaml under cli_scripts
+          with parameters: database_url, dry_run, table, force_review.
+
+    verification_gate: |
+      python scripts/generate_query_catalog.py --database-url "$DATABASE_URL" --dry-run
+
+  # =========================================================================
+  # FINAL DOCUMENTATION
+  # =========================================================================
+  final_docs:
+    title: "Update top-level docs"
+    depends_on: ["all workstreams"]
+
+    steps:
+
+      - id: "DOCS-S1"
+        title: "Update README.md"
+        action: "edit"
+        file: "README.md"
+        description: "Add query catalog and migration separation to architecture overview."
+
+      - id: "DOCS-S2"
+        title: "Update TECHNICAL_README.md"
+        action: "edit"
+        file: "TECHNICAL_README.md"
+        description: "Add detailed query catalog architecture section, library descriptions."
+
+      - id: "DOCS-S3"
+        title: "Update ROADMAP.md"
+        action: "edit"
+        file: "ROADMAP.md"
+        description: "Update Phase 2 status to reflect query catalog implementation."
+
+      - id: "DOCS-S4"
+        title: "Regenerate README index"
+        action: "run"
+        command: "python scripts/generate_readme_index.py . -o docs/maintenance/README_INDEX.md"
+        description: "Update the README index to include new library READMEs."
+
+  # =========================================================================
+  # FINAL VALIDATION
+  # =========================================================================
+  final_validation:
+    title: "End-to-end acceptance"
+    commands:
+      - "python -m pytest tests/unit -q"
+      - "python -m pytest tests/integration -q"
+      - "python scripts/generate_query_catalog.py --database-url $DATABASE_URL --dry-run"
+      - "python scripts/generate_query_catalog.py --database-url $DATABASE_URL"
+      - "cd apps/core_api && python -m alembic check"
+      - "cd apps/core_api && python -m alembic heads  # must be exactly 1"
+      - |
+        # Verify no hardcoded SELECT in converted files
+        count=$(grep -rE 'SELECT.*FROM' \
+          libs/dibaso_examples/src/dibaso_examples/master_data.py \
+          apps/mcp_server/src/mcp_server/main.py \
+          apps/agent_api/src/agent_api/master_data_chat.py \
+          libs/dibaso_examples/src/dibaso_examples/ui_customer_views.py \
+          libs/dibaso_examples/src/dibaso_examples/ui_action_flows.py \
+          apps/core_api/src/core_api/main.py | wc -l)
+        [ "$count" -eq 0 ] || echo "WARNING: $count SELECT strings remain"
+    acceptance_checklist:
+      - "No optional extension migration in core Alembic lineage"
+      - "DDL / SQLAlchemy parity audit complete (W1a)"
+      - "All 229+ columns have Column.info annotations"
+      - "platform.column_catalog populated from compiled metadata"
+      - "platform.relationship_catalog populated with safe join paths"
+      - "platform.query_catalog entries are snapshot-aware, versioned, and approved"
+      - "Runtime loader uses snapshot-aware cache"
+      - "22 READ SQL strings converted to catalog-backed reads"
+      - "16 WRITE SQL strings annotated and kept as explicit service code"
+      - "Managed/unmanaged bundle mode operational"
+      - "Environment references externalized"
+      - "CI gates on catalog validity"
+      - "Docs updated (README, TECHNICAL_README, ROADMAP, architecture docs)"

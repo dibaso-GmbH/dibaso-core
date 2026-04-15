@@ -1,0 +1,268 @@
+name: "dibaso-infrastructure-ssl-handler"
+version: "2.0"
+description: "Implement a dynamic/static TLS fallback mechanism for Caddy using DNS-01 challenges for wildcard certificates, with support for Scaleway and Hetzner."
+
+last_audit:
+  date: "2026-03-19"
+  auditor: "ai-agent"
+  scope: "Full plan review against current codebase state and Caddy syntax rules"
+  key_finding: >-
+    The original Caddyfile snippet logic placed 'import' inside 'handle' blocks
+    conditioned on request matchers — this is syntactically invalid because import
+    and tls are parse-time directives, not request-time. The routing block also
+    lacked per-service routing (6 backends), used wrong service names/ports,
+    omitted HTTP→HTTPS redirects, and missed X-Forwarded-* headers required
+    by FastAPI and Keycloak.
+
+context: |
+  The dibaso-framework uses Caddy as the edge TLS terminator.
+  Phase 1 HTTPS is in place with per-hostname mkcert certificates for local
+  development (.test domains). This plan upgrades to support wildcard
+  certificates (*.dibaso.de) using Let's Encrypt DNS-01 challenges for
+  staging/production, while retaining a strict fallback to offline/commercial
+  certificates for air-gapped deployments.
+
+  Current state (as of 2026-03-19):
+  - Caddy service exists in compose/docker-compose.yml using stock caddy:2.8 image
+  - infra/caddy/Caddyfile has 6 per-hostname site blocks for .test domains
+  - secrets/tls/ directory exists and is gitignored
+  - All backend services use expose-only (no host ports) — Caddy is the sole ingress
+  - FastAPI services have proxy_headers=True and configure_http_security() wired
+
+architecture_rules:
+  - "Rule 1: Never hardcode API keys in the Caddyfile. Always use {env.VAR_NAME}."
+  - "Rule 2: Do not use the standard Caddy image. Build a custom image using xcaddy to include DNS plugins."
+  - "Rule 3: Use Caddy's parse-time {env.*} expansion in import directives to toggle between 'dynamic' and 'static' TLS modes. Do NOT use request matchers or handle blocks for TLS selection — tls and import are parse-time directives."
+  - "Rule 4: Certificates for static mode must strictly reside in a mounted volume at `/secrets/tls/`."
+  - "Rule 5: The domain must be env-parameterized (DIBASO_DOMAIN) so the same Caddyfile works for .test (local), .de (production), and any other domain."
+  - "Rule 6: Pin the Caddy image version consistently across Dockerfile and compose (caddy:2.10 — required by caddy-dns/scaleway v0.1.1)."
+
+files_to_modify:
+  - "infra/caddy/Dockerfile.caddy"
+  - "compose/docker-compose.yml"
+  - "infra/caddy/Caddyfile"
+  - ".env.example"
+
+implementation_steps:
+  step_1_dockerfile:
+    instruction: "Create a custom Dockerfile to build Caddy with Scaleway and Hetzner DNS plugins."
+    target_file: "infra/caddy/Dockerfile.caddy"
+    code_reference: |
+      FROM golang:1.24-alpine AS builder
+      RUN go install github.com/caddyserver/xcaddy/cmd/xcaddy@latest
+      RUN xcaddy build v2.10.0 \
+          --with github.com/caddy-dns/scaleway \
+          --with github.com/caddy-dns/hetzner \
+          --output /usr/bin/caddy
+      FROM caddy:2.10
+      COPY --from=builder /usr/bin/caddy /usr/bin/caddy
+    audit_notes:
+      - "[FIX] Changed FROM caddy:latest to golang:1.24-alpine builder + caddy:2.10 runtime. The caddy-dns/scaleway v0.1.1 plugin requires caddy v2.10.0 and Go >= 1.24."
+      - "[FIX] Uses xcaddy installed via go install (not pre-installed in builder image) to build caddy v2.10.0 explicitly with --output flag."
+
+  step_2_env_vars:
+    instruction: "Add the required toggle and API keys to .env.example."
+    target_file: ".env.example"
+    code_reference: |
+      # --- TLS / SSL Configuration ---
+      # TLS_MODE options: 'dynamic' (Let's Encrypt DNS-01) or 'static' (local files)
+      # For local dev with mkcert, use 'static'
+      TLS_MODE=static
+
+      # Domain for the Caddy wildcard block (override per environment)
+      DIBASO_DOMAIN=dibaso.test
+
+      # DNS_PROVIDER options: 'scaleway' or 'hetzner' (only used if TLS_MODE=dynamic)
+      DNS_PROVIDER=scaleway
+
+      # Unified DNS API token — set to the active provider's key
+      # Scaleway: set to your SCW_SECRET_KEY
+      # Hetzner: set to your HETZNER_API_TOKEN
+      DNS_API_TOKEN=
+
+      # Provider-specific keys (alternative to unified DNS_API_TOKEN)
+      SCW_SECRET_KEY=
+      HETZNER_API_TOKEN=
+    audit_notes:
+      - "[FIX] Default TLS_MODE changed from 'dynamic' to 'static' — local dev uses mkcert, not Let's Encrypt."
+      - "[ADD] DIBASO_DOMAIN env var so the Caddyfile domain is not hardcoded."
+      - "[ADD] DNS_API_TOKEN as a unified key for simpler snippet design."
+      - "[FIX] Removed placeholder values ('your_scaleway_secret_key') — blank is safer for examples."
+
+  step_3_docker_compose:
+    instruction: "Update compose/docker-compose.yml to build the custom Caddy image, pass the new environment variables, and mount the secrets folder."
+    target_file: "compose/docker-compose.yml"
+    requirements:
+      - "Change caddy service from 'image: caddy:2.8' to a build directive pointing at infra/caddy/Dockerfile.caddy."
+      - "Pass TLS_MODE, DIBASO_DOMAIN, DNS_PROVIDER, DNS_API_TOKEN, SCW_SECRET_KEY, and HETZNER_API_TOKEN to the caddy service environment."
+      - "The secrets/tls volume is already mounted as ../secrets/tls:/certs:ro — keep this mount path."
+    audit_notes:
+      - "[NOTE] The current compose already mounts ../secrets/tls:/certs:ro. The Caddyfile static snippet should reference /certs/ not /secrets/tls/ to match."
+      - "[NOTE] The Caddy service currently has no profiles — it starts in all modes. Keep this behavior."
+
+  step_4_caddyfile:
+    instruction: >
+      Rewrite the Caddyfile to use parse-time import with {env.TLS_MODE} expansion.
+      The 'import' directive and 'tls' directive are evaluated at parse time, so they
+      CANNOT be placed inside 'handle' blocks or conditioned on request matchers.
+      Use 'import tls_{env.TLS_MODE}' at the site block level.
+    target_file: "infra/caddy/Caddyfile"
+    code_reference: |
+      # ==========================================================
+      # Global options
+      # ==========================================================
+      {
+          # In static mode, auto_https must be off (using mkcert/offline certs).
+          # In dynamic mode, Caddy handles ACME via DNS-01 — but we still set
+          # auto_https off because we explicitly configure tls per site block.
+          auto_https off
+      }
+
+      # ==========================================================
+      # TLS SNIPPETS — selected at parse time via import tls_{env.TLS_MODE}
+      # ==========================================================
+
+      # --- Dynamic: Let's Encrypt via DNS-01 ---
+      (tls_dynamic) {
+          tls {
+              dns {env.DNS_PROVIDER} {env.DNS_API_TOKEN}
+          }
+      }
+
+      # --- Static: offline/commercial/mkcert certificates ---
+      (tls_static) {
+          tls /certs/local/{args[0]}.crt /certs/local/{args[0]}.key
+      }
+
+      # ==========================================================
+      # HTTP → HTTPS redirect (all hostnames)
+      # ==========================================================
+      http://*.{env.DIBASO_DOMAIN} {
+          redir https://{host}{uri} permanent
+      }
+
+      # ==========================================================
+      # MAIN WILDCARD BLOCK — per-service routing
+      # ==========================================================
+      *.{env.DIBASO_DOMAIN} {
+          import tls_{env.TLS_MODE} {host}
+          encode gzip zstd
+
+          @app host app.{env.DIBASO_DOMAIN}
+          handle @app {
+              reverse_proxy ui-shell:4173
+          }
+
+          @auth host auth.{env.DIBASO_DOMAIN}
+          handle @auth {
+              reverse_proxy keycloak:8080 {
+                  header_up X-Forwarded-Proto https
+                  header_up X-Forwarded-Host {host}
+                  header_up X-Forwarded-Port 443
+              }
+          }
+
+          @api host api.{env.DIBASO_DOMAIN}
+          handle @api {
+              reverse_proxy core-api:8010 {
+                  header_up X-Forwarded-Proto https
+                  header_up X-Forwarded-Host {host}
+                  header_up X-Forwarded-Port 443
+              }
+          }
+
+          @agent host agent.{env.DIBASO_DOMAIN}
+          handle @agent {
+              reverse_proxy agent-api:8020 {
+                  header_up X-Forwarded-Proto https
+                  header_up X-Forwarded-Host {host}
+                  header_up X-Forwarded-Port 443
+              }
+          }
+
+          @mcp host mcp.{env.DIBASO_DOMAIN}
+          handle @mcp {
+              reverse_proxy mcp-server:8030 {
+                  header_up X-Forwarded-Proto https
+                  header_up X-Forwarded-Host {host}
+                  header_up X-Forwarded-Port 443
+              }
+          }
+
+          @knowledge host knowledge.{env.DIBASO_DOMAIN}
+          handle @knowledge {
+              reverse_proxy knowledge-service:8040 {
+                  header_up X-Forwarded-Proto https
+                  header_up X-Forwarded-Host {host}
+                  header_up X-Forwarded-Port 443
+              }
+          }
+
+          # Fallback: return 421 for unrecognized subdomains
+          handle {
+              respond "Unknown host" 421
+          }
+      }
+    audit_notes:
+      - "[CRITICAL FIX] Removed 'import' inside 'handle' blocks — import and tls are parse-time directives, not request-time. Use 'import tls_{env.TLS_MODE}' at site block level."
+      - "[CRITICAL FIX] Added all 6 backend services with correct Docker service names (core-api not core_api) and correct ports (8010, 8020, 8030, 8040, 4173, 8080)."
+      - "[FIX] Added X-Forwarded-Proto/Host/Port headers on reverse_proxy — required by Keycloak (KC_PROXY_HEADERS=xforwarded) and FastAPI (proxy_headers=True)."
+      - "[FIX] Added HTTP→HTTPS redirect block for the wildcard domain."
+      - "[FIX] Domain parameterized via {env.DIBASO_DOMAIN} so the same Caddyfile works for .test and .de."
+      - "[FIX] Static snippet uses {args[0]} for per-host cert files (matching the existing mkcert per-host convention). Dynamic snippet uses a single wildcard cert."
+      - "[ADD] 421 fallback for unrecognized subdomains."
+      - "[NOTE] The tls_dynamic snippet uses a unified DNS_API_TOKEN env var. Set this to the active provider's key."
+
+success_criteria:
+  - "The Caddyfile must pass `caddy validate` without syntax errors."
+  - "Switching `TLS_MODE=static` in the .env file and restarting the container must use certs from /certs/local/ without altering the Caddyfile."
+  - "Switching `TLS_MODE=dynamic` and setting DNS_PROVIDER + DNS_API_TOKEN must trigger Let's Encrypt DNS-01 certificate issuance."
+  - "The Dockerfile must successfully compile using `xcaddy` with both DNS plugins."
+  - "All 6 services (ui-shell, keycloak, core-api, agent-api, mcp-server, knowledge-service) must be routable through the wildcard block."
+  - "HTTP requests to any *.{DIBASO_DOMAIN} hostname must redirect to HTTPS."
+
+known_risks:
+  - id: "TLS-RISK-001"
+    severity: "medium"
+    title: "API keys visible in docker inspect"
+    detail: >
+      DNS API tokens passed as environment variables appear in docker inspect
+      output and process environment. Acceptable for local/dev. In production,
+      use Docker secrets or a vault backend.
+  - id: "TLS-RISK-002"
+    severity: "low"
+    title: "Static cert renewal is manual"
+    detail: >
+      In static mode, certificates are not auto-renewed. Operators must monitor
+      expiry and rotate certs manually. Consider adding a health check or
+      monitoring hook for cert expiry in the Caddyfile or via an external probe.
+  - id: "TLS-RISK-003"
+    severity: "low"
+    title: "Per-host static certs vs wildcard dynamic cert"
+    detail: >
+      Static mode uses per-hostname cert files (e.g., app.dibaso.test.crt) while
+      dynamic mode gets a single wildcard cert from Let's Encrypt. The static
+      snippet could be simplified to use a single wildcard cert too if the
+      operator provides one. The {args[0]} pattern supports both approaches.
+  - id: "TLS-RISK-004"
+    severity: "info"
+    title: "Local dev should remain on TLS_MODE=static with mkcert"
+    detail: >
+      Let's Encrypt cannot issue certs for .test domains. Local dev MUST use
+      static mode with mkcert-generated certs. The .env.example defaults
+      reflect this (TLS_MODE=static, DIBASO_DOMAIN=dibaso.test).
+
+migration_notes:
+  from_current_state: >
+    The current Caddyfile uses 6 separate site blocks with per-hostname tls
+    directives pointing to /certs/local/<hostname>.crt. To migrate:
+    1. Build the custom Caddy image (step 1).
+    2. Add env vars to .env (step 2).
+    3. Update compose to build instead of pull (step 3).
+    4. Replace the Caddyfile with the wildcard block (step 4).
+    5. Existing mkcert certs in secrets/tls/local/ continue to work as-is
+       because the static snippet resolves to the same /certs/local/ paths.
+  coexistence: >
+    The plan is backward-compatible with local dev. Switching DIBASO_DOMAIN from
+    dibaso.test to dibaso.de changes the routing domain without editing the
+    Caddyfile. TLS_MODE=dynamic activates DNS-01. No per-hostname changes needed.

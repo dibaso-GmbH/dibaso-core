@@ -1,0 +1,113 @@
+{
+  "title": "dibaso AI Runtime",
+  "schemaVersion": 39,
+  "version": 2,
+  "time": { "from": "now-1h", "to": "now" },
+  "refresh": "30s",
+  "panels": [
+    {
+      "id": 1,
+      "title": "AI Request Rate",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "targets": [
+        {
+          "expr": "sum(rate(dibaso_ai_requests_total[5m])) by (provider_alias, model_alias, status)",
+          "legendFormat": "{{ provider_alias }}/{{ model_alias }} [{{ status }}]"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "AI Request Duration p50 / p95",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.5, sum(rate(dibaso_ai_request_duration_seconds_bucket[5m])) by (le, provider_alias, model_alias))",
+          "legendFormat": "p50 {{ provider_alias }}/{{ model_alias }}"
+        },
+        {
+          "expr": "histogram_quantile(0.95, sum(rate(dibaso_ai_request_duration_seconds_bucket[5m])) by (le, provider_alias, model_alias))",
+          "legendFormat": "p95 {{ provider_alias }}/{{ model_alias }}"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Token Usage",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "targets": [
+        {
+          "expr": "sum(rate(dibaso_ai_tokens_total[5m])) by (provider_alias, model_alias, token_type)",
+          "legendFormat": "{{ provider_alias }}/{{ model_alias }} {{ token_type }}"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Retries",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "targets": [
+        {
+          "expr": "sum(rate(dibaso_ai_retries_total[5m])) by (provider_alias, model_alias)",
+          "legendFormat": "{{ provider_alias }}/{{ model_alias }}"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Fallbacks",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 16 },
+      "targets": [
+        {
+          "expr": "sum(rate(dibaso_ai_fallback_total[5m])) by (from_provider, from_model, to_provider, to_model)",
+          "legendFormat": "{{ from_provider }}/{{ from_model }} → {{ to_provider }}/{{ to_model }}"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Circuit Breaker State",
+      "type": "stat",
+      "gridPos": { "h": 4, "w": 6, "x": 12, "y": 16 },
+      "targets": [
+        {
+          "expr": "dibaso_ai_circuit_open",
+          "legendFormat": "{{ provider_alias }}/{{ model_alias }}"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "title": "Time to First Token",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 24 },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.5, sum(rate(dibaso_ai_first_token_seconds_bucket[5m])) by (le, provider_alias, model_alias))",
+          "legendFormat": "p50 {{ provider_alias }}/{{ model_alias }}"
+        },
+        {
+          "expr": "histogram_quantile(0.95, sum(rate(dibaso_ai_first_token_seconds_bucket[5m])) by (le, provider_alias, model_alias))",
+          "legendFormat": "p95 {{ provider_alias }}/{{ model_alias }}"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "title": "Concurrency Rejections",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 24 },
+      "targets": [
+        {
+          "expr": "sum(rate(dibaso_ai_concurrency_rejections_total[5m])) by (provider_alias, model_alias)",
+          "legendFormat": "{{ provider_alias }}/{{ model_alias }}"
+        }
+      ]
+    }
+  ]
+}

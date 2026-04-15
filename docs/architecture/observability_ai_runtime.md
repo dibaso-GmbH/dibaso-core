@@ -1,0 +1,206 @@
+# Observability + AI Runtime (Phase 1)
+
+This document describes the shared observability substrate and AI runtime resilience layer used across all dibaso backend services.
+
+## Quick Start — Local Observability Stack
+
+```bash
+# Start the full compose stack (includes Prometheus + Grafana)
+docker compose -f compose/docker-compose.yml --profile full up -d
+
+# Verify services are healthy
+curl http://localhost:8010/health   # core-api
+curl http://localhost:8020/health   # agent-api
+curl http://localhost:8030/health   # mcp-server
+
+# View metrics
+curl http://localhost:8010/metrics
+
+# Prometheus UI
+open http://localhost:9090
+
+# Grafana dashboards
+open http://localhost:3000
+```
+
+## Request Correlation
+
+All backend services emit and forward correlation headers:
+
+| Header | Purpose |
+|--------|---------|
+| `x-request-id` | Unique request ID, generated at entry point if missing |
+| `traceparent` | W3C Trace Context for distributed tracing |
+
+The `RequestContextMiddleware` binds these to a `RequestContext` contextvar on each request, making them available to logging, metrics, audit, and trace emission.
+
+### SSR Propagation
+
+The SvelteKit UI shell generates `x-request-id` at the SSR boundary if the inbound request doesn't carry one. Both `x-request-id` and `traceparent` are forwarded to all backend API calls and echoed back to the browser.
+
+## Structured Logging
+
+All services use `DibasoJsonFormatter` which emits structured JSON logs including:
+- `timestamp`, `level`, `logger`, `event`, `message`
+- `service`, `version`, `environment`
+- `request_id`, `trace_id`, `route`, `method`, `principal_type`
+- `status_code`, `duration_ms` (on request completion)
+- `payload` (with automatic redaction of sensitive fields)
+
+Configure via environment variables:
+- `DIBASO_LOG_LEVEL` — log level (default: `info`)
+- `DIBASO_LOG_FORMAT` — `json` or `text` (default: `json`)
+- `DIBASO_LOG_REDACTION_MODE` — `mask` or `drop` (default: `mask`)
+
+## Metrics
+
+All services expose `/metrics` in Prometheus exposition format.
+
+### HTTP Metrics
+| Metric | Type | Labels |
+|--------|------|--------|
+| `dibaso_http_requests_total` | Counter | service, method, path, status_class |
+| `dibaso_http_request_duration_seconds` | Histogram | service, method, path |
+
+### AI Runtime Metrics
+| Metric | Type | Labels |
+|--------|------|--------|
+| `dibaso_ai_requests_total` | Counter | service, provider_alias, model_alias, operation, status |
+| `dibaso_ai_request_duration_seconds` | Histogram | service, provider_alias, model_alias, operation |
+| `dibaso_ai_tokens_total` | Counter | service, provider_alias, model_alias, token_type |
+| `dibaso_ai_retries_total` | Counter | service, provider_alias, model_alias, operation |
+| `dibaso_ai_fallback_total` | Counter | service, from_provider, from_model, to_provider, to_model, operation |
+| `dibaso_ai_circuit_open` | Gauge | service, provider_alias, model_alias, operation |
+| `dibaso_ai_first_token_seconds` | Histogram | service, provider_alias, model_alias, operation |
+| `dibaso_ai_concurrency_rejections_total` | Counter | service, provider_alias, model_alias, operation |
+
+### HITL Metrics
+| Metric | Type | Labels |
+|--------|------|--------|
+| `dibaso_hitl_requests_total` | Counter | service, kind, status |
+| `dibaso_hitl_decision_duration_seconds` | Histogram | service, kind, decision |
+
+### Other Metrics
+| Metric | Type | Labels |
+|--------|------|--------|
+| `dibaso_push_delivery_total` | Counter | service, channel, status |
+| `dibaso_push_delivery_duration_seconds` | Histogram | service, channel |
+| `dibaso_worker_heartbeat_total` | Counter | service, status |
+
+### Composition / Activation Metrics (Phase 2)
+| Metric | Type | Labels |
+|--------|------|--------|
+| `dibaso_activation_attempts_total` | Counter | bundle_id, status |
+| `dibaso_activation_duration_seconds` | Histogram | bundle_id |
+| `dibaso_activation_failures_total` | Counter | bundle_id, failure_stage |
+| `dibaso_suite_run_duration_seconds` | Histogram | bundle_id |
+
+**Label cardinality rule**: Never use tenant_id, principal_id, raw request_id, or raw prompts as metric labels.
+
+## Distributed Tracing
+
+Tracing is initialized via `init_tracing(service_name)` using OpenTelemetry SDK with OTLP gRPC exporter. Configure via:
+- `DIBASO_OTLP_ENDPOINT` — OTLP collector endpoint
+- `DIBASO_OTEL_SAMPLE_RATIO` — sampling ratio (default: 1.0)
+
+### Span naming convention
+
+| Span | Description |
+|------|-------------|
+| `db.rls.bind` | RLS session variable binding |
+| `db.query.<name>` | Named database queries |
+| `ai.request` | AI runtime chat request |
+| `ai.retry_wait` | Retry backoff sleep |
+| `worker.heartbeat` | Worker heartbeat cycle |
+| `tool.<name>` | MCP/agent tool execution |
+| `composition.plan.create` | Activation plan creation (Phase 2) |
+| `composition.planner.resolve_order` | Extension dependency resolution (Phase 2) |
+| `composition.activation.execute` | Full activation execution (Phase 2) |
+| `composition.activation.migrations` | Migration execution step (Phase 2) |
+| `composition.activation.suite_run` | Test suite execution step (Phase 2) |
+| `composition.activation.snapshot_publish` | Snapshot publication step (Phase 2) |
+
+Span attributes are automatically redacted via `add_safe_span_attributes` to prevent sensitive data leaking into traces.
+
+## Redaction
+
+The `redaction.py` module provides `redact_value` and `redact_mapping` with configurable `mask`/`drop` modes. Sensitive keys include:
+`authorization`, `api_key`, `x-api-key`, `push_auth_secret`, `auth_secret`, `p256dh`, `prompt`, `response_body`, `iban`, `secret`, `password`, `token`.
+
+Redaction is applied:
+- In structured log payloads (automatic via `DibasoJsonFormatter`)
+- In error envelopes (via `AppError` serialization)
+- In span attributes (via `add_safe_span_attributes`)
+
+## AI Runtime Resilience
+
+### Architecture
+
+```
+AIChatRequest → AIRuntimeService
+  → circuit breaker check
+    → concurrency gate (semaphore)
+      → retry loop (jittered exponential backoff)
+        → deadline budget check
+          → OpenAI-compatible HTTP call
+  → on failure: fallback chain iteration
+```
+
+### Deadlines
+Every request carries `deadline_ms`. The `Deadline` class tracks remaining budget and enforces minimum remaining time before each attempt.
+
+### Retries
+`retry_async` implements jittered exponential backoff:
+- Respects `retryable` flag on errors
+- Consumes deadline budget (stops if insufficient time for delay)
+- Emits `dibaso_ai_retries_total` metric and structured retry log
+
+### Circuit Breaker
+Per-provider/model/operation circuit with three states:
+- **closed**: normal operation
+- **open**: all requests rejected after threshold failures
+- **half_open**: limited trial requests after open timeout
+
+### Concurrency
+Semaphore-based limits with **queue** (await slot) or **reject** (immediate error) modes.
+
+### Fallback Chains
+Configured via `model-registry.yaml` or `DIBASO_AI_FALLBACKS` env var. On primary failure, the service iterates fallback targets (skipping same-provider duplicates).
+
+### Streaming
+Streaming uses `monitored_stream` for first-token latency tracking. No retry after output starts. `asyncio.CancelledError` is trapped to record circuit failure on client disconnect.
+
+## Model Registry
+
+Default path: `infra/ai/model-registry.yaml`
+
+Startup validation ensures required config fields are present and values are within bounds.
+
+## Prometheus & Grafana
+
+### Prometheus
+- Config: `infra/prometheus/prometheus.yml`
+- Scrapes all 6 backend services on their `/metrics` endpoints
+- Alert rules: `infra/prometheus/alerts/backend-runtime.yml`
+
+### Alerts
+| Alert | Condition |
+|-------|-----------|
+| DibasoBackendDown | Service target unreachable for 2m |
+| DibasoHighErrorRate | 5xx rate > 5% for 3m |
+| DibasoAICircuitOpen | Circuit breaker open for 1m |
+| DibasoAIHighLatency | AI p95 > 10s for 5m |
+| DibasoWorkerHeartbeatFailing | Worker heartbeat errors > 3 in 5m |
+
+### Grafana Dashboards
+- `infra/grafana/dashboards/http-overview.json` — HTTP request rates, error rates, latency percentiles, HITL requests, worker heartbeats, push delivery
+- `infra/grafana/dashboards/ai-runtime.json` — AI request rates, latencies, token usage, retries, fallbacks, circuit breaker state, first-token latency, concurrency rejections
+
+## Audit
+
+The `audit.py` module provides `write_audit_event` which persists to `audit.event_log` with `request_id` and `trace_id` from the current request context. The `make_audit_payload` helper injects correlation fields into audit payloads.
+
+## Related Docs
+- [Compose README](../../compose/README.md)
+- [MCP Tool Schemas](./mcp_tool_schemas.md)
+- [Observability Library README](../../libs/dibaso_common/src/dibaso_common/observability/README.md)

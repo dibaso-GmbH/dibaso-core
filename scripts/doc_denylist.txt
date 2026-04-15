@@ -1,0 +1,18 @@
+# Documentation denylist — patterns that must not appear in active documents.
+# Used by CI to prevent regression of stale references.
+# One pattern per line. Lines starting with # are comments.
+# Patterns are matched case-insensitively against .md and .yaml files in active
+# directories. Excludes: _devel/, docs/history/, _archive, RELEASE_NOTES.md,
+# node_modules, target, .venv, scripts/skill_extractor/extracted_skills/,
+# and .egg-info directories.
+#
+# NOTE: AGENT_CHECKLIST_INDEX.md is VALID — do not add a pattern that matches it.
+# Use specific bare-name patterns to avoid substring false positives.
+
+# Removed directory (moved to docs/history/ on 2026-03-25)
+docs/maintenance/
+
+# Deprecated service names (renamed in repo baseline)
+edge_orchestrator
+knowledge_service
+apps/worker/

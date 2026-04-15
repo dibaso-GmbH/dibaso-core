@@ -1,0 +1,69 @@
+{
+  "schema": "dibaso-suite-manifest/v1",
+  "suite_id": "customer-master-data-pack-bundle-suite",
+  "suite_type": "bundle",
+  "bundle_id": "customer-master-data-pack",
+  "description": "Integration test suite for the customer-master-data-pack bundle — exercises all composition, API, MCP, and HITL paths.",
+  "tests": [
+    {
+      "test_id": "composition-plan",
+      "name": "Bundle composition plan is deterministic",
+      "command": "pytest tests/unit/test_core_composition_framework.py -v -q",
+      "timeout_seconds": 60,
+      "required": true,
+      "markers": ["unit"]
+    },
+    {
+      "test_id": "composition-api",
+      "name": "Composition API integration (plan + activate)",
+      "command": "pytest tests/integration/test_core_composition_framework_api.py -v -q",
+      "timeout_seconds": 120,
+      "required": true,
+      "markers": ["integration"]
+    },
+    {
+      "test_id": "master-data-example",
+      "name": "Master data example (clean create, address collision, duplicate, match)",
+      "command": "pytest tests/integration/test_master_data_example.py -v -q",
+      "timeout_seconds": 120,
+      "required": true,
+      "markers": ["integration"]
+    },
+    {
+      "test_id": "stewardship-api",
+      "name": "Flagship stewardship workflow — API paths",
+      "command": "pytest tests/integration/test_customer_master_data_stewardship_api.py -v -q",
+      "timeout_seconds": 120,
+      "required": true,
+      "markers": ["integration"]
+    },
+    {
+      "test_id": "stewardship-mcp",
+      "name": "Flagship stewardship workflow — MCP tool paths",
+      "command": "pytest tests/integration/test_customer_master_data_stewardship_mcp.py -v -q",
+      "timeout_seconds": 120,
+      "required": true,
+      "markers": ["integration"]
+    },
+    {
+      "test_id": "hitl-chat-flow",
+      "name": "Master data HITL chat duplicate review flow",
+      "command": "pytest tests/integration/test_master_data_chat_hitl.py -v -q",
+      "timeout_seconds": 120,
+      "required": true,
+      "markers": ["integration"]
+    },
+    {
+      "test_id": "extension-bundle-pipeline",
+      "name": "Customer extension bundle pipeline lifecycle",
+      "command": "pytest tests/integration/test_customer_extension_bundle_pipeline.py -v -q",
+      "timeout_seconds": 120,
+      "required": true,
+      "markers": ["integration"]
+    }
+  ],
+  "metadata": {
+    "phase": "2",
+    "bundle_version": "1.0.0"
+  }
+}

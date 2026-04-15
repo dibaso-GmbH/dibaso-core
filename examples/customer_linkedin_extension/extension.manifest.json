@@ -1,0 +1,64 @@
+{
+  "extension_id": "customer-linkedin-profile",
+  "version": "1.0.0",
+  "kind": "field_extension",
+  "description": "Adds a structured LinkedIn profile URL field to the customer profile and renders it under Contact Information.",
+  "framework_version_range": ">=0.10,<0.99",
+  "target_entities": [
+    "customer"
+  ],
+  "dependencies": [],
+  "before": [],
+  "after": [
+    "customer-notes"
+  ],
+  "conflicts_with": [],
+  "priority": 110,
+  "capabilities": [
+    "metadata.patch",
+    "ui.patch",
+    "mcp.patch",
+    "schema.additive",
+    "validation.url"
+  ],
+  "security": {
+    "data_classification": "INTERNAL",
+    "portal_visibility": false,
+    "pii": false,
+    "requires_hitl_for_activation": false,
+    "required_secrets": []
+  },
+  "artifacts": {
+    "metadata_patches": [
+      "metadata/0001_entity_field.customer.linkedin_profile_url.json",
+      "metadata/0003_security.customer.linkedin_profile_url.json",
+      "metadata/0004_validation.customer.linkedin_profile_url.json",
+      "metadata/0005_tests.customer.linkedin_profile_url.json"
+    ],
+    "ui_diffs": [
+      "ui/customer_detail.ui.diff.json"
+    ],
+    "mcp_diffs": [
+      "mcp/customer.read.tool.diff.json",
+      "mcp/customer.update.tool.diff.json"
+    ],
+    "sql_migration": "sql/20260226_0002_add_linkedin_profile_url_to_customer_profile_ext.sql",
+    "tests": "tests/generated_test_plan.json"
+  },
+  "catalog_metadata": {
+    "columns": [
+      {
+        "table_fqn": "mdm.customer_profile_ext",
+        "column_name": "linkedin_profile_url",
+        "column_type": "TEXT",
+        "nullable": true,
+        "description": "LinkedIn profile URL for the customer contact",
+        "classification": "CONFIDENTIAL",
+        "visibility_scope": "TENANT_PUBLIC",
+        "default_masking_policy": "NONE",
+        "queryable": true,
+        "writable": true
+      }
+    ]
+  }
+}

@@ -1,0 +1,563 @@
+version: "2.0"
+checklist_id: "phase0_signoff_focused_remediation_v0_1"
+title: "Focused remediation checklist to sign off Phase 0 for release v0.1.0"
+last_audit:
+  date: "2026-03-18"
+  auditor: "ai-agent"
+  scope: "Full implementation-state audit of all 5 task groups against codebase"
+  key_finding: >-
+    Lockfiles are now real (uv.lock 1967 lines / 108 packages, pnpm-lock.yaml 1895
+    lines / 115 packages). The primary blocking bug is root-anchored glob patterns in
+    both package_release.py and verify_artifact.py that fail to exclude nested
+    node_modules/__pycache__/etc. Additionally .git/ traversal is completely
+    unguarded — rglob includes all git objects in the zip.
+intent: >
+  Close the remaining Phase 0 sign-off blockers only. Do not start new feature work.
+  The target outcome is a clean, reproducible, verifiable release artifact for dibaso-core v0.1.0.
+
+release_versioning_policy:
+  current_target_release: "v0.1.0"
+  historical_release_policy: >
+    Historical boilerplate releases that were previously labeled v12, v12.1, v12.2, v12.3, v12.4,
+    v13, v14, etc. are to be interpreted as pre-0.1 internal milestones in the v0.0.x line.
+  historical_mapping_rule: >
+    When referencing earlier internal milestones in docs or release notes, normalize them conceptually
+    to v0.0.12, v0.0.13, v0.0.14, etc. The first public-ready Phase 0 sign-off release is v0.1.0.
+  rules:
+    - "Do not rewrite Git history only to rename old archive filenames."
+    - "Do update all public-facing release metadata and docs to describe v0.1.0 as the current target release."
+    - "Do not leave stale references to v13/v14 as if they were current public releases."
+
+scope:
+  includes:
+    - "release packaging correctness"
+    - "artifact verification correctness"
+    - "release metadata reset to v0.1.0"
+    - "clean generation of a sign-off candidate zip"
+  excludes:
+    - "new feature development"
+    - "Phase 1 observability work"
+    - "Phase 2/3 roadmap work"
+    - "schema/model redesign"
+    - "UI feature expansion"
+
+strict_definition_of_done:
+  - "package_release.py excludes nested build/cache/generated directories reliably"
+  - "package_release.py excludes .git/ directory and _devel/ planning artifacts"
+  - "verify_artifact.py handles archives with or without a single top-level prefix directory"
+  - "verify_artifact.py catches nested banned paths (e.g. apps/ui_shell/node_modules)"
+  - "RELEASE_NOTES.md is reset and aligned to v0.1.0"
+  - "artifact-manifest.json generated for the release no longer points to stale v13/v14 artifact names"
+  - "BUILD_MATRIX.md no longer claims lockfiles are bootstrap placeholders if real lockfiles exist"
+  - "A clean release artifact built through package_release.py passes verify_artifact.py"
+  - "The release artifact contains no node_modules, __pycache__, .pyc, .svelte-kit, dist, build, coverage, .git, or similar garbage"
+
+agent_operating_rules:
+  - "Do not hand-zip the repository. Always produce the release zip through scripts/package_release.py."
+  - "Do not relax verification rules to make a bad artifact pass."
+  - "Prefer path-segment-aware matching over brittle string contains checks for banned paths."
+  - "Preserve existing good Phase 0 work: lockfiles, frozen installs, runtime+migrator image targets, build matrix docs."
+  - "If any ambiguity exists between passing verification and preserving safety, preserve safety and fail closed."
+  - "When editing release metadata, keep the language honest and explicit."
+
+blocking_issues:
+  - id: "P0-BLOCK-001"
+    title: "package_release.py does not exclude nested generated directories reliably"
+    audit_status: "open"
+    audit_note: >-
+      Confirmed. Glob patterns like 'node_modules/**' only match at repo root.
+      Nested paths such as apps/ui_shell/node_modules/... pass through.
+      Only __pycache__ and *.pyc exclusions work recursively (via **/prefix).
+      Fix: replace fnmatch globs with path-segment matching — split on '/' and
+      reject if any segment is in a banned set.
+  - id: "P0-BLOCK-002"
+    title: "verify_artifact.py is not robust against archives that contain a top-level prefix directory"
+    audit_status: "open — low urgency"
+    audit_note: >-
+      Confirmed missing. However, current package_release.py produces flat-root
+      archives (entries like README.md, apps/...) with no top-level prefix.
+      So this is only a robustness concern, not an active failure today.
+  - id: "P0-BLOCK-003"
+    title: "verify_artifact.py banned-file checks are too weak for nested paths"
+    audit_status: "open"
+    audit_note: >-
+      Confirmed. verify_artifact.py banned() uses the same root-anchored
+      patterns as package_release.py. Nested node_modules etc. would pass
+      verification. Same fix needed: segment-based matching.
+  - id: "P0-BLOCK-004"
+    title: "Release metadata still contains stale v13/v14 references instead of current v0.1.0 framing"
+    audit_status: "open"
+    audit_note: >-
+      Confirmed. RELEASE_NOTES.md has headers ## v13 and ## v14 with no mention
+      of v0.1.0. Committed artifact-manifest.json references /tmp/dibaso_v14
+      and dibaso-framework-boilerplate-v14.zip. BUILD_MATRIX.md still says
+      "bootstrap lockfiles". Root README.md is clean (no stale references).
+  - id: "P0-BLOCK-005"
+    title: "No verified clean sign-off artifact has been produced via the packaging script"
+    audit_status: "blocked"
+    audit_note: >-
+      Blocked by P0-BLOCK-001, P0-BLOCK-003, and P0-BLOCK-004. Makefile targets
+      release-zip and verify-artifact already exist and are correctly wired.
+  - id: "P0-BLOCK-006"
+    title: ".git/ directory is included in the release zip — Path.rglob traverses .git objects"
+    audit_status: "open — critical"
+    audit_note: >-
+      Discovered during audit. package_release.py uses Path.rglob('*') which
+      traverses .git/ and includes all git objects (packs, refs, hooks, etc.)
+      in the zip. Neither DEFAULT_EXCLUDES nor BANNED lists contain .git/**.
+      This is a critical omission not in the original plan.
+  - id: "P0-BLOCK-007"
+    title: "_devel/ planning artifacts are included in the release zip"
+    audit_status: "open — moderate"
+    audit_note: >-
+      Discovered during audit. Internal planning YAMLs under _devel/ would be
+      packaged into the release zip. These are not intended for distribution.
+
+task_groups:
+  - id: "TG-A"
+    title: "Fix packaging exclusions"
+    dependencies: []
+    files_to_modify:
+      - "scripts/package_release.py"
+    objectives:
+      - "Exclude nested generated/cache directories using path-aware logic"
+      - "Prevent the output artifact from being re-included if the output path lives under the source tree"
+    strict_todos:
+      - id: "A-001"
+        todo: "Review current exclude logic in scripts/package_release.py."
+        audit_status: "done"
+        audit_note: >-
+          Reviewed. Uses fnmatch + prefix-check (pattern.endswith('/**')).
+          The logic works for root-level dirs and **/-prefixed globs but
+          fails for non-root nested dirs like apps/ui_shell/node_modules.
+      - id: "A-002"
+        todo: >
+          Replace fragile patterns like 'node_modules/**' with path-aware exclusion that rejects any archive entry
+          containing path segments such as node_modules, __pycache__, .pytest_cache, .mypy_cache, .ruff_cache,
+          .venv, .svelte-kit, dist, build, coverage.
+        audit_status: "pending — highest priority"
+        audit_note: >-
+          The core bug. Recommend replacing fnmatch entirely with a
+          BANNED_SEGMENTS set and checking: any(seg in BANNED_SEGMENTS
+          for seg in rel_path.split('/')). This is simpler, faster, and
+          correct for arbitrary nesting depth.
+      - id: "A-003"
+        todo: >
+          Ensure exclusions apply recursively anywhere in the tree, not only at repository root.
+        audit_status: "pending — resolved by A-002 fix"
+        audit_note: "Segment-based matching inherently handles arbitrary nesting."
+      - id: "A-004"
+        todo: >
+          Add explicit protection so the output zip and generated manifest are not re-included when the output
+          path is inside the source tree.
+        audit_status: "partially done"
+        audit_note: >-
+          dist/** is in DEFAULT_EXCLUDES so output under dist/ is excluded.
+          But if --output targets a path outside dist/ but still under src,
+          it would be included. Add an explicit resolve + startswith check
+          against the output path.
+      - id: "A-005"
+        todo: "Normalize archive paths to forward-slash POSIX style before applying exclusion checks."
+        audit_status: "done"
+        audit_note: "rel_path.replace(os.sep, '/') is present in should_exclude()."
+      - id: "A-006"
+        todo: "Add or update inline comments explaining why path-segment-aware filtering is required."
+        audit_status: "pending"
+      - id: "A-007"
+        todo: >-
+          Add .git to BANNED_SEGMENTS so Path.rglob does not include git internal
+          objects (packs, refs, hooks, etc.) in the release zip.
+        audit_status: "pending — critical addition discovered during audit"
+        audit_note: >-
+          Path.rglob('*') traverses .git/ and would include hundreds of git
+          objects in the artifact. This is the most critical missing exclusion.
+      - id: "A-008"
+        todo: >-
+          Add _devel to BANNED_SEGMENTS so internal planning artifacts are not
+          included in the release zip.
+        audit_status: "pending — moderate addition discovered during audit"
+        audit_note: "Internal planning YAMLs under _devel/ are not for distribution."
+    acceptance_criteria:
+      - "A release zip built from a working tree that contains apps/ui_shell/node_modules does not include node_modules in the artifact."
+      - "A release zip built from a tree containing __pycache__ and .pyc files excludes them."
+      - "If dist/ contains previous zips, they are not re-included into the new zip."
+      - "The release zip does not contain any .git/ entries."
+      - "The release zip does not contain _devel/ entries."
+    validation_commands:
+      - "python scripts/package_release.py --src . --output dist/test-v0.1.0.zip --manifest dist/test-artifact-manifest.json"
+      - |
+        python - <<'PY'
+        import zipfile
+        z = zipfile.ZipFile('dist/test-v0.1.0.zip')
+        paths = z.namelist()
+        # Use segment-aware checks, not substring
+        def has_segment(p, seg):
+            return seg in p.split('/')
+        assert not any(has_segment(p, 'node_modules') for p in paths), 'node_modules found'
+        assert not any(has_segment(p, '__pycache__') for p in paths), '__pycache__ found'
+        assert not any(p.endswith('.pyc') for p in paths), '.pyc found'
+        assert not any(has_segment(p, '.git') for p in paths), '.git found'
+        assert not any(has_segment(p, '_devel') for p in paths), '_devel found'
+        print(f'packaging exclusion smoke-check passed ({len(paths)} files)')
+        PY
+    audit_note_on_validation: >-
+      The original validation used substring checks ('node_modules' in p) which
+      is the same anti-pattern the plan warns against. Updated to segment-aware
+      checks. Added .git and _devel assertions.
+    stop_conditions:
+      - "If exclusions are implemented by broad string replacement that might hide legitimate source files, stop and redesign using path segment logic."
+
+  - id: "TG-B"
+    title: "Strengthen artifact verification"
+    dependencies:
+      - "TG-A"
+    files_to_modify:
+      - "scripts/verify_artifact.py"
+    objectives:
+      - "Make verification robust for both flat-root and prefixed-root archives"
+      - "Catch nested banned paths and stale release metadata"
+    strict_todos:
+      - id: "B-001"
+        todo: "Add logic to detect whether the zip contains a single top-level prefix directory."
+        audit_status: "pending"
+        audit_note: >-
+          Not implemented. Current package_release.py produces flat-root
+          archives so this doesn't cause failures today, but makes
+          verify_artifact.py fragile to future packaging changes.
+      - id: "B-002"
+        todo: >
+          Normalize archive member names by stripping the common top-level prefix before required-file checks.
+        audit_status: "pending"
+        audit_note: "Same as B-001 — needed for robustness, not an active failure."
+      - id: "B-003"
+        todo: >
+          Reuse the same path-aware banned-path logic from package_release.py so nested node_modules, __pycache__,
+          .pyc, .svelte-kit, dist, build, coverage, etc. fail verification.
+        audit_status: "pending — high priority"
+        audit_note: >-
+          verify_artifact.py banned() has the same root-anchored weakness as
+          package_release.py should_exclude(). Both need segment-based matching.
+          Consider extracting a shared module (scripts/_release_common.py) to
+          keep the banned-segment list and matching logic in one place.
+      - id: "B-004"
+        todo: >
+          Extend verification to inspect RELEASE_NOTES.md and artifact-manifest.json inside the archive for stale
+          references to v13/v14 as current release labels.
+        audit_status: "pending"
+        audit_note: >-
+          Not implemented. When implementing, be specific about what constitutes
+          a stale reference. Recommended checks: (a) RELEASE_NOTES.md must
+          contain 'v0.1.0'; (b) RELEASE_NOTES.md must not have '## v13' or
+          '## v14' as top-level section headings. Avoid rejecting legitimate
+          historical prose that mentions v13/v14 in context.
+      - id: "B-005"
+        todo: >
+          Add sanity checks that uv.lock and pnpm-lock.yaml do not look like bootstrap placeholders.
+        audit_status: "done"
+        audit_note: >-
+          Already implemented. validate_uv_lock() checks for 'placeholder' /
+          'bootstrap lockfile' strings and requires [[package]] entries.
+          validate_pnpm_lock() checks for same strings and requires importers.
+      - id: "B-006"
+        todo: >
+          Optionally validate that compose/docker-compose.yml exists and is at least parseable as text in the archive.
+        audit_status: "done"
+        audit_note: >-
+          Already implemented. validate_compose() parses YAML and checks for
+          top-level 'services' mapping.
+      - id: "B-007"
+        todo: "Emit clear failure messages suitable for future AI agents."
+        audit_status: "partially done"
+        audit_note: >-
+          Messages go to stderr with 'ERROR:' prefix. Acceptable for now.
+          Could add structured JSON output later but not a blocker.
+      - id: "B-008"
+        todo: >-
+          Add .git and _devel to the BANNED list in verify_artifact.py,
+          matching the new exclusions added in TG-A.
+        audit_status: "pending — addition discovered during audit"
+        audit_note: >-
+          verify_artifact.py BANNED list must stay in sync with
+          package_release.py exclusions. If extracting a shared module
+          (B-003 note), this comes for free.
+    acceptance_criteria:
+      - "verify_artifact.py passes on a clean archive that has a top-level prefix directory."
+      - "verify_artifact.py fails on an archive that contains nested node_modules."
+      - "verify_artifact.py fails on an archive whose release notes still present v13/v14 as current releases."
+    validation_commands:
+      - "python scripts/verify_artifact.py dist/test-v0.1.0.zip"
+    stop_conditions:
+      - "Do not weaken verification just to pass existing artifacts. Fix packaging or metadata instead."
+
+  - id: "TG-C"
+    title: "Reset release metadata to v0.1.0"
+    dependencies: []
+    files_to_modify:
+      - "RELEASE_NOTES.md"
+      - "artifact-manifest.json"
+      - "docker/python/BUILD_MATRIX.md"
+      # README.md removed — audit confirmed no stale v13/v14 references present
+    objectives:
+      - "Make public-facing release metadata consistent with v0.1.0 sign-off"
+      - "Retain historical context without pretending stale versions are current"
+    strict_todos:
+      - id: "C-001"
+        todo: >
+          Rewrite RELEASE_NOTES.md so the current release is clearly v0.1.0 and older internal milestones are described
+          as pre-0.1 iterations.
+        audit_status: "pending"
+        audit_note: >-
+          RELEASE_NOTES.md currently has '## v13' and '## v14' headers with
+          no mention of v0.1.0. Needs full rewrite with v0.1.0 as the lead
+          section and v13/v14 content moved under a historical pre-0.1 section.
+      - id: "C-002"
+        todo: >
+          Ensure artifact-manifest.json generated for the release points to the current artifact names and does not
+          reference v13/v14 zip names.
+        audit_status: "partially done"
+        audit_note: >-
+          The dynamically generated manifest (from package_release.py) will
+          have correct paths. But the committed artifact-manifest.json in repo
+          root still references '/tmp/dibaso_v14' and
+          'dibaso-framework-boilerplate-v14.zip'. Options: (a) delete the
+          committed file and rely on generation only, (b) .gitignore it,
+          (c) replace with a stub noting it is auto-generated.
+      - id: "C-003"
+        todo: >
+          Update BUILD_MATRIX.md to remove outdated statements that lockfiles are bootstrap placeholders if real
+          lockfiles are now present.
+        audit_status: "pending"
+        audit_note: >-
+          BUILD_MATRIX.md line 62+ says 'bootstrap lockfiles' and describes
+          them as offline placeholders. Lockfiles are now real (uv.lock has
+          108 resolved packages, pnpm-lock.yaml has 115 packages). Update
+          the 'Important note' section to reflect actual state.
+      - id: "C-004"
+        todo: >
+          Update README.md where necessary to present v0.1.0 as the current sign-off target and to avoid stale
+          release references.
+        audit_status: "done"
+        audit_note: >-
+          Root README.md has no stale v13/v14 references. It already describes
+          the release packaging workflow generically. No changes needed.
+      - id: "C-005"
+        todo: >
+          Preserve truthful historical context: state that earlier internal archive names map conceptually to v0.0.x
+          iterations.
+        audit_status: "pending"
+        audit_note: "Needs implementation as part of C-001 rewrite."
+    acceptance_criteria:
+      - "No root release-facing document presents v13/v14 as the current release."
+      - "v0.1.0 is the clear sign-off target in release-facing docs."
+    validation_commands:
+      - "python - <<'PY'\nfrom pathlib import Path\ntext = Path('RELEASE_NOTES.md').read_text(encoding='utf-8')\nassert 'v0.1.0' in text\nassert not text.lstrip().startswith('# v13')\nprint('release notes check passed')\nPY"
+    stop_conditions:
+      - "Do not erase all historical references; convert them to pre-0.1 lineage references instead."
+
+  - id: "TG-D"
+    title: "Create a clean sign-off artifact"
+    dependencies:
+      - "TG-A"
+      - "TG-B"
+      - "TG-C"
+    files_to_modify:
+      - "Makefile"
+      - "scripts/package_release.py"
+      - "scripts/verify_artifact.py"
+    objectives:
+      - "Provide one canonical release build path that future agents must use"
+    strict_todos:
+      - id: "D-001"
+        todo: "Add or verify a Makefile target like release-zip that invokes package_release.py."
+        audit_status: "done"
+        audit_note: >-
+          Makefile has 'release-zip' target: mkdir -p dist && python
+          scripts/package_release.py --src . --output
+          dist/dibaso-framework-$(VERSION).zip --manifest
+          dist/artifact-manifest.json
+      - id: "D-002"
+        todo: "Add or verify a Makefile target like verify-artifact that invokes verify_artifact.py."
+        audit_status: "done"
+        audit_note: >-
+          Makefile has 'verify-artifact' target: python
+          scripts/verify_artifact.py dist/dibaso-framework-$(VERSION).zip
+      - id: "D-003"
+        todo: >
+          Build a fresh candidate artifact named dist/dibaso-core-v0.1.0.zip only through the packaging script.
+        audit_status: "blocked"
+        audit_note: "Blocked until TG-A, TG-B, and TG-C fixes are applied."
+      - id: "D-004"
+        todo: "Verify the artifact with verify_artifact.py and capture the output."
+        audit_status: "blocked"
+        audit_note: "Blocked until D-003 can produce a clean artifact."
+      - id: "D-005"
+        todo: >
+          If verification fails, fix the root cause and rebuild the artifact. Do not patch the artifact manually.
+        audit_status: "blocked"
+    acceptance_criteria:
+      - "A clean v0.1.0 artifact exists in dist/."
+      - "verify_artifact.py exits successfully on that artifact."
+    validation_commands:
+      - "make release-zip VERSION=v0.1.0"
+      - "make verify-artifact VERSION=v0.1.0"
+    stop_conditions:
+      - "If the release artifact is produced by a manual zip command, discard it and rebuild through the canonical script."
+
+  - id: "TG-E"
+    title: "Optional hardening and final sign-off evidence"
+    dependencies:
+      - "TG-D"
+    files_to_modify:
+      - ".github/workflows/ci.yml"
+      - "docs/architecture/phase0_hardening.md"
+      - "docs/development/lockfiles.md"
+    objectives:
+      - "Leave a strong audit trail that Phase 0 was actually signed off"
+    strict_todos:
+      - id: "E-001"
+        todo: >
+          Ensure CI includes the release verification step and fails on placeholder lockfiles or dirty artifacts.
+        audit_status: "done"
+        audit_note: >-
+          .github/workflows/ci.yml has a 'release-verify' job that: builds the
+          zip via package_release.py, verifies via verify_artifact.py, validates
+          docker-compose.yml, and validates lockfiles. It depends on
+          lint-and-tests and frontend jobs.
+      - id: "E-002"
+        todo: >
+          Update Phase 0 hardening docs to state that lockfiles are now real and frozen installs are enforced.
+        audit_status: "partially done"
+        audit_note: >-
+          docs/architecture/phase0_hardening.md and docs/development/lockfiles.md
+          both still contain conditional 'bootstrap placeholder' language.
+          Lockfiles are real now — update both files to state this definitively.
+      - id: "E-003"
+        todo: >
+          Record the successful validation commands and outputs in release notes or a sign-off note.
+        audit_status: "pending"
+        audit_note: "Cannot be done until TG-D produces a passing artifact."
+    acceptance_criteria:
+      - "The repo documents that Phase 0 sign-off is contingent on a verified release artifact, not just source code state."
+    validation_commands:
+      - "python scripts/check_lockfiles.py"
+    stop_conditions:
+      - "Do not claim Phase 0 complete in docs until the clean artifact has actually been built and verified."
+
+validation_sequence:
+  - step: "Run lockfile validation"
+    command: "python scripts/check_lockfiles.py"
+  - step: "Build clean artifact"
+    command: "python scripts/package_release.py --src . --output dist/dibaso-core-v0.1.0.zip --manifest dist/artifact-manifest.json"
+  - step: "Verify clean artifact"
+    command: "python scripts/verify_artifact.py dist/dibaso-core-v0.1.0.zip"
+  - step: "Optional compose sanity"
+    command: "docker compose -f compose/docker-compose.yml config"
+    optional: true
+
+final_human_review_checklist:
+  - "Confirm uv.lock and pnpm-lock.yaml are real resolved lockfiles, not placeholders."
+  - "Confirm CI uses frozen workspace-native installs."
+  - "Confirm Python and UI Dockerfiles use frozen installs."
+  - "Confirm compose file is valid and migrator-first flow is clear."
+  - "Confirm the release zip contains no node_modules, __pycache__, .pyc, .svelte-kit, dist, build, coverage, or similar garbage."
+  - "Confirm RELEASE_NOTES.md and artifact-manifest.json are aligned to v0.1.0."
+  - "Confirm package_release.py and verify_artifact.py are the only supported release path."
+  - "Only then mark Phase 0 complete."
+
+agent_stop_conditions:
+  - "Stop if lockfiles are still placeholders after remediation."
+  - "Stop if verify_artifact.py must be weakened to make the artifact pass."
+  - "Stop if compose/docker-compose.yml remains invalid."
+  - "Stop if release docs still present v13/v14 as the current release."
+  - "Stop if the release artifact still contains nested node_modules or cache/build garbage."
+
+reporting_requirements:
+  must_produce:
+    - "summary of files changed"
+    - "before/after explanation for packaging and verification"
+    - "results of lockfile validation"
+    - "results of artifact verification"
+    - "explicit statement whether Phase 0 can be signed off"
+  final_statement_template: >
+    Phase 0 sign-off status for v0.1.0: PASS or FAIL.
+    If FAIL, list remaining blockers explicitly.
+
+known_risks:
+  - id: "P0-RISK-001"
+    severity: "critical"
+    title: ".git directory traversal — all git objects included in release zip"
+    detail: >-
+      Path.rglob('*') in package_release.py traverses .git/ and includes all
+      git internal objects (packs, refs, hooks, config, etc.) in the zip.
+      This inflates the artifact massively and leaks repository metadata.
+    mitigation: "Add .git to BANNED_SEGMENTS in A-007."
+  - id: "P0-RISK-002"
+    severity: "high"
+    title: "Root-anchored glob patterns miss nested banned directories"
+    detail: >-
+      Both package_release.py and verify_artifact.py use fnmatch patterns
+      like 'node_modules/**' that only match at repo root. Nested occurrences
+      (e.g. apps/ui_shell/node_modules) pass through undetected.
+    mitigation: "Replace fnmatch with segment-based matching in A-002 and B-003."
+  - id: "P0-RISK-003"
+    severity: "moderate"
+    title: "DRY violation — banned path lists duplicated across two scripts"
+    detail: >-
+      package_release.py DEFAULT_EXCLUDES and verify_artifact.py BANNED maintain
+      identical lists independently. Changes to one may not propagate to the other.
+    mitigation: >-
+      Extract shared module scripts/_release_common.py with BANNED_SEGMENTS
+      set and segment-matching function, imported by both scripts.
+  - id: "P0-RISK-004"
+    severity: "moderate"
+    title: "Committed artifact-manifest.json contains stale v14 references"
+    detail: >-
+      The committed file references '/tmp/dibaso_v14' and
+      'dibaso-framework-boilerplate-v14.zip'. While package_release.py
+      regenerates it dynamically, the committed file misleads readers.
+    mitigation: >-
+      Either delete from repo and .gitignore it (preferred), or replace with
+      a stub noting it is auto-generated at release time.
+  - id: "P0-RISK-005"
+    severity: "low"
+    title: "B-004 stale-reference check could false-positive on historical prose"
+    detail: >-
+      If verify_artifact.py simply rejects any mention of 'v13' or 'v14' in
+      RELEASE_NOTES.md, legitimate historical prose would trigger failures.
+    mitigation: >-
+      Check specifically for heading patterns (## v13, ## v14) or absence of
+      v0.1.0, rather than blanket string matching.
+  - id: "P0-RISK-006"
+    severity: "info"
+    title: "Lockfiles are now real — prerequisite cleared"
+    detail: >-
+      uv.lock (1967 lines, 108 packages, Python 3.14.3) and pnpm-lock.yaml
+      (1895 lines, 115 packages) were regenerated in a connected environment.
+      check_lockfiles.py, validate_uv_lock(), and validate_pnpm_lock() all
+      pass. This clears the lockfile prerequisite for Phase 0 sign-off.
+    mitigation: "None needed — this is a positive finding."
+
+audit_summary:
+  date: "2026-03-18"
+  total_tasks: 26
+  status_breakdown:
+    done: 8
+    partially_done: 3
+    pending: 10
+    blocked: 3
+    added_by_audit: 2
+  blockers_open: 7
+  blockers_original: 5
+  blockers_added: 2
+  critical_path: >-
+    1. Fix segment-based exclusion in package_release.py (A-002, A-007, A-008)
+    2. Mirror changes to verify_artifact.py (B-003, B-008) — ideally via shared module
+    3. Reset release metadata (C-001, C-002, C-003)
+    4. Add stale-reference verification (B-004)
+    5. Build and verify clean artifact (D-003, D-004)
+    6. Update hardening docs (E-002, E-003)
+  priority_recommendation: >-
+    The single highest-impact change is replacing fnmatch with segment-based
+    matching (A-002 + B-003). Combined with adding .git exclusion (A-007),
+    these three changes unblock the entire pipeline. Metadata reset (TG-C)
+    can proceed in parallel since it has no code dependencies.

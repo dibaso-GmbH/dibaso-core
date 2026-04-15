@@ -1,0 +1,17 @@
+# See https://pre-commit.com for more information
+repos:
+  - repo: local
+    hooks:
+      - id: readme-index-freshness
+        name: README index freshness
+        entry: python3 scripts/generate_readme_index.py . -o README_INDEX.md --check
+        language: system
+        pass_filenames: false
+        always_run: true
+
+      - id: agent-checklist-index-freshness
+        name: AGENT_CHECKLIST index freshness
+        entry: python3 scripts/generate_readme_index.py . -o AGENT_CHECKLIST_INDEX.md --checklists --check
+        language: system
+        pass_filenames: false
+        always_run: true

@@ -1,0 +1,803 @@
+version: 1
+plan_id: ARCH-001-002-external-service-boundary-v3
+title: "Enterprise Core External Service Boundary Plan (v3, clarified)"
+status: active
+last_updated: "2026-03-25"
+owner: "OpenAI / future implementation agents"
+purpose: >
+  Define the exact implementation plan for integrating specialized proprietary
+  services into dibaso-core without turning the open-source framework into a
+  monolith. This plan reflects the clarified architectural decisions:
+  1) enterprise_core_gateway remains a deployable app in the OSS repo and is
+     the reference pattern for integrating external/proprietary services into
+     dibaso-core.
+  2) semantic core is not currently planned for implementation; only a stub /
+     placeholder boundary may remain. No semantic contracts/client/mock work is
+     part of the current execution scope.
+
+executive_decision:
+  product_boundary:
+    dibaso_core: "Open-source framework"
+    dibaso_enterprise_core: "Proprietary external service"
+    dibaso_semantic_core: "Future possible proprietary service, not currently planned"
+  gateway_policy:
+    enterprise_core_gateway:
+      keep_in_repo: true
+      role: "Deployable facade / integration boundary / policy point"
+      reason: >
+        Demonstrates how specialized external services are integrated into the
+        dibaso framework. dibaso-core is intentionally not a monolith.
+      implementation_rule: "Must use dibaso_enterprise_core_client internally"
+    semantic_core_gateway:
+      current_status: "stub_only"
+      reason: >
+        Semantic core is only a conceptual stub right now. Concrete plans will
+        follow later. Do not over-engineer this boundary in the current wave.
+  gateway_routing_model:
+    decision: "Option B — direct client by default, gateway optional"
+    rationale:
+      - "The typed client is the canonical application-layer integration path."
+      - "Framework apps (core_api, agent_api, mcp_server, ui_shell) use the client directly."
+      - "No shared proxy bottleneck — each app holds its own client with independent circuit breaker, retry state, and capability cache."
+      - "Rolling deployments per-app: upgrading one consumer does not affect others."
+      - "The gateway is an optional infrastructure-layer proxy, not an application-architecture dependency."
+      - "Switching between direct and gateway-routed is a config change (DIBASO_ENTERPRISE_CORE_BASE_URL), not a code change."
+      - "This pattern scales to future services: each new external service = contracts + client + mock. No mandatory gateway per service."
+    no_downtime_alignment:
+      - "Gateway can be upgraded/restarted independently without affecting app-level integrations."
+      - "Each app's client has independent resilience state — no cascading failures through a shared proxy."
+      - "Config-driven routing means zero-downtime migration between direct and gateway-routed modes."
+    when_to_use_gateway:
+      - "Deployments that require centralized audit logging for all Enterprise Core traffic."
+      - "Environments with a single-ingress security policy for external service access."
+      - "Rate-limiting or access-control policies that are easier to enforce at a single point."
+    how_it_works: >
+      Apps always instantiate dibaso_enterprise_core_client. By default, the client's
+      base URL points to the real Enterprise Core (or mock). To route through the gateway,
+      set DIBASO_ENTERPRISE_CORE_BASE_URL to the gateway's address. The gateway itself
+      uses the same client internally to forward to the real service. No code change needed.
+  core_principle:
+    statement: >
+      The OSS repo owns contracts, clients, mocks, adapters, docs, tests,
+      observability, and graceful degradation. The proprietary services own the
+      deep specialized logic.
+
+clarifications_from_user:
+  - id: C1
+    text: >
+      enterprise_core_gateway should remain deployable. The point is to show how
+      external services can be integrated into the dibaso framework.
+  - id: C2
+    text: >
+      No semantic core implementation is currently planned. It is only a stub /
+      idea at the moment. Concrete plans will follow later.
+
+scope:
+  in_scope:
+    - "dibaso_enterprise_core_contracts package"
+    - "dibaso_enterprise_core_client package"
+    - "enterprise_core_mock service"
+    - "enterprise_core_gateway refactor to become an explicit facade"
+    - "shared service availability / capability discovery abstraction"
+    - "docs, tests, observability, and graceful degradation for the enterprise core boundary"
+    - "explicit documentation and classification of semantic core as deferred/stub-only"
+  out_of_scope:
+    - "Implementing proprietary enterprise retrieval / indexing / ranking logic"
+    - "Implementing semantic core contracts/client/mock now"
+    - "Re-implementing dibaso_enterprise_core internals in OSS"
+    - "Building a graph runtime or semantic assertion engine"
+    - "Replacing enterprise_core_gateway with direct client usage everywhere"
+    - "Any mandatory consumer of semantic core in the current wave"
+
+classification_model:
+  implementation_scope_values:
+    - public_framework
+    - public_contract
+    - public_client
+    - public_mock
+    - external_proprietary
+    - planned_only
+  implementation_status_values:
+    - implemented_in_repo
+    - partial
+    - stub
+    - planned
+    - deprecated
+    - historical
+  rule: >
+    Every component, doc, and generated catalog entry touching external-service
+    boundaries must declare both implementation_scope and implementation_status.
+
+package_strategy:
+  enterprise_core_side:
+    now:
+      - "Create contracts package"
+      - "Create client package"
+      - "Create mock service"
+      - "Refactor enterprise_core_gateway to use the client"
+    later:
+      - "Add more capability areas only when demanded by real framework consumers"
+  semantic_core_side:
+    now:
+      - "Keep or create stub-only boundary docs/readmes if needed"
+      - "Mark as planned_only / stub"
+    later_only_when_real_consumer_exists:
+      - "Contracts package"
+      - "Client package"
+      - "Mock service"
+      - "Capability discovery integration"
+
+naming_and_taxonomy:
+  product_name:
+    keep: "dibaso-core"
+  deployable_suffixes:
+    api: "Deterministic or orchestrated HTTP APIs owned by the framework"
+    server: "Protocol-defined external server"
+    gateway: "Facade / adapter / proxy to an external or proprietary system"
+    worker: "Background job execution service"
+    shell: "User-facing application shell"
+  library_suffixes:
+    contracts: "Typed interface models / DTOs / schemas"
+    client: "Typed client for external/proprietary service"
+    runtime: "Execution policy / provider lifecycle / deadline/retry/circuit concerns"
+    common: "Use sparingly for broad shared platform helpers"
+  enforced_names:
+    keep:
+      - "enterprise_core_gateway"
+    reserve:
+      core: "Product identity and deterministic main API only"
+      gateway: "Facade to external/proprietary systems only"
+
+deliverables:
+  packages:
+    - path: "libs/dibaso_enterprise_core_contracts"
+      scope: public_contract
+      required: true
+    - path: "libs/dibaso_enterprise_core_client"
+      scope: public_client
+      required: true
+  apps:
+    - path: "apps/enterprise_core_gateway"
+      scope: public_framework
+      required: true
+    - path: "apps/mocks/enterprise_core_mock"
+      scope: public_mock
+      required: true
+  docs:
+    - "docs/architecture/external_services.md"
+    - "docs/architecture/enterprise_core_integration.md"
+    - "docs/development/external_services_local_dev.md"
+  explicit_non_deliverables_for_now:
+    - "libs/dibaso_semantic_core_contracts"
+    - "libs/dibaso_semantic_core_client"
+    - "apps/mocks/semantic_core_mock"
+
+repo_changes:
+  create:
+    - "libs/dibaso_enterprise_core_contracts/pyproject.toml"
+    - "libs/dibaso_enterprise_core_contracts/README.md"
+    - "libs/dibaso_enterprise_core_contracts/AGENT_CHECKLIST.md"
+    - "libs/dibaso_enterprise_core_contracts/src/dibaso_enterprise_core_contracts/__init__.py"
+    - "libs/dibaso_enterprise_core_contracts/src/dibaso_enterprise_core_contracts/models.py"
+    - "libs/dibaso_enterprise_core_contracts/src/dibaso_enterprise_core_contracts/errors.py"
+    - "libs/dibaso_enterprise_core_contracts/src/dibaso_enterprise_core_contracts/capabilities.py"
+    - "libs/dibaso_enterprise_core_contracts/src/dibaso_enterprise_core_contracts/search.py"
+    - "libs/dibaso_enterprise_core_contracts/src/dibaso_enterprise_core_contracts/documents.py"
+    - "libs/dibaso_enterprise_core_contracts/src/dibaso_enterprise_core_contracts/evidence.py"
+    - "libs/dibaso_enterprise_core_client/pyproject.toml"
+    - "libs/dibaso_enterprise_core_client/README.md"
+    - "libs/dibaso_enterprise_core_client/AGENT_CHECKLIST.md"
+    - "libs/dibaso_enterprise_core_client/src/dibaso_enterprise_core_client/__init__.py"
+    - "libs/dibaso_enterprise_core_client/src/dibaso_enterprise_core_client/config.py"
+    - "libs/dibaso_enterprise_core_client/src/dibaso_enterprise_core_client/errors.py"
+    - "libs/dibaso_enterprise_core_client/src/dibaso_enterprise_core_client/client.py"
+    - "libs/dibaso_enterprise_core_client/src/dibaso_enterprise_core_client/capabilities.py"
+    - "libs/dibaso_enterprise_core_client/src/dibaso_enterprise_core_client/testing.py"
+    - "apps/mocks/enterprise_core_mock/README.md"
+    - "apps/mocks/enterprise_core_mock/AGENT_CHECKLIST.md"
+    - "apps/mocks/enterprise_core_mock/pyproject.toml"
+    - "apps/mocks/enterprise_core_mock/src/enterprise_core_mock/main.py"
+    - "apps/mocks/enterprise_core_mock/src/enterprise_core_mock/routes.py"
+    - "apps/mocks/enterprise_core_mock/src/enterprise_core_mock/seed.py"
+    - "docs/architecture/external_services.md"
+    - "docs/architecture/enterprise_core_integration.md"
+    - "docs/development/external_services_local_dev.md"
+  modify:
+    - "apps/enterprise_core_gateway/**"
+    - "libs/dibaso_common/**"
+    - "apps/core_api/**"
+    - "apps/agent_api/**"
+    - "apps/mcp_server/**"
+    - "apps/ui_shell/**"
+    - "README.md"
+    - "TECHNICAL_README.md"
+    - "ROADMAP.md"
+    - "README_INDEX.md"
+    - ".env.example"
+    - "compose/docker-compose.yml"
+    - ".github/workflows/**"
+  do_not_create_now:
+    - "libs/dibaso_semantic_core_contracts"
+    - "libs/dibaso_semantic_core_client"
+    - "apps/mocks/semantic_core_mock"
+
+service_availability_shared_abstraction:
+  required: true
+  location: "libs/dibaso_common/src/dibaso_common/service_availability/"
+  purpose: >
+    Prevent duplicate capability probing and graceful degradation logic in
+    core_api, agent_api, mcp_server, and ui_shell. The abstraction is
+    service-agnostic: it provides a generic probe/cache/policy model that
+    any external service client can register with.
+  minimum_modules:
+    - "__init__.py"
+    - "models.py  — ServiceDescriptor, CapabilityProbeResult, ServiceAvailabilitySnapshot, DegradationReason"
+    - "registry.py — ServiceRegistry for registering/discovering external service probe targets"
+    - "probe.py   — generic probe_service(descriptor) and probe_all() functions"
+    - "cache.py    — TTL-based capability cache keyed by service_id + environment"
+    - "policy.py   — standard degradation reason codes and feature-gate helpers"
+  must_provide:
+    - "ServiceDescriptor(service_id, probe_fn, health_url, capabilities_url)"
+    - "ServiceAvailabilitySnapshot(service_id, available, capabilities, checked_at, degradation_reasons)"
+    - "CapabilityProbeResult(service_id, healthy, version, capabilities, latency_ms)"
+    - "ServiceRegistry.register(descriptor) / ServiceRegistry.probe(service_id) / ServiceRegistry.probe_all()"
+    - "cache_probe_result(service_id, result, ttl_seconds)"
+    - "DegradationReason enum (service_unavailable, capability_denied, timeout, auth_failure, disabled_by_config)"
+  design_rules:
+    - "No service-specific methods (e.g. probe_enterprise_core) in the shared module."
+    - "Each client package registers its own ServiceDescriptor at startup."
+    - "Apps consume ServiceRegistry.probe(service_id) or ServiceRegistry.probe_all()."
+    - "Adding a future service (e.g. semantic core) requires only registering a new descriptor, not modifying the shared module."
+  consumers:
+    - "apps/core_api"
+    - "apps/agent_api"
+    - "apps/mcp_server"
+    - "apps/ui_shell"
+
+workstreams:
+  - id: ARCH-001.1
+    title: "Create dibaso_enterprise_core_contracts"
+    size: S
+    risk: low
+    phase: A
+    purpose: >
+      Introduce stable typed request/response contracts for the proprietary
+      Enterprise Core boundary so the OSS framework can depend on schemas
+      instead of re-implementing service logic.
+    dependencies: []
+    files_to_create:
+      - "libs/dibaso_enterprise_core_contracts/**"
+    tasks:
+      - "Create package skeleton and workspace registration"
+      - "Define DTOs for capabilities, search, documents, evidence, and error envelope"
+      - "Document implementation_scope=public_contract and implementation_status=implemented_in_repo"
+      - "Ensure contracts are pure and contain no HTTP transport logic"
+    acceptance_criteria:
+      - "Contracts package installs independently"
+      - "Models are importable from OSS services and tests"
+      - "No proprietary logic is embedded"
+    validation:
+      - "python -m compileall libs/dibaso_enterprise_core_contracts"
+
+  - id: ARCH-001.2
+    title: "Create dibaso_enterprise_core_client"
+    size: M
+    risk: medium
+    phase: A
+    purpose: >
+      Introduce one typed resilient client for the Enterprise Core boundary.
+      This is the canonical application-layer integration path. Framework apps
+      (core_api, agent_api, mcp_server, ui_shell) use this client directly.
+      The enterprise_core_gateway also uses this client internally when deployed.
+    dependencies: ["ARCH-001.1"]
+    files_to_create:
+      - "libs/dibaso_enterprise_core_client/**"
+    files_to_modify:
+      - "apps/core_api/**"
+      - "apps/agent_api/**"
+      - "apps/mcp_server/**"
+    routing_model: >
+      Apps instantiate the client directly. DIBASO_ENTERPRISE_CORE_BASE_URL
+      determines the target: mock service, real Enterprise Core, or the gateway
+      (when used as an optional proxy). No code change needed to switch routing.
+    tasks:
+      - "Create package skeleton and workspace registration"
+      - "Implement typed client using dibaso_enterprise_core_contracts"
+      - "Reuse existing resilience primitives from dibaso_ai_runtime or dibaso_common where appropriate"
+      - "Implement health/version/capability probes"
+      - "Support timeout, retry, and circuit-breaker configuration"
+      - "Propagate x-request-id and traceparent"
+      - "Implement ServiceDescriptor registration for service_availability integration"
+    acceptance_criteria:
+      - "Client can probe capabilities"
+      - "Client can call mock service successfully"
+      - "Client is the only approved path for OSS runtime calls to Enterprise Core"
+      - "Client registers a ServiceDescriptor for the service_availability abstraction"
+    validation:
+      - "pytest tests -k enterprise_core_client"
+
+  - id: ARCH-001.3
+    title: "Create enterprise_core_mock with contract-compliance tests"
+    size: M
+    risk: medium
+    phase: B
+    purpose: >
+      Make the OSS framework runnable and testable without access to the
+      proprietary Enterprise Core implementation.
+    dependencies: ["ARCH-001.1"]
+    files_to_create:
+      - "apps/mocks/enterprise_core_mock/**"
+      - "tests/contracts/test_enterprise_core_mock_contract.py"
+    tasks:
+      - "Implement mock service endpoints for health/version/capabilities and selected search/evidence flows"
+      - "Seed deterministic example data for public flagship flows"
+      - "Add contract-compliance tests that validate mock responses against the contracts package"
+      - "Document mock-only status as implementation_scope=public_mock"
+    acceptance_criteria:
+      - "Mock can be launched in local dev"
+      - "Mock passes contract-compliance tests"
+      - "Framework demo flows can run against the mock"
+    validation:
+      - "pytest tests/contracts/test_enterprise_core_mock_contract.py"
+
+  - id: ARCH-001.4
+    title: "Refactor enterprise_core_gateway into an explicit optional facade"
+    size: M
+    risk: medium
+    phase: B
+    purpose: >
+      Keep enterprise_core_gateway as a deployable OSS app that demonstrates how
+      specialized proprietary services integrate into the framework. The gateway
+      is an optional infrastructure-layer proxy — it is NOT in the critical path
+      for app-level integration. Framework apps use the client directly by default;
+      the gateway can be inserted via config when centralized policy enforcement
+      is needed.
+    dependencies: ["ARCH-001.2", "ARCH-001.3"]
+    files_to_modify:
+      - "apps/enterprise_core_gateway/**"
+    routing_clarification: >
+      The gateway consumes dibaso_enterprise_core_client internally and forwards
+      requests to real Enterprise Core or mock. Apps that want centralized routing
+      set DIBASO_ENTERPRISE_CORE_BASE_URL to the gateway address. The gateway adds
+      value as a policy boundary (audit, rate-limiting, access control) but is
+      not required for basic integration.
+    tasks:
+      - "Rewrite gateway to consume dibaso_enterprise_core_client"
+      - "Clarify in README that it is an optional facade/policy boundary, not the proprietary engine"
+      - "Clarify that framework apps use the client directly by default"
+      - "Support mock and real service modes via configuration"
+      - "Expose health/capability surface proxied from upstream"
+      - "Document when and why to deploy the gateway vs using the client directly"
+    acceptance_criteria:
+      - "Gateway no longer contains proprietary retrieval logic"
+      - "Gateway can point to mock or real Enterprise Core"
+      - "Gateway role is explicitly documented as optional infrastructure"
+      - "README explains direct-client-default vs gateway-when-needed"
+    validation:
+      - "pytest tests -k enterprise_core_gateway"
+
+  - id: ARCH-002.0
+    title: "Mark semantic core as deferred / stub-only"
+    size: S
+    risk: low
+    phase: D
+    purpose: >
+      Prevent over-engineering. Semantic core has no active consumer yet and is
+      not planned for current implementation. Make that explicit in docs and
+      status classification.
+    dependencies: []
+    files_to_modify:
+      - "README.md"
+      - "TECHNICAL_README.md"
+      - "ROADMAP.md"
+      - "README_INDEX.md"
+      - "docs/architecture/**"
+    tasks:
+      - "Document semantic core as planned_only / stub"
+      - "Remove or defer any active wording that implies immediate implementation"
+      - "Do not create contracts/client/mock packages for semantic core in this wave"
+    acceptance_criteria:
+      - "No active docs imply semantic core is implemented now"
+      - "Future work is described as deferred"
+    validation:
+      - "grep -R 'dibaso_semantic_core_client' README.md TECHNICAL_README.md ROADMAP.md docs || true"
+
+  - id: ARCH-003.1
+    title: "Add shared service availability abstraction"
+    size: M
+    risk: medium
+    phase: C
+    purpose: >
+      Centralize capability probing, caching, and graceful degradation so the
+      framework does not implement boundary logic four times. The abstraction is
+      service-agnostic: adding a new external service requires only registering
+      a ServiceDescriptor, not modifying the shared module.
+    dependencies: ["ARCH-001.2"]
+    files_to_create:
+      - "libs/dibaso_common/src/dibaso_common/service_availability/__init__.py"
+      - "libs/dibaso_common/src/dibaso_common/service_availability/models.py"
+      - "libs/dibaso_common/src/dibaso_common/service_availability/registry.py"
+      - "libs/dibaso_common/src/dibaso_common/service_availability/probe.py"
+      - "libs/dibaso_common/src/dibaso_common/service_availability/cache.py"
+      - "libs/dibaso_common/src/dibaso_common/service_availability/policy.py"
+      - "libs/dibaso_common/src/dibaso_common/service_availability/README.md"
+    tasks:
+      - "Implement ServiceDescriptor, CapabilityProbeResult, ServiceAvailabilitySnapshot models"
+      - "Implement ServiceRegistry with register/probe/probe_all methods"
+      - "Implement TTL-based capability cache keyed by service_id + environment"
+      - "Implement standard DegradationReason codes and feature-gate helpers"
+      - "Document how client packages register descriptors and apps consume probes"
+    acceptance_criteria:
+      - "All apps can consume one normalized availability result via ServiceRegistry"
+      - "Capability cache is shared, TTL-based, and testable"
+      - "Adding a new service requires only registering a descriptor"
+    validation:
+      - "pytest tests -k service_availability"
+
+  - id: ARCH-003.2
+    title: "Integrate capability discovery and graceful degradation into framework apps"
+    size: L
+    risk: high
+    phase: C
+    purpose: >
+      Ensure UI/API/MCP surfaces behave predictably when the external proprietary
+      service is unavailable, disabled, or partially capable.
+    dependencies: ["ARCH-003.1", "ARCH-001.4"]
+    note: >
+      This is the highest-effort task. It is decomposed into per-app sub-tasks
+      to allow incremental delivery, independent review, and reduced blast radius.
+    sub_tasks:
+      - id: ARCH-003.2a
+        title: "core_api graceful degradation"
+        size: M
+        risk: medium
+        files_to_modify: ["apps/core_api/**"]
+        feature_inventory:
+          - "POST /v1/documents/ingest — depends on Enterprise Core for document indexing"
+          - "GET /v1/search — depends on Enterprise Core for hybrid retrieval"
+          - "GET /v1/evidence/* — depends on Enterprise Core for evidence lookup"
+        degradation_behavior:
+          - "Return HTTP 503 with structured error envelope (service_unavailable, enterprise_core)"
+          - "Include Retry-After header when capability cache has a known TTL"
+          - "Continue serving all deterministic/non-Enterprise-Core endpoints normally"
+        tasks:
+          - "Register enterprise_core_client's ServiceDescriptor at startup"
+          - "Guard Enterprise Core-dependent routes with availability check"
+          - "Return structured degradation responses with DegradationReason"
+          - "Add /diagnostics/services endpoint showing capability state"
+        acceptance_criteria:
+          - "core_api starts and serves deterministic endpoints without Enterprise Core"
+          - "Enterprise Core-dependent endpoints return clear 503, not 500"
+        validation: ["pytest tests -k 'core_api and graceful_degradation'"]
+
+      - id: ARCH-003.2b
+        title: "agent_api graceful degradation"
+        size: M
+        risk: medium
+        files_to_modify: ["apps/agent_api/**"]
+        feature_inventory:
+          - "Orchestration flows that call Enterprise Core for evidence retrieval"
+          - "AI-assisted workflows that enrich responses with Enterprise Core data"
+        degradation_behavior:
+          - "Skip Enterprise Core enrichment steps; proceed with available data"
+          - "Include degradation notice in orchestration response metadata"
+          - "Log skipped steps with structured span (enterprise_core.skipped)"
+        tasks:
+          - "Register enterprise_core_client's ServiceDescriptor at startup"
+          - "Wrap Enterprise Core calls in availability-gated blocks"
+          - "Add degradation metadata to orchestration responses"
+        acceptance_criteria:
+          - "agent_api orchestration completes (with reduced data) without Enterprise Core"
+          - "Skipped steps are visible in traces and response metadata"
+        validation: ["pytest tests -k 'agent_api and graceful_degradation'"]
+
+      - id: ARCH-003.2c
+        title: "mcp_server graceful degradation"
+        size: S
+        risk: medium
+        files_to_modify: ["apps/mcp_server/**"]
+        feature_inventory:
+          - "MCP tools that depend on Enterprise Core (e.g. document search, evidence retrieval)"
+        degradation_behavior:
+          - "Mark Enterprise Core-dependent tools as unavailable in MCP tool listing"
+          - "Return tool-level error with clear reason when invoked while unavailable"
+          - "Non-dependent tools remain fully functional"
+        tasks:
+          - "Register enterprise_core_client's ServiceDescriptor at startup"
+          - "Filter tool availability based on ServiceRegistry state"
+          - "Return MCP-protocol-compliant error responses for unavailable tools"
+        acceptance_criteria:
+          - "MCP tool listing reflects actual capability state"
+          - "Unavailable tools return protocol-compliant errors, not crashes"
+        validation: ["pytest tests -k 'mcp_server and graceful_degradation'"]
+
+      - id: ARCH-003.2d
+        title: "ui_shell graceful degradation"
+        size: M
+        risk: medium
+        files_to_modify: ["apps/ui_shell/**"]
+        feature_inventory:
+          - "Search/evidence UI panels that display Enterprise Core data"
+          - "Document ingestion UI flows"
+        degradation_behavior:
+          - "Show 'Enterprise Core unavailable' banner in affected panels"
+          - "Disable or grey out Enterprise Core-dependent UI actions"
+          - "Deterministic UI features (customer CRUD, task management) remain fully functional"
+        tasks:
+          - "Consume capability state from core_api /diagnostics/services endpoint"
+          - "Conditionally render Enterprise Core-dependent panels"
+          - "Show user-visible degradation messaging"
+        acceptance_criteria:
+          - "UI loads and is functional without Enterprise Core"
+          - "User can see which features are unavailable and why"
+        validation: ["manual: verify UI with Enterprise Core disabled"]
+    overall_acceptance_criteria:
+      - "All 4 apps degrade consistently when Enterprise Core is unavailable"
+      - "No app performs duplicate custom probe logic — all use ServiceRegistry"
+      - "UI shell shows correct feature availability"
+    validation:
+      - "pytest tests -k graceful_degradation"
+
+  - id: ARCH-004.1
+    title: "Document public/private boundary clearly"
+    size: S
+    risk: low
+    phase: D
+    purpose: >
+      Make the architectural split obvious to humans and future agents.
+    dependencies: ["ARCH-001.4", "ARCH-002.0"]
+    files_to_create:
+      - "docs/architecture/external_services.md"
+      - "docs/architecture/enterprise_core_integration.md"
+      - "docs/development/external_services_local_dev.md"
+    files_to_modify:
+      - "README.md"
+      - "TECHNICAL_README.md"
+      - "ROADMAP.md"
+      - "README_INDEX.md"
+    tasks:
+      - "Explain what dibaso-core owns vs what proprietary services own"
+      - "Describe contracts, clients, mocks, and gateways"
+      - "Explain mock-based local development flow"
+      - "Explicitly document semantic core as deferred"
+    acceptance_criteria:
+      - "A new contributor can tell in under 5 minutes which parts are OSS and which are external"
+    validation:
+      - "python scripts/generate_readme_index.py"
+
+  - id: ARCH-004.2
+    title: "Add environment/config support for external services"
+    size: S
+    risk: low
+    phase: D
+    purpose: >
+      Make external-service integration explicit and environment-driven.
+    dependencies: ["ARCH-001.2", "ARCH-001.3"]
+    files_to_modify:
+      - ".env.example"
+      - "compose/docker-compose.yml"
+      - "compose/docker-compose.dev-fast.yml"
+      - "compose/docker-compose.dev-secure.yml"
+      - "libs/dibaso_enterprise_core_client/src/dibaso_enterprise_core_client/config.py"
+    env_vars_to_add:
+      - name: DIBASO_ENTERPRISE_CORE_ENABLED
+        default: "true"
+        description: "Enable/disable Enterprise Core integration entirely"
+      - name: DIBASO_ENTERPRISE_CORE_BASE_URL
+        default: "http://enterprise-core-mock:8050"
+        description: "Base URL for Enterprise Core. Point to mock, gateway, or real service."
+      - name: DIBASO_ENTERPRISE_CORE_AUTH_MODE
+        default: "none"
+        description: "Auth mode: none | bearer | service_account"
+      - name: DIBASO_ENTERPRISE_CORE_TIMEOUT_SECONDS
+        default: "10"
+        description: "Request timeout for Enterprise Core calls"
+      - name: DIBASO_ENTERPRISE_CORE_USE_MOCK
+        default: "true"
+        description: "Use the in-repo mock service instead of a real Enterprise Core"
+    compose_mock_profile:
+      service_name: "enterprise-core-mock"
+      port: 8050
+      profile: "with-mocks"
+      definition: |
+        enterprise-core-mock:
+          build:
+            context: ..
+            dockerfile: apps/mocks/enterprise_core_mock/Dockerfile
+          ports: ["127.0.0.1:8050:8050"]
+          environment:
+            DIBASO_MOCK_SEED_DATA: "true"
+          healthcheck:
+            test: ["CMD", "curl", "-f", "http://localhost:8050/health"]
+            interval: 5s
+            timeout: 3s
+            retries: 5
+          profiles: ["with-mocks", "dev-fast", "dev-secure"]
+      overlay_changes:
+        dev_fast: |
+          # In docker-compose.dev-fast.yml, add:
+          enterprise-core-mock:
+            ports: ["127.0.0.1:8050:8050"]
+        dev_secure: |
+          # In docker-compose.dev-secure.yml, add:
+          enterprise-core-mock:
+            environment:
+              DIBASO_ENFORCE_HTTPS_REDIRECT: "true"
+    tasks:
+      - "Add Enterprise Core env vars to .env.example with documentation comments"
+      - "Add enterprise-core-mock service definition to compose/docker-compose.yml"
+      - "Add mock service overlay entries to dev-fast and dev-secure compose files"
+      - "Wire env vars into client config.py with validation and defaults"
+      - "Document how to switch between mock and real service in compose README"
+    acceptance_criteria:
+      - "docker compose -f compose/docker-compose.yml config validates cleanly"
+      - "docker compose --profile with-mocks up starts the mock service"
+      - "Environment switch between mock and real service works cleanly"
+      - "dev-fast and dev-secure profiles include the mock by default"
+    validation:
+      - "docker compose -f compose/docker-compose.yml config"
+      - "docker compose -f compose/docker-compose.yml -f compose/docker-compose.dev-fast.yml config"
+
+  - id: ARCH-005.1
+    title: "Add cross-boundary observability requirements"
+    size: M
+    risk: medium
+    phase: E
+    purpose: >
+      Preserve traceability and runtime diagnostics across the external-service
+      boundary.
+    dependencies: ["ARCH-001.2", "ARCH-003.2"]
+    files_to_modify:
+      - "libs/dibaso_enterprise_core_client/**"
+      - "apps/enterprise_core_gateway/**"
+      - "apps/core_api/**"
+      - "apps/agent_api/**"
+    tasks:
+      - "Propagate x-request-id and traceparent through client and gateway"
+      - "Emit capability probe metrics"
+      - "Emit gateway degradation counters"
+      - "Document observability expectations"
+    acceptance_criteria:
+      - "Boundary calls are trace-correlated"
+      - "Capability and degradation states are observable"
+    validation:
+      - "pytest tests -k observability"
+
+  - id: ARCH-005.2
+    title: "Add end-to-end tests for boundary integration"
+    size: M
+    risk: medium
+    phase: E
+    purpose: >
+      Prove the framework works with the mock and behaves safely when the
+      external service is down or partially capable.
+    dependencies: ["ARCH-001.3", "ARCH-003.2", "ARCH-005.1"]
+    files_to_create:
+      - "tests/integration/test_enterprise_core_mock_integration.py"
+      - "tests/integration/test_enterprise_core_capabilities.py"
+      - "tests/integration/test_enterprise_core_graceful_degradation.py"
+    tasks:
+      - "Test normal happy path against mock"
+      - "Test service unavailable behavior"
+      - "Test partial capabilities behavior"
+      - "Test UI/API/MCP consistency of degraded state"
+    acceptance_criteria:
+      - "OSS framework remains usable without proprietary service"
+      - "Degraded mode is consistent and documented"
+    validation:
+      - "pytest tests/integration -k enterprise_core"
+
+  - id: ARCH-006.1
+    title: "Add CI pipeline support for external service boundary"
+    size: S
+    risk: low
+    phase: E
+    purpose: >
+      Ensure the contract-compliance tests, mock integration tests, and boundary
+      observability tests run in CI. Prevent regressions on the external service
+      boundary.
+    dependencies: ["ARCH-001.3", "ARCH-005.2"]
+    files_to_modify:
+      - ".github/workflows/ci.yml"
+    tasks:
+      - "Add step to start enterprise_core_mock before integration tests"
+      - "Add pytest tests/contracts to CI test matrix"
+      - "Add pytest tests/integration -k enterprise_core to CI test matrix"
+      - "Add docker compose config validation step"
+      - "Ensure CI fails if contract-compliance tests fail"
+    acceptance_criteria:
+      - "CI runs contract-compliance tests on every PR"
+      - "CI runs enterprise core integration tests with mock"
+      - "CI validates compose config"
+    validation:
+      - "Review .github/workflows/ci.yml diff"
+
+recommended_execution_order:
+  - "ARCH-001.1"
+  - "ARCH-001.2"
+  - "ARCH-001.3"
+  - "ARCH-001.4"
+  - "ARCH-003.1"
+  - "ARCH-003.2a (core_api)"
+  - "ARCH-003.2b (agent_api)"
+  - "ARCH-003.2c (mcp_server)"
+  - "ARCH-003.2d (ui_shell)"
+  - "ARCH-002.0"
+  - "ARCH-004.1"
+  - "ARCH-004.2"
+  - "ARCH-005.1"
+  - "ARCH-005.2"
+  - "ARCH-006.1"
+
+rollback_strategy:
+  description: >
+    All changes in this plan are additive (new packages, new files, new env vars)
+    or documentation-only modifications to existing files. The highest-risk changes
+    are the 4-app integration in ARCH-003.2 and the gateway refactor in ARCH-001.4.
+  per_phase:
+    phase_A:
+      risk: low
+      rollback: "Delete libs/dibaso_enterprise_core_contracts and libs/dibaso_enterprise_core_client. Remove workspace references."
+    phase_B:
+      risk: medium
+      rollback: "Delete apps/mocks/enterprise_core_mock. Revert enterprise_core_gateway changes via git checkout -- apps/enterprise_core_gateway/"
+    phase_C:
+      risk: high
+      rollback: >
+        Revert per-app changes individually: git checkout -- apps/core_api/ apps/agent_api/
+        apps/mcp_server/ apps/ui_shell/. Delete libs/dibaso_common/src/dibaso_common/service_availability/.
+        Sub-task decomposition allows reverting one app at a time.
+    phase_D:
+      risk: low
+      rollback: "Revert doc and config changes via git checkout. Remove new doc files."
+    phase_E:
+      risk: low
+      rollback: "Revert CI and test file additions."
+  escape_hatch: >
+    If the entire plan needs to be abandoned mid-execution, run:
+      git stash && git checkout main
+    All new packages are additive and do not modify existing runtime behavior
+    until ARCH-003.2 wires them into the apps.
+
+validation_commands:
+  - "python -m compileall libs apps tests"
+  - "python scripts/generate_readme_index.py"
+  - "pytest tests/contracts"
+  - "pytest tests/integration -k enterprise_core"
+  - "docker compose -f compose/docker-compose.yml config"
+  - "docker compose -f compose/docker-compose.yml -f compose/docker-compose.dev-fast.yml config"
+
+acceptance_gate:
+  conditions:
+    - "dibaso_enterprise_core_contracts exists and is used by client and mock"
+    - "dibaso_enterprise_core_client is the canonical runtime integration path"
+    - "enterprise_core_gateway is documented and implemented as a facade using the client"
+    - "enterprise_core_mock passes contract-compliance tests"
+    - "shared capability discovery exists in dibaso_common and is used by 4 apps"
+    - "semantic core is clearly marked deferred / stub-only"
+    - "docs no longer imply proprietary service logic lives in the OSS repo"
+    - "framework can run meaningfully with the mock service"
+
+stop_conditions:
+  - "If a task starts implementing proprietary Enterprise Core logic, stop"
+  - "If a task creates semantic core client/mock packages in this wave, stop"
+  - "If gateway logic duplicates client logic instead of using the client, stop"
+  - "If capability probing is implemented separately in multiple apps, stop"
+  - "If mocks are added without contract-compliance tests, stop"
+
+reporting:
+  required_report_sections:
+    - "Implemented workstreams"
+    - "Deferred workstreams"
+    - "Files created"
+    - "Files modified"
+    - "Validation results"
+    - "Remaining gaps"
+    - "Risks / follow-ups"
+
+human_review_checklist:
+  - "Is the OSS/proprietary boundary clearer after the change than before?"
+  - "Can a contributor understand the gateway/client/mock pattern from the docs?"
+  - "Does the gateway truly act as a facade instead of hiding proprietary logic?"
+  - "Do the mock responses stay aligned with the contracts?"
+  - "Are all semantic-core references correctly marked deferred?"

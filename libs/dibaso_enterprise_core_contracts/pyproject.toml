@@ -1,0 +1,21 @@
+[project]
+name = "dibaso-enterprise-core-contracts"
+version = "0.1.0"
+description = "Public typed contracts for the Enterprise Core external service boundary."
+readme = "README.md"
+requires-python = ">=3.14,<3.15"
+license = { text = "Apache-2.0" }
+authors = [{ name = "dibaso GmbH" }]
+dependencies = [
+  "pydantic>=2.7",
+]
+
+[build-system]
+requires = ["setuptools>=70"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]

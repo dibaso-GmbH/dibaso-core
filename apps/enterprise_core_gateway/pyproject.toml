@@ -1,0 +1,28 @@
+[project]
+name = "dibaso-enterprise-core-gateway"
+version = "0.1.0"
+description = "Optional infrastructure-layer gateway/facade for the external ORPRA.AI Enterprise Core service."
+requires-python = ">=3.14,<3.15"
+dependencies = [
+  "fastapi>=0.110",
+  "uvicorn[standard]>=0.30",
+  "httpx>=0.27",
+  "dibaso-common>=0.1.0",
+  "dibaso-enterprise-core-client>=0.1.0",
+  "dibaso-enterprise-core-contracts>=0.1.0",
+]
+
+[tool.uv.sources]
+dibaso-common = { workspace = true }
+dibaso-enterprise-core-client = { workspace = true }
+dibaso-enterprise-core-contracts = { workspace = true }
+
+[build-system]
+requires = ["setuptools>=70"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]

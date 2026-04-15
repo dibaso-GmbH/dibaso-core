@@ -1,0 +1,38 @@
+# dev-fast overlay: HTTP-only localhost mode — no Caddy, direct port access.
+# Usage: docker compose -f docker-compose.yml -f docker-compose.dev-fast.yml up -d
+services:
+  caddy:
+    profiles: ["disabled"]
+
+  ui-shell:
+    ports: ["127.0.0.1:4173:4173"]
+    environment:
+      VITE_DIBASO_API_BASE_URL: http://localhost:8010
+
+  core-api:
+    ports: ["127.0.0.1:8010:8010"]
+    environment:
+      DIBASO_ENFORCE_HTTPS_REDIRECT: "false"
+
+  agent-api:
+    ports: ["127.0.0.1:8020:8020"]
+    environment:
+      DIBASO_ENFORCE_HTTPS_REDIRECT: "false"
+
+  mcp-server:
+    ports: ["127.0.0.1:8030:8030"]
+    environment:
+      DIBASO_ENFORCE_HTTPS_REDIRECT: "false"
+
+  enterprise-core-gateway:
+    ports: ["127.0.0.1:8040:8040"]
+    environment:
+      DIBASO_ENFORCE_HTTPS_REDIRECT: "false"
+
+  enterprise-core-mock:
+    ports: ["127.0.0.1:8055:8055"]
+
+  keycloak:
+    ports: ["127.0.0.1:8080:8080"]
+    environment:
+      KC_HOSTNAME: http://localhost:8080

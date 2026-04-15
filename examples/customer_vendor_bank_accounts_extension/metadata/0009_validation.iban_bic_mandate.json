@@ -1,0 +1,30 @@
+{
+  "entity_key": "bank_account",
+  "validators": [
+    {
+      "field": "iban_normalized",
+      "type": "iban_basic_regex",
+      "pattern": "^[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}$"
+    },
+    {
+      "field": "iban_normalized",
+      "type": "iban_mod97_checksum"
+    },
+    {
+      "field": "swift_bic",
+      "type": "regex",
+      "pattern": "^[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?$"
+    },
+    {
+      "field": "mandate_reference",
+      "type": "required_if",
+      "when": {
+        "direct_debit_enabled": true
+      }
+    }
+  ],
+  "external_service": {
+    "service_key": "iban_validation_service",
+    "mode": "best_effort_warning_only"
+  }
+}

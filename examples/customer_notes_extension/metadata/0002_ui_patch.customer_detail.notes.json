@@ -1,0 +1,10 @@
+{
+  "form_key": "customer_detail",
+  "section_key": "delivery_logistics",
+  "insert_mode": "after",
+  "anchor_control": "delivery_instructions",
+  "control_key": "notes",
+  "label": "Notes",
+  "widget": "textarea",
+  "rows": 4
+}

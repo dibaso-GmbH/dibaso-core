@@ -1,0 +1,234 @@
+plan_id: local_https_dev_modes_v2
+title: Local Dev-Fast Mode & Loopback Hardening
+version: "2.0.0"
+owner: future_programming_agents
+status: draft
+
+last_audit:
+  date: "2026-03-19"
+  auditor: "ai-agent"
+  scope: "Full review against current codebase — Caddy wildcard routing, TLS_MODE/DIBASO_DOMAIN env-var toggle, and compose service layout already implemented."
+  key_finding: >-
+    The original v1.0 plan proposed 10 tasks including a second Caddyfile, compose
+    overlays for both modes, Keycloak alignment, PWA plumbing, E2E tests, and
+    release docs. Most of that either duplicates infrastructure already in place
+    (the TLS_MODE/DIBASO_DOMAIN wildcard Caddyfile, mkcert certs, proxy headers)
+    or is premature (E2E HTTPS tests, CI workflow changes). The plan was trimmed
+    to the 3 items that deliver real value over the current setup.
+
+goal: >
+  Add an HTTP-only "dev-fast" mode for rapid inner-loop development that bypasses
+  Caddy entirely, lock all compose port bindings to 127.0.0.1, and provide
+  one-command scripts for both modes.
+
+context: |
+  Current state (as of 2026-03-19):
+  - compose/docker-compose.yml runs the full stack with Caddy as the sole ingress
+  - infra/caddy/Caddyfile uses wildcard routing with TLS_MODE toggle (static/dynamic)
+  - All backend services use expose-only (no host ports) — routed through Caddy
+  - TLS_MODE=static with mkcert certs works for dev-secure (already implemented)
+  - Infrastructure services (Postgres, Garage, Grafana, Prometheus, OTEL) publish
+    ports on 0.0.0.0, which is a security gap for developer laptops
+
+  What's missing:
+  - No way to run the stack without Caddy for fast HTTP-only iteration
+  - Port bindings on 0.0.0.0 expose services to the LAN
+  - No one-command scripts to start/stop either mode
+
+scope:
+  included:
+    - dev-fast compose overlay for HTTP-only localhost development
+    - loopback-only port binding hardening in base compose
+    - helper scripts for both modes
+  excluded:
+    - dev-secure compose overlay (NOT NEEDED — base compose + TLS_MODE=static IS dev-secure)
+    - second Caddyfile (NOT NEEDED — infra/caddy/Caddyfile already handles this)
+    - PWA / service worker / push plumbing (separate plan)
+    - E2E HTTPS tests (premature — no CI workflow exists yet)
+    - production PKI or enterprise CA automation
+    - Keycloak realm JSON changes (redirect URIs only need .env override)
+
+success_criteria:
+  - "`bash scripts/dev_fast_up.sh` starts the stack without Caddy on http://localhost ports."
+  - "`bash scripts/dev_secure_up.sh` starts the full stack with Caddy + HTTPS."
+  - "All port bindings in docker-compose.yml are 127.0.0.1-prefixed."
+  - "dev-fast overlay publishes backend ports directly on 127.0.0.1."
+
+principles:
+  - "Prefer localhost-only bindings; never expose local dev services on 0.0.0.0."
+  - "Do not duplicate existing infrastructure — reuse TLS_MODE, DIBASO_DOMAIN, and the existing Caddyfile."
+  - "Do not make HTTPS a blocker for fast inner-loop coding."
+  - "Keep the implementation minimal — 3 tasks, not 10."
+
+deliverables:
+  files_to_add:
+    - compose/docker-compose.dev-fast.yml
+    - scripts/dev_fast_up.sh
+    - scripts/dev_secure_up.sh
+  files_to_modify:
+    - compose/docker-compose.yml
+
+tasks:
+  - id: DEV-001
+    title: Lock down all port bindings to 127.0.0.1
+    depends_on: []
+    files_to_modify:
+      - compose/docker-compose.yml
+    steps:
+      - "Change every published port from 'HOST:CONTAINER' to '127.0.0.1:HOST:CONTAINER'."
+      - "Affected services: postgres (5432), garage (3900-3902), otel-collector (4317-4318), prometheus (9090), grafana (3000), opensearch (9200, 9600), caddy (80, 443)."
+      - "Do NOT change expose-only services — they have no host ports."
+    current_state: |
+      ports: ["5432:5432"]           # postgres — 0.0.0.0
+      ports: ["3900:3900", ...]      # garage — 0.0.0.0
+      ports: ["4317:4317", ...]      # otel-collector — 0.0.0.0
+      ports: ["9090:9090"]           # prometheus — 0.0.0.0
+      ports: ["3000:3000"]           # grafana — 0.0.0.0
+      ports: ["9200:9200", ...]      # opensearch — 0.0.0.0
+      ports: ["80:80", "443:443"]    # caddy — 0.0.0.0
+    target_state: |
+      ports: ["127.0.0.1:5432:5432"]
+      ports: ["127.0.0.1:3900:3900", "127.0.0.1:3901:3901", "127.0.0.1:3902:3902"]
+      ports: ["127.0.0.1:4317:4317", "127.0.0.1:4318:4318"]
+      ports: ["127.0.0.1:9090:9090"]
+      ports: ["127.0.0.1:3000:3000"]
+      ports: ["127.0.0.1:9200:9200", "127.0.0.1:9600:9600"]
+      ports: ["127.0.0.1:80:80", "127.0.0.1:443:443"]
+    acceptance:
+      - "grep -E '\"[0-9]' compose/docker-compose.yml returns zero matches (all prefixed with 127.0.0.1)."
+      - "docker compose config shows only 127.0.0.1 bindings."
+
+  - id: DEV-002
+    title: Create dev-fast compose overlay
+    depends_on:
+      - DEV-001
+    files_to_add:
+      - compose/docker-compose.dev-fast.yml
+    steps:
+      - "Create an overlay that removes the caddy service dependency."
+      - "Publish backend ports directly on 127.0.0.1: ui-shell(4173), core-api(8010), agent-api(8020), mcp-server(8030), knowledge-service(8040), keycloak(8080)."
+      - "Override DIBASO_PUBLIC_* URLs to http://localhost:<port> equivalents."
+      - "Override VITE_DIBASO_API_BASE_URL to http://localhost:8010."
+      - "Override Keycloak KC_HOSTNAME to http://localhost:8080."
+      - "Set DIBASO_ENFORCE_HTTPS_REDIRECT=false for the HTTP-only mode."
+    code_reference: |
+      # compose/docker-compose.dev-fast.yml
+      # Overlay: HTTP-only localhost mode — no Caddy, direct port access
+      services:
+        caddy:
+          profiles: ["disabled"]       # effectively removes caddy from this mode
+
+        ui-shell:
+          ports: ["127.0.0.1:4173:4173"]
+          environment:
+            VITE_DIBASO_API_BASE_URL: http://localhost:8010
+
+        core-api:
+          ports: ["127.0.0.1:8010:8010"]
+          environment:
+            DIBASO_ENFORCE_HTTPS_REDIRECT: "false"
+
+        agent-api:
+          ports: ["127.0.0.1:8020:8020"]
+          environment:
+            DIBASO_ENFORCE_HTTPS_REDIRECT: "false"
+
+        mcp-server:
+          ports: ["127.0.0.1:8030:8030"]
+          environment:
+            DIBASO_ENFORCE_HTTPS_REDIRECT: "false"
+
+        knowledge-service:
+          ports: ["127.0.0.1:8040:8040"]
+          environment:
+            DIBASO_ENFORCE_HTTPS_REDIRECT: "false"
+
+        keycloak:
+          ports: ["127.0.0.1:8080:8080"]
+          environment:
+            KC_HOSTNAME: http://localhost:8080
+    acceptance:
+      - "docker compose -f compose/docker-compose.yml -f compose/docker-compose.dev-fast.yml config succeeds."
+      - "Caddy is excluded from the service list."
+      - "All backend ports are published on 127.0.0.1."
+
+  - id: DEV-003
+    title: Add one-command dev scripts
+    depends_on:
+      - DEV-001
+      - DEV-002
+    files_to_add:
+      - scripts/dev_fast_up.sh
+      - scripts/dev_secure_up.sh
+    steps:
+      - "Create scripts/dev_fast_up.sh that runs: docker compose -f compose/docker-compose.yml -f compose/docker-compose.dev-fast.yml up -d"
+      - "Create scripts/dev_secure_up.sh that runs: docker compose -f compose/docker-compose.yml up -d (the base compose IS the secure mode)."
+      - "Both scripts should cd to the repo root, print the mode and access URLs, and pass through any extra args ($@)."
+      - "Make both scripts executable."
+    code_reference_fast: |
+      #!/usr/bin/env bash
+      set -euo pipefail
+      cd "$(dirname "$0")/.."
+      echo "Starting dibaso dev-fast (HTTP-only, no Caddy)..."
+      docker compose -f compose/docker-compose.yml \
+                     -f compose/docker-compose.dev-fast.yml \
+                     up -d "$@"
+      echo ""
+      echo "  UI:       http://localhost:4173"
+      echo "  Core API: http://localhost:8010"
+      echo "  Agent API: http://localhost:8020"
+      echo "  Keycloak: http://localhost:8080"
+    code_reference_secure: |
+      #!/usr/bin/env bash
+      set -euo pipefail
+      cd "$(dirname "$0")/.."
+      echo "Starting dibaso dev-secure (HTTPS via Caddy)..."
+      docker compose -f compose/docker-compose.yml up -d "$@"
+      echo ""
+      echo "  UI:       https://app.dibaso.test"
+      echo "  Core API: https://api.dibaso.test"
+      echo "  Auth:     https://auth.dibaso.test"
+      echo ""
+      echo "Requires /etc/hosts entries and mkcert certs in secrets/tls/local/"
+    acceptance:
+      - "bash scripts/dev_fast_up.sh --dry-run exits cleanly."
+      - "bash scripts/dev_secure_up.sh --dry-run exits cleanly."
+
+validation:
+  required_commands:
+    - "docker compose -f compose/docker-compose.yml -f compose/docker-compose.dev-fast.yml config"
+    - "docker compose -f compose/docker-compose.yml config"
+    - "bash scripts/dev_fast_up.sh"
+    - "bash scripts/dev_secure_up.sh"
+  required_manual_checks:
+    - "Open http://localhost:4173 in dev-fast and verify page loads."
+    - "Open https://app.dibaso.test in dev-secure and verify HTTPS works."
+    - "Verify no service is reachable from another machine on the LAN."
+
+definition_of_done:
+  - "dev-fast starts without Caddy and exposes HTTP localhost ports."
+  - "dev-secure starts the existing full stack with Caddy + HTTPS."
+  - "All port bindings are 127.0.0.1-only."
+  - "Two scripts exist for one-command startup of each mode."
+
+known_risks:
+  - id: "DEV-RISK-001"
+    severity: "low"
+    title: "dev-fast Keycloak cookies may differ from production"
+    detail: >
+      HTTP localhost cookies have different SameSite/Secure behavior than HTTPS.
+      This is acceptable for fast iteration but not for security validation.
+      Use dev-secure for cookie/auth testing.
+  - id: "DEV-RISK-002"
+    severity: "info"
+    title: "dev-fast skips Caddy routing — API paths differ"
+    detail: >
+      In dev-fast, the UI calls http://localhost:8010 directly. In dev-secure,
+      it calls https://api.dibaso.test routed through Caddy. CORS and base-URL
+      configuration must account for both patterns via VITE_DIBASO_API_BASE_URL.
+
+reporting:
+  required_output:
+    - "List of files added and modified"
+    - "grep output confirming all ports are 127.0.0.1-bound"
+    - "docker compose config output for both modes"

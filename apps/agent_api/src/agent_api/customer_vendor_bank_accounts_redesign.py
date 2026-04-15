@@ -1,0 +1,22 @@
+from __future__ import annotations
+
+from fastapi import APIRouter
+from pydantic import BaseModel, Field
+
+from dibaso_examples.customer_vendor_bank_accounts_extension import build_customer_vendor_bank_accounts_example
+
+router = APIRouter(prefix="/v1/examples/extensions", tags=["examples", "extensions", "agent"])
+
+
+class PromptRequest(BaseModel):
+    message: str = Field(min_length=5, max_length=4000)
+
+
+@router.post("/customer-vendor-bank-accounts/from-prompt")
+async def customer_vendor_bank_accounts_from_prompt(body: PromptRequest) -> dict:
+    preview = build_customer_vendor_bank_accounts_example()
+    return {
+        "status": "preview_ready",
+        "prompt": body.message,
+        "preview": preview,
+    }

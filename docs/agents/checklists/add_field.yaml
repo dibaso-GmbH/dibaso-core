@@ -1,0 +1,24 @@
+checklist: add_field
+version: 1
+required_steps:
+  - identify_logical_entity
+  - identify_physical_target
+  - classify_visibility
+  - create_entity_field_metadata
+  - create_ui_patch
+  - create_security_patch
+  - create_validation_patch_if_needed
+  - create_migration
+  - create_tool_diffs_if_needed
+  - create_tests
+  - create_promotion_plan
+required_tests:
+  - schema_roundtrip
+  - api_roundtrip
+  - metadata_visibility
+  - portal_hidden_or_visible_as_expected
+  - migration_additive
+stop_conditions:
+  - destructive_change_without_human_approval
+  - unresolved_extension_conflict
+  - missing_security_classification

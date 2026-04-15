@@ -1,0 +1,816 @@
+plan_id: phase1-gap-closure-after-v14
+version: 2
+title: Close remaining Phase 1 gaps after v14
+last_audit: "2026-03-18"
+audit_summary: >
+  Code audit shows ~75% of planned work already implemented.
+  Phase A ~85%, Phase B ~65%, Phase C ~85%, Phase D ~60%, Phase E ~50%.
+  Main remaining gaps: infra configs (B3), telemetry span variety (C6),
+  streaming cancel propagation (C5), test assertion depth (E2-E4),
+  and bounded load test (E5).
+audience:
+  - programming_agents
+  - maintainers
+status: active
+applies_to:
+  repo_version: "v14"
+  repo_name: "dibaso-framework"
+purpose: >
+  Complete the remaining Phase 1 work for Observability + AI-Runtime Resilience
+  after the v14 implementation. This plan is intentionally sequenced to finish
+  Phase A and Phase B before widening Phase C, in line with the original
+  execution policy.
+policy:
+  execution_order: ["A", "B", "C", "D", "E"]
+  strict_phase_gating: true
+  do_not_start_phase_c_until:
+    - phase_a_complete
+    - phase_b_complete
+  release_signoff_rule: >
+    Do not claim Phase 1 complete until all completion criteria in this file
+    are met and validated. Do not claim overall repo release readiness if
+    Phase 0 lockfile/remediation blockers remain unresolved.
+prerequisites:
+  required_repo_state:
+    - "v14 codebase checked out"
+    - "tests runnable locally"
+  resolved_external_issues:
+    - id: phase0-lockfiles
+      resolved: "2026-03-18"
+      description: >
+        uv.lock and pnpm-lock.yaml have been regenerated from real dependency
+        resolution (108 Python packages, 115 npm packages). Workspace
+        [tool.uv.sources] entries were added to 9 pyproject.toml files to
+        enable uv workspace resolution. This prerequisite is now cleared.
+success_criteria:
+  phase_1_complete_when:
+    - "All Phase A tasks in this YAML are marked done and validated"
+    - "All Phase B tasks in this YAML are marked done and validated"
+    - "All Phase C tasks in this YAML are marked done and validated"
+    - "All Phase D tasks in this YAML are marked done and validated"
+    - "All Phase E tasks in this YAML are marked done and validated"
+    - "Metrics, logs, traces, and audit correlation are present and contract-tested"
+    - "AI runtime resilience behaviors are covered by deterministic tests"
+    - "At least one bounded load test passes with documented thresholds"
+stop_conditions:
+  - id: hard_schema_break
+    description: "A migration breaks existing framework tables or data compatibility"
+  - id: trace_contract_regression
+    description: "request_id / traceparent / trace_id behavior regresses in public endpoints"
+  - id: secret_leak_detected
+    description: "Logs, traces, or error envelopes expose secrets or sensitive payloads"
+  - id: unstable_retry_behavior
+    description: "Retries violate deadline budgets or create retry storms"
+  - id: streaming_semantics_unclear
+    description: "Streaming path behavior cannot be defined/tested deterministically"
+  - id: unresolved_cycle
+    description: "Implementation change introduces unresolved dependency/initialization cycles"
+operating_rules:
+  - "Do not remove existing working tests without replacing them with stronger tests."
+  - "Prefer additive changes and backward-compatible contracts."
+  - "Use shared dibaso_common observability helpers instead of duplicating service-local patterns."
+  - "Keep label/cardinality discipline for metrics; never add tenant_id, principal_id, raw request_id, or raw prompts as metric labels."
+  - "Redaction is mandatory for logs/errors/traces involving secrets, prompts, push tokens, or provider credentials."
+  - "If a task changes a public contract, update docs and tests in the same change set."
+  - "Do not broaden AI-runtime features before Phase A and B are complete."
+reporting_requirements:
+  each_task_completion_must_include:
+    - task_id
+    - changed_files
+    - tests_added_or_updated
+    - validation_commands_run
+    - result_summary
+  final_report_must_include:
+    - completed_tasks
+    - remaining_tasks
+    - known_risks
+    - evidence_of_phase_completion
+phases:
+  A:
+    name: observability_foundation_completion
+    objective: >
+      Finish the shared observability substrate so all downstream work rests on a
+      complete request/trace/log/metric/audit foundation.
+    completion_criteria:
+      - "Rich RequestContext implemented and used by middleware/logging/audit"
+      - "Redaction helpers implemented and covered by contract tests"
+      - "Tracing helpers implemented and used in core domain boundaries"
+      - "Structured logging contract stabilized and tested"
+      - "Metrics contract expanded and tested"
+      - "Audit helpers persist trace correlation in real audited paths"
+      - "Domain-level span coverage exists for representative DB/tool/workflow/push operations"
+    tasks:
+      - id: A1
+        title: Expand observability configuration surface
+        status: done
+        priority: high
+        audit_note: >
+          All typed config fields implemented in ObservabilityConfig: request_id_header,
+          trace_response_header, otel_sample_ratio, log_redaction_mode, log_safe_preview_chars,
+          metrics_path, service_env, service_version. Env-var driven with defaults and clamping.
+        remaining:
+          - "Update .env.example with documented defaults for all DIBASO_* observability env vars."
+        files:
+          modify:
+            - libs/dibaso_common/src/dibaso_common/observability/config.py
+            - .env.example
+            - README.md
+        todo:
+          - "Add typed config fields for request-id header name, trace response header, OTEL sample ratio, log redaction mode, safe preview chars, metrics path, and service environment."
+          - "Document defaults and environment variable names."
+        validations:
+          - "python -m pytest tests/unit/test_observability_config.py"
+      - id: A2
+        title: Implement rich RequestContext
+        status: done
+        priority: high
+        depends_on: [A1]
+        audit_note: >
+          Fully implemented. RequestContext dataclass in context.py has all required fields:
+          request_id, trace_id, span_id, service_name, route, method, principal_type,
+          tenant_hash, principal_hash, tenant_group_hash, workflow_id, job_id,
+          ai_provider_alias, ai_model_alias, ai_operation, extras. Uses contextvars,
+          hashes sensitive IDs. Integrated into middleware, logging, and audit.
+        files:
+          modify:
+            - libs/dibaso_common/src/dibaso_common/observability/context.py
+            - libs/dibaso_common/src/dibaso_common/observability/middleware.py
+            - libs/dibaso_common/src/dibaso_common/observability/logging.py
+            - libs/dibaso_common/src/dibaso_common/observability/audit.py
+        todo:
+          - "Replace/minimally extend the current contextvars model with a structured RequestContext object."
+          - "Include request_id, trace_id, span_id, service_name, route, method, principal_type, and hashed tenant/principal/group identifiers."
+          - "Include optional workflow/job identifiers and AI provider/model/operation fields."
+        validations:
+          - "python -m pytest tests/unit/test_observability_context.py"
+      - id: A3
+        title: Implement redaction module and enforce it
+        status: mostly-done
+        priority: critical
+        depends_on: [A1, A2]
+        audit_note: >
+          redaction.py exists with redact_value/redact_mapping, SENSITIVE_KEYS set,
+          mask/drop modes. Integrated into logging.py (payload redaction) and errors.py
+          (error meta redaction). Test file tests/unit/test_observability_redaction.py exists.
+        remaining:
+          - "add_safe_span_attributes in tracing.py does not redact values before setting
+            them on spans — sensitive values passed via attributes dict could leak into traces.
+            Wrap attribute values through redact_value before calling span.set_attribute."
+        files:
+          existing:
+            - libs/dibaso_common/src/dibaso_common/observability/redaction.py
+          modify:
+            - libs/dibaso_common/src/dibaso_common/observability/logging.py
+            - libs/dibaso_common/src/dibaso_common/errors.py
+            - libs/dibaso_common/src/dibaso_common/observability/tracing.py
+        todo:
+          - "Add structured redaction helpers for Authorization headers, API keys, push subscription secrets, prompts, and provider credentials."
+          - "Apply redaction before values are emitted to logs or error envelopes."
+          - "Ensure trace/span attributes only use safe, redacted values."
+        validations:
+          - "python -m pytest tests/unit/test_observability_redaction.py"
+          - "python -m pytest tests/integration/test_error_envelope_redaction.py"
+      - id: A4
+        title: Strengthen tracing helper layer
+        status: done
+        priority: high
+        depends_on: [A2, A3]
+        audit_note: >
+          All helpers implemented in tracing.py: get_current_trace_id, get_current_span_id,
+          set_span_error, add_safe_span_attributes, start_named_span, build_traceparent,
+          extract_or_create_trace_context. init_tracing sets resource attributes (service,
+          version, environment) via OTEL Resource. Graceful no-op when OTEL not installed.
+        remaining:
+          - "Verify tests/unit/test_tracing_helpers.py exists (plan references this name but
+            repo may have coverage spread across test_observability_context.py or inline)."
+        files:
+          modify:
+            - libs/dibaso_common/src/dibaso_common/observability/tracing.py
+            - libs/dibaso_common/src/dibaso_common/otel.py
+        todo:
+          - "Add helpers: get_current_trace_id, get_current_span_id, set_span_error, add_safe_span_attributes."
+          - "Ensure resource attributes include service, version, and environment."
+          - "Define a small naming convention for spans."
+        validations:
+          - "python -m pytest tests/unit/test_tracing_helpers.py"
+      - id: A5
+        title: Expand middleware behavior and completion logging
+        status: done
+        priority: high
+        depends_on: [A2, A4]
+        audit_note: >
+          All four items implemented in middleware.py:
+          - _REQUEST_ID_RE validates/replaces invalid IDs via _safe_request_id.
+          - Completion log emitted in finally with status_code and duration_ms.
+          - clear_request_context() called in finally block.
+          - traceparent echo controlled by cfg.trace_response_header.
+        files:
+          modify:
+            - libs/dibaso_common/src/dibaso_common/observability/middleware.py
+        todo:
+          - "Sanitize/replace invalid inbound request IDs."
+          - "Emit completion logs with status_code and duration_ms."
+          - "Ensure context reset always happens in finally."
+          - "Make traceparent echo behavior configurable."
+        validations:
+          - "python -m pytest tests/integration/test_request_context_headers.py"
+          - "python -m pytest tests/unit/test_observability_logging.py"
+      - id: A6
+        title: Complete metrics contract
+        status: mostly-done
+        priority: high
+        depends_on: [A1, A2]
+        audit_note: >
+          Most metric families implemented: HTTP, AI requests/duration/tokens/retries/fallback/
+          circuit_open/first_token/concurrency_rejections, push delivery/duration,
+          worker heartbeat. Labels are low-cardinality (service, method, path, status_class,
+          provider_alias, model_alias, operation, channel).
+        remaining:
+          - "HITL-specific metrics not present (e.g. dibaso_hitl_requests_total,
+            dibaso_hitl_decision_duration_seconds). Add if HITL is exercised in Phase 1."
+          - "test_metrics_label_safety.py — verify this test file exists or rename the
+            validation to match existing test_metrics_contract.py."
+        files:
+          modify:
+            - libs/dibaso_common/src/dibaso_common/observability/metrics.py
+        todo:
+          - "Add missing metric families for worker heartbeat, HITL, push delivery, AI first token, retries, fallback, and circuit-open state."
+          - "Keep metric labels low-cardinality."
+        validations:
+          - "python -m pytest tests/unit/test_observability_metrics.py"
+          - "python -m pytest tests/unit/test_metrics_contract.py"
+      - id: A7
+        title: Bind trace correlation to real audit writes
+        status: mostly-done
+        priority: high
+        depends_on: [A2, A4]
+        audit_note: >
+          audit.py implements make_audit_payload (injects request_id, trace_id from context)
+          and write_audit_event (persists to audit.event_log with trace_id column).
+        remaining:
+          - "Confirm write_audit_event is called in at least one real (non-demo) action path
+            in core_api or agent_api. If only used in example code, add one real usage."
+        files:
+          modify:
+            - libs/dibaso_common/src/dibaso_common/observability/audit.py
+            - apps/core_api/src/core_api/main.py
+            - apps/agent_api/src/agent_api/main.py
+        todo:
+          - "Ensure audited actions persist trace_id and request_id via shared helpers."
+          - "Use helper in at least one real action path, not only demo code."
+        validations:
+          - "python -m pytest tests/integration/test_audit_trace_linking.py"
+      - id: A8
+        title: Add domain-level span instrumentation
+        status: partially-done
+        priority: medium
+        depends_on: [A4]
+        audit_note: >
+          core_api uses start_named_span('db.query.inventory_by_item') and
+          ('db.query.unpaid_invoices'). agent_api uses start_named_span('tool.check_inventory_levels')
+          and ('tool.generate_unpaid_invoice_report'). worker uses start_named_span('worker.heartbeat').
+        remaining:
+          - "Add db.rls.bind span inside rls_connection context manager."
+          - "Add push.subscription.* spans in push_api.py."
+          - "Add workflow.hitl.* spans if HITL paths are exercised."
+        files:
+          modify:
+            - libs/dibaso_common/src/dibaso_common/db/rls.py
+            - apps/core_api/src/core_api/main.py
+            - apps/agent_api/src/agent_api/main.py
+            - apps/core_api/src/core_api/push_api.py
+        todo:
+          - "Add representative spans: db.rls.bind, db.query.<name>, tool.<name>, workflow.hitl.*, push.subscription.*."
+        validations:
+          - "python -m pytest tests/integration/test_domain_span_naming.py"
+  B:
+    name: service_integration_and_operations_completion
+    objective: >
+      Make all backend services consistent, propagate correlation through SSR/internal
+      calls, and stand up a minimally complete local observability stack.
+    completion_criteria:
+      - "All backend services use the shared observability substrate consistently"
+      - "All backend services expose /metrics"
+      - "UI shell forwards x-request-id and traceparent"
+      - "Prometheus/Grafana/alerts exist as runnable local infrastructure"
+      - "Service-level observability tests pass"
+    tasks:
+      - id: B1
+        title: Bring all backend services to the same observability baseline
+        status: mostly-done
+        priority: high
+        depends_on: [A1, A2, A5, A6]
+        audit_note: >
+          All 6 services use RequestContextMiddleware, configure_logging, init_tracing,
+          register_exception_handlers, /health, and /metrics endpoints.
+        remaining:
+          - "mcp_server imports configure_logging from dibaso_common.logging instead of
+            dibaso_common.observability. Functionally equivalent but inconsistent.
+            Align the import to use dibaso_common.observability.configure_logging."
+        files:
+          modify:
+            - apps/mcp_server/src/mcp_server/main.py
+        todo:
+          - "Ensure consistent middleware, JSON logging, and /metrics exposure."
+          - "Use lifespan/bootstrapping style consistently."
+          - "Fix mcp_server configure_logging import to use dibaso_common.observability."
+        validations:
+          - "python -m pytest tests/integration/test_all_services_health_metrics.py"
+      - id: B2
+        title: Complete SSR/internal correlation propagation
+        status: pending
+        priority: high
+        depends_on: [A2, A5]
+        files:
+          modify:
+            - apps/ui_shell/src/lib/server/backend.ts
+            - apps/ui_shell/src/routes/(app)/+layout.server.ts
+        todo:
+          - "Forward x-request-id and traceparent on backend API calls from the SvelteKit server layer."
+          - "Generate request_id at SSR boundary if missing."
+        validations:
+          - "pnpm --filter ui_shell test -- --run tests/ssr-trace-propagation.spec.ts"
+          - "python -m pytest tests/integration/test_ssr_trace_propagation.py"
+      - id: B3
+        title: Expand local observability infrastructure
+        status: pending
+        priority: medium
+        depends_on: [A6]
+        audit_note: >
+          BIGGEST REMAINING GAP IN PHASE B. Prometheus scrape configs, Grafana dashboards,
+          and alert rules likely do not exist yet. Requires non-trivial YAML/JSON authoring.
+          The infra/prometheus/ and infra/grafana/ directories need to be created or populated.
+        files:
+          add:
+            - infra/prometheus/prometheus.yml
+            - infra/prometheus/alerts/backend-runtime.yml
+            - infra/grafana/dashboards/http-overview.json
+            - infra/grafana/dashboards/ai-runtime.json
+          modify:
+            - infra/otel/otel-collector.yml
+            - compose/docker-compose.yml
+        todo:
+          - "Add Prometheus scrape configuration for backend services."
+          - "Expand collector processors and exporters sensibly."
+          - "Add Grafana dashboards and at least one alert file."
+        validations:
+          - "docker compose -f compose/docker-compose.yml --profile full config"
+      - id: B4
+        title: Add service-level observability contract tests
+        status: partially-done
+        priority: medium
+        depends_on: [B1, B2]
+        audit_note: >
+          Existing test files cover some of this:
+          - tests/integration/test_all_services_health_metrics.py (health + /metrics)
+          - tests/integration/test_metrics_endpoints.py (metrics endpoint shape)
+          - tests/integration/test_request_context_headers.py (header propagation)
+          Plan references non-existent file names. Reconcile with actual files.
+        remaining:
+          - "test_metrics_contract_all_services.py may already be covered by
+            test_all_services_health_metrics.py — verify and rename or merge."
+          - "test_logging_contract_sampled.py does not exist — create or merge into
+            existing test coverage."
+        files:
+          existing:
+            - tests/integration/test_all_services_health_metrics.py
+            - tests/integration/test_metrics_endpoints.py
+            - tests/integration/test_request_context_headers.py
+          add:
+            - tests/integration/test_logging_contract_sampled.py
+        todo:
+          - "Verify /metrics exists and emits expected metric families."
+          - "Verify request headers are present on representative responses."
+          - "Verify logs include expected structured fields."
+        validations:
+          - "python -m pytest tests/integration/test_all_services_health_metrics.py"
+          - "python -m pytest tests/integration/test_logging_contract_sampled.py"
+  C:
+    name: ai_runtime_shared_library_completion
+    objective: >
+      Complete the AI runtime so it has the error taxonomy, deadlines, retries,
+      circuit breaker, fallback, concurrency control, telemetry, and streaming
+      behavior described in the plan.
+    completion_criteria:
+      - "AI runtime data model is complete enough for provider/model/policy aliases"
+      - "Error taxonomy is normalized and tested"
+      - "HTTP client factory is pooled and configurable"
+      - "Deadline/retry/circuit/concurrency/fallback behaviors are implemented and tested"
+      - "Streaming path has distinct resilience semantics"
+      - "AI telemetry spans/logs/metrics are emitted"
+    tasks:
+      - id: C1
+        title: Complete AI runtime models and error taxonomy
+        status: done
+        priority: high
+        depends_on: [A1, A2, A3, B1]
+        audit_note: >
+          models.py has all required types: AIChatMessage, AIChatRequest, AIChatResponse,
+          AIStreamChunk, AIUsage, DeadlineBudget, RetryPolicy, CircuitPolicy,
+          ConcurrencyPolicy, FallbackTarget, FallbackChain, AiOperation literal.
+          errors.py has 10 factory functions: ai_timeout, ai_rate_limited, ai_upstream_5xx,
+          ai_auth_failed, ai_bad_request, ai_response_validation_failed, ai_stream_aborted,
+          ai_circuit_open, ai_deadline_exceeded, ai_cancelled, ai_no_fallback.
+          Each error carries retryable flag and provider/model/operation context.
+        files:
+          modify:
+            - libs/dibaso_ai_runtime/src/dibaso_ai_runtime/models.py
+            - libs/dibaso_ai_runtime/src/dibaso_ai_runtime/errors.py
+        todo:
+          - "Add missing alias/policy/data model objects."
+          - "Implement full AI error taxonomy required by the plan."
+        validations:
+          - "python -m pytest tests/unit/test_ai_error_classification.py"
+      - id: C2
+        title: Implement pooled HTTP client factory
+        status: done
+        priority: high
+        depends_on: [C1]
+        audit_note: >
+          build_http_client in openai_compatible.py creates httpx.AsyncClient with explicit
+          Limits(max_connections, max_keepalive_connections) and Timeout. Supports injected
+          transport for testing. Captures upstream_request_id from x-request-id or
+          openai-request-id response headers.
+        files:
+          modify:
+            - libs/dibaso_ai_runtime/src/dibaso_ai_runtime/openai_compatible.py
+            - libs/dibaso_ai_runtime/src/dibaso_ai_runtime/config.py
+        todo:
+          - "Add reusable AsyncClient factory with explicit timeouts and connection limits."
+          - "Capture upstream request identifiers when available."
+        validations:
+          - "python -m pytest tests/unit/test_ai_runtime_openai_compatible.py"
+      - id: C3
+        title: Harden deadlines, retries, and circuits
+        status: done
+        priority: high
+        depends_on: [C1, C2]
+        audit_note: >
+          deadlines.py: Deadline class with budget tracking, remaining_seconds, ensure_remaining.
+          retry.py: retry_async with jittered exponential backoff, respects retryable flag,
+          budget-aware via optional deadline_remaining callback, emits retry metrics.
+          circuit.py: CircuitBreakerRegistry with closed/open/half_open states,
+          half_open_max_trials, emits metrics and logs on state transitions.
+          service.py: wires all three together — retries inside circuit check, records
+          success/failure to circuit after each attempt.
+        files:
+          modify:
+            - libs/dibaso_ai_runtime/src/dibaso_ai_runtime/deadlines.py
+            - libs/dibaso_ai_runtime/src/dibaso_ai_runtime/retry.py
+            - libs/dibaso_ai_runtime/src/dibaso_ai_runtime/circuit.py
+            - libs/dibaso_ai_runtime/src/dibaso_ai_runtime/service.py
+        todo:
+          - "Ensure retries consume remaining budget."
+          - "Implement jittered backoff."
+          - "Implement half-open circuit state and metrics/logging."
+        validations:
+          - "python -m pytest tests/unit/test_deadlines.py"
+          - "python -m pytest tests/unit/test_retry_policy.py"
+          - "python -m pytest tests/unit/test_circuit_breaker.py"
+      - id: C4
+        title: Implement concurrency policies and fallback chains
+        status: done
+        priority: high
+        depends_on: [C1, C3]
+        audit_note: >
+          concurrency.py: ConcurrencyRegistry with asyncio.Semaphore-based limits,
+          supports 'queue' (await) and 'reject' (raise immediately) modes, emits
+          rejection metrics. policy.py: AIResiliencePolicy aggregates retry, concurrency,
+          circuit, and fallback config. service.py: chat() iterates fallback chain on
+          failure, records fallback metric, skips same-provider targets.
+        files:
+          modify:
+            - libs/dibaso_ai_runtime/src/dibaso_ai_runtime/concurrency.py
+            - libs/dibaso_ai_runtime/src/dibaso_ai_runtime/policy.py
+            - libs/dibaso_ai_runtime/src/dibaso_ai_runtime/service.py
+        todo:
+          - "Support queue vs reject semantics."
+          - "Implement configured fallback chains with safe operation boundaries."
+        validations:
+          - "python -m pytest tests/unit/test_concurrency_limits.py"
+          - "python -m pytest tests/unit/test_fallback_policy.py"
+      - id: C5
+        title: Implement streaming resilience path
+        status: partially-done
+        priority: medium
+        depends_on: [C2, C3, C4]
+        audit_note: >
+          streaming.py: monitored_stream tracks first-token latency and emits metric.
+          service.py: stream_chat does NOT use retry_async (correct — no retry after
+          output starts). openai_compatible.py: stream_chat catches TimeoutException
+          and TransportError.
+        remaining:
+          - "Explicit cancel propagation is minimal — no structured handling for
+            downstream client disconnect during streaming. Consider adding
+            asyncio.CancelledError handling that records circuit failure and
+            emits an ai_stream_aborted metric."
+          - "test_streaming_semantics.py — verify this test file exists or create it."
+        files:
+          modify:
+            - libs/dibaso_ai_runtime/src/dibaso_ai_runtime/streaming.py
+            - libs/dibaso_ai_runtime/src/dibaso_ai_runtime/openai_compatible.py
+            - libs/dibaso_ai_runtime/src/dibaso_ai_runtime/service.py
+        todo:
+          - "Track first token latency."
+          - "Handle upstream abort and downstream cancel."
+          - "Do not retry after output has started."
+        validations:
+          - "python -m pytest tests/unit/test_streaming_semantics.py"
+      - id: C6
+        title: Complete AI telemetry integration
+        status: partially-done
+        priority: medium
+        depends_on: [A4, A6, C1, C3, C4, C5]
+        audit_note: >
+          telemetry.py: measure_ai_request emits ai.request span + metrics (duration, tokens,
+          status). record_first_token and record_fallback delegate to observability module.
+          update_request_context sets ai_provider_alias/model_alias/operation on context.
+          circuit.py: logs ai_circuit_open event.
+        remaining:
+          - "Missing distinct span names: ai.stream, ai.retry_wait, ai.fallback, ai.circuit.open,
+            ai.circuit.half_open. Currently only ai.request span is emitted."
+          - "Missing structured logs for retry attempts (retry.py emits metric but no log)."
+          - "Missing structured log for fallback transitions (service.py records metric but
+            no log)."
+        files:
+          modify:
+            - libs/dibaso_ai_runtime/src/dibaso_ai_runtime/telemetry.py
+            - libs/dibaso_ai_runtime/src/dibaso_ai_runtime/service.py
+        todo:
+          - "Emit ai.request / ai.stream / ai.retry_wait / ai.fallback / ai.circuit.* spans."
+          - "Emit logs for retry/fallback/circuit state transitions."
+          - "Emit metrics for retries, fallbacks, first token, tokens, and circuit-open state."
+        validations:
+          - "python -m pytest tests/integration/test_ai_runtime_metrics.py"
+  D:
+    name: ai_runtime_integration_completion
+    objective: >
+      Integrate the AI runtime into real service flows with proper registry config,
+      telemetry, and async correlation.
+    completion_criteria:
+      - "Model registry config is authoritative and used by runtime"
+      - "Runtime is used in at least one non-demo path or equivalent realistic path"
+      - "Async jobs/workflow tables preserve request/trace correlation"
+    tasks:
+      - id: D1
+        title: Finalize model registry integration
+        status: mostly-done
+        priority: medium
+        depends_on: [C1, C4]
+        audit_note: >
+          config.py: load_ai_runtime_config reads from model-registry.yaml (YAML or env),
+          supports provider-specific settings, fallback chain from registry or env JSON.
+          model-registry.yaml exists at infra/ai/model-registry.yaml.
+        remaining:
+          - "Startup validation is minimal — no schema check or fail-fast on missing
+            required fields. Consider adding a validate() method to AIRuntimeConfig."
+        files:
+          modify:
+            - infra/ai/model-registry.yaml
+            - libs/dibaso_ai_runtime/src/dibaso_ai_runtime/config.py
+            - libs/dibaso_ai_runtime/src/dibaso_ai_runtime/service.py
+        todo:
+          - "Make model alias and fallback config authoritative."
+          - "Validate config at startup."
+        validations:
+          - "python -m pytest tests/unit/test_model_registry_config.py"
+      - id: D2
+        title: Strengthen runtime integration path in agent_api
+        status: pending
+        priority: medium
+        depends_on: [C6, D1]
+        files:
+          modify:
+            - apps/agent_api/src/agent_api/ai_runtime_demo.py
+        todo:
+          - "Ensure telemetry and correlation are visible end-to-end on chat and stream demo routes."
+          - "Promote at least one route from demo-quality to framework-quality integration."
+        validations:
+          - "python -m pytest tests/integration/test_ai_runtime_demo_api.py"
+          - "python -m pytest tests/integration/test_ai_runtime_stream_api.py"
+      - id: D3
+        title: Persist request/trace correlation into async workflow records
+        status: partially-done
+        priority: medium
+        depends_on: [A7, B1]
+        audit_note: >
+          Schema done: workflow_report_job and workflow_hitl_request tables in
+          sqlalchemy_core.py both have request_id and trace_id columns.
+        remaining:
+          - "Verify code paths that INSERT into report_job / hitl_request actually
+            populate request_id and trace_id from the current RequestContext."
+          - "Add retrieval helpers (e.g. get_job_by_trace_id) for correlation."
+        files:
+          modify:
+            - infra/postgres/initdb/01_base.sql
+            - libs/dibaso_common/src/dibaso_common/db/sqlalchemy_core.py
+            - apps/core_api/alembic/versions/20260318_0006_add_request_trace_to_workflow_tables.py
+        todo:
+          - "Ensure report_job and hitl_request request_id/trace_id fields are populated in actual code paths."
+          - "Add retrieval helpers for correlation."
+        validations:
+          - "python -m pytest tests/integration/test_ai_runtime_trace_correlation.py"
+  E:
+    name: testing_validation_and_load_confidence_completion
+    objective: >
+      Close the remaining confidence gap through offline mocks, contract tests,
+      integration coverage, and bounded load validation.
+    completion_criteria:
+      - "Offline mock supports all planned failure modes"
+      - "AI runtime primitive tests are complete"
+      - "Integration tests cover retry/fallback/streaming/metrics/trace correlation"
+      - "Redaction and metric-shape contract tests pass"
+      - "At least one bounded load test passes with documented thresholds"
+    tasks:
+      - id: E1
+        title: Complete offline mock failure modes
+        status: pending
+        priority: high
+        depends_on: [C5]
+        files:
+          modify:
+            - libs/dibaso_testkit/src/dibaso_testkit/vllm_openai_mock.py
+        todo:
+          - "Ensure support for timeout, 429, 5xx, malformed payload, slow first token, and stream abort."
+        validations:
+          - "python -m pytest tests/unit/test_vllm_openai_mock_modes.py"
+      - id: E2
+        title: Complete missing AI runtime unit tests
+        status: partially-done
+        priority: high
+        depends_on: [C3, C4, C5]
+        audit_note: >
+          All 6 test files already exist in tests/unit/:
+          test_deadlines.py, test_retry_policy.py, test_circuit_breaker.py,
+          test_concurrency_limits.py, test_fallback_policy.py, test_ai_error_classification.py.
+        remaining:
+          - "Audit assertion depth. Ensure tests cover edge cases:
+            deadline exhaustion mid-retry, jitter bounds, half-open trial limits,
+            reject-mode under load, fallback chain exhaustion, and retryable vs
+            non-retryable error classification."
+        files:
+          existing:
+            - tests/unit/test_deadlines.py
+            - tests/unit/test_retry_policy.py
+            - tests/unit/test_circuit_breaker.py
+            - tests/unit/test_concurrency_limits.py
+            - tests/unit/test_fallback_policy.py
+            - tests/unit/test_ai_error_classification.py
+        todo:
+          - "Verify and strengthen the existing unit test set."
+        validations:
+          - "python -m pytest tests/unit/test_deadlines.py tests/unit/test_retry_policy.py tests/unit/test_circuit_breaker.py tests/unit/test_concurrency_limits.py tests/unit/test_fallback_policy.py tests/unit/test_ai_error_classification.py"
+      - id: E3
+        title: Complete integration resilience coverage
+        status: partially-done
+        priority: high
+        depends_on: [C6, D2, D3, E1]
+        audit_note: >
+          Test files exist but with mismatched names from plan:
+          - test_ai_runtime_retry_fallback.py (plan: test_ai_retry_and_fallback.py)
+          - test_ai_runtime_streaming.py (plan: test_ai_streaming_resilience.py)
+          - test_ai_runtime_metrics.py (plan: test_ai_metrics_and_traces.py)
+          - test_ai_runtime_trace_correlation.py (plan: test_workflow_trace_correlation.py)
+        remaining:
+          - "CRITICAL: test_ai_runtime_retry_fallback.py has weak assertions
+            (status_code in (200, 500)) that do not validate retry/fallback behavior.
+            Replace with deterministic assertions: verify mock was called N times,
+            verify fallback provider was used, verify response content from fallback."
+          - "Strengthen streaming test to cover abort/cancel scenarios."
+          - "Strengthen metrics test to assert specific metric names and label values."
+        files:
+          existing:
+            - tests/integration/test_ai_runtime_retry_fallback.py
+            - tests/integration/test_ai_runtime_streaming.py
+            - tests/integration/test_ai_runtime_metrics.py
+            - tests/integration/test_ai_runtime_trace_correlation.py
+        todo:
+          - "Strengthen assertions in existing integration resilience tests."
+          - "Cover retry, fallback, streaming, metrics, and trace correlation end-to-end."
+        validations:
+          - "python -m pytest tests/integration/test_ai_runtime_retry_fallback.py tests/integration/test_ai_runtime_streaming.py tests/integration/test_ai_runtime_metrics.py tests/integration/test_ai_runtime_trace_correlation.py"
+      - id: E4
+        title: Add redaction and metrics contract tests
+        status: partially-done
+        priority: medium
+        depends_on: [A3, A6]
+        audit_note: >
+          tests/unit/test_metrics_contract.py exists (plan names test_metrics_shape_contract.py).
+          tests/unit/test_observability_redaction.py exists for redaction unit tests.
+        remaining:
+          - "test_error_envelope_redaction.py — verify this integration test exists.
+            If not, create it to prove that AppError responses with sensitive meta
+            fields return redacted output."
+          - "Reconcile plan name test_metrics_shape_contract.py with existing
+            test_metrics_contract.py."
+        files:
+          existing:
+            - tests/unit/test_metrics_contract.py
+            - tests/unit/test_observability_redaction.py
+          add:
+            - tests/integration/test_error_envelope_redaction.py
+        todo:
+          - "Prove metric names/labels remain stable and low-cardinality."
+          - "Prove redaction applies in errors and logs."
+        validations:
+          - "python -m pytest tests/unit/test_metrics_contract.py tests/integration/test_error_envelope_redaction.py"
+      - id: E5
+        title: Add bounded load validation
+        status: pending
+        priority: medium
+        depends_on: [C6, E3]
+        audit_note: >
+          tests/load/test_ai_runtime_load.py exists but is a placeholder/skeleton
+          (likely skipped). Real implementation with documented thresholds needed.
+        remaining:
+          - "Replace placeholder with real bounded load test: N concurrent requests,
+            verify circuit opens after threshold failures, verify latency stays within
+            budget, verify no retry storms."
+          - "Document thresholds in phase1_load_thresholds.md."
+        files:
+          existing:
+            - tests/load/test_ai_runtime_load.py
+          add:
+            - docs/testing/phase1_load_thresholds.md
+        todo:
+          - "Implement a real bounded load test for concurrent AI requests and circuit-breaker behavior."
+          - "Document thresholds and expected outcomes."
+        validations:
+          - "python -m pytest tests/load/test_ai_runtime_load.py"
+validation:
+  mandatory_commands:
+    - "python -m pytest tests/unit/test_observability_context.py"
+    - "python -m pytest tests/unit/test_observability_logging.py"
+    - "python -m pytest tests/unit/test_observability_metrics.py"
+    - "python -m pytest tests/unit/test_observability_redaction.py"
+    - "python -m pytest tests/unit/test_metrics_contract.py"
+    - "python -m pytest tests/unit/test_deadlines.py"
+    - "python -m pytest tests/unit/test_retry_policy.py"
+    - "python -m pytest tests/unit/test_circuit_breaker.py"
+    - "python -m pytest tests/unit/test_concurrency_limits.py"
+    - "python -m pytest tests/unit/test_fallback_policy.py"
+    - "python -m pytest tests/unit/test_ai_error_classification.py"
+    - "python -m pytest tests/unit/test_ai_runtime_openai_compatible.py"
+    - "python -m pytest tests/integration/test_request_context_headers.py"
+    - "python -m pytest tests/integration/test_ai_runtime_demo_api.py"
+    - "python -m pytest tests/integration/test_ai_runtime_streaming.py"
+    - "python -m pytest tests/integration/test_ai_runtime_metrics.py"
+    - "python -m pytest tests/integration/test_ai_runtime_retry_fallback.py"
+    - "python -m pytest tests/integration/test_ai_runtime_trace_correlation.py"
+    - "python -m pytest tests/integration/test_audit_trace_linking.py"
+    - "python -m pytest tests/integration/test_ssr_trace_propagation.py"
+    - "python -m pytest tests/integration/test_all_services_health_metrics.py"
+    - "python -m pytest tests/integration/test_metrics_endpoints.py"
+  final_human_review_checklist:
+    - "All tasks in Phase A are done and validated."
+    - "All tasks in Phase B are done and validated."
+    - "All tasks in Phase C are done and validated."
+    - "All tasks in Phase D are done and validated."
+    - "All tasks in Phase E are done and validated."
+    - "No secrets appear in logs, traces, or error responses."
+    - "Metrics remain low-cardinality and stable."
+    - "Trace correlation survives internal calls and async workflow persistence."
+    - "AI demo endpoints behave correctly under happy-path and failure-path tests."
+artifacts_to_produce:
+  - "Updated source files"
+  - "New/updated tests"
+  - "Revised docs for observability and AI runtime"
+  - "Validation report summarizing task completion and evidence"
+known_risks:
+  - id: test_assertion_depth
+    severity: medium
+    description: >
+      Multiple integration tests exist but use permissive assertions
+      (e.g. status_code in (200, 500)). These tests pass even when the
+      behavior under test is broken. Priority remediation target.
+  - id: span_attribute_redaction_gap
+    severity: medium
+    description: >
+      add_safe_span_attributes in tracing.py sets attribute values on OTEL
+      spans without running them through redaction. If callers pass sensitive
+      values (prompts, API keys) as span attributes, they will appear in traces.
+  - id: infra_configs_missing
+    severity: low
+    description: >
+      Prometheus scrape configs, Grafana dashboards, and alert rules (B3) are
+      the largest block of net-new authoring remaining. Does not block code
+      correctness but blocks local observability validation.
+  - id: streaming_cancel_propagation
+    severity: low
+    description: >
+      The streaming path does not explicitly handle downstream client
+      disconnect (asyncio.CancelledError) during stream iteration. In practice
+      this means circuit breaker may not record a failure if the client
+      disconnects mid-stream.
+  - id: hitl_metrics_absent
+    severity: low
+    description: >
+      HITL-specific metrics (request count, decision latency) are mentioned in
+      the plan but not implemented. Low priority if HITL paths are not yet
+      exercised in Phase 1.
+  - id: test_file_name_drift
+    severity: low
+    description: >
+      Several plan-referenced test filenames do not match actual repo filenames.
+      Updated in this revision but callers of this plan (CI, agents) should use
+      the corrected names from the validation.mandatory_commands list.

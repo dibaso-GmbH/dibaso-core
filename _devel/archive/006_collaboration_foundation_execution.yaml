@@ -1,0 +1,981 @@
+# 006 — Collaboration Foundation Execution Plan
+#
+# This is the step-by-step implementation guide for
+# 006_collaboration_foundation_implementation.yaml.
+#
+# It breaks every workstream into ordered, atomic tasks with exact
+# file paths, commands, dependencies, and acceptance checks.
+#
+# Repository baseline at time of writing:
+#   - Alembic head: 0002 (0001_baseline → 0002_composition_framework)
+#   - 008_platform_event_envelope.yaml: proposed (PEE-001/002/003 not yet executed)
+#   - libs/dibaso_collaboration/: does NOT exist yet
+#   - collab schema: NOT in initdb
+#   - pyproject.toml workspace: 19 members; dibaso_collaboration not listed
+#   - core_api routers: master_data, extensions, push, composition, session, ui_*
+
+schema_version: "1.0"
+plan_id: "collaboration_foundation_execution_v1"
+parent_plan: "006_collaboration_foundation_implementation.yaml"
+status: "complete"
+completed_at: "2026-03-26"
+last_updated: "2026-03-26"
+
+# ═══════════════════════════════════════════════════════════════════════
+# PHASE 0 — PREREQUISITE: Platform Event Envelope (008)
+# ═══════════════════════════════════════════════════════════════════════
+# COLLAB-003 depends on EventEnvelope from dibaso_common.eventing.
+# PEE-001 from 008 must be executed before or in parallel with COLLAB-003.
+# If 008 is not yet done when COLLAB-003 starts, execute PEE-001 first.
+
+prerequisite:
+  plan: "008_platform_event_envelope.yaml"
+  required_workstream: "PEE-001"
+  blocking_for: "COLLAB-003"
+  note: >
+    PEE-001 creates libs/dibaso_common/src/dibaso_common/eventing/{__init__,envelope,categories}.py
+    and tests/unit/test_event_envelope.py.  COLLAB-003 events.py will import
+    EventEnvelope and EventCategory from there.
+
+# ═══════════════════════════════════════════════════════════════════════
+# PHASE 1 — COLLAB-001: Naming + Roadmap Correction
+# ═══════════════════════════════════════════════════════════════════════
+
+phases:
+  - id: "PHASE-1"
+    workstream: "COLLAB-001"
+    title: "Naming & roadmap correction"
+    estimated_files_touched: 3
+    depends_on: []
+    steps:
+      - id: "1.1"
+        action: "Edit ROADMAP.md"
+        detail: >
+          Find every instance of "Collaboration Core" and replace with
+          "Collaboration Foundation". Keep Phase 1 numbering unchanged.
+          Add sub-scope bullets: groups, threads, annotations, inbox, SSE, Web Push.
+        file: "ROADMAP.md"
+        verify: "grep -c 'Collaboration Core' ROADMAP.md  # expect 0"
+
+      - id: "1.2"
+        action: "Edit README.md"
+        detail: >
+          Replace "Collaboration Core" with "Collaboration Foundation" in the
+          roadmap/phase summary section.
+        file: "README.md"
+        verify: "grep -c 'Collaboration Core' README.md  # expect 0"
+
+      - id: "1.3"
+        action: "Edit TECHNICAL_README.md"
+        detail: >
+          Add a new subsystem section "Collaboration Foundation" explaining:
+          - Library-first architecture (libs/dibaso_collaboration)
+          - API surface hosted in core_api
+          - Async delivery via job_worker
+          - UI components in ui_shell
+          - No standalone collaboration service in the first wave
+        file: "TECHNICAL_README.md"
+        verify: "grep -c 'Collaboration Foundation' TECHNICAL_README.md  # expect >= 1"
+
+    acceptance_gate:
+      - "grep -c 'Collaboration Core' ROADMAP.md README.md TECHNICAL_README.md  # all 0"
+      - "grep -c 'Collaboration Foundation' TECHNICAL_README.md  # >= 1"
+
+  # ═══════════════════════════════════════════════════════════════════════
+  # PHASE 2 — COLLAB-002: Database Model Foundation
+  # ═══════════════════════════════════════════════════════════════════════
+
+  - id: "PHASE-2"
+    workstream: "COLLAB-002"
+    title: "Database model foundation"
+    estimated_files_touched: 4
+    depends_on: ["PHASE-1"]
+    steps:
+      - id: "2.1"
+        action: "Add collab schema to initdb"
+        detail: >
+          Add a single line to infra/postgres/initdb/01_base.sql:
+            CREATE SCHEMA IF NOT EXISTS collab;
+          Place it near the existing schema declarations (auth, workflow, platform, audit).
+          Do NOT add tables here — all tables go via Alembic.
+        file: "infra/postgres/initdb/01_base.sql"
+        verify: "grep 'collab' infra/postgres/initdb/01_base.sql"
+
+      - id: "2.2"
+        action: "Create Alembic migration 0003_collaboration_schema"
+        detail: >
+          File: apps/core_api/alembic/versions/0003_collaboration_schema.py
+          revision = '0003', down_revision = '0002'
+
+          Create ALL collaboration tables in one migration (new repo, no
+          backward-compatibility concern):
+
+          1. platform.principal_party_link
+             - principal_id uuid PK
+             - party_id uuid NOT NULL
+             - link_type text NOT NULL
+             - login_allowed boolean NOT NULL DEFAULT true
+             - active_from timestamptz NULL
+             - active_to timestamptz NULL
+             - created_at timestamptz NOT NULL DEFAULT now()
+
+          2. collab.group
+             - group_id uuid PK DEFAULT gen_random_uuid()
+             - tenant_id uuid NOT NULL
+             - group_type text NOT NULL
+             - name text NOT NULL
+             - system_managed boolean NOT NULL DEFAULT false
+             - context_entity_type text NULL
+             - context_entity_id text NULL
+             - visibility_scope text NOT NULL DEFAULT 'GROUP_SHARED'
+             - created_by uuid NULL
+             - created_at timestamptz NOT NULL DEFAULT now()
+             - updated_at timestamptz NOT NULL DEFAULT now()
+
+          3. collab.group_membership
+             - group_id uuid NOT NULL REFERENCES collab.group(group_id)
+             - principal_id uuid NOT NULL
+             - role_in_group text NOT NULL DEFAULT 'member'
+             - active_from timestamptz NULL
+             - active_to timestamptz NULL
+             - created_at timestamptz NOT NULL DEFAULT now()
+             - PK (group_id, principal_id)
+
+          4. collab.resource_link
+             - resource_urn text NOT NULL
+             - group_id uuid NOT NULL REFERENCES collab.group(group_id)
+             - tenant_id uuid NOT NULL
+             - resource_kind text NOT NULL
+             - entity_type text NULL
+             - entity_id text NULL
+             - visibility_scope text NOT NULL
+             - owner_principal_id uuid NULL
+             - metadata_json jsonb NOT NULL DEFAULT '{}'::jsonb
+             - created_at timestamptz NOT NULL DEFAULT now()
+             - updated_at timestamptz NOT NULL DEFAULT now()
+             - PK (resource_urn, group_id)
+             - UNIQUE (resource_urn, tenant_id, group_id)
+
+          5. collab.thread
+             - thread_id uuid PK DEFAULT gen_random_uuid()
+             - tenant_id uuid NOT NULL
+             - resource_urn text NOT NULL
+             - thread_kind text NOT NULL DEFAULT 'discussion'
+             - visibility_scope text NOT NULL
+             - group_id uuid NULL REFERENCES collab.group(group_id)
+             - status text NOT NULL DEFAULT 'open'
+             - created_by uuid NULL
+             - created_at timestamptz NOT NULL DEFAULT now()
+             - updated_at timestamptz NOT NULL DEFAULT now()
+
+          6. collab.comment
+             - comment_id uuid PK DEFAULT gen_random_uuid()
+             - thread_id uuid NOT NULL REFERENCES collab.thread(thread_id)
+             - parent_comment_id uuid NULL REFERENCES collab.comment(comment_id)
+             - author_principal_id uuid NOT NULL
+             - body_markdown text NOT NULL
+             - mentions_json jsonb NOT NULL DEFAULT '[]'::jsonb
+             - is_system_generated boolean NOT NULL DEFAULT false
+             - edited_at timestamptz NULL
+             - created_at timestamptz NOT NULL DEFAULT now()
+             - updated_at timestamptz NOT NULL DEFAULT now()
+
+          7. collab.annotation
+             - annotation_id uuid PK DEFAULT gen_random_uuid()
+             - tenant_id uuid NOT NULL
+             - resource_urn text NOT NULL
+             - thread_id uuid NULL REFERENCES collab.thread(thread_id)
+             - author_principal_id uuid NOT NULL
+             - body_markdown text NULL
+             - target_selector_json jsonb NOT NULL
+             - selector_type text NOT NULL
+             - state_json jsonb NULL
+             - created_at timestamptz NOT NULL DEFAULT now()
+             - updated_at timestamptz NOT NULL DEFAULT now()
+
+          8. collab.notification_event
+             - event_id uuid PK DEFAULT gen_random_uuid()
+             - tenant_id uuid NOT NULL
+             - type text NOT NULL
+             - source text NOT NULL
+             - subject text NULL
+             - resource_urn text NULL
+             - actor_principal_id uuid NULL
+             - data_json jsonb NOT NULL DEFAULT '{}'::jsonb
+             - time timestamptz NOT NULL DEFAULT now()
+             - trace_id text NULL
+
+          9. collab.notification_inbox
+             - inbox_id uuid PK DEFAULT gen_random_uuid()
+             - tenant_id uuid NOT NULL
+             - principal_id uuid NOT NULL
+             - event_id uuid NOT NULL REFERENCES collab.notification_event(event_id)
+             - delivery_state text NOT NULL DEFAULT 'PENDING'
+             - read_at timestamptz NULL
+             - dismissed_at timestamptz NULL
+             - created_at timestamptz NOT NULL DEFAULT now()
+             - updated_at timestamptz NOT NULL DEFAULT now()
+
+          10. collab.notification_delivery_attempt
+              - delivery_attempt_id uuid PK DEFAULT gen_random_uuid()
+              - inbox_id uuid NOT NULL REFERENCES collab.notification_inbox(inbox_id)
+              - channel text NOT NULL
+              - status text NOT NULL
+              - provider_response_json jsonb NOT NULL DEFAULT '{}'::jsonb
+              - created_at timestamptz NOT NULL DEFAULT now()
+
+          Indexes:
+            - collab.thread: (tenant_id, resource_urn)
+            - collab.comment: (thread_id, created_at)
+            - collab.annotation: (tenant_id, resource_urn)
+            - collab.notification_inbox: (tenant_id, principal_id, delivery_state)
+            - collab.notification_event: (tenant_id, time DESC)
+
+          RLS: Enable on ALL collab.* tables + platform.principal_party_link.
+          Create tenant_isolation policies using auth.current_tenant_id().
+          notification_inbox additionally filters by auth.current_principal_id().
+        file: "apps/core_api/alembic/versions/0003_collaboration_schema.py"
+        verify: >
+          python -c "
+          import importlib.util
+          spec = importlib.util.spec_from_file_location('m', 'apps/core_api/alembic/versions/0003_collaboration_schema.py')
+          mod = importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(mod)
+          assert mod.revision == '0003'
+          assert mod.down_revision == '0002'
+          print('Chain OK: 0002 -> 0003')
+          "
+
+      - id: "2.3"
+        action: "Add SQLAlchemy Core table definitions"
+        detail: >
+          Add the collaboration tables to sqlalchemy_core.py (framework metadata)
+          and/or a new libs/dibaso_common/src/dibaso_common/db/sqlalchemy_collab.py
+          that extends the framework metadata.
+
+          Tables to define: principal_party_link (in framework metadata),
+          and collab.group, group_membership, resource_link, thread, comment,
+          annotation, notification_event, notification_inbox,
+          notification_delivery_attempt.
+
+          Each column must include the _info() annotation for the introspection pipeline.
+        file: "libs/dibaso_common/src/dibaso_common/db/sqlalchemy_core.py"
+        alternate_file: "libs/dibaso_common/src/dibaso_common/db/sqlalchemy_collab.py"
+        verify: >
+          .venv/bin/python -c "
+          from dibaso_common.db.sqlalchemy_core import metadata
+          collab_tables = [t for t in metadata.tables if t.startswith('collab.')]
+          assert len(collab_tables) >= 8, f'Expected >= 8 collab tables, got {len(collab_tables)}'
+          print(f'Found {len(collab_tables)} collab tables')
+          "
+
+      - id: "2.4"
+        action: "Update alembic env.py to include collab metadata"
+        detail: >
+          If collab tables are in a separate metadata object, add it to the
+          target_metadata list in apps/core_api/alembic/env.py.
+        file: "apps/core_api/alembic/env.py"
+        conditional: "Only if collab metadata is separate from framework_metadata"
+
+    acceptance_gate:
+      - "Alembic chain: 0001 -> 0002 -> 0003"
+      - "All 10 tables defined in SQLAlchemy Core metadata"
+      - "RLS enabled on all collab tables"
+      - "Docker compose config still valid"
+
+  # ═══════════════════════════════════════════════════════════════════════
+  # PHASE 3 — COLLAB-003: Shared Collaboration Library
+  # ═══════════════════════════════════════════════════════════════════════
+
+  - id: "PHASE-3"
+    workstream: "COLLAB-003"
+    title: "Shared collaboration library"
+    estimated_files_touched: 16
+    depends_on: ["PHASE-2", "prerequisite:PEE-001"]
+    steps:
+      - id: "3.1"
+        action: "Scaffold library package"
+        detail: >
+          Create libs/dibaso_collaboration/ with:
+            pyproject.toml
+              - name: "dibaso-collaboration"
+              - dependencies: dibaso-common
+              - [build-system] hatchling
+            src/dibaso_collaboration/__init__.py
+            README.md  (standard template: audience, purpose, responsibilities, etc.)
+            AGENT_CHECKLIST.md (standard template)
+        files:
+          - "libs/dibaso_collaboration/pyproject.toml"
+          - "libs/dibaso_collaboration/src/dibaso_collaboration/__init__.py"
+          - "libs/dibaso_collaboration/README.md"
+          - "libs/dibaso_collaboration/AGENT_CHECKLIST.md"
+
+      - id: "3.2"
+        action: "Register in workspace"
+        detail: >
+          Add "libs/dibaso_collaboration" to [tool.uv.workspace].members in
+          the root pyproject.toml. Then run: uv sync
+        file: "pyproject.toml"
+        command: "uv sync"
+        verify: >
+          .venv/bin/python -c "import dibaso_collaboration; print('OK')"
+
+      - id: "3.3"
+        action: "Implement contracts.py"
+        detail: >
+          Pydantic models (BaseModel) for all API request/response DTOs:
+            - ThreadCreateRequest, ThreadResponse
+            - CommentCreateRequest, CommentResponse
+            - AnnotationCreateRequest, AnnotationResponse
+            - InboxItemResponse, InboxMarkReadRequest
+            - GroupCreateRequest, GroupResponse
+            - ResourceLinkCreateRequest, ResourceLinkResponse
+            - NotificationEventResponse
+          All models should use strict validation and clear field descriptions.
+        file: "libs/dibaso_collaboration/src/dibaso_collaboration/contracts.py"
+
+      - id: "3.4"
+        action: "Implement models.py"
+        detail: >
+          Internal domain models and enums:
+            - VisibilityScope enum (TENANT_INTERNAL, GROUP_SHARED, OWNER_CONFIDENTIAL, PROJECT_MEMBERS, PROJECT_INTERNAL, EXPLICIT_ACL)
+            - ThreadKind enum (discussion, review, approval)
+            - ThreadStatus enum (open, resolved, closed)
+            - DeliveryState enum (PENDING, DELIVERED, READ, DISMISSED, FAILED)
+            - SelectorType enum (WHOLE_RESOURCE, TEXT_QUOTE, TEXT_POSITION, PDF_PAGE_BOX, IMAGE_REGION, EMAIL_PART)
+            - PrincipalBoundary enum (INTERNAL, EXTERNAL)
+        file: "libs/dibaso_collaboration/src/dibaso_collaboration/models.py"
+
+      - id: "3.5"
+        action: "Implement selectors.py"
+        detail: >
+          Selector validation inspired by W3C Web Annotation:
+            - validate_selector(selector_type, target_selector_json) -> validated dict
+            - TextQuoteSelector: exact, prefix, suffix
+            - TextPositionSelector: start, end (int offsets)
+            - PdfPageBoxSelector: page, x, y, width, height
+            - ImageRegionSelector: x, y, width, height (fractional 0-1)
+            - WholeResourceSelector: empty
+            - EmailPartSelector: part_id, mime_type
+          Raise ValidationError with clear messages on invalid selectors.
+        file: "libs/dibaso_collaboration/src/dibaso_collaboration/selectors.py"
+
+      - id: "3.6"
+        action: "Implement events.py"
+        detail: >
+          Import EventEnvelope and EventCategory from dibaso_common.eventing.
+          Define collaboration-specific event wrappers:
+            - CommentCreatedEvent
+            - ThreadCreatedEvent
+            - AnnotationCreatedEvent
+            - InboxDeliveredEvent
+            - MentionEvent
+          Each wraps an EventEnvelope with category=EventCategory.COLLABORATION
+          and a typed data dict.
+          Add helper: build_collab_event(type, resource_urn, tenant_id, actor, data) -> EventEnvelope
+        file: "libs/dibaso_collaboration/src/dibaso_collaboration/events.py"
+        depends_on_external: "PEE-001 from 008"
+
+      - id: "3.7"
+        action: "Implement repository.py"
+        detail: >
+          Async repository functions using asyncpg + RLS:
+            - create_thread(pool, ctx, request) -> ThreadResponse
+            - get_threads(pool, ctx, resource_urn, filters) -> list[ThreadResponse]
+            - create_comment(pool, ctx, request) -> CommentResponse
+            - get_comments(pool, ctx, thread_id) -> list[CommentResponse]
+            - create_annotation(pool, ctx, request) -> AnnotationResponse
+            - get_annotations(pool, ctx, resource_urn) -> list[AnnotationResponse]
+            - get_inbox(pool, ctx, filters) -> list[InboxItemResponse]
+            - mark_inbox_read(pool, ctx, inbox_id) -> None
+            - dismiss_inbox(pool, ctx, inbox_id) -> None
+            - create_notification_event(pool, ctx, event) -> uuid
+            - fan_out_inbox(pool, ctx, event_id, recipient_ids) -> int
+          All functions use rls_connection(pool, ctx) for tenant isolation.
+        file: "libs/dibaso_collaboration/src/dibaso_collaboration/repository.py"
+
+      - id: "3.8"
+        action: "Implement authorization.py"
+        detail: >
+          Authorization helper functions:
+            - can_access_resource(ctx, resource_link) -> bool
+            - can_access_thread(ctx, thread) -> bool
+            - check_visibility_inheritance(requested_scope, resource_scope) -> bool
+            - is_internal_principal(ctx) -> bool
+            - resolve_principal_boundary(ctx) -> PrincipalBoundary
+            - assert_mention_visibility(ctx, mentioned_principal_id, thread) -> None
+          These use SecurityContext fields + DB lookups for group membership.
+        file: "libs/dibaso_collaboration/src/dibaso_collaboration/authorization.py"
+
+      - id: "3.9"
+        action: "Implement services.py"
+        detail: >
+          High-level service functions that combine repository + authorization + events:
+            - create_thread_with_event(...)
+            - add_comment_with_event(...)
+            - create_annotation_with_event(...)
+            - process_notification_fan_out(...)
+          These are the entry points that core_api routes and job_worker will call.
+        file: "libs/dibaso_collaboration/src/dibaso_collaboration/services.py"
+
+      - id: "3.10"
+        action: "Implement sse.py"
+        detail: >
+          SSE helper for streaming collaboration events:
+            - collaboration_event_stream(pool, ctx) -> AsyncIterator[str]
+          Produces text/event-stream formatted lines with:
+            event: <event_type>
+            data: <json>
+          Uses LISTEN/NOTIFY or polling as the trigger mechanism.
+        file: "libs/dibaso_collaboration/src/dibaso_collaboration/sse.py"
+
+      - id: "3.11"
+        action: "Implement testing.py"
+        detail: >
+          Test helpers and factories:
+            - make_thread(**overrides) -> dict
+            - make_comment(**overrides) -> dict
+            - make_annotation(**overrides) -> dict
+            - make_inbox_item(**overrides) -> dict
+            - CollaborationTestContext dataclass
+        file: "libs/dibaso_collaboration/src/dibaso_collaboration/testing.py"
+
+      - id: "3.12"
+        action: "Add unit tests"
+        detail: >
+          Create tests/unit/test_collab_selectors.py:
+            - test each selector type with valid and invalid payloads
+          Create tests/unit/test_collab_contracts.py:
+            - test DTO validation, required fields, defaults
+          Create tests/unit/test_collab_events.py:
+            - test event envelope construction, serialization
+          Create tests/unit/test_collab_authorization.py:
+            - test visibility inheritance rules
+            - test internal/external principal boundary
+            - test mention visibility check
+        files:
+          - "tests/unit/test_collab_selectors.py"
+          - "tests/unit/test_collab_contracts.py"
+          - "tests/unit/test_collab_events.py"
+          - "tests/unit/test_collab_authorization.py"
+        verify: "pytest tests/unit -k collab -v"
+
+    acceptance_gate:
+      - ".venv/bin/python -c 'import dibaso_collaboration; print(dibaso_collaboration.__name__)'"
+      - "pytest tests/unit -k collab --tb=short"
+      - "Library importable by core_api and job_worker"
+
+  # ═══════════════════════════════════════════════════════════════════════
+  # PHASE 4 — COLLAB-004: Core API Routes
+  # ═══════════════════════════════════════════════════════════════════════
+
+  - id: "PHASE-4"
+    workstream: "COLLAB-004"
+    title: "Core API routes"
+    estimated_files_touched: 4
+    depends_on: ["PHASE-3"]
+    steps:
+      - id: "4.1"
+        action: "Create collaboration_api.py router"
+        detail: >
+          Create apps/core_api/src/core_api/collaboration_api.py with:
+            router = APIRouter(prefix="/v1/collab", tags=["collaboration"])
+
+          Routes:
+            POST /v1/collab/threads         -> ThreadResponse
+            GET  /v1/collab/threads          -> list[ThreadResponse]
+            POST /v1/collab/comments         -> CommentResponse
+            POST /v1/collab/annotations      -> AnnotationResponse
+            GET  /v1/collab/annotations      -> list[AnnotationResponse]
+            GET  /v1/collab/inbox            -> list[InboxItemResponse]
+            POST /v1/collab/inbox/{id}/read  -> 204
+            POST /v1/collab/inbox/{id}/dismiss -> 204
+            GET  /v1/collab/stream           -> StreamingResponse (SSE)
+
+          All routes:
+            - Require SecurityContext via Depends(get_security_context)
+            - Use start_named_span() for observability
+            - Emit audit events via collab services
+            - Use typed request/response DTOs from dibaso_collaboration.contracts
+        file: "apps/core_api/src/core_api/collaboration_api.py"
+
+      - id: "4.2"
+        action: "Register router in core_api main.py"
+        detail: >
+          Import and include the collaboration router in main.py:
+            from core_api.collaboration_api import router as collaboration_router
+            from core_api.collaboration_api import set_pool as set_collaboration_pool
+          Add in lifespan: set_collaboration_pool(_pool)
+          Add after other routers: app.include_router(collaboration_router)
+        file: "apps/core_api/src/core_api/main.py"
+
+      - id: "4.3"
+        action: "Add dibaso-collaboration dependency to core_api"
+        detail: >
+          Add "dibaso-collaboration" to apps/core_api/pyproject.toml dependencies.
+          Run: uv sync --frozen
+        file: "apps/core_api/pyproject.toml"
+
+      - id: "4.4"
+        action: "Update core_api README and AGENT_CHECKLIST"
+        detail: >
+          Add collaboration API section to apps/core_api/README.md:
+            - List new routes
+            - Note SSE stream endpoint
+          Update apps/core_api/AGENT_CHECKLIST.md if needed.
+        files:
+          - "apps/core_api/README.md"
+          - "apps/core_api/AGENT_CHECKLIST.md"
+
+      - id: "4.5"
+        action: "Add integration tests"
+        detail: >
+          Create tests/integration/test_collab_api.py:
+            - test_create_thread
+            - test_create_comment
+            - test_create_annotation
+            - test_get_inbox
+            - test_mark_inbox_read
+            - test_sse_stream_receives_events
+          These require a running database (use testcontainers or docker fixture).
+        file: "tests/integration/test_collab_api.py"
+        verify: "pytest tests/integration -k collab -v"
+
+    acceptance_gate:
+      - "Routes visible in OpenAPI: curl localhost:8010/openapi.json | grep /v1/collab"
+      - "Integration tests pass"
+      - "Docker compose config still valid"
+
+  # ═══════════════════════════════════════════════════════════════════════
+  # PHASE 5 — COLLAB-005: Async Delivery in Job Worker
+  # ═══════════════════════════════════════════════════════════════════════
+
+  - id: "PHASE-5"
+    workstream: "COLLAB-005"
+    title: "Async delivery in job_worker"
+    estimated_files_touched: 4
+    depends_on: ["PHASE-4"]
+    steps:
+      - id: "5.1"
+        action: "Create collaboration_jobs.py"
+        detail: >
+          Create apps/job_worker/src/job_worker/collaboration_jobs.py with:
+
+          async def fanout_notification_event(pool, event_id):
+            - Load the notification_event by event_id
+            - Resolve recipient list from group membership + resource visibility
+            - Insert collab.notification_inbox rows for each recipient
+            - Return count of inbox rows created
+            - Idempotent: skip if inbox rows for this event_id already exist
+
+          async def deliver_push_notifications(pool, inbox_ids):
+            - For each inbox_id, check if principal has push subscriptions
+            - Send push payload via dibaso_common.notifications.web_push
+            - Record collab.notification_delivery_attempt rows
+            - Mark delivery_state = 'DELIVERED' on success
+
+          async def expire_broken_subscriptions(pool):
+            - Clean up expired/broken push subscriptions older than N days
+
+          Use JobType.COLLAB_FAN_OUT, COLLAB_INBOX_DELIVER, COLLAB_PUSH_DELIVER,
+          COLLAB_CLEANUP from job_worker.contracts for type safety.
+        file: "apps/job_worker/src/job_worker/collaboration_jobs.py"
+
+      - id: "5.2"
+        action: "Integrate into worker main loop"
+        detail: >
+          In apps/job_worker/src/job_worker/main.py:
+            - Import collaboration job functions
+            - Add a collaboration event consumer (DB polling or LISTEN/NOTIFY
+              on collab.notification_event inserts)
+            - Wire into the existing heartbeat/lifespan pattern
+        file: "apps/job_worker/src/job_worker/main.py"
+
+      - id: "5.3"
+        action: "Add dibaso-collaboration dependency to job_worker"
+        detail: >
+          Add "dibaso-collaboration" to apps/job_worker/pyproject.toml.
+          Run: uv sync --frozen
+        file: "apps/job_worker/pyproject.toml"
+
+      - id: "5.4"
+        action: "Update job_worker README and AGENT_CHECKLIST"
+        detail: >
+          Add collaboration jobs section to apps/job_worker/README.md.
+          Document the 4 job types and their idempotency guarantees.
+        files:
+          - "apps/job_worker/README.md"
+          - "apps/job_worker/AGENT_CHECKLIST.md"
+
+    acceptance_gate:
+      - "Comment creation → inbox row created (end-to-end)"
+      - "Push delivery works via existing web_push helper"
+      - "No duplicate inbox rows on replay"
+
+  # ═══════════════════════════════════════════════════════════════════════
+  # PHASE 6 — COLLAB-007: Security & Visibility Hardening
+  # ═══════════════════════════════════════════════════════════════════════
+
+  - id: "PHASE-6"
+    workstream: "COLLAB-007"
+    title: "Security & visibility hardening"
+    estimated_files_touched: 4
+    depends_on: ["PHASE-4", "PHASE-5"]
+    steps:
+      - id: "6.1"
+        action: "Add principal boundary to SecurityContext"
+        detail: >
+          In libs/dibaso_common/src/dibaso_common/security/security_context.py:
+            - Add optional field: principal_boundary: str | None = None
+            - Or resolve it dynamically from principal_party_link + Keycloak claims
+          The value should be 'INTERNAL' or 'EXTERNAL'.
+        file: "libs/dibaso_common/src/dibaso_common/security/security_context.py"
+
+      - id: "6.2"
+        action: "Implement authorization enforcement"
+        detail: >
+          In libs/dibaso_collaboration/src/dibaso_collaboration/authorization.py:
+            - Enforce COLLAB-SEC-001: thread/comment inherits resource visibility
+            - Enforce COLLAB-SEC-002: EXTERNAL cannot read TENANT_INTERNAL / PROJECT_INTERNAL
+            - Enforce COLLAB-SEC-003: mentions don't override visibility
+            - Enforce COLLAB-SEC-004: all reads tenant-scoped + RLS
+        file: "libs/dibaso_collaboration/src/dibaso_collaboration/authorization.py"
+
+      - id: "6.3"
+        action: "Add security integration tests"
+        detail: >
+          Create tests/integration/test_collab_security.py:
+            - test_external_principal_denied_on_internal_content
+            - test_mention_does_not_bypass_visibility
+            - test_visibility_inheritance_from_resource
+            - test_stricter_subset_visibility_allowed
+            - test_cross_tenant_isolation
+        file: "tests/integration/test_collab_security.py"
+        verify: "pytest tests/integration/test_collab_security.py -v"
+
+    acceptance_gate:
+      - "External principals blocked from internal content"
+      - "Visibility inheritance tests pass"
+      - "RLS prevents cross-tenant reads"
+
+  # ═══════════════════════════════════════════════════════════════════════
+  # PHASE 7 — COLLAB-006: UI Shell Integration
+  # ═══════════════════════════════════════════════════════════════════════
+
+  - id: "PHASE-7"
+    workstream: "COLLAB-006"
+    title: "UI shell integration"
+    estimated_files_touched: 8
+    depends_on: ["PHASE-4", "PHASE-5"]
+    steps:
+      - id: "7.1"
+        action: "Create eventSource.ts"
+        detail: >
+          SSE client wrapper at
+          apps/ui_shell/src/lib/collaboration/eventSource.ts:
+            - connectCollabStream(token) -> EventSource
+            - Parse text/event-stream events
+            - Emit typed events to a Svelte store or callback
+            - Handle reconnection with exponential backoff
+            - Close on component unmount
+        file: "apps/ui_shell/src/lib/collaboration/eventSource.ts"
+
+      - id: "7.2"
+        action: "Create annotations.ts"
+        detail: >
+          Annotation request helper at
+          apps/ui_shell/src/lib/collaboration/annotations.ts:
+            - createAnnotation(request) -> AnnotationResponse
+            - getAnnotations(resource_urn) -> AnnotationResponse[]
+            - buildSelector(type, params) -> SelectorJSON
+        file: "apps/ui_shell/src/lib/collaboration/annotations.ts"
+
+      - id: "7.3"
+        action: "Create NotificationCenter.svelte"
+        detail: >
+          Component at apps/ui_shell/src/lib/components/NotificationCenter.svelte:
+            - Displays inbox items (unread count badge + dropdown list)
+            - Uses SSE stream for live updates
+            - mark-read / dismiss actions
+            - Deep-links to resource_urn for each notification
+            - Integrates with existing PushNotificationPanel (link/embed, do not replace)
+        file: "apps/ui_shell/src/lib/components/NotificationCenter.svelte"
+
+      - id: "7.4"
+        action: "Create ThreadPanel.svelte"
+        detail: >
+          Component at apps/ui_shell/src/lib/components/ThreadPanel.svelte:
+            - Comment list with thread/reply nesting
+            - New comment form (markdown input)
+            - Mention autocomplete (principal lookup)
+            - System-generated comments rendered differently
+            - Attachable to any resource_urn-backed page via props
+        file: "apps/ui_shell/src/lib/components/ThreadPanel.svelte"
+
+      - id: "7.5"
+        action: "Create AnnotationSidebar.svelte"
+        detail: >
+          Component at apps/ui_shell/src/lib/components/AnnotationSidebar.svelte:
+            - Displays annotations for a resource_urn
+            - Annotation creation with selector type picker
+            - Highlight/scroll-to for text-based selectors
+            - Linked thread display for annotations that have threads
+        file: "apps/ui_shell/src/lib/components/AnnotationSidebar.svelte"
+
+      - id: "7.6"
+        action: "Integrate into AppShell.svelte"
+        detail: >
+          In apps/ui_shell/src/lib/components/AppShell.svelte:
+            - Add NotificationCenter to the header area
+            - Provide a slot or entry point for ThreadPanel/AnnotationSidebar
+              in the right aside area
+        file: "apps/ui_shell/src/lib/components/AppShell.svelte"
+
+      - id: "7.7"
+        action: "Update ui_shell README and AGENT_CHECKLIST"
+        detail: >
+          Add collaboration components section to apps/ui_shell/README.md.
+          List new components and their integration points.
+        files:
+          - "apps/ui_shell/README.md"
+          - "apps/ui_shell/AGENT_CHECKLIST.md"
+
+      - id: "7.8"
+        action: "Add frontend tests"
+        detail: >
+          Add component tests using the existing ui_shell test infrastructure:
+            - NotificationCenter renders inbox items
+            - ThreadPanel posts comments and updates
+            - AnnotationSidebar loads and saves annotations
+        verify: "pnpm test --filter ui_shell -- collaboration"
+
+    acceptance_gate:
+      - "Inbox items appear live without manual refresh"
+      - "Comments and annotations can be created and viewed"
+      - "Frontend tests pass"
+
+  # ═══════════════════════════════════════════════════════════════════════
+  # PHASE 8 — COLLAB-008: Documentation & Examples
+  # ═══════════════════════════════════════════════════════════════════════
+
+  - id: "PHASE-8"
+    workstream: "COLLAB-008"
+    title: "Documentation & examples"
+    estimated_files_touched: 12
+    depends_on: ["PHASE-1", "PHASE-4", "PHASE-7"]
+    steps:
+      - id: "8.1"
+        action: "Create architecture doc"
+        detail: >
+          Create docs/architecture/collaboration_foundation.md:
+            - Why "Collaboration Foundation" (naming decision)
+            - Library-first architecture diagram (text)
+            - Data model overview (10 tables)
+            - Authorization model (visibility scopes, principal boundary)
+            - Realtime delivery model (SSE + Web Push)
+            - Non-goals for the first wave
+        file: "docs/architecture/collaboration_foundation.md"
+
+      - id: "8.2"
+        action: "Create demo walkthrough doc"
+        detail: >
+          Create docs/examples/collaboration_foundation_demo.md:
+            - Step-by-step: create thread → add comment → see inbox → mark read
+            - Annotation creation with text-quote selector
+            - SSE stream verification
+            - Push notification verification (dev_secure mode)
+        file: "docs/examples/collaboration_foundation_demo.md"
+
+      - id: "8.3"
+        action: "Create local dev guide"
+        detail: >
+          Create docs/development/collaboration_local_dev.md:
+            - dev_fast vs dev_secure notes for SSE + Web Push
+            - Database setup (Alembic migration)
+            - Running collaboration tests
+            - How to test push notifications locally (localhost secure context)
+        file: "docs/development/collaboration_local_dev.md"
+
+      - id: "8.4"
+        action: "Create agent checklist"
+        detail: >
+          Create docs/agents/checklists/collaboration_foundation.yaml:
+            - Execution checklist for future agents
+            - References to plan, arch doc, and test commands
+        file: "docs/agents/checklists/collaboration_foundation.yaml"
+
+      - id: "8.5"
+        action: "Update existing docs"
+        detail: >
+          Update README.md, TECHNICAL_README.md, ROADMAP.md (if not already
+          done in PHASE-1), docs/architecture/README.md.
+        files:
+          - "README.md"
+          - "TECHNICAL_README.md"
+          - "ROADMAP.md"
+          - "docs/architecture/README.md"
+
+      - id: "8.6"
+        action: "Regenerate indexes"
+        commands:
+          - ".venv/bin/python scripts/generate_readme_index.py . -o README_INDEX.md"
+          - ".venv/bin/python scripts/generate_readme_index.py . -o AGENT_CHECKLIST_INDEX.md --checklists"
+        verify:
+          - ".venv/bin/python scripts/generate_readme_index.py . -o README_INDEX.md --check"
+          - ".venv/bin/python scripts/generate_readme_index.py . -o AGENT_CHECKLIST_INDEX.md --checklists --check"
+
+    acceptance_gate:
+      - "No references to 'Collaboration Core' anywhere"
+      - "Architecture doc explains the full subsystem"
+      - "Indexes regenerate cleanly"
+
+  # ═══════════════════════════════════════════════════════════════════════
+  # PHASE 9 — COLLAB-009: Validation & Sign-off
+  # ═══════════════════════════════════════════════════════════════════════
+
+  - id: "PHASE-9"
+    workstream: "COLLAB-009"
+    title: "Validation & sign-off"
+    estimated_files_touched: 3
+    depends_on: ["PHASE-2", "PHASE-3", "PHASE-4", "PHASE-5", "PHASE-6", "PHASE-7", "PHASE-8"]
+    steps:
+      - id: "9.1"
+        action: "Run full test suite"
+        commands:
+          - "pytest -q tests/unit -k collab"
+          - "pytest -q tests/integration -k collab"
+          - "pnpm test --filter ui_shell -- collaboration || true"
+
+      - id: "9.2"
+        action: "Run full validation commands"
+        commands:
+          - ".venv/bin/python scripts/generate_readme_index.py . -o README_INDEX.md --check"
+          - ".venv/bin/python scripts/generate_readme_index.py . -o AGENT_CHECKLIST_INDEX.md --checklists --check"
+          - ".venv/bin/python scripts/check_lockfiles.py"
+          - "docker compose -f compose/docker-compose.yml --profile full config --quiet"
+          - ".venv/bin/python scripts/package_release.py --src . --output dist/dibaso-core.zip --manifest dist/artifact-manifest.json"
+          - ".venv/bin/python scripts/verify_artifact.py dist/dibaso-core.zip"
+
+      - id: "9.3"
+        action: "SSE load sanity test"
+        detail: >
+          Manually or via script: open 5-10 SSE connections, create a comment,
+          verify all connections receive the event within a few seconds.
+          Document the result.
+
+      - id: "9.4"
+        action: "Write validation report"
+        detail: >
+          Create docs/architecture/collaboration_foundation_validation.md:
+            - Test results summary
+            - SSE load sanity results
+            - Screenshots or artifacts for demo docs
+            - Known limitations and deferred items
+            - Recommendation on readiness for production use
+        file: "docs/architecture/collaboration_foundation_validation.md"
+
+      - id: "9.5"
+        action: "Update plan status"
+        detail: >
+          Set status to "complete" in:
+            - _devel/006_collaboration_foundation_implementation.yaml
+            - _devel/006_collaboration_foundation_execution.yaml (this file)
+
+    acceptance_gate:
+      - "All unit tests pass"
+      - "All integration tests pass"
+      - "Docker compose config valid"
+      - "Package release succeeds"
+      - "Validation report exists"
+
+# ═══════════════════════════════════════════════════════════════════════
+# DEPENDENCY GRAPH SUMMARY
+# ═══════════════════════════════════════════════════════════════════════
+#
+#   [PEE-001] ────────────────────────────┐
+#                                          │
+#   PHASE-1 (naming)                       │
+#      │                                   │
+#   PHASE-2 (DB model)                     │
+#      │                                   │
+#   PHASE-3 (library) ←───────────────────┘
+#      │
+#   PHASE-4 (API routes)
+#      │
+#      ├──────────┐
+#   PHASE-5       │
+#   (worker)      │
+#      │          │
+#      ├──────────┤
+#   PHASE-6       PHASE-7
+#   (security)    (UI)
+#      │          │
+#      └────┬─────┘
+#           │
+#   PHASE-8 (docs)
+#           │
+#   PHASE-9 (validation)
+
+# ═══════════════════════════════════════════════════════════════════════
+# FILE INVENTORY (total new files: ~35, modified files: ~15)
+# ═══════════════════════════════════════════════════════════════════════
+
+file_inventory:
+  new_files:
+    infrastructure:
+      - "apps/core_api/alembic/versions/0003_collaboration_schema.py"
+    library:
+      - "libs/dibaso_collaboration/pyproject.toml"
+      - "libs/dibaso_collaboration/README.md"
+      - "libs/dibaso_collaboration/AGENT_CHECKLIST.md"
+      - "libs/dibaso_collaboration/src/dibaso_collaboration/__init__.py"
+      - "libs/dibaso_collaboration/src/dibaso_collaboration/models.py"
+      - "libs/dibaso_collaboration/src/dibaso_collaboration/contracts.py"
+      - "libs/dibaso_collaboration/src/dibaso_collaboration/repository.py"
+      - "libs/dibaso_collaboration/src/dibaso_collaboration/services.py"
+      - "libs/dibaso_collaboration/src/dibaso_collaboration/authorization.py"
+      - "libs/dibaso_collaboration/src/dibaso_collaboration/events.py"
+      - "libs/dibaso_collaboration/src/dibaso_collaboration/selectors.py"
+      - "libs/dibaso_collaboration/src/dibaso_collaboration/sse.py"
+      - "libs/dibaso_collaboration/src/dibaso_collaboration/testing.py"
+    backend:
+      - "apps/core_api/src/core_api/collaboration_api.py"
+      - "apps/job_worker/src/job_worker/collaboration_jobs.py"
+    frontend:
+      - "apps/ui_shell/src/lib/components/NotificationCenter.svelte"
+      - "apps/ui_shell/src/lib/components/ThreadPanel.svelte"
+      - "apps/ui_shell/src/lib/components/AnnotationSidebar.svelte"
+      - "apps/ui_shell/src/lib/collaboration/eventSource.ts"
+      - "apps/ui_shell/src/lib/collaboration/annotations.ts"
+    tests:
+      - "tests/unit/test_collab_selectors.py"
+      - "tests/unit/test_collab_contracts.py"
+      - "tests/unit/test_collab_events.py"
+      - "tests/unit/test_collab_authorization.py"
+      - "tests/integration/test_collab_api.py"
+      - "tests/integration/test_collab_security.py"
+    docs:
+      - "docs/architecture/collaboration_foundation.md"
+      - "docs/examples/collaboration_foundation_demo.md"
+      - "docs/development/collaboration_local_dev.md"
+      - "docs/agents/checklists/collaboration_foundation.yaml"
+      - "docs/architecture/collaboration_foundation_validation.md"
+  modified_files:
+    - "ROADMAP.md"
+    - "README.md"
+    - "TECHNICAL_README.md"
+    - "README_INDEX.md"
+    - "AGENT_CHECKLIST_INDEX.md"
+    - "infra/postgres/initdb/01_base.sql"
+    - "libs/dibaso_common/src/dibaso_common/db/sqlalchemy_core.py"
+    - "libs/dibaso_common/src/dibaso_common/security/security_context.py"
+    - "apps/core_api/src/core_api/main.py"
+    - "apps/core_api/pyproject.toml"
+    - "apps/job_worker/src/job_worker/main.py"
+    - "apps/job_worker/pyproject.toml"
+    - "apps/ui_shell/src/lib/components/AppShell.svelte"
+    - "pyproject.toml"
+    - "docs/architecture/README.md"
+    - "apps/core_api/README.md"
+    - "apps/job_worker/README.md"
+    - "apps/ui_shell/README.md"

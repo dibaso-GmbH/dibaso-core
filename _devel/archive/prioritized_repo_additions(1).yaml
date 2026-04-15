@@ -1,0 +1,482 @@
+version: 1
+name: prioritized_repo_additions
+repository: dibaso-core
+purpose: >
+  Prioritized implementation plan for the next repository additions that most
+  increase product value, sign-off readiness, adoption, and architectural coherence.
+
+review:
+  date: "2026-03-22"
+  summary: >
+    Cross-referenced against plan_b (Phase 2 Composition Hardening),
+    plan_c (Phase 3 Collaboration Substrate), phase_3_5 (Semantic Engine
+    Foundation), and current repo state.  Most items are now superseded by
+    the specialized plans, which corrected errors in this file (wrong
+    package names, missing src/ paths, references to deleted CHECKLIST_INDEX.md,
+    wildcard file paths).  Two items (P1 flagship workflow, P7 README index)
+    were NOT covered by any specialized plan and have been added to plan_b
+    as B4 and B5 respectively.
+  disposition:
+    P1_customer_master_data_stewardship: "GAP — not covered by any plan. Added to plan_b as B4."
+    P2_standard_suite_runner: "SUPERSEDED by plan_b B1 (extends dibaso_testkit instead of creating new package)."
+    P3_extension_activation_runner: "SUPERSEDED by plan_b B2 (corrected file paths, full src/ convention)."
+    P4_observability_ai_runtime_completion: "SUPERSEDED — Phase 1/1.5 observability is SIGNED_OFF. Remaining Phase 2 gaps covered by plan_b B3."
+    P5_collaboration_core_skeleton: "SUPERSEDED by plan_c (adds principal-party linkage, which is a Phase 3.5 prerequisite)."
+    P6_local_dev_modes: "COMPLETED — all deliverables already exist in repo (compose/*.dev-*.yml, scripts/generate_local_tls.sh, docs/development/local_dev_modes.md, infra/caddy/)."
+    P7_readme_index_integration: "GAP — not covered by any plan. Added to plan_b as B5."
+    P8_semantic_core_scaffolding: "SUPERSEDED by phase_3_5 roadmap (3 consolidated libs instead of 7 empty ones; full implementation plan, not just scaffolding)."
+    P9_mcp_public_packaging: "SCOPE REDUCED — docs/mcp/ already contains tool_catalog.md, resource_catalog.md, prompt_catalog.md. Phase 3.5 adds semantic MCP tools. Only remaining gap: improve apps/mcp_server/README.md linkage to existing catalogs."
+
+principles:
+  - depth_over_breadth
+  - finish_existing_ideas_before_new_domains
+  - deterministic_core_first
+  - agent_safe_by_default
+  - on_prem_first
+  - docs_as_product
+  - test_before_activate
+
+recommended_order:
+  - P1_customer_master_data_stewardship
+  - P2_standard_suite_runner
+  - P3_extension_activation_runner
+  - P4_observability_ai_runtime_completion
+  - P5_collaboration_core_skeleton
+  - P6_local_dev_modes
+  - P7_readme_index_integration
+  - P8_semantic_core_scaffolding
+  - P9_mcp_public_packaging
+
+tasks:
+  - id: P1_customer_master_data_stewardship
+    priority: 1
+    review_status: "GAP — added to plan_b as B4"
+    objective: >
+      Create one polished public flagship workflow demonstrating the intended dibaso
+      end-to-end architecture.
+    rationale:
+      - gives developers one canonical path to understand the framework
+      - exercises UI, API, MCP, agent routing, HITL, evidence, and extensions
+      - supports Phase 1 sign-off
+      - strongest public demo and marketing asset
+    dependencies:
+      - phase0_signed_off
+      - current_master_data_examples_exist
+    exact_file_additions:
+      - examples/customer_master_data_stewardship/README.md
+      - examples/customer_master_data_stewardship/seed/seed_data.json
+      - examples/customer_master_data_stewardship/docs/workflow.md
+      - examples/customer_master_data_stewardship/docs/evidence_bundle_example.json
+      - examples/customer_master_data_stewardship/tests/test_workflow_api.py
+      - examples/customer_master_data_stewardship/tests/test_workflow_ui.md
+      - docs/examples/customer_master_data_stewardship.md
+    exact_file_modifications:
+      - apps/core_api/src/core_api/main.py
+      - apps/agent_api/src/agent_api/main.py
+      - apps/ui_shell/src/routes/(app)/e/customer/list/+page.svelte
+      - apps/ui_shell/src/routes/(app)/e/customer/[id]/+page.svelte
+      - README.md
+      - ROADMAP.md
+      - CHECKLIST_INDEX.md
+    implementation_tasks:
+      - define the exact workflow scope and states
+      - add deterministic seed dataset for at least 3 ambiguous customer or party scenarios
+      - expose one canonical API route sequence for the workflow
+      - expose one canonical agent/HITL route sequence for the workflow
+      - add UI route guidance and screenshots/placeholders in docs
+      - add evidence bundle example showing retrieved inputs and final decision
+      - add integration test covering the happy path
+      - add integration test covering ambiguity/HITL path
+      - add docs section that explains why this is the flagship workflow
+    acceptance_criteria:
+      - one README-linked flagship workflow exists and is runnable
+      - workflow has deterministic seed data
+      - workflow is covered by API and agent integration tests
+      - docs clearly state inputs, outputs, approvals, and evidence behavior
+      - workflow is referenced from README.md and Phase 1 sign-off docs
+    validation_commands:
+      - pytest -q tests/integration -k "customer_master_data_stewardship or master_data"
+      - python -m compileall apps libs tests
+    stop_conditions:
+      - if workflow requires unimplemented collaboration primitives, reduce scope rather than broadening domain
+      - if workflow cannot be demonstrated end-to-end without private repo code, redesign the public example
+
+  - id: P2_standard_suite_runner
+    priority: 2
+    review_status: "SUPERSEDED by plan_b B1 — extends dibaso_testkit instead of creating libs/dibaso_test_runner/"
+    objective: >
+      Implement a manifest-driven standard test suite runner for extensions and bundles.
+    rationale:
+      - necessary for safe extension activation
+      - converts extension testing from examples into platform capability
+      - strengthens the dibaso-core promise
+    dependencies:
+      - phase0_signed_off
+      - composition_framework_present
+    exact_file_additions:
+      - libs/dibaso_test_runner/README.md
+      - libs/dibaso_test_runner/AGENT_CHECKLIST.md
+      - libs/dibaso_test_runner/src/dibaso_test_runner/__init__.py
+      - libs/dibaso_test_runner/src/dibaso_test_runner/runner.py
+      - libs/dibaso_test_runner/src/dibaso_test_runner/manifest.py
+      - libs/dibaso_test_runner/src/dibaso_test_runner/reporters.py
+      - libs/dibaso_test_runner/src/dibaso_test_runner/models.py
+      - tests/unit/test_dibaso_test_runner.py
+      - tests/integration/test_extension_test_run_persistence.py
+    exact_file_modifications:
+      - libs/dibaso_testkit/README.md
+      - libs/dibaso_composition/activator.py
+      - libs/dibaso_common/src/dibaso_common/db/sqlalchemy_core.py
+      - apps/core_api/src/core_api/main.py
+      - ROADMAP.md
+    implementation_tasks:
+      - define a standard test suite manifest schema
+      - implement a runner that can execute framework suite, extension suite, and bundle suite
+      - persist test results into platform.extension_test_run
+      - add JSON report output for machine consumption
+      - integrate test execution hook into composition activation flow
+      - document the difference between framework standard suite and extension-specific tests
+    acceptance_criteria:
+      - a bundle activation can invoke the standard suite runner
+      - test results are persisted and machine-readable
+      - at least one existing bundle uses the runner
+      - public docs explain how to add extension tests
+    validation_commands:
+      - pytest -q tests/unit/test_dibaso_test_runner.py
+      - pytest -q tests/integration/test_extension_test_run_persistence.py
+    stop_conditions:
+      - do not couple runner to one specific example extension only
+      - do not bypass existing dibaso_testkit environment isolation
+
+  - id: P3_extension_activation_runner
+    priority: 3
+    review_status: "SUPERSEDED by plan_b B2 — corrected file paths with full src/ convention"
+    objective: >
+      Turn the Core Composition Framework activation path into a real execution path.
+    rationale:
+      - planning without execution is not enough
+      - required for zero-downtime extension lifecycle credibility
+    dependencies:
+      - P2_standard_suite_runner
+      - alembic_integrated
+      - composition_framework_present
+    exact_file_additions:
+      - libs/dibaso_composition/tests/test_activation_runner.py
+      - docs/architecture/extension_activation_runner.md
+    exact_file_modifications:
+      - libs/dibaso_composition/activator.py
+      - libs/dibaso_composition/migrator.py
+      - libs/dibaso_composition/snapshot.py
+      - libs/dibaso_composition/api.py
+      - apps/core_api/src/core_api/main.py
+      - examples/customer_master_data_pack/deployment/prod_promotion.plan.json
+      - ROADMAP.md
+    implementation_tasks:
+      - execute migrations from activation plan, not only persist them
+      - execute the standard suite runner from activation plan
+      - publish the effective snapshot for runtime consumers
+      - implement activation status transitions
+      - implement failure state handling and partial rollback policy
+      - add API responses that clearly distinguish planned, validated, applied, and failed
+    acceptance_criteria:
+      - activation changes state from PLANNED to APPLIED on success
+      - migration execution is real
+      - tests are executed as part of activation
+      - effective snapshot is published/visible to runtime consumers
+      - failure leaves a clear audit trail
+    validation_commands:
+      - pytest -q libs/dibaso_composition/tests/test_activation_runner.py
+      - pytest -q tests/integration -k "extension and activate"
+    stop_conditions:
+      - do not implement destructive automatic rollback for schema changes unless fully designed
+      - if runtime snapshot publication is not ready, expose this as an explicit incomplete state
+
+  - id: P4_observability_ai_runtime_completion
+    priority: 4
+    review_status: "SUPERSEDED — Phase 1/1.5 SIGNED_OFF (2026-03-20). Remaining Phase 2 observability covered by plan_b B3."
+    objective: >
+      Finish the remaining Phase 1 observability and AI-runtime resilience gaps.
+    rationale:
+      - a key product differentiator
+      - required for safe agent workflows
+      - necessary before broader collaboration and semantic work
+    dependencies:
+      - phase1_observability_remediation_plan_exists
+    exact_file_additions:
+      - tests/unit/test_observability_redaction_contract.py
+      - tests/unit/test_ai_runtime_fallback_policy.py
+      - tests/integration/test_metrics_contracts.py
+      - tests/load/test_ai_runtime_under_load.py
+      - docs/architecture/observability_runtime_signoff.md
+    exact_file_modifications:
+      - libs/dibaso_common/src/dibaso_common/observability/
+      - libs/dibaso_ai_runtime/
+      - apps/core_api/src/core_api/main.py
+      - apps/agent_api/src/agent_api/main.py
+      - apps/knowledge_service/src/knowledge_service/main.py
+      - apps/mcp_server/src/mcp_server/main.py
+      - apps/worker/src/worker/main.py
+      - apps/edge_orchestrator/src/edge_orchestrator/main.py
+      - apps/ui_shell/src/lib/server/backend.ts
+      - infra/prometheus/prometheus.yml
+      - infra/grafana/dashboards/
+    implementation_tasks:
+      - finish redaction guarantees and tests
+      - complete domain span coverage
+      - complete metrics coverage and contract tests
+      - complete fallback chains, deadline/retry/circuit interplay
+      - complete streaming resilience behavior
+      - ensure request and trace propagation across all backend services
+      - strengthen dashboards and alerts from placeholders to usable assets
+    acceptance_criteria:
+      - phase 1 observability YAML can be marked complete
+      - all backend services expose consistent metrics endpoints
+      - AI runtime handles timeout, 429, 5xx, and fallback cases deterministically
+      - load and resilience tests exist and pass under bounded conditions
+    validation_commands:
+      - pytest -q tests/unit -k "observability or ai_runtime"
+      - pytest -q tests/integration -k "metrics or trace or ai"
+    stop_conditions:
+      - do not expand into new product features until Phase 1 observability/runtime is signed off
+
+  - id: P5_collaboration_core_skeleton
+    priority: 5
+    review_status: "SUPERSEDED by plan_c (C1-C3) — adds principal-party linkage as Phase 3.5 prerequisite"
+    objective: >
+      Add the structural skeleton for Collaboration Core without attempting to finish the whole phase.
+    rationale:
+      - unblocks comments, annotations, notifications, and group visibility later
+      - needed by future project/workspace features
+      - aligns identity, party, and collaboration models early
+    dependencies:
+      - phase0_signed_off
+      - principal_party_alignment_planned
+    exact_file_additions:
+      - libs/dibaso_collaboration/README.md
+      - libs/dibaso_collaboration/AGENT_CHECKLIST.md
+      - libs/dibaso_collaboration/src/dibaso_collaboration/__init__.py
+      - libs/dibaso_collaboration/src/dibaso_collaboration/models.py
+      - libs/dibaso_collaboration/src/dibaso_collaboration/contracts.py
+      - libs/dibaso_collaboration/src/dibaso_collaboration/api.py
+      - docs/architecture/collaboration_core_skeleton.md
+    exact_file_modifications:
+      - libs/dibaso_common/src/dibaso_common/db/sqlalchemy_core.py
+      - apps/core_api/alembic/
+      - ROADMAP.md
+    implementation_tasks:
+      - add SQLAlchemy Core models for group, group_membership, thread, comment, annotation, notification_event, notification_inbox, push_subscription
+      - add only minimal API contracts and package docs
+      - do not yet build the full collaboration runtime
+      - align model names with future Phase 3 work
+    acceptance_criteria:
+      - collaboration data model scaffold exists
+      - future Phase 3 work has a clean package boundary
+      - docs explain what is intentionally not implemented yet
+    validation_commands:
+      - python -m compileall libs/dibaso_collaboration
+    stop_conditions:
+      - do not add full collaboration business logic yet
+      - do not bypass the principal/party separation model
+
+  - id: P6_local_dev_modes
+    priority: 6
+    review_status: "COMPLETED — all deliverables exist in repo"
+    objective: >
+      Add explicit local development modes for fast iteration and secure local HTTPS.
+    rationale:
+      - improves contributor experience immediately
+      - important for PWA, push, and auth testing
+      - reduces friction without weakening security
+    dependencies:
+      - local_https_plan_exists
+    exact_file_additions:
+      - docs/development/local_dev_modes.md
+      - compose/docker-compose.dev-fast.yml
+      - compose/docker-compose.dev-secure.yml
+      - infra/caddy/README.md
+      - infra/caddy/Caddyfile.local.example
+      - scripts/generate_local_tls.sh
+    exact_file_modifications:
+      - compose/README.md
+      - README.md
+      - CHECKLIST_INDEX.md
+    implementation_tasks:
+      - formalize dev_fast and dev_secure
+      - document mkcert/Caddy workflow
+      - keep loopback-only bindings explicit
+      - document when to use each mode
+    acceptance_criteria:
+      - contributors can choose a fast localhost mode or a production-like local HTTPS mode
+      - docs clearly explain security tradeoffs
+    validation_commands:
+      - docker compose -f compose/docker-compose.dev-fast.yml config
+      - docker compose -f compose/docker-compose.dev-secure.yml config
+    stop_conditions:
+      - do not expose local secure stacks to 0.0.0.0 by default
+
+  - id: P7_readme_index_integration
+    priority: 7
+    review_status: "GAP — added to plan_b as B5"
+    objective: >
+      Integrate and enforce the generated README index inside the repository.
+    rationale:
+      - the repo is large enough that humans and agents need a documentation map
+      - low-cost, high-value improvement
+    dependencies:
+      - documentation_remediation_in_progress
+    exact_file_additions:
+      - README_INDEX.md
+    exact_file_modifications:
+      - scripts/generate_readme_index.py
+      - README.md
+      - CHECKLIST_INDEX.md
+      - .github/workflows/ci.yml
+    implementation_tasks:
+      - add the generated README index to the repo
+      - document how it is maintained
+      - add CI verification that the checked-in index is current
+    acceptance_criteria:
+      - README index is present in the repo
+      - generator script is documented
+      - CI can detect stale generated index
+    validation_commands:
+      - python scripts/generate_readme_index.py
+    stop_conditions:
+      - do not hand-maintain the index once the generator is integrated
+
+  - id: P8_semantic_core_scaffolding
+    priority: 8
+    review_status: "SUPERSEDED by phase_3_5 roadmap — 3 consolidated libs with full implementation, not 7 empty scaffolds"
+    objective: >
+      Add package scaffolding for future semantic-core work without implementing the semantic phase yet.
+    rationale:
+      - creates clean future boundaries
+      - avoids later package chaos
+      - prepares for Phase 3.5 without destabilizing the current roadmap
+    dependencies:
+      - semantic_core_foundation_roadmap_exists
+    exact_file_additions:
+      - libs/dibaso_semantic_contracts/README.md
+      - libs/dibaso_semantic_contracts/src/dibaso_semantic_contracts/__init__.py
+      - libs/dibaso_ontology_core/README.md
+      - libs/dibaso_ontology_core/src/dibaso_ontology_core/__init__.py
+      - libs/dibaso_semantic_store/README.md
+      - libs/dibaso_semantic_store/src/dibaso_semantic_store/__init__.py
+      - libs/dibaso_semantic_validation/README.md
+      - libs/dibaso_semantic_validation/src/dibaso_semantic_validation/__init__.py
+      - libs/dibaso_entity_resolution/README.md
+      - libs/dibaso_entity_resolution/src/dibaso_entity_resolution/__init__.py
+      - libs/dibaso_semantic_query/README.md
+      - libs/dibaso_semantic_query/src/dibaso_semantic_query/__init__.py
+      - libs/dibaso_graph_projection/README.md
+      - libs/dibaso_graph_projection/src/dibaso_graph_projection/__init__.py
+      - libs/dibaso_semantic_mappings/README.md
+      - libs/dibaso_semantic_mappings/src/dibaso_semantic_mappings/__init__.py
+      - ontologies/party-ontology/README.md
+      - ontologies/location-ontology/README.md
+      - ontologies/bank-account-ontology/README.md
+      - ontologies/resource-ontology/README.md
+    exact_file_modifications:
+      - ROADMAP.md
+      - CHECKLIST_INDEX.md
+    implementation_tasks:
+      - create package boundaries and READMEs only
+      - do not implement ontology runtime yet
+      - explain intended responsibilities and future phase ownership
+    acceptance_criteria:
+      - semantic-core package scaffolding exists
+      - ontologies directory exists with starter pack READMEs
+      - roadmap points future contributors to the right phase
+    validation_commands:
+      - python -m compileall libs
+    stop_conditions:
+      - do not start real semantic-core implementation before the planned phase unless explicitly re-prioritized
+
+  - id: P9_mcp_public_packaging
+    priority: 9
+    review_status: "SCOPE REDUCED — docs/mcp/ already has tool/resource/prompt catalogs. Only MCP README linkage improvement remains."
+    objective: >
+      Make the MCP story first-class for public adoption and discovery.
+    rationale:
+      - one of dibaso's strongest distribution channels
+      - high leverage for developer adoption
+    dependencies:
+      - phase1_signoff_in_progress
+    exact_file_additions:
+      - apps/mcp_server/TOOLS_AND_RESOURCES.md
+      - apps/mcp_server/PROMPTS_CATALOG.md
+      - docs/examples/mcp_usage_examples.md
+    exact_file_modifications:
+      - apps/mcp_server/README.md
+      - README.md
+      - ROADMAP.md
+    implementation_tasks:
+      - document tools, resources, and prompts separately
+      - add examples for Claude/Copilot-style clients
+      - make public MCP usage easier to understand
+    acceptance_criteria:
+      - MCP README is strong enough to stand on its own
+      - tool/resource/prompt catalogs exist
+      - examples are linked from root docs
+    validation_commands:
+      - test -f apps/mcp_server/TOOLS_AND_RESOURCES.md
+      - test -f apps/mcp_server/PROMPTS_CATALOG.md
+    stop_conditions:
+      - do not market MCP heavily until the docs and example paths are actually polished
+
+cross_cutting_requirements:
+  - every new package must include README.md and AGENT_CHECKLIST.md unless explicitly exempt
+  - every new public example must include a deterministic seed or example payload
+  - all additions must preserve on-prem-first assumptions
+  - do not introduce production-only dependencies without local dev or mock strategy
+  - update ROADMAP.md when a priority item materially changes phase readiness
+
+execution_batches:
+  - batch: 1
+    tasks:
+      - P1_customer_master_data_stewardship
+      - P4_observability_ai_runtime_completion
+    reason: >
+      These two together drive Phase 1 sign-off and strengthen the public story immediately.
+
+  - batch: 2
+    tasks:
+      - P2_standard_suite_runner
+      - P3_extension_activation_runner
+    reason: >
+      These complete the safe-extension/activation narrative and strengthen Phase 2.
+
+  - batch: 3
+    tasks:
+      - P5_collaboration_core_skeleton
+      - P6_local_dev_modes
+      - P7_readme_index_integration
+    reason: >
+      These improve contributor experience and prepare the next major phase without over-expanding the repo.
+
+  - batch: 4
+    tasks:
+      - P8_semantic_core_scaffolding
+      - P9_mcp_public_packaging
+    reason: >
+      These are high-value but should follow once the more immediate platform and sign-off work is in place.
+
+final_validation_gate:
+  conditions:
+    - flagship workflow is documented and tested
+    - observability/runtime Phase 1 gap closure is materially advanced
+    - standard suite runner and activation runner exist or are clearly underway
+    - roadmap and README reflect the new priorities
+  do_not_claim:
+    - Phase 1 signed off unless the explicit Phase 1 sign-off criteria are met
+    - semantic core implemented if only scaffolding exists
+
+reporting_requirements:
+  - for each completed task, produce:
+      - changed_files_list
+      - tests_added_or_updated
+      - docs_updated
+      - remaining_known_gaps
+  - if a task is blocked, record:
+      - exact_blocker
+      - blocker_type  # architectural | dependency | sequencing | security | scope

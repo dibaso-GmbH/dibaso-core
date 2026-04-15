@@ -1,0 +1,60 @@
+{
+  "extension_id": "customer-notes",
+  "version": "1.0.0",
+  "kind": "field_extension",
+  "description": "Adds an internal free-text notes field to the customer profile and renders it under Delivery / Logistics.",
+  "framework_version_range": ">=0.10,<0.99",
+  "target_entities": [
+    "customer"
+  ],
+  "dependencies": [],
+  "before": [],
+  "after": [],
+  "conflicts_with": [],
+  "priority": 100,
+  "capabilities": [
+    "metadata.patch",
+    "ui.patch",
+    "mcp.patch",
+    "schema.additive"
+  ],
+  "security": {
+    "data_classification": "INTERNAL",
+    "portal_visibility": false,
+    "pii": false,
+    "requires_hitl_for_activation": false,
+    "required_secrets": []
+  },
+  "artifacts": {
+    "metadata_patches": [
+      "metadata/0001_entity_field.customer.notes.json",
+      "metadata/0003_security.customer.notes.json",
+      "metadata/0004_tests.customer.notes.json"
+    ],
+    "ui_diffs": [
+      "ui/customer_detail.ui.diff.json"
+    ],
+    "mcp_diffs": [
+      "mcp/customer.read.tool.diff.json",
+      "mcp/customer.update.tool.diff.json"
+    ],
+    "sql_migration": "sql/20260226_0001_add_notes_to_customer_profile_ext.sql",
+    "tests": "tests/generated_test_plan.json"
+  },
+  "catalog_metadata": {
+    "columns": [
+      {
+        "table_fqn": "mdm.customer_profile_ext",
+        "column_name": "notes",
+        "column_type": "TEXT",
+        "nullable": true,
+        "description": "Free-text internal notes for the customer profile",
+        "classification": "CONFIDENTIAL",
+        "visibility_scope": "TENANT_PUBLIC",
+        "default_masking_policy": "NONE",
+        "queryable": true,
+        "writable": true
+      }
+    ]
+  }
+}
