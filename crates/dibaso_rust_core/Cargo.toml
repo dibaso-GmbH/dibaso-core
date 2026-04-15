@@ -12,6 +12,6 @@ libpostal = ["dep:postal"]
 rayon = "1.10"
 deunicode = "1.6"
 sha2 = "0.10"
-toml = "0.8"
+toml = "1.1"
 serde = { version = "1", features = ["derive"] }
 postal = { version = "0.2", optional = true }
