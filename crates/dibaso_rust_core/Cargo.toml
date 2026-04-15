@@ -11,7 +11,7 @@ libpostal = ["dep:postal"]
 [dependencies]
 rayon = "1.10"
 deunicode = "1.6"
-sha2 = "0.10"
+sha2 = "0.11"
 toml = "0.8"
 serde = { version = "1", features = ["derive"] }
 postal = { version = "0.2", optional = true }
