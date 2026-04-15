@@ -19,7 +19,7 @@
     "@dibaso/ui-renderer": "workspace:*",
     "@sveltejs/adapter-node": "^5.2.9",
     "@sveltejs/kit": "^2.12.1",
-    "@tanstack/svelte-query": "^5.59.20",
+    "@tanstack/svelte-query": "^6.1.16",
     "ag-grid-community": "^35.0.0",
     "svelte": "^5.38.3",
     "zod": "^3.24.2"
