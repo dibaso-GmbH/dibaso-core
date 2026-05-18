@@ -157,6 +157,36 @@ CREATE POLICY ui_user_view_preference_isolation ON ui.user_view_preference
   USING (tenant_id = auth.current_tenant_id() AND principal_id = auth.current_principal_id())
   WITH CHECK (tenant_id = auth.current_tenant_id() AND principal_id = auth.current_principal_id());
 
+-- Omnibar command log (append-heavy, millions of rows per tenant)
+CREATE TABLE IF NOT EXISTS ui.omnibar_command_log (
+  log_id              uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id           uuid        NOT NULL,
+  principal_id        uuid        NOT NULL,
+  principal_name      text        NULL,
+  created_at          timestamptz NOT NULL DEFAULT now(),
+  original_query      text        NOT NULL,
+  refined_query       text        NULL,
+  query_parameters    jsonb       NOT NULL DEFAULT '{}'::jsonb,
+  query_response_references jsonb NOT NULL DEFAULT '[]'::jsonb,
+  visible_in_ui       boolean     NOT NULL DEFAULT true
+);
+
+CREATE INDEX IF NOT EXISTS idx_omnibar_log_user_history
+  ON ui.omnibar_command_log (tenant_id, principal_id, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_omnibar_log_created_brin
+  ON ui.omnibar_command_log USING BRIN (created_at);
+
+CREATE INDEX IF NOT EXISTS idx_omnibar_log_visible
+  ON ui.omnibar_command_log (tenant_id, principal_id, created_at DESC)
+  WHERE visible_in_ui = true;
+
+ALTER TABLE ui.omnibar_command_log ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY omnibar_command_log_self_access ON ui.omnibar_command_log
+  USING (tenant_id = auth.current_tenant_id() AND principal_id = auth.current_principal_id())
+  WITH CHECK (tenant_id = auth.current_tenant_id() AND principal_id = auth.current_principal_id());
+
 
 -- Core Composition Framework tables (framework-owned)
 CREATE TABLE IF NOT EXISTS platform.extension_package (

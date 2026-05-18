@@ -24,7 +24,9 @@ Guard rails and mandatory checks for changes to `dibaso_workflows` — the share
 
 ## Cross-cutting rules (apply to all Python components)
 - **Error handling:** Use `AppError("ERROR_CODE")` — never `HTTPException`. Codes must exist in both `en.json` and `de.json`. See `docs/development/error-handling-rules.md`.
+  - **Meta key collision rule:** never use `code` as a meta key — it collides with `resolve_message(code, **meta)`. Prefer names like `provider_code`, `error_code`.
 - **Localisation:** Use `dibaso_common.locale.formatters` for user-facing dates, numbers, currency — never raw `.isoformat()` or `str()`. See `docs/development/localisation.md`.
+- **AI runtime:** All LLM calls in workflow executors MUST go through `dibaso_ai_runtime.AIRuntimeService`. Never import `httpx` or the OpenAI SDK directly inside `libs/dibaso_workflows/`. AI tasks MUST honor `AITaskBudget`; structured outputs MUST be validated before they can mutate business state.
 - **CI:** All PRs must pass required checks. See `docs/development/GITHUB_ACTIONS_DEVOPS_HOWTO.md` for the check mapping.
 
 ## Related docs

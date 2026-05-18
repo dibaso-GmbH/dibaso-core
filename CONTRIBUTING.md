@@ -7,6 +7,16 @@ Thanks for considering a contribution.
 - Keep changes **small and reviewable**.
 - Prefer **deterministic behavior** over “clever” behavior.
 - Changes that impact **security context**, **RLS**, **auth**, or **auditability** require extra scrutiny.
+- If you (or an AI assistant) discover a non-trivial design or
+  schema mistake during your work, add an entry to
+  [LESSONS_LEARNED.md](LESSONS_LEARNED.md) per
+  [docs/agents/skills/lessons_learned_discipline.md](docs/agents/skills/lessons_learned_discipline.md).
+  The file is append-only.
+- Framework-level entity UI runtime code lives in
+  `libs/dibaso_ui_runtime`. Example domain plugins (e.g. customer)
+  live in `libs/dibaso_examples`. Do not mix the two — see the
+  "Generic entity UI runtime" section of
+  [.github/copilot-instructions.md](.github/copilot-instructions.md).
 ## Error handling
 
 All user-facing errors **must** use `AppError` with a registered error
@@ -67,4 +77,5 @@ for the full required-check mapping and manual GitHub setup.
 - [ ] Avoided Python→Rust massive rowset transfers
 - [ ] No `raise HTTPException(...)` — uses `AppError` with error codes
 - [ ] New error codes registered in **both** `error_messages/en.json` and `de.json`
+- [ ] If a non-trivial AI error or design defect surfaced during the work, an entry was appended to `LESSONS_LEARNED.md`
 - [ ] All CI checks pass (see [CI pipeline](#ci-pipeline) above)

@@ -97,12 +97,57 @@ The UI depends on four endpoint families:
 **Possible intents:**
 - `navigate_card`
 - `navigate_list`
+- `navigate_create`
 - `quick_filter_current_list`
 - `chat`
 - `action`
 - `disambiguate`
 
-**Routing result:** the frontend either navigates immediately or opens the chat/action flow.
+**Mode classification (verb → mode):**
+
+| Prompt verb examples                                          | `mode`   | Default page state                                              |
+| ------------------------------------------------------------- | -------- | --------------------------------------------------------------- |
+| "show", "list", "display", "view", "open", "find", "browse"   | `view`   | read-only (CardRenderer / GridRenderer)                          |
+| "edit", "change", "modify", "update", "rename"                | `edit`   | editable (EditableCardRenderer / GridRenderer with editable=true) |
+| "create", "new", "add", "register"                            | `create` | new-record form (`/e/{entity}/new`)                              |
+
+The `mode` field is appended to navigate intents and propagated to the
+URL as `?mode=edit` (omitted when `view`, since view is the default).
+
+**Plurality rule.** If the prompt contains list hints
+(`"list"`, `"all"`, `"every"`, `"overview"`) the resolver returns
+`navigate_list`. Otherwise a single-card target is searched, and the
+resolver returns `navigate_card` with the best match plus alternatives
+for disambiguation. This guarantees that `"show me a list of all
+customers"` opens the list page, not a single card.
+
+**Routing result:** the frontend either navigates immediately
+(`/e/{entity}/list`, `/e/{entity}/{id}`, `/e/{entity}/new` — with
+`?mode=edit` appended for the edit case) or opens the chat / action
+flow.
+
+## Flow 3a — Page modes (view / edit / create)
+
+Every dynamically generated page has two **modes**:
+
+1. **view (default)** — read-only render, optimised for scanning and
+   reading. Card pages use `CardRenderer`; list pages use `GridRenderer`
+   without inline editing.
+2. **edit** — same layout, but editable. Card pages mount
+   `EditableCardRenderer` (input controls + save button); list pages
+   mount `GridRenderer` with `editable=true`, which makes
+   schema-flagged columns inline-editable.
+
+Mode is encoded as `?mode=edit` on both list and card routes. The
+omnibar verb classifier (Flow 3) sets the initial mode. The page
+header always exposes a **toggle button** so the user can switch modes
+without retyping a prompt.
+
+The **create** flow is its own route (`/e/{entity}/new`) rather than a
+mode flag, because creating an entity needs a different set of inputs
+(primary key, mandatory fields) than editing an existing one. The
+backend write goes to `POST /v1/ui/data/{entity}` and the UI redirects
+to the new card on success.
 
 ## Flow 4 — Omnibar execute
 
@@ -140,6 +185,73 @@ Every server-side API call must propagate:
 - timezone (optional)
 
 Backend converts Keycloak claims into `SecurityContext`, injects DB session context, and relies on RLS/policy gates for enforcement.
+
+## Flow 6 — Omnibar command log
+
+Every omnibar interaction is persisted in `ui.omnibar_command_log` for
+audit, analytics, and user convenience (history recall).
+
+### Table: `ui.omnibar_command_log`
+
+| Column | Type | Notes |
+|--------|------|-------|
+| `log_id` | uuid PK | Auto-generated |
+| `tenant_id` | uuid NOT NULL | RLS-scoped |
+| `principal_id` | uuid NOT NULL | RLS-scoped (self-access only) |
+| `principal_name` | text NULL | Denormalised display name from JWT claims |
+| `created_at` | timestamptz | Default `now()` |
+| `original_query` | text NOT NULL | Exact user input |
+| `refined_query` | text NULL | AI-augmented rewrite (when applicable) |
+| `query_parameters` | jsonb | Mode, intent, entity, and other system parameters |
+| `query_response_references` | jsonb | Files, images, records returned by the resolution |
+| `visible_in_ui` | boolean | Default `true`; set to `false` by "clear history" |
+
+### Indexing strategy (millions of rows)
+
+1. **B-tree** `(tenant_id, principal_id, created_at DESC)` — per-user
+   history pagination, the hot-path query.
+2. **BRIN** `(created_at)` — cheap range scans for analytics / admin
+   queries on the append-only column.
+3. **Partial B-tree** `(tenant_id, principal_id, created_at DESC)
+   WHERE visible_in_ui = true` — UI history only fetches visible rows;
+   the partial index avoids scanning cleared entries.
+
+### RLS policy
+
+`omnibar_command_log_self_access` — a user can only read/write their
+own rows within their own tenant:
+
+```sql
+USING  (tenant_id = auth.current_tenant_id()
+    AND principal_id = auth.current_principal_id())
+WITH CHECK (same)
+```
+
+### API endpoints
+
+| Method | Path | Purpose |
+|--------|------|---------|
+| GET | `/v1/ui/omnibar/history?limit=N&offset=M` | Paginated visible history for the caller |
+| POST | `/v1/ui/omnibar/history/clear` | Soft-delete: sets `visible_in_ui = false` on all visible rows |
+
+### Frontend integration
+
+The `<Omnibar>` component (`@dibaso/chat`) exposes:
+- A **history toggle button** (⏱) that fetches and displays the 30 most
+  recent visible commands in a dropdown panel.
+- A **"Clear history"** button that calls the clear endpoint and resets
+  the panel.
+- Clicking a history item pre-fills the omnibar input for re-submission.
+
+### Logging behaviour
+
+`POST /v1/ui/omnibar/resolve` automatically logs every call **inside
+the same RLS transaction** used for resolution. The log entry captures:
+- `original_query` — the raw user input.
+- `refined_query` — populated when AI rewrites the query (future).
+- `query_parameters` — `{ mode, intent, entity, … }`.
+- `query_response_references` — list of `{ entity, targetId, label }`
+  for card/list matches, empty array otherwise.
 
 ## Personalization merge rule
 

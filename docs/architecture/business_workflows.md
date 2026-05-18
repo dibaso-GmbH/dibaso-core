@@ -42,7 +42,8 @@ A workflow definition YAML contains:
 - **schedule** — optional cron/interval trigger
 - **nodes** — typed node definitions:
   - `human_form` — requires human input or approval
-  - `agent_tool` — invokes an MCP tool via an AI agent
+  - `agent_tool` — invokes an MCP tool via an AI agent (placeholder; full tool-calling loop is on the Phase 1.6 backlog)
+  - `ai_step` — calls an LLM through `dibaso_ai_runtime`; supports a JSON-Schema-validated structured-output mode with a bounded repair loop
   - `system_step` — deterministic function execution
   - `gateway` — conditional branching with CEL expressions
   - `timer` — delay node
@@ -106,6 +107,7 @@ Pluggable task executors registered by node type:
 |----------|-----------|----------|
 | `HumanFormExecutor` | `human_form` | Returns `WAITING_INPUT`; resumes on submit/approve |
 | `AgentToolExecutor` | `agent_tool` | Invokes MCP tool (placeholder) |
+| `AIStepExecutor` | `ai_step` | Calls an LLM via `dibaso_ai_runtime`; optional JSON-Schema structured output with bounded repair loop. Honors `AITaskBudget` (max_tokens, deadline_ms, max_repair_attempts, temperature). Maps provider failures to `WF_AI_PROVIDER_FAILED`; schema-repair exhaustion to `WF_AI_OUTPUT_INVALID`. Never imports `httpx` directly. |
 | `SystemStepExecutor` | `system_step` | Calls a deterministic function |
 | `RobotCallExecutor` | `robot_call` | STUB — raises `NotImplementedError` |
 | `ExternalCallExecutor` | `external_call` | Delegates to gateway client (placeholder) |

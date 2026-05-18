@@ -5,14 +5,27 @@
   import PushNotificationPanel from '$lib/components/PushNotificationPanel.svelte';
   import { Omnibar } from '@dibaso/chat';
   import { goto } from '$app/navigation';
-  import { apiPost } from '$lib/api/client';
+  import { apiPost, apiGet } from '$lib/api/client';
   import { toRoute } from '$lib/utils/routeResolver';
 
   let { children } = $props();
 
+  let historyItems: Array<{ log_id: string; created_at: string; original_query: string }> = $state([]);
+  let showHistory = $state(false);
+
+  async function loadHistory() {
+    try {
+      const res = await apiGet('/v1/ui/omnibar/history?limit=30');
+      historyItems = res.rows ?? [];
+    } catch {
+      historyItems = [];
+    }
+  }
+
   async function onOmnibarSubmit(event: CustomEvent<{ query: string }>) {
     const q = event.detail.query;
     if (!q) return;
+    showHistory = false;
 
     const resolution = await apiPost('/v1/ui/omnibar/resolve', { query: q });
     const route = toRoute(resolution);
@@ -33,7 +46,6 @@
     }
 
     if (execution.mode === 'hitl' && execution.payload?.responseId) {
-      // In the boilerplate we navigate to a task-like approval screen.
       await goto(`/tasks/${execution.payload.responseId}`);
       return;
     }
@@ -45,6 +57,31 @@
 
     await goto(`/search?q=${encodeURIComponent(q)}`);
   }
+
+  async function onToggleHistory() {
+    showHistory = !showHistory;
+    if (showHistory) {
+      await loadHistory();
+    }
+  }
+
+  async function onClearHistory() {
+    await apiPost('/v1/ui/omnibar/history/clear', {});
+    historyItems = [];
+    showHistory = false;
+  }
+
+  async function onSelectHistory(event: CustomEvent<{ query: string }>) {
+    showHistory = false;
+    const q = event.detail?.query;
+    if (!q) return;
+    // Auto-submit the selected history query through the normal resolve flow.
+    const resolution = await apiPost('/v1/ui/omnibar/resolve', { query: q });
+    const route = toRoute(resolution);
+    if (route) {
+      await goto(route);
+    }
+  }
 </script>
 
 <AppShell>
@@ -53,7 +90,14 @@
       <a href="/workflows">Workflows</a>
       <a href="/settings">Settings</a>
     </nav>
-    <Omnibar on:submit={onOmnibarSubmit} />
+    <Omnibar
+      on:submit={onOmnibarSubmit}
+      on:toggleHistory={onToggleHistory}
+      on:clearHistory={onClearHistory}
+      on:selectHistory={onSelectHistory}
+      {historyItems}
+      {showHistory}
+    />
   </div>
   {@render children()}
   <svelte:fragment slot="right">

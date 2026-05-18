@@ -13,6 +13,14 @@ This directory holds AI-related infrastructure configuration files for local and
 |------|---------|
 | `model-registry.yaml` | Defines the set of models available to the AI runtime. Used by `dibaso_ai_runtime` to resolve model identifiers to provider endpoints. |
 
+## Configured providers
+
+| Provider alias | Default `base_url` | Notes |
+|----------------|---------------------|-------|
+| `openai_compat` | `https://api.mistral.ai/v1` | Hosted Mistral; evaluation/fallback path. |
+| `local_vllm` | `http://localhost:18080/v1` | Local dev vLLM (e.g. laptop). |
+| `vllm_remote` | `http://10.2.12.21:8000/v1` | On-prem vLLM endpoint. Set `DIBASO_AI_PROVIDER_ALIAS=vllm_remote` (and override `DIBASO_AI_BASE_URL` per environment) to route through it. Verified live with `cyankiwi/Mistral-Small-4-119B-2603-AWQ-4bit`. |
+
 ## Current status
 
 This directory is **current and active**. The model registry is used in local development to configure which AI models are available for agent workflows and AI-assisted features.

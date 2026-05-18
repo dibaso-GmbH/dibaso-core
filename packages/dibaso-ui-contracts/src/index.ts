@@ -1,5 +1,17 @@
 import { z } from 'zod';
 
+/**
+ * Validation rule for FieldSchema.validation.
+ * See _devel/021_execution_plan.yaml DR06 for precedence rules.
+ * Backend is authoritative. Frontend uses these as UX hints only.
+ */
+export const FieldValidationRule = z.object({
+  kind: z.enum(['regex','minLength','maxLength','min','max','enum']),
+  value: z.unknown(),
+  errorCode: z.string().optional()
+});
+export type FieldValidationRule = z.infer<typeof FieldValidationRule>;
+
 export const FieldSchema = z.object({
   key: z.string(),
   label: z.string(),
@@ -13,7 +25,16 @@ export const FieldSchema = z.object({
   sortable: z.boolean().default(false),
   filterable: z.boolean().default(false),
   portalVisibility: z.enum(['internal','customer','vendor','none']).optional(),
-  importance: z.enum(['primary','secondary','extended']).optional()
+  importance: z.enum(['primary','secondary','extended']).optional(),
+  // P0 additive (021):
+  computedFrom: z.array(z.string()).optional(),
+  dependsOn: z.array(z.string()).optional(),
+  condition: z.string().optional(),               // CEL; server-evaluated only
+  defaultValue: z.unknown().optional(),           // new-record initialisation
+  formatHint: z.enum(['plain','email','phone','url','postal','currency','percent']).optional(),
+  validation: z.object({ rules: z.array(FieldValidationRule) }).optional(),
+  // P0 additive (022 — multilingual labels):
+  labelKey: z.string().optional()
 });
 export type FieldSchema = z.infer<typeof FieldSchema>;
 
@@ -28,9 +49,71 @@ export const EntitySchema = z.object({
     target: z.string(),
     cardinality: z.enum(['one','many']),
     via: z.string().optional()
-  })).default([])
+  })).default([]),
+  // P0 additive (021):
+  businessKeyField: z.string().optional(),
+  pkRenameEnabled: z.boolean().default(false),
+  cardViewKey: z.string().default('default'),
+  // P0 additive (022 — delete + cascade + multilingual labels):
+  titleKey: z.string().optional(),
+  titlePluralKey: z.string().optional(),
+  deleteEnabled: z.boolean().default(false),
+  deleteMode: z.enum(['hard','soft']).default('hard')
 });
 export type EntitySchema = z.infer<typeof EntitySchema>;
+
+/**
+ * Cascade descriptors for the generic delete preview.
+ * See _devel/022_delete_cascade_plan.yaml section 3.
+ */
+export const CascadeKind = z.enum(['cascade','detach','blocker','history_preserved']);
+export type CascadeKind = z.infer<typeof CascadeKind>;
+
+export const CascadeNode: z.ZodType<{
+  entityKey: string;
+  tableName: string;
+  labelKey: string;
+  kind: CascadeKind;
+  rowCount: number;
+  children: any[];
+  sample?: Record<string, unknown>[];
+}> = z.lazy(() => z.object({
+  entityKey: z.string(),
+  tableName: z.string(),
+  labelKey: z.string(),
+  kind: CascadeKind,
+  rowCount: z.number().int().nonnegative(),
+  children: z.array(CascadeNode).default([]),
+  sample: z.array(z.record(z.string(), z.unknown())).max(5).optional()
+}));
+
+export const DeletePreview = z.object({
+  previewToken: z.string(),
+  tokenExpiresAt: z.string(),
+  targetSummary: z.object({
+    entityKey: z.string(),
+    pkValues: z.array(z.string()).min(1),
+    titleKey: z.string(),
+    recordsResolved: z.array(z.object({
+      pk: z.string(),
+      label: z.string(),
+      etag: z.string()
+    }))
+  }),
+  cascadeRoots: z.array(CascadeNode),
+  totalImpact: z.object({
+    autoDelete: z.number().int().nonnegative(),
+    detach: z.number().int().nonnegative(),
+    blockers: z.number().int().nonnegative(),
+    historyPreserved: z.number().int().nonnegative()
+  }),
+  blocked: z.boolean(),
+  confirmationPrompt: z.object({
+    messageKey: z.string(),
+    requiredText: z.string()
+  })
+});
+export type DeletePreview = z.infer<typeof DeletePreview>;
 
 export const FormattingRule = z.object({
   id: z.string(),
@@ -129,9 +212,10 @@ export const UserViewPreferences = z.object({
 export type UserViewPreferences = z.infer<typeof UserViewPreferences>;
 
 export const OmnibarResolution = z.object({
-  intent: z.enum(['navigate_card','navigate_list','quick_filter_current_list','action','chat','search','disambiguate']),
+  intent: z.enum(['navigate_card','navigate_list','navigate_create','quick_filter_current_list','action','chat','search','disambiguate']),
   entity: z.string().optional(),
   targetId: z.string().optional(),
+  mode: z.enum(['view','edit','create']).optional(),
   confidence: z.number(),
   alternatives: z.array(z.object({
     entity: z.string().optional(),
@@ -146,3 +230,21 @@ export const OmnibarExecuteResponse = z.object({
   payload: z.unknown().optional()
 });
 export type OmnibarExecuteResponse = z.infer<typeof OmnibarExecuteResponse>;
+
+export const OmnibarHistoryEntry = z.object({
+  log_id: z.string(),
+  created_at: z.string(),
+  original_query: z.string(),
+  refined_query: z.string().nullable().optional(),
+  query_parameters: z.unknown().optional(),
+  query_response_references: z.unknown().optional()
+});
+export type OmnibarHistoryEntry = z.infer<typeof OmnibarHistoryEntry>;
+
+export const OmnibarHistoryResponse = z.object({
+  rows: z.array(OmnibarHistoryEntry),
+  total: z.number(),
+  limit: z.number(),
+  offset: z.number()
+});
+export type OmnibarHistoryResponse = z.infer<typeof OmnibarHistoryResponse>;

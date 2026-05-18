@@ -1,0 +1,595 @@
+# 022 — Generic Entity Delete with Cascade Preview and Multilingual Labels
+# ========================================================================
+# Status:        execution plan (extends 021; no superseding)
+# Extends:       _devel/021_execution_plan.yaml
+# Date:          2026-05-18
+# Author:        Copilot/Claude session, after self-review pass (see section 13).
+#
+# This plan adds a generic DELETE capability (single record + cascade) to the
+# dibaso_ui_runtime from 021, plus a multilingual label catalog so every UI
+# string (entity titles, field labels, cascade descriptions, confirmation
+# messages) is translatable by default.
+
+meta:
+  primary_goal: |
+    Deliver a generic, metadata-driven DELETE flow that:
+      * Adds a "garbage bin" action available in BOTH list (row multi-select)
+        and card (edit mode) for every registered entity.
+      * Performs a dynamic dry-run preview describing the cascade tree
+        (FK-discovered children + plugin-declared logical cascades) before
+        any mutation.
+      * Surfaces an expandable confirmation dialog with localised entity /
+        field / cascade member names and per-table impact counts.
+      * Executes the delete as a single RLS-bound transaction with strict
+        append-only history protection (no row in audit.event_log,
+        collab.notification_event, or workflow.biz_run_event is ever
+        mutated by delete logic).
+      * Treats every user-visible label as a translation key resolved at
+        request time from a per-locale UI catalog (en + de minimum).
+
+  built_on:
+    - _devel/021_execution_plan.yaml (P1 runtime, EntityRegistry, EntityPolicy)
+    - libs/dibaso_ui_runtime (etag.py already in place)
+    - LESSONS_LEARNED.md (history immutability discipline)
+
+  scope_in:
+    - generic DELETE endpoints (preview + commit)
+    - EntityPolicy.authorize_delete
+    - cascade discovery via pg_constraint (DB-declared FKs)
+    - plugin-declared "logical cascade" descriptors (e.g. object-store files)
+    - confirmation dialog with typed-confirmation token
+    - row-select toolbar in GridRenderer
+    - bin button in CardRenderer edit-mode header
+    - new UiLabelsService + per-locale catalog files
+    - soft-delete capability flag (optional per plugin)
+    - multi-row delete with shared cascade preview
+    - audit event emission + notification event emission
+
+  scope_out:
+    - undo / restore from soft-delete (separate plan)
+    - bulk async deletes via job_worker (separate plan)
+    - tombstone / right-to-be-forgotten compliance flows (separate plan)
+    - rewriting of any append-only history table
+    - permanent purging of soft-deleted rows (separate scheduled job)
+
+# -----------------------------------------------------------------------------
+# 0. Repo invariants (extend 021)
+# -----------------------------------------------------------------------------
+invariants:
+  carried_from_021:
+    - AppError only; en + de translations for every code.
+    - rls_connection(pool, ctx) on every DB access.
+    - Notifications via collab.notification_event helper only.
+    - Audit via audit.event_log helper only.
+    - No eval/exec; CEL only via cel-python.
+    - Framework code lives in libs/dibaso_ui_runtime; plugins in libs/dibaso_examples.
+  added_for_delete:
+    - DELETE never mutates audit.event_log, collab.notification_event,
+      workflow.biz_run_event, or any other declared append-only table.
+      The delete itself APPENDS new audit + notification rows describing
+      what was deleted.
+    - Cascade discovery is FK-driven via pg_constraint, NEVER inferred
+      from naming conventions or guesswork. Plugin-declared logical
+      cascades are explicit and policy-checked.
+    - Every user-visible label and message is a translation key.
+      No raw English strings in UI payloads beyond debug fallback.
+    - Soft-delete is opt-in per plugin. Hard-delete is the default.
+    - Confirmation token is typed by the user (entity title) — never
+      bypassed by a query param or boolean default.
+
+# -----------------------------------------------------------------------------
+# 1. Architecture decisions
+# -----------------------------------------------------------------------------
+decision_records:
+
+  DR07_dry_run_then_commit:
+    decision: |
+      Two-call protocol:
+        POST  /v1/ui/data/{entity}/delete-preview   -> returns cascade tree + preview_token
+        DELETE /v1/ui/data/{entity}/{pk}            -> requires If-Match etag + X-Delete-Preview-Token
+                                                       + body {confirmation_text, scope}
+    rationale:
+      - Preview is read-only and safe to call from the dialog without commit risk.
+      - preview_token binds the dry-run snapshot to the commit (TTL 120 s),
+        so the user cannot commit against a stale tree (a related row may
+        have been added between preview and commit).
+      - Two endpoints keep the DELETE verb pure and idempotent in HTTP terms.
+    rejected_alternatives:
+      single_endpoint_with_dry_run_query_param:
+        why_rejected: |
+          Easy to forget the dry_run=false flip; encourages clients to
+          POST a delete with the same body twice; breaks browser caching
+          heuristics; mixes side-effect-free and side-effect requests in
+          one URL.
+
+  DR08_cascade_discovery_source:
+    decision: |
+      Cascade tree is built from THREE explicit sources, in this order:
+        1. pg_constraint FKs that reference the entity's principal table.
+           - ON DELETE CASCADE  -> auto-included, counted.
+           - ON DELETE SET NULL -> shown as "will-detach" branch, counted.
+           - ON DELETE RESTRICT | NO ACTION -> shown as BLOCKER, counted.
+        2. Plugin-declared logical cascades returned by
+           EntityWriter.declare_cascades() (e.g. object-store files).
+           Each declaration carries: kind (delete | detach | blocker),
+           localised label key, count callable.
+        3. Append-only history references (audit.event_log,
+           collab.notification_event, workflow.biz_run_event).
+           - These are ALWAYS shown as "history_preserved" branch with the
+             matched row count, and are NEVER mutated.
+    rationale:
+      - Mirrors the rename_pk discovery in 021 — single, auditable source
+        for "what depends on this row".
+      - Distinguishes auto-cascade vs detach vs blocker vs history at the
+        protocol level so the dialog can render them differently.
+
+  DR09_confirmation_model:
+    decision: |
+      Commit requires:
+        - If-Match: <etag>                              # optimistic concurrency
+        - X-Delete-Preview-Token: <uuid>                # binds dry-run to commit
+        - body.confirmation_text == localised entity title
+          (e.g. "Customer" in en, "Kunde" in de — must match ctx.locale)
+        - body.scope: "single" | "multi"
+        - body.also_delete_blockers: false              # MUST stay false in v1
+      Two failures map to distinct AppError codes:
+        - ENTITY_DELETE_CONFIRMATION_MISMATCH
+        - ENTITY_DELETE_BLOCKED_BY_FK (with meta.blocking_table, meta.blocking_count)
+    rationale:
+      - Typed confirmation defeats accidental keystroke-bin clicks.
+      - Locale-aware text proves the user understood the dialog they saw.
+      - also_delete_blockers reserved for a future, separately reviewed
+        capability; default false avoids escalation surprises.
+    rejected_alternatives:
+      math_captcha_like_rename:
+        why_rejected: |
+          Rename uses captcha because the operation is reversible-ish via
+          alias mapping. Delete is destructive — typed confirmation gives
+          the user direct semantic contact with the action.
+
+  DR10_soft_delete_opt_in:
+    decision: |
+      Plugin may opt-in via EntityPolicy.delete_mode = "soft" | "hard"
+      (default "hard"). Soft mode updates a `deleted_at` column
+      (configurable per plugin) and skips physical row removal; the
+      runtime still performs the same authorisation and confirmation
+      flow, and still emits audit + notification events.
+    why:
+      - Some entities need recoverability (customer is a good candidate);
+        others (transient drafts) should be physically removed.
+      - Opt-in avoids surprising existing plugins.
+    interaction_with_cascade:
+      - Soft-delete on parent does NOT auto-soft-delete FK children unless
+        the plugin declares it. DB CASCADE only triggers on physical
+        DELETE.
+      - If parent is soft AND children are hard, the runtime warns the
+        plugin author at registration time
+        (AppError("ENTITY_DELETE_SOFT_HARD_MISMATCH") with severity=warn).
+
+  DR11_multilingual_labels_catalog:
+    decision: |
+      Introduce a per-locale UI label catalog:
+        libs/dibaso_common/src/dibaso_common/ui_messages/en.json
+        libs/dibaso_common/src/dibaso_common/ui_messages/de.json
+      Key namespace:
+        entity.<entity_key>.title
+        entity.<entity_key>.title_plural
+        entity.<entity_key>.field.<field_key>
+        entity.<entity_key>.relation.<relation_key>
+        entity.<entity_key>.cascade_member.<member_key>
+        ui.delete.dialog.*       # static UI strings
+      Resolution:
+        - New UiLabelsService.resolve(key, locale, **meta) returning the
+          translated string. Locale falls back en -> raw key with WARN log.
+        - EntitySchema and FieldSchema gain OPTIONAL titleKey / labelKey
+          additive fields. If present, runtime resolves at request time
+          using ctx.locale and ships BOTH the key and the resolved text.
+        - Existing hardcoded title / label remain as English fallback.
+    why_separate_from_error_messages:
+      - Error catalog conflates user-facing errors with operational error
+        codes. UI labels are a different concern (no http status, no meta
+        contract) and must be browsable independently by translators.
+    why_in_dibaso_common:
+      - Both runtime and plugins consume labels.
+      - dibaso_common is the safe shared layer; dibaso_ui_runtime depends
+        on it; dibaso_examples depends on it.
+      - Avoids creating a separate locale package in v1.
+
+# -----------------------------------------------------------------------------
+# 2. Component map
+# -----------------------------------------------------------------------------
+components: |
+  libs/dibaso_ui_runtime/src/dibaso_ui_runtime/
+    delete_service.py        # NEW: orchestrates dry-run + commit
+    cascade_discovery.py     # NEW: pg_constraint + plugin cascades + history scan
+    preview_tokens.py        # NEW: in-process TTL store (DEV-ONLY note like captcha)
+    labels_resolver.py       # NEW: light wrapper over dibaso_common.ui_messages
+    writer.py                # EXTEND: delete(ctx, pk, etag, preview_token, confirmation)
+    policy.py                # EXTEND: authorize_delete, delete_mode property
+    router.py                # EXTEND: POST /data/{entity}/delete-preview,
+                             #         DELETE /data/{entity}/{pk}
+
+  libs/dibaso_common/src/dibaso_common/ui_messages/
+    __init__.py              # NEW: resolve(key, locale, **meta)
+    en.json                  # NEW: baseline English UI labels
+    de.json                  # NEW: baseline German UI labels
+
+  libs/dibaso_examples/src/dibaso_examples/
+    customer_ui_plugin.py    # EXTEND: authorize_delete, declare_cascades,
+                             #         delete_mode = "soft" (deleted_at on mdm.party)
+
+  packages/dibaso-ui-contracts/src/index.ts
+    additions:
+      EntitySchema.{titleKey, titlePluralKey, deleteEnabled, deleteMode}
+      FieldSchema.{labelKey}
+      DeletePreview        # NEW response shape
+      CascadeNode          # NEW recursive shape
+      CascadeKind          # enum: cascade | detach | blocker | history_preserved
+
+  packages/dibaso-grid/src/
+    GridRenderer.svelte      # toolbar-right bin button (multi-select aware)
+
+  packages/dibaso-ui-renderer/src/
+    CardRenderer.svelte      # edit-mode header gets bin button when policy allows
+    DeleteDialog.svelte      # NEW: expandable cascade tree + typed confirmation
+
+  apps/ui_shell/src/routes/(app)/e/[entity]/
+    list/+page.svelte        # wires bin button -> DeleteDialog
+    [id]/+page.svelte        # wires bin button -> DeleteDialog -> goto list on success
+
+# -----------------------------------------------------------------------------
+# 3. UI contract additions (additive, no breaking change)
+# -----------------------------------------------------------------------------
+ui_contract:
+  file: packages/dibaso-ui-contracts/src/index.ts
+  additions:
+    EntitySchema:
+      titleKey:         string.optional()      # i18n key for singular title
+      titlePluralKey:   string.optional()      # i18n key for plural title
+      deleteEnabled:    boolean.default(false) # gate at schema level
+      deleteMode:       enum["hard","soft"].default("hard")
+    FieldSchema:
+      labelKey:         string.optional()      # i18n key for field label
+    new_types:
+      CascadeKind: enum["cascade","detach","blocker","history_preserved"]
+      CascadeNode:
+        entityKey:      string
+        tableName:      string
+        labelKey:       string          # localised at resolve time
+        kind:           CascadeKind
+        rowCount:       number
+        children:       array(CascadeNode).default([])
+        sample:         array(object).optional()  # up to 5 sample rows for UX
+      DeletePreview:
+        previewToken:   string          # uuid, TTL 120 s
+        tokenExpiresAt: string          # ISO-8601 UTC
+        targetSummary:
+          entityKey:    string
+          pkValues:     array(string)
+          titleKey:     string
+          recordsResolved: array(object)   # {pk, label, etag}
+        cascadeRoots:   array(CascadeNode)
+        totalImpact:
+          autoDelete:   number
+          detach:       number
+          blockers:     number
+          historyPreserved: number
+        blocked:        boolean          # true if any blocker > 0
+        confirmationPrompt:
+          messageKey:   string           # e.g. "ui.delete.dialog.confirm_prompt"
+          requiredText: string           # localised entity title to be typed
+  rationale:
+    - All additions optional; existing payloads remain valid.
+    - sample is bounded (<= 5) and only included when policy.authorize_get
+      passes for each child row — RLS still applies to sample data.
+    - blocked surfaces a single boolean for FE button-disable logic;
+      detailed counts are in totalImpact.
+
+# -----------------------------------------------------------------------------
+# 4. Generic endpoints (extend 021)
+# -----------------------------------------------------------------------------
+endpoints:
+  added:
+    - "POST   /v1/ui/data/{entity}/delete-preview"
+    - "DELETE /v1/ui/data/{entity}/{pk}"
+  preview_request_body:
+    pkValues: "array(string), minItems=1, maxItems=200"
+  delete_request:
+    headers:
+      - "If-Match: <etag>"
+      - "X-Delete-Preview-Token: <uuid>"
+    body:
+      confirmationText: string
+      scope:            "single | multi"
+      pkValues:         array(string)   # required when scope=multi
+  enforcement_added:
+    - "EntityPolicy.authorize_delete(ctx, pk_values) BEFORE preview AND commit"
+    - "Single rls_connection(pool, ctx) transaction for commit"
+    - "ENTITY_CAPABILITY_UNSUPPORTED if EntitySchema.deleteEnabled is false"
+    - "ENTITY_DELETE_BLOCKED_BY_FK if any blocker present at commit time"
+    - "Preview token store: in-process TTL, single-use; ENTITY_DELETE_PREVIEW_EXPIRED on miss"
+    - "Each commit re-runs cascade discovery and asserts the impact set is a SUBSET of the preview set (no surprise expansion)"
+
+# -----------------------------------------------------------------------------
+# 5. Error catalog additions (en + de)
+# -----------------------------------------------------------------------------
+error_catalog:
+  file_targets:
+    - libs/dibaso_common/src/dibaso_common/error_messages/en.json
+    - libs/dibaso_common/src/dibaso_common/error_messages/de.json
+  entries:
+    ENTITY_DELETE_NOT_SUPPORTED:       { en: "Entity '{entity}' does not support delete.", de: "Entität '{entity}' unterstützt Löschen nicht.", http: 400 }
+    ENTITY_DELETE_BLOCKED_BY_FK:       { en: "Delete blocked by {blocking_count} row(s) in '{blocking_table}'.", de: "Löschen blockiert durch {blocking_count} Zeile(n) in '{blocking_table}'.", http: 409 }
+    ENTITY_DELETE_CONFIRMATION_MISMATCH: { en: "Confirmation text does not match the expected value.", de: "Bestätigungstext stimmt nicht mit dem erwarteten Wert überein.", http: 400 }
+    ENTITY_DELETE_PREVIEW_EXPIRED:     { en: "Delete preview token is missing, expired, or already used.", de: "Lösch-Vorschau-Token fehlt, ist abgelaufen oder bereits verwendet.", http: 410 }
+    ENTITY_DELETE_PREVIEW_DIVERGED:    { en: "Cascade impact changed since preview; please retry.", de: "Kaskadenwirkung hat sich seit der Vorschau geändert; bitte erneut versuchen.", http: 409 }
+    ENTITY_DELETE_HISTORY_PROTECTED:   { en: "Cannot delete from history table '{table}'.", de: "Aus Historientabelle '{table}' kann nicht gelöscht werden.", http: 400 }
+    ENTITY_DELETE_SOFT_HARD_MISMATCH:  { en: "Soft-delete parent with hard-delete child cascade detected for '{entity}'.", de: "Soft-Delete-Eltern mit Hard-Delete-Kind-Kaskade erkannt für '{entity}'.", http: 500 }
+    UI_LABEL_MISSING:                  { en: "UI label '{key}' missing for locale '{locale}'.", de: "UI-Label '{key}' fehlt für Gebietsschema '{locale}'.", http: 500 }
+
+# -----------------------------------------------------------------------------
+# 6. UI label catalog seed
+# -----------------------------------------------------------------------------
+ui_label_catalog:
+  files:
+    - libs/dibaso_common/src/dibaso_common/ui_messages/en.json
+    - libs/dibaso_common/src/dibaso_common/ui_messages/de.json
+  seed_keys:
+    ui.delete.dialog.title:
+      en: "Delete record"
+      de: "Datensatz löschen"
+    ui.delete.dialog.title_plural:
+      en: "Delete {count} records"
+      de: "{count} Datensätze löschen"
+    ui.delete.dialog.confirm_prompt:
+      en: "Type '{required_text}' to confirm permanent deletion."
+      de: "Geben Sie '{required_text}' ein, um das endgültige Löschen zu bestätigen."
+    ui.delete.dialog.cascade_intro:
+      en: "The following related records will be affected:"
+      de: "Die folgenden verwandten Datensätze sind betroffen:"
+    ui.delete.cascade.kind.cascade:           { en: "Will be deleted",           de: "Wird gelöscht" }
+    ui.delete.cascade.kind.detach:            { en: "Will be detached",          de: "Wird abgekoppelt" }
+    ui.delete.cascade.kind.blocker:           { en: "Blocks deletion",           de: "Blockiert das Löschen" }
+    ui.delete.cascade.kind.history_preserved: { en: "Historical entries kept",   de: "Historische Einträge bleiben erhalten" }
+    ui.delete.button.label:                   { en: "Delete",                    de: "Löschen" }
+    ui.delete.button.aria:                    { en: "Delete selected record(s)", de: "Ausgewählte(n) Datensatz/Datensätze löschen" }
+    entity.customer.title:                    { en: "Customer",                  de: "Kunde" }
+    entity.customer.title_plural:             { en: "Customers",                 de: "Kunden" }
+
+# -----------------------------------------------------------------------------
+# 7. Cascade discovery algorithm
+# -----------------------------------------------------------------------------
+cascade_discovery:
+  inputs:
+    - "principal_table:  e.g. mdm.party"
+    - "tenant_id:        ctx.tenant_id"
+    - "pk_values:        list of pk values being deleted"
+    - "plugin_declarations: list[CascadeDeclaration] from EntityWriter.declare_cascades()"
+    - "history_tables:   default [audit.event_log, collab.notification_event, workflow.biz_run_event] (extensible via runtime config)"
+
+  steps:
+    - "FK_SCAN: query pg_constraint for every FK referencing principal_table; capture confdeltype (a=NO ACTION, r=RESTRICT, c=CASCADE, n=SET NULL, d=SET DEFAULT)."
+    - "PARTITION: split into auto_cascade (c), detach (n), blocker (a|r), set_default (d -> treated as detach for v1 but flagged)."
+    - "ROW COUNT per child: SELECT count(*) ... WHERE fk_col = ANY(pk_values) AND tenant_id = $tenant. RLS-bound."
+    - "PLUGIN: append each plugin declaration as a CascadeNode with declared kind + row count from the plugin's count callable (also RLS-bound)."
+    - "HISTORY: for each history table, scan for references via the documented column (audit.event_log.object_id text; collab.notification_event.resource_urn text; workflow.biz_run_event by run_id mapping if applicable). Always kind=history_preserved. NEVER mutate."
+    - "RECURSE: for kind=cascade nodes, recurse into THEIR FK children (depth-bounded, default max_depth=4; AppError ENTITY_DELETE_CASCADE_TOO_DEEP if exceeded)."
+
+  output: DeletePreview (see section 3)
+
+  guarantees:
+    - "Read-only at the DB level; no row changes during preview."
+    - "All SELECTs go through rls_connection(pool, ctx) so RLS applies."
+    - "blocked = true if any node has kind=blocker AND rowCount > 0."
+
+# -----------------------------------------------------------------------------
+# 8. Commit algorithm
+# -----------------------------------------------------------------------------
+commit_algorithm:
+  preconditions:
+    - "EntitySchema.deleteEnabled == true (else ENTITY_DELETE_NOT_SUPPORTED)."
+    - "EntityPolicy.authorize_delete(ctx, pk_values) returns None."
+    - "If-Match matches current etag of every targeted row (else ETAG_MISMATCH)."
+    - "X-Delete-Preview-Token resolves to a non-expired, single-use preview snapshot."
+    - "confirmationText == labels.resolve(entity.titleKey or entity.titlePluralKey, ctx.locale)."
+  steps:
+    - "Open rls_connection; BEGIN; SET LOCAL statement_timeout='15s'."
+    - "SELECT pg_advisory_xact_lock(hashtext(entity_key||':'||pk)) per pk to avoid race with rename/patch."
+    - "Re-run cascade_discovery; assert impact_set ⊆ preview_impact_set (else ENTITY_DELETE_PREVIEW_DIVERGED)."
+    - "If any blocker present -> ENTITY_DELETE_BLOCKED_BY_FK (rollback)."
+    - "Run plugin pre_delete_hook(ctx, pk_values, cascade_preview) if defined."
+    - "Hard mode: DELETE FROM principal_table WHERE pk IN (...) AND tenant_id=$tenant. DB CASCADE handles real FK children."
+    - "Soft mode: UPDATE principal_table SET deleted_at=now() WHERE pk IN (...) AND tenant_id=$tenant."
+    - "Apply plugin logical cascades (object-store deletes etc.) — these are best-effort with explicit error propagation; if any fails, rollback."
+    - "COMMIT."
+    - "After commit: write_audit_event kind='entity.deleted' meta={entity, pk_values, cascade_summary, mode}."
+    - "create_notification_event kind='entity.deleted' audience=tenant_admin data_json=cascade_summary."
+    - "Consume the preview_token (single-use)."
+
+  failure_handling:
+    - "Any AppError during the transaction triggers ROLLBACK."
+    - "Plugin logical cascade failures map to plugin-specific AppError codes."
+    - "After rollback the preview_token is NOT consumed — the user can retry."
+
+# -----------------------------------------------------------------------------
+# 9. UI behaviour
+# -----------------------------------------------------------------------------
+ui_behaviour:
+  list:
+    component: packages/dibaso-grid/src/GridRenderer.svelte
+    rules:
+      - "Toolbar-right slot exposes a bin button when EntitySchema.deleteEnabled && policy.canDelete (server-shipped flag)."
+      - "Button enabled only when >=1 row selected."
+      - "Click -> POST /delete-preview with pkValues -> open DeleteDialog."
+      - "Keyboard shortcut: Shift+Del (a11y-friendly; not Del alone to avoid grid cell-clear conflicts)."
+  card:
+    components:
+      - packages/dibaso-ui-renderer/src/CardRenderer.svelte
+      - packages/dibaso-ui-renderer/src/EditableCardRenderer.svelte
+    rules:
+      - "Bin button appears in edit-mode header only when policy.canDelete."
+      - "Click -> POST /delete-preview -> open DeleteDialog -> on success goto list."
+  dialog:
+    component: packages/dibaso-ui-renderer/src/DeleteDialog.svelte
+    rules:
+      - "Shows target summary (record(s) being deleted) using labels.resolve for titles."
+      - "Renders DeletePreview.cascadeRoots as expandable tree; each leaf shows localised label, kind badge, rowCount, optional sample."
+      - "Kind colour map: cascade=neutral, detach=warning, blocker=danger, history_preserved=info."
+      - "If preview.blocked: confirm button disabled; warning banner cites the first blocker (localised)."
+      - "Confirmation input must equal preview.confirmationPrompt.requiredText (case-sensitive)."
+      - "On submit: DELETE with If-Match + X-Delete-Preview-Token + confirmationText body."
+      - "On AppError ENTITY_DELETE_PREVIEW_EXPIRED or _DIVERGED: re-fetch preview automatically and prompt to re-confirm."
+
+# -----------------------------------------------------------------------------
+# 10. Execution phases
+# -----------------------------------------------------------------------------
+phases:
+
+  P0_baseline:
+    objective: scaffold catalogs, error codes, contract additions, stubs
+    deliverables:
+      - "Add ENTITY_DELETE_* codes to en.json and de.json."
+      - "Create libs/dibaso_common/src/dibaso_common/ui_messages/{en,de}.json with seed keys."
+      - "Create libs/dibaso_common/src/dibaso_common/ui_messages/__init__.py with resolve(key, locale, **meta)."
+      - "Add additive zod fields to packages/dibaso-ui-contracts/src/index.ts."
+      - "Create libs/dibaso_ui_runtime stubs: delete_service.py, cascade_discovery.py, preview_tokens.py, labels_resolver.py (typed signatures + NotImplementedError)."
+    exit_criteria:
+      - "JSON files load; key parity en==de."
+      - "Python imports succeed."
+      - "Existing tests still pass."
+
+  P1_runtime_implementation:
+    objective: real implementations of the new services
+    depends_on: P0
+    deliverables:
+      - "cascade_discovery.py: pg_constraint scan + RLS-bound counts + recursion + history scan."
+      - "preview_tokens.py: in-process TTL store, single-use, default 120s; multi-replica WARN log."
+      - "delete_service.py: orchestration of preview + commit with advisory locks, etag re-check, diverged-impact guard."
+      - "EntityPolicy gains authorize_delete + delete_mode property."
+      - "EntityWriter gains declare_cascades() + delete() default impl + pre_delete_hook hook."
+      - "Router registers POST /data/{entity}/delete-preview and DELETE /data/{entity}/{pk}."
+    tests:
+      unit:
+        - test_cascade_discovery_fk_actions_partition
+        - test_cascade_discovery_recursion_depth_guard
+        - test_cascade_discovery_history_tables_never_returned_as_mutable
+        - test_preview_token_ttl_and_single_use
+        - test_delete_service_etag_mismatch_aborts
+        - test_delete_service_diverged_impact_aborts
+        - test_delete_service_blocker_aborts
+        - test_labels_resolver_fallback_logs_warn
+      contract:
+        - test_router_delete_preview_shape
+        - test_router_delete_requires_all_three_proofs (If-Match, X-Delete-Preview-Token, confirmationText)
+
+  P2_customer_plugin:
+    objective: prove end-to-end on customer
+    depends_on: P1
+    deliverables:
+      - "EntitySchema.deleteEnabled=true, deleteMode='soft'."
+      - "Soft-delete column added to mdm.party (deleted_at timestamptz) via migration."
+      - "Customer plugin declares cascades: person, customer_profile_ext, party_location."
+      - "Customer plugin authorize_delete: tenant_admin role only."
+      - "UI labels en+de seeded for customer.title, .title_plural, .field.* (verbatim copy of existing labels for first pass)."
+    tests:
+      integration:
+        - test_customer_delete_preview_shape
+        - test_customer_soft_delete_marks_deleted_at
+        - test_customer_delete_blocked_when_FK_set_to_restrict
+        - test_customer_delete_does_not_mutate_audit_or_notification_rows
+      e2e:
+        - test_ui_grid_delete_single_row
+        - test_ui_grid_delete_multi_row
+        - test_ui_card_delete_in_edit_mode
+        - test_ui_delete_confirmation_mismatch_blocks
+        - test_ui_delete_blocked_when_dependent_rows
+
+  P3_docs_and_skill:
+    depends_on: P2
+    deliverables:
+      - "Append a section to docs/agents/skills/entity_ui_runtime_pattern.md describing delete + cascade + labels."
+      - "Update .github/copilot-instructions.md 'Generic entity UI runtime' bullets with: delete invariants (history protected; typed confirmation; preview token)."
+      - "Update CONTRIBUTING.md PR checklist with: 'If you added a new entity, declare deleteEnabled + EntityPolicy.authorize_delete + UI labels.'"
+      - "Update libs/dibaso_ui_runtime/AGENT_CHECKLIST.md with delete section."
+
+# -----------------------------------------------------------------------------
+# 11. Definition of done
+# -----------------------------------------------------------------------------
+definition_of_done:
+  - "All new error codes present in en.json AND de.json."
+  - "All UI label keys present in en.json AND de.json under ui_messages."
+  - "Key parity test: tests/lint/test_ui_messages_key_parity.py."
+  - "Soft-delete documented; hard-delete is default and audit-verified."
+  - "Integration test asserts audit.event_log + collab.notification_event row counts UNCHANGED before vs after delete (only INSERTs allowed)."
+  - "No raise HTTPException; only AppError."
+  - "No raw English strings in delete dialog payloads (labelKey resolved server-side)."
+  - "Lessons-learned entry added if any new AI error surfaced during the work."
+
+# -----------------------------------------------------------------------------
+# 12. Risks and mitigations
+# -----------------------------------------------------------------------------
+risks:
+  R01_silent_history_mutation:
+    severity: critical
+    mitigation: "history scan returns kind=history_preserved only; integration test asserts row counts unchanged."
+  R02_preview_commit_divergence:
+    severity: high
+    mitigation: "commit re-runs discovery and rejects if new impact rows appeared (ENTITY_DELETE_PREVIEW_DIVERGED)."
+  R03_runaway_cascade_depth:
+    severity: medium
+    mitigation: "max_depth=4 with ENTITY_DELETE_CASCADE_TOO_DEEP guard; tunable per plugin if needed later."
+  R04_label_catalog_drift:
+    severity: medium
+    mitigation: "lint test enforces en/de key parity for ui_messages, mirroring the existing error_messages parity guarantee."
+  R05_typed_confirmation_locale_mismatch:
+    severity: medium
+    mitigation: "required_text resolved on the SERVER using ctx.locale; client cannot pre-compute and bypass."
+  R06_preview_token_multi_replica:
+    severity: medium
+    mitigation: "in-process store flagged DEV-ONLY; multi-worker WARN at startup; Redis TODO tracked."
+  R07_rls_bypass_on_count:
+    severity: high
+    mitigation: "all count + sample SELECTs use rls_connection(pool, ctx); contract test verifies tenant scoping."
+  R08_soft_delete_orphan_children:
+    severity: medium
+    mitigation: "registration-time check warns when parent=soft and any child cascade is hard; documented in skill doc."
+  R09_grid_del_key_collision:
+    severity: low
+    mitigation: "use Shift+Del; Del alone is reserved for cell-edit clearing semantics."
+  R10_confirmation_phishing_via_titleKey_injection:
+    severity: low
+    mitigation: "titleKey resolution is bounded to keys present in ui_messages catalog; arbitrary keys raise UI_LABEL_MISSING."
+
+# -----------------------------------------------------------------------------
+# 13. Self-review pass (defects found and fixed before implementation)
+# -----------------------------------------------------------------------------
+self_review:
+  V1_defects_caught:
+    D1_history_table_mutation:
+      symptom: "First draft treated history references as 'will detach' branches."
+      fix: "Hard separation into kind=history_preserved; row counts only; no mutation path exists in the algorithm."
+    D2_single_endpoint_dry_run:
+      symptom: "First draft used DELETE with ?dry_run=true."
+      fix: "Replaced with explicit POST /delete-preview + DELETE commit; added preview_token binding."
+    D3_confirmation_via_boolean:
+      symptom: "First draft accepted body.confirmed=true."
+      fix: "Typed localised confirmation (requiredText == title in ctx.locale)."
+    D4_label_strings_inline:
+      symptom: "First draft kept label as English string on the wire."
+      fix: "Added titleKey/labelKey + UiLabelsService + ui_messages catalogs; server resolves; client gets BOTH key and resolved text for re-resolve on locale switch."
+    D5_blockers_silently_skipped:
+      symptom: "First draft would attempt the delete and rely on PG errors."
+      fix: "Discovery surfaces blockers BEFORE commit; explicit ENTITY_DELETE_BLOCKED_BY_FK; PG never sees the failing DELETE."
+    D6_soft_delete_mixed_default:
+      symptom: "First draft made soft-delete the default."
+      fix: "Hard-delete is default; soft-delete is opt-in via EntityPolicy.delete_mode='soft'; mismatch warning at registration."
+    D7_cascade_recursion_unbounded:
+      symptom: "First draft would recurse forever on cyclic FKs."
+      fix: "max_depth=4 with ENTITY_DELETE_CASCADE_TOO_DEEP error code; visited-set guard against cycles."
+    D8_locale_fallback_silent:
+      symptom: "First draft silently returned the key on miss."
+      fix: "UI_LABEL_MISSING warning logged; fallback chain en -> raw key; lint test enforces parity to prevent the case altogether."
+  remaining_open_questions:
+    Q1_blockers_override: "Should authorize_delete have an override path that bypasses blockers for super-admins? Default: NO in v1; new capability + audit reason will be a separate plan."
+    Q2_multi_select_partial_failure: "If 5 records selected and 2 are blocked, do we delete the 3 unblocked? Default: NO; all-or-nothing per request to keep the cascade preview honest."
+    Q3_object_store_logical_cascade_idempotency: "If commit succeeds at DB but logical cascade fails, do we retry? Default: rollback DB; user retries later. A future job-worker-backed two-phase variant is out of scope."

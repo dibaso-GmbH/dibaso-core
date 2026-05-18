@@ -23,6 +23,13 @@ This file indexes all `README.md` files in the repository and summarizes what ea
 - **Key sections:** Try it, Run And Test Locally, Purpose, Why this exists, What makes it different, Use it to build, …
 - **Use this file for:** repo entry point and high-level product/framework overview
 
+### [LESSONS_LEARNED.md](LESSONS_LEARNED.md)
+- **Title:** Lessons Learned — dibaso-core
+- **Audience:** AI assistants and human reviewers
+- **Last reviewed:** 2026-05-18
+- **Summary:** Append-only log of non-trivial AI errors discovered while working on this repo. Every Copilot session that hits a real design/schema mistake must add an entry. Discipline and entry schema documented in [docs/agents/skills/lessons_learned_discipline.md](docs/agents/skills/lessons_learned_discipline.md).
+- **Use this file for:** preventing repeated AI mistakes; consult before planning non-trivial work
+
 ## Apps
 
 ### [apps/agent_api/README.md](apps/agent_api/README.md)
@@ -130,6 +137,14 @@ This file indexes all `README.md` files in the repository and summarizes what ea
 - **Summary:** `dibaso_ai_runtime` is the shared AI-provider runtime layer for the public framework. It provides: - provider abstraction
 - **Key sections:** Purpose, Responsibilities, What this package does not do, Related docs, Testing, Milestone status
 - **Use this file for:** shared library guide describing abstractions and intended consumers
+
+### [libs/dibaso_ui_runtime/README.md](libs/dibaso_ui_runtime/README.md)
+- **Title:** dibaso_ui_runtime
+- **Audience:** humans and AI agents
+- **Last reviewed:** 2026-05-18
+- **Summary:** Framework-level generic entity UI runtime: registry, FastAPI router factory, sparse per-user preferences, default card view builder, math-CAPTCHA, identifier alias mapping. P0 scaffold; full implementation tracked in [_devel/021_execution_plan.yaml](_devel/021_execution_plan.yaml).
+- **Key sections:** Purpose, Status
+- **Use this file for:** shared library guide for the generic entity UI runtime
 
 ### [libs/dibaso_collaboration/README.md](libs/dibaso_collaboration/README.md)
 - **Title:** dibaso_collaboration

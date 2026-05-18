@@ -1,0 +1,122 @@
+# Remediation Plan v1 — Critically reviewed
+# Generated from tests/e2e/last_run.json
+# Source plan: _devel/015_e2e_scenario_test_plan.yaml
+#
+# Result baseline: 14 PASS · 8 FAIL · 1 SKIP / 23 scenarios
+#
+# CRITICAL REVIEW (post-baseline):
+#   - BUG-SEC-001 was reclassified as a SCENARIO ERROR, not a product bug.
+#     dev-fast intentionally runs with dibaso_auth_mode="dev"
+#     (settings.toml.example line 22), and get_security_context returns
+#     a synthetic dev SecurityContext when no Authorization header is
+#     present. The 200 [] response on /v1/workflows is therefore the
+#     contract, not a leak. The scenario must be rewritten to either
+#     (a) test against a keycloak-mode container, or
+#     (b) test cross-tenant RLS isolation by sending two different
+#         x-dibaso-tenant-id headers and asserting different result sets.
+#   - BUG-AI-001's root cause is now CONFIRMED (not "missing env"):
+#     DIBASO_AI_DEMO_MOCK=1 in .env routes the demo endpoint through
+#     dibaso_testkit, which is NOT installed in the runtime docker image.
+#     Two-pronged fix: import-guard the demo endpoint AND set
+#     DEMO_MOCK=0 for live runs.
+
+schema_version: "1.1"
+generated_at: "2026-04-27"
+parent_plan: "_devel/015_e2e_scenario_test_plan.yaml"
+
+baseline_run:
+  pass: 14
+  fail: 8
+  skip: 1
+  xfail: 0
+  artifact: tests/e2e/last_run.json
+
+high:
+
+  - id: BUG-API-001
+    scenarios: [SCEN-SEC-02, SCEN-WF-04]
+    severity: HIGH
+    title: 404 / 422 paths bypass the AppError envelope contract
+    observed: |
+      404: {"detail":"Not Found"}
+      422: {"detail":"Invalid workflow definition: ..."}
+    impact: |
+      docs/development/error-handling-rules.md and copilot-instructions.md
+      promise EVERY error returns an AppError envelope. Two paths violate
+      this: Starlette's default 404 handler and FastAPI's
+      RequestValidationError handler.
+    fix:
+      - Register handlers for StarletteHTTPException and RequestValidationError
+        in libs/dibaso_common/errors.py wrapping into AppError('NOT_FOUND')
+        and AppError('VALIDATION_FAILED', meta={errors:[...]}).
+      - Add NOT_FOUND and VALIDATION_FAILED entries to en.json + de.json.
+    verification: SCEN-SEC-02 expects code=NOT_FOUND; SCEN-WF-04 expects WF_MULTIPLE_START_NODES wrapped in envelope.
+
+  - id: BUG-DEPLOY-001
+    scenarios: [SCEN-WF-01]
+    severity: HIGH
+    title: Deployed core_api image predates the ai_step slice
+    observed: 422 'Input should be human_form, agent_tool, system_step'
+    fix:
+      - docker compose build core-api agent-api mcp-server then up -d
+      - Add make target dev-fast-rebuild
+    verification: Re-run SCEN-WF-01 — expect 200/201.
+
+  - id: BUG-AI-001
+    scenarios: [SCEN-AI-01, SCEN-AI-03]
+    severity: HIGH
+    title: agent_api /v1/ai/demo/chat 500s — testkit module missing in runtime image
+    observed: ModuleNotFoundError dibaso_testkit (ai_runtime_demo.py:32)
+    root_cause_confirmed: DIBASO_AI_DEMO_MOCK=1 forces import of testkit which is dev-only.
+    fix:
+      - Set DIBASO_AI_DEMO_MOCK=0 in .env so demo uses real provider.
+      - Import-guard demo endpoint to emit AppError('AI_DEMO_TESTKIT_MISSING') instead of crash.
+      - Add code AI_DEMO_TESTKIT_MISSING to en+de.json.
+    verification: SCEN-AI-01 expects 200 with content; SCEN-AI-03 expects metric delta ≥ 2.
+
+  - id: BUG-UI-001
+    scenarios: [SCEN-UI-03]
+    severity: HIGH
+    title: UI shell /api/backend proxy returns 400 'Invalid host header'
+    root_cause_hypothesis: SSR proxy issues request to http://core-api:8010 but DIBASO_ALLOWED_HOSTS does not list 'core-api'.
+    fix:
+      - Append core-api,core-api:8010,agent-api,agent-api:8020,mcp-server,mcp-server:8030 to DIBASO_ALLOWED_HOSTS in .env
+    verification: SCEN-UI-03 expects 200.
+
+medium:
+
+  - id: BUG-TEST-001
+    scenarios: [SCEN-BOOT-01]
+    title: Keycloak first-boot exceeds 30s
+    fix: Bump per-service timeout for keycloak in scen_boot_01 to 120s.
+
+  - id: BUG-TEST-002
+    scenarios: [SCEN-BOOT-02]
+    title: 'docker compose ps' hides exited containers
+    fix: Use docker inspect dibaso-core-api-migrator-1 --format '{{.State.Status}}' instead.
+
+  - id: BUG-TEST-003
+    scenarios: [SCEN-SEC-01]
+    title: Scenario miscalibrated for dev auth mode
+    fix: Replace with cross-tenant RLS isolation check; defer keycloak-mode probe.
+
+deferred:
+  - id: GAP-BREADTH-01
+    title: ~33 of 56 inventoried claims uncovered
+    next_step: Phase-2 after the 5 high-severity items are green.
+
+execution_plan:
+  - step: 1
+    action: Update .env (DIBASO_AI_DEMO_MOCK=0 + extend DIBASO_ALLOWED_HOSTS).
+  - step: 2
+    action: Add 404 + 422 handlers + error codes.
+  - step: 3
+    action: Import-guard ai_runtime_demo.py.
+  - step: 4
+    action: Patch scenario runner.
+  - step: 5
+    action: Rebuild core-api agent-api mcp-server.
+  - step: 6
+    action: Re-run scenarios.
+  - step: 7
+    action: Author 017_remediation_plan_v2.yaml.

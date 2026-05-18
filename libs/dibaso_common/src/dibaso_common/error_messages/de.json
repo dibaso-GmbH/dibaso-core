@@ -1,6 +1,9 @@
 {
   "INTERNAL_ERROR": "Ein unerwarteter Fehler ist aufgetreten.",
   "INTERNAL_RETRY_EXHAUSTED": "Wiederholungsversuche ohne Ergebnis erschöpft.",
+  "NOT_FOUND": "Die angeforderte Ressource wurde nicht gefunden.",
+  "VALIDATION_FAILED": "Die Anfrage konnte nicht validiert werden.",
+  "AI_DEMO_TESTKIT_MISSING": "Der KI-Demo-Mock benötigt das Paket dibaso_testkit, welches in diesem Runtime-Image nicht installiert ist.",
 
   "DB_NOT_READY": "Datenbankverbindungspool ist nicht bereit.",
   "DB_URL_NOT_CONFIGURED": "DATABASE_URL ist nicht konfiguriert.",
@@ -54,6 +57,10 @@
   "WF_MULTIPLE_START_NODES": "Mehrere Startknoten gefunden: {nodes}.",
   "WF_UNREACHABLE_NODES": "Unerreichbare Knoten: {nodes}.",
   "WF_UNKNOWN_TASK_KIND": "Unbekannter task_kind: '{kind}'. Verfügbar: {available}.",
+  "WF_AI_OUTPUT_INVALID": "AI-Schritt '{node}' lieferte nach {attempts} Versuchen keine schemakonforme Ausgabe.",
+  "WF_AI_PROVIDER_FAILED": "AI-Schritt '{node}' fehlgeschlagen: Provider '{provider}' Modell '{model}' meldete Fehler '{provider_code}'.",
+  "WF_AI_BUDGET_EXCEEDED": "AI-Schritt '{node}' hat sein Budget überschritten ({reason}).",
+  "WF_AI_MISSING_PROMPT": "AI-Schritt '{node}' fehlt ein erforderliches Eingabefeld: {field}.",
 
   "COMP_UNKNOWN_BUNDLE": "Unbekanntes Paket.",
   "COMP_BUNDLE_ERROR": "{detail}",
@@ -89,6 +96,8 @@
 
   "SERVICE_UNAVAILABLE": "Dienst '{service_id}' ist nicht verfügbar.",
 
+  "OMNIBAR_LOG_NOT_FOUND": "Omnibar-Befehlsprotokoll-Eintrag nicht gefunden.",
+
   "MCP_QUERY_EMPTY": "Abfrage darf nicht leer sein.",
   "MCP_MISSING_TENANT": "Mandantenkontext fehlt.",
   "MCP_RUN_NOT_FOUND": "Workflow-Durchlauf {run_id} nicht gefunden.",
@@ -105,5 +114,39 @@
   "SETTINGS_UPDATE_FAILED": "Benutzereinstellungen konnten nicht aktualisiert werden.",
   "SETTINGS_INVALID_EMAIL": "Ungueltige E-Mail-Adresse: {email}.",
 
-  "VALIDATION_INVALID_REQUEST": "Ungültige Anfrage: {detail}"
+  "VALIDATION_INVALID_REQUEST": "Ungültige Anfrage: {detail}",
+
+  "ENTITY_UNKNOWN": "Die Entität '{entity}' ist nicht registriert.",
+  "ENTITY_UNKNOWN_FIELD": "Das Feld '{field}' existiert für diese Entität nicht.",
+  "ENTITY_FIELD_NOT_EDITABLE": "Das Feld '{field}' ist nicht bearbeitbar.",
+  "ENTITY_CAPABILITY_UNSUPPORTED": "Entität '{entity}' unterstützt '{capability}' nicht.",
+  "ENTITY_FORBIDDEN": "Operation auf '{entity}' nicht erlaubt.",
+  "ETAG_MISMATCH": "Datensatz wurde inzwischen geändert. Bitte neu laden und erneut versuchen.",
+  "ETAG_MISSING": "If-Match-Header ist erforderlich.",
+  "BUSINESS_KEY_TAKEN": "Wert '{value}' für '{field}' ist bereits vergeben.",
+  "BUSINESS_KEY_INVALID": "Wert '{value}' für '{field}' ist ungültig.",
+  "CAPTCHA_REQUIRED": "Captcha erforderlich.",
+  "CAPTCHA_WRONG_ANSWER": "Falsche Captcha-Antwort.",
+  "CAPTCHA_EXPIRED": "Captcha abgelaufen.",
+  "CAPTCHA_ALREADY_USED": "Captcha bereits verwendet.",
+  "PK_RENAME_NOT_ENABLED": "Umbenennen des Primärschlüssels ist für '{entity}' nicht aktiviert.",
+  "PK_RENAME_TARGET_EXISTS": "Ziel-ID existiert bereits.",
+  "PK_RENAME_CAPTCHA_REQUIRED_DOUBLE": "Zwei Captcha-Verifikationen sind für die Primärschlüssel-Umbenennung erforderlich.",
+  "PK_RENAME_FK_NOT_DEFERRABLE": "Primärschlüssel-Umbenennung kann nicht aktiviert werden: Constraint '{constraint_name}' ist nicht aufschiebbar.",
+  "PK_RENAME_CROSS_TENANT_FORBIDDEN": "Tenantübergreifende Primärschlüssel-Umbenennung ist nicht erlaubt.",
+  "PREFS_PAYLOAD_INVALID": "Einstellungs-Payload ist ungültig.",
+  "FIELD_COMPUTED_FROM_UNKNOWN": "Feld '{field}' verweist auf unbekannte berechnete Quelle '{missing}'.",
+  "CUSTOMER_INVALID_COUNTRY_CODE": "Ländercode muss ein zweistelliger ISO-3166-1-Code sein.",
+  "CUSTOMER_INVALID_POSTAL_CODE": "Postleitzahl darf höchstens 16 Zeichen lang sein.",
+  "CUSTOMER_UPDATE_CONFLICT": "Kundenaktualisierung steht im Konflikt mit vorhandenen Daten.",
+
+  "ENTITY_DELETE_NOT_SUPPORTED": "Entität '{entity}' unterstützt Löschen nicht.",
+  "ENTITY_DELETE_BLOCKED_BY_FK": "Löschen blockiert durch {blocking_count} Zeile(n) in '{blocking_table}'.",
+  "ENTITY_DELETE_CONFIRMATION_MISMATCH": "Bestätigungstext stimmt nicht mit dem erwarteten Wert überein.",
+  "ENTITY_DELETE_PREVIEW_EXPIRED": "Lösch-Vorschau-Token fehlt, ist abgelaufen oder bereits verwendet.",
+  "ENTITY_DELETE_PREVIEW_DIVERGED": "Kaskadenwirkung hat sich seit der Vorschau geändert; bitte erneut versuchen.",
+  "ENTITY_DELETE_HISTORY_PROTECTED": "Aus Historientabelle '{table}' kann nicht gelöscht werden.",
+  "ENTITY_DELETE_SOFT_HARD_MISMATCH": "Soft-Delete-Eltern mit Hard-Delete-Kind-Kaskade erkannt für '{entity}'.",
+  "ENTITY_DELETE_CASCADE_TOO_DEEP": "Kaskaden-Tiefenlimit überschritten ({max_depth}).",
+  "UI_LABEL_MISSING": "UI-Label '{key}' fehlt für Gebietsschema '{locale}'."
 }

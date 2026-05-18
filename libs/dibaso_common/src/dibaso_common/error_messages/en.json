@@ -1,6 +1,9 @@
 {
   "INTERNAL_ERROR": "An unexpected error occurred.",
   "INTERNAL_RETRY_EXHAUSTED": "Retry exhausted without result.",
+  "NOT_FOUND": "The requested resource was not found.",
+  "VALIDATION_FAILED": "Request validation failed.",
+  "AI_DEMO_TESTKIT_MISSING": "AI demo mock requires the dibaso_testkit package, which is not installed in this runtime image.",
 
   "DB_NOT_READY": "Database connection pool is not ready.",
   "DB_URL_NOT_CONFIGURED": "DATABASE_URL is not configured.",
@@ -54,6 +57,10 @@
   "WF_MULTIPLE_START_NODES": "Multiple start nodes found: {nodes}.",
   "WF_UNREACHABLE_NODES": "Unreachable nodes: {nodes}.",
   "WF_UNKNOWN_TASK_KIND": "Unknown task_kind: '{kind}'. Available: {available}.",
+  "WF_AI_OUTPUT_INVALID": "AI step '{node}' produced output that did not match the required schema after {attempts} attempts.",
+  "WF_AI_PROVIDER_FAILED": "AI step '{node}' failed: provider '{provider}' model '{model}' returned error '{provider_code}'.",
+  "WF_AI_BUDGET_EXCEEDED": "AI step '{node}' exceeded its budget ({reason}).",
+  "WF_AI_MISSING_PROMPT": "AI step '{node}' is missing a required input field: {field}.",
 
   "COMP_UNKNOWN_BUNDLE": "Unknown bundle.",
   "COMP_BUNDLE_ERROR": "{detail}",
@@ -89,6 +96,8 @@
 
   "SERVICE_UNAVAILABLE": "Service '{service_id}' is unavailable.",
 
+  "OMNIBAR_LOG_NOT_FOUND": "Omnibar command-log entry not found.",
+
   "MCP_QUERY_EMPTY": "Query must not be empty.",
   "MCP_MISSING_TENANT": "Missing tenant context.",
   "MCP_RUN_NOT_FOUND": "Workflow run {run_id} not found.",
@@ -105,5 +114,39 @@
   "SETTINGS_UPDATE_FAILED": "Failed to update user settings.",
   "SETTINGS_INVALID_EMAIL": "Invalid email address: {email}.",
 
-  "VALIDATION_INVALID_REQUEST": "Invalid request: {detail}"
+  "VALIDATION_INVALID_REQUEST": "Invalid request: {detail}",
+
+  "ENTITY_UNKNOWN": "Entity '{entity}' is not registered.",
+  "ENTITY_UNKNOWN_FIELD": "Field '{field}' does not exist on this entity.",
+  "ENTITY_FIELD_NOT_EDITABLE": "Field '{field}' is not editable.",
+  "ENTITY_CAPABILITY_UNSUPPORTED": "Entity '{entity}' does not support '{capability}'.",
+  "ENTITY_FORBIDDEN": "Operation not permitted on '{entity}'.",
+  "ETAG_MISMATCH": "Record was modified by someone else. Please reload and try again.",
+  "ETAG_MISSING": "If-Match header is required.",
+  "BUSINESS_KEY_TAKEN": "Value '{value}' for '{field}' is already used by another record.",
+  "BUSINESS_KEY_INVALID": "Value '{value}' for '{field}' is invalid.",
+  "CAPTCHA_REQUIRED": "Captcha required.",
+  "CAPTCHA_WRONG_ANSWER": "Wrong captcha answer.",
+  "CAPTCHA_EXPIRED": "Captcha expired.",
+  "CAPTCHA_ALREADY_USED": "Captcha already used.",
+  "PK_RENAME_NOT_ENABLED": "Renaming the primary key is not enabled for '{entity}'.",
+  "PK_RENAME_TARGET_EXISTS": "Target id already exists.",
+  "PK_RENAME_CAPTCHA_REQUIRED_DOUBLE": "Two captcha verifications are required for primary key rename.",
+  "PK_RENAME_FK_NOT_DEFERRABLE": "Cannot enable primary key rename: constraint '{constraint_name}' is not deferrable.",
+  "PK_RENAME_CROSS_TENANT_FORBIDDEN": "Cross-tenant primary key rename is not permitted.",
+  "PREFS_PAYLOAD_INVALID": "Preferences payload is invalid.",
+  "FIELD_COMPUTED_FROM_UNKNOWN": "Field '{field}' references unknown computed source '{missing}'.",
+  "CUSTOMER_INVALID_COUNTRY_CODE": "Country code must be a two-letter ISO 3166-1 code.",
+  "CUSTOMER_INVALID_POSTAL_CODE": "Postal code must be at most 16 characters.",
+  "CUSTOMER_UPDATE_CONFLICT": "Customer update conflicts with existing data.",
+
+  "ENTITY_DELETE_NOT_SUPPORTED": "Entity '{entity}' does not support delete.",
+  "ENTITY_DELETE_BLOCKED_BY_FK": "Delete blocked by {blocking_count} row(s) in '{blocking_table}'.",
+  "ENTITY_DELETE_CONFIRMATION_MISMATCH": "Confirmation text does not match the expected value.",
+  "ENTITY_DELETE_PREVIEW_EXPIRED": "Delete preview token is missing, expired, or already used.",
+  "ENTITY_DELETE_PREVIEW_DIVERGED": "Cascade impact changed since preview; please retry.",
+  "ENTITY_DELETE_HISTORY_PROTECTED": "Cannot delete from history table '{table}'.",
+  "ENTITY_DELETE_SOFT_HARD_MISMATCH": "Soft-delete parent with hard-delete child cascade detected for '{entity}'.",
+  "ENTITY_DELETE_CASCADE_TOO_DEEP": "Cascade depth limit exceeded ({max_depth}).",
+  "UI_LABEL_MISSING": "UI label '{key}' missing for locale '{locale}'."
 }

@@ -3,6 +3,7 @@ import { backendJson } from '$lib/server/backend';
 
 export const load: PageServerLoad = async (event) => {
   const entity = event.params.entity;
+  const mode = (event.url.searchParams.get('mode') === 'edit') ? 'edit' : 'view';
   const [entitySchema, listViewSchema, roleProfile, userPrefs, initialData] = await Promise.all([
     backendJson(event, `/v1/ui/entities/${entity}/schema`),
     backendJson(event, `/v1/ui/views/${entity}/default/list`),
@@ -20,5 +21,5 @@ export const load: PageServerLoad = async (event) => {
       })
     })
   ]);
-  return { entity, entitySchema, listViewSchema, roleProfile, userPrefs, initialData };
+  return { entity, mode, entitySchema, listViewSchema, roleProfile, userPrefs, initialData };
 };

@@ -27,6 +27,20 @@ providers:
     half_open_trials: 1
     concurrency_limit: 8
     concurrency_mode: queue
+  vllm_remote:
+    # On-prem vLLM endpoint. Override base_url via DIBASO_AI_BASE_URL.
+    base_url: http://10.2.12.21:8000/v1
+    timeout_seconds: 60
+    max_connections: 20
+    max_keepalive_connections: 10
+    max_attempts: 2
+    retry_delay_seconds: 0.2
+    retry_max_delay_seconds: 2.0
+    circuit_threshold: 3
+    circuit_open_seconds: 30
+    half_open_trials: 1
+    concurrency_limit: 4
+    concurrency_mode: queue
 fallbacks:
   - provider_alias: openai_compat
     model_alias: open-mistral-nemo

@@ -1,0 +1,263 @@
+# Repository Capability Claim Inventory
+# Source-of-truth roll-up of every concrete, testable capability claim
+# made in dibaso-core's public surface (README, ROADMAP, TECHNICAL_README,
+# per-package READMEs, architecture docs).
+#
+# Used as input for _devel/015_e2e_scenario_test_plan.yaml.
+#
+# Generated: 2026-04-27
+
+schema_version: "1.0"
+generated_at: "2026-04-27"
+sources:
+  - README.md
+  - TECHNICAL_README.md
+  - ROADMAP.md
+  - AGENT_CHECKLIST_INDEX.md
+  - README_INDEX.md
+  - docs/architecture/*.md
+  - libs/*/README.md
+  - apps/*/README.md
+  - infra/*/README.md
+  - compose/README.md
+
+claim_groups:
+
+  bootstrapping:
+    - id: BOOT-01
+      claim: "make doctor returns exit 0 when host prerequisites are present"
+      source: README.md
+      evidence: "scripts/dev_prereqs_check.sh, Makefile"
+    - id: BOOT-02
+      claim: "./scripts/dev_fast_up.sh brings up UI/Core/Agent/MCP/Keycloak (5 services) over HTTP on 4173/8010/8020/8030/8080"
+      source: README.md, scripts/dev_fast_up.sh
+    - id: BOOT-03
+      claim: ".env.example is a valid starting point (cp .env.example .env)"
+      source: README.md
+    - id: BOOT-04
+      claim: "Alembic migrations run before core-api starts (core-api-migrator container)"
+      source: compose/README.md
+    - id: BOOT-05
+      claim: "Garage S3 bucket is bootstrapped with default access keys at startup"
+      source: compose/README.md
+
+  health_metrics:
+    - id: OBS-01
+      claim: "Every backend service exposes GET /health and returns 200 when healthy"
+      source: docs/architecture/observability_ai_runtime.md
+      services_in_scope: [core_api, agent_api, mcp_server, enterprise_core_gateway, edge_gateway]
+    - id: OBS-02
+      claim: "Every backend service exposes GET /metrics in Prometheus exposition format"
+      source: docs/architecture/observability_ai_runtime.md
+    - id: OBS-03
+      claim: "x-request-id is propagated end-to-end (echoed in responses; preserved across hops)"
+      source: docs/architecture/observability_ai_runtime.md
+    - id: OBS-04
+      claim: "W3C traceparent header is honored / generated and present in spans"
+      source: docs/architecture/observability_ai_runtime.md
+    - id: OBS-05
+      claim: "Structured JSON logs include request_id, trace_id, route, method, status_code, duration_ms"
+      source: docs/architecture/observability_ai_runtime.md
+    - id: OBS-06
+      claim: "Sensitive keys (authorization, api_key, prompt, secret, token, etc.) are redacted in logs and span attributes"
+      source: docs/architecture/observability_ai_runtime.md
+    - id: OBS-07
+      claim: "Metrics never use tenant_id, principal_id, or raw prompts as labels (cardinality rule)"
+      source: docs/architecture/observability_ai_runtime.md
+
+  security_auth:
+    - id: SEC-01
+      claim: "Keycloak is the identity provider; bearer JWT decoded into SecurityContext (tenant, roles, permissions)"
+      source: TECHNICAL_README.md (Security model)
+    - id: SEC-02
+      claim: "Postgres Row-Level Security (RLS) is enabled on all tenant-scoped tables and enforced by tenant_id"
+      source: TECHNICAL_README.md
+    - id: SEC-03
+      claim: "Domain authorization runs in service code AFTER SecurityContext extraction"
+      source: TECHNICAL_README.md
+    - id: SEC-04
+      claim: "Audit log records request_id, trace_id, capability, target resource, policy outcome for protected actions"
+      source: TECHNICAL_README.md
+    - id: SEC-05
+      claim: "All errors returned via AppError envelope (typed code + message); no raw HTTPException leaks"
+      source: docs/development/error-handling-rules.md
+    - id: SEC-06
+      claim: "Error envelopes are redacted before serialization"
+      source: docs/architecture/observability_ai_runtime.md
+
+  ai_runtime:
+    - id: AI-01
+      claim: "AI runtime is a single abstraction layer; no caller imports openai/httpx directly"
+      source: libs/dibaso_ai_runtime/AGENT_CHECKLIST.md
+    - id: AI-02
+      claim: "Provider config supports env > settings.toml > model-registry.yaml > defaults precedence"
+      source: infra/ai/README.md
+    - id: AI-03
+      claim: "Model registry contains openai_compat, local_vllm, vllm_remote providers"
+      source: infra/ai/model-registry.yaml (post-2026-04-27)
+    - id: AI-04
+      claim: "POST /v1/ai/demo/chat on agent_api proxies through AIRuntimeService and returns content+usage"
+      source: apps/agent_api/src/agent_api/ai_runtime_demo.py
+    - id: AI-05
+      claim: "POST /v1/ai/demo/stream on agent_api yields chunks (NDJSON)"
+      source: apps/agent_api/src/agent_api/ai_runtime_demo.py
+    - id: AI-06
+      claim: "Retry+circuit+concurrency+fallback all metered to dibaso_ai_* Prometheus metrics"
+      source: docs/architecture/observability_ai_runtime.md
+    - id: AI-07
+      claim: "Live on-prem vLLM endpoint (vllm_remote) serves Mistral-Small-4-119B-AWQ-4bit at 10.2.12.21:8000"
+      source: infra/ai/README.md, ROADMAP.md Phase 1.6
+
+  workflows:
+    - id: WF-01
+      claim: "Workflow definitions are YAML, validated at register time, INSERT-ONLY (definition_yaml + definition_hash immutable)"
+      source: docs/architecture/business_workflows.md
+    - id: WF-02
+      claim: "Workflow API: GET /v1/workflows, POST /v1/workflows, POST /v1/workflows/{slug}/runs, GET /v1/workflow-runs/{id} etc. (10 endpoints)"
+      source: docs/architecture/business_workflows.md
+    - id: WF-03
+      claim: "Compiler computes topological order via Kahn's algorithm; rejects unreachable / multi-start / dangling nodes"
+      source: docs/architecture/business_workflows.md
+    - id: WF-04
+      claim: "Gateway conditions evaluated via cel-python (sandboxed) — never eval/exec"
+      source: copilot-instructions.md
+    - id: WF-05
+      claim: "biz_run_event and biz_task_attempt are append-only"
+      source: docs/architecture/business_workflows.md
+    - id: WF-06
+      claim: "ai_step task kind: calls dibaso_ai_runtime; supports JSON-Schema structured output with bounded repair loop"
+      source: ROADMAP.md Phase 1.6, libs/dibaso_workflows/AGENT_CHECKLIST.md
+    - id: WF-07
+      claim: "AI tasks honor AITaskBudget (max_tokens, deadline_ms, max_repair_attempts); failures map to WF_AI_PROVIDER_FAILED / WF_AI_OUTPUT_INVALID"
+      source: copilot-instructions.md
+    - id: WF-08
+      claim: "Three job_worker loops run: workflow_trigger_loop (5s), workflow_ready_task_loop (1s), workflow_timeout_sweeper_loop (5s)"
+      source: docs/architecture/business_workflows.md
+    - id: WF-09
+      claim: "All workflow notifications flow via collab.notification_event → inbox → job_worker delivery; no direct push/email from workflow code"
+      source: copilot-instructions.md
+
+  mcp:
+    - id: MCP-01
+      claim: "MCP server exposes 6 workflow tools (start_workflow, get_workflow_status, list_pending_approvals, approve_task, rewind_run, add_workflow_comment)"
+      source: docs/architecture/business_workflows.md
+    - id: MCP-02
+      claim: "MCP server exposes 10 tools total (workflow + master-data stewardship)"
+      source: TECHNICAL_README.md
+    - id: MCP-03
+      claim: "MCP tool schemas are typed and discoverable"
+      source: docs/architecture/mcp_tool_schemas.md (referenced)
+
+  composition:
+    - id: COMP-01
+      claim: "Core Composition Framework discovers extension manifests, detects conflicts, computes ordering, builds activation plans, persists snapshots"
+      source: TECHNICAL_README.md
+    - id: COMP-02
+      claim: "Activation pipeline: PENDING_REVIEW → APPLYING → ACTIVE/FAILED; emits Prometheus metrics + structured logs"
+      source: ROADMAP.md Phase 0
+    - id: COMP-03
+      claim: "Test gate: extension migrations + standard suite must pass before activation"
+      source: ROADMAP.md Phase 0
+    - id: COMP-04
+      claim: "Bundle examples (customer-master-data-pack) activate end-to-end against a fresh DB"
+      source: examples/customer_master_data_pack/
+
+  collaboration:
+    - id: COLLAB-01
+      claim: "Collab schema has 10 tables (groups, threads, comments, annotations, notification_event, notification_inbox, etc.)"
+      source: TECHNICAL_README.md
+    - id: COLLAB-02
+      claim: "/v1/collab/* routes: threads, comments, annotations, inbox, SSE stream"
+      source: TECHNICAL_README.md
+    - id: COLLAB-03
+      claim: "SSE /v1/collab/stream delivers live updates"
+      source: TECHNICAL_README.md
+    - id: COLLAB-04
+      claim: "6 visibility scopes with internal/external principal boundary; RLS on all collab tables"
+      source: TECHNICAL_README.md
+
+  master_data_flagship:
+    - id: MD-01
+      claim: "GET /v1/customers and detail endpoints return list + per-customer data with metadata-driven shape"
+      source: examples/customer_master_data_stewardship/
+    - id: MD-02
+      claim: "POST /v1/master-data/from-prompt creates a HITL request (prompt → classification → human approval)"
+      source: apps/agent_api routes
+    - id: MD-03
+      claim: "POST /v1/hitl/approve and /v1/hitl/reject transition a pending request to APPROVED/REJECTED"
+      source: apps/agent_api routes
+    - id: MD-04
+      claim: "Five-tier match scoring with extension-scoped thresholds for duplicate detection"
+      source: TECHNICAL_README.md
+    - id: MD-05
+      claim: "Cologne phonetic computed in Rust; Daitch-Mokotoff + Double Metaphone via PG triggers (PG17 fuzzystrmatch)"
+      source: TECHNICAL_README.md
+
+  query_catalog:
+    - id: QC-01
+      claim: "All SQL reads flow through compiled QueryContract with SHA-256 integrity hash and join-safety validation"
+      source: TECHNICAL_README.md
+    - id: QC-02
+      claim: "Runtime loader resolves queries by (snapshot_id, query_key) with in-process cache"
+      source: TECHNICAL_README.md
+    - id: QC-03
+      claim: "Writes are inline and explicitly annotated '# WRITE — not catalog-managed'"
+      source: TECHNICAL_README.md
+
+  ui_shell:
+    - id: UI-01
+      claim: "UI shell on http://localhost:4173 SSR-renders without crashing; / redirects to /login when unauthenticated"
+      source: README.md, apps/ui_shell/src/routes/
+    - id: UI-02
+      claim: "GET /api/backend/[...path] proxy forwards to core_api with x-request-id propagation"
+      source: apps/ui_shell/src/routes/api/backend/
+    - id: UI-03
+      claim: "Dynamic entity routes /e/[entity]/list and /e/[entity]/[id] render from metadata"
+      source: apps/ui_shell/src/routes/(app)/e/
+    - id: UI-04
+      claim: "/workflows and /workflow-runs/[id] pages exist and render"
+      source: apps/ui_shell/src/routes/(app)/
+    - id: UI-05
+      claim: "Static asset bundle includes the renderer + grid packages"
+      source: packages/dibaso-ui-renderer, packages/dibaso-grid
+
+  external_services:
+    - id: EXT-01
+      claim: "enterprise_core_gateway is a facade over EnterpriseCoreClient with retry/circuit/deadline policies"
+      source: TECHNICAL_README.md
+    - id: EXT-02
+      claim: "Capability discovery + graceful degradation when external service unavailable (visible banner, no crash)"
+      source: TECHNICAL_README.md, ServiceAvailabilityBanner.svelte
+    - id: EXT-03
+      claim: "enterprise-core-mock provides a local-dev stub on port 8055"
+      source: compose/docker-compose.dev-fast.yml
+
+  packaging:
+    - id: PKG-01
+      claim: "uv.lock is the canonical Python lockfile; check_lockfiles.py enforces freshness"
+      source: TECHNICAL_README.md
+    - id: PKG-02
+      claim: "pnpm-lock.yaml is the canonical frontend lockfile"
+      source: TECHNICAL_README.md
+    - id: PKG-03
+      claim: "One Docker image per service; multi-stage builds in docker-bake.hcl"
+      source: TECHNICAL_README.md
+
+  localisation_errors:
+    - id: LOC-01
+      claim: "Every error code exists in BOTH error_messages/en.json and de.json"
+      source: copilot-instructions.md
+    - id: LOC-02
+      claim: "User-facing dates/numbers/currency formatted via dibaso_common.locale.formatters; no raw .isoformat() / str()"
+      source: copilot-instructions.md
+    - id: LOC-03
+      claim: "Request locale extracted into ctx.locale on SecurityContext"
+      source: copilot-instructions.md
+
+# ── End of inventory ────────────────────────────────────────────────────
+total_claims: 56
+note: |
+  This is not exhaustive. Phases 3-7 (semantic, wasm, entity-resolution,
+  agent platform, edge) are explicitly planned-only and excluded.
+  Each claim is mapped 1:1 to a scenario id in 015_e2e_scenario_test_plan.yaml
+  where testable.

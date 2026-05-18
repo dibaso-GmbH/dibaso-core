@@ -28,8 +28,15 @@ class AIDemoRequest(BaseModel):
 
 def build_demo_service() -> AIRuntimeService:
     if os.getenv('DIBASO_AI_DEMO_MOCK', '0').strip() in {'1', 'true', 'True'}:
-        from dibaso_ai_runtime.testing import provider_from_asgi_app
-        from dibaso_testkit.vllm_openai_mock import create_vllm_openai_mock_app
+        try:
+            from dibaso_ai_runtime.testing import provider_from_asgi_app
+            from dibaso_testkit.vllm_openai_mock import create_vllm_openai_mock_app
+        except ModuleNotFoundError as exc:
+            from dibaso_common.errors import AppError
+            raise AppError(
+                'AI_DEMO_TESTKIT_MISSING',
+                meta={'missing_module': exc.name or 'dibaso_testkit'},
+            ) from exc
 
         def _factory(request: AIChatRequest):
             app = create_vllm_openai_mock_app(required_api_key=os.getenv('DIBASO_AI_API_KEY', 'test-key'), mode=os.getenv('DIBASO_AI_DEMO_MOCK_MODE', 'ok'))

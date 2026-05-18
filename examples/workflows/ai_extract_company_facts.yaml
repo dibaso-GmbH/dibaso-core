@@ -1,0 +1,44 @@
+# Example: AI extraction workflow.
+#
+# A single ai_step task that extracts structured company facts from a
+# user-provided text blurb using the on-prem vLLM endpoint.
+#
+# Run via the workflow API:
+#   POST /v1/workflows                     (register this YAML)
+#   POST /v1/workflows/ai-extract-company-facts/runs
+#        { "input_json": { "text": "ACME Robotics is ..." } }
+metadata:
+  slug: ai-extract-company-facts
+  version: 0.1.0
+  description: Extract structured company facts from free-form text via an on-prem LLM.
+  owner: dibaso
+  source_kind: CORE
+  enabled: true
+
+nodes:
+  - node_type: task
+    node_key: extract_facts
+    task_kind: ai_step
+    actor_kind: AGENT
+    ai_budget:
+      max_tokens: 256
+      deadline_ms: 90000
+      max_repair_attempts: 2
+      temperature: 0.0
+    output_schema:
+      name: CompanyFacts
+      json_schema:
+        type: object
+        required: [company_name, industry, headquarters_country]
+        properties:
+          company_name: { type: string }
+          industry: { type: string }
+          headquarters_country: { type: string }
+        additionalProperties: false
+    input_mapping:
+      system: "Extract structured company facts from the user's text. Reply with JSON only."
+      user: "{{ run.input_json.text }}"
+      provider_alias: vllm_remote
+      model_alias: cyankiwi/Mistral-Small-4-119B-2603-AWQ-4bit
+
+edges: []

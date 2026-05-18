@@ -1,0 +1,91 @@
+# Remediation Plan v2 — Post-fix findings
+# Generated from tests/e2e/last_run.json (run 2026-04-27 after v1 fixes)
+# Parent: _devel/016_remediation_plan.yaml
+
+schema_version: "1.0"
+generated_at: "2026-04-27"
+parent_plan: "_devel/016_remediation_plan.yaml"
+
+baseline_run_v2:
+  pass: 22
+  fail: 0
+  skip: 1
+  xfail: 0
+  artifact: tests/e2e/last_run.json
+  delta_from_v1: "+8 PASS, -8 FAIL"
+
+# ── Resolved (verified green in v2 run) ───────────────────────────
+resolved:
+  - {id: BUG-API-001, status: RESOLVED, evidence: "SCEN-SEC-02 PASS code=NOT_FOUND; SCEN-WF-04 PASS"}
+  - {id: BUG-DEPLOY-001, status: RESOLVED, evidence: "SCEN-WF-01 registers ai_step task_kind"}
+  - {id: BUG-AI-001, status: RESOLVED, evidence: "SCEN-AI-01 returns content='Pong!'; SCEN-AI-03 metric delta=2"}
+  - {id: BUG-UI-001, status: RESOLVED, evidence: "SCEN-UI-03 PASS"}
+  - {id: BUG-TEST-001, status: RESOLVED, evidence: "SCEN-BOOT-01 PASS within 180s"}
+  - {id: BUG-TEST-002, status: RESOLVED, evidence: "SCEN-BOOT-02 PASS uses docker inspect + correct DB role"}
+  - {id: BUG-TEST-003, status: RESOLVED, evidence: "SCEN-SEC-01 reframed as dev-mode listing PASS"}
+
+# ── Remaining gaps (open) ─────────────────────────────────────────
+open:
+
+  - id: GAP-COVERAGE-01
+    severity: MEDIUM
+    title: "Scenario coverage is 23/56 inventoried claims (41%)"
+    detail: |
+      Claims uncovered today (sample): RLS cross-tenant isolation
+      (SEC-03), collaboration thread + SSE (COLLAB-01..03), MCP tool
+      surface (MCP-01..04), composition activation lifecycle
+      (COMP-01..03), master-data hero flow (MD-01..03), workflow
+      run-to-completion via ai_step (WF-02, WF-03), job_worker loops
+      (WF-05, WF-06), query catalog hash check (QC-01), HITL approve
+      flow (HITL-01..02).
+    next_step: |
+      Implement next batch of scenarios in tests/e2e/run_scenarios.py:
+      author scen_sec_03_rls_isolation, scen_wf_02_run_to_completion,
+      scen_collab_01_thread, scen_mcp_01_tools_list, scen_md_01_register,
+      scen_qc_01_hash, scen_hitl_01_approve.
+    effort: "2-3 sessions"
+
+  - id: GAP-COVERAGE-02
+    severity: MEDIUM
+    title: enterprise-core-mock not in dev-fast
+    detail: |
+      SCEN-EXT-01 SKIP. The mock + job-worker run only under
+      --profile full. This means external-service degradation
+      and async background-loop scenarios cannot run on dev-fast.
+    fix_options:
+      - "Promote enterprise-core-mock + job-worker into dev-fast (small footprint)."
+      - "Or add a 'dev-fast-full' overlay and document which scenarios require it."
+    recommendation: "Promote both into dev-fast; the runtime cost is negligible and the coverage gain is large."
+
+  - id: GAP-CI-01
+    severity: MEDIUM
+    title: Scenario runner not wired into CI
+    detail: "tests/e2e/run_scenarios.py is run manually. Add a GitHub Actions job that brings up dev-fast on a runner with vLLM mock provider, runs the scenarios, and uploads last_run.json as an artifact."
+    risk: "Without CI, regressions in 404/422 envelope contract or other end-to-end behaviors will not be caught at PR time."
+
+  - id: GAP-DOC-01
+    severity: LOW
+    title: ai_step + e2e workflow not documented in user-facing docs
+    detail: "docs/architecture and docs/development cover ai_step internals, but the demo run procedure (set DIBASO_AI_DEMO_MOCK=0, hit /v1/ai/demo/chat) is not in a quickstart."
+    fix: "Add docs/development/e2e-quickstart.md with the runner invocation and scenario inventory."
+
+  - id: GAP-RUNNER-01
+    severity: LOW
+    title: Scenario runner has thin warm-up loop
+    detail: "First post-rebuild invocation suffered ConnectionReset because the loop exited after ~16s. Add a per-service health probe with 60s budget BEFORE running scenarios."
+    fix: "Move wait_for_http for all 4 backend bases into a setUp phase; bail with clear message if any not ready."
+
+  - id: GAP-RUNNER-02
+    severity: LOW
+    title: SCEN-WF-01 dirty-state behaviour
+    detail: "The runner now accepts 409 'already registered' as PASS for idempotency. This is correct for repeat runs but masks a real registration regression. Add a follow-up SCEN-WF-01b that POSTs with a unique slug-version to exercise the success path."
+
+# ── Execution plan for v2 cycle ──────────────────────────────────
+execution_plan:
+  - {step: 1, action: "Promote enterprise-core-mock + job-worker into dev-fast (GAP-COVERAGE-02)."}
+  - {step: 2, action: "Add 7 new scenarios for un-covered claim groups (GAP-COVERAGE-01)."}
+  - {step: 3, action: "Wire scenario runner into CI as a GitHub Actions job (GAP-CI-01)."}
+  - {step: 4, action: "Author docs/development/e2e-quickstart.md (GAP-DOC-01)."}
+  - {step: 5, action: "Harden runner warm-up + add SCEN-WF-01b (GAP-RUNNER-01/02)."}
+  - {step: 6, action: "Re-run scenarios — expect ≥ 30/30 PASS."}
+  - {step: 7, action: "Author 018_remediation_plan_v3.yaml from any new failures."}

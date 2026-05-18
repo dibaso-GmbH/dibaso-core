@@ -1,10 +1,12 @@
 FROM python:3.14-slim AS builder
 
 WORKDIR /app
+COPY libs/dibaso_common libs/dibaso_common
 COPY libs/dibaso_enterprise_core_contracts libs/dibaso_enterprise_core_contracts
 COPY apps/mocks/enterprise_core_mock apps/mocks/enterprise_core_mock
 
 RUN pip install --no-cache-dir \
+    libs/dibaso_common \
     libs/dibaso_enterprise_core_contracts \
     apps/mocks/enterprise_core_mock
 

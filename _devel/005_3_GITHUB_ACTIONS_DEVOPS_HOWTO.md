@@ -1,9 +1,15 @@
 # GitHub Actions / CI/CD / DevOps HOWTO for dibaso-core
 
+> **Status: Implemented** (2026-04-15).  All in-repo deliverables are in
+> place.  Only manual GitHub settings (rulesets, environments, Dependabot
+> activation, CodeQL) remain — see the _Manual setup_ sections below.
+
 This guide explains the **manual repository and organization setup** required to make dibaso-core state of the art for CI/CD, branch protection, releases, and supply-chain security.
 
-It complements the machine-readable implementation plan:
-- `github_actions_devops_state_of_the_art_v1`
+It complements:
+- Implementation plan: `_devel/005_2_github_actions_devops_state_of_the_art.yaml` (status: implemented)
+- Live HOWTO: `docs/development/GITHUB_ACTIONS_DEVOPS_HOWTO.md`
+- Policy doc: `docs/architecture/github_devops_policy.md`
 
 ---
 
@@ -46,75 +52,36 @@ The current `ci` workflow is already solid for a framework repo:
 - compose validation
 - a free-threaded smoke build
 
-### Main gaps
-- no explicit `permissions:` blocks
-- actions are referenced by mutable major tags
-- no `merge_group` trigger for merge queue compatibility
-- no `concurrency` controls
-- no `timeout-minutes`
-- no reusable workflows
-- no CODEOWNERS in-repo
-- no Dependabot config
-- no Dependency Review workflow
-- no CodeQL workflow
-- no tag-triggered release/publish workflow
-- no artifact attestations
-- no documented GitHub rulesets / environment configuration
+### Gaps addressed ✅
+
+All of the following gaps have been resolved:
+
+- ~~no explicit `permissions:` blocks~~ → all 8 workflows have explicit `permissions:`
+- ~~actions are referenced by mutable major tags~~ → all pinned to immutable SHAs
+- ~~no `merge_group` trigger~~ → `ci.yml` triggers on `merge_group`
+- ~~no `concurrency` controls~~ → `ci.yml` and `release.yml` have concurrency groups
+- ~~no `timeout-minutes`~~ → every job has `timeout-minutes`
+- ~~no reusable workflows~~ → 3 reusable workflows (python, frontend, release-build)
+- ~~no CODEOWNERS in-repo~~ → `.github/CODEOWNERS` (42 lines)
+- ~~no Dependabot config~~ → `.github/dependabot.yml` with grouped actions updates
+- ~~no Dependency Review workflow~~ → `.github/workflows/dependency-review.yml`
+- ~~no CodeQL workflow~~ → `.github/workflows/codeql.yml` (Python + JS/TS)
+- ~~no tag-triggered release/publish workflow~~ → `.github/workflows/release.yml`
+- ~~no artifact attestations~~ → `attest-build-provenance` in release workflow
+- ~~no documented GitHub rulesets / environment configuration~~ → HOWTO + policy doc
 
 ---
 
-## 3. Create CODEOWNERS
+## 3. CODEOWNERS ✅
 
-Create:
+Implemented at `.github/CODEOWNERS`.
 
-- `.github/CODEOWNERS`
+Actual ownership map uses two teams:
+- `@dibaso-GmbH/core-team` — all application, library, frontend, script, doc, and CI code
+- `@dibaso-GmbH/infra-team` — `/infra/`, `/compose/`, `/docker/`
 
-Recommended starting ownership map:
-
-```text
-# Root policy and docs
-/README.md @dibaso/maintainers
-/TECHNICAL_README.md @dibaso/maintainers
-/ROADMAP.md @dibaso/maintainers
-/docs/ @dibaso/maintainers
-
-# CI / workflow policy
-/.github/ @dibaso/maintainers
-/scripts/ @dibaso/maintainers
-
-# Core apps
-/apps/core_api/ @dibaso/core
-/apps/agent_api/ @dibaso/agents
-/apps/mcp_server/ @dibaso/agents
-/apps/ui_shell/ @dibaso/frontend
-/apps/job_worker/ @dibaso/platform
-/apps/enterprise_core_gateway/ @dibaso/platform
-/apps/edge_gateway/ @dibaso/platform
-
-# Shared libs
-/libs/dibaso_common/ @dibaso/platform
-/libs/dibaso_ai_runtime/ @dibaso/agents
-/libs/dibaso_composition/ @dibaso/platform
-/libs/dibaso_testkit/ @dibaso/platform
-/libs/dibaso_examples/ @dibaso/examples
-/libs/dibaso_query_contracts/ @dibaso/platform
-/libs/dibaso_query_catalog/ @dibaso/platform
-/libs/dibaso_query_introspection/ @dibaso/platform
-
-# Frontend packages
-/packages/ @dibaso/frontend
-
-# Infra
-/infra/ @dibaso/platform
-/compose/ @dibaso/platform
-/docker/ @dibaso/platform
-
-# Rust
-/crates/ @dibaso/rust
-/libs/dibaso_rust_bindings/ @dibaso/rust
-```
-
-Adjust team names to your actual GitHub organization teams.
+> **Prerequisite**: Create these teams in the `dibaso-GmbH` GitHub organization
+> before CODEOWNERS enforcement takes effect.
 
 ---
 
@@ -151,16 +118,20 @@ Recommended rules:
 
 ---
 
-## 5. Add required status checks
+## 5. Required status checks ✅
 
-Once workflows are stabilized, add required checks in the ruleset.
+The following stable check names should be configured as required in the
+default-branch ruleset:
 
-Recommended stable required checks:
-- Python CI
-- Frontend CI
-- Security checks
-- Release verification
-- Integration tests
+| Required Check Name | Workflow / Job |
+|---------------------|----------------|
+| `ci / ci-python / lint-and-tests` | `reusable-python-ci.yml` → `lint-and-tests` |
+| `ci / ci-python / integration-docker` | `reusable-python-ci.yml` → `integration-docker` |
+| `ci / ci-frontend / frontend` | `reusable-frontend-ci.yml` → `frontend` |
+| `ci / ci-release-build / release-verify` | `reusable-release-build.yml` → `release-verify` |
+
+**Advisory jobs** (not required): `rust-bindings` (continue-on-error),
+`free-threaded-smoke`.
 
 ### Important
 Required check names should be **stable**.  
@@ -171,7 +142,10 @@ Required status checks must have completed successfully in the repository recent
 
 ---
 
-## 6. Add merge queue support
+## 6. Merge queue support ✅
+
+The `ci.yml` workflow already includes `merge_group` in its triggers.
+Merge queue can be enabled in GitHub Settings at any time without code changes.
 
 If you enable merge queue:
 
@@ -187,7 +161,7 @@ Without `merge_group`, merge queue will not work properly with GitHub Actions re
 
 ---
 
-## 7. Configure environments
+## 7. Environments (manual setup required)
 
 Create GitHub **Environments** for gated release/publish steps.
 
@@ -245,15 +219,17 @@ If publishing container images to GitHub Container Registry:
 - standardize image names
 
 Recommended naming:
-- `ghcr.io/<org>/dibaso-core-api`
-- `ghcr.io/<org>/dibaso-agent-api`
+- `ghcr.io/dibaso-GmbH/dibaso-core-api`
+- `ghcr.io/dibaso-GmbH/dibaso-agent-api`
 - etc.
 
 ---
 
-## 10. Artifact attestations
+## 10. Artifact attestations ✅
 
-Enable build provenance for:
+Implemented in `.github/workflows/release.yml` using `actions/attest-build-provenance`.
+
+Enabled build provenance for:
 - release zips
 - wheels/sdists
 - container images
@@ -271,17 +247,19 @@ This should become part of release validation.
 
 ---
 
-## 11. Dependabot
+## 11. Dependabot ✅
 
-Create:
-- `.github/dependabot.yml`
+Implemented at `.github/dependabot.yml`.
 
-Recommended ecosystems:
+Configured ecosystems:
 - `github-actions`
 - `pip`
 - `npm`
 - `cargo`
 - `docker`
+
+GitHub Actions updates are **grouped** into single PRs to reduce reviewer fatigue
+from SHA-pinned action updates.
 
 Recommended policy:
 - weekly or biweekly updates
@@ -293,13 +271,10 @@ Dependabot-triggered workflows have restrictions; keep your workflows compatible
 
 ---
 
-## 12. Dependency Review
+## 12. Dependency Review ✅
 
-Add a workflow using the Dependency Review action on pull requests.
-
-Use it to fail PRs that introduce:
-- known vulnerabilities above a chosen severity
-- optionally disallowed licenses or scopes
+Implemented at `.github/workflows/dependency-review.yml`.
+Fails PRs that introduce dependencies with high-severity vulnerabilities.
 
 This is especially important for:
 - GitHub Actions changes
@@ -308,23 +283,27 @@ This is especially important for:
 
 ---
 
-## 13. Code scanning / CodeQL
+## 13. Code scanning / CodeQL ✅
 
-Enable GitHub CodeQL / code scanning.
+Implemented at `.github/workflows/codeql.yml`.
 
-### Simplest path
-Use **default setup** if it works well for the repo.
+Covers:
+- ✅ Python
+- ✅ JavaScript / TypeScript
+- ❌ Rust (not supported by CodeQL — consider `cargo audit`)
 
-### Advanced path
-Use a committed workflow if you need more control.
+Runs on push to `main`, PRs, and weekly (scheduled Mondays 06:00 UTC).
 
-At minimum, document which approach you chose.
+### Alternative: Default Setup
+You can switch to GitHub’s default CodeQL setup via **Settings → Code security → Code scanning**
+and remove the workflow file.
 
 ---
 
-## 14. Action pinning policy
+## 14. Action pinning policy ✅
 
-All workflow actions should be pinned to **full-length SHAs**.
+All workflow actions are pinned to **full-length SHAs** with human-readable
+version comments.
 
 ### Why
 This is GitHub’s strongest immutability guidance for action references.
@@ -337,9 +316,9 @@ When updating an action:
 
 ---
 
-## 15. Least-privilege workflow permissions
+## 15. Least-privilege workflow permissions ✅
 
-Every workflow/job should explicitly set `permissions:`.
+Every workflow/job has explicit `permissions:` blocks.
 
 Recommended default:
 ```yaml
@@ -357,17 +336,21 @@ Do not rely on broad default token permissions.
 
 ---
 
-## 16. Concurrency and timeouts
+## 16. Concurrency and timeouts ✅
 
-Recommended:
-- add `concurrency` groups so repeated pushes to the same branch/PR cancel older runs
-- add `timeout-minutes` to every job
+All jobs have `timeout-minutes`. Both `ci.yml` and `release.yml` have concurrency groups.
 
-Example concurrency pattern:
+Implemented concurrency patterns:
 ```yaml
+# ci.yml
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ci-${{ github.ref }}
   cancel-in-progress: true
+
+# release.yml
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false  # Never cancel a release in progress.
 ```
 
 Exception:
@@ -375,36 +358,26 @@ Exception:
 
 ---
 
-## 17. Reusable workflows
+## 17. Reusable workflows ✅
 
-Move common logic into reusable workflows:
-- Python CI
-- Frontend CI
-- Security checks
-- Release build
+Implemented:
+- `.github/workflows/reusable-python-ci.yml` — lint, unit tests, contract tests, integration
+- `.github/workflows/reusable-frontend-ci.yml` — typecheck, lint, test
+- `.github/workflows/reusable-release-build.yml` — release zip build + compose validation
 
-Use `workflow_call` to invoke them.
-
-This keeps:
-- required checks stable
-- policy centralized
-- future repos easier to manage
+Orchestrated by `.github/workflows/ci.yml` via `workflow_call`.
 
 ---
 
-## 18. Caching
+## 18. Caching ✅
 
 ### uv
-Use uv’s cache directory for caching.  
-You can determine it with `uv cache dir`.
+Cached via `astral-sh/setup-uv` with `enable-cache: true` and
+`cache-dependency-glob: "uv.lock"`.
 
 ### pnpm
-Use setup-node cache support or explicit cache tied to:
-- `pnpm-lock.yaml`
-
-### Important
-Do not cache `node_modules` by default.  
-Prefer caching the package manager store.
+Cached via `actions/setup-node` with `cache: pnpm` and
+`cache-dependency-path: pnpm-lock.yaml`.
 
 ---
 
@@ -432,34 +405,44 @@ After implementing the workflows and docs, manually verify:
 
 ---
 
-## 20. Recommended rollout order
+## 20. Rollout order (completed)
 
-1. Add `CODEOWNERS`
-2. Refactor workflows into reusable pieces
-3. Add explicit permissions, concurrency, and timeouts
-4. Add merge_group triggers
-5. Add Dependabot + Dependency Review
-6. Add CodeQL
-7. Add release workflow
-8. Add PyPI Trusted Publishing
-9. Add artifact attestations
-10. Configure rulesets and environments
-11. Document everything in the HOWTO and root docs
+All in-repo steps are done. Executed order:
+
+1. ✅ Refactored workflows into reusable pieces (GA-001)
+2. ✅ Added CODEOWNERS (GA-010)
+3. ✅ Added explicit permissions (GA-002)
+4. ✅ Pinned all actions to SHAs (GA-003)
+5. ✅ Added concurrency, timeouts, merge_group (GA-004)
+6. ✅ Added dependency caching (GA-005)
+7. ✅ Added Dependabot + Dependency Review + CodeQL (GA-006)
+8. ✅ Added release workflow (GA-007)
+9. ✅ Added artifact attestations (GA-008)
+10. ✅ Documented HOWTO and policy (GA-013)
+11. ✅ Updated README, TECHNICAL_README, CONTRIBUTING, SECURITY
+
+**Remaining manual steps:**
+- Configure rulesets and required checks in GitHub Settings
+- Create `release` environment → uncomment `environment: release` in `release.yml`
+- Enable Dependabot alerts + version updates
+- Enable CodeQL / code scanning
+- Create `@dibaso-GmbH/core-team` and `@dibaso-GmbH/infra-team` teams
 
 ---
 
-## 21. Suggested docs to add/update
+## 21. Docs added/updated ✅
 
-Add:
-- `docs/development/GITHUB_ACTIONS_DEVOPS_HOWTO.md`
-- `docs/architecture/github_devops_policy.md`
+Added:
+- ✅ `docs/development/GITHUB_ACTIONS_DEVOPS_HOWTO.md`
+- ✅ `docs/architecture/github_devops_policy.md`
 
-Update:
-- `README.md`
-- `TECHNICAL_README.md`
-- `ROADMAP.md`
-- `SECURITY.md`
-- `CHECKLIST_INDEX.md`
+Updated:
+- ✅ `README.md` — CI/CD section, key docs table
+- ✅ `TECHNICAL_README.md` — CI/CD links
+- ✅ `CONTRIBUTING.md` — CI pipeline section
+- ✅ `SECURITY.md` — Automated security scanning section
+- ✅ `README_INDEX.md` — regenerated
+- ✅ `AGENT_CHECKLIST_INDEX.md` — regenerated
 
 ---
 
@@ -481,6 +464,9 @@ Do not call the repo “state of the art” in GitHub-native DevOps until all of
 
 ---
 
-If you want, I can also turn this into:
-- a **repo-integrated docs file** under `docs/development/`, or
-- generate an **updated CI/CD plan YAML** that incorporates any preferences you have about PyPI publishing, GHCR naming, or whether you want merge queue enabled immediately.
+> **Note**: The live, maintained versions of this guidance are:
+> - `docs/development/GITHUB_ACTIONS_DEVOPS_HOWTO.md` (manual GitHub settings)
+> - `docs/architecture/github_devops_policy.md` (governance policy)
+>
+> This `_devel/` file is the original planning document and is kept for
+> historical reference.

@@ -258,6 +258,13 @@ services:
     env_file: ../.env
     environment:
       DIBASO_MOCK_SEED_DATA: "true"
+      DATABASE_URL: postgres://dibaso:dibaso@postgres:5432/dibaso
+      # DIBASO_AI_BASE_URL / DIBASO_AI_MODEL_ALIAS / DIBASO_AI_API_KEY
+      # are inherited from env_file (../.env) so the mock can call
+      # the on-prem vLLM RAG endpoint.
+    depends_on:
+      postgres:
+        condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "curl -f http://localhost:8055/health"]
       interval: 5s

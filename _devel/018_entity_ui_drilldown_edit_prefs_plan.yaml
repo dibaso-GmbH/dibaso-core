@@ -1,0 +1,354 @@
+# 018 — Generic Entity UI: drill-down, full edit (with cascading + PK rename), per-user visibility prefs
+# ---------------------------------------------------------------------------
+# Status:    plan-only (no code changes yet)
+# Author:    Copilot session 2026-05-18
+# Scope:     ui_shell + dibaso-ui-renderer + dibaso-grid + dibaso_examples (customer
+#            backend) + agent skill docs
+# Drives:    user request "1) list→card drill-down (close returns), 2) full edit
+#            including joined fields + PK rename with math-CAPTCHA, 3) per-user
+#            visible-field customisation for grids and forms"
+# ---------------------------------------------------------------------------
+
+meta:
+  decisions:
+    scope: plan_only
+    backend_strategy: extend_customer_specific_patch     # not generic plugin path (yet)
+    pk_rename_target: party_id_and_customer_no           # user explicitly opted in to the risky true-PK case
+    prefs_scope: per_user_persistent_only                # uses existing ui.user_view_preference table
+    skills_update: new_skill_doc_plus_copilot_instructions_pointer
+  non_goals:
+    - generic /v1/ui/data/{entity}/{id} writer plugin registry (defer; current pattern stays customer-specific)
+    - per-session ephemeral pref overlays
+    - bulk inline grid editing (card-only edits in this iteration)
+    - field-level RLS / per-role hide masks (defer)
+
+# ---------------------------------------------------------------------------
+inventory_recap:                 # what already exists; this plan builds on it, not over it
+  routes:
+    list:   apps/ui_shell/src/routes/(app)/e/[entity]/list/+page.{svelte,server.ts}
+    card:   apps/ui_shell/src/routes/(app)/e/[entity]/[id]/+page.{svelte,server.ts}     # already entity-generic
+    new:    apps/ui_shell/src/routes/(app)/e/[entity]/new/
+  contracts:
+    file:   packages/dibaso-ui-contracts/src/index.ts
+    types:  [EntitySchema, ListViewSchema, CardViewSchema, RoleProfile, UserViewPreferences]
+    confirmed_fields:
+      - EntitySchema.fields[].editable
+      - ListViewSchema.columns
+      - RoleProfile.{defaultVisibleColumns, defaultExpandedSections}
+      - UserViewPreferences.{hiddenColumns, columnOrder, columnWidths, pinnedColumns, sort, filters, expandedSections, formattingOverrides}
+  components:
+    grid:    packages/dibaso-grid/src/{GridRenderer.svelte, buildColumnDefs.ts, extractGridState.ts}
+    card:    packages/dibaso-ui-renderer/src/{CardRenderer.svelte, EditableCardRenderer.svelte, SectionRenderer.svelte, FieldRenderer.svelte}
+  backend_customer:
+    file: libs/dibaso_examples/src/dibaso_examples/ui_customer_views.py
+    endpoints:
+      - GET    /v1/ui/entities/customer/schema
+      - GET    /v1/ui/views/customer/default/{list,card}
+      - GET    /v1/ui/role-profiles/customer/default
+      - GET|PUT /v1/ui/preferences/customer/default
+      - POST   /v1/ui/data/customer/list
+      - GET    /v1/ui/data/customer/{party_id}
+      - PATCH  /v1/ui/data/customer/{party_id}    # currently only first_name, last_name, delivery_instructions
+      - POST   /v1/ui/data/customer
+  db:
+    file: libs/dibaso_examples/src/dibaso_examples/sqlalchemy_models.py
+    tables_in_play:
+      - mdm.party            (party_id PK, tenant_id)
+      - mdm.person           (first_name, last_name; FK party)
+      - mdm.customer_profile_ext (customer_no UNIQUE(tenant,customer_no), delivery_instructions; FK party)
+      - mdm.party_location   (FK party, FK location)
+      - mdm.location         (street_line, postal_code, city, country_code)
+    prefs_table:
+      ddl_file: infra/postgres/initdb/01_base.sql
+      table:    ui.user_view_preference (tenant_id, principal_id, entity_key, view_key, payload jsonb)
+
+  gaps:
+    - card page has no "Close" button that returns to list
+    - PATCH customer does not write address (party_location → location), full_name (person.first/last), or customer_no
+    - no business-key rename flow, no math-CAPTCHA, no audit log entry for rename
+    - no true-PK rename flow (party_id) — recursive FK cascade needed
+    - CardRenderer/SectionRenderer ignore roleProfile.defaultExpandedSections and userPrefs.expandedSections
+    - buildColumnDefs ignores userPrefs.columnOrder and roleProfile.defaultVisibleColumns when no userPrefs supplied
+    - no UI to edit prefs (column chooser, section chooser)
+
+# ---------------------------------------------------------------------------
+deliverable_1_drilldown:
+  summary: clicking a row in the list opens the card view; a "Close" button returns to list
+  ux_contract:
+    - single-click on any data cell → navigate to /e/{entity}/{id} (view mode)
+    - card page header shows: back-arrow + "Close" + entity title + mode toggle (view/edit) + actions menu
+    - "Close" returns to /e/{entity}/list preserving sort/filter/scroll via SvelteKit history
+    - escape key when card has no dirty form → same as Close
+    - escape when dirty edit form → confirm-discard dialog
+  files_to_touch:
+    - packages/dibaso-grid/src/GridRenderer.svelte
+        change: add onRowClicked prop; emit row.{primaryKey} value
+    - packages/dibaso-grid/src/buildColumnDefs.ts
+        change: no change required if click is handled at grid-level
+    - apps/ui_shell/src/routes/(app)/e/[entity]/list/+page.svelte
+        change: pass onRowClicked={(id) => goto(`/e/${entity}/${id}`)}
+                pass entitySchema.primaryKey so grid knows which field to send
+    - apps/ui_shell/src/routes/(app)/e/[entity]/[id]/+page.svelte
+        change: add CloseButton component; uses goto(`/e/${entity}/list`)
+                handle Escape via onkeydown on the page; check dirty state from EditableCardRenderer
+    - packages/dibaso-ui-renderer/src/CardRenderer.svelte
+        change: emit `dirty` event from EditableCardRenderer; card page subscribes
+  acceptance:
+    - test:  tests/e2e/test_ui_grid_render.py extended: click row 0, assert URL ends with /e/customer/<party_id>
+    - test:  new tests/e2e/test_ui_card_close.py:
+        - open card → click Close → URL ends /e/customer/list and grid still has 15 rows
+        - open card in edit mode → modify field → Escape → confirm dialog visible
+  effort_estimate: small  (≈1 day)
+
+# ---------------------------------------------------------------------------
+deliverable_2_full_edit_and_rename:
+  summary: every visible card field is editable; joined fields cascade-write; both
+           customer_no (business key) and party_id (true PK) can be renamed with
+           a math-CAPTCHA gate
+  parts:
+
+    2a_field_editability:
+      change_schema:
+        file: libs/dibaso_examples/src/dibaso_examples/ui_customer_views.py
+        function: _customer_entity_schema  (≈L156)
+        edits:
+          # everything visible in card becomes editable; join fields stay editable but
+          # are cascaded by the backend (UI does not need to know they are joined)
+          - full_name:             editable=False stays (it is computed; user edits first_name+last_name)
+          - first_name, last_name: editable=True (already)
+          - street_line, postal_code, city, country_code: flip editable to True
+          - customer_no:           editable=False at row-form level; rename only via dedicated action button
+          - delivery_instructions: editable=True (already)
+      ux_note:
+        - card form groups: Identity (first/last/customer_no), Address (street/postal/city/country), Delivery (delivery_instructions)
+        - "Rename customer_no" button in Identity panel header
+        - "Rename party_id (advanced)" hidden behind ⋯ menu, marked "irreversible"
+
+    2b_backend_cascading_patch:
+      file: libs/dibaso_examples/src/dibaso_examples/ui_customer_views.py
+      function: customer_update (PATCH /v1/ui/data/customer/{party_id})  ≈L707
+      add_fields:
+        - first_name, last_name  → UPDATE mdm.person SET ...
+        - street_line, postal_code, city, country_code → UPSERT mdm.location via party_location
+            algorithm:
+              - resolve location_id from party_location (tenant_id, party_id);
+                if none: INSERT mdm.location → INSERT mdm.party_location
+              - else: UPDATE mdm.location WHERE id matches party_location.location_id
+              - if address fields all NULL/empty AND link exists → DELETE party_location and (orphaned?) location
+      transactional: single tx per request (existing session pattern)
+      validation:
+        - country_code: ISO 3166-1 alpha-2 (regex /^[A-Z]{2}$/) when provided
+        - postal_code: max 16 chars
+        - error codes (must be added to libs/dibaso_common/src/dibaso_common/error_messages/{en,de}.json):
+            CUSTOMER_INVALID_COUNTRY_CODE
+            CUSTOMER_INVALID_POSTAL_CODE
+            CUSTOMER_UPDATE_CONFLICT
+      raises: AppError(...) per .github/copilot-instructions.md — NEVER raise HTTPException
+
+    2c_business_key_rename_customer_no:
+      endpoint: POST /v1/ui/data/customer/{party_id}/rename-business-key
+      request_body:
+        new_customer_no: str
+        captcha_question_id: str       # opaque id returned by 2d_captcha_issue
+        captcha_answer: int
+      flow:
+        1. validate captcha (single-use; expires 60s)
+        2. validate new_customer_no format & length
+        3. SELECT 1 FROM mdm.customer_profile_ext WHERE tenant_id=? AND customer_no=? → if exists, AppError("CUSTOMER_NO_TAKEN", meta={new_customer_no})
+        4. UPDATE mdm.customer_profile_ext SET customer_no=:new WHERE tenant_id AND party_id
+        5. emit audit_event(kind='customer.business_key_renamed', meta={old, new, principal_id})
+        6. emit notification_event (per copilot-instructions: notifications flow through collab.notification_event)
+      error_codes_to_add:
+        - CUSTOMER_NO_TAKEN
+        - CUSTOMER_NO_INVALID
+        - CAPTCHA_REQUIRED
+        - CAPTCHA_WRONG_ANSWER
+        - CAPTCHA_EXPIRED
+
+    2d_true_pk_rename_party_id:
+      endpoint: POST /v1/ui/data/customer/{party_id}/rename-pk
+      warning: party_id is referenced by ~6 FKs across mdm.* (person, customer_profile_ext, party_location, party_relationship, party_identifier, audit links)
+      flow:
+        1. validate captcha (stricter: 2-step CAPTCHA, two math questions in sequence)
+        2. validate new_party_id is a fresh UUID v4 not present anywhere
+        3. enumerate FK references via information_schema for mdm.party (build at startup, cache)
+        4. inside a single SERIALIZABLE transaction:
+             - SET CONSTRAINTS ALL DEFERRED (Postgres) — relies on FKs being DEFERRABLE INITIALLY IMMEDIATE
+             - INSERT INTO mdm.party row with new id (copy all cols)
+             - For each FK table, UPDATE child rows SET party_id_col = :new WHERE party_id_col = :old
+             - DELETE FROM mdm.party WHERE party_id = :old
+        5. emit audit_event(kind='customer.pk_renamed', meta={old, new, fk_tables_updated_count})
+        6. emit notification_event (security-relevant)
+      preconditions_check_first:
+        - all referencing FKs are DEFERRABLE in DDL — if not, plan migration in deliverable_4
+      error_codes_to_add:
+        - PK_RENAME_FORBIDDEN_FOREIGN_REF
+        - PK_RENAME_TARGET_EXISTS
+        - PK_RENAME_CAPTCHA_REQUIRED_DOUBLE
+
+    2e_math_captcha_helper:
+      new_file: libs/dibaso_common/src/dibaso_common/security/captcha.py
+      api:
+        issue() -> {id: str, question: str}            # e.g. "5 + 3", "12 - 7"
+        verify(id: str, answer: int) -> bool           # single-use; raises AppError on expiry/wrong/reuse
+      storage: in-process TTL dict (60s) — sufficient for single-replica dev; doc note for Redis in prod
+      endpoint: GET /v1/ui/security/captcha/math → returns {id, question}
+      ux:
+        - rename dialog shows question, user types answer, submits
+        - wrong answer → toast + reissue
+      error_codes: see 2c
+
+    2f_frontend_card_edit_form:
+      files:
+        - packages/dibaso-ui-renderer/src/EditableCardRenderer.svelte
+            change: render every field with editable=true as input; bind via two-way; show dirty markers
+            change: emit `dirty` boolean to parent
+        - packages/dibaso-ui-renderer/src/FieldRenderer.svelte
+            change: add edit modes for text/textarea/select (country_code → ISO 2-letter select)
+        - new: packages/dibaso-ui-renderer/src/RenameDialog.svelte
+            props: {currentValue, label, onConfirm(newValue, captchaId, captchaAnswer)}
+            fetches /v1/ui/security/captcha/math on open
+        - apps/ui_shell/src/routes/(app)/e/[entity]/[id]/+page.svelte
+            change: wire Save button to PATCH endpoint; Rename buttons to RenameDialog
+      tests:
+        - tests/e2e/test_ui_customer_edit.py extended:
+            - edit city → save → GET returns updated city
+            - edit first_name + last_name → save → list view shows new full_name
+            - rename customer_no with correct captcha → 200 and value updated in list
+            - rename with wrong captcha → 400 with CAPTCHA_WRONG_ANSWER
+        - tests/e2e/test_ui_customer_pk_rename.py:
+            - rename party_id end-to-end on a throwaway CUST-T-* row; verify FKs in person + party_location + customer_profile_ext all updated
+
+  effort_estimate:
+    2a_2b:  medium   (~2 days)
+    2c+2e:  medium   (~1.5 days)
+    2d:     large    (~3 days; risky)
+    2f:     medium   (~2 days)
+
+# ---------------------------------------------------------------------------
+deliverable_3_visibility_prefs_ui:
+  summary: user can choose which columns are visible in lists and which sections/fields
+           are visible in cards; saved persistently per (principal, entity, view_key)
+  parts:
+
+    3a_apply_existing_prefs_consistently:
+      - packages/dibaso-grid/src/buildColumnDefs.ts
+          change: apply userPrefs.columnOrder (re-sort columns) before applying hidden mask
+          change: if userPrefs.hiddenColumns is null/undefined, fall back to
+                  roleProfile.defaultVisibleColumns (compute hidden = all - default-visible)
+      - packages/dibaso-ui-renderer/src/SectionRenderer.svelte
+          change: honor userPrefs.expandedSections; fall back to roleProfile.defaultExpandedSections
+          change: persist toggle via PUT /preferences
+
+    3b_column_chooser_component:
+      new_files:
+        - packages/dibaso-ui-renderer/src/ColumnChooser.svelte
+        - packages/dibaso-ui-renderer/src/SectionChooser.svelte
+      mounted_at:
+        - grid toolbar (right side) → ColumnChooser
+        - card header (⋯ menu) → SectionChooser + per-field show/hide
+      behavior:
+        - lists every field in entitySchema.fields with checkbox
+        - drag handles re-order (uses dnd-kit-svelte if available, else simple up/down)
+        - "Reset to default" button → POST /preferences with empty payload
+        - autosave on change (debounced 500ms) → PUT /preferences
+
+    3c_per_field_show_hide_in_cards:
+      file: packages/dibaso-ui-renderer/src/CardRenderer.svelte
+      change: respect userPrefs.hiddenColumns also for card fields (same key set)
+      note:  same hiddenColumns set governs both list and card to keep mental model simple
+
+    3d_backend_minor_adjustments:
+      - confirm GET /v1/ui/preferences/{entity}/{view_key} returns columnOrder + expandedSections (already in schema)
+      - ensure PUT validates against UserViewPreferences zod-equivalent (Pydantic) model
+      - tenant + principal scoping is already enforced by table PK — no extra work
+
+    3e_make_it_entity_generic:
+      principle: every component reads only EntitySchema + RoleProfile + UserViewPreferences
+                 — never a hardcoded customer field list. (Already mostly true; audit
+                 list/card pages for any `customer`-specific literals.)
+      files_to_audit:
+        - apps/ui_shell/src/routes/(app)/e/[entity]/list/+page.svelte
+        - apps/ui_shell/src/routes/(app)/e/[entity]/[id]/+page.svelte
+        - packages/dibaso-ui-renderer/src/CardRenderer.svelte
+
+  effort_estimate: medium  (~2.5 days)
+  acceptance:
+    - tests/e2e/test_ui_prefs.py (new):
+        - open column chooser, hide "Delivery Instructions", reload → still hidden
+        - reorder columns, reload → order preserved
+        - "Reset to default" → DELETE row in ui.user_view_preference, prefs match RoleProfile
+
+# ---------------------------------------------------------------------------
+deliverable_4_db_preconditions:
+  summary: structural changes the above features depend on
+  items:
+    - confirm all FKs referencing mdm.party.party_id are DEFERRABLE INITIALLY IMMEDIATE
+        check_query: |
+          SELECT conname, condeferrable, condeferred
+            FROM pg_constraint
+           WHERE confrelid = 'mdm.party'::regclass;
+        if_not: add migration infra/postgres/migrations/NNN_defer_party_fks.sql
+    - add ui.captcha_challenge table only if we move CAPTCHA off in-process store
+        (deferred; not required for dev single-replica)
+    - audit log table: confirm collab.audit_event (or equivalent) accepts kinds we emit;
+        if not, document the codes used
+
+# ---------------------------------------------------------------------------
+deliverable_5_docs_and_skills:
+  summary: codify the pattern so future entities follow it
+  files:
+    - new: docs/agents/skills/entity_ui_pattern.md
+        sections:
+          - "When adding a new entity to the UI"
+          - "Required endpoints" (schema, view, role-profile, preferences, data list/get/patch)
+          - "Card form rules" (every visible field editable unless computed; joined fields cascade)
+          - "Rename flows" (business-key vs true-PK; CAPTCHA contract)
+          - "Visibility prefs" (use RoleProfile defaults + UserViewPreferences overrides; never hardcode)
+          - "Tests required" (list render, card open, edit save, rename happy + captcha-fail)
+    - update: .github/copilot-instructions.md
+        append:
+          - "## Entity UI pattern"
+          - "Every new entity registered with `/v1/ui/...` MUST implement schema +
+             view + role-profile + preferences + list/get/patch endpoints. See
+             docs/agents/skills/entity_ui_pattern.md."
+          - "Card forms render every editable field; joined fields cascade in PATCH.
+             Business-key and PK renames require math CAPTCHA via /v1/ui/security/captcha/math."
+    - update: docs/agents/skill_registry.md  (add entry referencing the new skill)
+
+# ---------------------------------------------------------------------------
+risks:
+  - true-PK rename (party_id) is the highest-risk change in this plan.
+    Mitigations: serializable tx, deferrable constraints, double-CAPTCHA, audit
+    log entry, hidden behind advanced menu, dedicated e2e test on throwaway row.
+  - cascading address writes change semantics of PATCH (now also touches location);
+    document in OpenAPI and tests.
+  - in-process CAPTCHA store: not safe across replicas. For dev OK; doc as TODO.
+  - column-order persistence: keep `null` semantics meaning "use role default" so
+    upgrades don't surprise users.
+  - generic [entity] route is theoretical today; only `customer` has backing endpoints.
+    Plan does not introduce other entities; it just keeps the path generic.
+
+# ---------------------------------------------------------------------------
+sequencing_recommendation:
+  1: deliverable_1_drilldown          # ship the visible win, low risk
+  2: deliverable_3_visibility_prefs_ui # builds on existing data; no DB changes
+  3: deliverable_2_full_edit_and_rename:
+       sub_order: [2a, 2b, 2e, 2c, 2f, 2d]   # 2d (true-PK rename) last
+  4: deliverable_5_docs_and_skills
+  5: deliverable_4_db_preconditions   # interleave with 2d when needed
+
+# ---------------------------------------------------------------------------
+out_of_scope_for_this_plan:
+  - extracting customer-specific backend into a generic plugin registry
+  - introducing per-session ephemeral pref overlay
+  - bulk grid inline editing
+  - field-level permission masks per role
+  - migrating CAPTCHA to Redis
+
+# ---------------------------------------------------------------------------
+acceptance_for_plan_itself:
+  - file lives at _devel/018_entity_ui_drilldown_edit_prefs_plan.yaml
+  - every deliverable lists: files_to_touch, acceptance test, effort estimate
+  - error codes called out belong to dibaso_common.error_messages and will land in BOTH en.json and de.json
+  - matches copilot-instructions: AppError-only, no HTTPException, no eval/exec, notifications via collab.notification_event

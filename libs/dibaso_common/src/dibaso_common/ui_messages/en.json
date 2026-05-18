@@ -1,0 +1,21 @@
+{
+  "ui.delete.dialog.title": "Delete record",
+  "ui.delete.dialog.title_plural": "Delete {count} records",
+  "ui.delete.dialog.confirm_prompt": "Type '{required_text}' to confirm permanent deletion.",
+  "ui.delete.dialog.cascade_intro": "The following related records will be affected:",
+  "ui.delete.dialog.blocked_intro": "Deletion is blocked by the following dependents:",
+  "ui.delete.dialog.history_intro": "Historical entries that will be kept:",
+  "ui.delete.cascade.kind.cascade": "Will be deleted",
+  "ui.delete.cascade.kind.detach": "Will be detached",
+  "ui.delete.cascade.kind.blocker": "Blocks deletion",
+  "ui.delete.cascade.kind.history_preserved": "Historical entries kept",
+  "ui.delete.button.label": "Delete",
+  "ui.delete.button.aria": "Delete selected record(s)",
+  "ui.delete.button.confirm": "Delete permanently",
+  "ui.delete.button.cancel": "Cancel",
+  "ui.grid.select.header": "Select",
+  "ui.grid.select.header_aria": "Select all rows",
+  "ui.grid.select.row_aria": "Select row",
+  "entity.customer.title": "Customer",
+  "entity.customer.title_plural": "Customers"
+}

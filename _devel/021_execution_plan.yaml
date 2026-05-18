@@ -1,0 +1,554 @@
+# 021 — Generic Entity UI Runtime: detailed execution plan
+# =========================================================
+# Status:        execution baseline (supersedes 018, 019, 020)
+# Supersedes:    _devel/018_entity_ui_drilldown_edit_prefs_plan.yaml
+#                _devel/019_generic_entity_ui_pattern_plan.yaml   (Claude — superseded)
+#                _devel/020_generic_entity_ui_runtime_plan.yaml   (ChatGPT — architectural source)
+# Date:          2026-05-18
+# Authoring AI:  Copilot/Claude, after critical analysis of 019 vs 020 (see LESSONS_LEARNED.md).
+#
+# This plan merges:
+#   - The architectural decisions of 020 (ChatGPT)  — better placement, reset semantics, history immutability, auth model, etag, defaultValue, validation
+#   - The operational depth of 019 (Claude)          — exhaustive error catalog, frontend specifics, CEL evaluation rules, captcha details, dirty-guard coverage, lint test
+#   - The discipline of LESSONS_LEARNED.md           — every defect found in 019 becomes a checkable rule here.
+
+meta:
+  primary_goal: |
+    Deliver a metadata-driven generic UI runtime that supports list/card
+    rendering, double-click drill-down, edit-mode forms with immediate
+    inputs, cascade writes, rename flows with math-CAPTCHA, and per-user
+    visibility preferences, for ALL future generated entities — without
+    hardcoding entity-specific logic into UI routes or generic API surfaces.
+
+  architectural_source: _devel/020_generic_entity_ui_runtime_plan.yaml
+  operational_source:   _devel/019_generic_entity_ui_pattern_plan.yaml
+  lessons_anchor:       LESSONS_LEARNED.md (entry "2026-05-18 — Generic UI runtime plan (Claude/019)")
+
+  guardrails_applied:
+    - Framework runtime in a NEW shared library libs/dibaso_ui_runtime; never in dibaso_examples.
+    - Reset uses DELETE; empty payload is never a sentinel.
+    - PK/business-key renames never mutate audit.event_log or collab.notification_event.
+    - Authorization is per-operation via EntityPolicy.authorize_*; not a single role string.
+    - _etag = SHA-256(canonical JSON of full record) — single strategy everywhere.
+    - FieldSchema.defaultValue exists and is the only mechanism for new-record defaults.
+    - Validation has one source-of-truth precedence rule (see DR06 below).
+
+# -----------------------------------------------------------------------------
+# 0. Repo invariants (must hold in every phase)
+# -----------------------------------------------------------------------------
+invariants:
+  I1_error_model: |
+    Never raise HTTPException; always AppError("CODE") from dibaso_common.errors.
+    Every code exists in both en.json and de.json. No f-string into message.
+    Meta key may NOT be named "code" (collides with resolve_message).
+  I2_localisation: |
+    dates/numbers/currency via dibaso_common.locale.formatters; locale via ctx.locale.
+  I3_rls_binding: |
+    Every DB connection bound via rls_connection(pool, ctx).
+  I4_notifications: |
+    Notifications only via dibaso_collaboration.repository.create_notification_event.
+  I5_audit: |
+    Audit only via dibaso_common.observability.audit.write_audit_event.
+  I6_no_eval: |
+    Never eval()/exec(); CEL only via cel-python; SERVER-SIDE only (no JS CEL).
+  I7_ai_runtime: |
+    Any LLM-assisted write must go through AIRuntimeService with output_schema + validation.
+  I8_extension_non_fork: |
+    New entities are added by REGISTRATION against EntityRegistry; never by copying routers.
+  I9_history_immutable: |
+    audit.event_log and collab.notification_event are append-only. Renames never mutate them;
+    use ui.entity_identifier_alias for old-id resolution.
+  I10_no_examples_for_framework: |
+    libs/dibaso_examples may host plugins, never framework runtime code.
+
+# -----------------------------------------------------------------------------
+# 1. Architecture decisions (carried from 020 verbatim, condensed)
+# -----------------------------------------------------------------------------
+decision_records:
+  DR01_runtime_placement:
+    decision: New shared library libs/dibaso_ui_runtime; core_api is the composition root.
+  DR02_reset_to_default:
+    decision: Sparse-override storage + DELETE /v1/ui/preferences/{entity}/{view_key}.
+              PUT computes diff vs defaults server-side; empty diff deletes the row.
+  DR03_etag:
+    decision: _etag = SHA-256(hex) over canonical JSON of full record, stable key order.
+              GET returns _etag; PATCH requires If-Match.
+  DR04_authorization:
+    decision: EntityPolicy with one authorize_* method per operation.
+              No required_role string.
+  DR05_history_immutability:
+    decision: Renames update only FKs discovered via pg_constraint.
+              audit.event_log and collab.notification_event are NEVER mutated.
+              Alias mapping table ui.entity_identifier_alias preserves old-id lookups.
+  DR06_validation_precedence:
+    decision: |
+      Per-rule errorCode is OPTIONAL (not required).
+      Backend precedence:
+        1. Plugin EntityWriter may raise domain-specific AppError BEFORE generic validation.
+        2. If a FieldSchema.validation rule fails AND declares errorCode -> raise that.
+        3. Otherwise raise AppError("VALIDATION_FAILED", meta={field, rule}).
+      Frontend uses validation rules only as UX hints; never blocks submit.
+
+# -----------------------------------------------------------------------------
+# 2. Component map
+# -----------------------------------------------------------------------------
+components: |
+  libs/dibaso_ui_runtime/src/dibaso_ui_runtime/
+    models.py            # Pydantic response models for all generic routes
+    registry.py          # EntityRegistry, EntityRegistration
+    policy.py            # EntityPolicy ABC + DenyAllPolicy default
+    schema_provider.py   # SchemaProvider ABC
+    reader.py            # EntityReader ABC
+    writer.py            # EntityWriter ABC, RenameCapability ABC
+    router.py            # FastAPI router factory mounting /v1/ui routes
+    prefs_service.py     # sparse override merge / diff / delete
+    default_card_view.py # DefaultCardViewBuilder
+    captcha_service.py   # in-process TTL (DEV-ONLY; multi-replica WARN)
+    alias_service.py     # ui.entity_identifier_alias CRUD + lookup
+    validators.py        # FieldSchema.validation enforcement
+    etag.py              # canonical JSON + SHA-256
+    bootstrap.py         # build_router(pool, registry)
+
+  libs/dibaso_examples/src/dibaso_examples/
+    customer_ui_plugin.py    # NEW: SchemaProvider/Reader/Writer/Policy/RenameCapability for customer
+    __init__.py              # exports register_ui_entities(registry)
+    ui_customer_views.py     # LEGACY until P8 cutover
+
+  apps/core_api/src/core_api/main.py
+    role: composition root; imports dibaso_ui_runtime router + calls register_ui_entities()
+
+  packages/dibaso-ui-contracts/src/index.ts
+    additions:
+      FieldSchema.{computedFrom, dependsOn, condition, validation, formatHint, defaultValue}
+      EntitySchema.{businessKeyField, pkRenameEnabled, cardViewKey}
+
+  packages/dibaso-grid/src/
+    GridRenderer.svelte      double-click + Enter activation; toolbar-right slot
+    buildColumnDefs.ts       apply columnOrder before hidden mask; RoleProfile fallback
+
+  packages/dibaso-ui-renderer/src/
+    CardRenderer.svelte           mode toggle is the only switch
+    EditableCardRenderer.svelte   edit-mode matrix (active/disabled/hidden)
+    SectionRenderer.svelte        consumes evaluatedConditions map
+    FieldRenderer.svelte          computedFrom hide-in-edit
+    ColumnChooser.svelte          NEW
+    SectionChooser.svelte         NEW
+    RenameDialog.svelte           NEW (single + dual captcha)
+
+  apps/ui_shell/src/routes/(app)/e/[entity]/
+    list/+page.svelte    generic; no entity literals
+    [id]/+page.svelte    generic; dirty navigation guard
+    new/+page.svelte     NEW; defaultValue-initialised
+
+# -----------------------------------------------------------------------------
+# 3. UI contract additions (additive, no breaking change)
+# -----------------------------------------------------------------------------
+ui_contract:
+  file: packages/dibaso-ui-contracts/src/index.ts
+  additions:
+    FieldSchema:
+      computedFrom:  array(string).optional()
+      dependsOn:     array(string).optional()
+      condition:     string.optional()           # CEL; server-evaluated only
+      defaultValue:  unknown.optional()          # new-record initialisation
+      formatHint:    enum[plain,email,phone,url,postal,currency,percent].optional()
+      validation:
+        optional: true
+        shape:
+          rules: "array of {kind: regex|minLength|maxLength|min|max|enum, value: unknown, errorCode: string.optional()}"
+    EntitySchema:
+      businessKeyField:  string.optional()
+      pkRenameEnabled:   boolean.default(false)
+      cardViewKey:       string.default("default")
+  rules:
+    - "All additions optional. Existing payloads remain valid."
+    - "condition is evaluated SERVER-SIDE only (cel-python). Backend returns evaluatedConditions: Record<fieldKey, boolean> in GET responses."
+    - "validation rules are enforced authoritatively by backend. Frontend uses formatHint/defaultValue/validation only as UX hints."
+
+# -----------------------------------------------------------------------------
+# 4. Generic endpoints
+# -----------------------------------------------------------------------------
+endpoints:
+  prefix: /v1/ui
+  routes:
+    - GET    /entities/{entity}/schema
+    - GET    /views/{entity}/{view_key}/list
+    - GET    /views/{entity}/{view_key}/card
+    - GET    /role-profiles/{entity}/{view_key}
+    - GET    /preferences/{entity}/{view_key}      # returns effective + meta.hasOverride
+    - PUT    /preferences/{entity}/{view_key}      # diff vs defaults; empty diff deletes
+    - DELETE /preferences/{entity}/{view_key}      # explicit reset
+    - POST   /data/{entity}/list
+    - GET    /data/{entity}/{pk}                   # body: {record, _etag, evaluatedConditions}
+    - POST   /data/{entity}
+    - PATCH  /data/{entity}/{pk}                   # If-Match required
+    - POST   /data/{entity}/{pk}/rename-business-key
+    - POST   /data/{entity}/{pk}/rename-pk
+    - GET    /security/captcha/math
+    - GET    /alias/{entity}/{old_id}              # optional helper for FE redirect
+  enforcement:
+    - Depends(get_security_context) on all routes.
+    - Resolve EntityRegistry.get(entity) first; ENTITY_UNKNOWN on miss.
+    - rls_connection(pool, ctx) on every DB access.
+    - Invoke EntityPolicy.authorize_* BEFORE reader/writer method.
+    - Capability missing -> ENTITY_CAPABILITY_UNSUPPORTED.
+
+# -----------------------------------------------------------------------------
+# 5. Error catalog (all codes; en + de strings)
+# -----------------------------------------------------------------------------
+error_catalog:
+  file_targets:
+    - libs/dibaso_common/src/dibaso_common/error_messages/en.json
+    - libs/dibaso_common/src/dibaso_common/error_messages/de.json
+  entries:
+    ENTITY_UNKNOWN:                  { en: "Entity '{entity}' is not registered.", de: "Die Entität '{entity}' ist nicht registriert.", http: 404 }
+    ENTITY_UNKNOWN_FIELD:            { en: "Field '{field}' does not exist on this entity.", de: "Das Feld '{field}' existiert für diese Entität nicht.", http: 400 }
+    ENTITY_FIELD_NOT_EDITABLE:       { en: "Field '{field}' is not editable.", de: "Das Feld '{field}' ist nicht bearbeitbar.", http: 400 }
+    ENTITY_CAPABILITY_UNSUPPORTED:   { en: "Entity '{entity}' does not support '{capability}'.", de: "Entität '{entity}' unterstützt '{capability}' nicht.", http: 400 }
+    ENTITY_FORBIDDEN:                { en: "Operation not permitted on '{entity}'.", de: "Operation auf '{entity}' nicht erlaubt.", http: 403 }
+    ETAG_MISMATCH:                   { en: "Record was modified by someone else. Please reload and try again.", de: "Datensatz wurde inzwischen geändert. Bitte neu laden und erneut versuchen.", http: 409 }
+    ETAG_MISSING:                    { en: "If-Match header is required.", de: "If-Match-Header ist erforderlich.", http: 428 }
+    VALIDATION_FAILED:               { en: "Validation failed for '{field}': {rule}.", de: "Validierung für '{field}' fehlgeschlagen: {rule}.", http: 400 }
+    BUSINESS_KEY_TAKEN:              { en: "Value '{value}' for '{field}' is already used by another record.", de: "Wert '{value}' für '{field}' ist bereits vergeben.", http: 409 }
+    BUSINESS_KEY_INVALID:            { en: "Value '{value}' for '{field}' is invalid.", de: "Wert '{value}' für '{field}' ist ungültig.", http: 400 }
+    CAPTCHA_REQUIRED:                { en: "Captcha required.", de: "Captcha erforderlich.", http: 400 }
+    CAPTCHA_WRONG_ANSWER:            { en: "Wrong captcha answer.", de: "Falsche Captcha-Antwort.", http: 400 }
+    CAPTCHA_EXPIRED:                 { en: "Captcha expired.", de: "Captcha abgelaufen.", http: 400 }
+    CAPTCHA_ALREADY_USED:            { en: "Captcha already used.", de: "Captcha bereits verwendet.", http: 400 }
+    PK_RENAME_NOT_ENABLED:           { en: "Renaming the primary key is not enabled for '{entity}'.", de: "Umbenennen des Primärschlüssels ist für '{entity}' nicht aktiviert.", http: 400 }
+    PK_RENAME_TARGET_EXISTS:         { en: "Target id already exists.", de: "Ziel-ID existiert bereits.", http: 409 }
+    PK_RENAME_CAPTCHA_REQUIRED_DOUBLE: { en: "Two captcha verifications are required for primary key rename.", de: "Zwei Captcha-Verifikationen sind für die Primärschlüssel-Umbenennung erforderlich.", http: 400 }
+    PK_RENAME_FK_NOT_DEFERRABLE:     { en: "Cannot enable primary key rename: constraint '{constraint_name}' is not deferrable.", de: "Primärschlüssel-Umbenennung kann nicht aktiviert werden: Constraint '{constraint_name}' ist nicht aufschiebbar.", http: 500 }
+    PK_RENAME_CROSS_TENANT_FORBIDDEN: { en: "Cross-tenant primary key rename is not permitted.", de: "Tenantübergreifende Primärschlüssel-Umbenennung ist nicht erlaubt.", http: 403 }
+    PREFS_PAYLOAD_INVALID:           { en: "Preferences payload is invalid.", de: "Einstellungs-Payload ist ungültig.", http: 400 }
+    FIELD_COMPUTED_FROM_UNKNOWN:     { en: "Field '{field}' references unknown computed source '{missing}'.", de: "Feld '{field}' verweist auf unbekannte berechnete Quelle '{missing}'.", http: 500 }
+    CUSTOMER_INVALID_COUNTRY_CODE:   { en: "Country code must be a two-letter ISO 3166-1 code.", de: "Ländercode muss ein zweistelliger ISO-3166-1-Code sein.", http: 400 }
+    CUSTOMER_INVALID_POSTAL_CODE:    { en: "Postal code must be at most 16 characters.", de: "Postleitzahl darf höchstens 16 Zeichen lang sein.", http: 400 }
+    CUSTOMER_UPDATE_CONFLICT:        { en: "Customer update conflicts with existing data.", de: "Kundenaktualisierung steht im Konflikt mit vorhandenen Daten.", http: 409 }
+
+# -----------------------------------------------------------------------------
+# 6. Database changes
+# -----------------------------------------------------------------------------
+schema_changes:
+  ui.entity_identifier_alias:
+    purpose: preserve old PK / business-key lookups after rename without mutating history
+    columns:
+      - tenant_id     UUID NOT NULL
+      - entity_key    TEXT NOT NULL
+      - alias_kind    TEXT NOT NULL CHECK (alias_kind IN ('pk','business_key'))
+      - old_value     TEXT NOT NULL
+      - new_value     TEXT NOT NULL
+      - created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+      - created_by    UUID NOT NULL
+    constraints:
+      - PRIMARY KEY (tenant_id, entity_key, alias_kind, old_value)
+    rls:
+      - ENABLE ROW LEVEL SECURITY
+      - tenant_id = auth.current_tenant_id() policy on SELECT/INSERT
+    migration_file: infra/postgres/migrations/NNNN_entity_identifier_alias.sql
+
+  ui.user_view_preference:
+    existing: yes
+    change: |
+      No schema change. Payload semantics change: now stores SPARSE OVERRIDE only.
+      Backfill: existing rows are read as-is; on next PUT they will be diffed and
+      re-upserted in sparse form (or deleted if no diff). No destructive migration.
+
+# -----------------------------------------------------------------------------
+# 7. Execution phases
+# -----------------------------------------------------------------------------
+phases:
+  P0_baseline:
+    title: Prepare ground (no behaviour change)
+    gates: green CI on main
+    deliverables:
+      - LESSONS_LEARNED.md created (done in this session)
+      - lessons_learned_discipline skill (done)
+      - copilot-instructions updated (done)
+      - 021 plan created (this file)
+      - Audit /e/[entity]/** for entity literals; record findings.
+      - Verify FK deferrability for mdm.party FKs; write SQL migration if missing.
+      - Add error codes to en.json and de.json (compile-time, no callers yet).
+      - Add additive FieldSchema/EntitySchema fields to dibaso-ui-contracts.
+      - Add libs/dibaso_ui_runtime workspace skeleton (pyproject.toml + empty modules).
+    exit_criteria:
+      - pytest + ruff green
+      - pnpm typecheck green
+      - libs/dibaso_ui_runtime importable
+      - No behaviour change observable to users
+
+  P1_runtime_core:
+    title: Generic runtime primitives
+    depends_on: P0
+    deliverables:
+      - EntityRegistry, EntityPolicy (DenyAllPolicy default), interfaces
+      - router factory (all routes return ENTITY_UNKNOWN for empty registry)
+      - PreferencesService with sparse diff/merge/delete
+      - DefaultCardViewBuilder
+      - CaptchaService (in-process; multi-replica WARN log; DEV-ONLY note)
+      - AliasService backed by ui.entity_identifier_alias
+      - etag canonical JSON + SHA-256 utility
+      - DB migration for ui.entity_identifier_alias
+    tests:
+      unit:
+        - test_registry_register_lookup_missing
+        - test_prefs_sparse_diff_merge_delete_on_empty
+        - test_default_card_view_builder_role_profile_intersection
+        - test_captcha_issue_verify_expire_reuse
+        - test_alias_lookup_tenant_scoped
+        - test_etag_canonical_stable_keys
+      contract:
+        - test_router_returns_entity_unknown_when_empty
+    exit_criteria:
+      - All unit + contract tests pass
+      - Router mounted under /v1/ui but registry empty
+
+  P2_ui_contract_rollout:
+    title: Apply generic UI behaviour to renderers (no entity wired yet)
+    depends_on: P0
+    deliverables:
+      - GridRenderer double-click + Enter -> onActivateRow
+      - GridRenderer defaultColDef.editable=false enforced
+      - CardRenderer mode toggle is the only switch
+      - EditableCardRenderer edit-mode matrix (active/disabled/hidden)
+      - FieldRenderer computedFrom hide-in-edit
+      - SectionRenderer consumes evaluatedConditions map
+      - Dirty navigation guard (beforeNavigate + onbeforeunload)
+      - Omnibar forced to goto() (no window.location)
+      - new-record route with defaultValue init
+      - lint test tests/lint/test_no_entity_literals_in_routes.py (AST-walk)
+    tests:
+      e2e:
+        - test_ui_grid_drilldown (double-click + Enter)
+        - test_ui_card_dirty_guard (close, back, omnibar, refresh)
+    exit_criteria:
+      - e2e green
+      - lint test passes against current routes (which already use [entity] dynamic)
+
+  P3_customer_read_parity:
+    title: "Customer plugin: SchemaProvider + EntityReader + EntityPolicy"
+    depends_on: P1
+    deliverables:
+      - libs/dibaso_examples/src/dibaso_examples/customer_ui_plugin.py
+      - port existing CardViewSchema sections (identity / address / delivery_logistics)
+      - register from dibaso_examples.__init__.register_ui_entities
+      - core_api.main wires registry and calls register_ui_entities
+      - keep legacy ui_customer_views routes registered FIRST so literal paths win
+      - GET responses include _etag (SHA-256) and evaluatedConditions
+    tests:
+      contract:
+        - test_customer_schema_parity_with_legacy (snapshot)
+        - test_customer_card_view_parity_with_legacy (snapshot)
+    exit_criteria:
+      - Plugin returns identical (or superset-with-new-optional-fields) JSON shape vs legacy
+      - No UX regression
+
+  P4_preferences_rework:
+    title: Sparse-override preferences
+    depends_on: P1
+    deliverables:
+      - "GET returns {preferences (effective), meta:{hasOverride, source}}"
+      - PUT diffs vs defaults, deletes row on empty diff
+      - DELETE explicit reset endpoint
+      - ColumnChooser.svelte + SectionChooser.svelte components
+      - GridRenderer toolbar-right slot wired
+      - Live preview + 500ms debounced PUT
+      - "\"Reset to defaults\" button calls DELETE"
+    tests:
+      e2e:
+        - test_ui_prefs_chooser (hide col -> reload -> still hidden)
+        - test_ui_prefs_reset_via_delete (override -> reset -> defaults)
+    exit_criteria:
+      - "DB never holds empty {} override rows post-reset"
+      - Reset works without empty-payload sentinel
+
+  P5_customer_write_and_cascade:
+    title: Customer write through dispatcher
+    depends_on: [P2, P3]
+    deliverables:
+      - customer_ui_plugin EntityWriter.patch + create
+      - address cascade (mdm.person, mdm.customer_profile_ext, mdm.party_location, mdm.location)
+      - per-field FieldSchema.validation enforcement
+      - VALIDATION_FAILED + customer-specific codes
+      - ETAG_MISMATCH + ETAG_MISSING wired
+      - audit event entity.patched
+      - notification event (audience: tenant_admin until ownership model exists)
+    tests:
+      integration:
+        - test_customer_patch_address_upsert
+        - test_customer_patch_orphan_delete
+        - test_etag_mismatch_409
+      e2e:
+        - test_ui_card_edit_save (edit city -> save -> list reflects)
+    exit_criteria:
+      - PATCH parity vs legacy verified; legacy router still wins at route order
+
+  P6_rename_business_key:
+    title: business-key rename (customer_no)
+    depends_on: P5
+    deliverables:
+      - RenameCapability.rename_business_key on customer plugin
+      - RenameDialog.svelte single-captcha flow
+      - GET /v1/ui/security/captcha/math wired
+      - alias row created when business key has external references
+      - audit + notification emitted (NEVER mutates audit/notification rows)
+    tests:
+      integration:
+        - test_business_key_rename_happy
+        - test_business_key_rename_wrong_captcha
+        - test_business_key_taken
+      e2e:
+        - test_ui_rename_business_key
+    exit_criteria:
+      - Old customer_no resolvable through alias mapping
+
+  P7_rename_pk:
+    title: PK rename (party_id)
+    depends_on: P6
+    preconditions:
+      - FK deferrability check for ALL FKs to mdm.party passes at registration time
+      - Plugin opts in via EntitySchema.pkRenameEnabled=true
+      - EnvVar DIBASO_SKIP_FK_DEFERRABILITY_CHECK=1 bypass logs WARN; production must not set
+    deliverables:
+      - Discovery via pg_constraint at registration; raise PK_RENAME_FK_NOT_DEFERRABLE
+      - |
+        rename_pk flow:
+          assert tenant_stable
+          verify CAPTCHA #1 + #2 (different challenges)
+          SET LOCAL statement_timeout = '30s'
+          SELECT pg_advisory_xact_lock(hashtext(entity_key || old_pk))
+          BEGIN; SET CONSTRAINTS ALL DEFERRED
+          INSERT new row, UPDATE only pg_constraint-discovered children
+          DELETE old row
+          INSERT ui.entity_identifier_alias (pk, old->new)
+          COMMIT
+      - audit.event_log entry: entity.pk_renamed (helper, NOT mutation of past rows)
+      - collab.notification_event: tenant_admin audience
+      - RenameDialog dual-captcha mode + red warning banner
+    explicit_non_goals:
+      - DO NOT enumerate audit.event_log in the UPDATE loop
+      - DO NOT enumerate collab.notification_event in the UPDATE loop
+      - This is the corrected behaviour vs 019 (see LESSONS_LEARNED.md entry 2026-05-18 defect #2)
+    tests:
+      integration:
+        - test_pk_rename_fk_deferrability_check_at_registration
+        - test_pk_rename_updates_only_relational_children (asserts audit + notif rows UNCHANGED)
+        - test_pk_rename_alias_row_created
+        - test_pk_rename_cross_tenant_forbidden
+      e2e:
+        - test_ui_rename_pk (throwaway CUST-T-* party_id)
+    exit_criteria:
+      - "Old party_id resolvable via /v1/ui/alias/{entity}/{old_id} -> redirect to canonical"
+      - audit/notif row counts unchanged before vs after rename
+
+  P8_cutover:
+    title: Remove legacy customer-specific generic surface
+    depends_on: [P5, P6, P7]
+    deliverables:
+      - core_api/main.py: remove ui_customer_views_router include
+      - Move non-entity helpers (omnibar history/resolve) into dedicated module
+      - delete dead code paths
+      - verify no FastAPI duplicate operation_id warnings
+    exit_criteria:
+      - /v1/ui customer routes served entirely by dibaso_ui_runtime + customer plugin
+      - All integration + e2e tests green
+
+  P9_docs_and_skill:
+    title: Codify the pattern
+    depends_on: P8
+    deliverables:
+      - docs/agents/skills/entity_ui_runtime_pattern.md (registration walkthrough)
+      - update .github/copilot-instructions.md (already done in P0; verify pointer)
+      - update docs/agents/skill_registry.md (already done in P0; verify)
+      - CONTRIBUTING.md "Adding a new entity" checklist
+      - README_INDEX / docs index updates pointing at the new lib
+    exit_criteria:
+      - Reviewers can follow the doc to register a new entity end-to-end
+
+# -----------------------------------------------------------------------------
+# 8. Definition of done (every phase)
+# -----------------------------------------------------------------------------
+definition_of_done:
+  - .venv/bin/python -m pytest passes for touched packages
+  - ruff lint passes
+  - pnpm -r typecheck && pnpm -r lint && pnpm -r test pass
+  - All new error codes present in en.json AND de.json
+  - All DB calls go through rls_connection(pool, ctx)
+  - No raise HTTPException; only AppError
+  - No eval()/exec()
+  - Notifications via collab.notification_event helper only
+  - Audit via audit.event_log helper only
+  - No edits to audit.event_log or collab.notification_event row content
+  - Docs updated
+  - Skill registry catalog regenerated if components added
+
+# -----------------------------------------------------------------------------
+# 9. Risk register
+# -----------------------------------------------------------------------------
+risks:
+  R01_runtime_placement_drift:
+    severity: high
+    mitigation: dibaso_ui_runtime ADR pinned in copilot-instructions; code review blocks regress to dibaso_examples.
+  R02_history_mutation_regression:
+    severity: critical
+    mitigation: integration test asserts audit + notif row count unchanged before/after rename; copilot-instructions forbid.
+  R03_empty_payload_reset_regression:
+    severity: medium
+    mitigation: PUT validation rejects {} as a reset sentinel; DELETE is the only reset path.
+  R04_policy_missing_on_registration:
+    severity: high
+    mitigation: EntityRegistration requires policy; default is DenyAllPolicy; pytest fails on register-without-policy.
+  R05_etag_format_drift:
+    severity: medium
+    mitigation: contract test asserts SHA-256 hex shape; single util in dibaso_ui_runtime.etag.
+  R06_pk_rename_overreach:
+    severity: critical
+    mitigation: child set is discovered via pg_constraint only; test asserts unrelated tables untouched.
+  R07_captcha_multi_replica:
+    severity: medium
+    mitigation: startup WARN if >1 worker in prod-like env; documented DEV-ONLY; Redis TODO tracked.
+  R08_dirty_lost_via_window_location:
+    severity: medium
+    mitigation: omnibar uses goto(); e2e asserts dirty guard fires.
+  R09_validation_dialect_drift:
+    severity: low
+    mitigation: backend is authoritative; FE uses hints only; contract test pins precedence.
+  R10_lint_misses_dynamic_literals:
+    severity: low
+    mitigation: AST-walk-based lint; template-literal expressions scanned.
+  R11_cel_misuse_on_frontend:
+    severity: medium
+    mitigation: condition evaluated server-side only; FE consumes evaluatedConditions map; no JS CEL dep.
+  R12_default_card_view_leaks_fields:
+    severity: high
+    mitigation: builder intersects with RoleProfile.defaultVisibleColumns; visibleByDefault gate; unit-tested.
+
+# -----------------------------------------------------------------------------
+# 10. Effort (relative, not calendar)
+# -----------------------------------------------------------------------------
+effort:
+  P0: S
+  P1: M
+  P2: M
+  P3: S
+  P4: M
+  P5: M
+  P6: M
+  P7: L
+  P8: S
+  P9: S
+
+# -----------------------------------------------------------------------------
+# 11. Open questions (need confirmation before P5)
+# -----------------------------------------------------------------------------
+open_questions:
+  Q1_notification_audience: |
+    For business_key / pk renames, broadcast to all tenant_admin or only entity owner?
+    Default: tenant_admin until ownership model lands.
+  Q2_alias_endpoint_shape: |
+    GET /v1/ui/alias/{entity}/{old_id} -> 200 with {new_id} or 302 redirect?
+    Default: 200 + JSON so SSR can decide; FE then goto() the canonical URL.
+  Q3_column_chooser_reorder: |
+    Drag-and-drop or up/down arrows? Default: up/down arrows v1; DnD later.
+  Q4_read_only_in_edit_mode: |
+    Render as disabled input or plain text? Default: disabled input (consistent layout).

@@ -26,6 +26,25 @@ class TimeoutPolicy(BaseModel):
     timeout_seconds: int = 600
 
 
+class AITaskBudget(BaseModel):
+    """Per-task budget for AI calls (deterministic, audit-friendly)."""
+    model_config = ConfigDict(frozen=True)
+
+    max_tokens: int = 512
+    deadline_ms: int = 60000
+    max_repair_attempts: int = 2
+    temperature: float = 0.0
+    seed: int | None = None
+
+
+class OutputSchemaRef(BaseModel):
+    """JSON-schema contract enforced on AI structured outputs."""
+    model_config = ConfigDict(frozen=True)
+
+    name: str
+    json_schema: dict[str, Any]
+
+
 # ── Node types ───────────────────────────────────────────────────────────────
 
 class TaskNode(BaseModel):
@@ -33,7 +52,7 @@ class TaskNode(BaseModel):
 
     node_type: Literal["task"] = "task"
     node_key: str
-    task_kind: Literal["human_form", "agent_tool", "system_step", "robot_call", "external_call"]
+    task_kind: Literal["human_form", "agent_tool", "system_step", "robot_call", "external_call", "ai_step"]
     actor_kind: str
     assignee_kind: str | None = None
     assignee_ref: str | None = None
@@ -41,6 +60,8 @@ class TaskNode(BaseModel):
     timeout_policy: TimeoutPolicy | None = None
     input_mapping: dict[str, Any] = Field(default_factory=dict)
     output_mapping: dict[str, Any] = Field(default_factory=dict)
+    ai_budget: AITaskBudget | None = None
+    output_schema: OutputSchemaRef | None = None
 
 
 class GatewayNode(BaseModel):

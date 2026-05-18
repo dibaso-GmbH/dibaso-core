@@ -106,5 +106,59 @@ async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONR
 
 
 def register_exception_handlers(app: Any) -> None:
+    from fastapi.exceptions import RequestValidationError
+    from starlette.exceptions import HTTPException as StarletteHTTPException
+
+    async def _http_exception_handler(request: Request, exc: StarletteHTTPException) -> JSONResponse:
+        # Wrap default HTTP exceptions (notably 404) into the AppError envelope.
+        if exc.status_code == 404:
+            return await app_error_handler(request, AppError("NOT_FOUND"))
+        # For other HTTPException codes, mirror status but use a generic envelope.
+        request_id = getattr(getattr(request, 'state', object()), 'request_id', None) or current_request_id()
+        trace_id = getattr(getattr(request, 'state', object()), 'trace_id', None) or current_trace_id()
+        body = {
+            'error': {
+                'code': 'HTTP_ERROR',
+                'message': str(exc.detail) if exc.detail else 'HTTP error',
+                'meta': {'status_code': exc.status_code},
+                'request_id': request_id,
+                'trace_id': trace_id,
+            }
+        }
+        response = JSONResponse(status_code=exc.status_code, content=body)
+        if request_id:
+            response.headers['x-request-id'] = request_id
+        if trace_id:
+            response.headers['x-dibaso-trace-id'] = trace_id
+        return response
+
+    async def _validation_exception_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
+        # Wrap pydantic validation errors into AppError('VALIDATION_FAILED').
+        try:
+            errors_payload = exc.errors()
+        except Exception:
+            errors_payload = []
+        wrapped = AppError("VALIDATION_FAILED", meta={"errors": errors_payload})
+        # Force 422 to preserve client semantics.
+        request_id = getattr(getattr(request, 'state', object()), 'request_id', None) or current_request_id()
+        trace_id = getattr(getattr(request, 'state', object()), 'trace_id', None) or current_trace_id()
+        body = {
+            'error': {
+                'code': wrapped.code,
+                'message': wrapped.message,
+                'meta': {'errors': errors_payload},
+                'request_id': request_id,
+                'trace_id': trace_id,
+            }
+        }
+        response = JSONResponse(status_code=422, content=body)
+        if request_id:
+            response.headers['x-request-id'] = request_id
+        if trace_id:
+            response.headers['x-dibaso-trace-id'] = trace_id
+        return response
+
     app.add_exception_handler(AppError, app_error_handler)
+    app.add_exception_handler(StarletteHTTPException, _http_exception_handler)
+    app.add_exception_handler(RequestValidationError, _validation_exception_handler)
     app.add_exception_handler(Exception, unhandled_exception_handler)

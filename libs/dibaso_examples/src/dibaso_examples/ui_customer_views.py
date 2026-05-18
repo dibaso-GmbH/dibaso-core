@@ -4,7 +4,7 @@ import json
 from typing import Any
 
 from dibaso_common.optional_deps import asyncpg
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
 
 from dibaso_common.db.rls import rls_connection
@@ -54,6 +54,90 @@ async def _require_pool() -> asyncpg.Pool:
     return _pool
 
 
+# ── Omnibar command-log helpers ────────────────────────────────────────
+
+async def _log_omnibar_command(
+    conn: asyncpg.Connection,
+    ctx: SecurityContext,
+    *,
+    original_query: str,
+    refined_query: str | None = None,
+    query_parameters: dict[str, Any] | None = None,
+    response_references: list[dict[str, Any]] | None = None,
+) -> str:
+    """Insert one row into ui.omnibar_command_log and return the log_id."""
+    row = await conn.fetchrow(
+        """
+        INSERT INTO ui.omnibar_command_log
+            (tenant_id, principal_id, principal_name,
+             original_query, refined_query,
+             query_parameters, query_response_references)
+        VALUES (auth.current_tenant_id(), auth.current_principal_id(), $1,
+                $2, $3, $4::jsonb, $5::jsonb)
+        RETURNING log_id::text
+        """,
+        ctx.claims.get("preferred_username") or ctx.claims.get("name") or str(ctx.principal_id),
+        original_query,
+        refined_query,
+        json.dumps(query_parameters or {}),
+        json.dumps(response_references or []),
+    )
+    return row["log_id"]
+
+
+# ── Omnibar history endpoints ─────────────────────────────────────────
+
+
+@router.get("/omnibar/history")
+async def omnibar_history(
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+    ctx: SecurityContext = Depends(get_security_context),
+) -> dict[str, Any]:
+    """Return the caller's visible omnibar history, newest first."""
+    pool = await _require_pool()
+    async with rls_connection(pool, ctx) as conn:
+        rows = await conn.fetch(
+            """
+            SELECT log_id::text, created_at, original_query, refined_query,
+                   query_parameters, query_response_references
+            FROM ui.omnibar_command_log
+            WHERE visible_in_ui = true
+            ORDER BY created_at DESC
+            LIMIT $1 OFFSET $2
+            """,
+            limit, offset,
+        )
+        total_row = await conn.fetchrow(
+            "SELECT count(*)::int AS cnt FROM ui.omnibar_command_log WHERE visible_in_ui = true"
+        )
+    return {
+        "rows": [dict(r) for r in rows],
+        "total": total_row["cnt"] if total_row else 0,
+        "limit": limit,
+        "offset": offset,
+    }
+
+
+@router.post("/omnibar/history/clear")
+async def omnibar_history_clear(
+    ctx: SecurityContext = Depends(get_security_context),
+) -> dict[str, Any]:
+    """Soft-delete: mark all entries as invisible for the caller."""
+    pool = await _require_pool()
+    async with rls_connection(pool, ctx) as conn:
+        result = await conn.execute(
+            """
+            UPDATE ui.omnibar_command_log
+            SET visible_in_ui = false
+            WHERE visible_in_ui = true
+            """
+        )
+        # result is e.g. "UPDATE 42"
+        affected = int(result.split()[-1]) if result else 0
+    return {"cleared": affected}
+
+
 async def _customer_field_flags(conn: asyncpg.Connection) -> dict[str, bool]:
     # catalog: information_schema.columns/list_ext_columns
     rows = await conn.fetch(
@@ -74,6 +158,8 @@ def _customer_entity_schema(flags: dict[str, bool]) -> dict[str, Any]:
     fields = [
         {"key": "party_id", "label": "Party ID", "type": "string", "nullable": False, "editable": False, "visibleByDefault": False, "searchable": False, "sortable": False, "filterable": False},
         {"key": "customer_no", "label": "Customer No", "type": "string", "nullable": False, "editable": False, "visibleByDefault": True, "searchable": True, "sortable": True, "filterable": True, "importance": "primary"},
+        {"key": "first_name", "label": "First Name", "type": "string", "nullable": False, "editable": True, "visibleByDefault": False, "searchable": True, "sortable": True, "filterable": True},
+        {"key": "last_name", "label": "Last Name", "type": "string", "nullable": False, "editable": True, "visibleByDefault": False, "searchable": True, "sortable": True, "filterable": True},
         {"key": "full_name", "label": "Name", "type": "string", "nullable": False, "editable": False, "visibleByDefault": True, "searchable": True, "sortable": True, "filterable": True, "importance": "primary"},
         {"key": "street_line", "label": "Street", "type": "string", "nullable": True, "editable": False, "visibleByDefault": True, "searchable": True, "sortable": True, "filterable": True},
         {"key": "postal_code", "label": "Postal Code", "type": "string", "nullable": True, "editable": False, "visibleByDefault": True, "searchable": True, "sortable": True, "filterable": True},
@@ -433,7 +519,11 @@ async def get_customer_preferences(ctx: SecurityContext = Depends(get_security_c
             """
         )
     if row:
-        return row["payload"]
+        payload = row["payload"]
+        # asyncpg returns jsonb as a string unless a codec is registered.
+        if isinstance(payload, str):
+            payload = json.loads(payload)
+        return payload
     return {
         "principalId": str(ctx.principal_id) if ctx.principal_id else "",
         "entity": "customer",
@@ -529,29 +619,257 @@ async def get_customer(
 async def omnibar_resolve(body: OmnibarRequest, ctx: SecurityContext = Depends(get_security_context)) -> dict[str, Any]:
     q = body.query.strip()
     q_lower = q.lower()
+    # Verb classification ----------------------------------------------------
+    create_verbs = ("create", " new ", "add ", "add a", "register", "insert ")
+    edit_verbs   = ("edit", "change", "modify", "update", "patch ", "rename")
+    list_hints   = ("list", "all ", "every ", "overview")
+    if any(v in f" {q_lower} " for v in create_verbs) or q_lower.startswith("new ") or q_lower.startswith("add ") or q_lower.startswith("create "):
+        mode = "create"
+    elif any(v in q_lower for v in edit_verbs):
+        mode = "edit"
+    else:
+        mode = "view"
+    wants_list = any(h in q_lower for h in list_hints)
+
     pool = await _require_pool()
     async with rls_connection(pool, ctx) as conn:
-        if "customer" in q_lower:
-            # catalog: mdm.party/omnibar_search
-            sql = """
-            SELECT p.party_id::text AS party_id, per.first_name || ' ' || per.last_name AS full_name
-            FROM mdm.party p
-            JOIN mdm.party_role pr ON pr.tenant_id = p.tenant_id AND pr.party_id = p.party_id AND pr.role_code = 'CUSTOMER' AND pr.valid_to IS NULL
-            JOIN mdm.person per ON per.tenant_id = p.tenant_id AND per.party_id = p.party_id
-            WHERE p.tenant_id = auth.current_tenant_id()
-            ORDER BY per.last_name, per.first_name
-            LIMIT 5
+        if "customer" not in q_lower:
+            resolution: dict[str, Any] = {"intent": "search", "mode": mode, "confidence": 0.5, "alternatives": []}
+            await _log_omnibar_command(conn, ctx, original_query=q, query_parameters={"mode": mode, "intent": "search"})
+            return resolution
+
+        # CREATE: send the user to the new-customer card form.
+        if mode == "create":
+            resolution = {
+                "intent": "navigate_create",
+                "entity": "customer",
+                "mode": "create",
+                "confidence": 0.95,
+                "alternatives": [],
+            }
+            await _log_omnibar_command(conn, ctx, original_query=q,
+                                       query_parameters={"mode": "create", "intent": "navigate_create", "entity": "customer"})
+            return resolution
+
+        # LIST: "show me a list of all customers", "edit the customer list", etc.
+        if wants_list:
+            resolution = {
+                "intent": "navigate_list",
+                "entity": "customer",
+                "mode": mode,
+                "confidence": 0.92,
+                "alternatives": [],
+            }
+            await _log_omnibar_command(conn, ctx, original_query=q,
+                                       query_parameters={"mode": mode, "intent": "navigate_list", "entity": "customer"})
+            return resolution
+
+        # CARD: a single customer is implied (e.g. by name fragment or number).
+        # catalog: mdm.party/omnibar_search
+        sql = """
+        SELECT p.party_id::text AS party_id, per.first_name || ' ' || per.last_name AS full_name
+        FROM mdm.party p
+        JOIN mdm.party_role pr ON pr.tenant_id = p.tenant_id AND pr.party_id = p.party_id AND pr.role_code = 'CUSTOMER' AND pr.valid_to IS NULL
+        JOIN mdm.person per ON per.tenant_id = p.tenant_id AND per.party_id = p.party_id
+        WHERE p.tenant_id = auth.current_tenant_id()
+        ORDER BY per.last_name, per.first_name
+        LIMIT 5
+        """
+        rows = await conn.fetch(sql)
+        if rows:
+            refs = [{"entity": "customer", "targetId": r["party_id"], "label": r["full_name"]} for r in rows]
+            resolution = {
+                "intent": "navigate_card",
+                "entity": "customer",
+                "targetId": rows[0]["party_id"],
+                "mode": mode,
+                "confidence": 0.9,
+                "alternatives": refs,
+            }
+            await _log_omnibar_command(conn, ctx, original_query=q,
+                                       query_parameters={"mode": mode, "intent": "navigate_card", "entity": "customer"},
+                                       response_references=refs)
+            return resolution
+
+    # Fallback
+    pool2 = await _require_pool()
+    async with rls_connection(pool2, ctx) as conn2:
+        await _log_omnibar_command(conn2, ctx, original_query=q, query_parameters={"mode": mode, "intent": "search"})
+    return {"intent": "search", "mode": mode, "confidence": 0.5, "alternatives": []}
+
+
+class CustomerPatch(BaseModel):
+    first_name: str | None = None
+    last_name: str | None = None
+    delivery_instructions: str | None = None
+
+
+@router.patch("/data/customer/{party_id}")
+async def patch_customer(
+    party_id: str,
+    body: CustomerPatch,
+    ctx: SecurityContext = Depends(get_security_context),
+) -> dict[str, Any]:
+    """Update editable customer fields (first_name, last_name,
+    delivery_instructions). RLS restricts to the caller's tenant.
+    Raises MASTER_DATA_NOT_FOUND if the party does not exist for the
+    caller's tenant or does not currently have the CUSTOMER role.
+    """
+    updates = {k: v for k, v in body.model_dump(exclude_unset=True).items() if v is not None}
+    if not updates:
+        raise AppError("VALIDATION_FAILED", meta={"reason": "no editable fields supplied"})
+    pool = await _require_pool()
+    async with rls_connection(pool, ctx) as conn:
+        # Ensure the target party exists, is a CUSTOMER, and is visible under RLS.
+        exists = await conn.fetchrow(
             """
-            rows = await conn.fetch(sql)
-            if rows:
-                return {
-                    "intent": "navigate_card",
-                    "entity": "customer",
-                    "targetId": rows[0]["party_id"],
-                    "confidence": 0.9,
-                    "alternatives": [
-                        {"entity": "customer", "targetId": r["party_id"], "label": r["full_name"]}
-                        for r in rows
-                    ],
-                }
-    return {"intent": "search", "confidence": 0.5, "alternatives": []}
+            SELECT 1
+            FROM mdm.party p
+            JOIN mdm.party_role pr ON pr.tenant_id = p.tenant_id
+                                  AND pr.party_id  = p.party_id
+                                  AND pr.role_code = 'CUSTOMER'
+                                  AND pr.valid_to IS NULL
+            WHERE p.tenant_id = auth.current_tenant_id()
+              AND p.party_id  = $1::uuid
+            """,
+            party_id,
+        )
+        if not exists:
+            raise AppError("MASTER_DATA_NOT_FOUND")
+
+        # Update mdm.person columns (first_name, last_name) if present.
+        person_fields = {k: updates[k] for k in ("first_name", "last_name") if k in updates}
+        if person_fields:
+            await conn.execute(
+                f"""
+                UPDATE mdm.person
+                SET { ', '.join(f"{col} = ${i + 2}" for i, col in enumerate(person_fields)) }
+                WHERE tenant_id = auth.current_tenant_id()
+                  AND party_id  = $1::uuid
+                """,
+                party_id, *person_fields.values(),
+            )
+            # Recompute full_name_key deterministically from the updated row.
+            await conn.execute(
+                """
+                UPDATE mdm.person
+                SET full_name_key = upper(first_name) || '|' || upper(last_name)
+                WHERE tenant_id = auth.current_tenant_id()
+                  AND party_id  = $1::uuid
+                """,
+                party_id,
+            )
+
+        # Update mdm.customer_profile_ext.delivery_instructions if present.
+        if "delivery_instructions" in updates:
+            await conn.execute(
+                """
+                UPDATE mdm.customer_profile_ext
+                SET delivery_instructions = $2,
+                    updated_at = now()
+                WHERE tenant_id = auth.current_tenant_id()
+                  AND party_id  = $1::uuid
+                """,
+                party_id, updates["delivery_instructions"],
+            )
+
+    # Return the updated record using the existing read path for consistency.
+    return await get_customer(party_id, ctx)  # type: ignore[arg-type]
+
+
+class CustomerCreate(BaseModel):
+    first_name: str
+    last_name: str
+    customer_no: str
+    delivery_instructions: str | None = None
+    street_line: str | None = None
+    postal_code: str | None = None
+    city: str | None = None
+    country_code: str | None = None  # ISO-2
+
+
+@router.post("/data/customer", status_code=201)
+async def create_customer(
+    body: CustomerCreate,
+    ctx: SecurityContext = Depends(get_security_context),
+) -> dict[str, Any]:
+    """Create a new customer party (PERSON + CUSTOMER role + customer_no).
+    Optional address creates a location and party_location row. Returns
+    the new record envelope, identical in shape to GET /data/customer/{id}.
+    """
+    import uuid as _uuid
+    if not body.first_name.strip() or not body.last_name.strip() or not body.customer_no.strip():
+        raise AppError("VALIDATION_FAILED",
+                       meta={"reason": "first_name, last_name, customer_no are required"})
+
+    pool = await _require_pool()
+    party_id = _uuid.uuid4()
+    async with rls_connection(pool, ctx) as conn:
+        # Reject duplicate customer_no early with a stable error code.
+        existing = await conn.fetchrow(
+            """
+            SELECT 1 FROM mdm.customer_profile_ext
+            WHERE tenant_id = auth.current_tenant_id() AND customer_no = $1
+            """,
+            body.customer_no,
+        )
+        if existing:
+            raise AppError("VALIDATION_FAILED",
+                           meta={"reason": "customer_no already exists",
+                                 "customer_no": body.customer_no})
+
+        # WRITE — not catalog-managed
+        await conn.execute(
+            "INSERT INTO mdm.party(tenant_id, party_id, party_type) "
+            "VALUES (auth.current_tenant_id(), $1::uuid, 'PERSON')",
+            party_id,
+        )
+        await conn.execute(
+            """
+            INSERT INTO mdm.person(tenant_id, party_id, first_name, last_name,
+                                   full_name_key, phonetic_tokens)
+            VALUES (auth.current_tenant_id(), $1::uuid, $2, $3,
+                    upper($2) || '|' || upper($3), ARRAY[]::text[])
+            """,
+            party_id, body.first_name, body.last_name,
+        )
+        await conn.execute(
+            "INSERT INTO mdm.party_role(tenant_id, party_id, role_code) "
+            "VALUES (auth.current_tenant_id(), $1::uuid, 'CUSTOMER')",
+            party_id,
+        )
+        await conn.execute(
+            """
+            INSERT INTO mdm.customer_profile_ext(tenant_id, party_id, customer_no,
+                                                 delivery_instructions)
+            VALUES (auth.current_tenant_id(), $1::uuid, $2, $3)
+            """,
+            party_id, body.customer_no, body.delivery_instructions,
+        )
+
+        if body.street_line and body.postal_code and body.city and body.country_code:
+            location_id = _uuid.uuid4()
+            address_hash = f"adhoc:{party_id}"
+            await conn.execute(
+                """
+                INSERT INTO mdm.location(tenant_id, location_id, country_code,
+                                         postal_code, city, street_line,
+                                         normalized_json, address_hash)
+                VALUES (auth.current_tenant_id(), $1::uuid, $2, $3, $4, $5,
+                        $6::jsonb, $7)
+                """,
+                location_id, body.country_code.upper(), body.postal_code,
+                body.city, body.street_line,
+                json.dumps({"country_code": body.country_code.upper(),
+                            "postal_code": body.postal_code,
+                            "city": body.city,
+                            "street_line": body.street_line}),
+                address_hash,
+            )
+            await conn.execute(
+                "INSERT INTO mdm.party_location(tenant_id, party_id, location_id) "
+                "VALUES (auth.current_tenant_id(), $1::uuid, $2::uuid)",
+                party_id, location_id,
+            )
+
+    return await get_customer(str(party_id), ctx)  # type: ignore[arg-type]

@@ -1,0 +1,21 @@
+{
+  "ui.delete.dialog.title": "Datensatz löschen",
+  "ui.delete.dialog.title_plural": "{count} Datensätze löschen",
+  "ui.delete.dialog.confirm_prompt": "Geben Sie '{required_text}' ein, um das endgültige Löschen zu bestätigen.",
+  "ui.delete.dialog.cascade_intro": "Die folgenden verwandten Datensätze sind betroffen:",
+  "ui.delete.dialog.blocked_intro": "Das Löschen wird durch die folgenden Abhängigkeiten blockiert:",
+  "ui.delete.dialog.history_intro": "Historische Einträge, die erhalten bleiben:",
+  "ui.delete.cascade.kind.cascade": "Wird gelöscht",
+  "ui.delete.cascade.kind.detach": "Wird abgekoppelt",
+  "ui.delete.cascade.kind.blocker": "Blockiert das Löschen",
+  "ui.delete.cascade.kind.history_preserved": "Historische Einträge bleiben erhalten",
+  "ui.delete.button.label": "Löschen",
+  "ui.delete.button.aria": "Ausgewählte(n) Datensatz/Datensätze löschen",
+  "ui.delete.button.confirm": "Endgültig löschen",
+  "ui.delete.button.cancel": "Abbrechen",
+  "ui.grid.select.header": "Auswahl",
+  "ui.grid.select.header_aria": "Alle Zeilen auswählen",
+  "ui.grid.select.row_aria": "Zeile auswählen",
+  "entity.customer.title": "Kunde",
+  "entity.customer.title_plural": "Kunden"
+}

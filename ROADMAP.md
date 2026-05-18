@@ -1,6 +1,6 @@
 # ROADMAP
 
-**Last updated:** 2026-03-25  
+**Last updated:** 2026-04-27  
 **Repository baseline:** `dibaso-core v0.2.3`
 
 This roadmap is the **current source of truth** for implementation phases in the public `dibaso-core` repository.
@@ -133,6 +133,40 @@ Scope:
 
 **Change log**
 - **2026-03-26:** Created and fully implemented via `_devel/dibaso_business_workflow_execution.yaml` plan.
+- **2026-04-27:** AI-enabled workflow slice landed — see Phase 1.6.
+
+---
+
+### Phase 1.6 — AI-Enabled Workflows (on-prem vLLM)
+**Status:** 🟡 In progress (vertical slice landed)
+**Current maturity:** `ai_step` task kind shipped; broader AI primitives planned
+
+**Why this phase exists**
+The Phase 1.5 module shipped a deterministic DAG engine but `AgentToolExecutor` was a placeholder and there were no typed AI task kinds, no structured-output enforcement, no on-prem model wiring. This phase upgrades the workflow module into an AI-enabled, on-prem-capable orchestrator while preserving the non-negotiables (deterministic state machine, all notifications via collab, RLS, AppError-only).
+
+**Delivered (2026-04-27)**
+- New task kind `ai_step` in `libs/dibaso_workflows/contracts/dsl.py`
+- `AITaskBudget` (max_tokens, deadline_ms, max_repair_attempts, temperature, seed) and `OutputSchemaRef` on `TaskNode`
+- `libs/dibaso_workflows/executors/ai_step.py` — calls `dibaso_ai_runtime.AIRuntimeService.chat()` (no raw httpx), structured-output parse + bounded repair loop, JSON-Schema validation
+- New `vllm_remote` provider in `infra/ai/model-registry.yaml` (on-prem vLLM endpoint)
+- New error codes `WF_AI_OUTPUT_INVALID`, `WF_AI_PROVIDER_FAILED`, `WF_AI_BUDGET_EXCEEDED`, `WF_AI_MISSING_PROMPT` in both `en.json` and `de.json`
+- Example: `examples/workflows/ai_extract_company_facts.yaml` (single-node structured extraction)
+- Tests: `tests/unit/test_ai_step_executor.py` (4 tests, mock-backed) and `tests/integration/test_ai_step_executor_onprem.py` (2 tests, gated by `DIBASO_AI_LIVE=1`)
+- Live verification against on-prem vLLM serving `cyankiwi/Mistral-Small-4-119B-2603-AWQ-4bit` — both unstructured smoke and structured JSON-Schema extraction pass
+
+**Remaining (planned, not yet started)**
+- Tool-calling loop in `AgentToolExecutor` (still a placeholder)
+- Additional typed AI primitives: `ai_extract`, `ai_classify`, `ai_summarize`, `ai_judge`
+- RAG node `ai_retrieve` over `pgvector`
+- Prompt registry (Jinja2 templates content-addressed; hash folded into `definition_hash`)
+- Multi-model routing policy (small-first → escalate)
+- Per-run token / cost / latency rollup into `biz_workflow_run.output_json.ai_summary`
+- Eval harness (`tests/ai_evals/`) with golden sets and CI gating
+- On-prem deployment recipe (compose profile + GPU sizing matrix)
+- HITL auto-escalation when repair-loop exhausts confidence threshold
+
+**Change log**
+- **2026-04-27:** Vertical slice landed (`ai_step` + on-prem vLLM verified live).
 
 ---
 

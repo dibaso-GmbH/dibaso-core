@@ -1,0 +1,386 @@
+# End-to-End Scenario Test Plan
+# Maps every testable claim from _devel/014_repo_claims_inventory.yaml
+# to a runnable scenario. Scenarios target the LIVE dev-fast stack
+# (no in-process mocks for backend tests). Frontend probes are
+# HTTP/SSR-level (no headless browser this round).
+#
+# Generated: 2026-04-27
+
+schema_version: "1.0"
+parent_inventory: "_devel/014_repo_claims_inventory.yaml"
+runner: ".venv/bin/python tests/e2e/run_scenarios.py"
+deployment_target: "dev-fast (compose/docker-compose.yml + dev-fast.yml)"
+ai_endpoint:
+  base_url: "http://10.2.12.21:8000/v1"
+  model_alias: "cyankiwi/Mistral-Small-4-119B-2603-AWQ-4bit"
+  api_key: "EMPTY"
+
+env_required:
+  - DIBASO_AI_LIVE=1
+  - DIBASO_AI_PROVIDER_ALIAS=vllm_remote
+  - DIBASO_AI_BASE_URL
+  - DIBASO_AI_MODEL_ALIAS
+  - DIBASO_AI_API_KEY
+  - DIBASO_AI_TIMEOUT_SECONDS=90
+
+ports:
+  ui_shell: 4173
+  core_api: 8010
+  agent_api: 8020
+  mcp_server: 8030
+  enterprise_core_gateway: 8040
+  enterprise_core_mock: 8055
+  keycloak: 8080
+  postgres: 5432
+
+scenarios:
+
+  # ── BOOT ─────────────────────────────────────────────────────────────
+  - id: SCEN-BOOT-01
+    claim: BOOT-02
+    name: dev-fast stack starts and reports healthy
+    method: probe
+    steps:
+      - "docker compose -f compose/docker-compose.yml -f compose/docker-compose.dev-fast.yml up -d"
+      - "wait_for_http http://localhost:8010/health (timeout 60s)"
+      - "wait_for_http http://localhost:8020/health"
+      - "wait_for_http http://localhost:8030/health"
+      - "wait_for_http http://localhost:4173/"
+      - "wait_for_http http://localhost:8080/"
+    expect: "all five services return 200"
+
+  - id: SCEN-BOOT-02
+    claim: BOOT-04
+    name: Alembic migrations applied
+    method: probe
+    steps:
+      - "docker compose ps core-api-migrator (Exit 0)"
+      - "psql: SELECT count(*) FROM alembic_version (== 1)"
+    expect: "core-api-migrator exited cleanly; alembic_version table populated"
+
+  # ── HEALTH / OBSERVABILITY ───────────────────────────────────────────
+  - id: SCEN-OBS-01
+    claim: OBS-01
+    name: /health on every backend
+    services: [core_api, agent_api, mcp_server]
+    method: http
+    steps:
+      - "GET /health on each service"
+    expect: "200 OK and JSON body with status:'ok'"
+
+  - id: SCEN-OBS-02
+    claim: OBS-02
+    name: /metrics is Prometheus exposition
+    services: [core_api, agent_api, mcp_server]
+    method: http
+    steps:
+      - "GET /metrics on each service"
+    expect: "200; content contains '# HELP' and 'dibaso_http_requests_total'"
+
+  - id: SCEN-OBS-03
+    claim: OBS-03
+    name: x-request-id propagates and echoes
+    method: http
+    steps:
+      - "GET /health with header 'x-request-id: scen-obs-03-uuid'"
+    expect: "response carries the same x-request-id back"
+
+  - id: SCEN-OBS-04
+    claim: OBS-05
+    name: Request log line is structured JSON
+    method: docker_logs
+    steps:
+      - "docker compose logs --tail=200 core-api"
+      - "grep a JSON line containing request_id, route, status_code, duration_ms"
+    expect: "at least one line parses as JSON with all required keys"
+
+  - id: SCEN-OBS-05
+    claim: OBS-06
+    name: Authorization header redacted in logs
+    method: docker_logs
+    steps:
+      - "GET /health with Authorization: Bearer SECRET-PROBE-1234"
+      - "search core-api logs for the literal SECRET-PROBE-1234"
+    expect: "string MUST NOT appear in any log line"
+
+  # ── SECURITY ─────────────────────────────────────────────────────────
+  - id: SCEN-SEC-01
+    claim: SEC-01, SEC-05
+    name: Protected route without bearer returns AppError envelope (401/403)
+    method: http
+    steps:
+      - "GET /v1/workflows (no Authorization)"
+    expect: "status 401 or 403; body is JSON {error:{code:'AUTH_*', message:...}}"
+
+  - id: SCEN-SEC-02
+    claim: SEC-05
+    name: Unknown route returns AppError envelope (404)
+    method: http
+    steps:
+      - "GET /v1/this-route-does-not-exist"
+    expect: "status 404; body is JSON envelope (no Starlette HTML default)"
+
+  - id: SCEN-SEC-03
+    claim: SEC-02
+    name: RLS prevents cross-tenant SELECT
+    method: psql
+    steps:
+      - "Open two psql sessions; SET dibaso.tenant_id to two different uuids"
+      - "INSERT a row in tenant A; SELECT it from tenant B's session"
+    expect: "row not visible in tenant B"
+    notes: "uses dibaso_testkit RLS helpers if available"
+
+  # ── AI RUNTIME ───────────────────────────────────────────────────────
+  - id: SCEN-AI-01
+    claim: AI-04
+    name: agent_api /v1/ai/demo/chat round-trips through vllm_remote
+    method: http
+    steps:
+      - "POST /v1/ai/demo/chat to agent-api with provider_alias=openai_compat, model=mock-model when DIBASO_AI_DEMO_MOCK=1, otherwise vllm_remote"
+    expect: "200 OK; body includes content + usage.total_tokens > 0"
+
+  - id: SCEN-AI-02
+    claim: AI-05
+    name: agent_api /v1/ai/demo/stream yields ndjson chunks
+    method: http
+    steps:
+      - "POST /v1/ai/demo/stream"
+    expect: "Transfer-Encoding chunked; ≥1 chunk parses as JSON"
+
+  - id: SCEN-AI-03
+    claim: AI-06
+    name: dibaso_ai_requests_total increments
+    method: http
+    steps:
+      - "Snapshot /metrics on agent-api"
+      - "Make 3 chat calls"
+      - "Snapshot again; diff dibaso_ai_requests_total{status='ok'}"
+    expect: "delta == 3"
+
+  - id: SCEN-AI-04
+    claim: AI-07
+    name: vLLM endpoint serves the configured model
+    method: http
+    steps:
+      - "GET http://10.2.12.21:8000/v1/models"
+    expect: "JSON list contains cyankiwi/Mistral-Small-4-119B-2603-AWQ-4bit"
+
+  # ── WORKFLOWS ────────────────────────────────────────────────────────
+  - id: SCEN-WF-01
+    claim: WF-02
+    name: Register a workflow via POST /v1/workflows
+    method: http
+    steps:
+      - "POST /v1/workflows with examples/workflows/ai_extract_company_facts.yaml body"
+    expect: "201; response has workflow_id, definition_hash, version_ordinal"
+
+  - id: SCEN-WF-02
+    claim: WF-01
+    name: Re-POST same definition yields a NEW version row (immutability)
+    method: http
+    steps:
+      - "POST /v1/workflows with same yaml + bumped version"
+    expect: "201; version_ordinal increments; definition_hash differs"
+
+  - id: SCEN-WF-03
+    claim: WF-02, WF-06, WF-07
+    name: Start a run of ai_extract_company_facts and observe COMPLETED with structured output
+    depends_on: [SCEN-WF-01, SCEN-AI-04]
+    method: http+poll
+    steps:
+      - "POST /v1/workflows/ai-extract-company-facts/runs with input_json={text:'ACME Robotics is ...'}"
+      - "Poll GET /v1/workflow-runs/{run_id} (interval 1s, timeout 120s)"
+    expect: "status COMPLETED; task output_json.structured contains company_name"
+
+  - id: SCEN-WF-04
+    claim: WF-03
+    name: Compiler rejects an invalid workflow (multiple start nodes)
+    method: http
+    steps:
+      - "POST /v1/workflows with two unconnected nodes"
+    expect: "422 (or 400); error code WF_MULTIPLE_START_NODES"
+
+  - id: SCEN-WF-05
+    claim: WF-08
+    name: Background loops are running
+    method: docker_logs
+    steps:
+      - "Inspect job-worker logs for lines matching workflow_(trigger|ready_task|timeout_sweeper)_loop"
+    expect: "at least one log line per loop within 30s window"
+    notes: "job-worker only runs under --profile full; gracefully skip if not started"
+
+  # ── MCP ──────────────────────────────────────────────────────────────
+  - id: SCEN-MCP-01
+    claim: MCP-01
+    name: MCP server lists workflow tools
+    method: mcp
+    steps:
+      - "Connect to mcp-server on port 8030 via JSON-RPC; tools/list"
+    expect: "list includes start_workflow, get_workflow_status, list_pending_approvals, approve_task, rewind_run, add_workflow_comment"
+    notes: "If JSON-RPC client unavailable, fall back to /health smoke check"
+
+  - id: SCEN-MCP-02
+    claim: MCP-01
+    name: MCP start_workflow tool starts a real run
+    depends_on: [SCEN-WF-01, SCEN-MCP-01]
+    method: mcp
+    steps:
+      - "Call tool start_workflow{slug:'ai-extract-company-facts', input_json:{...}}"
+    expect: "tool returns run_id; GET /v1/workflow-runs/{run_id} shows RUNNING/COMPLETED"
+
+  # ── COMPOSITION / EXTENSIONS ─────────────────────────────────────────
+  - id: SCEN-COMP-01
+    claim: COMP-01
+    name: List discovered extensions
+    method: http
+    steps:
+      - "GET /v1/extensions"
+    expect: "200; non-empty list"
+
+  - id: SCEN-COMP-02
+    claim: COMP-02
+    name: Activation lifecycle states reachable
+    method: http+psql
+    steps:
+      - "Trigger activation of customer-master-data-pack bundle"
+      - "Poll status"
+    expect: "Sequence PENDING_REVIEW → APPLYING → ACTIVE observed (or FAILED with reason)"
+    notes: "May be skipped if bundle already ACTIVE on the dev-fast DB"
+
+  # ── COLLABORATION ────────────────────────────────────────────────────
+  - id: SCEN-COLLAB-01
+    claim: COLLAB-02
+    name: Create a thread and add a comment
+    method: http
+    steps:
+      - "POST /v1/collab/threads"
+      - "POST /v1/collab/comments with thread_id"
+    expect: "201 + 201; GET /v1/collab/threads lists the new thread"
+
+  - id: SCEN-COLLAB-02
+    claim: COLLAB-03
+    name: SSE stream emits an event when a notification fires
+    method: http+sse
+    steps:
+      - "Open EventSource on /v1/collab/stream"
+      - "Trigger an event (e.g. add a comment that notifies)"
+    expect: "≥1 message delivered within 10s"
+
+  # ── MASTER DATA FLAGSHIP ─────────────────────────────────────────────
+  - id: SCEN-MD-01
+    claim: MD-01
+    name: List customers via core_api
+    method: http
+    steps:
+      - "GET /v1/customers"
+    expect: "200; list (possibly empty)"
+
+  - id: SCEN-MD-02
+    claim: MD-02, MD-03
+    name: Prompt → HITL → approve flow
+    method: http
+    steps:
+      - "POST /v1/master-data/from-prompt with a contact-creation prompt"
+      - "GET /v1/hitl/pending"
+      - "POST /v1/hitl/approve"
+    expect: "pending count goes 0→1→0; created customer findable via /v1/customers"
+
+  # ── QUERY CATALOG ────────────────────────────────────────────────────
+  - id: SCEN-QC-01
+    claim: QC-01
+    name: Query catalog endpoint returns compiled queries with hashes
+    method: http
+    steps:
+      - "GET /v1/query-catalog (or equivalent)"
+    expect: "Each entry has query_key + sha256 hash"
+    notes: "Endpoint may not be exposed publicly — fallback: import the module and assert"
+
+  # ── UI SHELL (HTTP/SSR probes) ───────────────────────────────────────
+  - id: SCEN-UI-01
+    claim: UI-01
+    name: UI shell SSR responds and returns HTML
+    method: http
+    steps:
+      - "GET http://localhost:4173/"
+    expect: "200 or 302; if 200 body contains <!DOCTYPE html>"
+
+  - id: SCEN-UI-02
+    claim: UI-01
+    name: /login renders without crashing
+    method: http
+    steps:
+      - "GET /login"
+    expect: "200; HTML body length > 200 chars"
+
+  - id: SCEN-UI-03
+    claim: UI-02
+    name: SvelteKit /api/backend proxy reaches core-api
+    method: http
+    steps:
+      - "GET http://localhost:4173/api/backend/health"
+    expect: "200; body matches core-api /health response"
+
+  - id: SCEN-UI-04
+    claim: UI-04
+    name: /workflows page returns SSR HTML
+    method: http
+    steps:
+      - "GET http://localhost:4173/workflows"
+    expect: "200 (or 302 to /login); when 200, HTML contains 'workflow' literal"
+
+  # ── EXTERNAL SERVICES ────────────────────────────────────────────────
+  - id: SCEN-EXT-01
+    claim: EXT-03
+    name: enterprise-core-mock /health
+    method: http
+    steps:
+      - "GET http://localhost:8055/health"
+    expect: "200"
+
+  # ── LOCALISATION + ERRORS ────────────────────────────────────────────
+  - id: SCEN-LOC-01
+    claim: LOC-01
+    name: Every error code in en.json also exists in de.json (and vice versa)
+    method: pytest
+    steps:
+      - "Load both json files; assert key sets are equal"
+    expect: "diff is empty"
+
+  - id: SCEN-LOC-02
+    claim: LOC-02
+    name: No raw .isoformat() in user-facing serializers
+    method: grep
+    steps:
+      - "grep for '.isoformat()' under apps/*/src and libs/*/src"
+    expect: "Only in tests/, fixtures/, audit/, internal helpers"
+    notes: "Soft check; flag as warning rather than fail"
+
+  # ── PACKAGING ────────────────────────────────────────────────────────
+  - id: SCEN-PKG-01
+    claim: PKG-01
+    name: scripts/check_lockfiles.py exits 0
+    method: shell
+    steps:
+      - ".venv/bin/python scripts/check_lockfiles.py"
+    expect: "exit 0"
+
+  # ── REGRESSION ───────────────────────────────────────────────────────
+  - id: SCEN-REG-01
+    claim: WF-06 (regression of last session's slice)
+    name: ai_step unit tests still green
+    method: pytest
+    steps:
+      - "pytest tests/unit/test_ai_step_executor.py -v"
+    expect: "4 passed"
+
+  - id: SCEN-REG-02
+    claim: WF-06
+    name: live ai_step on-prem integration tests pass
+    method: pytest
+    steps:
+      - "DIBASO_AI_LIVE=1 ... pytest tests/integration/test_ai_step_executor_onprem.py -v"
+    expect: "2 passed"
+
+# ── End of plan ──────────────────────────────────────────────────────
+total_scenarios: 32
+estimated_runtime_seconds: 600

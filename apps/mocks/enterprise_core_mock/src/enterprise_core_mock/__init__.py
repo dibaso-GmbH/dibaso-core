@@ -7,6 +7,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from dibaso_common.errors import register_exception_handlers
+from .context_builder import close_pool
 from .routes import router
 
 SERVICE_NAME = "enterprise-core-mock"
@@ -14,8 +15,12 @@ SERVICE_NAME = "enterprise-core-mock"
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Seed data is loaded at module level in seed.py
-    yield
+    # Seed data is loaded at module level in seed.py;
+    # the asyncpg pool (if any) is created lazily on first request.
+    try:
+        yield
+    finally:
+        await close_pool()
 
 
 app = FastAPI(title="Enterprise Core Mock", lifespan=lifespan)

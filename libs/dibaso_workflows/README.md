@@ -24,7 +24,7 @@
 - `runtime.py` — Pure-function runtime logic (next tasks, gateway eval, retry, status transitions)
 - `scheduler.py` — DB-aware scheduling primitives (claim, start, complete, fail, timeout)
 - `notifications.py` — Collab notification helpers (uses collab.notification_event, never direct push)
-- `executors/` — Pluggable task executors per task_kind
+- `executors/` — Pluggable task executors per task_kind (`human_form`, `agent_tool`, `ai_step`, `system_step`, `robot_call`, `external_call`)
 
 ## Related docs
 - `_devel/dibaso_business_workflow_collaboration_plan.yaml`

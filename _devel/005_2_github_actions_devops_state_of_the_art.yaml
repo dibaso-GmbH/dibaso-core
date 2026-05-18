@@ -1,6 +1,12 @@
 plan_id: github_actions_devops_state_of_the_art_v1
 owner: dibaso-core
-status: proposed
+status: implemented
+implemented_date: "2026-04-15"
+implementation_notes: >
+  All 14 workstreams (GA-001 through GA-014) implemented.
+  In-repo deliverables: 7 workflow files, dependabot.yml, CODEOWNERS, HOWTO, policy doc.
+  Remaining: manual GitHub settings (rulesets, environments, Dependabot activation, CodeQL,
+  team creation) — documented in docs/development/GITHUB_ACTIONS_DEVOPS_HOWTO.md.
 purpose: >
   Bring the dibaso-core repository to a state-of-the-art GitHub-native CI/CD and DevOps posture:
   protected default branch, rulesets, merge queue, least-privilege workflows, reusable workflows,
