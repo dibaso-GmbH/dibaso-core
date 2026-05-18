@@ -11,6 +11,13 @@ from dibaso_common.db.rls import rls_connection
 from dibaso_common.errors import AppError
 from dibaso_common.security.deps import get_security_context
 from dibaso_common.security.security_context import SecurityContext
+from dibaso_common.ui_messages import resolve as ui_messages_resolve
+from dibaso_ui_runtime.delete_service import (
+    DeleteEntityRegistration,
+    DeleteService,
+)
+from dibaso_ui_runtime.etag import compute_etag
+from dibaso_ui_runtime.preview_tokens import PreviewTokenStore
 
 router = APIRouter(prefix="/v1/ui", tags=["ui"])
 
@@ -612,7 +619,167 @@ async def get_customer(
         row = await conn.fetchrow(sql, party_id)
     if not row:
         raise AppError("MASTER_DATA_NOT_FOUND")
-    return {"record": dict(row), "relations": {}, "actions": [], "evidence": {"items": []}}
+    record = dict(row)
+    etag = compute_etag(record)
+    return {"record": record, "_etag": etag, "relations": {}, "actions": [], "evidence": {"items": []}}
+
+
+# ---------------------------------------------------------------------------
+# Generic delete (preview + commit) — wired via dibaso_ui_runtime.
+# See _devel/022_delete_cascade_plan.yaml.
+# ---------------------------------------------------------------------------
+
+class DeletePreviewBody(BaseModel):
+    pk_values: list[str]
+
+
+class DeleteCommitBody(BaseModel):
+    confirmation_text: str
+    if_match: list[str]
+    preview_token: str
+
+
+class DeleteBatchBody(BaseModel):
+    pk_values: list[str]
+    confirmation_text: str
+    if_match: list[str]
+    preview_token: str
+
+
+async def _read_customer_records(
+    *, conn: Any, pk_values: list[str]
+) -> dict[str, dict[str, Any]]:
+    """Read minimal canonical records for the given party_ids.
+
+    Returned dict is keyed by party_id; values are dicts used for both
+    label resolution and etag computation. Must be deterministic so etag
+    is stable.
+    """
+    if not pk_values:
+        return {}
+    rows = await conn.fetch(
+        """
+        SELECT p.party_id::text                   AS party_id,
+               cp.customer_no                     AS customer_no,
+               per.first_name || ' ' || per.last_name AS full_name
+        FROM mdm.party p
+        JOIN mdm.party_role pr ON pr.tenant_id = p.tenant_id
+                              AND pr.party_id  = p.party_id
+                              AND pr.role_code = 'CUSTOMER'
+                              AND pr.valid_to IS NULL
+        JOIN mdm.person per ON per.tenant_id = p.tenant_id
+                           AND per.party_id  = p.party_id
+        JOIN mdm.customer_profile_ext cp ON cp.tenant_id = p.tenant_id
+                                        AND cp.party_id  = p.party_id
+        WHERE p.tenant_id = auth.current_tenant_id()
+          AND p.party_id  = ANY($1::uuid[])
+        """,
+        pk_values,
+    )
+    return {r["party_id"]: dict(r) for r in rows}
+
+
+def _customer_label(record: dict[str, Any]) -> str:
+    return f"{record.get('customer_no') or '?'} — {record.get('full_name') or '?'}"
+
+
+_delete_token_store: PreviewTokenStore | None = None
+
+
+def _get_delete_service() -> DeleteService:
+    global _delete_token_store
+    if _delete_token_store is None:
+        _delete_token_store = PreviewTokenStore()
+    # New service per call is fine (it just wraps the shared store + pool).
+    pool = _pool
+    if pool is None:
+        raise AppError("INTERNAL_DB_NOT_READY")
+    return DeleteService(token_store=_delete_token_store, pool=pool)
+
+
+def _customer_delete_registration(ctx: SecurityContext) -> DeleteEntityRegistration:
+    # Title resolved server-side from the request locale so the user must
+    # type the localised label, not an English string.
+    title = ui_messages_resolve("entity.customer.title", ctx.locale)
+    title_plural = ui_messages_resolve("entity.customer.title_plural", ctx.locale)
+    reg = DeleteEntityRegistration(
+        entity_key="customer",
+        principal_table="mdm.party",
+        pk_column="party_id",
+        title_key="entity.customer.title",
+        title_plural_key="entity.customer.title_plural",
+        delete_mode="hard",
+        read_records=_read_customer_records,
+        label_for_pk=_customer_label,
+    )
+    # Stash the localised titles on the reg via attributes the service does
+    # not need to know about — used here in the handlers.
+    reg._title_singular = title          # type: ignore[attr-defined]
+    reg._title_plural = title_plural     # type: ignore[attr-defined]
+    return reg
+
+
+@router.post("/data/customer/delete-preview")
+async def customer_delete_preview(
+    body: DeletePreviewBody,
+    ctx: SecurityContext = Depends(get_security_context),
+) -> dict[str, Any]:
+    reg = _customer_delete_registration(ctx)
+    expected = reg._title_plural if len(body.pk_values) != 1 else reg._title_singular  # type: ignore[attr-defined]
+    svc = _get_delete_service()
+    res = await svc.preview(
+        ctx=ctx,
+        registration=reg,
+        pk_values=body.pk_values,
+        confirmation_text=expected,
+    )
+    return res.to_dict()
+
+
+@router.delete("/data/customer/{party_id}")
+async def customer_delete_one(
+    party_id: str,
+    body: DeleteCommitBody,
+    ctx: SecurityContext = Depends(get_security_context),
+) -> dict[str, Any]:
+    reg = _customer_delete_registration(ctx)
+    expected = reg._title_singular  # type: ignore[attr-defined]
+    svc = _get_delete_service()
+    return await svc.commit(
+        ctx=ctx,
+        registration=reg,
+        pk_values=[party_id],
+        if_match_etags=body.if_match,
+        preview_token=body.preview_token,
+        confirmation_text=body.confirmation_text,
+        expected_confirmation_text=expected,
+    )
+
+
+@router.post("/data/customer/delete-batch")
+async def customer_delete_batch(
+    body: DeleteBatchBody,
+    ctx: SecurityContext = Depends(get_security_context),
+) -> dict[str, Any]:
+    reg = _customer_delete_registration(ctx)
+    expected = reg._title_plural if len(body.pk_values) != 1 else reg._title_singular  # type: ignore[attr-defined]
+    svc = _get_delete_service()
+    return await svc.commit(
+        ctx=ctx,
+        registration=reg,
+        pk_values=body.pk_values,
+        if_match_etags=body.if_match,
+        preview_token=body.preview_token,
+        confirmation_text=body.confirmation_text,
+        expected_confirmation_text=expected,
+    )
+
+
+class DeleteBatchBody(BaseModel):
+    pk_values: list[str]
+    confirmation_text: str
+    if_match: list[str]
+    preview_token: str
 
 
 @router.post("/omnibar/resolve")

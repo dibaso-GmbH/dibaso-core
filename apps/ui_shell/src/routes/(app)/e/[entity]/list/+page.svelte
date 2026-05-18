@@ -1,10 +1,12 @@
 <script lang="ts">
-  import { createQuery } from '@tanstack/svelte-query';
+  import { createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { GridRenderer } from '@dibaso/grid';
   import { apiPost } from '$lib/api/client';
   import { goto } from '$app/navigation';
+  import DeleteDialog from '$lib/ui/DeleteDialog.svelte';
 
   let { data } = $props();
+  const queryClient = useQueryClient();
 
   const listQuery = createQuery(() => ({
     queryKey: ['ui-list', data.entity, data.listViewSchema.viewKey],
@@ -28,6 +30,9 @@
       ?? []
   );
 
+  let selectedRows: Record<string, unknown>[] = $state([]);
+  let showDeleteDialog = $state(false);
+
   async function persistState(state: unknown) {
     await apiPost(`/v1/ui/preferences/${data.entity}/default`, {
       entity: data.entity,
@@ -48,6 +53,19 @@
   function gotoCreate() {
     goto(`/e/${data.entity}/new`);
   }
+
+  function openDelete() {
+    if (selectedRows.length === 0) return;
+    showDeleteDialog = true;
+  }
+
+  function onDeleted() {
+    showDeleteDialog = false;
+    selectedRows = [];
+    queryClient.invalidateQueries({ queryKey: ['ui-list', data.entity] });
+    // Hard reload to also refresh SSR fallback rows.
+    goto(`/e/${data.entity}/list${data.mode === 'edit' ? '?mode=edit' : ''}`, { invalidateAll: true });
+  }
 </script>
 
 <header class="page-header" data-testid="list-header">
@@ -56,6 +74,20 @@
     <span class="mode-badge" data-testid="mode-badge" data-mode={data.mode}>
       {data.mode === 'edit' ? 'Editing' : 'Viewing'}
     </span>
+    {#if selectedRows.length > 0}
+      <span class="selection-badge" data-testid="selection-count">
+        {selectedRows.length} selected
+      </span>
+      <button
+        type="button"
+        class="danger"
+        data-testid="delete-selected"
+        aria-label="Delete selected records"
+        onclick={openDelete}
+      >
+        🗑 Delete
+      </button>
+    {/if}
     <button type="button" data-testid="toggle-mode" onclick={toggleMode}>
       {data.mode === 'edit' ? 'Done editing' : 'Edit list'}
     </button>
@@ -70,13 +102,26 @@
   rowData={rows}
   editable={data.mode === 'edit'}
   onStateChange={persistState}
+  onSelectionChange={(r) => (selectedRows = r)}
 />
+
+{#if showDeleteDialog}
+  <DeleteDialog
+    entity={data.entity}
+    selectedRows={selectedRows}
+    onClose={() => (showDeleteDialog = false)}
+    onDeleted={onDeleted}
+  />
+{/if}
 
 <style>
   .page-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; }
   .actions { display: flex; gap: 0.5rem; align-items: center; }
   .mode-badge { font-size: 0.85rem; padding: 0.2rem 0.5rem; border-radius: 0.25rem; background: #f1f5f9; color: #0f172a; }
   .mode-badge[data-mode='edit'] { background: #fef3c7; color: #92400e; }
+  .selection-badge { font-size: 0.85rem; padding: 0.2rem 0.5rem; border-radius: 0.25rem; background: #dbeafe; color: #1e3a8a; }
   button { padding: 0.4rem 0.8rem; border-radius: 0.25rem; border: 1px solid #cbd5e1; background: #fff; cursor: pointer; }
   button:hover { background: #f8fafc; }
+  button.danger { background: #fee2e2; color: #7f1d1d; border-color: #fca5a5; }
+  button.danger:hover { background: #fecaca; }
 </style>

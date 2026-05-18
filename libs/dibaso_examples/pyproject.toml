@@ -11,6 +11,7 @@ dependencies = [
   "fastapi>=0.110",
   "pydantic>=2.8",
   "dibaso-common>=0.1.0",
+  "dibaso-ui-runtime>=0.1.0",
   "sqlalchemy>=2.0",
 ]
 
@@ -19,6 +20,7 @@ rust = ["dibaso-rust-bindings>=0.1.0"]
 
 [tool.uv.sources]
 dibaso-common = { workspace = true }
+dibaso-ui-runtime = { workspace = true }
 dibaso-rust-bindings = { workspace = true }
 
 [build-system]

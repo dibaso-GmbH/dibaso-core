@@ -42,6 +42,9 @@ export async function apiPost(path: string, body: unknown, method: 'POST' | 'PUT
   });
 }
 
-export async function apiDelete(path: string) {
-  return apiRequest(path, { method: 'DELETE' });
+export async function apiDelete(path: string, body?: unknown) {
+  if (body === undefined) {
+    return apiRequest(path, { method: 'DELETE' });
+  }
+  return apiRequest(path, { method: 'DELETE', body: JSON.stringify(body) });
 }

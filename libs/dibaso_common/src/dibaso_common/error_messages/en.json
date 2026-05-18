@@ -141,6 +141,8 @@
   "CUSTOMER_UPDATE_CONFLICT": "Customer update conflicts with existing data.",
 
   "ENTITY_DELETE_NOT_SUPPORTED": "Entity '{entity}' does not support delete.",
+  "OPTIMISTIC_LOCK_CONFLICT": "This record was changed by someone else. Reload and try again.",
+  "INTERNAL_DB_NOT_READY": "Database connection is not initialised.",
   "ENTITY_DELETE_BLOCKED_BY_FK": "Delete blocked by {blocking_count} row(s) in '{blocking_table}'.",
   "ENTITY_DELETE_CONFIRMATION_MISMATCH": "Confirmation text does not match the expected value.",
   "ENTITY_DELETE_PREVIEW_EXPIRED": "Delete preview token is missing, expired, or already used.",

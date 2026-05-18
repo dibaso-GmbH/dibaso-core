@@ -141,6 +141,8 @@
   "CUSTOMER_UPDATE_CONFLICT": "Kundenaktualisierung steht im Konflikt mit vorhandenen Daten.",
 
   "ENTITY_DELETE_NOT_SUPPORTED": "Entität '{entity}' unterstützt Löschen nicht.",
+  "OPTIMISTIC_LOCK_CONFLICT": "Dieser Datensatz wurde inzwischen von jemand anderem geändert. Bitte neu laden und erneut versuchen.",
+  "INTERNAL_DB_NOT_READY": "Datenbankverbindung ist nicht initialisiert.",
   "ENTITY_DELETE_BLOCKED_BY_FK": "Löschen blockiert durch {blocking_count} Zeile(n) in '{blocking_table}'.",
   "ENTITY_DELETE_CONFIRMATION_MISMATCH": "Bestätigungstext stimmt nicht mit dem erwarteten Wert überein.",
   "ENTITY_DELETE_PREVIEW_EXPIRED": "Lösch-Vorschau-Token fehlt, ist abgelaufen oder bereits verwendet.",

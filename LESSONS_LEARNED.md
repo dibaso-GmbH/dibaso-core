@@ -41,7 +41,32 @@ for the full discipline and how to format an entry.
 
 ## Entries
 
-### 2026-05-18 — UI rendering bug declared "fixed" three times without inspecting the DOM
+### 2026-05-18 — Two etag sources for the same record caused spurious OPTIMISTIC_LOCK_CONFLICT
+
+- **Author:** Copilot/Claude session implementing the generic delete (P1).
+- **Task:** Wire `DeleteDialog.svelte` → `DELETE /v1/ui/data/customer/{pk}` end-to-end.
+- **Artifact(s):**
+  [apps/ui_shell/src/lib/ui/DeleteDialog.svelte](apps/ui_shell/src/lib/ui/DeleteDialog.svelte),
+  [libs/dibaso_ui_runtime/src/dibaso_ui_runtime/delete_service.py](libs/dibaso_ui_runtime/src/dibaso_ui_runtime/delete_service.py).
+- **What was wrong:** the dialog fetched per-row etags via `GET /v1/ui/data/{entity}/{pk}` (which returns the `get_customer` record shape) and submitted them to the commit endpoint, but the commit re-reads the record via a *different* SQL (`_read_customer_records`, a 3-table JOIN with `customer_no`/`full_name`). Two different record shapes hashed to two different etags → every commit failed with `OPTIMISTIC_LOCK_CONFLICT` even though nothing had changed.
+- **Why it happened:** I assumed "the etag returned by GET is the etag the commit will check". I did not verify that the commit's re-read uses the same record shape as the GET endpoint, because compute_etag is content-addressable and the two read paths happened to exist for legitimate reasons (list/detail vs. delete-impact).
+- **Impact if shipped:** delete would be permanently broken in the UI; users would see "This record was changed by someone else" on every attempt.
+- **What will be done better next time:** when a service emits an etag in a preview payload, the client MUST resubmit that exact etag, not re-derive one from a sibling endpoint. The fix was to drop `fetchEtags()` and use `preview.targetSummary.recordsResolved[i].etag` directly.
+- **Repo guardrails added:** none yet — TODO: add an assertion in delete_service tests that `compute_etag(read_records[pk])` from preview equals the value the commit re-read produces, so any divergence in record shape between the two reads fails CI immediately.
+
+### 2026-05-18 — asyncpg returns pg `"char"` as bytes, not str — broke cascade discovery
+
+- **Author:** Copilot/Claude session implementing the generic delete (P1).
+- **Task:** Read `pg_constraint.confdeltype` to classify FK children as cascade/detach/blocker.
+- **Artifact(s):**
+  [libs/dibaso_ui_runtime/src/dibaso_ui_runtime/cascade_discovery.py](libs/dibaso_ui_runtime/src/dibaso_ui_runtime/cascade_discovery.py).
+- **What was wrong:** `_CONFDELTYPE_TO_KIND.get(fk["confdeltype"], "blocker")` returned `"blocker"` for every FK because asyncpg returns the `"char"` type as a single-byte `bytes` value (`b'c'`), not the python str `'c'` the lookup table used as keys.
+- **Why it happened:** I assumed asyncpg's "char" mapping was to str, generalising from `text`/`varchar`. I did not check the asyncpg type-mapping docs. The catalog smoke probe immediately surfaced "cascade FKs classified as blockers" — only because the DB-level `\d` showed `confdeltype='c'` and the preview said "blocker".
+- **Impact if shipped:** every delete would be incorrectly reported as blocked, and the commit guard would refuse with `ENTITY_DELETE_BLOCKED_BY_FK`. The feature would be 100% non-functional.
+- **What will be done better next time:** for any `pg_catalog` column whose pg type is `"char"`, `name`, or `regtype`, normalise the asyncpg result explicitly (`x.decode("ascii") if isinstance(x, (bytes, bytearray)) else str(x)`) before comparison.
+- **Repo guardrails added:** none yet — TODO #cascade-discovery: add a unit test against a temp schema with mixed `ON DELETE` clauses (`CASCADE`, `SET NULL`, `NO ACTION`) and assert each is classified correctly.
+
+
 
 - **Author:** Copilot/Claude session working on the customer list page.
 - **Task:** Diagnose why `/e/customer/list` showed no rows even though

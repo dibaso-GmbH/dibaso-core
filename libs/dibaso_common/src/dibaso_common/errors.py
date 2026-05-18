@@ -45,9 +45,17 @@ def app_error_status_code(exc: AppError) -> int:
     # Not found
     if code.endswith('NOT_FOUND'):
         return 404
-    # Conflict / already resolved
-    if code.endswith('CONFLICT') or code.endswith('ALREADY_RESOLVED'):
+    # Conflict / already resolved / blocked-by-FK / preview-diverged
+    if (code.endswith('CONFLICT') or code.endswith('ALREADY_RESOLVED')
+            or code.endswith('BLOCKED_BY_FK') or code.endswith('DIVERGED')):
         return 409
+    # Gone — preview tokens expire / are consumed
+    if code.endswith('EXPIRED'):
+        return 410
+    # Internal invariants that should never trip in production
+    if (code.endswith('HISTORY_PROTECTED') or code.endswith('SOFT_HARD_MISMATCH')
+            or code.endswith('CASCADE_TOO_DEEP') or code == 'UI_LABEL_MISSING'):
+        return 500
     # Unavailable / not ready / not configured / not initialized
     if (code.endswith('UNAVAILABLE') or code.endswith('NOT_READY')
             or code.endswith('NOT_INITIALIZED') or code.endswith('NOT_CONFIGURED')):
