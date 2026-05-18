@@ -348,7 +348,7 @@ out_of_scope_for_this_plan:
 
 # ---------------------------------------------------------------------------
 acceptance_for_plan_itself:
-  - file lives at _devel/018_entity_ui_drilldown_edit_prefs_plan.yaml
+  - file lives at _devel/archive/018_entity_ui_drilldown_edit_prefs_plan.yaml
   - every deliverable lists: files_to_touch, acceptance test, effort estimate
   - error codes called out belong to dibaso_common.error_messages and will land in BOTH en.json and de.json
   - matches copilot-instructions: AppError-only, no HTTPException, no eval/exec, notifications via collab.notification_event

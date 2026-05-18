@@ -1,9 +1,9 @@
-# Repository Capability Claim Inventory
+# 070 — Repository Capability Claim Inventory
 # Source-of-truth roll-up of every concrete, testable capability claim
 # made in dibaso-core's public surface (README, ROADMAP, TECHNICAL_README,
 # per-package READMEs, architecture docs).
 #
-# Used as input for _devel/015_e2e_scenario_test_plan.yaml.
+# Used as input for _devel/080_e2e_scenario_test_plan.yaml.
 #
 # Generated: 2026-04-27
 
@@ -259,5 +259,5 @@ total_claims: 56
 note: |
   This is not exhaustive. Phases 3-7 (semantic, wasm, entity-resolution,
   agent platform, edge) are explicitly planned-only and excluded.
-  Each claim is mapped 1:1 to a scenario id in 015_e2e_scenario_test_plan.yaml
+  Each claim is mapped 1:1 to a scenario id in 080_e2e_scenario_test_plan.yaml
   where testable.

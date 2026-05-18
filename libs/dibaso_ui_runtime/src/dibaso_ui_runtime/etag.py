@@ -10,7 +10,7 @@ hash is robust against multi-table cascades because any change to any
 field in the returned record changes the hash, regardless of which
 underlying table's ``updated_at`` moved.
 
-See ``_devel/021_execution_plan.yaml`` decision record DR03.
+See ``_devel/010_execution_plan.yaml`` decision record DR03.
 """
 
 from __future__ import annotations

@@ -142,7 +142,7 @@ This file indexes all `README.md` files in the repository and summarizes what ea
 - **Title:** dibaso_ui_runtime
 - **Audience:** humans and AI agents
 - **Last reviewed:** 2026-05-18
-- **Summary:** Framework-level generic entity UI runtime: registry, FastAPI router factory, sparse per-user preferences, default card view builder, math-CAPTCHA, identifier alias mapping. P0 scaffold; full implementation tracked in [_devel/021_execution_plan.yaml](_devel/021_execution_plan.yaml).
+- **Summary:** Framework-level generic entity UI runtime: registry, FastAPI router factory, sparse per-user preferences, default card view builder, math-CAPTCHA, identifier alias mapping. P0 scaffold; full implementation tracked in [_devel/010_execution_plan.yaml](_devel/010_execution_plan.yaml).
 - **Key sections:** Purpose, Status
 - **Use this file for:** shared library guide for the generic entity UI runtime
 

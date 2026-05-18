@@ -10,7 +10,7 @@ Discovers what depends on the row(s) targeted for deletion:
 
 All counts are RLS-bound via ``rls_connection(pool, ctx)``.
 
-See ``_devel/022_delete_cascade_plan.yaml`` sections 7 + 8.
+See ``_devel/020_delete_cascade_plan.yaml`` sections 7 + 8.
 """
 
 from __future__ import annotations

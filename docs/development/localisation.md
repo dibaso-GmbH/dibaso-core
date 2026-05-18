@@ -1,7 +1,8 @@
 # Localisation (i18n / L10n)
 
 dibaso-core supports full locale-aware formatting for dates, numbers,
-and currencies, as well as translated error messages.
+and currencies, translated error messages, and key-based runtime UI
+labels.
 
 ## Locale codes
 
@@ -47,6 +48,53 @@ resolve_message("DB_NOT_READY", locale="de")   # German
 resolve_message("DB_NOT_READY", locale="de-DE") # de-DE → de.json
 ```
 
+Framework-owned and cross-extension error messages live in the base
+catalogs above. Extension/domain packages may contribute removable
+runtime error messages at startup:
+
+```python
+from dibaso_common.error_messages import register_messages
+
+register_messages(
+   owner="my_extension",
+   locale="en",
+   messages={"MY_EXTENSION_RULE_FAILED": "The rule failed."},
+)
+```
+
+Duplicate codes with different templates raise `ValueError` during
+startup. During compatibility migrations, an extension may register the
+same code/template as the base catalog, but new removable extension
+messages should not be added to the shared base catalog.
+
+## Runtime UI labels
+
+Runtime UI labels live in `dibaso_common.ui_messages`. The base catalog
+is for framework-owned labels such as generic delete dialog chrome.
+Extension/domain packages contribute entity titles, field labels, tabs,
+sections, and action labels at startup:
+
+```python
+from dibaso_common.ui_messages import register_catalog, resolve
+
+register_catalog(
+   owner="my_extension",
+   locale="de",
+   messages={"entity.myentity.title": "Meine Entität"},
+)
+
+resolve("entity.myentity.title", "de-DE")  # falls back de-DE -> de -> en
+```
+
+Recommended package layout:
+
+```text
+my_extension/i18n/ui/en.json
+my_extension/i18n/ui/de.json
+my_extension/i18n/errors/en.json
+my_extension/i18n/errors/de.json
+```
+
 ## Formatting utilities
 
 ```python
@@ -78,14 +126,20 @@ format_currency(1234.50, "de-DE")         # "1.234,50 €"
 2. Call `register_locale(config)` at startup, or add it to the built-in
    registry in `libs/dibaso_common/src/dibaso_common/locale/__init__.py`.
 3. Create a `<lang>.json` file in `error_messages/` with translated
-   error messages (copy `en.json` as a template).
-4. Add tests in `tests/unit/test_locale_config.py` and
+   framework error messages (copy `en.json` as a template).
+4. Add corresponding framework UI labels in `ui_messages/<lang>.json`
+   when the new locale is supported for runtime UI text.
+5. Add tests in `tests/unit/test_locale_config.py` and
    `tests/unit/test_locale_formatters.py`.
 
 ## Adding a new error message
 
 When adding a new error code:
 
-1. Add the English message to `error_messages/en.json`.
-2. Add the German translation to `error_messages/de.json`.
-3. Use `{placeholder}` syntax for dynamic values.
+1. Decide whether the code is framework-owned or extension-owned.
+2. For framework-owned codes, add the English message to
+   `error_messages/en.json`.
+3. Add the German translation to `error_messages/de.json`.
+4. For extension-owned codes, register the extension catalogs at startup
+   instead of adding removable text to the base catalog.
+5. Use `{placeholder}` syntax for dynamic values.

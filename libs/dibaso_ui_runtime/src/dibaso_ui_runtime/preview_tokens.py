@@ -9,7 +9,7 @@ Multi-worker / multi-replica deployments will see token misses;
 ``register_startup_warning`` is expected to emit a WARN in that case.
 A Redis backend is tracked as a TODO (mirrors the captcha service).
 
-See ``_devel/022_delete_cascade_plan.yaml`` decision record DR07.
+See ``_devel/020_delete_cascade_plan.yaml`` decision record DR07.
 """
 
 from __future__ import annotations

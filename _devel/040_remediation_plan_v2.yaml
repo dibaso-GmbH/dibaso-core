@@ -1,10 +1,10 @@
-# Remediation Plan v2 — Post-fix findings
+# 040 — Remediation Plan v2 — Post-fix findings
 # Generated from tests/e2e/last_run.json (run 2026-04-27 after v1 fixes)
-# Parent: _devel/016_remediation_plan.yaml
+# Parent: _devel/archive/016_remediation_plan.yaml
 
 schema_version: "1.0"
 generated_at: "2026-04-27"
-parent_plan: "_devel/016_remediation_plan.yaml"
+parent_plan: "_devel/archive/016_remediation_plan.yaml"
 
 baseline_run_v2:
   pass: 22

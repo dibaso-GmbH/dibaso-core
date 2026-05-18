@@ -1,0 +1,5 @@
+{
+  "CUSTOMER_INVALID_COUNTRY_CODE": "Country code must be a two-letter ISO 3166-1 code.",
+  "CUSTOMER_INVALID_POSTAL_CODE": "Postal code must be at most 16 characters.",
+  "CUSTOMER_UPDATE_CONFLICT": "Customer update conflicts with existing data."
+}

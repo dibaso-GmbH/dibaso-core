@@ -52,5 +52,5 @@ catalogs above.
 | Skill | File | Purpose |
 |-------|------|---------|
 | Lessons-learned discipline | [skills/lessons_learned_discipline.md](skills/lessons_learned_discipline.md) | Mandatory append-only log of AI errors; defines entry schema. |
-| Generic entity UI runtime pattern | [skills/entity_ui_runtime_pattern.md](skills/entity_ui_runtime_pattern.md) | How to register a new entity in `dibaso_ui_runtime`. (Lands with phase P10 of [_devel/021_execution_plan.yaml](../../_devel/021_execution_plan.yaml).) |
+| Generic entity UI runtime pattern | [skills/entity_ui_runtime_pattern.md](skills/entity_ui_runtime_pattern.md) | How to register a new entity in `dibaso_ui_runtime`. (Lands with phase P10 of [_devel/010_execution_plan.yaml](../../_devel/010_execution_plan.yaml).) |
 | UI rendering verification | [skills/ui_rendering_verification.md](skills/ui_rendering_verification.md) | DOM-first verification protocol for UI bugs; bans declaring "no rendering bug" from DB/API evidence; caps retries at one. |

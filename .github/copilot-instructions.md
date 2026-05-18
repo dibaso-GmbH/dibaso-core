@@ -95,7 +95,7 @@ this repository.
   methods, not a single role string.
 - Optimistic concurrency uses `_etag = SHA-256(canonical JSON of full
   record)` everywhere. No timestamp etags.
-- See [_devel/021_execution_plan.yaml](../_devel/021_execution_plan.yaml)
+- See [_devel/010_execution_plan.yaml](../_devel/010_execution_plan.yaml)
   for the execution baseline and
   [docs/agents/skills/entity_ui_runtime_pattern.md](../docs/agents/skills/entity_ui_runtime_pattern.md)
   once it lands.

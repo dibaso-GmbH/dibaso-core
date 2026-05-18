@@ -18,13 +18,20 @@ function devFallbackHeaders(): Record<string, string> {
   const tenantId = process.env.DIBASO_DEV_TENANT_ID || '00000000-0000-0000-0000-000000000001';
   const principalId = process.env.DIBASO_DEV_PRINCIPAL_ID || '00000000-0000-0000-0000-000000000010';
   const principalType = process.env.DIBASO_DEV_PRINCIPAL_TYPE || 'HUMAN';
-  return {
+  const headers: Record<string, string> = {
     'x-dibaso-tenant-id': tenantId,
     'x-dibaso-principal-id': principalId,
     'x-dibaso-principal-type': principalType,
     'x-dibaso-roles': process.env.DIBASO_DEV_ROLES || 'tenant_user',
     'x-dibaso-scopes': process.env.DIBASO_DEV_SCOPES || 'openid profile email'
   };
+  if (process.env.DIBASO_DEV_TENANT_GROUP_ID) {
+    headers['x-dibaso-tenant-group-id'] = process.env.DIBASO_DEV_TENANT_GROUP_ID;
+  }
+  if (process.env.DIBASO_DEV_TENANT_IDS) {
+    headers['x-dibaso-tenant-ids'] = process.env.DIBASO_DEV_TENANT_IDS;
+  }
+  return headers;
 }
 
 function mergeHeaders(baseHeaders: Record<string, string>, requestHeaders: HeadersInit | undefined, originalRequestHeaders?: Headers): Headers {

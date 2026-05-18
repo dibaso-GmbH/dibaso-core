@@ -7,7 +7,7 @@
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0 --port 4173",
     "check": "svelte-check --tsconfig ./tsconfig.json",
-    "test": "vitest run",
+    "test": "vitest run tests/component",
     "lint": "svelte-check --tsconfig ./tsconfig.json",
     "test:e2e": "playwright test"
   },
@@ -31,7 +31,7 @@
     "tslib": "^2.8.1",
     "typescript": "^5.7.2",
     "vite": "^6.0.3",
-    "vitest": "^2.1.8",
+    "vitest": "^3.2.4",
     "@playwright/test": "^1.52.0"
   }
 }

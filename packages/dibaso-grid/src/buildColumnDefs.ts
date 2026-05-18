@@ -1,5 +1,5 @@
 import type { ColDef } from 'ag-grid-community';
-import type { EntitySchema, ListViewSchema, UserViewPreferences } from '@dibaso/ui-contracts';
+import type { EntitySchema, ListViewSchema, RoleProfile, UserViewPreferences } from '@dibaso/ui-contracts';
 import { buildCellClassRules } from '@dibaso/formatting';
 
 /**
@@ -29,7 +29,8 @@ function buildSelectColumn(hidden: boolean): ColDef {
     lockPinned: true,
     lockPosition: 'left',
     suppressMovable: true,
-    suppressMenu: true,
+    suppressHeaderMenuButton: true,
+    suppressHeaderFilterButton: true,
     sortable: false,
     filter: false,
     resizable: false,
@@ -47,11 +48,29 @@ export function buildColumnDefs(
   entitySchema: EntitySchema,
   listViewSchema: ListViewSchema,
   userPrefs?: UserViewPreferences | null,
-  options: { editable?: boolean } = {}
+  options: { editable?: boolean; roleProfile?: RoleProfile | null } = {}
 ): ColDef[] {
   const fieldMap = new Map(entitySchema.fields.map((f) => [f.key, f]));
-  const hidden = new Set(userPrefs?.hiddenColumns ?? []);
+  const explicitHidden = userPrefs?.hiddenColumns;
+  const hidden = new Set(explicitHidden ?? []);
+  const roleVisible = new Set(options.roleProfile?.defaultVisibleColumns ?? []);
+  const rolePinned = new Set(options.roleProfile?.defaultPinnedColumns ?? []);
   const gridEditable = options.editable === true;
+
+  function isHidden(fieldKey: string): boolean {
+    if (fieldKey === SELECT_COLUMN_KEY) return hidden.has(fieldKey);
+    if (explicitHidden) return hidden.has(fieldKey);
+    const field = fieldMap.get(fieldKey);
+    if (roleVisible.size > 0) return !roleVisible.has(fieldKey);
+    return field?.visibleByDefault === false;
+  }
+
+  function pinnedFor(fieldKey: string, schemaPinned?: 'left' | 'right'): 'left' | 'right' | null | undefined {
+    const userPinned = userPrefs?.pinnedColumns?.[fieldKey];
+    if (userPinned !== undefined) return userPinned;
+    if (rolePinned.has(fieldKey)) return 'left';
+    return schemaPinned;
+  }
 
   const selectCol = buildSelectColumn(hidden.has(SELECT_COLUMN_KEY));
 
@@ -62,8 +81,8 @@ export function buildColumnDefs(
       field: col.field,
       headerName: col.headerName,
       width: userPrefs?.columnWidths?.[col.field] ?? col.width,
-      pinned: (userPrefs?.pinnedColumns?.[col.field] as 'left' | 'right' | null | undefined) ?? col.pinned,
-      hide: hidden.has(col.field),
+      pinned: pinnedFor(col.field, col.pinned),
+      hide: isHidden(col.field),
       // Cell is editable only if (a) the schema/view marks it editable AND
       // (b) the grid is currently in edit mode.
       editable: gridEditable && fieldEditable,

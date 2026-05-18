@@ -43,6 +43,8 @@ from dibaso_examples.ui_customer_views import (
     router as ui_customer_views_router,
     set_pool as set_ui_customer_views_pool,
 )
+from dibaso_examples import register_ui_entities
+from dibaso_ui_runtime import bootstrap_ui_runtime
 from dibaso_composition.api import router as composition_router, set_pool as set_composition_pool
 from core_api.collaboration_api import router as collaboration_router, set_pool as set_collaboration_pool
 from core_api.push_api import router as push_router, set_pool as set_push_pool
@@ -72,6 +74,14 @@ async def lifespan(app: FastAPI):
     set_collaboration_pool(_pool)
     set_settings_pool(_pool)
     set_workflow_pool(_pool)
+
+    # Generic entity UI runtime (plan 010 P3). Mounted AFTER the legacy
+    # customer router so legacy literal paths win during the compatibility
+    # window. The new router serves any registered entity whose paths
+    # don't collide with legacy literals.
+    _ui_router, _ui_registry = bootstrap_ui_runtime(pool=_pool)
+    register_ui_entities(_ui_registry, pool=_pool)
+    app.include_router(_ui_router)
 
     # Wire Enterprise Core client + service registry
     ec_config = EnterpriseCoreConfig.from_env()

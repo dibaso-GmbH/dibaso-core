@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 /**
  * Validation rule for FieldSchema.validation.
- * See _devel/021_execution_plan.yaml DR06 for precedence rules.
+ * See _devel/010_execution_plan.yaml DR06 for precedence rules.
  * Backend is authoritative. Frontend uses these as UX hints only.
  */
 export const FieldValidationRule = z.object({
@@ -64,20 +64,26 @@ export type EntitySchema = z.infer<typeof EntitySchema>;
 
 /**
  * Cascade descriptors for the generic delete preview.
- * See _devel/022_delete_cascade_plan.yaml section 3.
+ * See _devel/020_delete_cascade_plan.yaml section 3.
  */
 export const CascadeKind = z.enum(['cascade','detach','blocker','history_preserved']);
 export type CascadeKind = z.infer<typeof CascadeKind>;
 
-export const CascadeNode: z.ZodType<{
+type CascadeNodeOutput = {
   entityKey: string;
   tableName: string;
   labelKey: string;
   kind: CascadeKind;
   rowCount: number;
-  children: any[];
+  children: CascadeNodeOutput[];
   sample?: Record<string, unknown>[];
-}> = z.lazy(() => z.object({
+};
+
+type CascadeNodeInput = Omit<CascadeNodeOutput, 'children'> & {
+  children?: CascadeNodeInput[];
+};
+
+export const CascadeNode: z.ZodType<CascadeNodeOutput, z.ZodTypeDef, CascadeNodeInput> = z.lazy(() => z.object({
   entityKey: z.string(),
   tableName: z.string(),
   labelKey: z.string(),

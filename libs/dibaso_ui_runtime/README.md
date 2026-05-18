@@ -8,10 +8,59 @@ service, default card view builder, math-CAPTCHA service, identifier
 alias service). It must never be moved into `libs/dibaso_examples`,
 which is reserved for example domain plugins.
 
-See [_devel/021_execution_plan.yaml](../../_devel/021_execution_plan.yaml)
+See [_devel/010_execution_plan.yaml](../../_devel/010_execution_plan.yaml)
 for the execution baseline and
 [LESSONS_LEARNED.md](../../LESSONS_LEARNED.md) for the design history.
 
 ## Status
 
-P0 scaffold only. Real implementations land in P1+.
+P0 + P1 shipped (010 plan): registry, FastAPI router factory under
+`/v1/ui`, sparse-override preferences, default card-view builder,
+math-CAPTCHA service, identifier-alias service, FK-deferrability
+discovery, canonical-JSON ETag, validators.
+
+Delete (`delete_service`, `cascade_discovery`, `preview_tokens`) was
+shipped under plan 020 and is exposed by the generic router when an
+entity registers `EntityRegistration.delete`.
+
+Customer plugin lives in `libs/dibaso_examples/customer_ui_plugin.py`
+and provides read parity; full writer / rename cutover (plan 010
+P5–P8) is in progress and the legacy `ui_customer_views` router still
+wins on route order during the compatibility window.
+
+## Public surface
+
+```python
+from dibaso_ui_runtime import (
+    EntityRegistry, EntityRegistration, EntityPolicy, DenyAllPolicy,
+    SchemaProvider, EntityReader, EntityWriter, RenameCapability,
+    DeleteEntityRegistration, DeleteService, PreviewTokenStore,
+    PreferencesService, CaptchaService, AliasService,
+    bootstrap_ui_runtime, build_router, build_default_card_view,
+    compute_etag, validate_patch,
+    discover_fk_children, ensure_deferrable_fks,
+)
+```
+
+## Generic delete routes
+
+When `EntityRegistration.delete` is present, `build_router` exposes:
+
+* `POST /v1/ui/data/{entity}/delete-preview`
+* `DELETE /v1/ui/data/{entity}/{pk}`
+* `POST /v1/ui/data/{entity}/delete-batch`
+
+Preview returns a `previewToken`, cascade roots, per-record labels and
+ETags, total impact counts, and a locale-specific confirmation prompt.
+Commit requires the typed confirmation text, preview token, and ETags.
+The single-record route accepts token/ETags either in the body or through
+`X-Delete-Preview-Token` / `If-Match` headers for compatibility.
+
+Plugins provide only entity-specific wiring: principal table, primary-key
+column, localised title keys, a read callback, and a label callback. The
+runtime handles RLS-bound preview, token validation, optimistic-lock
+recheck, cascade divergence checks, audit emission, and notification
+emission.
+
+See [docs/agents/skills/entity_ui_runtime_pattern.md](../../docs/agents/skills/entity_ui_runtime_pattern.md)
+for the registration walkthrough.

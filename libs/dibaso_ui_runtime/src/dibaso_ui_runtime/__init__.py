@@ -1,19 +1,68 @@
 """dibaso_ui_runtime — framework-level generic entity UI runtime.
 
-This package owns the generic EntityRegistry, FastAPI router factory,
-per-user preferences service, default card view builder, math-CAPTCHA
-service, and identifier-alias service.
+Owns the EntityRegistry, FastAPI router factory, sparse-override
+preferences service, default card-view builder, math-CAPTCHA service,
+identifier-alias service, validators and etag util.
 
-It must never depend on dibaso_examples. Example domain plugins (e.g.
-customer) live in dibaso_examples and register themselves against this
-runtime via ``register_ui_entities(registry)``.
+It must never depend on dibaso_examples. Example domain plugins live in
+dibaso_examples and register themselves against this runtime via
+``register_ui_entities(registry, pool=...)``.
 
-P0 scaffold — concrete implementations land in P1+.
-See ``_devel/021_execution_plan.yaml``.
+See ``_devel/010_execution_plan.yaml``.
 """
 
 from __future__ import annotations
 
-__version__ = "0.1.0"
+from .alias_service import AliasService
+from .bootstrap import bootstrap_ui_runtime
+from .captcha_service import CaptchaService
+from .default_card_view import build_default_card_view
+from .delete_service import DeleteEntityRegistration, DeletePreviewResult, DeleteService
+from .etag import canonical_json, compute_etag
+from .fk_discovery import discover_fk_children, ensure_deferrable_fks
+from .policy import AllowAllPolicy, DenyAllPolicy, EntityPolicy
+from .prefs_service import (
+    PreferencesService,
+    compute_sparse_diff,
+    merge_with_defaults,
+)
+from .preview_tokens import PreviewSnapshot, PreviewTokenStore
+from .reader import EntityReader
+from .registry import EntityRegistration, EntityRegistry
+from .router import build_router
+from .schema_provider import SchemaProvider, assert_field_known
+from .validators import validate_patch
+from .writer import EntityWriter, RenameCapability
 
-__all__: list[str] = []
+__version__ = "0.2.0"
+
+__all__ = [
+    "AliasService",
+    "AllowAllPolicy",
+    "CaptchaService",
+    "DeleteEntityRegistration",
+    "DeletePreviewResult",
+    "DeleteService",
+    "DenyAllPolicy",
+    "EntityPolicy",
+    "EntityReader",
+    "EntityRegistration",
+    "EntityRegistry",
+    "EntityWriter",
+    "PreferencesService",
+    "PreviewSnapshot",
+    "PreviewTokenStore",
+    "RenameCapability",
+    "SchemaProvider",
+    "assert_field_known",
+    "bootstrap_ui_runtime",
+    "build_default_card_view",
+    "build_router",
+    "canonical_json",
+    "compute_etag",
+    "compute_sparse_diff",
+    "discover_fk_children",
+    "ensure_deferrable_fks",
+    "merge_with_defaults",
+    "validate_patch",
+]

@@ -1,12 +1,12 @@
-# 022 — Generic Entity Delete with Cascade Preview and Multilingual Labels
+# 020 — Generic Entity Delete with Cascade Preview and Multilingual Labels
 # ========================================================================
-# Status:        execution plan (extends 021; no superseding)
-# Extends:       _devel/021_execution_plan.yaml
+# Status:        execution plan (extends 010; no superseding)
+# Extends:       _devel/010_execution_plan.yaml
 # Date:          2026-05-18
 # Author:        Copilot/Claude session, after self-review pass (see section 13).
 #
 # This plan adds a generic DELETE capability (single record + cascade) to the
-# dibaso_ui_runtime from 021, plus a multilingual label catalog so every UI
+# dibaso_ui_runtime from 010, plus a multilingual label catalog so every UI
 # string (entity titles, field labels, cascade descriptions, confirmation
 # messages) is translatable by default.
 
@@ -28,7 +28,7 @@ meta:
         request time from a per-locale UI catalog (en + de minimum).
 
   built_on:
-    - _devel/021_execution_plan.yaml (P1 runtime, EntityRegistry, EntityPolicy)
+    - _devel/010_execution_plan.yaml (P1 runtime, EntityRegistry, EntityPolicy)
     - libs/dibaso_ui_runtime (etag.py already in place)
     - LESSONS_LEARNED.md (history immutability discipline)
 
@@ -53,10 +53,119 @@ meta:
     - permanent purging of soft-deleted rows (separate scheduled job)
 
 # -----------------------------------------------------------------------------
-# 0. Repo invariants (extend 021)
+# Current implementation review (2026-05-18, after 010 runtime pass)
+# -----------------------------------------------------------------------------
+implementation_review_2026_05_18:
+  verdict: |
+    The delete slice is materially further along than the rest of 010, but it
+    is not yet the fully generic, extension-owned flow described here. The core
+    services exist in dibaso_ui_runtime and the customer UI has an end-to-end
+    bridge, but the new 010 runtime router does not currently expose generic
+    delete-preview / delete-commit endpoints. Customer delete is still mounted
+    through the legacy ui_customer_views router.
+
+  status:
+    P0_baseline: MOSTLY_DONE
+    P1_runtime_implementation: PARTIAL_BACKEND
+    P2_customer_plugin: PARTIAL_LEGACY_BRIDGE
+    P3_docs_and_skill: PARTIAL
+
+  shipped:
+    - libs/dibaso_ui_runtime/delete_service.py, cascade_discovery.py,
+      preview_tokens.py and labels_resolver.py exist and are used by the
+      customer delete bridge.
+    - packages/dibaso-ui-contracts contains DeletePreview, CascadeNode and
+      CascadeKind contract additions.
+    - dibaso_common.ui_messages exists with en/de catalogs and resolver.
+    - ENTITY_DELETE_* and UI_LABEL_MISSING error messages exist in en/de.
+    - apps/ui_shell has DeleteDialog wiring and tests/e2e/test_ui_delete_flow.py
+      provides a DOM-level delete probe for the customer flow.
+    - docs and source references have been renumbered from the old 022 plan to
+      this 020 plan.
+
+  gaps_and_corrections:
+    - Generic route ownership is not as described in section 4: build_router in
+      dibaso_ui_runtime currently lacks POST /data/{entity}/delete-preview and
+      DELETE /data/{entity}/{pk}. Customer-specific handlers in
+      ui_customer_views.py call DeleteService directly.
+    - The wire shape differs from this plan: customer delete commit currently
+      sends if_match and preview_token in the JSON body, not only through
+      If-Match and X-Delete-Preview-Token headers.
+    - Customer delete is hard-delete in the current bridge, while P2 describes
+      customer soft-delete with mdm.party.deleted_at.
+    - Audit/notification append-only immutability is an invariant in this plan,
+      but there is no targeted delete test proving audit.event_log and
+      collab.notification_event row content is untouched.
+    - The label story is blocked by 030: customer entity labels and some dialog
+      chrome are still tied to shared catalogs or frontend literals rather than
+      extension-owned key-first payloads.
+    - The e2e DOM probe exists, but it was not re-run during the 010 runtime
+      review pass. Do not claim current DOM success unless that probe or an
+      equivalent screenshot/assertion has been run against the live UI.
+
+  required_next_moves:
+    - Move delete-preview and delete-commit routing into dibaso_ui_runtime's
+      generic router and make customer a registered delete capability instead
+      of a legacy special case.
+    - Decide whether the stable commit contract uses headers, body fields, or
+      both during compatibility; update this plan and the TypeScript client to
+      one explicit contract.
+    - Add tests that prove delete does not UPDATE/DELETE append-only history
+      rows and only appends new audit/notification facts if those are emitted.
+    - Re-run tests/e2e/test_ui_delete_flow.py, or a Playwright equivalent, after
+      any router or DeleteDialog change.
+    - Complete 030 label/error ownership before marking multilingual labels as
+      done for removable extensions.
+
+implementation_update_2026_05_18_generic_router_pass:
+  archive_decision: NOT_READY_TO_ARCHIVE
+  verdict: |
+    The main route-ownership defect from the earlier review is now fixed:
+    generic delete preview/commit/batch routes exist in dibaso_ui_runtime and
+    customer registers delete through EntityRegistration.delete. Keep this plan
+    active because soft-delete, key-first UI copy, 030 catalog ownership and
+    legacy route cutover are still incomplete.
+
+  status:
+    P0_baseline: MOSTLY_DONE
+    P1_runtime_implementation: DONE_BACKEND_GENERIC_HARD_DELETE
+    P2_customer_plugin: PARTIAL_GENERIC_DELETE_REGISTERED
+    P3_docs_and_skill: PARTIAL_UPDATED
+
+  newly_shipped:
+    - build_router exposes POST /data/{entity}/delete-preview,
+      DELETE /data/{entity}/{pk}, and POST /data/{entity}/delete-batch.
+    - Delete commit accepts preview_token and if_match in the body; the
+      single-record DELETE route also supports X-Delete-Preview-Token and
+      If-Match headers for compatibility.
+    - EntityRegistration has an optional delete capability and customer_ui_plugin
+      registers DeleteEntityRegistration for mdm.party hard-delete.
+    - UI/component code uses preview-emitted ETags for delete commits, avoiding
+      spurious optimistic-lock conflicts from divergent read shapes.
+    - Audit and notification append-only rows were manually verified in the live
+      dev stack after a successful customer delete.
+
+  remaining_gaps:
+    - Customer legacy routes are still mounted and some customer runtime paths
+      still use ui_customer_views helpers; full P8 cutover remains a 010 task.
+    - Soft-delete mode is declared in the contract but no customer soft-delete
+      implementation exists.
+    - DeleteDialog still contains English runtime chrome and displays physical
+      table names as primary cascade labels; this belongs to 030 P3.
+    - No targeted automated test yet proves append-only history rows are never
+      updated/deleted during delete; only append facts were observed manually.
+    - The DOM delete probe passed earlier in this session, but it was not rerun
+      after the later UI type-cleanup edits.
+
+  verification_delta:
+    targeted_contracts: ".venv/bin/python -m pytest tests/contracts/test_ui_runtime_router.py tests/unit/test_ui_runtime_bootstrap.py tests/unit/test_customer_ui_plugin_policy.py -q => 50 passed"
+    delete_dom_probe: "tests/e2e/test_ui_delete_flow.py against live UI => 13/13 checks passed earlier in this session"
+
+# -----------------------------------------------------------------------------
+# 0. Repo invariants (extend 010)
 # -----------------------------------------------------------------------------
 invariants:
-  carried_from_021:
+  carried_from_010:
     - AppError only; en + de translations for every code.
     - rls_connection(pool, ctx) on every DB access.
     - Notifications via collab.notification_event helper only.
@@ -118,7 +227,7 @@ decision_records:
            - These are ALWAYS shown as "history_preserved" branch with the
              matched row count, and are NEVER mutated.
     rationale:
-      - Mirrors the rename_pk discovery in 021 — single, auditable source
+      - Mirrors the rename_pk discovery in 010 — single, auditable source
         for "what depends on this row".
       - Distinguishes auto-cascade vs detach vs blocker vs history at the
         protocol level so the dialog can render them differently.
@@ -286,7 +395,7 @@ ui_contract:
       detailed counts are in totalImpact.
 
 # -----------------------------------------------------------------------------
-# 4. Generic endpoints (extend 021)
+# 4. Generic endpoints (extend 010)
 # -----------------------------------------------------------------------------
 endpoints:
   added:

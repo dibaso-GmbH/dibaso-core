@@ -8,7 +8,14 @@
   let { data } = $props();
   const queryClient = useQueryClient();
 
-  const listQuery = createQuery(() => ({
+  type ListResponse = {
+    rows: Record<string, unknown>[];
+    total: number;
+  };
+
+  const initialData = data.initialData as ListResponse;
+
+  const listQuery = createQuery<ListResponse>({
     queryKey: ['ui-list', data.entity, data.listViewSchema.viewKey],
     queryFn: async () =>
       apiPost(`/v1/ui/data/${data.entity}/list`, {
@@ -17,16 +24,16 @@
         sort: data.listViewSchema.defaultSort,
         filters: { logic: 'and', conditions: [] },
         quickFilter: ''
-      }),
-    initialData: data.initialData
-  }));
+      }) as Promise<ListResponse>,
+    initialData
+  });
 
   // Hydration fallback: if the svelte-query store hasn't surfaced
   // initialData yet (or the query is still settling), fall back to
   // the SSR payload so the grid is never empty when rows exist.
   const rows = $derived(
-    ($listQuery.data?.rows as Record<string, unknown>[] | undefined)
-      ?? (data.initialData?.rows as Record<string, unknown>[] | undefined)
+    $listQuery.data?.rows
+      ?? initialData?.rows
       ?? []
   );
 
@@ -52,6 +59,10 @@
 
   function gotoCreate() {
     goto(`/e/${data.entity}/new`);
+  }
+
+  function gotoCard(pk: string) {
+    goto(`/e/${data.entity}/${encodeURIComponent(pk)}`);
   }
 
   function openDelete() {
@@ -98,10 +109,12 @@
 <GridRenderer
   entitySchema={data.entitySchema}
   listViewSchema={data.listViewSchema}
+  roleProfile={data.roleProfile}
   userPrefs={data.userPrefs}
   rowData={rows}
   editable={data.mode === 'edit'}
   onStateChange={persistState}
+  onActivateRow={gotoCard}
   onSelectionChange={(r) => (selectedRows = r)}
 />
 

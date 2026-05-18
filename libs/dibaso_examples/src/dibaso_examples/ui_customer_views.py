@@ -626,7 +626,7 @@ async def get_customer(
 
 # ---------------------------------------------------------------------------
 # Generic delete (preview + commit) — wired via dibaso_ui_runtime.
-# See _devel/022_delete_cascade_plan.yaml.
+# See _devel/020_delete_cascade_plan.yaml.
 # ---------------------------------------------------------------------------
 
 class DeletePreviewBody(BaseModel):

@@ -1,6 +1,6 @@
 """Generic delete service orchestrating preview + commit.
 
-See ``_devel/022_delete_cascade_plan.yaml`` sections 7, 8 and decision
+See ``_devel/020_delete_cascade_plan.yaml`` sections 7, 8 and decision
 records DR07–DR10.
 
 Caller-supplied artefacts (so the service stays plugin-agnostic):

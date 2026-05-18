@@ -4,7 +4,7 @@ Exists so that runtime call sites do not import the catalog module
 directly — making it easy to later swap in a request-cached resolver
 or a database-backed override store without changing call sites.
 
-See ``_devel/022_delete_cascade_plan.yaml`` decision record DR11.
+See ``_devel/020_delete_cascade_plan.yaml`` decision record DR11.
 """
 
 from __future__ import annotations

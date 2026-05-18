@@ -132,7 +132,7 @@ Contact normalization uses a hybrid phonetic architecture:
 |---------|---------|
 | `dibaso_common` | Security context, DB helpers (RLS, pools), event envelope (`eventing/`), observability primitives, JSON/serialization |
 | `dibaso_ai_runtime` | Provider abstraction, retry/deadline/circuit/fallback, streaming, offline mock |
-| `dibaso_ui_runtime` | Framework-level generic entity UI runtime: registry, FastAPI router, sparse preferences, default card view, math-CAPTCHA, identifier alias. See [_devel/021_execution_plan.yaml](_devel/021_execution_plan.yaml) |
+| `dibaso_ui_runtime` | Framework-level generic entity UI runtime: registry, FastAPI router, sparse preferences, default card view, math-CAPTCHA, identifier alias. See [_devel/010_execution_plan.yaml](_devel/010_execution_plan.yaml) |
 | `dibaso_composition` | Core Composition Framework: manifest discovery, conflict detection, ordering, activation planning |
 | `dibaso_examples` | Example domain plugins (e.g. customer) that REGISTER against `dibaso_ui_runtime`. Reserved for examples — never the home of framework-level runtime code. |
 | `dibaso_rust_bindings` | PyO3 bindings to Rust hot-path crates |

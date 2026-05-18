@@ -1,4 +1,4 @@
-# User Settings Hardening Plan
+# 050 — User Settings Hardening Plan
 #
 # Scope extension for:
 # 1) Replace Keycloak URL handoff with backend-triggered execute-actions-email flow.
@@ -7,7 +7,7 @@
 
 schema_version: "1.0"
 plan_id: "user_settings_security_audit_e2e_v1"
-parent_plan: "010_user_settings_keycloak_integration_plan.yaml"
+parent_plan: "_devel/archive/010_user_settings_keycloak_integration_plan.yaml"
 status: "proposed"
 last_updated: "2026-03-26"
 

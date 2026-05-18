@@ -1,15 +1,15 @@
 <script lang="ts">
-  import type { FieldSchema } from '@dibaso/ui-contracts';
+  import type { FieldSchema, FormattingRule } from '@dibaso/ui-contracts';
   import { matchingInlineStyle } from '@dibaso/formatting';
 
   export let field: FieldSchema;
   export let value: unknown;
-  export let formattingRules = [];
-  const style = matchingInlineStyle(formattingRules as any, { [field.key]: value });
+  export let formattingRules: FormattingRule[] = [];
+  const style = matchingInlineStyle(formattingRules, { [field.key]: value });
 </script>
 
 <div class="field" style={Object.entries(style).map(([k,v]) => `${k}:${v}`).join(';')}>
-  <label>{field.label}</label>
+  <span class="label">{field.label}</span>
   {#if field.type === 'url' && typeof value === 'string' && value}
     <a href={value} target="_blank" rel="noreferrer">{value}</a>
   {:else if field.type === 'boolean'}
@@ -21,6 +21,6 @@
 
 <style>
   .field { display: grid; gap: 0.2rem; }
-  label { font-size: 0.8rem; color: #475467; }
+  .label { font-size: 0.8rem; color: #475467; }
   span, a { font-size: 0.95rem; color: #101828; }
 </style>

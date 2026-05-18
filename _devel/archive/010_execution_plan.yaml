@@ -1,9 +1,9 @@
-# 021 — Generic Entity UI Runtime: detailed execution plan
+# 010 — Generic Entity UI Runtime: detailed execution plan
 # =========================================================
 # Status:        execution baseline (supersedes 018, 019, 020)
-# Supersedes:    _devel/018_entity_ui_drilldown_edit_prefs_plan.yaml
-#                _devel/019_generic_entity_ui_pattern_plan.yaml   (Claude — superseded)
-#                _devel/020_generic_entity_ui_runtime_plan.yaml   (ChatGPT — architectural source)
+# Supersedes:    _devel/archive/018_entity_ui_drilldown_edit_prefs_plan.yaml
+#                _devel/archive/019_generic_entity_ui_pattern_plan.yaml   (Claude — superseded)
+#                _devel/archive/020_generic_entity_ui_runtime_plan.yaml   (ChatGPT — architectural source)
 # Date:          2026-05-18
 # Authoring AI:  Copilot/Claude, after critical analysis of 019 vs 020 (see LESSONS_LEARNED.md).
 #
@@ -20,8 +20,8 @@ meta:
     visibility preferences, for ALL future generated entities — without
     hardcoding entity-specific logic into UI routes or generic API surfaces.
 
-  architectural_source: _devel/020_generic_entity_ui_runtime_plan.yaml
-  operational_source:   _devel/019_generic_entity_ui_pattern_plan.yaml
+  architectural_source: _devel/archive/020_generic_entity_ui_runtime_plan.yaml
+  operational_source:   _devel/archive/019_generic_entity_ui_pattern_plan.yaml
   lessons_anchor:       LESSONS_LEARNED.md (entry "2026-05-18 — Generic UI runtime plan (Claude/019)")
 
   guardrails_applied:
@@ -245,7 +245,13 @@ schema_changes:
     rls:
       - ENABLE ROW LEVEL SECURITY
       - tenant_id = auth.current_tenant_id() policy on SELECT/INSERT
-    migration_file: infra/postgres/migrations/NNNN_entity_identifier_alias.sql
+    migration_file: infra/postgres/initdb/01_base.sql
+    migration_gap: |
+      Implementation landed the table in initdb because this repo currently has
+      no infra/postgres/migrations directory. This is acceptable for fresh dev
+      databases but is NOT a production upgrade path. Before release, add the
+      equivalent Alembic/migration path used by deployed environments or
+      document why initdb-only is sufficient for the target rollout.
 
   ui.user_view_preference:
     existing: yes
@@ -253,6 +259,123 @@ schema_changes:
       No schema change. Payload semantics change: now stores SPARSE OVERRIDE only.
       Backfill: existing rows are read as-is; on next PUT they will be diffed and
       re-upserted in sparse form (or deleted if no diff). No destructive migration.
+
+# -----------------------------------------------------------------------------
+# Execution status snapshot (2026-05-18, corrected after implementation review)
+# -----------------------------------------------------------------------------
+status:
+  P0_baseline:               PARTIAL  # contracts/errors mostly existed; alias table added to initdb only; FK deferrability migration and route literal audit still open
+  P1_runtime_core:           DONE_BACKEND  # registry/router/prefs/default card/captcha/alias/fk/etag/validators implemented and unit/contract tested
+  P2_ui_contract_rollout:    PARTIAL_UI  # GridRenderer row activation and role-profile visibility defaults landed; dirty guard/chooser/RenameDialog/generic new-record still open
+  P3_customer_read_parity:   PARTIAL  # customer_ui_plugin exists, but legacy router still wins and plugin reuses legacy helpers/schema-sniffing
+  P4_preferences_rework:     PARTIAL_BACKEND  # backend PreferencesService + DELETE endpoint live; ColumnChooser/SectionChooser Svelte work pending
+  P5_customer_write_and_cascade: PARTIAL_DELETE_DONE_WRITER_PENDING  # generic delete routes + customer delete registration exist; customer writer remains legacy-owned
+  P6_rename_business_key:    SCAFFOLDED  # endpoint + CAPTCHA + alias service wired; no customer-specific RenameCapability yet
+  P7_rename_pk:              SCAFFOLDED  # endpoint + dual-CAPTCHA guard + FK deferrability check; mdm.party FKs are NOT yet deferrable
+  P8_cutover:                NOT_STARTED
+  P9_docs_and_skill:         PARTIAL  # skill/runtime/localisation/error docs updated for delete + contributors; CONTRIBUTING/README index/full reviewer checklist still incomplete
+
+critical_implementation_review_2026_05_18:
+  verdict: |
+    The implementation is a useful backend foundation, not a full P0-P9
+    delivery. The earlier DONE/PARTIAL wording overstated customer parity and
+    UI readiness. The shipped slice proves the generic runtime architecture can
+    exist in libs/dibaso_ui_runtime and be wired into core_api, but the visible
+    product experience is still mostly served by the legacy customer router and
+    no rendered DOM verification was performed for this 010 slice.
+
+  shipped_backend:
+    - libs/dibaso_ui_runtime now owns registry, policy, schema/reader/writer
+      interfaces, router factory, preferences service, default card builder,
+      captcha service, alias service, FK discovery, validators, bootstrap and
+      public exports.
+    - ui.entity_identifier_alias was added to infra/postgres/initdb/01_base.sql
+      with RLS and a lookup index.
+    - dibaso_examples.customer_ui_plugin registers customer read metadata and a
+      reader through EntityRegistry while leaving writes/renames on the legacy
+      path.
+    - apps/core_api mounts the runtime router after the legacy customer router,
+      preserving compatibility while allowing non-colliding generic routes.
+    - app_error_status_code now maps the 010 runtime AppError codes to the
+      statuses declared in this plan.
+    - docs/agents/skills/entity_ui_runtime_pattern.md and the runtime README
+      document the new backend registration pattern.
+
+  not_shipped_or_not_proven:
+    - No Svelte renderer work landed for drill-down, edit-mode matrix, dirty
+      guard, ColumnChooser, SectionChooser, RenameDialog, or new-record
+      defaultValue initialisation.
+    - No customer EntityWriter/RenameCapability implementation was added; P5-P7
+      remain protocol scaffolding.
+    - No P8 cutover happened; core_api still imports and mounts the legacy
+      customer router directly, and route order deliberately shadows some
+      generic customer paths.
+    - Customer read parity is partial because customer_ui_plugin reuses
+      ui_customer_views helpers, including hardcoded English labels and
+      information_schema/schema-sniff optional-field activation.
+    - Integration tests were authored, but the local run skipped them because
+      dibaso_testkit was not installed in the environment. DB/RLS behaviour is
+      therefore not locally proven by this pass.
+    - No DOM or screenshot verification was performed. Any claim that the UI
+      renders this runtime correctly is explicitly unverified.
+    - FK deferrability migration for mdm.party references was not added; the
+      runtime correctly detects the condition but cannot enable real PK rename.
+
+  verification_evidence:
+    unit_and_contract: ".venv/bin/python -m pytest tests/unit/test_ui_runtime_*.py tests/unit/test_customer_ui_plugin_policy.py tests/contracts/test_ui_runtime_router.py -q => 110 passed"
+    error_catalog: ".venv/bin/python -m pytest tests/unit/test_error_messages.py -q => 10 passed"
+    smoke_import: "import core_api.main succeeded with 76 routes"
+    integration_status: "integration tests authored; 19 skipped locally because dibaso_testkit was unavailable"
+    ui_dom_status: "not observed; verification incomplete by the repo UI rendering protocol"
+
+  required_next_moves:
+    - Treat P2/P4 UI renderer work as the next real product milestone; do not
+      claim plan 010 user-facing completion until DOM/e2e evidence exists.
+    - Implement customer EntityWriter and RenameCapability before any P5-P7
+      status upgrade; keep history immutable and alias-backed.
+    - Add the deployed-environment migration path for ui.entity_identifier_alias
+      and the mdm.party FK deferrability migration before enabling PK rename.
+    - Remove customer legacy route shadowing only after parity tests and DOM
+      checks prove the generic runtime path is serving list/card/edit flows.
+    - Resolve the 030 ownership debt before moving customer labels/errors out
+      of compatibility mode.
+
+followup_implementation_update_2026_05_18:
+  archive_decision: NOT_READY_TO_ARCHIVE
+  verdict: |
+    Keep 010 active. The generic backend runtime is now usable for read,
+    write-protocol scaffolding, preferences, rename scaffolding and generic
+    delete capability registration. A small frontend slice also landed:
+    GridRenderer supports double-click/Enter activation and role-profile
+    column visibility defaults. This still is not the full 010 UX/cutover.
+
+  additional_shipped_since_review:
+    - Generic delete-preview, single delete and delete-batch routes live in
+      dibaso_ui_runtime.router behind EntityRegistration.delete.
+    - Customer registers a DeleteEntityRegistration through customer_ui_plugin.
+    - GridRenderer exposes onActivateRow and list/+page.svelte navigates to
+      /e/{entity}/{pk}; roleProfile defaults now affect initial hidden/pinned
+      columns until user preferences override them.
+    - UI shell type checking was brought to 0 errors after SvelteKit sync,
+      Vitest/Vite alignment, AG Grid ColDef updates, and package dependency
+      fixes. Remaining svelte-check output is warning-only.
+    - Documentation now describes generic delete and extension-owned UI/error
+      catalog contributors.
+
+  still_missing_before_archive:
+    - Dirty navigation guard, ColumnChooser, SectionChooser, RenameDialog and a
+      fully generic defaultValue-driven new-record renderer.
+    - Customer EntityWriter and RenameCapability cutover into the generic
+      runtime path.
+    - Removal of legacy customer route shadowing and direct core/example route
+      composition.
+    - Production migration path for ui.entity_identifier_alias and mdm.party FK
+      deferrability before enabling PK rename.
+    - DOM/e2e evidence for the newly-added GridRenderer drilldown behaviour.
+
+  verification_delta:
+    frontend_typecheck: "pnpm --filter @dibaso/ui-shell check => 0 errors, 19 warnings"
+    frontend_unit: "pnpm --filter @dibaso/ui-shell exec vitest run tests/component --reporter dot => 1 file, 2 tests passed"
 
 # -----------------------------------------------------------------------------
 # 7. Execution phases
@@ -265,7 +388,7 @@ phases:
       - LESSONS_LEARNED.md created (done in this session)
       - lessons_learned_discipline skill (done)
       - copilot-instructions updated (done)
-      - 021 plan created (this file)
+      - 010 plan created (this file)
       - Audit /e/[entity]/** for entity literals; record findings.
       - Verify FK deferrability for mdm.party FKs; write SQL migration if missing.
       - Add error codes to en.json and de.json (compile-time, no callers yet).

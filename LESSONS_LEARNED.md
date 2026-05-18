@@ -41,6 +41,49 @@ for the full discipline and how to format an entry.
 
 ## Entries
 
+### 2026-05-18 — Frontend validation assumed the wrong Vitest interface
+
+- **Author:** GitHub Copilot session implementing 010/020/030 follow-up work.
+- **Task:** Add UI runtime drilldown support, run frontend validation, and keep the UI shell tests/checks green.
+- **Artifact(s):** [apps/ui_shell/package.json](apps/ui_shell/package.json), [apps/ui_shell/vite.config.ts](apps/ui_shell/vite.config.ts), [apps/ui_shell/tsconfig.json](apps/ui_shell/tsconfig.json), [apps/ui_shell/tests/component/backend.server.test.ts](apps/ui_shell/tests/component/backend.server.test.ts).
+
+#### What was wrong
+
+1. I moved the Vitest include setting out of `vite.config.ts` but first replaced it with a `vitest run --include ...` script that the installed Vitest major rejects.
+2. I initially treated the first `svelte-check` failure as a normal check result even though `.svelte-kit/tsconfig.json` had not been generated yet.
+
+#### Why it happened
+
+1. I transferred a CLI option pattern without checking it against the repo's installed Vitest version after the Vite/Vitest alignment change.
+2. I ran the checker before running `svelte-kit sync`, so generated SvelteKit metadata was missing and the output did not yet represent component/type health.
+
+#### Impact if shipped
+
+- `pnpm --filter @dibaso/ui-shell test` would fail before running any tests.
+- The real component-test failure in `resolveBackendAuthHeaders()` could have stayed hidden behind a broken test command.
+- Reviewers could confuse missing generated framework files with application diagnostics.
+
+#### What will be done better next time
+
+1. After changing a package script or toolchain major, run that exact package script before declaring validation complete.
+2. Before `svelte-check`, run `pnpm --filter @dibaso/ui-shell exec svelte-kit sync` when `.svelte-kit` may be absent or stale.
+
+#### Repo guardrails added
+
+- [apps/ui_shell/tests/component/grid-column-defs.test.ts](apps/ui_shell/tests/component/grid-column-defs.test.ts) now runs through the UI shell Vitest script and covers the new grid role-profile behavior.
+- No automated guardrail yet for SvelteKit sync ordering - TODO #frontend-validation: add a documented `ui:check` wrapper or CI step that runs `svelte-kit sync` before `svelte-check`.
+
+### 2026-05-18 — Backend scaffold was marked as broader plan completion
+
+- **Author:** GitHub Copilot session implementing and reviewing plan 010.
+- **Task:** Implement [_devel/010_execution_plan.yaml](_devel/010_execution_plan.yaml), then critically review how it was implemented and update related plans.
+- **Artifact(s):** [_devel/010_execution_plan.yaml](_devel/010_execution_plan.yaml), [_devel/020_delete_cascade_plan.yaml](_devel/020_delete_cascade_plan.yaml), [_devel/030_extension_label_error_ownership_plan.yaml](_devel/030_extension_label_error_ownership_plan.yaml).
+- **What was wrong:** the first status snapshot treated backend runtime scaffolding and read-only customer registration as broader phase completion. It marked customer read parity and docs as effectively done while the legacy router still shadowed generic routes, customer writes/renames were only protocol scaffolding, integration tests skipped locally, and no DOM verification existed for the 010 UI claims.
+- **Why it happened:** I optimized for the implementation arc and test count instead of re-checking every phase's exit criteria against the actual modified surfaces. I let green unit/contract tests stand in for product and migration readiness.
+- **Impact if shipped:** reviewers could believe P0-P9 was substantially complete, then miss pending UI renderer work, DB migration gaps, customer cutover risk, skipped DB/RLS verification, and extension ownership debt.
+- **What will be done better next time:** phase status must distinguish `DONE_BACKEND`, `PARTIAL`, `SCAFFOLDED`, and `NOT_STARTED`; skipped integration tests and missing DOM checks must be called out in the plan before claiming completion.
+- **Repo guardrails added:** updated critical review/status blocks in [_devel/010_execution_plan.yaml](_devel/010_execution_plan.yaml), [_devel/020_delete_cascade_plan.yaml](_devel/020_delete_cascade_plan.yaml), and [_devel/030_extension_label_error_ownership_plan.yaml](_devel/030_extension_label_error_ownership_plan.yaml). No automated guardrail yet — TODO #plan-status-evidence: add a plan-review checklist or lint that requires evidence fields for DONE/PARTIAL statuses.
+
 ### 2026-05-18 — Two etag sources for the same record caused spurious OPTIMISTIC_LOCK_CONFLICT
 
 - **Author:** Copilot/Claude session implementing the generic delete (P1).
@@ -186,14 +229,14 @@ for the full discipline and how to format an entry.
 
 
 - **Author:** Copilot/Claude session producing
-  [_devel/019_generic_entity_ui_pattern_plan.yaml](_devel/019_generic_entity_ui_pattern_plan.yaml).
+   [_devel/archive/019_generic_entity_ui_pattern_plan.yaml](_devel/archive/019_generic_entity_ui_pattern_plan.yaml).
 - **Task:** Write a plan for a generic metadata-driven UI runtime
   (drill-down, edit mode, rename, per-user prefs) that applies to all
   future generated entity lists/cards.
 - **Artifacts:**
-  [_devel/019_generic_entity_ui_pattern_plan.yaml](_devel/019_generic_entity_ui_pattern_plan.yaml)
-  vs. ChatGPT-authored
-  [_devel/020_generic_entity_ui_runtime_plan.yaml](_devel/020_generic_entity_ui_runtime_plan.yaml).
+   [_devel/archive/019_generic_entity_ui_pattern_plan.yaml](_devel/archive/019_generic_entity_ui_pattern_plan.yaml)
+   vs. ChatGPT-authored
+   [_devel/archive/020_generic_entity_ui_runtime_plan.yaml](_devel/archive/020_generic_entity_ui_runtime_plan.yaml).
 
 #### What was wrong
 
@@ -312,6 +355,6 @@ for the full discipline and how to format an entry.
   [.github/copilot-instructions.md](.github/copilot-instructions.md)
   section "Lessons learned".
 - Merged execution plan adopted: see
-  [_devel/021_execution_plan.yaml](_devel/021_execution_plan.yaml).
+   [_devel/010_execution_plan.yaml](_devel/010_execution_plan.yaml).
   019 is now superseded; 020 is the architectural source; 021 is the
   execution baseline.

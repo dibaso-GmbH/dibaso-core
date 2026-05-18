@@ -1,0 +1,5 @@
+{
+  "CUSTOMER_INVALID_COUNTRY_CODE": "Ländercode muss ein zweistelliger ISO-3166-1-Code sein.",
+  "CUSTOMER_INVALID_POSTAL_CODE": "Postleitzahl darf höchstens 16 Zeichen lang sein.",
+  "CUSTOMER_UPDATE_CONFLICT": "Kundenaktualisierung steht im Konflikt mit vorhandenen Daten."
+}

@@ -37,20 +37,42 @@ The only acceptable exceptions to this rule are:
 
 ## 2. Every error code must be in the translation catalog
 
-The file `libs/dibaso_common/src/dibaso_common/error_messages/en.json`
-is the **single source of truth** for error-code → human-readable-message
-mappings.
+The base files under
+`libs/dibaso_common/src/dibaso_common/error_messages/` are the source of
+truth for framework-owned and shared cross-extension error codes.
+Extension/domain packages own removable runtime error messages through
+startup contributors.
 
-When you add a new error code:
+When you add a new framework-owned error code:
 
 1. Add the English message in `en.json` **first**.
-2. Use `{placeholder}` in the template for dynamic values
+2. Add the German message in `de.json` in the same change.
+3. Use `{placeholder}` in the template for dynamic values
    (e.g. `"Task not found or not in {state} state."`).
-3. Pass dynamic values via the `meta` dict —
+4. Pass dynamic values via the `meta` dict —
    `AppError("WF_TASK_NOT_FOUND", meta={"state": "WAITING_APPROVAL"})`.
 
 When `message` is omitted, `AppError.__post_init__` auto-resolves it
 from the catalog using the `meta` dict as template parameters.
+
+When the code belongs to an installable extension/domain package, keep
+the code stable but register its message catalog at startup instead of
+adding removable messages to the base files:
+
+```python
+from dibaso_common.error_messages import register_messages
+
+register_messages(
+  owner="customer_extension",
+  locale="en",
+  messages={"CUSTOMER_RULE_FAILED": "Customer rule failed."},
+)
+```
+
+Duplicate codes with conflicting templates raise `ValueError` during
+startup. During compatibility migrations, registering the same template
+as the base catalog is allowed; adding new extension-owned messages to
+the base catalog is not.
 
 
 ## 3. Error code naming conventions
@@ -113,8 +135,10 @@ return {
 
 ## 5. Translation / i18n readiness
 
-The `en.json` catalog is the English baseline.  Future locales will be
-added as `de.json`, `fr.json`, etc. in the same directory.
+The `en.json` catalog is the English baseline for framework-owned
+messages. Future locales will be added as `de.json`, `fr.json`, etc. in
+the same directory. Extension contributors must provide the same locale
+coverage expected by the runtime they participate in.
 
 * Keep messages **neutral and professional** — no slang, humor, or blame.
 * Use `{placeholder}` for dynamic parts.  Do **not** embed dynamic data
@@ -150,5 +174,8 @@ Before merging, verify:
 
 - [ ] No `raise HTTPException(...)` outside startup/mock code
 - [ ] Every new error code exists in `en.json`
+- [ ] Framework-owned codes exist in both `en.json` and `de.json`
+- [ ] Extension-owned codes are registered by the owning extension, not
+  added to the shared base catalog
 - [ ] `meta` dict used for dynamic message parts (no f-string messages)
 - [ ] Status code mapping is correct (check suffix conventions above)

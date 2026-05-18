@@ -1,7 +1,7 @@
 # 020 — Generic Entity UI Runtime Plan
 # ====================================
 # Status:      plan-only (no code changes)
-# Supersedes:  _devel/019_generic_entity_ui_pattern_plan.yaml
+# Supersedes:  _devel/archive/019_generic_entity_ui_pattern_plan.yaml
 # Date:        2026-05-18
 # Intent:      replace the customer-biased and examples-layer-coupled parts of 019
 #              with a framework-grade runtime plan that applies to ALL future

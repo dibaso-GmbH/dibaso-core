@@ -24,7 +24,7 @@ generic entity UI runtime. It owns:
 
 ## Before making changes
 
-1. Read [_devel/021_execution_plan.yaml](../../_devel/021_execution_plan.yaml).
+1. Read [_devel/010_execution_plan.yaml](../../_devel/010_execution_plan.yaml).
    It is the execution baseline.
 2. Read the relevant entries of [LESSONS_LEARNED.md](../../LESSONS_LEARNED.md)
    — especially the 2026-05-18 entry that motivates this library.
@@ -58,7 +58,7 @@ generic entity UI runtime. It owns:
 
 ## Related docs
 
-- [_devel/021_execution_plan.yaml](../../_devel/021_execution_plan.yaml)
+- [_devel/010_execution_plan.yaml](../../_devel/010_execution_plan.yaml)
 - [LESSONS_LEARNED.md](../../LESSONS_LEARNED.md)
 - [docs/agents/skills/lessons_learned_discipline.md](../../docs/agents/skills/lessons_learned_discipline.md)
 - [.github/copilot-instructions.md](../../.github/copilot-instructions.md)

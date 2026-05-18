@@ -36,6 +36,20 @@ class AppError(Exception):
 
 def app_error_status_code(exc: AppError) -> int:
     code = exc.code.upper()
+    # Explicit overrides for entity UI runtime codes (see _devel/010_execution_plan.yaml §5).
+    _EXPLICIT: dict[str, int] = {
+        'ENTITY_UNKNOWN': 404,
+        'ENTITY_FORBIDDEN': 403,
+        'PK_RENAME_NOT_ENABLED': 400,
+        'PK_RENAME_FK_NOT_DEFERRABLE': 500,
+        'PK_RENAME_TARGET_EXISTS': 409,
+        'PK_RENAME_CROSS_TENANT_FORBIDDEN': 403,
+        'BUSINESS_KEY_TAKEN': 409,
+        'ETAG_MISMATCH': 409,
+        'ETAG_MISSING': 428,
+    }
+    if code in _EXPLICIT:
+        return _EXPLICIT[code]
     # Auth hierarchy
     if code.startswith('AUTH_'):
         return 403 if code.endswith('FORBIDDEN') else 401

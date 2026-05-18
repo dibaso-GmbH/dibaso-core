@@ -1,5 +1,5 @@
-# End-to-End Scenario Test Plan
-# Maps every testable claim from _devel/014_repo_claims_inventory.yaml
+# 080 — End-to-End Scenario Test Plan
+# Maps every testable claim from _devel/070_repo_claims_inventory.yaml
 # to a runnable scenario. Scenarios target the LIVE dev-fast stack
 # (no in-process mocks for backend tests). Frontend probes are
 # HTTP/SSR-level (no headless browser this round).
@@ -7,7 +7,7 @@
 # Generated: 2026-04-27
 
 schema_version: "1.0"
-parent_inventory: "_devel/014_repo_claims_inventory.yaml"
+parent_inventory: "_devel/070_repo_claims_inventory.yaml"
 runner: ".venv/bin/python tests/e2e/run_scenarios.py"
 deployment_target: "dev-fast (compose/docker-compose.yml + dev-fast.yml)"
 ai_endpoint:

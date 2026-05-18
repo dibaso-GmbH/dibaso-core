@@ -2,7 +2,7 @@
 #       rename with CAPTCHA, per-user visibility — for ALL auto-generated lists/cards
 # ============================================================================
 # Status:        plan-only (no code changes)
-# Supersedes:    _devel/018_entity_ui_drilldown_edit_prefs_plan.yaml (customer-only)
+# Supersedes:    _devel/archive/018_entity_ui_drilldown_edit_prefs_plan.yaml (customer-only)
 # Author:        Copilot session 2026-05-18
 # Review pass:   v3 (v2 critically re-reviewed; 20 fixes applied — see ANNEX_A_CRITIQUE
 #                and ANNEX_C_V3_FIXES)

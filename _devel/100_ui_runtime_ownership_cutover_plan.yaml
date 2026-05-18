@@ -1,0 +1,204 @@
+plan_id: 100_ui_runtime_ownership_cutover_plan
+title: UI Runtime Ownership Cutover & Generic Frontend Completion
+created: 2026-05-18
+supersedes:
+  - _devel/archive/010_execution_plan.yaml
+  - _devel/archive/020_delete_cascade_plan.yaml
+  - _devel/archive/030_extension_label_error_ownership_plan.yaml
+status: OPEN
+archive_decision: NOT_READY_TO_ARCHIVE
+
+context: |
+  Plans 010 (generic entity UI runtime), 020 (generic delete cascade), and
+  030 (extension label / error ownership) delivered the backend foundation:
+    * Generic UI runtime (registry, router, policy, prefs, alias, FK
+      discovery, etag, captcha, validators, default card view).
+    * Generic delete preview / commit / batch endpoints with cascade
+      discovery, preview tokens, and header- or body-based If-Match
+      and X-Delete-Preview-Token compatibility.
+    * Contributor APIs for UI label catalogs and error message catalogs,
+      with extension precedence and conflict detection.
+    * Customer extension registers its own UI and error catalogs via
+      dibaso_examples.
+
+  What remains is the cutover work: removing legacy customer-specific
+  routes, replacing schema-sniff and hardcoded labels, finishing the
+  Svelte renderer surface, adding immutability tests for the delete
+  path, and migrations required to make PK rename safe in production.
+
+  This plan is the single source of truth for those follow-ups.
+
+guardrails:
+  - All work follows .github/copilot-instructions.md (AppError only,
+    `.venv/bin/python`, ui_messages for UI strings, error_messages for
+    error codes, no eval/exec, RLS preserved).
+  - UI verification must be DOM-level per
+    docs/agents/skills/ui_rendering_verification.md — DB/API 200s are
+    not evidence of rendering.
+  - Append-only invariants on audit.event_log and
+    collab.notification_event are non-negotiable.
+  - Extension packages (libs/dibaso_examples, examples/*) MUST NOT be
+    imported from libs/dibaso_ui_runtime, libs/dibaso_common, or
+    apps/core_api except via composition root wiring.
+
+phases:
+
+  - id: P1
+    title: Legacy customer route cutover
+    status: NOT_STARTED
+    rationale: |
+      apps/core_api/src/core_api/main.py still mounts the legacy customer
+      router from dibaso_examples directly, shadowing the generic
+      runtime routes and pinning customer to compatibility mode.
+    todos:
+      - Remove direct `include_router` of the legacy customer router from
+        apps/core_api/src/core_api/main.py; rely exclusively on
+        dibaso_ui_runtime.bootstrap to mount the generic /v1/ui/*
+        endpoints.
+      - Move any customer-only side effects (e.g. legacy bank-account
+        sub-routes, custom validators) into the customer plugin
+        registration so they attach via EntityRegistration, not a
+        bespoke router.
+      - Delete or quarantine duplicate customer delete / read / list
+        handlers in libs/dibaso_examples/src/dibaso_examples/ui_customer_views.py
+        once the generic path covers them.
+      - "DOM-level verification: open /e/customer/list and /e/customer/{id} on a fresh dev stack; capture screenshot or grid row count proof."
+
+  - id: P2
+    title: "Customer plugin: writer, rename, capability completeness"
+    status: NOT_STARTED
+    rationale: |
+      Customer currently has no rename capability registered on the
+      generic runtime, and the writer path is still backed by the legacy
+      schema-sniff helpers.
+    todos:
+      - Implement WriteEntityRegistration for customer in
+        libs/dibaso_examples/src/dibaso_examples/customer_ui_plugin.py
+        using the generic write contract (defaults, validators,
+        etag check, audit emission).
+      - Implement RenameEntityRegistration covering PK rename and
+        business-key rename, using ui.entity_identifier_alias for
+        old-id resolution (append-only history MUST NOT be rewritten).
+      - Replace customer schema-sniff activation in
+        libs/dibaso_examples/src/dibaso_examples/ui_customer_views.py
+        with declarative schema_provider entries on the registration.
+      - "Pytest coverage: write, rename (PK and business key), alias resolution after rename."
+
+  - id: P3
+    title: Label & error ownership cutover
+    status: NOT_STARTED
+    rationale: |
+      Shared base catalogs still own customer-specific keys/codes and
+      runtime payloads still emit hardcoded English labels in legacy
+      schema builders.
+    todos:
+      - Remove customer-owned keys from
+        libs/dibaso_common/src/dibaso_common/ui_messages/{en,de}.json
+        (entries currently duplicated by the extension catalog).
+      - Remove customer-owned codes from
+        libs/dibaso_common/src/dibaso_common/error_messages/{en,de}.json.
+      - Replace hardcoded English labels in
+        libs/dibaso_examples/src/dibaso_examples/ui_customer_views.py
+        with key references resolved via labels_resolver against the
+        registered customer ui_messages catalog.
+      - "Replace hardcoded chrome text in apps/ui_shell/src/lib/ui/DeleteDialog.svelte and apps/ui_shell/src/routes/(app)/e/[entity]/list/+page.svelte with locale-aware label lookups served by the API (/v1/ui/labels/{locale} or per-entity bundle)."
+      - Add a regression test that asserts each customer key resolves
+        only from the extension catalog (i.e. fails if the base
+        catalog re-introduces it).
+
+  - id: P4
+    title: Frontend renderer surface
+    status: NOT_STARTED
+    rationale: |
+      The Svelte renderer surface for the generic runtime is incomplete:
+      column chooser, section chooser, rename dialog, dirty-state guard,
+      and the new-record default-value pipeline are missing or partial.
+    todos:
+      - ColumnChooser Svelte component bound to per-user prefs
+        (sparse-override storage, reset via DELETE).
+      - SectionChooser Svelte component for card view section ordering.
+      - RenameDialog Svelte component covering PK and business-key
+        rename, with alias-aware messaging.
+      - Dirty-state guard on edit forms (warn before navigation /
+        view-pref change discards unsaved input).
+      - "New-record flow: drive defaults from the API defaultValue contract instead of client-side guesses."
+      - Vitest coverage for each component (DOM-level assertions, not
+        snapshot-only).
+
+  - id: P5
+    title: "Delete path: localisation, soft-delete, immutability tests"
+    status: NOT_STARTED
+    rationale: |
+      Generic hard-delete works, but the DeleteDialog still renders raw
+      table names and English text, soft-delete is unimplemented, and
+      there is no automated test pinning audit/notification immutability
+      across the delete path.
+    todos:
+      - "Soft-delete capability on DeleteEntityRegistration: opt-in flag, deleted_at column convention, list/read filtering, recovery endpoint guarded by EntityPolicy."
+      - Localise DeleteDialog cascade preview using entity-resolved
+        labels (no raw `pg_class.relname` in the UI).
+      - "Pytest: invoke generic delete; assert that audit.event_log and collab.notification_event rows referencing the deleted PK are preserved and that alias rows resolve the now-deleted id."
+      - DOM-level verification of DeleteDialog in en and de locales.
+
+  - id: P6
+    title: Migrations for production safety
+    status: NOT_STARTED
+    rationale: |
+      PK rename requires deferrable FKs and the alias table to be
+      present in every tenant schema before cutover.
+    todos:
+      - "Alembic migration: ui.entity_identifier_alias table (if not already present in every tenant) with RLS policies."
+      - "Alembic migration: convert child-table FKs discovered via pg_constraint to DEFERRABLE INITIALLY IMMEDIATE for entities that declare rename capability."
+      - Document rollout order in libs/dibaso_ui_runtime/README.md.
+
+  - id: P7
+    title: Architecture guardrails (lint)
+    status: NOT_STARTED
+    rationale: |
+      Nothing today fails CI if libs/dibaso_common or apps/core_api
+      starts importing dibaso_examples again, or if a new hardcoded
+      label sneaks into runtime payloads.
+    todos:
+      - "Add an import-linter (or equivalent) contract: dibaso_common, dibaso_ui_runtime, apps/core_api MUST NOT import dibaso_examples or examples/*."
+      - Add a lightweight grep-based check in CI for hardcoded user
+        strings under libs/dibaso_examples/src/dibaso_examples/
+        (excluding tests and the i18n catalog files themselves).
+      - Add a test that loads the running message resolver and asserts
+        no contributor key collides with a base key (the resolver
+        already detects conflicts at registration; the test wires it
+        into CI).
+
+  - id: P8
+    title: Legacy compatibility removal
+    status: NOT_STARTED
+    rationale: |
+      Final cleanup once P1–P7 are green.
+    todos:
+      - Remove header-OR-body compatibility shim from generic delete
+        endpoints, keeping only the body contract once the UI has
+        migrated.
+      - Delete dead code paths in
+        libs/dibaso_examples/src/dibaso_examples/ui_customer_views.py
+        (legacy delete/read/list handlers, schema-sniff helpers).
+      - Remove any remaining customer-specific keys from base catalogs.
+      - "Final DOM-level smoke pass: /e/customer/list, /e/customer/{id}, create, edit, rename (PK + business key), delete (single + batch + cascade preview) in en and de."
+
+exit_criteria:
+  - apps/core_api/src/core_api/main.py has zero imports of
+    dibaso_examples; runtime routes serve all customer traffic.
+  - libs/dibaso_examples/src/dibaso_examples/ui_customer_views.py
+    contains no FastAPI routes and no hardcoded user-facing strings.
+  - libs/dibaso_common/src/dibaso_common/{ui_messages,error_messages}/
+    contain only framework-owned keys/codes; customer-owned entries
+    live exclusively in libs/dibaso_examples/src/dibaso_examples/i18n/.
+  - DeleteDialog, ColumnChooser, SectionChooser, RenameDialog, and the
+    new-record form render correctly in en and de with DOM-level proof.
+  - "Pytest: write/rename/alias/delete-immutability tests all green."
+  - Import-linter contract enforced in CI.
+
+verification_protocol: |
+  Every phase ends with a DOM-level verification step or an
+  immutability-style pytest assertion (per
+  docs/agents/skills/ui_rendering_verification.md and the audit /
+  notification append-only invariants). HTTP 200 alone is not
+  evidence of completion.

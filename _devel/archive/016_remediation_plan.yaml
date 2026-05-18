@@ -1,6 +1,6 @@
 # Remediation Plan v1 — Critically reviewed
 # Generated from tests/e2e/last_run.json
-# Source plan: _devel/015_e2e_scenario_test_plan.yaml
+# Source plan: _devel/080_e2e_scenario_test_plan.yaml
 #
 # Result baseline: 14 PASS · 8 FAIL · 1 SKIP / 23 scenarios
 #
@@ -22,7 +22,7 @@
 
 schema_version: "1.1"
 generated_at: "2026-04-27"
-parent_plan: "_devel/015_e2e_scenario_test_plan.yaml"
+parent_plan: "_devel/080_e2e_scenario_test_plan.yaml"
 
 baseline_run:
   pass: 14

@@ -7,7 +7,7 @@
 This guide explains the **manual repository and organization setup** required to make dibaso-core state of the art for CI/CD, branch protection, releases, and supply-chain security.
 
 It complements:
-- Implementation plan: `_devel/005_2_github_actions_devops_state_of_the_art.yaml` (status: implemented)
+- Implementation plan: `_devel/archive/005_2_github_actions_devops_state_of_the_art.yaml` (status: implemented)
 - Live HOWTO: `docs/development/GITHUB_ACTIONS_DEVOPS_HOWTO.md`
 - Policy doc: `docs/architecture/github_devops_policy.md`
 

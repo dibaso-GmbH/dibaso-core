@@ -16,14 +16,25 @@ Usage::
 """
 from __future__ import annotations
 
+from collections import defaultdict
 import json
 from pathlib import Path
 from typing import Any
 
 _DIR = Path(__file__).parent
 _CACHE: dict[str, dict[str, str]] = {}
+_EXTENSION_MESSAGES: dict[str, dict[str, tuple[str, str]]] = defaultdict(dict)
 
 DEFAULT_LANGUAGE = "en"
+
+__all__ = [
+    "DEFAULT_LANGUAGE",
+    "clear_registered_messages",
+    "list_codes",
+    "registered_messages",
+    "register_messages",
+    "resolve_message",
+]
 
 
 def _load_locale(locale: str) -> dict[str, str]:
@@ -54,6 +65,46 @@ def _fallback_chain(locale: str) -> list[str]:
     return chain
 
 
+def register_messages(
+    *,
+    owner: str,
+    locale: str,
+    messages: dict[str, str],
+) -> None:
+    """Register extension-owned AppError message templates.
+
+    Duplicate codes are allowed only if they carry the exact same template.
+    Conflicting duplicates fail fast at startup, mirroring the UI label
+    ownership rules from plan 030.
+    """
+    catalog = _EXTENSION_MESSAGES[locale]
+    base = _load_locale(locale)
+    for code, template in messages.items():
+        existing = catalog.get(code)
+        if existing is not None and existing[1] != template:
+            raise ValueError(
+                f"Error code {code!r} already registered by {existing[0]!r}"
+            )
+        if code in base and base[code] != template:
+            raise ValueError(
+                f"Error code {code!r} conflicts with framework base catalog"
+            )
+        catalog[code] = (owner, template)
+
+
+def clear_registered_messages() -> None:
+    """Clear extension-owned message catalogs. Intended for tests."""
+    _EXTENSION_MESSAGES.clear()
+
+
+def registered_messages() -> dict[str, dict[str, str]]:
+    """Return extension-owned messages without owner metadata."""
+    return {
+        locale: {code: template for code, (_, template) in catalog.items()}
+        for locale, catalog in _EXTENSION_MESSAGES.items()
+    }
+
+
 def resolve_message(code: str, locale: str = DEFAULT_LANGUAGE, **kwargs: Any) -> str:
     """Look up the human-readable message for *code*.
 
@@ -66,6 +117,16 @@ def resolve_message(code: str, locale: str = DEFAULT_LANGUAGE, **kwargs: Any) ->
     returned as the message (safe fallback).
     """
     for loc in _fallback_chain(locale):
+        ext = _EXTENSION_MESSAGES.get(loc, {})
+        registered = ext.get(code)
+        if registered is not None:
+            template = registered[1]
+            if kwargs:
+                try:
+                    return template.format_map(kwargs)
+                except (KeyError, IndexError):
+                    return template
+            return template
         messages = _load_locale(loc)
         template = messages.get(code)
         if template is not None:
@@ -80,4 +141,4 @@ def resolve_message(code: str, locale: str = DEFAULT_LANGUAGE, **kwargs: Any) ->
 
 def list_codes(locale: str = DEFAULT_LANGUAGE) -> list[str]:
     """Return all registered error codes for the given locale."""
-    return sorted(_load_locale(locale).keys())
+    return sorted(set(_load_locale(locale).keys()) | set(_EXTENSION_MESSAGES.get(locale, {})))

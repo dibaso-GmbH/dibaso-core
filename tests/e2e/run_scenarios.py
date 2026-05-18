@@ -2,7 +2,7 @@
 """End-to-end scenario runner for dibaso-core dev-fast deployment.
 
 Implements (a subset of) scenarios from
-`_devel/015_e2e_scenario_test_plan.yaml`. Each scenario returns a
+`_devel/080_e2e_scenario_test_plan.yaml`. Each scenario returns a
 `ScenarioResult(id, name, status, detail)` and the runner prints a
 summary and writes JSON to ``tests/e2e/last_run.json``.
 

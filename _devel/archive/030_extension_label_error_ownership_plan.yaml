@@ -1,0 +1,637 @@
+# 030 - Extension Label and Error Ownership Plan
+# ==============================================
+# Status:        architecture execution plan (extends 010 and 020)
+# Extends:       _devel/010_execution_plan.yaml
+#                _devel/020_delete_cascade_plan.yaml
+# Date:          2026-05-18
+# Authoring AI:  Copilot/GPT-5.4 after architectural review of extension boundaries.
+#
+# This plan realigns runtime labels, translations, and error catalogs with the
+# repo's stated extension philosophy: framework code stays generic, example and
+# domain plugins own their removable surface area, and the customer example is
+# treated as an installable example rather than a built-in product slice.
+
+meta:
+  primary_goal: |
+    Deliver a runtime/catalog model where:
+      - framework-generic UI text and framework-generic AppError messages live
+        in shared core packages;
+      - extension/domain-specific runtime labels and error messages are
+        contributed by installed extensions and disappear cleanly when those
+        extensions are removed;
+      - customer remains only an example plugin, not a hidden core dependency;
+      - UI payloads become key-first instead of depending on hardcoded English
+        strings or physical table names.
+
+  problem_statement: |
+    The current implementation mixes three ownership layers:
+      1. shared core catalogs in dibaso_common,
+      2. runtime-delivered English literals inside dibaso_examples and ui-shell,
+      3. authoring/demo literals inside example extension manifests.
+    This violates the extension philosophy because optional example/domain
+    surface area currently leaks into shared catalogs, core composition, and
+    runtime UI payloads.
+
+  current_findings:
+    - apps/core_api/src/core_api/main.py imports and mounts customer example
+      routers directly, so the example is not actually removable.
+    - libs/dibaso_examples/src/dibaso_examples/ui_customer_views.py still
+      hardcodes user-visible runtime labels, titles, tab names, and toolbar
+      labels in English.
+    - libs/dibaso_examples/src/dibaso_examples/ui_customer_views.py infers
+      extension activation from information_schema.columns instead of an
+      installed extension registry/snapshot.
+    - apps/ui_shell/src/lib/ui/DeleteDialog.svelte hardcodes English copy and
+      renders raw table names even though the backend now emits titleKey and
+      labelKey values.
+    - libs/dibaso_common/src/dibaso_common/ui_messages/en.json and de.json
+      currently contain entity.customer.* keys, which means the shared catalog
+      already owns example-specific runtime text.
+    - libs/dibaso_common/src/dibaso_common/error_messages/en.json and de.json
+      currently contain CUSTOMER_* codes even though the shared catalog should
+      not have to permanently carry removable example-domain messages.
+
+  post_010_implementation_update_2026_05_18: |
+    Plan 010 improved the shape but did not close the ownership problem. A new
+    dibaso_examples.customer_ui_plugin and register_ui_entities(registry,
+    pool=...) hook now exist, and core_api mounts dibaso_ui_runtime after
+    registration. However, core_api still directly imports the customer legacy
+    router, the customer plugin, and the example registration function. The
+    legacy customer router still wins by route order, and the new plugin reuses
+    ui_customer_views helper functions, so hardcoded English labels and
+    information_schema-based optional field activation remain in the runtime
+    path. CUSTOMER_* errors and entity.customer.* UI labels also remain in
+    shared catalogs.
+
+  current_status_after_010:
+    P0_governance_and_guardrails: NOT_STARTED
+    P1_catalog_contributor_apis: NOT_STARTED
+    P2_customer_runtime_label_cutover: NOT_STARTED
+    P3_key_first_delete_and_generic_ui_contracts: PARTIAL  # delete backend emits keys in places, but DeleteDialog/shared-label ownership remains incomplete
+    P4_error_governance_cutover: NOT_STARTED
+    P5_registry_driven_activation_and_composition: PARTIAL  # registration hook exists, but direct imports and schema sniffing remain
+    P6_cleanup_and_deprecation: NOT_STARTED
+
+  implementation_feedback: |
+    The 010 pass proves that a registration bridge can exist without putting
+    framework code in dibaso_examples. It also demonstrates the remaining
+    architectural trap: a registration hook alone is not extension removability.
+    Removability requires core_api to load installed contributors through a
+    neutral composition boundary, shared catalogs to stop owning removable
+    customer text/errors, and runtime metadata to stop deriving feature
+    presence from physical schema columns.
+
+  implementation_update_2026_05_18_catalog_contributors: |
+    P1 is now partially implemented in code: dibaso_common.ui_messages exposes
+    register_catalog/registered_catalogs/clear_registered_catalogs, and
+    dibaso_common.error_messages exposes register_messages/registered_messages/
+    clear_registered_messages. Both resolvers compose registered extension
+    catalogs with the framework base catalogs and fail fast on conflicting
+    duplicate keys/codes. dibaso_examples now registers customer UI labels and
+    CUSTOMER_* error templates from extension-owned i18n files during
+    register_ui_entities().
+
+    This is still a compatibility bridge, not full ownership cutover. The base
+    catalogs still carry entity.customer.* and CUSTOMER_* entries with matching
+    values, customer runtime schemas still include English literals, and there
+    is no lint/startup parity guard that enforces en/de completeness for every
+    extension contributor. DeleteDialog and customer metadata are not yet
+    key-first rendered in both locales.
+
+  current_status_after_catalog_contributors:
+    P0_governance_and_guardrails: PARTIAL_DOCS_ONLY
+    P1_catalog_contributor_apis: PARTIAL_IMPLEMENTED_NO_PARITY_GUARD
+    P2_customer_runtime_label_cutover: PARTIAL_CATALOGS_REGISTERED_LITERALS_REMAIN
+    P3_key_first_delete_and_generic_ui_contracts: PARTIAL
+    P4_error_governance_cutover: PARTIAL_CONTRIBUTOR_API_BASE_COMPAT_REMAINS
+    P5_registry_driven_activation_and_composition: PARTIAL
+    P6_cleanup_and_deprecation: NOT_STARTED
+
+  archive_decision_2026_05_18: NOT_READY_TO_ARCHIVE
+
+  required_next_moves_after_catalog_contributors:
+    - Add parity/ownership guardrails for extension UI and error catalogs.
+    - Move customer field, tab, section and action labels into extension-owned
+      key-first runtime payloads; then remove matching customer keys from the
+      shared base UI catalog.
+    - Classify CUSTOMER_* codes and remove customer-specific templates from the
+      shared base error catalog after all AppError resolution paths register the
+      customer contributor.
+    - Update DeleteDialog and cascade payloads to render resolved key-first
+      labels instead of English chrome and physical table names.
+    - Replace information_schema schema sniffing with installed extension state.
+    - Add DOM evidence for en/de customer runtime labels before claiming copy
+      migration completion.
+
+  desired_end_state: |
+    A clean three-tier ownership model exists:
+      - framework runtime text/errors: shared, versioned, always present;
+      - installed extension runtime text/errors: contributed at startup from
+        extension packages or installed snapshots;
+      - authoring/spec/demo copy: remains local to example/demo artifacts and
+        is not treated as runtime-localisable surface.
+    After cutover, removing the customer example does not require editing core
+    catalogs and does not leave dead routes, dead labels, or dead error codes.
+
+  lessons_applied:
+    - UI changes must be verified with DOM-level evidence, not DB/API-only
+      probes. Any localisation/copy migration that changes rendered UI must end
+      with a DOM or screenshot assertion.
+    - Shared runtime contracts must not rely on sibling surfaces returning
+      equivalent shapes by accident. Key-based payloads and resolver APIs must
+      be explicit.
+
+  scope_in:
+    - ownership rules for runtime labels vs runtime errors vs authoring text
+    - extension-contributed UI label catalogs
+    - extension-contributed error message catalogs
+    - key-first runtime payload design for UI metadata and delete flows
+    - removal of schema-sniff-based extension activation from customer runtime
+    - decoupling example customer routes from direct core_api composition
+    - lint/unit/integration/DOM guardrails for the new boundaries
+
+  scope_out:
+    - database-backed translation overrides
+    - runtime hot-uninstall of extensions without process restart
+    - localisation of internal design docs and extension authoring examples
+    - a general plugin marketplace/discovery protocol
+    - rewriting historical audit or notification rows to match locale changes
+
+# -----------------------------------------------------------------------------
+# 0. Repo invariants (extends 010/020)
+# -----------------------------------------------------------------------------
+invariants:
+  I1_error_model: |
+    AppError remains the only runtime error envelope. HTTPException is still
+    forbidden. Status mapping continues to derive from stable code suffixes.
+
+  I2_framework_vs_extension_ownership: |
+    Shared core catalogs may only contain framework-generic runtime contracts.
+    Example/domain-specific runtime labels and runtime error messages must be
+    contributed by the owning extension or domain package.
+
+  I3_extension_removability: |
+    Removing an example/domain extension must not require edits to shared core
+    label catalogs, shared core error catalogs, or direct imports in the core
+    composition root.
+
+  I4_no_physical_name_localisation: |
+    No user-visible runtime label may be derived from a physical table name,
+    raw schema name, or guessed convention like entity.<table>.title_plural.
+    Physical names are allowed only as debug fallbacks and must log loudly.
+
+  I5_key_first_runtime_payloads: |
+    Every user-visible runtime payload emitted by the generic UI runtime must be
+    able to carry a stable localisation key. Resolved text may be shipped as a
+    convenience, but hardcoded English is not the contract.
+
+  I6_registry_driven_activation: |
+    Extension presence is determined by installed registration/snapshot state,
+    not by probing information_schema for optional columns.
+
+  I7_dom_verification_for_copy_changes: |
+    Any phase that changes rendered labels, dialog copy, or UI action text must
+    include DOM-level verification in at least one locale, and where locale
+    switching is part of the acceptance criteria, in both en and de.
+
+  I8_locale_parity: |
+    Every runtime label or error message catalog contributor must provide en and
+    de parity or explicitly fail startup/CI. Silent fallback is not a release
+    strategy.
+
+# -----------------------------------------------------------------------------
+# 1. Architecture decisions
+# -----------------------------------------------------------------------------
+decision_records:
+
+  DR12_text_ownership_tiers:
+    decision: |
+      All user-visible text is classified into exactly one of three ownership
+      tiers:
+        1. framework runtime text
+           - examples: generic delete dialog chrome, generic grid/select copy,
+             generic validation and capability messages.
+           - owner: dibaso_common / dibaso_ui_runtime.
+        2. installed extension runtime text
+           - examples: entity titles, field labels, tab labels, extension-added
+             action labels, domain-specific validation/error messages.
+           - owner: the extension package or installed extension snapshot.
+        3. authoring/demo/spec text
+           - examples: CHANGE_REQUEST descriptions, generated plan summaries,
+             example prompt constraints, human-facing demo copy in preview-only
+             endpoints.
+           - owner: the example/authoring artifact itself.
+      Only tiers 1 and 2 are runtime-localised surfaces.
+    rationale:
+      - Prevents optional example/domain surface area from becoming permanent
+        core baggage.
+      - Separates real runtime i18n needs from authoring/demo documentation.
+
+  DR13_composed_label_catalog:
+    decision: |
+      Labels resolution becomes a composed registry:
+        - base framework labels from dibaso_common.ui_messages
+        - installed extension label contributors loaded at startup
+      Recommended package layout for extension-owned runtime labels:
+        <extension_package>/i18n/ui/en.json
+        <extension_package>/i18n/ui/de.json
+      Resolution order:
+        1. explicit key in the requesting extension's namespace
+        2. framework base key
+        3. debug fallback to raw key with WARN log
+      Duplicate keys with different values are startup errors.
+    rationale:
+      - Keeps framework strings shared while letting extensions come and go.
+      - Avoids a giant shared catalog that permanently accumulates optional
+        entity and field labels.
+    consequences:
+      - entity.customer.* keys move out of dibaso_common at cutover.
+      - No runtime component may assume a key exists in the base catalog unless
+        it is framework-owned by policy.
+
+  DR14_composed_error_catalog:
+    decision: |
+      Error message resolution mirrors label resolution but with stricter
+      governance:
+        - dibaso_common error catalogs remain the base registry for framework
+          and cross-extension contracts only;
+        - extension/domain packages may contribute additional AppError message
+          catalogs at startup, with en/de parity required;
+        - code stability rules still apply, but storage ownership follows the
+          owning extension/domain package.
+      Extension-specific codes may keep domain-oriented prefixes (for example
+      CUSTOMER_*) if that is the correct domain contract, but those messages do
+      not belong in shared core catalogs after migration.
+    rationale:
+      - The current docs treat dibaso_common as the only catalog source, but
+        that conflicts with removable extensions.
+      - Storage ownership and code naming are separate concerns.
+    startup_rules:
+      - duplicate code with identical message templates is allowed only if the
+        same owner registers it;
+      - duplicate code with conflicting templates is a startup failure;
+      - missing locale parity is a CI/startup failure.
+
+  DR15_key_first_runtime_contracts:
+    decision: |
+      Runtime UI contracts become key-first. Any user-visible field that is now
+      emitted as a raw label string gains an owning key and may optionally carry
+      a resolved text sibling for convenience.
+      Examples:
+        - EntitySchema.titleKey + title
+        - FieldSchema.labelKey + label
+        - list view column headerKey + headerName
+        - toolbar action labelKey + label
+        - DeletePreview.cascadeRoots[].labelKey + label
+        - DeletePreview.dialogTitleKey + dialogTitle
+      Frontend components render the resolved text when provided but must not
+      hardcode English fallback copy for runtime-owned strings.
+    rationale:
+      - Makes the transport contract explicit.
+      - Supports per-request localisation while keeping stable keys for tests,
+        analytics, and drift detection.
+
+  DR16_activation_source_of_truth:
+    decision: |
+      Runtime behaviour and label visibility are driven by installed extension
+      registration/snapshot state, not by probing the physical schema for
+      columns. Database schema presence may validate that an installed
+      extension is healthy, but it is not the feature toggle.
+    rationale:
+      - A column can exist before or after an extension is logically active.
+      - information_schema-based activation makes labels and errors depend on
+        storage accidents instead of explicit composition.
+
+  DR17_single_registration_hook:
+    decision: |
+      core_api stops importing concrete customer example routers as first-class
+      built-ins for runtime entity behaviour. The composition root loads a
+      single extension/entity registration hook from dibaso_examples (or an
+      installed bundle package) and mounts generic runtime routes through that
+      registry.
+    rationale:
+      - Restores the 010 invariant that new entities are added by registration,
+        not by copied routers and ad hoc imports.
+
+  DR18_legacy_compatibility_window:
+    decision: |
+      The migration is phased. During the compatibility window, payloads may
+      ship both old literal fields and new key-based fields. Hardcoded English
+      runtime text is deprecated immediately, but removals only happen after the
+      corresponding frontend/component cutover and DOM verification pass.
+    rationale:
+      - Minimises blast radius.
+      - Allows frontend and backend to migrate independently for a short period.
+
+# -----------------------------------------------------------------------------
+# 2. Components and target ownership
+# -----------------------------------------------------------------------------
+components: |
+  libs/dibaso_common/src/dibaso_common/
+    ui_messages/
+      after_cutover: framework-only runtime UI labels
+    error_messages/
+      after_cutover: framework-only and cross-extension AppError messages
+    docs_to_update:
+      - docs/development/error-handling-rules.md
+      - docs/development/localisation.md
+
+  libs/dibaso_ui_runtime/src/dibaso_ui_runtime/
+    labels_resolver.py
+      evolve_to: composed resolver over framework + extension contributors
+    registry.py / bootstrap.py
+      evolve_to: accept label and error contributors from installed entities
+    cascade_discovery.py
+      evolve_to: stop synthesising user-facing label keys from physical table
+                 names; require explicit mapping or registered descriptors
+    delete_service.py
+      evolve_to: emit key-first dialog payloads end-to-end
+
+  libs/dibaso_examples/src/dibaso_examples/
+    customer_ui_plugin.py
+      target_role: owns customer entity runtime labels, customer runtime error
+                   messages, and customer registration into EntityRegistry
+    ui_customer_views.py
+      target_role: temporary legacy bridge only; remove hardcoded runtime
+                   labels and schema-sniff activation before retirement
+    customer_*_extension.py
+      target_role: authoring/demo artifacts may keep English spec copy, but any
+                   runtime-consumed label payloads must move to keys
+
+  apps/ui_shell/src/
+    lib/ui/DeleteDialog.svelte
+      evolve_to: render backend-provided key/resolved label data instead of raw
+                 English strings and raw table names
+    generic entity views
+      evolve_to: consume key-first schema/view payloads consistently
+
+  tests/
+    lint/
+      add: parity and ownership guardrails for runtime label catalogs
+      add: guardrail forbidding example/entity runtime labels in shared core
+           catalogs after migration
+    unit/
+      add: composed catalog contributor tests, duplicate detection, locale
+           parity, and startup failure cases
+    e2e/
+      add: DOM probes for runtime copy in at least en and de where applicable
+
+# -----------------------------------------------------------------------------
+# 3. Current-state defects to close
+# -----------------------------------------------------------------------------
+defects_to_close:
+  D1_core_mounts_example_directly: |
+    customer example routers are imported and included directly by core_api.
+    This violates extension removability.
+
+  D2_runtime_labels_hardcoded_in_example_python: |
+    customer schema/view/card builders still return English labels, titles,
+    section names, and action labels directly.
+
+  D3_runtime_labels_hardcoded_in_frontend: |
+    DeleteDialog and adjacent UI components render English runtime copy and raw
+    table names instead of using the backend's key-based data.
+
+  D4_extension_activation_is_schema_sniffed: |
+    optional fields appear when information_schema shows columns, not when an
+    extension is registered as installed and active.
+
+  D5_shared_catalog_owns_example_surface: |
+    shared UI and error catalogs currently carry entity.customer.* and
+    CUSTOMER_* content, permanently coupling the customer example to the core.
+
+  D6_missing_label_guardrail_is_not_trustworthy: |
+    ui_messages.__init__ references a parity lint guardrail, but the repo does
+    not currently show that guardrail in tests. Fallback logging alone is not a
+    sufficient release check.
+
+  D7_registration_bridge_still_has_core_example_dependency: |
+    register_ui_entities is now present, but core_api imports dibaso_examples
+    directly and also imports the legacy customer router directly. This is a
+    compatibility bridge, not the final extension-loading boundary.
+
+  D8_customer_plugin_reuses_legacy_ownership_debt: |
+    customer_ui_plugin currently delegates to ui_customer_views helpers for
+    schemas, field flags, and SQL. That keeps the read-parity slice small, but
+    it also imports the hardcoded-label and schema-sniff activation debt into
+    the new runtime path.
+
+# -----------------------------------------------------------------------------
+# 4. Execution phases
+# -----------------------------------------------------------------------------
+phases:
+
+  P0_governance_and_guardrails:
+    goal: establish enforceable ownership rules before moving catalogs
+    tasks:
+      - add a real ui label parity test for en/de catalogs
+      - add a lint test that forbids new example/entity runtime label keys in
+        dibaso_common.ui_messages after the migration allowlist is closed
+      - add a lint test that forbids new example/domain runtime error messages
+        in dibaso_common.error_messages unless explicitly allowlisted as shared
+      - update docs/development/error-handling-rules.md and
+        docs/development/localisation.md to describe shared-base plus extension
+        contributors instead of a single permanent shared catalog
+    acceptance_criteria:
+      - CI fails if a runtime UI label key is present in en but missing in de
+      - CI fails if new example-specific runtime label keys are added to shared
+        base catalogs without an approved allowlist entry
+      - CI fails if new example/domain runtime error messages are added to the
+        shared base catalog without an approved allowlist entry
+      - docs explicitly distinguish framework-owned and extension-owned runtime
+        texts/errors
+
+  P1_catalog_contributor_apis:
+    goal: make label and error ownership explicit at startup
+    tasks:
+      - add extension contributor interfaces for runtime UI labels and runtime
+        AppError messages
+      - implement composed resolver loading framework base plus registered
+        extension contributors
+      - add duplicate-key and duplicate-code conflict detection at startup
+      - define the recommended on-disk catalog layout for installable extensions
+    acceptance_criteria:
+      - a test extension can register en/de UI labels and error messages
+      - conflicting duplicate keys or codes fail fast at startup
+      - missing locale parity in a contributor fails CI/startup
+      - dibaso_ui_runtime can resolve a framework key and an extension key in
+        one request path
+
+  P2_customer_runtime_label_cutover:
+    goal: move customer runtime text out of hardcoded Python and shared base
+    tasks:
+      - move customer entity titles, field labels, tab labels, section labels,
+        toolbar labels, and delete-related entity labels into extension-owned
+        runtime catalogs
+      - replace runtime literals in ui_customer_views.py with keys/resolution
+      - keep authoring/spec/demo copy in customer_*_extension.py untouched
+        unless that copy is actually rendered at runtime
+      - remove entity.customer.* keys from shared base catalogs once customer
+        plugin catalogs are wired
+    acceptance_criteria:
+      - ui_customer_views.py no longer ships user-facing English literals for
+        runtime schema/view/card responses
+      - shared base ui catalog no longer owns customer entity runtime labels
+      - customer list/card/delete surfaces render correctly in en and de using
+        extension-owned keys
+      - DOM-level evidence captured for at least one customer runtime page and
+        the delete dialog after copy migration
+
+  P3_key_first_delete_and_generic_ui_contracts:
+    goal: finish the generic runtime contract migration instead of stopping at keys-only-in-backend
+    tasks:
+      - update delete preview payloads to include resolved labels for cascade
+        nodes and dialog chrome, not just raw tableName and labelKey
+      - update DeleteDialog.svelte to use key/resolved payload data instead of
+        hardcoded English strings and raw table names
+      - add key-first siblings to the broader generic schema/view contracts as
+        needed for columns, actions, sections, and tabs
+      - remove remaining runtime-English fallbacks from generic UI components
+    acceptance_criteria:
+      - DeleteDialog no longer contains framework-runtime English literals for
+        dialog title, section headings, action labels, or blocker text
+      - when a cascade node has a registered label, the UI does not display the
+        raw physical table name as the primary user-facing label
+      - at least one DOM test verifies delete dialog copy in en and de
+      - generic schema/view payloads have a documented key-first contract
+
+  P4_error_governance_cutover:
+    goal: separate shared framework errors from extension/domain errors
+    tasks:
+      - classify current CUSTOMER_* codes as either:
+          a) truly shared framework/domain contracts that remain in the base
+             catalog, or
+          b) customer-extension-owned messages that move to the customer
+             contributor catalog, or
+          c) unnecessary special cases replaced by generic VALIDATION_* or
+             ENTITY_* codes
+      - wire extension-owned error contributors into AppError resolution
+      - add unit tests for startup resolution and failure cases
+    acceptance_criteria:
+      - shared base error catalog contains only shared framework or approved
+        cross-extension/domain-wide runtime contracts
+      - customer-extension-specific runtime error messages are resolved from the
+        customer contributor catalog when the extension is installed
+      - removing the customer extension removes its owned messages without
+        breaking shared error resolution
+      - docs describe the new ownership model precisely
+
+  P5_registry_driven_activation_and_composition:
+    goal: remove schema-sniff toggles and direct example imports from core runtime
+    tasks:
+      - replace information_schema-based feature flags in customer runtime with
+        installed extension registration/snapshot state
+      - move customer runtime behaviour behind the EntityRegistry/registration
+        path envisioned by 010 instead of direct copied router ownership
+      - change core_api to load a single example/entity registration hook rather
+        than directly importing customer runtime routers
+      - keep example preview/spec endpoints separate from the runtime entity
+        registration path
+    acceptance_criteria:
+      - runtime visibility of notes/linkedin/bank-account extensions no longer
+        depends on probing information_schema.columns
+      - core_api can boot without directly importing customer runtime routers as
+        built-ins for generic entity behaviour
+      - a test proves the process can start with customer example runtime
+        registration absent and without dangling shared-catalog requirements
+
+  P6_cleanup_and_deprecation:
+    goal: remove temporary bridges and lock the boundary in place
+    tasks:
+      - retire legacy literal fields once all consumers use key-first payloads
+      - remove allowlist exceptions added during migration
+      - deprecate or replace ui_customer_views.py legacy seams as the registry
+        path becomes authoritative
+      - update extension playbook examples to show key-based runtime metadata
+        contribution and extension-owned runtime label/error catalogs
+    acceptance_criteria:
+      - no runtime-owned English literals remain in generic entity runtime or
+        runtime-delivered customer metadata paths
+      - no example-specific runtime labels remain in the shared base ui catalog
+      - no example-specific runtime error messages remain in the shared base
+        error catalog unless explicitly documented as shared contracts
+      - extension playbook documents the new contributor model
+
+# -----------------------------------------------------------------------------
+# 5. Test strategy
+# -----------------------------------------------------------------------------
+test_strategy:
+  lint:
+    - ui label en/de parity for framework base catalogs
+    - ui label en/de parity for each extension contributor catalog
+    - no example/domain runtime labels in shared base catalogs after cutover
+    - no example/domain runtime error messages in shared base catalogs after
+      cutover unless allowlisted
+
+  unit:
+    - composed label resolver merges framework + extension catalogs correctly
+    - composed error resolver merges framework + extension catalogs correctly
+    - duplicate key/code conflicts fail fast
+    - missing locale parity fails fast
+
+  integration:
+    - customer runtime metadata responds correctly when extension contributors
+      are registered
+    - customer runtime metadata omits extension-owned surfaces when the
+      corresponding extension is not installed
+    - AppError resolution works with extension-owned error catalogs
+
+  e2e_dom:
+    - customer list/card pages render localised runtime labels in en and de
+    - delete dialog renders localised framework copy plus localised entity /
+      cascade labels in en and de
+    - no DOM probe declares success based on DB/API evidence alone
+
+# -----------------------------------------------------------------------------
+# 6. Risks and mitigations
+# -----------------------------------------------------------------------------
+risks:
+  R1_overbroad_cutover:
+    description: moving every string at once would create high regression risk
+    mitigation: phase the migration and allow temporary dual fields
+
+  R2_catalog_confusion:
+    description: contributors could register overlapping keys/codes silently
+    mitigation: duplicate detection is a startup failure, not a warning
+
+  R3_frontend_backend_contract_drift:
+    description: key-first payload migration could leave components half-migrated
+    mitigation: each contract change requires matching DOM verification and
+      removal only after consumer cutover
+
+  R4_extension_removability_claim_without_proof:
+    description: the architecture could still assume customer is installed
+    mitigation: add a process-start or integration test that runs without
+      customer runtime registration and asserts no dangling shared-catalog
+      dependencies
+
+# -----------------------------------------------------------------------------
+# 7. Exit criteria
+# -----------------------------------------------------------------------------
+exit_criteria:
+  - customer example runtime labels are extension-owned, not shared-core-owned
+  - customer/domain runtime error messages are extension-owned or intentionally
+    collapsed into shared generic codes
+  - generic UI runtime payloads are key-first for user-visible text
+  - DeleteDialog and adjacent generic UI components render localised runtime
+    text without hardcoded English chrome
+  - schema-sniff activation is removed from runtime composition paths
+  - core_api no longer treats customer runtime behaviour as a built-in slice
+  - CI has explicit guardrails for label parity, error parity, and ownership
+    boundaries
+
+# -----------------------------------------------------------------------------
+# 8. Open questions for review
+# -----------------------------------------------------------------------------
+open_questions:
+  - Should extension-owned AppError codes keep domain prefixes such as
+    CUSTOMER_, or should the repo adopt an explicit extension-owner prefix for
+    removable packages? Storage ownership is solved either way, but naming
+    policy still needs a review decision.
+  - Should example preview/spec endpoints be localised at all, or are they
+    authoring-only artifacts that may remain English? This plan treats them as
+    authoring/demo text unless they are consumed by runtime UI surfaces.
+  - Is the long-term authoritative source for extension runtime catalogs the
+    Python package on disk, the installed extension snapshot, or both with a
+    deterministic merge order? P1 can start with package contributors, but the
+    deployment model should be decided before broad cutover.

@@ -1,7 +1,7 @@
-# User Settings Security/Audit/E2E — Task Execution Plan
+# 060 — User Settings Security/Audit/E2E — Task Execution Plan
 #
 # Detailed, commit-sized execution plan derived from:
-#   _devel/011_user_settings_security_audit_e2e_plan.yaml
+#   _devel/050_user_settings_security_audit_e2e_plan.yaml
 #
 # Focus:
 # 1) Replace Keycloak account URL handoff with backend execute-actions-email.
@@ -10,7 +10,7 @@
 
 schema_version: "1.0"
 plan_id: "user_settings_security_audit_e2e_execution_v1"
-parent_plan: "011_user_settings_security_audit_e2e_plan.yaml"
+parent_plan: "_devel/050_user_settings_security_audit_e2e_plan.yaml"
 status: "proposed"
 last_updated: "2026-04-14"
 
@@ -213,11 +213,11 @@ commit_plan:
     title: "Final verification and rollout notes"
     intent: "Run integrated checks and capture rollout guardrails."
     files_edit:
-      - path: "_devel/011_user_settings_security_audit_e2e_plan.yaml"
+      - path: "_devel/050_user_settings_security_audit_e2e_plan.yaml"
         operation: "update status notes"
         edits:
           - "Mark completed items and record any deferred decisions."
-      - path: "_devel/012_user_settings_security_audit_e2e_execution.yaml"
+      - path: "_devel/060_user_settings_security_audit_e2e_execution.yaml"
         operation: "update"
         edits:
           - "Record actual command outputs and any deviations from plan."

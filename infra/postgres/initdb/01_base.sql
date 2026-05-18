@@ -174,6 +174,29 @@ CREATE TABLE IF NOT EXISTS ui.omnibar_command_log (
 CREATE INDEX IF NOT EXISTS idx_omnibar_log_user_history
   ON ui.omnibar_command_log (tenant_id, principal_id, created_at DESC);
 
+-- Identifier alias table — preserves old PK / business-key lookups after
+-- rename without mutating audit.event_log or collab.notification_event.
+-- See _devel/010_execution_plan.yaml section 6 (DR05).
+CREATE TABLE IF NOT EXISTS ui.entity_identifier_alias (
+  tenant_id   uuid        NOT NULL,
+  entity_key  text        NOT NULL,
+  alias_kind  text        NOT NULL CHECK (alias_kind IN ('pk','business_key')),
+  old_value   text        NOT NULL,
+  new_value   text        NOT NULL,
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  created_by  uuid        NOT NULL,
+  PRIMARY KEY (tenant_id, entity_key, alias_kind, old_value)
+);
+
+ALTER TABLE ui.entity_identifier_alias ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY ui_entity_identifier_alias_isolation ON ui.entity_identifier_alias
+  USING (tenant_id = auth.current_tenant_id())
+  WITH CHECK (tenant_id = auth.current_tenant_id());
+
+CREATE INDEX IF NOT EXISTS idx_entity_identifier_alias_lookup
+  ON ui.entity_identifier_alias (tenant_id, entity_key, old_value);
+
 CREATE INDEX IF NOT EXISTS idx_omnibar_log_created_brin
   ON ui.omnibar_command_log USING BRIN (created_at);
 
