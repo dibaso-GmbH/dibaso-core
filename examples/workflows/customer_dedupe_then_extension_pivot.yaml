@@ -1,61 +1,119 @@
 # Customer Deduplication → Extension Pivot Workflow
 #
-# Demonstrates: switch-gateway, agent/human/system actors.
-# Aligned with the dibaso demo narrative.
-# Validates against WorkflowDefinitionDSL.
+# Demonstrates: switch-gateway, multi-actor (ai_step + human_form + system_step),
+# CEL routing, multi-branch convergence.
+#
+# RUNNABLE against the native engine — every task_kind is in
+# NATIVE_SUPPORTED_TASK_KINDS = {human_form, ai_step, system_step}.
+#
+# Validate:
+#   .venv/bin/python -c "from dibaso_workflows.compiler import compile; \
+#     compile(open('examples/workflows/customer_dedupe_then_extension_pivot.yaml').read()); \
+#     print('OK')"
+#
+# Narrative
+# ---------
+# 1. ai_step `detect_duplicates` runs an LLM-backed similarity probe and
+#    returns a structured result with a `confidence` field
+#    (one of: "high", "medium", "low").
+# 2. A switch gateway routes on `confidence`:
+#       high  -> merge_auto    (system_step)
+#       *     -> human_review  (human_form, waits for steward)
+# 3. Both branches converge on `extend_record` (system_step).
+# 4. `notify_stakeholders` (system_step) emits the completion notification.
 
 metadata:
+  slug: customer-dedupe-extension-pivot
+  version: 0.2.0
   name: "Customer Dedup → Extension Pivot"
-  description: "Detect duplicates, merge or reject, extend record, notify stakeholders."
-  owner: "mdm-team"
+  description: "Detect duplicates, merge or steward-review, extend, notify."
+  owner: mdm-team
+  source_kind: CORE
+  enabled: true
 
 nodes:
+  # ── 1. AI-driven duplicate detection ────────────────────────────────────
   - node_type: task
     node_key: detect_duplicates
-    task_kind: agent_tool
+    task_kind: ai_step
     actor_kind: AGENT
+    ai_budget:
+      max_tokens: 256
+      deadline_ms: 60000
+      max_repair_attempts: 2
+      temperature: 0.0
+    output_schema:
+      name: DuplicateConfidence
+      json_schema:
+        type: object
+        required: [confidence, matched_candidates]
+        properties:
+          confidence:
+            type: string
+            enum: [high, medium, low]
+          matched_candidates:
+            type: array
+            items:
+              type: object
+              required: [customer_id, score]
+              properties:
+                customer_id: { type: string }
+                score: { type: number }
+            maxItems: 25
+        additionalProperties: false
     input_mapping:
-      tool_name: "customer_similarity_search"
-      confidence_threshold: 0.85
+      system: |
+        You are a master-data steward. Compare the candidate customer
+        against the seed list and emit JSON conforming to the schema.
+      user: "{{ run.input_json.candidate_json }}"
+      provider_alias: vllm_remote
+      model_alias: cyankiwi/Mistral-Small-4-119B-2603-AWQ-4bit
 
+  # ── 2. Confidence routing ───────────────────────────────────────────────
   - node_type: gateway
     node_key: confidence_check
     gateway_type: switch
     condition_cel: "confidence"
     cases:
-      "high": merge_auto
-      "default": human_review
+      high: merge_auto
+      default: human_review
 
+  # ── 3a. High-confidence auto-merge ──────────────────────────────────────
   - node_type: task
     node_key: merge_auto
     task_kind: system_step
     actor_kind: SYSTEM
     input_mapping:
-      task_kind: system_step
-      action: "auto_merge_customer"
+      # Carried into biz_task_instance.input_json["mapping"]. The native
+      # SystemStepExecutor returns a generic completion payload; production
+      # deployments register a dispatcher keyed off `purpose`.
+      purpose: auto_merge_customer
 
+  # ── 3b. Steward review for medium/low confidence ────────────────────────
   - node_type: task
     node_key: human_review
     task_kind: human_form
     actor_kind: HUMAN
     assignee_kind: ROLE
     assignee_ref: "mdm.steward"
+    input_mapping:
+      form_template: customer_dedupe_review_form
 
+  # ── 4. Convergence: extend the record ───────────────────────────────────
   - node_type: task
     node_key: extend_record
     task_kind: system_step
     actor_kind: SYSTEM
     input_mapping:
-      task_kind: system_step
-      action: "extend_customer_record"
+      purpose: extend_customer_record
 
+  # ── 5. Terminal notification ────────────────────────────────────────────
   - node_type: task
     node_key: notify_stakeholders
     task_kind: system_step
     actor_kind: SYSTEM
     input_mapping:
-      task_kind: system_step
-      action: "emit_completion_notification"
+      purpose: emit_completion_notification
 
 edges:
   - from_node: detect_duplicates

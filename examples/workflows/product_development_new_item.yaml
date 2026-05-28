@@ -1,14 +1,27 @@
 # Product Development — New Item Workflow
 #
-# Demonstrates: if-gateway, loop, timer, multi-actor types, retry policy.
-# Validates against WorkflowDefinitionDSL.
+# Demonstrates: human_form chain, timer, if-gateway with rejection branch,
+# ai_step with retry policy and structured output, terminal system_step.
+#
+# RUNNABLE against the native engine — every task_kind is in
+# NATIVE_SUPPORTED_TASK_KINDS = {human_form, ai_step, system_step}.
+#
+# Validate:
+#   .venv/bin/python -c "from dibaso_workflows.compiler import compile; \
+#     compile(open('examples/workflows/product_development_new_item.yaml').read()); \
+#     print('OK')"
 
 metadata:
+  slug: product-development-new-item
+  version: 0.2.0
   name: "Product Development — New Item"
   description: "Full product development lifecycle from draft to release."
-  owner: "product-team"
+  owner: product-team
+  source_kind: CORE
+  enabled: true
 
 nodes:
+  # ── 1. Author writes the draft ──────────────────────────────────────────
   - node_type: task
     node_key: draft
     task_kind: human_form
@@ -16,65 +29,99 @@ nodes:
     assignee_kind: ROLE
     assignee_ref: "product.author"
     input_mapping:
-      form_template: "product_draft_form"
+      form_template: product_draft_form
 
+  # ── 2. 24h review deadline timer ────────────────────────────────────────
   - node_type: timer
     node_key: review_deadline
-    delay_seconds: 86400  # 24h review deadline
+    delay_seconds: 86400
 
+  # ── 3. Peer review ──────────────────────────────────────────────────────
   - node_type: task
     node_key: review
     task_kind: human_form
     actor_kind: HUMAN
     assignee_kind: ROLE
     assignee_ref: "product.reviewer"
+    input_mapping:
+      form_template: product_review_form
 
+  # ── 4. Approval ─────────────────────────────────────────────────────────
   - node_type: task
     node_key: approval
     task_kind: human_form
     actor_kind: HUMAN
     assignee_kind: ROLE
     assignee_ref: "product.approver"
+    input_mapping:
+      form_template: product_approval_form
 
+  # ── 5. If-gateway branches on approval status ───────────────────────────
   - node_type: gateway
     node_key: approval_check
-    gateway_type: "if"
+    gateway_type: if
     condition_cel: "status == 'approved'"
 
+  # ── 5a. Rejected path: notify and stop ──────────────────────────────────
   - node_type: task
     node_key: rejection_notify
     task_kind: system_step
     actor_kind: SYSTEM
     input_mapping:
-      task_kind: system_step
-      action: "notify_rejection"
+      purpose: notify_rejection
 
+  # ── 6. Engineering analysis via AI ──────────────────────────────────────
   - node_type: task
     node_key: engineering
-    task_kind: agent_tool
+    task_kind: ai_step
     actor_kind: AGENT
     retry_policy:
       initial_interval_seconds: 10
       max_interval_seconds: 120
       backoff_coefficient: 2.0
       max_attempts: 2
+    ai_budget:
+      max_tokens: 512
+      deadline_ms: 90000
+      max_repair_attempts: 2
+      temperature: 0.0
+    output_schema:
+      name: EngineeringFindings
+      json_schema:
+        type: object
+        required: [feasibility, risks]
+        properties:
+          feasibility:
+            type: string
+            enum: [green, yellow, red]
+          risks:
+            type: array
+            items: { type: string }
+            maxItems: 50
+        additionalProperties: false
     input_mapping:
-      tool_name: "analyze_product_spec"
+      system: |
+        You are a senior product engineer. Analyse the draft spec and
+        produce a JSON feasibility report matching the schema.
+      user: "{{ run.input_json.spec_text }}"
+      provider_alias: vllm_remote
+      model_alias: cyankiwi/Mistral-Small-4-119B-2603-AWQ-4bit
 
+  # ── 7. Deterministic QA validation ──────────────────────────────────────
   - node_type: task
     node_key: qa_validation
     task_kind: system_step
     actor_kind: SYSTEM
     input_mapping:
-      task_kind: system_step
+      purpose: run_qa_checks
 
+  # ── 8. Release ──────────────────────────────────────────────────────────
   - node_type: task
     node_key: release
     task_kind: system_step
     actor_kind: SYSTEM
     input_mapping:
-      task_kind: system_step
-      action: "publish_release"
+      purpose: publish_release
 
 edges:
   - from_node: draft
