@@ -16,8 +16,10 @@
   "AUTH_MISSING_HEADER": "Authorization-Header fehlt.",
   "AUTH_INVALID_HEADER": "Ungültiges Format des Authorization-Headers.",
   "AUTH_MISSING_TENANT": "Mandantenkontext fehlt.",
+  "AUTH_INVALID_CONTEXT": "Authentifizierter Sicherheitskontext ist unvollständig (Mandant oder Principal fehlt).",
 
   "WEB_PUSH_INVALID_SUBSCRIPTION": "Push-Abonnement enthält fehlende Pflichtfelder.",
+  "WEB_PUSH_SUBSCRIPTION_NOT_FOUND": "Das referenzierte Push-Abonnement existiert nicht.",
   "WEB_PUSH_NOT_CONFIGURED": "Web-Push-Benachrichtigungen sind nicht konfiguriert. Setzen Sie zuerst die VAPID-Umgebungsvariablen für den öffentlichen/privaten Schlüssel.",
   "WEB_PUSH_UNAVAILABLE": "pywebpush ist in dieser Laufzeitumgebung nicht installiert; Push-Zustellung ist nicht verfügbar.",
   "WEB_PUSH_DELIVERY_FAILED": "Der Push-Dienst hat die Benachrichtigungszustellung abgelehnt.",

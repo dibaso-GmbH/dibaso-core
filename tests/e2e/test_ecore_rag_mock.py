@@ -37,9 +37,30 @@ import urllib.error
 import urllib.request
 from urllib.parse import urlparse
 
+# This module is a runnable e2e *script* (executed by run_scenarios.py); when
+# pytest collects it, skip cleanly unless the dev stack is reachable. Without
+# this guard, the top-level network calls below would crash collection.
+import pytest as _pytest  # noqa: E402
+
 MOCK = os.getenv("EC_MOCK_BASE_URL", "http://127.0.0.1:8055")
 TENANT_ID = os.getenv("EC_TEST_TENANT_ID", "00000000-0000-0000-0000-000000000001")
 LIVE = os.getenv("DIBASO_AI_LIVE") == "1"
+
+
+def _stack_reachable(url: str, timeout: float = 1.0) -> bool:
+    try:
+        u = urlparse(url)
+        with socket.create_connection((u.hostname or "127.0.0.1", u.port or 80), timeout=timeout):
+            return True
+    except OSError:
+        return False
+
+
+if "pytest" in sys.modules and not _stack_reachable(MOCK):
+    _pytest.skip(
+        f"Enterprise Core mock not reachable at {MOCK}; e2e script requires dev stack.",
+        allow_module_level=True,
+    )
 VLLM = os.getenv("DIBASO_AI_BASE_URL", "")
 
 

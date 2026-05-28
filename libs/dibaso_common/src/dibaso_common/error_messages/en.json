@@ -16,8 +16,10 @@
   "AUTH_MISSING_HEADER": "Missing Authorization header.",
   "AUTH_INVALID_HEADER": "Invalid Authorization header format.",
   "AUTH_MISSING_TENANT": "Missing tenant context.",
+  "AUTH_INVALID_CONTEXT": "Authenticated security context is incomplete (missing tenant or principal).",
 
   "WEB_PUSH_INVALID_SUBSCRIPTION": "Push subscription is missing required fields.",
+  "WEB_PUSH_SUBSCRIPTION_NOT_FOUND": "The referenced push subscription does not exist.",
   "WEB_PUSH_NOT_CONFIGURED": "Web push notifications are not configured. Set the VAPID public/private key environment variables first.",
   "WEB_PUSH_UNAVAILABLE": "pywebpush is not installed in this runtime; push delivery is unavailable.",
   "WEB_PUSH_DELIVERY_FAILED": "The push service rejected the notification delivery request.",

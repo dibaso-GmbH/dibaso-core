@@ -42,6 +42,7 @@ from .tracing import (
     start_named_span,
 )
 from .audit import make_audit_payload, write_audit_event
+from .operators import log_call, logged_block
 from .redaction import redact_mapping, redact_value
 
 __all__ = [
@@ -57,5 +58,5 @@ __all__ = [
     'record_ec_probe', 'record_ec_degradation',
     'set_ai_circuit_open', 'get_current_trace_id', 'get_current_span_id', 'set_span_error',
     'add_safe_span_attributes', 'start_named_span', 'redact_mapping', 'redact_value',
-    'update_request_context'
+    'update_request_context', 'log_call', 'logged_block'
 ]

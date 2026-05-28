@@ -18,6 +18,7 @@ from fastapi.testclient import TestClient
 from dibaso_common.errors import register_exception_handlers
 from dibaso_common.security.deps import get_security_context
 from dibaso_common.security.security_context import SecurityContext
+from dibaso_common.ui_messages import register_catalog
 from dibaso_ui_runtime import (
     AllowAllPolicy,
     CaptchaService,
@@ -28,6 +29,29 @@ from dibaso_ui_runtime import (
     build_router,
     compute_etag,
 )
+
+
+# Register the labels referenced by delete-preview / commit tests once for
+# the contract test module. The contract tests intentionally do not import
+# the customer UI plugin (which would otherwise register these globally),
+# so we register them here to keep the contract test self-contained.
+def _register_test_labels() -> None:
+    for locale, value in (("en", "Customer"), ("de", "Kunde")):
+        try:
+            register_catalog(
+                owner="contract_tests",
+                locale=locale,
+                messages={
+                    "entity.customer.title": value,
+                    "entity.customer.title_plural": value + ("s" if locale == "en" else "n"),
+                },
+            )
+        except ValueError:
+            # Already registered (test re-import) — safe to ignore.
+            pass
+
+
+_register_test_labels()
 
 
 # ── Fixtures ────────────────────────────────────────────────────────────

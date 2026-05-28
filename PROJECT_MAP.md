@@ -91,6 +91,7 @@ Auto-generated AST-derived index of every Python module. Run
 - **`test_customer_writer_rename.py`** — Plan 100 P2 — argument-validation tests for `_CustomerWriter` and
 - **`test_deadlines.py`** — Defines: test_deadline_expires_when_no_time_left, test_deadline_remaining_decreases, test_deadline_with_large_budget
 - **`test_delete_immutability.py`** — Plan 100 P5: delete-path audit/notification immutability invariants.
+- **`test_error_code_catalog_coverage.py`** — Guardrail: every ``AppError("CODE")`` raised in libs/ or apps/ must have a
 - **`test_error_message_contributors.py`** — Tests for composed AppError message catalog contributors (plan 030).
 - **`test_error_messages.py`** — Tests for error message resolution with locale fallback.
 - **`test_event_envelope.py`** — Unit tests for dibaso_common.eventing (EventEnvelope + EventCategory).
@@ -108,6 +109,7 @@ Auto-generated AST-derived index of every Python module. Run
 - **`test_observability_context.py`** — Defines: test_request_context_roundtrip
 - **`test_observability_logging.py`** — Defines: test_json_formatter_contains_expected_fields
 - **`test_observability_metrics.py`** — Defines: test_metrics_response_contains_prometheus_payload
+- **`test_observability_operators.py`** — Tests for the structured-call logging operator.
 - **`test_observability_redaction.py`** — Defines: test_redacts_sensitive_fields
 - **`test_omnibar_service.py`** — Plan 120 P6 — OmnibarService unit tests.
 - **`test_query_compiler.py`** — Tests for the query catalog compiler.
@@ -282,6 +284,7 @@ Auto-generated AST-derived index of every Python module. Run
 - **`logging.py`** — Defines: DibasoJsonFormatter, configure_logging
 - **`metrics.py`** — Defines: record_http_request, record_ai_request, record_ai_retry, record_ai_fallback, set_ai_circuit_open
 - **`middleware.py`** — Defines: RequestContextMiddleware
+- **`operators.py`** — Async-call duration logging operator.
 - **`redaction.py`** — Defines: _mask_text, redact_value, redact_mapping
 - **`testing.py`** — Defines: reset_observability_context
 - **`tracing.py`** — Defines: TraceContext, init_tracing, extract_or_create_trace_context, build_traceparent, get_current_trace_id

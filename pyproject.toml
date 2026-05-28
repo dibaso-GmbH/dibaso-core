@@ -48,6 +48,7 @@ testpaths = ["apps", "libs", "tests"]
 asyncio_mode = "auto"
 markers = [
   "integration: requires Docker (spins up ephemeral services)",
+  "unit: pure-Python unit test (no external services)",
 ]
 
 [tool.coverage.run]
