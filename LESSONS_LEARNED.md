@@ -573,3 +573,34 @@ exposing any observable diagnostic.
   that was tagged as "intentional for the cutover window".
   Shared helpers now live in
   `libs/dibaso_examples/src/dibaso_examples/_customer_sql.py`.
+
+## 2026-05-28 — URL-handoff to identity provider is a security smell
+
+- **What was wrong:** the original `/v1/me/settings/{password-reset,email-change}`
+  endpoints returned `password_reset_url`/`email_update_url` strings that the UI
+  opened in `window.open(...)`. This leaks the IdP URL surface to the browser,
+  prevents server-side rate limiting and audit, and breaks SSO containment.
+- **Why it happened:** the first iteration treated Keycloak as a "user-managed"
+  surface and shipped a thin façade. The plan in
+  [`_devel/archive/050_user_settings_security_audit_e2e_plan.yaml`](_devel/archive/050_user_settings_security_audit_e2e_plan.yaml)
+  caught this gap.
+- **Impact if shipped:** users could be phished into clicking a maliciously
+  rewritten URL; no audit trail for password reset / email change requests;
+  no per-principal throttling.
+- **What is done better now:** the backend calls Keycloak's admin
+  `execute-actions-email` and `users/{id}` endpoints itself via
+  `dibaso_common.security.keycloak_admin.KeycloakAdminClient`, emits append-only
+  audit events through `dibaso_common.observability.audit.write_audit_event`,
+  rate-limits each principal at 3 ops/15 min, and the UI never sees a Keycloak
+  URL. New error codes (`SETTINGS_KEYCLOAK_UNAVAILABLE`,
+  `SETTINGS_KEYCLOAK_FORBIDDEN`, `SETTINGS_ACCOUNT_ACTION_FAILED`,
+  `SETTINGS_SUBJECT_NOT_FOUND`, `SETTINGS_AUDIT_EMIT_FAILED`,
+  `SETTINGS_RATE_LIMITED`) map to canonical HTTP statuses.
+- **Guardrail:** the test suite
+  [`apps/core_api/tests/test_settings_api.py`](apps/core_api/tests/test_settings_api.py)
+  now asserts `password_reset_url is None` / `email_update_url is None` in
+  responses, exercises the 503 / 429 paths, and verifies the admin client is
+  invoked. Playwright spec
+  [`apps/ui_shell/tests/e2e/settings.spec.ts`](apps/ui_shell/tests/e2e/settings.spec.ts)
+  asserts no `target="_blank"` anchors and no `window.open` in the rendered
+  DOM.

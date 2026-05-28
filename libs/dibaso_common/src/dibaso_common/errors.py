@@ -1,4 +1,5 @@
 from __future__ import annotations
+from dibaso_common.observability import log_call
 
 from dataclasses import dataclass, field
 from typing import Any, Mapping
@@ -47,6 +48,9 @@ def app_error_status_code(exc: AppError) -> int:
         'BUSINESS_KEY_TAKEN': 409,
         'ETAG_MISMATCH': 409,
         'ETAG_MISSING': 428,
+        'SETTINGS_RATE_LIMITED': 429,
+        'SETTINGS_ACCOUNT_ACTION_FAILED': 502,
+        'SETTINGS_AUDIT_EMIT_FAILED': 500,
     }
     if code in _EXPLICIT:
         return _EXPLICIT[code]
@@ -84,6 +88,7 @@ def app_error_status_code(exc: AppError) -> int:
     return 400
 
 
+@log_call("app_error_handler")
 async def app_error_handler(request: Request, exc: AppError) -> JSONResponse:
     request_id = getattr(getattr(request, 'state', object()), 'request_id', None) or current_request_id()
     trace_id = getattr(getattr(request, 'state', object()), 'trace_id', None) or current_trace_id()
@@ -106,6 +111,7 @@ async def app_error_handler(request: Request, exc: AppError) -> JSONResponse:
     return response
 
 
+@log_call("unhandled_exception_handler")
 async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
     request_id = getattr(getattr(request, 'state', object()), 'request_id', None) or current_request_id()
     trace_id = getattr(getattr(request, 'state', object()), 'trace_id', None) or current_trace_id()

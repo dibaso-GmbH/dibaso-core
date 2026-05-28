@@ -1,6 +1,9 @@
 from __future__ import annotations
+from dibaso_common.observability import log_call
 
+import logging
 from typing import Any, Mapping
+from uuid import UUID
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
@@ -8,13 +11,26 @@ from pydantic import BaseModel, Field
 from dibaso_common.db.rls import rls_connection
 from dibaso_common.errors import AppError
 from dibaso_common.locale import SUPPORTED_LOCALES
+from dibaso_common.observability.audit import write_audit_event
 from dibaso_common.security.deps import get_security_context
 from dibaso_common.security.keycloak_account import keycloak_account_links
+from dibaso_common.security.keycloak_admin import (
+    KeycloakAdminClient,
+    KeycloakAdminClientProtocol,
+    load_admin_config,
+    mask_email,
+)
+from dibaso_common.security.rate_limit import RateLimiter, RateLimitExceeded
 from dibaso_common.security.security_context import SecurityContext
+
+log = logging.getLogger("dibaso.settings_api")
 
 router = APIRouter(prefix="/v1/me/settings", tags=["settings"])
 
 _pool: Any = None
+_admin_client: KeycloakAdminClientProtocol | None = None
+_password_reset_limiter = RateLimiter(max_events=3, window_seconds=15 * 60)
+_email_change_limiter = RateLimiter(max_events=3, window_seconds=15 * 60)
 
 _ALLOWED_UI_DENSITY = {"comfortable", "compact"}
 
@@ -22,6 +38,28 @@ _ALLOWED_UI_DENSITY = {"comfortable", "compact"}
 def set_pool(pool: Any) -> None:
     global _pool
     _pool = pool
+
+
+def set_admin_client(client: KeycloakAdminClientProtocol | None) -> None:
+    """Inject a Keycloak admin client (process-wide singleton).
+
+    Tests pass an in-memory fake here. Production wires the real
+    :class:`KeycloakAdminClient` from app startup.
+    """
+    global _admin_client
+    _admin_client = client
+
+
+def _reset_rate_limiters_for_tests() -> None:
+    _password_reset_limiter.reset()
+    _email_change_limiter.reset()
+
+
+def _get_admin_client() -> KeycloakAdminClientProtocol:
+    global _admin_client
+    if _admin_client is None:
+        _admin_client = KeycloakAdminClient(config=load_admin_config())
+    return _admin_client
 
 
 async def _require_pool() -> Any:
@@ -56,7 +94,56 @@ def _email_claims(ctx: SecurityContext) -> tuple[str | None, bool]:
     return (email or None), verified
 
 
+def _require_keycloak_sub(ctx: SecurityContext) -> str:
+    sub = ctx.claims.get("sub") if ctx.claims else None
+    if not sub:
+        # Dev mode populates ctx.subject ("dev") but not claims["sub"]. Fall back
+        # to the security-context subject so dev/test flows can exercise the
+        # admin path against a fake KeycloakAdminClient.
+        sub = getattr(ctx, "subject", None) or None
+    if not sub:
+        raise AppError("SETTINGS_SUBJECT_NOT_FOUND")
+    return str(sub)
+
+
+async def _emit_audit_safe(
+    conn: Any,
+    *,
+    tenant_id: str,
+    principal_id: str,
+    event_type: str,
+    payload: dict[str, Any] | None = None,
+) -> None:
+    """Best-effort audit emission. Failures are logged, never raised.
+
+    Implements plan §Risk-R3 (audit emit must not fail the operation).
+    """
+    try:
+        await write_audit_event(
+            conn,
+            tenant_id=UUID(tenant_id),
+            principal_id=UUID(principal_id),
+            actor_type="HUMAN",
+            event_type=event_type,
+            object_type="user_settings",
+            object_id=principal_id,
+            payload=payload or {},
+        )
+    except Exception as exc:  # noqa: BLE001 — explicit best-effort
+        log.warning(
+            "settings_audit_emit_failed",
+            extra={
+                "event": "SETTINGS_AUDIT_EMIT_FAILED",
+                "event_type": event_type,
+                "principal_id": principal_id,
+                "tenant_id": tenant_id,
+                "error": str(exc),
+            },
+        )
+
+
 @router.get("")
+@log_call("get_settings")
 async def get_settings(
     ctx: SecurityContext = Depends(get_security_context),
     pool: Any = Depends(_require_pool),
@@ -122,6 +209,7 @@ async def get_settings(
 
 
 @router.patch("/preferences")
+@log_call("update_preferences")
 async def update_preferences(
     payload: SettingsPreferencesPatch,
     ctx: SecurityContext = Depends(get_security_context),
@@ -176,11 +264,20 @@ async def update_preferences(
 
 
 @router.post("/password-reset")
+@log_call("request_password_reset")
 async def request_password_reset(
     ctx: SecurityContext = Depends(get_security_context),
     pool: Any = Depends(_require_pool),
 ) -> dict[str, Any]:
     tenant_id, principal_id = _require_identity(ctx)
+    sub = _require_keycloak_sub(ctx)
+
+    try:
+        await _password_reset_limiter.check(f"{tenant_id}:{principal_id}")
+    except RateLimitExceeded as exc:
+        raise AppError("SETTINGS_RATE_LIMITED") from exc
+
+    admin = _get_admin_client()
 
     async with rls_connection(pool, ctx) as conn:
         await conn.execute(
@@ -198,25 +295,56 @@ async def request_password_reset(
             principal_id,
         )
 
-    links = keycloak_account_links()
+        try:
+            await admin.execute_actions_email(
+                user_id=sub, actions=["UPDATE_PASSWORD"]
+            )
+        except AppError as exc:
+            await _emit_audit_safe(
+                conn,
+                tenant_id=tenant_id,
+                principal_id=principal_id,
+                event_type="user_password_reset_failed",
+                payload={"error_code": exc.code},
+            )
+            raise
+
+        await _emit_audit_safe(
+            conn,
+            tenant_id=tenant_id,
+            principal_id=principal_id,
+            event_type="user_password_reset_requested",
+            payload={"delivery": "email"},
+        )
+
     return {
         "status": "password_reset_requested",
-        "action": "open_keycloak_password_settings",
-        "password_reset_url": links.password_reset_url,
+        "delivery": "email",
+        "action": "check_inbox",
+        "password_reset_url": None,
     }
 
 
 @router.post("/email-change")
+@log_call("request_email_change")
 async def request_email_change(
     payload: EmailChangeRequest,
     ctx: SecurityContext = Depends(get_security_context),
     pool: Any = Depends(_require_pool),
 ) -> dict[str, Any]:
     tenant_id, principal_id = _require_identity(ctx)
+    sub = _require_keycloak_sub(ctx)
     new_email = payload.new_email.strip().lower()
 
     if "@" not in new_email or new_email.startswith("@") or new_email.endswith("@"):
         raise AppError("SETTINGS_INVALID_EMAIL", meta={"email": payload.new_email})
+
+    try:
+        await _email_change_limiter.check(f"{tenant_id}:{principal_id}")
+    except RateLimitExceeded as exc:
+        raise AppError("SETTINGS_RATE_LIMITED") from exc
+
+    admin = _get_admin_client()
 
     async with rls_connection(pool, ctx) as conn:
         await conn.execute(
@@ -236,16 +364,46 @@ async def request_email_change(
             new_email,
         )
 
-    links = keycloak_account_links()
+        try:
+            await admin.update_user_email(user_id=sub, new_email=new_email)
+            await admin.execute_actions_email(
+                user_id=sub, actions=["VERIFY_EMAIL"]
+            )
+        except AppError as exc:
+            await _emit_audit_safe(
+                conn,
+                tenant_id=tenant_id,
+                principal_id=principal_id,
+                event_type="user_email_change_failed",
+                payload={
+                    "error_code": exc.code,
+                    "pending_email_masked": mask_email(new_email),
+                },
+            )
+            raise
+
+        await _emit_audit_safe(
+            conn,
+            tenant_id=tenant_id,
+            principal_id=principal_id,
+            event_type="user_email_change_requested",
+            payload={
+                "delivery": "email",
+                "pending_email_masked": mask_email(new_email),
+            },
+        )
+
     return {
         "status": "email_change_requested",
         "pending_email": new_email,
-        "action": "open_keycloak_personal_info",
-        "email_update_url": links.email_update_url,
+        "delivery": "email",
+        "action": "check_inbox",
+        "email_update_url": None,
     }
 
 
 @router.post("/email-change/verify-status")
+@log_call("email_change_verify_status")
 async def email_change_verify_status(
     ctx: SecurityContext = Depends(get_security_context),
     pool: Any = Depends(_require_pool),
@@ -279,6 +437,13 @@ async def email_change_verify_status(
                     """,
                     tenant_id,
                     principal_id,
+                )
+                await _emit_audit_safe(
+                    conn,
+                    tenant_id=tenant_id,
+                    principal_id=principal_id,
+                    event_type="user_email_change_verified",
+                    payload={"verified_email_masked": mask_email(claim_email)},
                 )
             else:
                 status = "pending"

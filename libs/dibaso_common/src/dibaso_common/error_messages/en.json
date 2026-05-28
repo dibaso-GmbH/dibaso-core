@@ -126,6 +126,12 @@
   "SETTINGS_INVALID_UI_DENSITY": "Unsupported UI density: {ui_density}.",
   "SETTINGS_UPDATE_FAILED": "Failed to update user settings.",
   "SETTINGS_INVALID_EMAIL": "Invalid email address: {email}.",
+  "SETTINGS_KEYCLOAK_UNAVAILABLE": "Identity provider is temporarily unavailable. Please try again shortly.",
+  "SETTINGS_KEYCLOAK_FORBIDDEN": "The identity provider rejected the requested operation.",
+  "SETTINGS_ACCOUNT_ACTION_FAILED": "The account action could not be completed.",
+  "SETTINGS_SUBJECT_NOT_FOUND": "The account associated with this session could not be located.",
+  "SETTINGS_AUDIT_EMIT_FAILED": "Audit event could not be recorded.",
+  "SETTINGS_RATE_LIMITED": "Too many requests. Please try again later.",
 
   "VALIDATION_INVALID_REQUEST": "Invalid request: {detail}",
 

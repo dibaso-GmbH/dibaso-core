@@ -124,8 +124,14 @@
   "SETTINGS_NOT_FOUND": "Benutzereinstellungen nicht gefunden.",
   "SETTINGS_INVALID_LOCALE": "Nicht unterstuetztes Gebietsschema: {locale_code}.",
   "SETTINGS_INVALID_UI_DENSITY": "Nicht unterstuetzte UI-Dichte: {ui_density}.",
-  "SETTINGS_UPDATE_FAILED": "Benutzereinstellungen konnten nicht aktualisiert werden.",
+  "SETTINGS_UPDATE_FAILED": "Aktualisierung der Benutzereinstellungen fehlgeschlagen.",
   "SETTINGS_INVALID_EMAIL": "Ungueltige E-Mail-Adresse: {email}.",
+  "SETTINGS_KEYCLOAK_UNAVAILABLE": "Der Identitaetsdienst ist vorruebergehend nicht erreichbar. Bitte spaeter erneut versuchen.",
+  "SETTINGS_KEYCLOAK_FORBIDDEN": "Der Identitaetsdienst hat die Anfrage abgelehnt.",
+  "SETTINGS_ACCOUNT_ACTION_FAILED": "Die Konto-Aktion konnte nicht ausgefuehrt werden.",
+  "SETTINGS_SUBJECT_NOT_FOUND": "Das Konto zu dieser Sitzung wurde nicht gefunden.",
+  "SETTINGS_AUDIT_EMIT_FAILED": "Audit-Eintrag konnte nicht geschrieben werden.",
+  "SETTINGS_RATE_LIMITED": "Zu viele Anfragen. Bitte spaeter erneut versuchen.",
 
   "VALIDATION_INVALID_REQUEST": "Ungültige Anfrage: {detail}",
 

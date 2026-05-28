@@ -1,17 +1,36 @@
 <script lang="ts">
-  import { apiPost } from '$lib/api/client';
+  import { onMount } from 'svelte';
+  import { apiGet, apiPost } from '$lib/api/client';
 
   let { data } = $props();
 
+  let settings = $state(data.settings);
   let saving = $state(false);
   let message = $state('');
   let error = $state(data.error ?? '');
 
-  let locale_code = $state(data.settings?.preferences?.locale_code ?? 'en-US');
-  let timezone = $state(data.settings?.preferences?.timezone ?? 'UTC');
-  let ui_density = $state(data.settings?.preferences?.ui_density ?? 'comfortable');
-  let notification_prefs = $state(JSON.stringify(data.settings?.preferences?.notification_prefs ?? {}, null, 2));
+  let locale_code = $state(settings?.preferences?.locale_code ?? 'en-US');
+  let timezone = $state(settings?.preferences?.timezone ?? 'UTC');
+  let ui_density = $state(settings?.preferences?.ui_density ?? 'comfortable');
+  let notification_prefs = $state(JSON.stringify(settings?.preferences?.notification_prefs ?? {}, null, 2));
   let new_email = $state('');
+
+  onMount(async () => {
+    if (settings) return;
+    try {
+      const fresh = await apiGet('/v1/me/settings');
+      if (fresh && typeof fresh === 'object') {
+        settings = fresh as typeof settings;
+        locale_code = settings?.preferences?.locale_code ?? locale_code;
+        timezone = settings?.preferences?.timezone ?? timezone;
+        ui_density = settings?.preferences?.ui_density ?? ui_density;
+        notification_prefs = JSON.stringify(settings?.preferences?.notification_prefs ?? {}, null, 2);
+        error = '';
+      }
+    } catch (e) {
+      if (!error) error = e instanceof Error ? e.message : 'Failed to load settings';
+    }
+  });
 
   async function savePreferences() {
     saving = true;
@@ -37,11 +56,8 @@
     message = '';
     error = '';
     try {
-      const result = await apiPost('/v1/me/settings/password-reset', {});
-      if (result?.password_reset_url) {
-        window.open(result.password_reset_url, '_blank', 'noopener,noreferrer');
-      }
-      message = 'Password reset flow opened in Keycloak account settings.';
+      await apiPost('/v1/me/settings/password-reset', {});
+      message = 'Password reset email sent. Please check your inbox.';
     } catch (e) {
       error = e instanceof Error ? e.message : 'Failed to request password reset';
     }
@@ -52,10 +68,8 @@
     error = '';
     try {
       const result = await apiPost('/v1/me/settings/email-change', { new_email });
-      if (result?.email_update_url) {
-        window.open(result.email_update_url, '_blank', 'noopener,noreferrer');
-      }
-      message = 'Email change requested. Complete the update in Keycloak.';
+      const pending = result?.pending_email ?? new_email;
+      message = `Verification email sent to ${pending}. Please confirm via the link in your inbox.`;
     } catch (e) {
       error = e instanceof Error ? e.message : 'Failed to request email change';
     }
@@ -76,35 +90,34 @@
 <h1>Settings</h1>
 
 {#if error}
-  <p class="error">{error}</p>
+  <p class="error" data-testid="settings-error">{error}</p>
 {/if}
 {#if message}
-  <p class="ok">{message}</p>
+  <p class="ok" data-testid="settings-message">{message}</p>
 {/if}
 
-{#if data.settings}
-  <section>
+{#if settings}
+  <section data-testid="settings-profile">
     <h2>Profile</h2>
-    <p><strong>Email:</strong> {data.settings.identity.email ?? 'Not available in token'}</p>
-    <p><strong>Email verified:</strong> {data.settings.identity.email_verified ? 'Yes' : 'No'}</p>
-    <p><strong>Pending email:</strong> {data.settings.email_change.pending_email ?? 'None'}</p>
+    <p><strong>Email:</strong> {settings.identity.email ?? 'Not available in token'}</p>
+    <p><strong>Email verified:</strong> {settings.identity.email_verified ? 'Yes' : 'No'}</p>
+    <p><strong>Pending email:</strong> {settings.email_change.pending_email ?? 'None'}</p>
 
     <label>
       New email
-      <input type="email" bind:value={new_email} placeholder="name@example.com" />
+      <input type="email" data-testid="new-email" bind:value={new_email} placeholder="name@example.com" />
     </label>
     <div class="actions">
-      <button type="button" on:click={requestEmailChange}>Request Email Update</button>
-      <button type="button" on:click={checkEmailStatus}>Check Verification Status</button>
+      <button type="button" data-testid="btn-request-email-change" on:click={requestEmailChange}>Request Email Update</button>
+      <button type="button" data-testid="btn-check-email-status" on:click={checkEmailStatus}>Check Verification Status</button>
     </div>
   </section>
 
-  <section>
+  <section data-testid="settings-security">
     <h2>Security</h2>
-    <p>Password changes are managed by Keycloak for security compliance.</p>
+    <p>Password resets are delivered to your registered email address. We never expose direct identity-provider URLs.</p>
     <div class="actions">
-      <button type="button" on:click={requestPasswordReset}>Reset Password</button>
-      <a href={data.settings.identity.keycloak_account_url} target="_blank" rel="noreferrer noopener">Open Keycloak Account</a>
+      <button type="button" data-testid="btn-request-password-reset" on:click={requestPasswordReset}>Send Password Reset Email</button>
     </div>
   </section>
 
@@ -137,7 +150,7 @@
     </label>
 
     <div class="actions">
-      <button type="button" disabled={saving} on:click={savePreferences}>
+      <button type="button" data-testid="btn-save-preferences" disabled={saving} on:click={savePreferences}>
         {saving ? 'Saving...' : 'Save Preferences'}
       </button>
     </div>
