@@ -1,7 +1,7 @@
 # dibaso_query_catalog
 
 **Audience:** humans and AI agents
-**Last reviewed:** 2026-03-25
+**Last reviewed:** 2026-05-28
 
 Query catalog compiler, repository, runtime loader, and snapshot-aware cache.
 

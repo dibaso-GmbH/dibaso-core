@@ -1,7 +1,7 @@
 # job_worker
 
 **Audience:** humans and AI agents  
-**Last reviewed:** 2026-03-25
+**Last reviewed:** 2026-05-28
 
 ## Purpose
 `job_worker` is a **scaffold** for the framework-side background execution surface. It is the right place for scheduled jobs, long-running tasks, and maintenance work that should not run on synchronous API request paths.

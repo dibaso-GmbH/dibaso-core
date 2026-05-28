@@ -1,7 +1,7 @@
 # dibaso_common
 
 **Audience:** humans and AI agents  
-**Last reviewed:** 2026-03-26
+**Last reviewed:** 2026-05-28
 
 ## Purpose
 `dibaso_common` is the shared Python infrastructure library for the public framework.

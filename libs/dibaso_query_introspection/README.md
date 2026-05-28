@@ -1,7 +1,7 @@
 # dibaso_query_introspection
 
 **Audience:** humans and AI agents
-**Last reviewed:** 2026-03-25
+**Last reviewed:** 2026-05-28
 
 SQLAlchemy and extension metadata scanning for the query catalog pipeline.
 

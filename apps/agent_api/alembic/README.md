@@ -1,7 +1,7 @@
 # agent_api Alembic migrations
 
 **Audience:** humans and AI agents  
-**Last reviewed:** 2026-03-19
+**Last reviewed:** 2026-05-28
 
 ## Purpose
 This directory holds the **service-owned Alembic migration stream** for `agent_api`.

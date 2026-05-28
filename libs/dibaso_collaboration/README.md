@@ -1,7 +1,7 @@
 # dibaso_collaboration
 
 **Audience:** humans and AI agents
-**Last reviewed:** 2026-03-26
+**Last reviewed:** 2026-05-28
 
 ## Purpose
 `dibaso_collaboration` is the shared collaboration library for the Collaboration Foundation. It contains contracts, domain models, repository functions, authorization helpers, event wrappers, and service orchestration — consumed by `core_api` routes and `job_worker` jobs.

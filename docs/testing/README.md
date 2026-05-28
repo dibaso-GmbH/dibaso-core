@@ -1,7 +1,7 @@
 # docs/testing
 
 **Audience:** humans and AI agents  
-**Last reviewed:** 2026-03-25
+**Last reviewed:** 2026-05-28
 
 ## Purpose
 This directory documents the testing philosophy and test harness patterns of the framework.

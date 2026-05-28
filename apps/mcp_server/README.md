@@ -1,7 +1,7 @@
 # mcp_server
 
 **Audience:** humans and AI agents  
-**Last reviewed:** 2026-03-20
+**Last reviewed:** 2026-05-28
 
 ## Purpose
 `mcp_server` exposes a Model Context Protocol (MCP) surface on top of dibaso backend capabilities so external AI tools and IDEs can talk to the framework through a standard interface.

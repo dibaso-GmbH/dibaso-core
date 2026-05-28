@@ -1,6 +1,6 @@
 # dibaso-core (Apache 2.0)
 
-> **Audience:** Contributors, integrators, AI agents | **Last reviewed:** 2026-03-22
+> **Audience:** Contributors, integrators, AI agents | **Last reviewed:** 2026-05-28
 
 dibaso-core: An on-prem-first, agent-readable framework for business systems that can change themselves safely under rules.
 
@@ -184,7 +184,7 @@ tests/      unit, integration, and load-test scaffolding
 
 Use `ROADMAP.md` as the authoritative source of truth.
 
-### Current summary (2026-03-25)
+### Current summary (2026-05-28)
 
 The current repository is the **baseline** — historical Phase 0 (Foundation) and Phase 1 (Headless core + MCP MVP) are complete and archived in `docs/history/`.
 

@@ -1,7 +1,7 @@
 # @dibaso/ui-contracts
 
 **Audience:** humans and AI agents  
-**Last reviewed:** 2026-03-19
+**Last reviewed:** 2026-05-28
 
 ## Purpose
 Shared frontend TypeScript/Zod contracts for entity schemas, list/card view metadata, omnibar results, formatting rules, and personalization state.

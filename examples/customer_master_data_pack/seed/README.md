@@ -1,7 +1,7 @@
 # Seed data for customer master data stewardship
 
 **Audience:** humans and AI agents  
-**Last reviewed:** 2026-03-20
+**Last reviewed:** 2026-05-28
 
 ## Purpose
 

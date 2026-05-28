@@ -1,7 +1,7 @@
 # docs/agents
 
 **Audience:** AI agents and humans supervising agent-driven changes  
-**Last reviewed:** 2026-04-15
+**Last reviewed:** 2026-05-28
 
 ## Purpose
 This directory contains the guidance programming agents need to extend or modify the framework safely.

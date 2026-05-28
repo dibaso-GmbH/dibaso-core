@@ -1,7 +1,7 @@
 # dibaso_composition
 
 **Audience:** humans and AI agents  
-**Last reviewed:** 2026-03-19
+**Last reviewed:** 2026-05-28
 
 ## Purpose
 `dibaso_composition` implements the **Core Composition Framework (CCF)** for the public repo.

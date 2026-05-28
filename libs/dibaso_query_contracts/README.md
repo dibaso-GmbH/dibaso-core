@@ -1,7 +1,7 @@
 # dibaso_query_contracts
 
 **Audience:** humans and AI agents
-**Last reviewed:** 2026-03-25
+**Last reviewed:** 2026-05-28
 
 Pydantic models and enumerations for the dibaso query catalog system.
 

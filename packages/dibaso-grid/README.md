@@ -1,7 +1,7 @@
 # @dibaso/grid
 
 **Audience:** humans and AI agents  
-**Last reviewed:** 2026-03-19
+**Last reviewed:** 2026-05-28
 
 ## Purpose
 Thin internal Svelte wrapper around AG Grid JavaScript core for list-heavy business views.

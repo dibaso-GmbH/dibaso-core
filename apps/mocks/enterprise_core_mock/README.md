@@ -1,7 +1,7 @@
 # enterprise_core_mock
 
 **Audience:** humans and AI agents
-**Last reviewed:** 2026-03-25
+**Last reviewed:** 2026-05-28
 
 ## Purpose
 

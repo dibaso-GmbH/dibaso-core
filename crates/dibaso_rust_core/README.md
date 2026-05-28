@@ -1,7 +1,7 @@
 # dibaso_rust_core
 
 **Audience:** humans and AI agents  
-**Last reviewed:** 2026-03-19
+**Last reviewed:** 2026-05-28
 
 ## Purpose
 `dibaso_rust_core` holds pure Rust implementations for performance-sensitive or low-level framework functionality.

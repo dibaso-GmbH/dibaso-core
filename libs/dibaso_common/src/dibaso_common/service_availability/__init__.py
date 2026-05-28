@@ -8,11 +8,13 @@ Usage::
 
     from dibaso_common.service_availability import ServiceRegistry, ServiceDescriptor
 
+    # URLs come from settings (e.g. EnterpriseCoreConfig.from_env()) — never
+    # hard-code them at the call site.
     registry = ServiceRegistry.instance()
     registry.register(ServiceDescriptor(
         service_id="enterprise_core",
-        health_url="http://enterprise-core-mock:8055/health",
-        capabilities_url="http://enterprise-core-mock:8055/v1/capabilities",
+        health_url=f"{config.base_url}/health",
+        capabilities_url=f"{config.base_url}/v1/capabilities",
     ))
 
     # Probe

@@ -1,7 +1,7 @@
 # docs/agents/checklists
 
 **Audience:** AI agents and humans supervising automated work  
-**Last reviewed:** 2026-04-15
+**Last reviewed:** 2026-05-28
 
 ## Purpose
 This directory stores machine-readable and human-readable checklists that guide safe changes across the repository.

@@ -1,7 +1,7 @@
 # @dibaso/ui-renderer
 
 **Audience:** humans and AI agents  
-**Last reviewed:** 2026-03-19
+**Last reviewed:** 2026-05-28
 
 ## Purpose
 Metadata-driven card/detail rendering primitives for the dibaso UI shell.

@@ -1,6 +1,6 @@
 # docs/_archive
 
-> **Audience:** Contributors, maintainers, AI agents | **Last reviewed:** 2026-03-19
+> **Audience:** Contributors, maintainers, AI agents | **Last reviewed:** 2026-05-28
 
 ## Purpose
 

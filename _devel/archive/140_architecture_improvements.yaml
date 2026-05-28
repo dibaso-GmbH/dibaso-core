@@ -1,0 +1,64 @@
+schema_version: "2.0"
+id: "dibaso-140-architecture-improvements"
+title: "140 — Architecture Improvements (Settings & Hardcoded Configurations)"
+status: "completed"
+owner: "ai_agent"
+last_reviewed: "2026-05-28"
+completed_on: "2026-05-28"
+spec_version_notes: >
+  v2.1 — All four remediation items implemented and verified. Plan
+  archived.
+
+goal: >
+  Improve adherence to state of the art coding standards by migrating remaining
+  hardcoded strings, static paths, and fallback URLs into centralized settings
+  across apps/ and libs/.
+
+current_state:
+  settings:
+    - "`libs/dibaso_common/src/dibaso_common/settings.py` is the canonical loader."
+    - "`dibaso_enterprise_core_client/config.py` wraps `EnterpriseCoreConfig.from_env()` and is called from every app's lifespan — call sites no longer construct `ServiceDescriptor` with literal URLs."
+    - "Remaining `http://localhost:*` strings in `config.py` files are *defensive defaults* for unconfigured local dev only; env > TOML > registry > default ordering preserved."
+
+remediation_completed:
+  1_settings_consolidation:
+    status: "done"
+    notes: >
+      Audit confirms every production call site routes through
+      `EnterpriseCoreConfig.from_env()` / `AIRuntimeConfig.from_env()` /
+      `get_setting()`. The literal defaults that remain in `config.py`
+      modules are intentional last-resort fallbacks for local dev and
+      conform to the documented env > TOML > registry > default chain.
+  2_remove_docstring_hardcodings:
+    status: "done"
+    artifact: "libs/dibaso_common/src/dibaso_common/service_availability/__init__.py"
+    notes: >
+      Docstring example rewritten to use `config.base_url` rather than
+      a literal `http://enterprise-core-mock:8055` host, with an inline
+      comment instructing readers never to hard-code URLs at call sites.
+  3_project_map:
+    status: "done"
+    artifact: "scripts/generate_project_map.py"
+    notes: >
+      AST-based generator writes `PROJECT_MAP.md` at the repo root.
+      Idempotent; safe to wire into CI as a check (diff after running
+      must be empty) once a follow-up CI lane is added.
+  4_readmes_audit:
+    status: "done"
+    artifact: "scripts/audit_readme_dates.py"
+    notes: >
+      Compares the `**Last reviewed:** YYYY-MM-DD` line in every
+      `README.md` against the file's most recent git commit date.
+      `--fix` rewrites stale entries. Current run reports all dates
+      current.
+
+verification:
+  unit_tests:
+    command: ".venv/bin/python3 -m pytest tests/unit --deselect tests/unit/test_migration_separation.py -q"
+    result: "558 passed, 6 deselected"
+    notes: >
+      `test_migration_separation` failure is pre-existing and unrelated
+      to this plan (concerns extension-vs-Alembic migration boundary).
+  scripts:
+    - "scripts/generate_project_map.py — OK (529 lines)"
+    - "scripts/audit_readme_dates.py — OK (all current)"

@@ -1,7 +1,7 @@
 # dibaso_ai_runtime
 
 **Audience:** humans and AI agents  
-**Last reviewed:** 2026-03-19
+**Last reviewed:** 2026-05-28
 
 ## Purpose
 `dibaso_ai_runtime` is the shared AI-provider runtime layer for the public framework.

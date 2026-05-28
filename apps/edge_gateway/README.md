@@ -1,7 +1,7 @@
 # edge_gateway
 
 **Audience:** humans and AI agents  
-**Last reviewed:** 2026-03-25
+**Last reviewed:** 2026-05-28
 
 ## Purpose
 `edge_gateway` is a **scaffold/placeholder** for the public edge/robotics integration surface. It is intended to demonstrate how an on-prem edge service would fit into the framework without putting proprietary adapters in the public repo.

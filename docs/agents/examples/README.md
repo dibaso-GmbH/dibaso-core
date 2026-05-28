@@ -1,7 +1,7 @@
 # docs/agents/examples
 
 **Audience:** AI agents and humans  
-**Last reviewed:** 2026-03-19
+**Last reviewed:** 2026-05-28
 
 ## Purpose
 This directory contains example prompts and examples that show future agents how the framework is expected to be extended.

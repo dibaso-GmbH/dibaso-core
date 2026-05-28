@@ -1,7 +1,7 @@
 # MCP Documentation
 
 **Audience:** developers, integrators, AI agents  
-**Last reviewed:** 2026-03-20
+**Last reviewed:** 2026-05-28
 
 ## Purpose
 

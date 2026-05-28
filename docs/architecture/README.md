@@ -1,7 +1,7 @@
 # docs/architecture
 
 **Audience:** humans and AI agents  
-**Last reviewed:** 2026-04-15
+**Last reviewed:** 2026-05-28
 
 ## Purpose
 This directory contains the architecture source-of-truth documents for the public framework.

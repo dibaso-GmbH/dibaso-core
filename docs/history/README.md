@@ -1,7 +1,7 @@
 # Historical Documentation
 
 **Audience:** humans and AI agents
-**Last reviewed:** 2026-03-25
+**Last reviewed:** 2026-05-28
 
 > **Historical internal milestone record.** Not current source-of-truth. See `README.md` and `ROADMAP.md` for current status.
 

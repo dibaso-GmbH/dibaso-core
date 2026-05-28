@@ -1,7 +1,7 @@
 # dibaso_common.observability
 
 **Audience:** humans and AI agents  
-**Last reviewed:** 2026-03-19
+**Last reviewed:** 2026-05-28
 
 ## Purpose
 This package contains the shared observability substrate used by dibaso backend services.

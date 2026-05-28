@@ -114,7 +114,7 @@ async def test_retry_schedule(native_time_skipping):
 ```
 
 `native_time_skipping` is exported from `dibaso_workflows.testing` and yields
-a `(FrozenClock, FixedJitter)` pair pinned to `2026-01-01T00:00:00Z`.
+a `(FrozenClock, FixedJitter)` pair pinned to `2026-05-28T00:00:00Z`.
 
 ## Replaying an existing run
 

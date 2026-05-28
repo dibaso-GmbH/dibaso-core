@@ -1,7 +1,7 @@
 # customer_vendor_bank_accounts_extension/security
 
 **Audience:** humans and AI agents  
-**Last reviewed:** 2026-03-19
+**Last reviewed:** 2026-05-28
 
 ## Purpose
 This folder contains the **security artifacts** for the `customer_vendor_bank_accounts_extension` example package.

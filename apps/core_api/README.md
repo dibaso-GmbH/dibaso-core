@@ -1,7 +1,7 @@
 # core_api
 
 **Audience:** humans and AI agents  
-**Last reviewed:** 2026-03-26
+**Last reviewed:** 2026-05-28
 
 ## Purpose
 `core_api` is the deterministic backend surface for the public framework. It owns framework-level APIs, service-owned migrations, UI metadata/data endpoints, extension composition endpoints, and session bootstrap primitives.

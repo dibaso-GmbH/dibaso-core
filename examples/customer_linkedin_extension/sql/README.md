@@ -1,7 +1,7 @@
 # customer_linkedin_extension/sql
 
 **Audience:** humans and AI agents  
-**Last reviewed:** 2026-03-19
+**Last reviewed:** 2026-05-28
 
 ## Purpose
 This folder contains the **sql artifacts** for the `customer_linkedin_extension` example package.

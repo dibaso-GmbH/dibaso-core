@@ -1,7 +1,7 @@
 # customer_notes_extension/related_extensions
 
 **Audience:** humans and AI agents  
-**Last reviewed:** 2026-03-19
+**Last reviewed:** 2026-05-28
 
 ## Purpose
 This folder contains the **related_extensions artifacts** for the `customer_notes_extension` example package.

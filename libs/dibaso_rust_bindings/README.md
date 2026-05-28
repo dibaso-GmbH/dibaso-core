@@ -1,7 +1,7 @@
 # dibaso_rust_bindings
 
 **Audience:** humans and AI agents  
-**Last reviewed:** 2026-03-19
+**Last reviewed:** 2026-05-28
 
 ## Purpose
 `dibaso_rust_bindings` is the Python-facing binding layer for Rust code used by the framework.

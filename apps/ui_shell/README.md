@@ -1,7 +1,7 @@
 # ui_shell
 
 **Audience:** humans and AI agents  
-**Last reviewed:** 2026-03-26
+**Last reviewed:** 2026-05-28
 
 ## Purpose
 `ui_shell` is the public SvelteKit application shell that demonstrates the metadata-driven list/card UI model, omnibar behavior, session bootstrap, and dynamic routes for dibaso.

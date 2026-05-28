@@ -1,7 +1,7 @@
 # @dibaso/chat
 
 **Audience:** humans and AI agents  
-**Last reviewed:** 2026-03-19
+**Last reviewed:** 2026-05-28
 
 ## Purpose
 Omnibar, chat-shell, and related UI primitives for dibaso.

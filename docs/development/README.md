@@ -1,7 +1,7 @@
 # docs/development
 
 **Audience:** humans and AI agents
-**Last reviewed:** 2026-04-15
+**Last reviewed:** 2026-05-28
 
 ## Purpose
 

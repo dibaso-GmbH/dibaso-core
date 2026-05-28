@@ -1,7 +1,7 @@
 # scripts
 
 **Audience:** operators, developers, and AI agents  
-**Last reviewed:** 2026-04-15
+**Last reviewed:** 2026-05-28
 
 ## Purpose
 This directory contains operational helper scripts for local development, release packaging, artifact verification, lockfile checks, and convenience tooling.

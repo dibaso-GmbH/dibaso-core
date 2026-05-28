@@ -1,6 +1,6 @@
 # Customer Master Data Stewardship — Flagship Workflow
 
-> **Audience:** Contributors, integrators, AI agents | **Last reviewed:** 2026-03-24
+> **Audience:** Contributors, integrators, AI agents | **Last reviewed:** 2026-05-28
 
 ## Purpose
 

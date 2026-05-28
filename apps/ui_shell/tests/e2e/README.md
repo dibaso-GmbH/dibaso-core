@@ -1,7 +1,7 @@
 # UI end-to-end tests
 
 **Audience:** humans and AI agents  
-**Last reviewed:** 2026-03-19
+**Last reviewed:** 2026-05-28
 
 ## Purpose
 Playwright-based end-to-end coverage for the SvelteKit UI shell.

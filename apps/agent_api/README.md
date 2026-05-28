@@ -1,7 +1,7 @@
 # agent_api
 
 **Audience:** humans and AI agents  
-**Last reviewed:** 2026-03-25
+**Last reviewed:** 2026-05-28
 
 ## Purpose
 `agent_api` hosts the public orchestration examples and safe AI-facing flows for the framework. It demonstrates how prompts become plans, previews, HITL states, and deterministic follow-up actions.
