@@ -1,3 +1,4 @@
+from __future__ import annotations
 """Native replay & versioning — Temporal-philosophy ideas
 ``replayer_regression_harness``, ``patched_marker_versioning``, and
 ``append_only_event_history`` ported into pure dibaso code.
@@ -10,7 +11,6 @@ This module is part of the deterministic interpreter zone — it MUST NOT
 read wall clock or random sources. Replay verification consumes events
 already persisted in ``biz_run_event``.
 """
-from __future__ import annotations
 
 from dataclasses import dataclass, field
 from typing import Any, Iterable, Mapping
@@ -191,6 +191,111 @@ def _coerce(raw: Mapping[str, Any] | CapturedEvent) -> CapturedEvent:
     )
 
 
+# ──────────────────────────────────────────────────────────────────────────
+# R09 — native Rust event projection (REJECTED — see _devel/archive/151_R09_*.yaml).
+# ──────────────────────────────────────────────────────────────────────────
+
+def project_events(events: Iterable[Mapping[str, Any] | CapturedEvent]) -> dict:
+    """Fold an ordered event stream into a final state projection.
+
+    The fast path delegates to the Rust binding `dibaso_rust.project_workflow_events`.
+    The Python fallback yields a byte-identical result. Output schema:
+
+        {
+          "final_run_status": str,
+          "final_task_statuses": dict[node_key, status],
+          "last_error_codes": dict[node_key, error_code],
+          "last_event_seq": int,
+          "event_count": int,
+        }
+    """
+    import json as _json
+
+    rows: list[dict[str, Any]] = []
+    for idx, raw in enumerate(events):
+        if isinstance(raw, CapturedEvent):
+            rows.append({
+                "event_seq": idx + 1,
+                "event_type": raw.event_type,
+                "node_key": raw.node_key,
+                "attempt_no": raw.attempt_no,
+                "error_code": None,
+            })
+        else:
+            rows.append({
+                "event_seq": int(raw.get("event_seq", idx + 1)),
+                "event_type": str(raw["event_type"]),
+                "node_key": raw.get("node_key"),
+                "attempt_no": int(raw.get("attempt_no", 0) or 0),
+                "error_code": raw.get("error_code"),
+            })
+
+    # R09 verdict (2026-05-28): the JSON-over-FFI boundary makes the Rust path
+    # ~17x SLOWER than the Python dict fold at 100k events (bench:
+    # `scripts/bench_workflow_projection.py`). The candidate is REJECTED per
+    # the 2x bar in `_devel/archive/150_rust_optimisation_plan.yaml`. The Rust binding
+    # is retained for parity testing only and is gated behind an opt-in env.
+    import os as _os
+
+    backend = _os.environ.get("DIBASO_WORKFLOW_PROJECTION_BACKEND", "python").lower()
+    if backend != "rust":
+        return _project_events_py(rows)
+    try:
+        import dibaso_rust  # type: ignore[import-not-found]
+        out_json = dibaso_rust.project_workflow_events(_json.dumps(rows))
+        return _json.loads(out_json)
+    except (ImportError, ValueError):
+        return _project_events_py(rows)
+
+
+_EVENT_TO_STATUS_STR = {k: v.value for k, v in _EVENT_TO_STATUS.items()}
+_TERMINAL_OK = {"COMPLETED", "APPROVED"}
+_TERMINAL_FAIL = {"FAILED", "TIMED_OUT", "CANCELED"}
+_WAITING = {"WAITING_INPUT", "WAITING_APPROVAL", "RETRY_WAIT"}
+
+
+def _derive_run_status_str(task_statuses: dict[str, str]) -> str:
+    if not task_statuses:
+        return "QUEUED"
+    if all(s in _TERMINAL_OK for s in task_statuses.values()):
+        return "COMPLETED"
+    if any(s in _TERMINAL_FAIL for s in task_statuses.values()):
+        return "FAILED"
+    if any(s in _WAITING for s in task_statuses.values()):
+        return "WAITING"
+    if any(s == "RUNNING" for s in task_statuses.values()):
+        return "RUNNING"
+    return "QUEUED"
+
+
+def _project_events_py(rows: list[dict[str, Any]]) -> dict:
+    """Python fallback for project_events — byte-identical to Rust impl."""
+    task_statuses: dict[str, str] = {}
+    last_error: dict[str, str] = {}
+    last_seq = 0
+    for r in rows:
+        last_seq = int(r["event_seq"])
+        nk = r.get("node_key")
+        if nk is None:
+            continue
+        status = _EVENT_TO_STATUS_STR.get(r["event_type"])
+        if status is None:
+            continue
+        task_statuses[nk] = status
+        ec = r.get("error_code")
+        if ec:
+            last_error[nk] = ec
+        else:
+            last_error.pop(nk, None)
+    return {
+        "final_run_status": _derive_run_status_str(task_statuses),
+        "final_task_statuses": dict(sorted(task_statuses.items())),
+        "last_error_codes": dict(sorted(last_error.items())),
+        "last_event_seq": last_seq,
+        "event_count": len(rows),
+    }
+
+
 __all__ = [
     "CURRENT_INTERPRETER_VERSION",
     "CapturedEvent",
@@ -199,4 +304,5 @@ __all__ = [
     "ReplayDivergence",
     "ReplayReport",
     "patched",
+    "project_events",
 ]

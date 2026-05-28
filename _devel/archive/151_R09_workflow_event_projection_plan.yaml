@@ -1,0 +1,208 @@
+# R09 — Workflow Event Projection (Rust)
+#
+# Goal: Move the hot, pure-functional fold of biz_run_event rows into a
+#       RunStateProjection out of Python and into a deterministic Rust impl
+#       reachable via PyO3.
+#
+# Constraints:
+#   • The native replayer (libs/dibaso_workflows/replayer.py) lives in the
+#     DETERMINISTIC ZONE. It MUST NOT read wall-clock or RNG, and its output
+#     MUST be byte-identical for byte-identical input forever.
+#   • The Rust binding cannot reach back into Python state, and it cannot
+#     panic — every error path returns a typed `serde_json::Error` mapped
+#     to AppError("WF_REPLAY_INVALID_EVENT_STREAM").
+#   • Existing call sites must remain backwards compatible. The Python
+#     replayer keeps its public API; only the inner loop is replaced.
+
+plan_id: R09
+title: "Workflow event projection — native fold"
+status: rejected
+verdict_date: 2026-05-28
+owner: rust_runtime
+related_plan: _devel/150_rust_optimisation_plan.yaml
+
+# ─────────────────────────────────────────────────────────────────────────
+# VERDICT — REJECTED
+# ─────────────────────────────────────────────────────────────────────────
+# Measured benchmark (`scripts/bench_workflow_projection.py`, 2026-05-28):
+#
+#        n |   python (ms) |   rust (ms) | speedup
+#    -----+--------------+------------+--------
+#     1000 |        0.158 |      2.554 |  0.06x
+#    10000 |        1.445 |     24.494 |  0.06x
+#   100000 |       14.948 |    251.167 |  0.06x
+#
+# Rust is ~17x SLOWER than the Python dict fold because the JSON-over-FFI
+# boundary (serde_json parse + BTreeMap allocation + serialize) dominates,
+# while the Python impl operates directly on the dicts already in memory.
+# This fails the >=2x bar in `_devel/150_rust_optimisation_plan.yaml`.
+#
+# What we keep:
+#   * `crates/dibaso_rust_core/src/workflow_projection.rs` — preserved as a
+#     reference implementation and parity oracle.
+#   * `dibaso_rust.project_workflow_events` — exported but unused on the
+#     production path. Reachable only when DIBASO_WORKFLOW_PROJECTION_BACKEND=rust.
+#   * `tests/unit/test_workflow_projection_parity.py` — locks Python/Rust
+#     byte-identity for future restorations and asserts mapping completeness.
+#
+# What changed in production:
+#   * `dibaso_workflows.replayer.project_events()` now defaults to the Python
+#     fold; the Rust path requires an explicit opt-in env flag.
+#
+# When to reconsider:
+#   * If we move to a column-oriented (Arrow/Polars) DB read path that hands
+#     events to Rust without going through Python dicts / JSON, the FFI
+#     overhead disappears and the picture flips.
+#   * If profiling reveals replay regression tests become a bottleneck
+#     beyond ~5M events per CI build (today's worst case is <100k).
+
+# ─────────────────────────────────────────────────────────────────────────
+# 1. Scope
+# ─────────────────────────────────────────────────────────────────────────
+scope:
+  in_scope:
+    - "Pure fold from List[EventRow] → RunStateProjection."
+    - "Event-type → TaskStatus mapping (mirrors _EVENT_TO_STATUS)."
+    - "Run-status derivation from task-status set."
+    - "Last-error-code carry-forward per node."
+    - "JSON-in / JSON-out boundary so the binding is dependency-free."
+    - "Parity test suite vs the existing Python NativeReplayer."
+  out_of_scope:
+    - "CEL gateway evaluation (covered separately by R04, deferred)."
+    - "compute_next_tasks() readiness logic — kept in Python runtime.py
+       because it depends on CompiledWorkflow graph, not just events."
+    - "Persisting projections to DB."
+
+# ─────────────────────────────────────────────────────────────────────────
+# 2. Data Contract
+# ─────────────────────────────────────────────────────────────────────────
+contract:
+  input_schema:
+    type: "JSON array of objects"
+    item_fields:
+      event_seq: "int64 (monotonic; caller MUST sort ascending)"
+      event_type: "string (see EVENT_TYPES below)"
+      node_key:  "string | null"
+      attempt_no: "int64 (default 0)"
+      error_code: "string | null"
+  output_schema:
+    type: "JSON object"
+    fields:
+      final_run_status: "string ∈ {QUEUED, RUNNING, WAITING, COMPLETED, FAILED}"
+      final_task_statuses: "BTreeMap<node_key, status_string>  # sorted keys"
+      last_error_codes: "BTreeMap<node_key, error_code_string>  # sorted keys"
+      last_event_seq: "int64"
+      event_count: "int64"
+  ordering_guarantee:
+    - "BTreeMap → keys emitted in lexical order, ensuring byte-stable JSON."
+
+# ─────────────────────────────────────────────────────────────────────────
+# 3. Status Mappings (canonical source)
+# ─────────────────────────────────────────────────────────────────────────
+event_status_mapping:
+  TASK_QUEUED:           QUEUED
+  TASK_RUNNING:          RUNNING
+  TASK_COMPLETED:        COMPLETED
+  TASK_FAILED:           FAILED
+  TASK_TIMED_OUT:        TIMED_OUT
+  TASK_CANCELED:         CANCELED
+  TASK_APPROVED:         APPROVED
+  TASK_WAITING_INPUT:    WAITING_INPUT
+  TASK_WAITING_APPROVAL: WAITING_APPROVAL
+  TASK_RETRY_WAIT:       RETRY_WAIT
+
+run_status_derivation:
+  - "All tasks terminal-ok (COMPLETED|APPROVED) → COMPLETED"
+  - "Any task terminal-fail (FAILED|TIMED_OUT|CANCELED) → FAILED"
+  - "Any task in WAITING_* / RETRY_WAIT → WAITING"
+  - "Any task RUNNING → RUNNING"
+  - "Otherwise → QUEUED"
+  - "Empty stream → QUEUED"
+
+# ─────────────────────────────────────────────────────────────────────────
+# 4. Determinism guard rails
+# ─────────────────────────────────────────────────────────────────────────
+determinism:
+  - "All operations are pure functions of input bytes."
+  - "BTreeMap usage guarantees stable serialisation order."
+  - "No floating-point math anywhere in the fold."
+  - "Crate uses no `chrono::Utc::now()` or `rand` at runtime; transitive
+     deps audited via `cargo deny`."
+  - "Behavioural changes require a CURRENT_INTERPRETER_VERSION bump plus
+     an INTERPRETER_PATCHES entry. The Rust impl reads no version flag
+     itself — the Python caller decides Rust vs Python path."
+
+# ─────────────────────────────────────────────────────────────────────────
+# 5. Rollout phases
+# ─────────────────────────────────────────────────────────────────────────
+phases:
+  - id: phase_1_implementation
+    status: done
+    items:
+      - "crates/dibaso_rust_core/src/workflow_projection.rs created."
+      - "PyO3 export: dibaso_rust.project_workflow_events(json) -> json."
+      - "Three smoke tests inside the Rust module."
+
+  - id: phase_2_python_adapter
+    status: done
+    items:
+      - "`project_events()` helper exists in dibaso_workflows.replayer."
+      - "Helper accepts the same Iterable[Mapping|CapturedEvent] as the
+         existing replayer, serialises to JSON once, calls Rust (if opted-in),
+         parses output into a Python dict."
+      - "NativeReplayer.replay() stays Python-only — Rust would be used only
+         for the cheap fold, NOT for divergence detection."
+
+  - id: phase_3_parity_tests
+    status: done
+    items:
+      - "tests/unit/test_workflow_projection_parity.py: 25 parity assertions
+         across seeded random streams of up to 2000 events, plus a mapping
+         completeness assertion and a default-backend assertion."
+      - "Parity test runs on every CI build."
+
+  - id: phase_4_benchmark
+    status: done
+    items:
+      - "scripts/bench_workflow_projection.py implemented."
+      - "Acceptance was Rust >= 3x at 10k events; measured 0.06x. R09 is
+         REJECTED on this evidence (see verdict block at top of file)."
+
+  - id: phase_5_rollout
+    status: rejected
+    items:
+      - "Default backend pinned to Python in replayer.project_events().
+         DIBASO_WORKFLOW_PROJECTION_BACKEND=rust remains as an opt-in for
+         parity reproduction only."
+
+# ─────────────────────────────────────────────────────────────────────────
+# 6. Risks
+# ─────────────────────────────────────────────────────────────────────────
+risks:
+  - id: serde_default_drift
+    description: "serde_json default float / number formatting differs from
+                 Python json.dumps. Mitigated: projection contains NO floats."
+    severity: low
+  - id: unsupported_event_type
+    description: "New event_type added in Python without updating Rust
+                 mapping → silently ignored. Mitigated: a unit test asserts
+                 the Rust mapping covers every key in
+                 dibaso_workflows.replayer._EVENT_TO_STATUS."
+    severity: medium
+  - id: replay_divergence_invisibility
+    description: "Rust fold by itself cannot detect 'TASK_QUEUED for node
+                 not in ready set' divergence. Mitigated: divergence
+                 detection stays in Python replayer.replay()."
+    severity: low
+
+# ─────────────────────────────────────────────────────────────────────────
+# 7. Acceptance checklist
+# ─────────────────────────────────────────────────────────────────────────
+acceptance:
+  - "Rust unit tests pass."
+  - "Python parity test passes (≥ 200 random streams identical)."
+  - "Benchmark shows ≥ 3x improvement on 10k events."
+  - "Deterministic-zone import scan still passes (Rust call site exempt
+     from import rules because it does NOT introduce a forbidden import
+     into the sandbox file list)."
+  - "Mapping completeness test asserts Rust and Python tables agree."
