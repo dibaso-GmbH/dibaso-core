@@ -70,10 +70,15 @@ def test_register_customer_plugin_adds_entity() -> None:
     reg = register_customer_ui_plugin(registry, pool=object())
     assert reg.entity == "customer"
     assert "customer" in registry
-    # Read-parity phase: writer + rename remain on legacy router.
-    assert reg.writer is None
-    assert reg.rename is None
-    assert reg.pk_rename_enabled is False
+    # Plan 100 P2 cutover (2026-05-28): customer plugin owns the full
+    # capability surface — writer (create + patch), rename (business-key
+    # + PK with alias), delete, schema, reader, policy.
+    assert reg.writer is not None
+    assert reg.writer.entity == "customer"
+    assert reg.rename is not None
+    assert reg.rename.entity == "customer"
+    assert reg.delete is not None
+    assert reg.pk_rename_enabled is True
 
 
 def test_register_customer_plugin_idempotent_protection() -> None:

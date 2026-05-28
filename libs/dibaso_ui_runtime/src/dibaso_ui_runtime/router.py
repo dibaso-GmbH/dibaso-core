@@ -44,7 +44,7 @@ def build_router(
     captcha: CaptchaService | None = None,
     delete_service: Any | None = None,
 ) -> APIRouter:
-    router = APIRouter(prefix="/v1/ui", tags=["ui-runtime"])
+    router = APIRouter(prefix="/v1/ui", tags=["ui-runtime"])  # allowed-prefix-dup: disjoint endpoints under shared base
     prefs = PreferencesService(pool)
     alias = AliasService(pool)
     captcha = captcha or CaptchaService()

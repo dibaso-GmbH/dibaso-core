@@ -11,7 +11,7 @@ from .customer_linkedin_extension import _customer_linkedin_manifest, CHANGE_REQ
 from .extension_pipeline import build_zero_downtime_delivery_pipeline
 from .extensions_model import build_execution_plan
 
-router = APIRouter(prefix="/v1/examples/extensions", tags=["examples", "extensions", "bundle"])
+router = APIRouter(prefix="/v1/examples/extensions", tags=["examples", "extensions", "bundle"])  # allowed-prefix-dup: disjoint endpoints under shared base
 
 
 def build_customer_bundle_example(user_overrides: list[tuple[str, str]] | None = None) -> dict[str, Any]:

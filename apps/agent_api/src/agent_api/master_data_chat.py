@@ -17,7 +17,7 @@ from dibaso_common.security.security_context import SecurityContext
 from dibaso_examples.master_data import create_or_merge_contact, force_create_contact
 
 
-router = APIRouter(prefix="/v1/examples/master-data", tags=["examples", "master-data", "chat"])
+router = APIRouter(prefix="/v1/examples/master-data", tags=["examples", "master-data", "chat"])  # allowed-prefix-dup: disjoint endpoints under shared base
 
 _pool = None
 _HITL_KIND = "master_data_contact_review"

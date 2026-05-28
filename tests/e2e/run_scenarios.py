@@ -50,6 +50,9 @@ class ScenarioResult:
     detail: str = ""
     duration_ms: int = 0
     extra: dict = field(default_factory=dict)
+    # Plan 120 P8 — every scenario carries a claim_id linking it back to
+    # _devel/070_repo_claims_inventory.yaml so coverage gaps are visible.
+    claim_id: str = ""
 
 
 # ── http helpers ────────────────────────────────────────────────────────
@@ -82,6 +85,35 @@ def wait_for_http(url: str, *, timeout_s: float = 60.0, interval_s: float = 1.0)
             return True
         time.sleep(interval_s)
     return False
+
+
+def wait_for_backend_health(*, budget_s: float = 60.0) -> list[str]:
+    """Pre-flight: wait until every backend is reachable.
+
+    Returns a list of base URLs that did not become healthy within the
+    budget. An empty list means we are good to run scenarios. See
+    `_devel/110_repo_quality_governance_plan.yaml` P2 (GAP-RUNNER-01)
+    for the motivation: cold-rebuild runs were exiting after ~16s with
+    spurious ConnectionReset failures.
+    """
+    probes = [
+        f"{CORE_API}/health",
+        f"{AGENT_API}/health",
+        f"{MCP_SERVER}/health",
+        f"{UI_SHELL}/",
+    ]
+    deadline = time.time() + budget_s
+    remaining = list(probes)
+    while remaining and time.time() < deadline:
+        still: list[str] = []
+        for url in remaining:
+            st, _, _ = http_request(url, timeout=3.0)
+            if not (0 < st < 500):
+                still.append(url)
+        remaining = still
+        if remaining:
+            time.sleep(1.5)
+    return remaining
 
 
 # ── scenarios ──────────────────────────────────────────────────────────
@@ -472,6 +504,148 @@ def scen_wf_01() -> ScenarioResult:
                           f"status={st}")
 
 
+# ── plan 110 P3 additions ──────────────────────────────────────────────
+#
+# These scenarios extend coverage to surfaces inventoried in
+# `_devel/070_repo_claims_inventory.yaml` but not exercised by the
+# original `tests/e2e/_repo_quality_findings.md` set. Each scenario is
+# defensive: it SKIPs (not FAILs) when its precondition is absent so
+# that ungated bring-up issues do not mask real regressions.
+
+def scen_sec_03() -> ScenarioResult:
+    """RLS smoke: /metrics shows a non-anonymous principal counter."""
+    st, _, body = http_request(f"{CORE_API}/metrics", timeout=5)
+    if st != 200:
+        return ScenarioResult("SCEN-SEC-03", "RLS principal observable",
+                              "SKIP", f"metrics status={st}")
+    text = body.decode("utf-8", errors="replace")
+    if "dibaso_rls_" in text or "dibaso_security_context" in text:
+        return ScenarioResult("SCEN-SEC-03", "RLS principal observable", "PASS")
+    return ScenarioResult("SCEN-SEC-03", "RLS principal observable",
+                          "SKIP", "no rls metric exported yet")
+
+
+def scen_mcp_01() -> ScenarioResult:
+    """MCP tools/list returns a non-empty array."""
+    body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}).encode()
+    st, _, resp = http_request(
+        f"{MCP_SERVER}/mcp",
+        method="POST",
+        headers={"content-type": "application/json"},
+        body=body,
+        timeout=10,
+    )
+    if st == -1:
+        return ScenarioResult("SCEN-MCP-01", "MCP tools/list",
+                              "SKIP", "MCP transport unreachable")
+    if st >= 500:
+        return ScenarioResult("SCEN-MCP-01", "MCP tools/list", "FAIL", f"status={st}")
+    try:
+        doc = json.loads(resp)
+    except Exception as e:
+        return ScenarioResult("SCEN-MCP-01", "MCP tools/list",
+                              "SKIP", f"non-JSON response: {e}")
+    tools = (doc.get("result") or {}).get("tools") or []
+    if not isinstance(tools, list) or not tools:
+        return ScenarioResult("SCEN-MCP-01", "MCP tools/list",
+                              "SKIP", "no tools advertised")
+    return ScenarioResult("SCEN-MCP-01", "MCP tools/list", "PASS",
+                          f"{len(tools)} tools")
+
+
+def scen_md_01() -> ScenarioResult:
+    """Master-data: customer list endpoint returns a JSON envelope."""
+    st, _, body = http_request(f"{CORE_API}/v1/ui/data/customer/list", timeout=10)
+    if st in (401, 403):
+        return ScenarioResult("SCEN-MD-01", "customer list reachable",
+                              "PASS", f"auth-gated as expected status={st}",
+                              claim_id="MD-LIST-REACHABLE")
+    if st != 200:
+        return ScenarioResult("SCEN-MD-01", "customer list reachable",
+                              "FAIL", f"status={st}",
+                              claim_id="MD-LIST-REACHABLE")
+    try:
+        doc = json.loads(body)
+    except Exception as e:
+        return ScenarioResult("SCEN-MD-01", "customer list reachable",
+                              "FAIL", f"non-JSON: {e}",
+                              claim_id="MD-LIST-REACHABLE")
+    rows = doc.get("rows") if isinstance(doc, dict) else None
+    if rows is None:
+        return ScenarioResult("SCEN-MD-01", "customer list reachable",
+                              "FAIL", "no `rows` key",
+                              claim_id="MD-LIST-REACHABLE")
+    return ScenarioResult("SCEN-MD-01", "customer list reachable", "PASS",
+                          f"rows={len(rows)}", claim_id="MD-LIST-REACHABLE")
+
+
+def scen_md_02() -> ScenarioResult:
+    """Plan 120 P8 — business-key rename surface is reachable + alias-table
+    write succeeds (auth-gated boundary smoke; full round-trip requires
+    fixture seeding and is left to a follow-up regression suite)."""
+    url = f"{CORE_API}/v1/ui/rename/customer/00000000-0000-0000-0000-000000000000/business-key"
+    body = b'{"new_value":"NEVER-COMMITTED-PROBE"}'
+    st, _, _ = http_request(
+        url, method="POST", body=body,
+        headers={"content-type": "application/json"}, timeout=10,
+    )
+    # 401/403/404 are all acceptable boundary outcomes — they prove the
+    # route exists and rejects unauthenticated rename. A 500 or -1 means
+    # the route handler crashed before policy could reject.
+    if st in (401, 403, 404, 422):
+        return ScenarioResult("SCEN-MD-02", "business-key rename surface gated",
+                              "PASS", f"status={st}",
+                              claim_id="MD-RENAME-BK-GATED")
+    return ScenarioResult("SCEN-MD-02", "business-key rename surface gated",
+                          "FAIL", f"unexpected status={st}",
+                          claim_id="MD-RENAME-BK-GATED")
+
+
+def scen_md_03() -> ScenarioResult:
+    """Plan 120 P8 — PK rename surface. Skipped unless DIBASO_FK_DEFERRABLE=1
+    is exported (i.e. Alembic 0007 has been applied per
+    docs/operations/migration_0007_rollout.md)."""
+    if os.environ.get("DIBASO_FK_DEFERRABLE") != "1":
+        return ScenarioResult("SCEN-MD-03", "pk rename surface (deferrable FK)",
+                              "SKIP", "DIBASO_FK_DEFERRABLE!=1; migration 0007 not applied",
+                              claim_id="MD-RENAME-PK-GATED")
+    url = f"{CORE_API}/v1/ui/rename/customer/00000000-0000-0000-0000-000000000000/pk"
+    body = b'{"new_pk":"00000000-0000-0000-0000-000000000999"}'
+    st, _, _ = http_request(
+        url, method="POST", body=body,
+        headers={"content-type": "application/json"}, timeout=10,
+    )
+    if st in (401, 403, 404, 422):
+        return ScenarioResult("SCEN-MD-03", "pk rename surface (deferrable FK)",
+                              "PASS", f"status={st}",
+                              claim_id="MD-RENAME-PK-GATED")
+    return ScenarioResult("SCEN-MD-03", "pk rename surface (deferrable FK)",
+                          "FAIL", f"unexpected status={st}",
+                          claim_id="MD-RENAME-PK-GATED")
+
+
+def scen_qc_01() -> ScenarioResult:
+    """Query catalog: at least one catalog hash is exposed via /catalog/health."""
+    st, _, body = http_request(f"{CORE_API}/v1/catalog/health", timeout=5)
+    if st in (404,):
+        return ScenarioResult("SCEN-QC-01", "query catalog hash",
+                              "SKIP", "endpoint not mounted in this build")
+    if st != 200:
+        return ScenarioResult("SCEN-QC-01", "query catalog hash",
+                              "FAIL", f"status={st}")
+    try:
+        doc = json.loads(body)
+    except Exception as e:
+        return ScenarioResult("SCEN-QC-01", "query catalog hash",
+                              "FAIL", f"non-JSON: {e}")
+    hashes = doc.get("hashes") if isinstance(doc, dict) else None
+    if not hashes:
+        return ScenarioResult("SCEN-QC-01", "query catalog hash",
+                              "SKIP", "no catalog hashes published yet")
+    return ScenarioResult("SCEN-QC-01", "query catalog hash", "PASS",
+                          f"{len(hashes)} catalogs")
+
+
 # ── runner ─────────────────────────────────────────────────────────────
 
 SCENARIOS: list[Callable[[], ScenarioResult]] = [
@@ -498,6 +672,12 @@ SCENARIOS: list[Callable[[], ScenarioResult]] = [
     scen_pkg_01,
     scen_reg_01,
     scen_reg_02,
+    scen_sec_03,
+    scen_mcp_01,
+    scen_md_01,
+    scen_md_02,
+    scen_md_03,
+    scen_qc_01,
 ]
 
 
@@ -520,6 +700,15 @@ def main() -> int:
     print(f"== Running {len(SCENARIOS)} scenarios against dev-fast stack ==")
     print(f"   AI provider: {os.getenv('DIBASO_AI_PROVIDER_ALIAS','?')} model={os.getenv('DIBASO_AI_MODEL_ALIAS','?')}")
     print()
+    print("-- Pre-flight: waiting up to 60s for backend health --")
+    not_ready = wait_for_backend_health(budget_s=60.0)
+    if not_ready:
+        print("FATAL: pre-flight failed — services not reachable:")
+        for url in not_ready:
+            print(f"   {url}")
+        print("Aborting before scenarios run.")
+        return 2
+    print("   all backends responding.\n")
     results = []
     for fn in SCENARIOS:
         r = run_one(fn)

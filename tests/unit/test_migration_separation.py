@@ -15,17 +15,25 @@ EXTENSION_KEYWORDS = {"customer_profile_ext", "bank_account", "party_bank_accoun
 
 class TestAlembicSeparation:
     def test_no_extension_migration_files_in_alembic(self):
-        """After W6, no Alembic migration file should reference extension tables."""
+        """No Alembic migration file should reference extension tables in actual SQL.
+
+        Docstring mentions of extension tables are allowed (they explain the
+        boundary between Alembic and the CCF migrator).
+        """
+        import re
+        # Match a keyword only when it appears outside a triple-quoted docstring.
+        # Simplification: strip module docstrings before scanning.
         ext_files = []
+        docstring_re = re.compile(r'^\s*""".*?"""', re.DOTALL)
         for f in ALEMBIC_VERSIONS.glob("*.py"):
             if f.name.startswith("__"):
                 continue
             content = f.read_text()
+            stripped = docstring_re.sub("", content, count=1)
             for kw in EXTENSION_KEYWORDS:
-                if kw in content:
+                if kw in stripped:
                     ext_files.append(f"{f.name} contains '{kw}'")
         assert not ext_files, f"Extension refs in Alembic: {ext_files}"
-
     def test_single_alembic_head(self):
         """The chain should be linear with exactly one head."""
         revisions = {}
@@ -49,16 +57,16 @@ class TestAlembicSeparation:
         heads = [r for r in revisions if r not in down_revs]
         assert len(heads) == 1, f"Expected 1 head, got {len(heads)}: {heads}"
 
-    def test_base_revision_is_0004(self):
-        """After rebasing, 0004 should have down_revision = None."""
-        path = ALEMBIC_VERSIONS / "20260226_0004_create_extension_composition_tables.py"
+    def test_baseline_has_no_down_revision(self):
+        """The baseline revision file should have down_revision = None."""
+        path = ALEMBIC_VERSIONS / "0001_baseline.py"
         content = path.read_text()
         for line in content.splitlines():
             if line.startswith("down_revision = "):
                 val = line.split("=")[1].strip().strip("'\"")
-                assert val in ("None", ""), f"0004 down_revision should be None, got {val}"
+                assert val in ("None", ""), f"baseline down_revision should be None, got {val}"
                 return
-        assert False, "down_revision not found in 0004"
+        assert False, "down_revision not found in 0001_baseline"
 
 
 class TestMigratorChecksum:

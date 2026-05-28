@@ -4,8 +4,12 @@
   import { apiPost } from '$lib/api/client';
   import { goto } from '$app/navigation';
   import DeleteDialog from '$lib/ui/DeleteDialog.svelte';
+  import { loadBundle, makeT, tSync, type T } from '$lib/ui/i18n';
 
   let { data } = $props();
+  const locale: string = (data as any)?.locale ?? 'en';
+  let t: T = $state((k: string, p: Record<string, unknown> = {}) => tSync(locale, k, p));
+  $effect(() => { loadBundle(locale).then((b) => { t = makeT(b); }); });
   const queryClient = useQueryClient();
 
   type ListResponse = {
@@ -83,26 +87,26 @@
   <h1>{data.entitySchema.title} — List</h1>
   <div class="actions">
     <span class="mode-badge" data-testid="mode-badge" data-mode={data.mode}>
-      {data.mode === 'edit' ? 'Editing' : 'Viewing'}
+      {data.mode === 'edit' ? t('ui.list.editing_viewing').split(' / ')[0] : t('ui.list.editing_viewing').split(' / ')[1]}
     </span>
     {#if selectedRows.length > 0}
       <span class="selection-badge" data-testid="selection-count">
-        {selectedRows.length} selected
+        {selectedRows.length} {t('ui.list.selected')}
       </span>
       <button
         type="button"
         class="danger"
         data-testid="delete-selected"
-        aria-label="Delete selected records"
+        aria-label={t('ui.list.delete_selected_aria')}
         onclick={openDelete}
       >
-        🗑 Delete
+        🗑 {t('ui.list.delete')}
       </button>
     {/if}
     <button type="button" data-testid="toggle-mode" onclick={toggleMode}>
-      {data.mode === 'edit' ? 'Done editing' : 'Edit list'}
+      {data.mode === 'edit' ? t('ui.action.done_editing') : t('ui.action.edit_list')}
     </button>
-    <button type="button" data-testid="create-new" onclick={gotoCreate}>+ New</button>
+    <button type="button" data-testid="create-new" onclick={gotoCreate}>{t('ui.action.new')}</button>
   </div>
 </header>
 
@@ -122,6 +126,7 @@
   <DeleteDialog
     entity={data.entity}
     selectedRows={selectedRows}
+    locale={locale}
     onClose={() => (showDeleteDialog = false)}
     onDeleted={onDeleted}
   />

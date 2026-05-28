@@ -243,6 +243,69 @@ multi-replica deployments replace with a Redis store (R07).
 After any rename, record an alias row via `AliasService.record(...)` so
 `GET /v1/ui/alias/{entity}/{old_id}` keeps resolving the old identifier.
 
+## Writer + Rename capability shape
+
+Reference implementation: [`_CustomerWriter` / `_CustomerRename`](../../../libs/dibaso_examples/src/dibaso_examples/customer_ui_plugin.py).
+
+`EntityWriter` protocol — implement two coroutines:
+
+```python
+class _CustomerWriter:
+    entity = "customer"
+
+    async def create_record(self, ctx: SecurityContext, payload: dict) -> dict: ...
+    async def patch_record(
+        self, ctx: SecurityContext, pk: str, patch: dict, if_match: str
+    ) -> dict: ...
+```
+
+* Validate the payload **before** opening the pool — empty/whitespace
+  required fields must raise `AppError("VALIDATION_FAILED", meta={...})`
+  immediately. Unit-tested in
+  [`tests/unit/test_customer_writer_rename.py`](../../../tests/unit/test_customer_writer_rename.py).
+* All SQL runs inside `async with rls_connection(self._pool, ctx) as conn`.
+* On collision against a business-key uniqueness constraint, raise
+  `AppError("VALIDATION_FAILED")` with `meta` describing the colliding
+  value — never let the underlying integrity error escape unmapped.
+
+`RenameCapability` — two methods:
+
+```python
+class _CustomerRename:
+    entity = "customer"
+
+    async def rename_business_key(
+        self, ctx: SecurityContext, pk: str, new_value: str
+    ) -> dict: ...
+    async def rename_pk(
+        self, ctx: SecurityContext, old_pk: str, new_pk: str
+    ) -> dict: ...
+```
+
+PK-rename invariants (non-negotiable):
+
+* Run inside `async with conn.transaction(): await conn.execute("SET CONSTRAINTS ALL DEFERRED")`.
+* Discover relational children via
+  `dibaso_ui_runtime.fk_discovery.discover_fk_children(conn, schema, table)`.
+* Update child rows first, then the parent. Skip the append-only
+  history tables — hardcoded set
+  `{("audit", "event_log"), ("collab", "notification_event")}`. These
+  rows are resolved at read time via
+  `ui.entity_identifier_alias`, never rewritten.
+* Append an alias row OUTSIDE the rename transaction via
+  `AliasService.record(ctx, entity=..., alias_kind="pk", old_value=...,
+  new_value=...)` so the alias survives even if a downstream re-read
+  fails.
+* Refuse `new_pk == old_pk` and `new_pk` collisions with
+  `AppError("VALIDATION_FAILED")`.
+
+Database prerequisite: every FK pointing at the parent table must be
+declared `DEFERRABLE INITIALLY IMMEDIATE`. Stub Alembic migration:
+[`apps/core_api/alembic/versions/0007_deferrable_fk_for_pk_rename.py`](../../../apps/core_api/alembic/versions/0007_deferrable_fk_for_pk_rename.py)
+(currently DRAFT — review before applying). To extend to a new
+rename-enabled parent, add `(schema, table)` to its
+`RENAME_ENABLED_PARENTS` list.
+
 ## Checklist for a new entity
 
 * [ ] Provider / Reader / Policy implemented.

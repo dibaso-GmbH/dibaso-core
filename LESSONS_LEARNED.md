@@ -41,7 +41,66 @@ for the full discipline and how to format an entry.
 
 ## Entries
 
-### 2026-05-18 — Frontend validation assumed the wrong Vitest interface
+### 2026-05-28 (follow-up) — Earlier same-day entry mis-claimed legacy and generic /v1/ui routes coexist
+
+- **Author:** GitHub Copilot session executing plans 100 and 110 (continuation).
+- **Task:** Continue executing `_devel/100_ui_runtime_ownership_cutover_plan.yaml` P1.
+- **Artifact(s):** [libs/dibaso_examples/src/dibaso_examples/ui_customer_views.py](libs/dibaso_examples/src/dibaso_examples/ui_customer_views.py), [apps/core_api/src/core_api/main.py](apps/core_api/src/core_api/main.py), [LESSONS_LEARNED.md](LESSONS_LEARNED.md).
+
+#### What was wrong
+
+The earlier 2026-05-28 entry (immediately below) asserted "different prefixes — they coexist, do not shadow." A second recon proved that wrong: `ui_customer_views.py` declares `APIRouter(prefix="/v1/ui", tags=["ui"])` at the very top of the file, the **same** prefix as the generic runtime. FastAPI resolves routes by first-match registration order, so the literal customer endpoints (e.g. `/v1/ui/data/customer/list`) DO shadow the generic templated equivalents (`/v1/ui/data/{entity}/list`) whenever the legacy router is registered first — which it is in `core_api/main.py`. The original plan-100 P1 rationale was correct after all; my correction entry was the new error.
+
+#### Why it happened
+
+I read the route literals (`/data/customer/...`) and confused the *route segment* with the *router prefix*, never opening the file to verify the `prefix=` argument. The previous LESSONS entry then over-corrected and recorded a false ground truth.
+
+#### Impact if shipped
+
+The previous LESSONS entry, if left as the canonical record, would have led future agents to *avoid* the P1 cutover or revert it, leaving customer pinned to the legacy compatibility module and undermining plan 100 entirely.
+
+#### What will be done better next time
+
+For any "do the prefixes collide?" question: `grep_search -r 'APIRouter\(prefix=' libs/ apps/` first, then read each hit. Never infer a router's prefix from route segments alone. Also: when writing a correction LESSON, the file/line evidence MUST be quoted in the entry, not paraphrased — paraphrasing is what allowed this mistake.
+
+#### Repo guardrails added
+
+- This follow-up entry supersedes (but does not delete) the immediately following 2026-05-28 entry.
+- Inline `ground_truth_2026_05_28_corrected` annotation added to plan 100 P1.
+- TODO #LLN-001: add `scripts/check_router_prefixes.py` to enumerate every `APIRouter(prefix=...)` under `libs/` and `apps/` and surface duplicates per (prefix, registration order). Not yet implemented.
+
+---
+
+### 2026-05-28 — Plan 100 P1 claimed legacy/generic UI routes "shadowed" each other
+
+- **Author:** GitHub Copilot session executing plans 100 and 110.
+- **Task:** Execute `_devel/100_ui_runtime_ownership_cutover_plan.yaml` P1 (remove legacy customer router from core_api).
+- **Artifact(s):** [_devel/100_ui_runtime_ownership_cutover_plan.yaml](_devel/100_ui_runtime_ownership_cutover_plan.yaml), [apps/core_api/src/core_api/main.py](apps/core_api/src/core_api/main.py), [libs/dibaso_examples/src/dibaso_examples/ui_customer_views.py](libs/dibaso_examples/src/dibaso_examples/ui_customer_views.py), [libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py](libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py).
+
+#### What was wrong
+
+The plan's P1 rationale stated the legacy customer router *"directly, shadows the generic runtime routes and pins customer to compatibility mode."* The recon proved this is false: the legacy router serves `/views/customer/*`, `/data/customer/*`, `/preferences/customer/*`, `/omnibar/*`, `/role-profiles/customer/*`, `/entities/customer/schema`; the generic runtime serves `/v1/ui/*`. Different prefixes — they coexist, do not shadow. A blind `include_router` removal would have 404'd the SvelteKit shell, which still calls the legacy literal paths.
+
+#### Why it happened
+
+The plan was authored from architectural intent (one router should own customer) rather than a recon of the actual mount-prefix surface. The reviewer (me) initially trusted the rationale and almost executed a destructive change without auditing UI-shell call sites.
+
+#### Impact if shipped
+
+UI shell `/e/customer/list` and `/e/customer/{id}` would have returned 404 (or an empty grid via a graceful 200 fallback, depending on the route), exactly the failure mode `docs/agents/skills/ui_rendering_verification.md` was written to prevent.
+
+#### What will be done better next time
+
+Before any `include_router` removal: (1) grep the UI-shell `fetch(` and `$lib/api` call sites for the literal path prefixes, (2) confirm the generic-runtime equivalents exist, (3) ship the UI migration FIRST, (4) only then remove the legacy mount. Codified inline in plan 100 P1 `ground_truth_2026_05_28`.
+
+#### Repo guardrails added
+
+- Inline `ground_truth_2026_05_28` annotations on every phase of plan 100 whose claim was contradicted by recon (P1, P5, P6, P7).
+- [`scripts/check_devel_plans.py`](scripts/check_devel_plans.py) (plan 110 P1) detects dangling `parent_plan`/`supersedes` refs, but does NOT yet detect stale rationale text. Tracked as TODO in plan 110 P1 follow-up.
+
+---
+
+
 
 - **Author:** GitHub Copilot session implementing 010/020/030 follow-up work.
 - **Task:** Add UI runtime drilldown support, run frontend validation, and keep the UI shell tests/checks green.
@@ -358,3 +417,137 @@ for the full discipline and how to format an entry.
    [_devel/010_execution_plan.yaml](_devel/010_execution_plan.yaml).
   019 is now superseded; 020 is the architectural source; 021 is the
   execution baseline.
+
+---
+
+## 2026-05-28 — UI runtime ownership cutover sweep (plans 100 + 110 + 120)
+
+**What was wrong / why it happened**
+
+The original plan 100 cutover declared the legacy customer router
+"dormant" by reordering FastAPI `include_router` calls. This relied on
+FastAPI's first-match wins behavior for shadow routing — a brittle
+invariant: any future include reorder, or any new entity plugin that
+registers literal paths, would silently re-collide. The critical-review
+pass (plan 120) surfaced 22 such findings: APPEND_ONLY_TABLES hardcoded
+inside an entity plugin, customer SQL duplicated between plugin and
+legacy router, route shadowing without a startup assertion, omnibar
+welded to the customer plugin, no boot-time CI metric for dev-fast
+regressions, missing rename-path scenario coverage, hardcoded English
+in four Svelte components, etc.
+
+**Impact if shipped**
+
+Silent shadow routing → wrong handler serves /v1/ui/* requests after a
+naive include reorder. Append-only history (`audit.event_log`,
+`collab.notification_event`) rewritten by a new plugin's
+`rename_pk` → audit invariant violation. i18n surface drift between
+locales. CI signal masked.
+
+**What will be done better next time**
+
+Every framework-level invariant now has BOTH a runtime guard AND a CI
+lint:
+* `dibaso_ui_runtime.collision_guard.assert_no_route_collisions` runs
+  at startup; `scripts/check_router_prefixes.py` runs in CI.
+* `APPEND_ONLY_TABLES` is a module-level frozenset in
+  `dibaso_ui_runtime.fk_discovery` with a helper
+  `discover_fk_children_for_rewrite()` that always filters; new
+  plugins can no longer forget the skip.
+* `OmnibarService` is generic with a per-entity resolver registry.
+* `scripts/check_no_hardcoded_strings.py` catches Svelte regressions.
+* CI now prints `dev-fast-up-elapsed=<seconds>` so cold-boot
+  regressions are visible.
+* Every e2e scenario carries a `claim_id` linking it back to the
+  claims inventory.
+* Alembic 0007 ships with a pre-flight `RAISE NOTICE` and a rollout
+  doc at `docs/operations/migration_0007_rollout.md`.
+
+**Guardrails that now enforce this**
+
+* `apps/core_api/src/core_api/main.py` lifespan calls
+  `assert_no_route_collisions(app)` after include.
+* `.github/workflows/ci.yml` `devel-taxonomy` job runs
+  `check_devel_plans.py`, `check_router_prefixes.py`, and
+  `check_no_hardcoded_strings.py`.
+* `.github/workflows/e2e-scenarios.yml` prints the cold-boot metric and
+  falls back to apt google-chrome if `playwright install` fails.
+* `scripts/check_devel_plans.py` enforces the taxonomy; plans 100, 110,
+  120 are now under `_devel/archive/`.
+
+**Related TODOs**
+
+* TODO #LLN-002: Svelte 5 `mount()` under happy-dom + vitest hangs.
+  Interactive component test is currently `it.skip` with documented
+  cause; infrastructure (happy-dom installed, vitest.config.ts wired)
+  is in place. Follow-up: investigate worker pool / client-entry
+  isolation.
+
+---
+
+## Entry 2026-05-29: DeleteDialog `$effect` retry-loop misattributed to happy-dom infrastructure
+
+**What was wrong**
+
+LLN-002 was filed against the test infrastructure (happy-dom + vitest +
+Svelte 5 `mount()` "hangs"). Actual root cause: a Svelte 5 `$effect`
+in `apps/ui_shell/src/lib/ui/DeleteDialog.svelte` that re-fired itself
+on every failure. The gate `if (pks.length > 0 && !preview && !busy)`
+was true again after `loadPreview()` caught the fetch error and set
+`busy=false`, so the effect retried the fetch forever — an infinite
+loop visible to the test harness as an apparent mount hang.
+
+**Why it happened**
+
+* The first symptom (timeout) was treated as an infrastructure failure
+  without bisection. The conclusion "Svelte 5 mount hangs under
+  happy-dom" was recorded as a TODO without observing a minimal repro
+  that excluded the application code.
+* `$effect` semantics in Svelte 5: every reactive read inside the
+  effect adds a dependency. Mutating any of those dependencies inside
+  the same effect (directly or via an awaited helper) re-triggers it.
+  The DeleteDialog effect read `busy`, `preview`, and `pks`, then
+  called `loadPreview()` which mutates `busy` and `preview` —
+  classic auto-retry trap.
+
+**Impact if shipped**
+
+Any production fetch failure on the delete dialog would have spun a
+fetch in a tight loop until the user closed the dialog or the request
+budget exhausted, also flooding error telemetry. Tests hid this
+because the failing fetch fixture deadlocks the test process before
+exposing any observable diagnostic.
+
+**What will be done better next time**
+
+* `$effect` blocks that trigger I/O **must** carry an explicit
+  `attempted` (or equivalent) `$state` guard to prevent self-retry.
+  The fix in DeleteDialog adds `let previewAttempted = $state(false)`
+  and gates the call accordingly.
+* When a test "hangs", do not record it as an infra TODO. Bisect with
+  a probe component first. Document the steps that proved infra is
+  fine.
+* The happy-dom-specific fetch gotcha (window.fetch is not the same
+  reference as globalThis.fetch) is now recorded in repo memory and
+  in test setup comments so future authors stub both.
+
+**Guardrails that now enforce this**
+
+* `apps/ui_shell/tests/component/delete-fetch-failure-interactive.test.ts`
+  exercises the failure path with a stubbed fetch — would re-trigger
+  the loop if the guard regresses.
+* Repo memory `/memories/repo/dibaso-core.md` records the
+  Svelte-5 `$effect` anti-pattern and the happy-dom fetch
+  double-stub rule.
+* LLN-002 in the previous entry is now resolved — no open TODO
+  referencing happy-dom / vitest infrastructure remains.
+
+**Related work**
+
+* Plan 120 P2 + P6 closure: the legacy
+  `libs/dibaso_examples/src/dibaso_examples/ui_customer_views.py`
+  router (1042 lines) and the `DIBASO_DISABLE_GENERIC_UI` rollback
+  flag were removed in the same sweep, eliminating the duplication
+  that was tagged as "intentional for the cutover window".
+  Shared helpers now live in
+  `libs/dibaso_examples/src/dibaso_examples/_customer_sql.py`.

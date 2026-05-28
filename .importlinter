@@ -1,0 +1,58 @@
+; Architecture guardrails — see _devel/100_ui_runtime_ownership_cutover_plan.yaml P7.
+;
+; Rule: example/domain packages MUST NOT be imported by framework code.
+; The composition root (apps/*/main.py) is the ONLY place that may wire
+; libs/dibaso_examples or examples/* into runtime services.
+;
+; Run with:
+;   .venv/bin/python -m pip install import-linter
+;   .venv/bin/python -m lintimport --config .importlinter
+;
+; (lint-imports is the CLI; install via `pip install import-linter`.)
+
+[importlinter]
+root_packages =
+    dibaso_common
+    dibaso_ui_runtime
+    dibaso_composition
+    dibaso_collaboration
+    dibaso_workflows
+    dibaso_ai_runtime
+    dibaso_query_catalog
+    dibaso_query_contracts
+    dibaso_query_introspection
+    dibaso_enterprise_core_client
+    dibaso_enterprise_core_contracts
+    dibaso_examples
+include_external_packages = False
+
+[importlinter:contract:framework-must-not-import-examples]
+name = Framework libraries must not import dibaso_examples
+type = forbidden
+source_modules =
+    dibaso_common
+    dibaso_ui_runtime
+    dibaso_composition
+    dibaso_collaboration
+    dibaso_workflows
+    dibaso_ai_runtime
+    dibaso_query_catalog
+    dibaso_query_contracts
+    dibaso_query_introspection
+    dibaso_enterprise_core_client
+    dibaso_enterprise_core_contracts
+forbidden_modules =
+    dibaso_examples
+
+[importlinter:contract:examples-must-not-import-app-internals]
+name = dibaso_examples must not reach into apps.* private modules
+type = forbidden
+source_modules =
+    dibaso_examples
+forbidden_modules =
+    core_api
+    agent_api
+    mcp_server
+    job_worker
+    edge_gateway
+    enterprise_core_gateway

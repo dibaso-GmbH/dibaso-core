@@ -25,7 +25,7 @@ _ACTOR = uuid.uuid4()
 def test_event_category_values():
     expected = {
         "collaboration", "approval", "extension",
-        "worker", "gateway", "security", "system",
+        "worker", "gateway", "security", "system", "workflow",
     }
     assert {str(c) for c in EventCategory} == expected
 

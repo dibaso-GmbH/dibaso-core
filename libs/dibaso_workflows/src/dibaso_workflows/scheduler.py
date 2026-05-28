@@ -2,9 +2,16 @@
 
 Handles task claiming via SELECT FOR UPDATE SKIP LOCKED, attempt tracking,
 task completion/failure, timeout sweeps, and run event emission.
+
+This module IS allowed to call wall-clock and random sources, because it
+sits on the *boundary* between the deterministic runtime and persisted
+state — its job is to read the clock once, persist the chosen timestamp,
+and feed it to :mod:`dibaso_workflows.runtime` helpers as an explicit
+argument.
 """
 from __future__ import annotations
 
+import json
 import uuid
 from datetime import datetime, timezone
 from typing import Any
@@ -12,9 +19,23 @@ from typing import Any
 from dibaso_common.db.rls import rls_connection
 from dibaso_common.security.security_context import SecurityContext
 
-from dibaso_workflows.contracts.statuses import TaskStatus, WorkflowRunStatus
+from dibaso_workflows.clock import Clock, JitterSource, RandomJitter, SystemClock
+from dibaso_workflows.contracts.statuses import (
+    TERMINAL_RUN_STATUSES,
+    TaskStatus,
+    WorkflowRunStatus,
+    sql_status_list,
+)
 from dibaso_workflows.runtime import compute_retry_at
 from dibaso_workflows.contracts.dsl import RetryPolicy
+
+# Pre-rendered once at import time — the enum set is closed.
+_TERMINAL_RUN_STATUSES_SQL = sql_status_list(TERMINAL_RUN_STATUSES)
+_READY_TASK_STATUSES_SQL = sql_status_list({TaskStatus.QUEUED, TaskStatus.RETRY_WAIT})
+
+
+_DEFAULT_CLOCK: Clock = SystemClock()
+_DEFAULT_JITTER: JitterSource = RandomJitter()
 
 
 async def claim_ready_tasks(
@@ -26,12 +47,12 @@ async def claim_ready_tasks(
 
     Uses SELECT FOR UPDATE SKIP LOCKED so parallel workers do not clash.
     """
-    sql = """
+    sql = f"""
     SELECT task_id, run_id, node_key, status, actor_kind, assignee_kind,
            assignee_ref, attempt, max_attempts, retry_policy_json,
            timeout_seconds, input_json, tenant_id
     FROM workflow.biz_task_instance
-    WHERE status IN ('QUEUED', 'RETRY_WAIT')
+    WHERE status IN {_READY_TASK_STATUSES_SQL}
       AND (retry_at IS NULL OR retry_at <= now())
     ORDER BY priority DESC, created_at ASC
     LIMIT $1
@@ -115,12 +136,19 @@ async def fail_task(
     task_id: uuid.UUID,
     error: str,
     error_json: dict | None = None,
+    *,
+    clock: Clock | None = None,
+    jitter: JitterSource | None = None,
 ) -> TaskStatus:
     """Fail a task. If retries remain, set RETRY_WAIT; otherwise FAILED.
 
-    Returns the new task status.
+    The chosen ``retry_at`` is computed once from the supplied ``clock`` and
+    ``jitter`` (or process defaults) and persisted before being consulted
+    again — pure runtime helpers never re-read wall clock.
     """
-    now = datetime.now(timezone.utc)
+    clock = clock or _DEFAULT_CLOCK
+    jitter = jitter or _DEFAULT_JITTER
+    now = clock.now()
 
     # Read current state
     sql_read = """
@@ -137,7 +165,7 @@ async def fail_task(
 
     if attempt < max_attempts and retry_policy_json:
         policy = RetryPolicy(**retry_policy_json)
-        retry_at = compute_retry_at(policy, attempt)
+        retry_at = compute_retry_at(policy, attempt, now=now, jitter=jitter)
         new_status = TaskStatus.RETRY_WAIT
         sql_update = """
         UPDATE workflow.biz_task_instance
@@ -198,18 +226,233 @@ async def emit_run_event(
     actor: str | None = None,
     data_json: dict | None = None,
     trace_id: str | None = None,
-) -> uuid.UUID:
-    """Append an event to biz_run_event (append-only)."""
+    event_key: str | None = None,
+    node_key: str | None = None,
+    attempt_no: int | None = None,
+    source_engine: str = "native",
+) -> uuid.UUID | None:
+    """Append an event to ``biz_run_event``.
+
+    If ``event_key`` is supplied and it collides with an existing row
+    (idempotency guard) this function returns ``None`` instead of raising —
+    the duplicate is the expected outcome of an at-least-once executor.
+    """
+    if event_key is None and node_key is not None and attempt_no is not None:
+        from dibaso_workflows.contracts.engine import format_event_key
+
+        event_key = format_event_key(run_id, node_key, attempt_no, event_type)
+
     sql = """
     INSERT INTO workflow.biz_run_event
         (tenant_id, run_id, task_id, event_type, from_status, to_status,
-         actor, data_json, trace_id)
-    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+         actor, data_json, trace_id, event_key, source_engine)
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+    ON CONFLICT (tenant_id, run_id, event_key) WHERE event_key IS NOT NULL
+        DO NOTHING
     RETURNING event_id
     """
     async with rls_connection(pool, ctx) as conn:
         row = await conn.fetchrow(
             sql, tenant_id, run_id, task_id, event_type,
-            from_status, to_status, actor, data_json, trace_id,
+            from_status, to_status, actor,
+            json.dumps(data_json) if data_json is not None else None,
+            trace_id, event_key, source_engine,
         )
-    return row["event_id"]
+    return row["event_id"] if row else None
+
+
+async def heartbeat_task_attempt(
+    pool: Any,
+    ctx: SecurityContext,
+    attempt_id: uuid.UUID,
+    *,
+    clock: Clock | None = None,
+) -> None:
+    """Update ``last_heartbeat_at`` for a running task attempt."""
+    clock = clock or _DEFAULT_CLOCK
+    sql = """
+    UPDATE workflow.biz_task_attempt
+    SET last_heartbeat_at = $2
+    WHERE attempt_id = $1
+    """
+    async with rls_connection(pool, ctx) as conn:
+        await conn.execute(sql, attempt_id, clock.now())
+
+
+async def sweep_stuck_heartbeats(
+    pool: Any,
+    ctx: SecurityContext,
+    *,
+    default_timeout_seconds: int = 300,
+    clock: Clock | None = None,
+) -> list[uuid.UUID]:
+    """Find RUNNING attempts whose heartbeat is older than their timeout
+    (or ``default_timeout_seconds`` if not set) and mark their task FAILED."""
+    clock = clock or _DEFAULT_CLOCK
+    cutoff = clock.now()
+    sql = """
+    WITH stuck AS (
+        SELECT a.attempt_id, a.task_id, t.node_key, t.run_id
+        FROM workflow.biz_task_attempt a
+        JOIN workflow.biz_task_instance t ON t.task_id = a.task_id
+        WHERE a.status = 'RUNNING'
+          AND a.last_heartbeat_at IS NOT NULL
+          AND a.last_heartbeat_at < $1 - make_interval(secs =>
+              COALESCE(a.heartbeat_timeout_seconds, $2))
+    )
+    UPDATE workflow.biz_task_attempt a
+    SET status = 'FAILED', ended_at = $1
+    FROM stuck
+    WHERE a.attempt_id = stuck.attempt_id
+    RETURNING a.attempt_id
+    """
+    async with rls_connection(pool, ctx) as conn:
+        rows = await conn.fetch(sql, cutoff, default_timeout_seconds)
+    return [r["attempt_id"] for r in rows]
+
+
+async def request_run_cancellation(
+    pool: Any,
+    ctx: SecurityContext,
+    run_id: uuid.UUID,
+    *,
+    actor: str | None = None,
+    clock: Clock | None = None,
+) -> bool:
+    """Mark a run as cancellation-requested. Idempotent: returns ``False`` if
+    the run was already cancellation-requested or already terminal."""
+    clock = clock or _DEFAULT_CLOCK
+    now = clock.now()
+    sql = f"""
+    UPDATE workflow.biz_workflow_run
+    SET cancellation_requested_at = $2,
+        cancellation_requested_by = $3
+    WHERE run_id = $1
+      AND cancellation_requested_at IS NULL
+      AND status NOT IN {_TERMINAL_RUN_STATUSES_SQL}
+    RETURNING run_id
+    """
+    async with rls_connection(pool, ctx) as conn:
+        row = await conn.fetchrow(sql, run_id, now, actor)
+    return row is not None
+
+
+async def is_run_cancellation_requested(
+    pool: Any,
+    ctx: SecurityContext,
+    run_id: uuid.UUID,
+) -> bool:
+    """Quick predicate used by the scheduler before materializing new tasks."""
+    sql = """
+    SELECT cancellation_requested_at IS NOT NULL AS requested
+    FROM workflow.biz_workflow_run
+    WHERE run_id = $1
+    """
+    async with rls_connection(pool, ctx) as conn:
+        row = await conn.fetchrow(sql, run_id)
+    return bool(row and row["requested"])
+
+
+async def materialize_next_tasks(
+    pool: Any,
+    ctx: SecurityContext,
+    run_id: uuid.UUID,
+    tenant_id: uuid.UUID,
+    compiled,  # CompiledWorkflow — typed as Any to avoid import cycle at call sites
+    *,
+    actor: str = "scheduler",
+    clock: Clock | None = None,
+) -> list[str]:
+    """Insert ``biz_task_instance`` rows for nodes that are now ready.
+
+    Idempotent under the ``(tenant_id, run_id, node_key, attempt=0)`` unique
+    constraint already present on ``biz_task_instance``. Respects the run's
+    ``cancellation_requested_at`` flag: when cancellation is requested, no
+    new downstream tasks are materialized.
+
+    Returns the list of ``node_key`` values that were newly inserted.
+    """
+    from dibaso_workflows.contracts.dsl import GatewayNode, TaskNode, TimerNode, SubworkflowNode
+    from dibaso_workflows.runtime import compute_next_tasks
+
+    clock = clock or _DEFAULT_CLOCK
+    now = clock.now()
+
+    # Cancellation gate
+    if await is_run_cancellation_requested(pool, ctx, run_id):
+        return []
+
+    # Read current task statuses for the run
+    sql_statuses = """
+    SELECT node_key, status FROM workflow.biz_task_instance WHERE run_id = $1
+    """
+    async with rls_connection(pool, ctx) as conn:
+        rows = await conn.fetch(sql_statuses, run_id)
+    task_statuses = {r["node_key"]: TaskStatus(r["status"]) for r in rows}
+
+    ready = compute_next_tasks(task_statuses, compiled)
+    if not ready:
+        return []
+
+    inserted: list[str] = []
+    sql_insert = """
+    INSERT INTO workflow.biz_task_instance
+        (tenant_id, run_id, node_key, status, actor_kind,
+         assignee_kind, assignee_ref, max_attempts, retry_policy_json,
+         timeout_seconds, input_json, created_by)
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+    ON CONFLICT (tenant_id, run_id, node_key, attempt) DO NOTHING
+    RETURNING task_id, node_key
+    """
+    sql_event_task = """
+    INSERT INTO workflow.biz_run_event
+        (tenant_id, run_id, task_id, event_type, to_status, actor,
+         event_key, source_engine, node_key, attempt_no)
+    VALUES ($1, $2, $3, 'TASK_QUEUED', 'QUEUED', $4, $5, 'native', $6, 0)
+    ON CONFLICT (tenant_id, run_id, event_key) WHERE event_key IS NOT NULL
+        DO NOTHING
+    """
+    for node_key in ready:
+        node = compiled.nodes[node_key]
+        # Skip gateways/timers/subworkflows here — they are not "task instances"
+        # in the executor sense; subsequent phases handle them. For MVP we
+        # only materialize TaskNode entries; gateways are evaluated by the
+        # worker loop separately.
+        if not isinstance(node, TaskNode):
+            continue
+        retry_policy_json = (
+            node.retry_policy.model_dump() if node.retry_policy else None
+        )
+        timeout_seconds = (
+            node.timeout_policy.timeout_seconds if node.timeout_policy else None
+        )
+        max_attempts = (
+            node.retry_policy.max_attempts if node.retry_policy else 3
+        )
+        input_json: dict[str, Any] = {"task_kind": node.task_kind}
+        if node.input_mapping:
+            input_json["mapping"] = dict(node.input_mapping)
+
+        from dibaso_workflows.contracts.engine import format_event_key
+
+        async with rls_connection(pool, ctx) as conn:
+            row = await conn.fetchrow(
+                sql_insert,
+                tenant_id, run_id, node_key, "QUEUED", node.actor_kind,
+                node.assignee_kind, node.assignee_ref,
+                max_attempts,
+                json.dumps(retry_policy_json) if retry_policy_json is not None else None,
+                timeout_seconds,
+                json.dumps(input_json), actor,
+            )
+            if row is None:
+                continue
+            event_key = format_event_key(run_id, node_key, 0, "TASK_QUEUED")
+            await conn.execute(
+                sql_event_task, tenant_id, run_id, row["task_id"],
+                actor, event_key, node_key,
+            )
+            inserted.append(node_key)
+
+    _ = now  # reserved for future event timestamp; reads kept centralized via clock
+    return inserted

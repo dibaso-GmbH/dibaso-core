@@ -1,0 +1,172 @@
+# End-to-end scenario runner — see _devel/080_e2e_scenario_test_plan.yaml
+# and _devel/110_repo_quality_governance_plan.yaml P2.
+#
+# Boots dev-fast, configures the vLLM mock provider so the AI scenarios
+# can run without GPU, executes tests/e2e/run_scenarios.py, and uploads
+# tests/e2e/last_run.json as a CI artifact.
+#
+# Path filters keep the job off doc-only PRs. Marked `continue-on-error`
+# during the bring-up window: once the suite is reliably green this flag
+# is removed and the job becomes a required check.
+
+name: e2e-scenarios
+
+on:
+  pull_request:
+    paths:
+      - "apps/**"
+      - "libs/**"
+      - "compose/**"
+      - "tests/e2e/**"
+      - "infra/postgres/**"
+      - "scripts/dev_fast_up.sh"
+      - ".github/workflows/e2e-scenarios.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scenarios:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    continue-on-error: true   # remove once suite is stable (see plan 110 P2)
+
+    env:
+      DIBASO_AI_DEMO_MOCK: "1"
+      DIBASO_AI_PROVIDER_ALIAS: "vllm_mock"
+      DIBASO_AI_BASE_URL: "http://localhost:1"
+      DIBASO_AI_MODEL_ALIAS: "mock-model"
+      DIBASO_AI_API_KEY: "EMPTY"
+      DIBASO_AI_TIMEOUT_SECONDS: "30"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v3
+
+      - name: Sync workspace
+        run: uv sync --frozen || uv sync
+
+      - name: Boot dev-fast stack
+        run: |
+          cp .env.example .env || true
+          # Plan 120 P9 — print cold-boot elapsed seconds so CI logs
+          # surface dev-fast bring-up regressions (grep marker:
+          # `dev-fast-up-elapsed=`).
+          START_TS=$(date +%s)
+          ./scripts/dev_fast_up.sh
+          END_TS=$(date +%s)
+          echo "dev-fast-up-elapsed=$((END_TS - START_TS))"
+
+      - name: Wait for backend health
+        run: |
+          .venv/bin/python - <<'PY'
+          import sys, time, urllib.request
+          bases = [
+              "http://localhost:8010/health",
+              "http://localhost:8020/health",
+              "http://localhost:8030/health",
+              "http://localhost:4173/",
+          ]
+          deadline = time.time() + 180
+          remaining = list(bases)
+          while remaining and time.time() < deadline:
+              still = []
+              for u in remaining:
+                  try:
+                      urllib.request.urlopen(u, timeout=3).read()
+                  except Exception:
+                      still.append(u)
+              remaining = still
+              if remaining:
+                  time.sleep(2)
+          if remaining:
+              print("Health gate timed out:", remaining, file=sys.stderr)
+              sys.exit(1)
+          print("All backends healthy.")
+          PY
+
+      - name: Run e2e scenarios
+        run: .venv/bin/python tests/e2e/run_scenarios.py
+
+      - name: Upload last_run.json
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-last-run
+          path: tests/e2e/last_run.json
+          if-no-files-found: warn
+
+      # ── UI DOM probes (plan 110 P6 + plan 120 P3) ────────────────────
+      # Run AFTER scenarios pass so we know the stack is healthy. Two
+      # tiers of evidence:
+      #   1. Curl + HTMLParser (zero-install, SSR-shell evidence).
+      #   2. Playwright (browser, client-only evidence — grid rows,
+      #      hydration, dialog interaction).
+      - name: Curl-based DOM probe
+        if: success()
+        continue-on-error: true
+        run: .venv/bin/python scripts/check_ui_dom.py
+
+      - name: Set up Node 20
+        if: success()
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install pnpm
+        if: success()
+        run: corepack enable && corepack prepare pnpm@latest --activate
+
+      - name: Install pnpm deps
+        if: success()
+        run: pnpm install --frozen-lockfile || pnpm install
+
+      - name: Install Playwright Chromium
+        if: success()
+        id: pw_install
+        continue-on-error: true
+        run: pnpm --filter @dibaso/ui-shell exec playwright install --with-deps chromium
+
+      - name: Fallback to system google-chrome if Playwright install failed
+        if: steps.pw_install.outcome == 'failure'
+        run: |
+          echo "Plan 120 P9 — playwright chromium install failed; "\
+               "falling back to apt google-chrome via DIBASO_PW_CHANNEL=chrome."
+          sudo apt-get update -y && sudo apt-get install -y google-chrome-stable || true
+          echo "DIBASO_PW_CHANNEL=chrome" >> "$GITHUB_ENV"
+
+      # SECURITY: chromium runs as the CI user. Playwright spec files
+      # must never load arbitrary URLs from PR-provided env. All target
+      # URLs live in playwright.config.ts and resolve to
+      # DIBASO_UI_BASE_URL (default 127.0.0.1:4173).
+      - name: Run Playwright DOM suite
+        if: success()
+        continue-on-error: true
+        env:
+          DIBASO_SKIP_ENSURE: "1"   # dev-fast already up from earlier step
+        run: pnpm exec playwright test --config playwright.config.ts
+
+      - name: Upload Playwright report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            tests/e2e/ui/.playwright-artifacts/
+          if-no-files-found: ignore
+
+      - name: Dump compose logs on failure
+        if: failure()
+        run: |
+          docker compose -f compose/docker-compose.yml \
+                         -f compose/docker-compose.dev-fast.yml \
+                         logs --no-color --tail=200 || true

@@ -18,7 +18,11 @@ from dibaso_common.security.security_context import SecurityContext
 from dibaso_common.settings import get_setting
 
 from dibaso_workflows.compiler import compile as compile_workflow
-from dibaso_workflows.contracts.statuses import TaskStatus, WorkflowRunStatus
+from dibaso_workflows.contracts.statuses import (
+    TERMINAL_RUN_STATUSES,
+    TaskStatus,
+    WorkflowRunStatus,
+)
 from dibaso_workflows.executors import get_executor
 from dibaso_workflows.notifications import (
     notify_run_completed,
@@ -32,7 +36,9 @@ from dibaso_workflows.scheduler import (
     complete_task,
     emit_run_event,
     fail_task,
+    materialize_next_tasks,
     start_task_attempt,
+    sweep_stuck_heartbeats,
     timeout_tasks,
 )
 
@@ -210,6 +216,15 @@ async def workflow_ready_task_loop(pool: Any) -> None:
                                 event_type="TASK_COMPLETED",
                                 from_status="RUNNING",
                                 to_status="COMPLETED",
+                                node_key=task["node_key"],
+                                attempt_no=attempt_info["attempt_no"],
+                            )
+                            # N2 — progress the DAG by materializing downstream
+                            # tasks now that this one is done.
+                            await _materialize_downstream(
+                                pool, ctx,
+                                run_id=task["run_id"],
+                                tenant_id=task["tenant_id"],
                             )
 
                     except NotImplementedError:
@@ -301,6 +316,34 @@ def _get_task_kind(task: dict) -> str:
     return input_json.get("task_kind", "system_step")
 
 
+async def _materialize_downstream(
+    pool: Any,
+    ctx: SecurityContext,
+    *,
+    run_id: Any,
+    tenant_id: Any,
+) -> list[str]:
+    """Load the run's compiled definition and insert any newly-ready tasks.
+
+    This is the wiring required by N2_native_dag_progression: until this
+    runs, multi-step workflows would stall after the root task.
+    """
+    sql = """
+    SELECT d.definition_yaml
+    FROM workflow.biz_workflow_run r
+    JOIN workflow.biz_workflow_definition d ON d.workflow_id = r.workflow_id
+    WHERE r.run_id = $1
+    """
+    async with rls_connection(pool, ctx) as conn:
+        row = await conn.fetchrow(sql, run_id)
+    if not row:
+        return []
+    compiled = compile_workflow(row["definition_yaml"])
+    return await materialize_next_tasks(
+        pool, ctx, run_id, tenant_id, compiled,
+    )
+
+
 async def _update_run_status(pool: Any, ctx: SecurityContext, run_id: Any, tenant_id: Any) -> None:
     """Check if run status should transition based on all task statuses."""
     sql_tasks = """
@@ -325,7 +368,7 @@ async def _update_run_status(pool: Any, ctx: SecurityContext, run_id: Any, tenan
         sql_update = """
         UPDATE workflow.biz_workflow_run SET status = $2, ended_at = $3 WHERE run_id = $1
         """
-        ended_at = now if new_status in (WorkflowRunStatus.COMPLETED, WorkflowRunStatus.FAILED, WorkflowRunStatus.TIMED_OUT, WorkflowRunStatus.CANCELED) else None
+        ended_at = now if new_status in TERMINAL_RUN_STATUSES else None
         async with rls_connection(pool, ctx) as conn:
             await conn.execute(sql_update, run_id, str(new_status), ended_at)
 

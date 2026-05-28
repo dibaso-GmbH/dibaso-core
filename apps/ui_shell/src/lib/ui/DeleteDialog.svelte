@@ -1,9 +1,11 @@
 <script lang="ts">
   import { apiPost, apiDelete } from '$lib/api/client';
+  import { loadBundle, makeT, tSync, type T } from '$lib/ui/i18n';
 
-  let { entity, selectedRows, onClose, onDeleted }: {
+  let { entity, selectedRows, locale = 'en', onClose, onDeleted }: {
     entity: string;
     selectedRows: Record<string, unknown>[];
+    locale?: string;
     onClose: () => void;
     onDeleted: () => void;
   } = $props();
@@ -15,10 +17,21 @@
   let confirmText = $state('');
   let busy = $state(false);
   let error: string | null = $state(null);
+  // Guard against the $effect retry loop: once loadPreview() has been
+  // attempted (success or failure) we must not re-trigger it from the
+  // same prop set. Without this flag, a failed preview clears `busy`,
+  // re-enters the effect, retries the fetch — forever.
+  let previewAttempted = $state(false);
+  let t: T = $state((k: string, p: Record<string, unknown> = {}) => tSync(locale, k, p));
+
+  $effect(() => {
+    loadBundle(locale).then((b) => { t = makeT(b); });
+  });
 
   async function loadPreview() {
     busy = true;
     error = null;
+    previewAttempted = true;
     try {
       preview = await apiPost(`/v1/ui/data/${entity}/delete-preview`, { pk_values: pks });
     } catch (e: any) {
@@ -29,20 +42,17 @@
   }
 
   function etagsFromPreview(): string[] {
-    // Use etags computed during preview — they are guaranteed to match what
-    // the commit re-read will produce, avoiding spurious OPTIMISTIC_LOCK_CONFLICT
-    // from divergent record-shape hashing between GET and the delete read path.
     return (preview?.targetSummary?.recordsResolved ?? []).map((r: any) => String(r.etag ?? ''));
   }
 
   async function commit() {
     if (!preview) return;
     if (preview.blocked) {
-      error = 'Deletion is blocked by dependent records.';
+      error = t('ui.delete.blocked_by_dependents');
       return;
     }
     if (confirmText.trim() !== preview.confirmationPrompt.requiredText.trim()) {
-      error = `You must type: ${preview.confirmationPrompt.requiredText}`;
+      error = t('ui.delete.must_type', { text: preview.confirmationPrompt.requiredText });
       return;
     }
     busy = true;
@@ -57,7 +67,6 @@
       if (pks.length === 1) {
         await apiDelete(`/v1/ui/data/${entity}/${pks[0]}`, body);
       } else {
-        // Batch path: pk_values in body alongside the commit fields.
         await apiPost(`/v1/ui/data/${entity}/delete-batch`, { ...body, pk_values: pks });
       }
       onDeleted();
@@ -68,21 +77,22 @@
     }
   }
 
-  // Auto-load preview on mount
+  // Auto-load preview on mount (single attempt). Retry is user-initiated
+  // via the (future) retry button, never automatic — see previewAttempted.
   $effect(() => {
-    if (pks.length > 0 && !preview && !busy) loadPreview();
+    if (pks.length > 0 && !preview && !busy && !previewAttempted) loadPreview();
   });
 </script>
 
-<div class="overlay" role="dialog" aria-modal="true" data-testid="delete-dialog">
+<div class="overlay" role="dialog" aria-modal="true" data-testid="delete-dialog" data-locale={locale}>
   <div class="panel">
-    <h2>Delete {pks.length} record{pks.length === 1 ? '' : 's'}</h2>
+    <h2>{pks.length === 1 ? t('ui.delete.title_one') : t('ui.delete.title_many', { count: pks.length })}</h2>
 
     {#if busy && !preview}
-      <p>Computing impact…</p>
+      <p>{t('ui.delete.computing')}</p>
     {:else if preview}
       <section class="targets">
-        <h3>Will be deleted</h3>
+        <h3>{t('ui.delete.will_be_deleted')}</h3>
         <ul>
           {#each preview.targetSummary.recordsResolved as r}
             <li data-testid="delete-target"><code>{r.pk}</code> — {r.label}</li>
@@ -91,9 +101,9 @@
       </section>
 
       <section class="cascade">
-        <h3>Cascade impact</h3>
+        <h3>{t('ui.delete.cascade')}</h3>
         {#if preview.cascadeRoots.length === 0}
-          <p><em>No related records.</em></p>
+          <p><em>{t('ui.delete.no_related')}</em></p>
         {:else}
           <ul>
             {#each preview.cascadeRoots as n}
@@ -115,11 +125,11 @@
 
       {#if preview.blocked}
         <p class="blocked" data-testid="delete-blocked">
-          Deletion is blocked by {preview.totalImpact.blockers} dependent record(s).
+          {t('ui.delete.blocked_by_n', { n: preview.totalImpact.blockers })}
         </p>
       {:else}
         <label class="confirm">
-          Type <code>{preview.confirmationPrompt.requiredText}</code> to confirm:
+          {t('ui.delete.type_to_confirm', { text: preview.confirmationPrompt.requiredText })}
           <input
             type="text"
             data-testid="delete-confirm-input"
@@ -137,7 +147,7 @@
 
     <footer class="actions">
       <button type="button" data-testid="delete-cancel" onclick={onClose} disabled={busy}>
-        Cancel
+        {t('ui.action.cancel')}
       </button>
       <button
         type="button"
@@ -146,7 +156,7 @@
         onclick={commit}
         disabled={busy || !preview || preview.blocked || confirmText.trim() !== (preview?.confirmationPrompt?.requiredText ?? '').trim()}
       >
-        Delete permanently
+        {t('ui.action.delete_permanently')}
       </button>
     </footer>
   </div>

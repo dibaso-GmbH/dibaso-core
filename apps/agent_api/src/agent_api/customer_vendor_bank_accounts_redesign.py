@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 
 from dibaso_examples.customer_vendor_bank_accounts_extension import build_customer_vendor_bank_accounts_example
 
-router = APIRouter(prefix="/v1/examples/extensions", tags=["examples", "extensions", "agent"])
+router = APIRouter(prefix="/v1/examples/extensions", tags=["examples", "extensions", "agent"])  # allowed-prefix-dup: disjoint endpoints under shared base
 
 
 class PromptRequest(BaseModel):

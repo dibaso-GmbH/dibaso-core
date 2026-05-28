@@ -9,6 +9,8 @@
     "ui:test": "pnpm -r test",
     "ui:check": "pnpm -r check",
     "ui:lint": "pnpm -r lint",
-    "ui:test:e2e": "pnpm --filter @dibaso/ui-shell test:e2e"
+    "ui:test:e2e": "pnpm --filter @dibaso/ui-shell test:e2e",
+    "ui:dom": "playwright test --config playwright.config.ts",
+    "ui:dom:install": "playwright install chromium"
   }
 }

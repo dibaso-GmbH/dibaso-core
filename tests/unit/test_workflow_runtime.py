@@ -81,13 +81,30 @@ class TestCompiler:
             compile(bad_yaml)
 
     def test_compile_example_files(self):
+        # The product/customer example workflows reference agent_tool which
+        # is no longer supported by the native runtime (see N4 in
+        # _devel/130_native_vs_temporal.yaml). The expected current behavior
+        # is a compile-time rejection \u2014 once these workflows are rewritten
+        # to use only supported task kinds (or once agent_tool gains a real
+        # executor), this test should switch back to an assert-compiles check.
+        from dibaso_workflows.compiler import NATIVE_SUPPORTED_TASK_KINDS
+
         for path in [
             "examples/workflows/product_development_new_item.yaml",
             "examples/workflows/customer_dedupe_then_extension_pivot.yaml",
         ]:
             with open(path) as f:
-                cw = compile(f.read())
-            assert isinstance(cw, CompiledWorkflow)
+                yaml_text = f.read()
+            try:
+                cw = compile(yaml_text)
+            except AppError as exc:
+                assert exc.code == "WF_TASK_KIND_UNSUPPORTED"
+                continue
+            # If compile succeeded, every task_kind must be supported.
+            for n in cw.definition.nodes:
+                kind = getattr(n, "task_kind", None)
+                if kind is not None:
+                    assert kind in NATIVE_SUPPORTED_TASK_KINDS
 
 
 # ── Runtime ──────────────────────────────────────────────────────────────────
@@ -117,31 +134,38 @@ class TestRuntime:
         assert "check" in ready
 
     def test_compute_retry_at(self):
+        from datetime import datetime, timezone
+        from dibaso_workflows.clock import FixedJitter
+
         policy = RetryPolicy(
             initial_interval_seconds=10,
             max_interval_seconds=300,
             backoff_coefficient=2.0,
             max_attempts=3,
         )
-        dt1 = compute_retry_at(policy, 1)
-        dt2 = compute_retry_at(policy, 2)
-        # Attempt 2 should have a later retry time (longer interval)
-        # Due to jitter this isn't guaranteed, but the base interval is larger
-        assert dt1 is not None
-        assert dt2 is not None
+        now = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        jitter = FixedJitter(0.0)
+        dt1 = compute_retry_at(policy, 1, now=now, jitter=jitter)
+        dt2 = compute_retry_at(policy, 2, now=now, jitter=jitter)
+        # Attempt 2 should have a strictly later retry time (larger interval).
+        assert dt2 > dt1
 
     def test_check_timeout_not_timed_out(self):
         from datetime import datetime, timezone, timedelta
-        future = datetime.now(timezone.utc) + timedelta(hours=1)
-        assert check_timeout(future) is False
+        now = datetime.now(timezone.utc)
+        future = now + timedelta(hours=1)
+        assert check_timeout(future, now=now) is False
 
     def test_check_timeout_timed_out(self):
         from datetime import datetime, timezone, timedelta
-        past = datetime.now(timezone.utc) - timedelta(hours=1)
-        assert check_timeout(past) is True
+        now = datetime.now(timezone.utc)
+        past = now - timedelta(hours=1)
+        assert check_timeout(past, now=now) is True
 
     def test_check_timeout_none(self):
-        assert check_timeout(None) is False
+        from datetime import datetime, timezone
+        now = datetime.now(timezone.utc)
+        assert check_timeout(None, now=now) is False
 
     def test_transition_run_status_all_completed(self):
         statuses = {"a": TaskStatus.COMPLETED, "b": TaskStatus.COMPLETED}
@@ -190,3 +214,17 @@ class TestExecutors:
         result = await executor.execute({"node_key": "test"}, {}, {}, None, None)
         assert result.output_json is not None
         assert result.waiting_status is None
+
+    def test_compiler_rejects_unsupported_task_kind(self):
+        # N4 — agent_tool / robot_call / external_call are placeholder-only
+        # and must be rejected at compile time, not silently succeed.
+        for unsupported in ("agent_tool", "robot_call", "external_call"):
+            bad_yaml = yaml.dump({
+                "nodes": [
+                    {"node_type": "task", "node_key": "x",
+                     "task_kind": unsupported, "actor_kind": "SYSTEM"},
+                ],
+                "edges": [],
+            })
+            with pytest.raises(AppError, match="WF_TASK_KIND_UNSUPPORTED"):
+                compile(bad_yaml)

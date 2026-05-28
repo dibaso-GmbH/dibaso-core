@@ -1,11 +1,15 @@
-"""Agent tool executor — invokes an MCP tool.
+"""Agent tool executor — not yet implemented in native runtime.
 
-Captures tool output as output_json. Timeout-aware.
+The native compiler rejects ``agent_tool`` at compile time (N4) so a real
+workflow never reaches this code path. This stub remains as defense in
+depth: if a definition somehow bypasses the compiler, the executor still
+fails loudly with :class:`AppError` instead of fabricating success.
 """
 from __future__ import annotations
 
 from typing import Any
 
+from dibaso_common.errors import AppError
 from dibaso_common.security.security_context import SecurityContext
 
 from dibaso_workflows.executors.base import ExecutorResult, TaskExecutor
@@ -20,17 +24,11 @@ class AgentToolExecutor(TaskExecutor):
         pool: Any,
         ctx: SecurityContext,
     ) -> ExecutorResult:
-        # Invoke MCP tool via typed contract
-        input_json = task.get("input_json") or {}
-        tool_name = input_json.get("tool_name", "unknown")
-        tool_input = input_json.get("tool_input", {})
-
-        # In production, this would call the MCP server client.
-        # For now, return placeholder indicating the tool was invoked.
-        return ExecutorResult(
-            output_json={
-                "tool_name": tool_name,
-                "tool_input": tool_input,
-                "result": f"Agent tool '{tool_name}' invoked successfully",
+        raise AppError(
+            "WF_TASK_KIND_UNSUPPORTED",
+            meta={
+                "kind": "agent_tool",
+                "node": task.get("node_key", "<unknown>"),
+                "supported": "human_form,ai_step,system_step",
             },
         )

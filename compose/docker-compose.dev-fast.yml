@@ -30,7 +30,17 @@ services:
       DIBASO_ENFORCE_HTTPS_REDIRECT: "false"
 
   enterprise-core-mock:
+    # Plan 110 P4: promote out of the `with-mocks`/`full` profile so
+    # SCEN-EXT-01 and external-service degradation scenarios run on
+    # dev-fast. Empty profiles list = always-on under this overlay.
+    profiles: []
     ports: ["127.0.0.1:8055:8055"]
+
+  job-worker:
+    # Plan 110 P4: promote out of the `full` profile so async
+    # background-loop scenarios (SCEN-WF-05, SCEN-WF-06, collaboration
+    # fan-out) run on dev-fast.
+    profiles: []
 
   keycloak:
     ports: ["127.0.0.1:8080:8080"]

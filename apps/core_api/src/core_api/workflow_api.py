@@ -28,11 +28,25 @@ from dibaso_workflows.contracts.api import (
     WorkflowRunResponse,
     WorkflowRunStartRequest,
 )
-from dibaso_workflows.contracts.statuses import TaskStatus, WorkflowRunStatus
+from dibaso_workflows.contracts.statuses import (
+    ACTIVE_TASK_STATUSES,
+    TaskStatus,
+    WorkflowRunStatus,
+    sql_status_list,
+)
+
+# Pre-rendered SQL fragments — single source of truth in statuses.py.
+_ACTIVE_TASK_STATUSES_SQL = sql_status_list(ACTIVE_TASK_STATUSES)
+_ALREADY_TERMINATED_TASK_STATUSES_SQL = sql_status_list(
+    {TaskStatus.CANCELED, TaskStatus.ABORTED}
+)
+_RETRIABLE_TASK_STATUSES_SQL = sql_status_list(
+    {TaskStatus.FAILED, TaskStatus.TIMED_OUT}
+)
 from dibaso_workflows.notifications import add_task_comment, create_run_thread
 from dibaso_workflows.scheduler import complete_task, emit_run_event
 
-router = APIRouter(prefix="/v1", tags=["workflows"])
+router = APIRouter(prefix="/v1", tags=["workflows"])  # allowed-prefix-dup: disjoint endpoints under shared base
 
 _pool: Any = None
 
@@ -344,10 +358,10 @@ async def cancel_run(
         now = datetime.now(timezone.utc)
         actor = str(ctx.principal_id or ctx.subject)
 
-        sql_cancel_tasks = """
+        sql_cancel_tasks = f"""
         UPDATE workflow.biz_task_instance
         SET status = 'CANCELED', ended_at = $2
-        WHERE run_id = $1 AND status IN ('QUEUED', 'RUNNING', 'WAITING_APPROVAL', 'WAITING_INPUT', 'RETRY_WAIT')
+        WHERE run_id = $1 AND status IN {_ACTIVE_TASK_STATUSES_SQL}
         RETURNING task_id
         """
         sql_cancel_run = """
@@ -395,11 +409,11 @@ async def rewind_run(
             raise AppError("WF_RUN_NOT_FOUND")
 
         # Reset downstream tasks from the given node
-        sql_reset = """
+        sql_reset = f"""
         UPDATE workflow.biz_task_instance
         SET status = 'CANCELED', ended_at = $3
         WHERE run_id = $1 AND node_key = $2
-          AND status NOT IN ('CANCELED', 'ABORTED')
+          AND status NOT IN {_ALREADY_TERMINATED_TASK_STATUSES_SQL}
         """
         async with rls_connection(pool, ctx) as conn:
             await conn.execute(sql_reset, run_id, request.from_node_key, now)
@@ -529,10 +543,10 @@ async def retry_task(
     pool: Any = Depends(_require_pool),
 ) -> dict:
     with start_named_span("workflow.retry_task", attributes={"dibaso.entity": "workflow_task"}):
-        sql = """
+        sql = f"""
         UPDATE workflow.biz_task_instance
         SET status = 'QUEUED', retry_at = NULL
-        WHERE task_id = $1 AND status IN ('FAILED', 'TIMED_OUT')
+        WHERE task_id = $1 AND status IN {_RETRIABLE_TASK_STATUSES_SQL}
         RETURNING run_id, node_key, tenant_id
         """
         async with rls_connection(pool, ctx) as conn:

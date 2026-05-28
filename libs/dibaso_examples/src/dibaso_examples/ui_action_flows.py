@@ -13,7 +13,7 @@ from dibaso_common.observability import current_request_context, start_named_spa
 from dibaso_common.security.deps import get_security_context
 from dibaso_common.security.security_context import SecurityContext
 
-router = APIRouter(prefix='/v1', tags=['ui-actions'])
+router = APIRouter(prefix='/v1', tags=['ui-actions'])  # allowed-prefix-dup: disjoint endpoints under shared base
 
 _pool: asyncpg.Pool | None = None
 

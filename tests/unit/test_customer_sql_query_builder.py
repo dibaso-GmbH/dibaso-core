@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dibaso_examples.ui_customer_views import ListRequest, _build_customer_list_queries
+from dibaso_examples._customer_sql import ListRequest, _build_customer_list_queries
 
 
 def test_customer_list_queries_honor_sort_filter_and_pagination() -> None:

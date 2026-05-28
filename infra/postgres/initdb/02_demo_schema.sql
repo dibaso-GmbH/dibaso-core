@@ -61,6 +61,14 @@ ALTER TABLE core.items ENABLE ROW LEVEL SECURITY;
 ALTER TABLE core.inventory_ledger ENABLE ROW LEVEL SECURITY;
 ALTER TABLE core.unpaid_invoices ENABLE ROW LEVEL SECURITY;
 
+-- FORCE RLS so the policy is also enforced for the table owner (the
+-- application's connection role). Without FORCE, Postgres bypasses RLS
+-- for the owner role, which silently disables tenant isolation in
+-- environments where the app connects as the schema owner.
+ALTER TABLE core.items FORCE ROW LEVEL SECURITY;
+ALTER TABLE core.inventory_ledger FORCE ROW LEVEL SECURITY;
+ALTER TABLE core.unpaid_invoices FORCE ROW LEVEL SECURITY;
+
 -- Policies (tenant isolation).
 -- If auth.current_tenant_id() is NULL, these evaluate to FALSE (no access).
 CREATE POLICY items_tenant_isolation ON core.items

@@ -3,6 +3,8 @@
   "INTERNAL_RETRY_EXHAUSTED": "Retry exhausted without result.",
   "NOT_FOUND": "The requested resource was not found.",
   "VALIDATION_FAILED": "Request validation failed.",
+  "UI_ROUTE_COLLISION": "Duplicate /v1/ui/* route registered: {path}.",
+  "UI_GENERIC_RUNTIME_DISABLED": "Generic UI runtime is disabled via DIBASO_DISABLE_GENERIC_UI; legacy routes are serving traffic.",
   "AI_DEMO_TESTKIT_MISSING": "AI demo mock requires the dibaso_testkit package, which is not installed in this runtime image.",
 
   "DB_NOT_READY": "Database connection pool is not ready.",
@@ -61,6 +63,15 @@
   "WF_AI_PROVIDER_FAILED": "AI step '{node}' failed: provider '{provider}' model '{model}' returned error '{provider_code}'.",
   "WF_AI_BUDGET_EXCEEDED": "AI step '{node}' exceeded its budget ({reason}).",
   "WF_AI_MISSING_PROMPT": "AI step '{node}' is missing a required input field: {field}.",
+  "WF_TASK_KIND_UNSUPPORTED": "Task kind '{kind}' is not supported by the native runtime (node '{node}'). Supported: {supported}.",
+  "WF_INVALID_RUNTIME": "Invalid workflow runtime '{runtime}'. Allowed: {allowed}.",
+  "WF_RUN_CANCELLED": "Workflow run is cancelled and cannot accept new tasks.",
+  "WF_REPLAY_DIVERGED": "Native replay diverged at node '{node}': expected {expected}, got {actual}.",
+  "WF_PAYLOAD_TOO_LARGE": "Payload for node '{node}' is {size} bytes, exceeds limit {limit}.",
+  "WF_SECRET_IN_PAYLOAD": "Workflow snapshot for node '{node}' contains a forbidden secret-bearing field '{field}'.",
+  "WF_HEARTBEAT_TIMEOUT": "Task attempt for node '{node}' missed its heartbeat (last_heartbeat_at older than {timeout_seconds}s).",
+  "WF_COMPENSATION_FAILED": "Compensation task '{compensation_node}' for node '{node}' failed: {detail}.",
+  "WF_INTERPRETER_VERSION_MISMATCH": "Run was started with interpreter_version '{run_version}' but current interpreter is '{current_version}'.",
 
   "COMP_UNKNOWN_BUNDLE": "Unknown bundle.",
   "COMP_BUNDLE_ERROR": "{detail}",
@@ -79,7 +90,7 @@
   "HITL_CANCELLED": "Contact creation cancelled.",
 
   "MASTER_DATA_INVALID_MESSAGE": "Message format not understood. Example: 'Create new contact Rainer Meyer, Rhonestrasse 14, 1204 Genf, CH'",
-  "MASTER_DATA_NOT_FOUND": "Customer not found.",
+  "MASTER_DATA_NOT_FOUND": "Record not found.",
   "MASTER_DATA_REPORT_NOT_FOUND": "Report job not found.",
 
   "QC_ENTRY_NOT_FOUND": "Query catalog entry {catalog_id} not found.",
@@ -136,9 +147,6 @@
   "PK_RENAME_CROSS_TENANT_FORBIDDEN": "Cross-tenant primary key rename is not permitted.",
   "PREFS_PAYLOAD_INVALID": "Preferences payload is invalid.",
   "FIELD_COMPUTED_FROM_UNKNOWN": "Field '{field}' references unknown computed source '{missing}'.",
-  "CUSTOMER_INVALID_COUNTRY_CODE": "Country code must be a two-letter ISO 3166-1 code.",
-  "CUSTOMER_INVALID_POSTAL_CODE": "Postal code must be at most 16 characters.",
-  "CUSTOMER_UPDATE_CONFLICT": "Customer update conflicts with existing data.",
 
   "ENTITY_DELETE_NOT_SUPPORTED": "Entity '{entity}' does not support delete.",
   "OPTIMISTIC_LOCK_CONFLICT": "This record was changed by someone else. Reload and try again.",

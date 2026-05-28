@@ -1,12 +1,15 @@
-"""External call executor — delegates to gateway typed clients.
+"""External call executor — not yet implemented in native runtime.
 
-Propagates SecurityContext, trace_id, and deadline.
-Timeout and circuit-breaker aware.
+The native compiler rejects ``external_call`` at compile time (N4). This
+stub remains as defense in depth: if a definition somehow bypasses the
+compiler, the executor fails loudly with :class:`AppError` instead of
+fabricating success.
 """
 from __future__ import annotations
 
 from typing import Any
 
+from dibaso_common.errors import AppError
 from dibaso_common.security.security_context import SecurityContext
 
 from dibaso_workflows.executors.base import ExecutorResult, TaskExecutor
@@ -21,16 +24,11 @@ class ExternalCallExecutor(TaskExecutor):
         pool: Any,
         ctx: SecurityContext,
     ) -> ExecutorResult:
-        input_json = task.get("input_json") or {}
-        gateway = input_json.get("gateway", "enterprise_core")
-        operation = input_json.get("operation", "unknown")
-
-        # In production, this delegates to the appropriate gateway client
-        # (enterprise_core_client, etc.) with SecurityContext propagation.
-        return ExecutorResult(
-            output_json={
-                "gateway": gateway,
-                "operation": operation,
-                "result": f"External call to '{gateway}/{operation}' completed",
+        raise AppError(
+            "WF_TASK_KIND_UNSUPPORTED",
+            meta={
+                "kind": "external_call",
+                "node": task.get("node_key", "<unknown>"),
+                "supported": "human_form,ai_step,system_step",
             },
         )

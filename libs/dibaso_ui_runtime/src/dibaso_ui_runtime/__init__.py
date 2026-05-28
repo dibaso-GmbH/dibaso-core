@@ -16,10 +16,18 @@ from __future__ import annotations
 from .alias_service import AliasService
 from .bootstrap import bootstrap_ui_runtime
 from .captcha_service import CaptchaService
+from .collision_guard import assert_no_route_collisions
 from .default_card_view import build_default_card_view
 from .delete_service import DeleteEntityRegistration, DeletePreviewResult, DeleteService
 from .etag import canonical_json, compute_etag
-from .fk_discovery import discover_fk_children, ensure_deferrable_fks
+from .omnibar import OmnibarService
+from .omnibar_router import build_omnibar_router
+from .fk_discovery import (
+    APPEND_ONLY_TABLES,
+    discover_fk_children,
+    discover_fk_children_for_rewrite,
+    ensure_deferrable_fks,
+)
 from .policy import AllowAllPolicy, DenyAllPolicy, EntityPolicy
 from .prefs_service import (
     PreferencesService,
@@ -39,6 +47,7 @@ __version__ = "0.2.0"
 __all__ = [
     "AliasService",
     "AllowAllPolicy",
+    "APPEND_ONLY_TABLES",
     "CaptchaService",
     "DeleteEntityRegistration",
     "DeletePreviewResult",
@@ -49,12 +58,15 @@ __all__ = [
     "EntityRegistration",
     "EntityRegistry",
     "EntityWriter",
+    "OmnibarService",
     "PreferencesService",
+    "build_omnibar_router",
     "PreviewSnapshot",
     "PreviewTokenStore",
     "RenameCapability",
     "SchemaProvider",
     "assert_field_known",
+    "assert_no_route_collisions",
     "bootstrap_ui_runtime",
     "build_default_card_view",
     "build_router",
@@ -62,6 +74,7 @@ __all__ = [
     "compute_etag",
     "compute_sparse_diff",
     "discover_fk_children",
+    "discover_fk_children_for_rewrite",
     "ensure_deferrable_fks",
     "merge_with_defaults",
     "validate_patch",

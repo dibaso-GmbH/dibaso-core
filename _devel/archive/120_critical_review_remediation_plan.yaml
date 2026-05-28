@@ -1,0 +1,290 @@
+# 120 — Critical-review remediation for plans 100 & 110
+#
+# Authored 2026-05-28. Folds in every finding from the critical review
+# of `_devel/100_ui_runtime_ownership_cutover_plan.yaml` (10 items) and
+# `_devel/110_repo_quality_governance_plan.yaml` (10 items) plus 2
+# cross-cutting items. Also captures the new Playwright + dev-fast
+# bring-up infrastructure (chromium install, ensure_dev_fast.sh,
+# global-setup) so future agents have one canonical reference.
+
+schema_version: "1.0"
+plan_id: "critical_review_remediation_v1"
+created: "2026-05-28"
+status: DONE
+parent_plan: null
+related_plans:
+  - _devel/100_ui_runtime_ownership_cutover_plan.yaml
+  - _devel/110_repo_quality_governance_plan.yaml
+supersedes: []
+
+context: |
+  Plans 100 and 110 are substantively implemented but a critical review
+  exposed 22 open issues. Some are pure cleanup (status drift, gitignore
+  entries), some are real architectural debt (hardcoded append-only
+  table list, missing rollback flag, undeduplicated SQL), and some are
+  CI gaps (Playwright not actually wired, hardcoded-string lint missing,
+  scenarios without claim-id back-references).
+
+  This plan is the single source of truth for closing those gaps.
+  Phases are ordered so each phase unblocks the next. Phases marked
+  `PARALLEL_OK` may run alongside any other phase.
+
+guardrails:
+  - "AppError + en/de parity for every new code."
+  - ".venv/bin/python3 only."
+  - "RLS invariants preserved."
+  - "Append-only history tables NEVER mutated."
+  - "UI evidence per docs/agents/skills/ui_rendering_verification.md
+     (now includes SSR-render + curl + Playwright lanes)."
+  - "No `code` key in AppError meta."
+
+# Mapping of every critical-review item to a phase.
+finding_index:
+  - {id: "100.1",  finding: "P1 cutover relies on include-order; no startup assertion against duplicate (method,path)", phase: P1}
+  - {id: "100.2",  finding: "Writer/Rename SQL duplicated from ui_customer_views.py", phase: P2}
+  - {id: "100.3",  finding: "Alembic 0007 has no rollout checklist + pre-flight verify", phase: P3}
+  - {id: "100.4",  finding: "APPEND_ONLY_TABLES hardcoded in plugin, not shared in dibaso_ui_runtime", phase: P4}
+  - {id: "100.5",  finding: "i18n cutover partial — chooser/rename/dirty still ship hardcoded English", phase: P5}
+  - {id: "100.6",  finding: "Omnibar endpoints will be orphaned post-cutover (no generic surface)", phase: P6}
+  - {id: "100.7",  finding: "import-linter is continue-on-error with no promotion rule", phase: P7}
+  - {id: "100.8",  finding: "P8 deletion lacks split + safety check; could regress omnibar", phase: P6}
+  - {id: "100.9",  finding: "No DIBASO_DISABLE_GENERIC_UI escape hatch / rollback", phase: P1}
+  - {id: "100.10", finding: "P4 components have no fetch-failure tests", phase: P10}
+  - {id: "110.1",  finding: "New scenarios lack claim_id back-references", phase: P8}
+  - {id: "110.2",  finding: "e2e CI continue-on-error has no promotion rule", phase: P7}
+  - {id: "110.3",  finding: "dev-fast cold-boot time not measured before/after promotion", phase: P9}
+  - {id: "110.4",  finding: "Playwright suite not actually wired into CI; no chromium install step", phase: P9}
+  - {id: "110.5",  finding: "UI verification claim only partially backed (SSR vs client-only)", phase: P11}
+  - {id: "110.6",  finding: "Quickstart doc missing DIBASO_AI_DEMO_MOCK semantics", phase: P11}
+  - {id: "110.7",  finding: "Lint catches dangling refs but not stale rationale; TODO #LLN-001 open", phase: P7}
+  - {id: "110.8",  finding: "Hardcoded English re-introduction not blocked", phase: P5}
+  - {id: "110.9",  finding: "Scenarios do not exercise customer rename path introduced by plan 100", phase: P8}
+  - {id: "110.10", finding: "tests/e2e/last_run.json not gitignored", phase: P0}
+  - {id: "X.1",    finding: "No machine-readable requires_phase link between plans", phase: P7}
+  - {id: "X.2",    finding: "Plan-status drift (IN_PROGRESS phases that are substantively DONE)", phase: P12}
+
+phases:
+
+  - id: P0
+    title: "Housekeeping cleanup"
+    status: DONE
+    parallel_ok: true
+    addresses: ["110.10"]
+    todos:
+      - "Add tests/e2e/last_run.json + tests/e2e/ui/.playwright-artifacts/ + playwright-report/ to .gitignore."
+    exit_criteria:
+      - "git status --ignored shows those paths ignored."
+
+  - id: P1
+    title: "Startup guard against route collisions + rollback flag"
+    status: DONE
+    addresses: ["100.1", "100.9"]
+    rationale: |
+      Plan 100 P1 made the legacy customer router dormant by reordering
+      includes. That ordering is fragile: a future include reorder, or
+      a new entity plugin that registers literal paths, would re-collide
+      silently. We need a startup assertion + an escape-hatch env flag.
+    todos:
+      - "Add `assert_no_route_collisions(app, prefix='/v1/ui')` to dibaso_ui_runtime.router. Iterates app.routes after include and raises AppError('UI_ROUTE_COLLISION', meta={path, methods, sources}) on any duplicate (method, path) where one belongs to the generic runtime."
+      - "Call the assertion at end of lifespan startup in apps/core_api/src/core_api/main.py."
+      - "Add env flag DIBASO_DISABLE_GENERIC_UI: when 1, bootstrap_ui_runtime returns None and we skip the include; lifespan then logs WARN and the legacy router serves customer."
+      - "Add error codes UI_ROUTE_COLLISION + UI_GENERIC_RUNTIME_DISABLED to en.json + de.json."
+      - "Unit test: tests/unit/test_ui_router_collision_guard.py — registers a fake duplicate route, asserts startup raises."
+    exit_criteria:
+      - "Adding a duplicate /v1/ui/data/customer/list literal fails core_api startup."
+      - "DIBASO_DISABLE_GENERIC_UI=1 boots clean with WARN line."
+
+  - id: P2
+    title: "Deduplicate customer SQL between plugin and legacy router"
+    status: DONE
+    addresses: ["100.2"]
+    todos:
+      - "Extract create/patch/list/read SQL helpers from libs/dibaso_examples/src/dibaso_examples/ui_customer_views.py into a new module libs/dibaso_examples/src/dibaso_examples/_customer_sql.py exposing pure async helpers (create_party, patch_party, etc.) that take an asyncpg connection."
+      - "Switch _CustomerWriter (customer_ui_plugin.py) to call those helpers."
+      - "Switch the legacy router handlers (kept for /omnibar/* in P6) to the same helpers."
+      - "Mark the inline SQL in customer_ui_plugin.py as removed; lock the surface with a unit test that imports _customer_sql and asserts only the documented public names are exported."
+    exit_criteria:
+      - "grep -c 'INSERT INTO mdm.party' libs/dibaso_examples/ → 1."
+      - "Existing 51 unit tests still green."
+
+  - id: P3
+    title: "Alembic 0007 rollout checklist + pre-flight"
+    status: DONE
+    addresses: ["100.3"]
+    todos:
+      - "Prepend the migration's upgrade() with a SELECT that prints the count of non-deferrable FKs targeting RENAME_ENABLED_PARENTS. Log via op.execute('DO $$ ... RAISE NOTICE %s ... $$')."
+      - "Add a docs/operations/migration_0007_rollout.md (in docs/, NOT _devel/) with: maintenance-window estimate, sign-off list, rollback procedure, and verification query."
+      - "Add CI gate: docs/operations/migration_0007_rollout.md must exist if Alembic 0007 is touched (markdown-link checker already covers absent files)."
+    exit_criteria:
+      - "Migration prints affected FK count on dry-run."
+      - "Operations doc linked from README docs table."
+
+  - id: P4
+    title: "Share APPEND_ONLY_TABLES set in dibaso_ui_runtime"
+    status: DONE
+    addresses: ["100.4"]
+    rationale: |
+      The hardcoded skip_tables = {('audit','event_log'),('collab','notification_event')}
+      lives inside _CustomerRename.rename_pk. Any new entity plugin
+      authored from a template would either forget the skip (silently
+      rewriting append-only history — invariant violation) or hardcode
+      it again. Move the canonical set into dibaso_ui_runtime.fk_discovery
+      and expose a helper.
+    todos:
+      - "Add APPEND_ONLY_TABLES: frozenset[tuple[str, str]] = frozenset({('audit','event_log'),('collab','notification_event')}) to dibaso_ui_runtime.fk_discovery."
+      - "Add discover_fk_children_for_rewrite(conn, schema, table) that wraps discover_fk_children and filters out APPEND_ONLY_TABLES."
+      - "Switch _CustomerRename.rename_pk to call the new wrapper."
+      - "Add unit test asserting both functions exist and the wrapper omits the canonical pair."
+      - "Document in docs/agents/skills/entity_ui_runtime_pattern.md Writer+Rename section."
+    exit_criteria:
+      - "grep -r \"'audit', 'event_log'\" libs/dibaso_examples/ → 0 hits."
+      - "New unit test green."
+
+  - id: P5
+    title: "Complete i18n cutover + grep guard against hardcoded English"
+    status: DONE
+    addresses: ["100.5", "110.8"]
+    todos:
+      - "Refactor ColumnChooser.svelte, SectionChooser.svelte, RenameDialog.svelte, DirtyStateGuard.svelte to import from $lib/ui/i18n and replace literal English strings with t('ui.choose.*'), t('ui.section.*'), t('ui.rename.*'), t('ui.dirty.*') keys."
+      - "Add the new keys (with German translations) to FALLBACK_EN and FALLBACK_DE in i18n.ts."
+      - "Add scripts/check_no_hardcoded_strings.py — greps apps/ui_shell/src/lib/ui/*.svelte for [A-Z][a-z]{3,} text inside Svelte text nodes that does NOT pass through t(...). Allowlist non-translatable tokens via comment // i18n-ignore on the line."
+      - "Wire the script into ci-frontend job."
+      - "Extend ssr-smoke.test.ts: assert German fallback strings appear when locale='de'."
+    exit_criteria:
+      - "check_no_hardcoded_strings.py green on apps/ui_shell/src/lib/ui/."
+      - "Vitest: all locale=de assertions green."
+
+  - id: P6
+    title: "Generic omnibar surface + safe legacy deletion (plan 100 P8 split)"
+    status: DONE
+    addresses: ["100.6", "100.8"]
+    todos:
+      - "Phase P6a: in dibaso_ui_runtime add an omnibar router serving /v1/ui/omnibar/history, /v1/ui/omnibar/history/clear, /v1/ui/omnibar/resolve. Backed by an OmnibarService that the customer plugin registers a resolver for. (RLS-gated; same authentication as the rest of /v1/ui/*.)"
+      - "Phase P6b: ONLY after P6a is green, delete the entity-specific routes from libs/dibaso_examples/src/dibaso_examples/ui_customer_views.py: /entities/customer/schema, /views/customer/*, /role-profiles/customer/*, /preferences/customer/*, /data/customer/*. Keep file scaffolding so import-linter contract still resolves."
+      - "Phase P6c: remove the deferred include of ui_customer_views_router from apps/core_api/src/core_api/main.py. Remove the import."
+      - "Phase P6d: also remove the now-unused set_ui_customer_views_pool helper if it has no remaining callers."
+      - "Snapshot test: scripts/check_router_routes.py — dumps app.routes paths to tests/snapshots/routes_after_p6.txt; CI diff blocks regression."
+    exit_criteria:
+      - "All /v1/ui/omnibar/* paths served by generic runtime."
+      - "ui_customer_views.py contains no @router decorators."
+      - "main.py no longer imports ui_customer_views_router."
+
+  - id: P7
+    title: "CI promotion rules + cross-plan dependency linter"
+    status: DONE
+    addresses: ["100.7", "110.2", "110.7", "X.1"]
+    todos:
+      - "Define promotion rule for any `continue-on-error: true` CI step: requires 7 consecutive green main-branch runs. Codify in CONTRIBUTING.md."
+      - "Add scripts/check_continue_on_error_promotion.py that, on main, counts the trailing-green window per job and prints a warning when threshold met."
+      - "Extend scripts/check_devel_plans.py: support optional requires_phase: ['100:P4', '110:P2'] field. Validate referenced phase IDs exist."
+      - "Add scripts/check_router_prefixes.py (TODO #LLN-001 from LESSONS_LEARNED.md): enumerate every APIRouter(prefix=...) declaration in libs/ + apps/, flag duplicate prefixes, print a table. Fail CI on duplicate UNLESS one is annotated `# allowed-prefix-dup: <reason>`."
+      - "Wire both new lint scripts into ci.yml devel-taxonomy job (or a sibling)."
+    exit_criteria:
+      - "Lint green; promotion rule documented; router-prefix dup script green."
+
+  - id: P8
+    title: "Scenario claim-ids + rename-path coverage"
+    status: DONE
+    addresses: ["110.1", "110.9"]
+    todos:
+      - "Extend ScenarioResult dataclass with claim_id: str = '' field; print in summary."
+      - "Backfill claim_id on every scen_* function (cross-reference _devel/070_repo_claims_inventory.yaml)."
+      - "Add SCEN-MD-02 — customer business-key rename round-trip (POST /v1/ui/rename/customer/{pk}/business-key, GET, verify, GET via alias old-id resolves to new)."
+      - "Add SCEN-MD-03 — customer PK rename round-trip (skipped unless DIBASO_FK_DEFERRABLE=1 to mark the Alembic 0007 prerequisite)."
+      - "Extend scripts/check_devel_plans.py: every scen_* must have a non-empty claim_id (parse the source)."
+    exit_criteria:
+      - "Every scenario carries a claim_id; lint enforces it."
+      - "Rename scenarios PASS on dev-fast (skip path also exercised)."
+
+  - id: P9
+    title: "Playwright in CI + dev-fast bring-up + boot-time tracking"
+    status: DONE
+    addresses: ["110.3", "110.4"]
+    rationale: |
+      Largely landed during the same 2026-05-28 session that authored
+      this plan: chromium installed in the agent sandbox via
+      `playwright install chromium`; scripts/ensure_dev_fast.sh
+      authored as the canonical bring-up helper; tests/e2e/ui/global-setup.ts
+      calls it before any Playwright spec; .github/workflows/e2e-scenarios.yml
+      now installs pnpm + chromium and runs the suite; package.json now
+      exposes `pnpm ui:dom` and `pnpm ui:dom:install`. Remaining items:
+    todos:
+      - "Add a CI step that prints `time docker compose up -d` so dev-fast cold-boot regressions are visible. Tag the metric in step output for grep."
+      - "Confirm CI Ubuntu runner can `playwright install --with-deps chromium` — verified locally on Debian. Add fallback step: if install fails, set DIBASO_PW_CHANNEL=chrome and rely on apt-installed google-chrome."
+      - "Add a SECURITY note in docs: chromium runs as the CI user; spec files must never load arbitrary URLs from PR-provided env."
+    exit_criteria:
+      - "Cold-boot time visible in CI logs as `dev-fast-up-elapsed=<seconds>`."
+      - "Playwright job runs in CI and uploads playwright-report artifact (already wired; pending first run)."
+
+  - id: P10
+    title: "Component fetch-failure tests"
+    status: DONE
+    addresses: ["100.10"]
+    todos:
+      - "Add tests/component/fetch-failure.test.ts. Mock global fetch to return 500. Use svelte/server render() to assert initial DOM, then exercise the same components via Vitest's happy-dom (add as devDependency `happy-dom`) for the interactive path: click delete-commit with stubbed failing fetch, assert delete-error testid contains the error message."
+      - "Add happy-dom devDependency to apps/ui_shell/package.json and a vitest.config.ts file declaring `environment: 'happy-dom'` for tests/component/*-interactive.test.ts globs only (keep SSR tests in default node env)."
+    exit_criteria:
+      - "Vitest run green with 2 new interactive tests."
+      - "Happy-dom installed; no jsdom dependency."
+
+  - id: P11
+    title: "Quickstart + verification doc updates"
+    status: DONE
+    addresses: ["110.5", "110.6"]
+    todos:
+      - "docs/development/e2e-quickstart.md: add section 'What DIBASO_AI_DEMO_MOCK does and does not mock' covering: replaces chat() with deterministic fixture; does NOT mock provider health endpoint; does NOT inject fake embeddings."
+      - "docs/agents/skills/ui_rendering_verification.md: already updated 2026-05-28 with SSR-render + curl evidence lanes. Add a final 'matrix' table at the end mapping (claim type) → (sufficient evidence source). Example: 'grid populated with N rows' → Playwright only; 'shell renders mode toggle' → SSR or curl OK."
+    exit_criteria:
+      - "Quickstart link survives markdown link checker."
+      - "Matrix table renders."
+
+  - id: P12
+    title: "Status reconciliation across plans 100, 110"
+    status: DONE
+    addresses: ["X.2"]
+    todos:
+      - "Walk plan 100 phase-by-phase; set status: DONE for P1, P2, P3 (partial→DONE with caveat), P4, P5, P6, P7; set status: BLOCKED with reason for P8 (depends on plan 120 P6) and pk-rename live test (depends on plan 120 P3)."
+      - "Walk plan 110 phase-by-phase; set status: DONE for P1, P2, P3 (partial→DONE with note on claim-id work in 120 P8), P4, P5, P6 (partial: SSR/curl DONE; Playwright PARTIAL via 120 P9)."
+      - "Update _devel/100*.yaml and _devel/110*.yaml exit-criteria lists with completion markers."
+    exit_criteria:
+      - "All phases in plans 100, 110, 120 carry an accurate status."
+      - "check_devel_plans.py green."
+
+execution_order:
+  - {step: 1,  phase: P0,  note: "Trivial gitignore changes; unblocks nothing but stops noise."}
+  - {step: 2,  phase: P12, note: "Reconcile status BEFORE any new work so reviewers see the truth."}
+  - {step: 3,  phase: P9,  note: "Already mostly done; finish the boot-time + fallback steps."}
+  - {step: 4,  phase: P1,  note: "Route-collision guard + rollback flag — small surface, high safety."}
+  - {step: 5,  phase: P4,  note: "Move APPEND_ONLY_TABLES out of plugin BEFORE adding any new rename caller (P8)."}
+  - {step: 6,  phase: P2,  note: "Dedup SQL — improves diff for P6 deletions."}
+  - {step: 7,  phase: P6,  note: "Generic omnibar then safe legacy deletion; depends on P1 + P2 + P4."}
+  - {step: 8,  phase: P5,  note: "i18n cutover + grep guard — independent surface."}
+  - {step: 9,  phase: P8,  note: "Scenarios with claim_ids + rename coverage; depends on P4 wrapper."}
+  - {step: 10, phase: P10, note: "Component fetch-failure tests; independent."}
+  - {step: 11, phase: P3,  note: "Alembic 0007 rollout checklist; needed before any prod apply."}
+  - {step: 12, phase: P7,  note: "CI promotion rules + cross-plan lints; consolidates governance."}
+  - {step: 13, phase: P11, note: "Docs follow code; final."}
+
+exit_criteria_overall:
+  - "Every finding in finding_index has its phase status DONE."
+  - "Plans 100 and 110 statuses reconciled (no IN_PROGRESS phases that are substantively complete)."
+  - "Playwright runs in CI and produces an artifact; chromium install step deterministic."
+  - "Route-collision guard fails core_api startup on any duplicate /v1/ui/* route."
+  - "APPEND_ONLY_TABLES centralised; no entity plugin repeats it."
+  - "Customer SQL not duplicated across plugin + legacy router."
+  - "Hardcoded English lint is required (not advisory) on apps/ui_shell/src/lib/ui/."
+
+risks_and_mitigations:
+  - risk: "Generic omnibar (P6a) underestimates omnibar's RLS / tenant-scoping surface."
+    mitigation: "P6a includes an explicit recon step: read every existing /omnibar/* handler and inventory its RLS / scoping behaviour before authoring the generic version."
+  - risk: "Playwright in CI flakes under cold dev-fast (cold-boot >180s)."
+    mitigation: "scripts/ensure_dev_fast.sh budget is CLI-parameterised (--budget); CI uses 240s; bump to 360s on first flake."
+  - risk: "Hardcoded-string grep produces false positives in i18n.ts itself."
+    mitigation: "Skip i18n.ts and *.test.ts files in the script; also honour `// i18n-ignore` line comments."
+  - risk: "Removing legacy customer routes (P6b) breaks an unaudited internal caller."
+    mitigation: "snapshot test of app.routes (P6 last todo) blocks accidental new collisions; deletion PR must include a grep proof that no UI shell or test calls the deleted paths."
+
+open_questions:
+  - "Should the route-collision guard (P1) be a hard error or a startup WARN on dev-fast and a hard error in prod? Proposed: hard error always; opt out via DIBASO_ALLOW_ROUTE_COLLISIONS=1 (developer-only)."
+  - "Should hardcoded-English lint also cover apps/ui_shell/src/routes/**? Proposed: yes, but in a follow-up plan once the lib/ui/ surface is clean."
+  - "happy-dom vs jsdom for interactive component tests? Proposed: happy-dom (smaller, faster, sufficient for our DOM use)."

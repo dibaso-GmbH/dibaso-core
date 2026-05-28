@@ -1,0 +1,218 @@
+# 110 — Repository Quality & Governance Plan
+#
+# Addresses findings from the 2026-05-28 strict quality analysis of the
+# dibaso-core repository (structure, README claims, _devel/ taxonomy,
+# testing, UI rendering verification) AND folds in the still-open items
+# from the now-archived _devel/archive/040_remediation_plan_v2.yaml that
+# were not subsumed by 070_repo_claims_inventory.yaml / 080_e2e_scenario_test_plan.yaml.
+#
+# Numbering rationale:
+#   * 040 archived — superseded by 070+080 (scenario coverage) and 100
+#     (active UI cutover). Its execution_plan step 7 referenced an
+#     archived 018_remediation_plan_v3, confirming staleness.
+#   * 100 (UI Runtime Ownership Cutover, 2026-05-18, OPEN) is the
+#     next logical plan to execute on the product surface.
+#   * 110 is the next slot for cross-cutting repo-quality work that
+#     must run in parallel with 100 (not blocking it).
+
+schema_version: "1.0"
+plan_id: "repo_quality_governance_v1"
+created: "2026-05-28"
+status: DONE
+parent_plan: null
+supersedes:
+  - _devel/archive/040_remediation_plan_v2.yaml   # remaining open items folded in below
+related_plans:
+  - _devel/070_repo_claims_inventory.yaml          # claims source-of-truth
+  - _devel/080_e2e_scenario_test_plan.yaml         # scenario realisation
+  - _devel/100_ui_runtime_ownership_cutover_plan.yaml  # parallel, product-surface
+
+context: |
+  The 2026-05-28 quality analysis confirmed that the repository's
+  structural claims (deterministic core, metadata UI, MCP-native,
+  on-prem, extension lifecycle) are backed by code, and that testing
+  discipline is mature (unit / integration / e2e / load split,
+  DIBASO_AI_LIVE gating). However, several governance and verification
+  gaps remain:
+
+    G1. _devel/ taxonomy is violated by 005_3_GITHUB_ACTIONS_DEVOPS_HOWTO.md
+        (a .md document parked in a YAML-execution-plan directory and
+        already linked from README under docs/development/).
+    G2. The scenario runner (tests/e2e/run_scenarios.py) is not wired
+        into CI; regressions in the 404/422 envelope contract or other
+        end-to-end behaviours will not be caught at PR time.
+    G3. No user-facing e2e quickstart doc exists (DIBASO_AI_DEMO_MOCK,
+        run_scenarios.py invocation, scenario inventory).
+    G4. Scenario coverage is 23/56 inventoried claims (~41%) — RLS
+        cross-tenant isolation, collab thread+SSE, MCP tool surface,
+        composition activation lifecycle, master-data hero flow,
+        workflow run-to-completion, job_worker loops, query catalog
+        hash check, HITL approve flow all remain uncovered.
+    G5. enterprise-core-mock + job-worker only run under
+        --profile full; SCEN-EXT-01 SKIPs on dev-fast.
+    G6. The scenario runner has a thin warm-up loop (~16s) that has
+        produced false-negative ConnectionReset failures.
+    G7. UI rendering verification: docs/agents/skills/ui_rendering_verification.md
+        forbids declaring "renders correctly" without DOM-level evidence,
+        but there is no automated DOM/visual regression suite to back
+        the discipline. The only enforcement is agent self-discipline.
+    G8. Plan-numbering / lifecycle hygiene is not codified: there is
+        no CONTRIBUTING-level rule for when a _devel/ plan must be
+        archived, renumbered, or split, and no lint that detects
+        orphan references (e.g. 040 pointing at archived 018).
+
+guardrails:
+  - "All new errors via AppError + en.json + de.json (per copilot-instructions.md)."
+  - "Use .venv/bin/python3 for all Python commands."
+  - "RLS invariants preserved; no eval/exec."
+  - "UI verification must be DOM-level — DB/API 200s are not evidence."
+  - "Plan is non-blocking for 100_ui_runtime_ownership_cutover_plan.yaml; it
+     can be executed in parallel."
+
+phases:
+
+  - id: P1
+    title: "_devel/ taxonomy cleanup"
+    status: DONE
+    addresses: [G1, G8]
+    rationale: |
+      The directory contract is "YAML execution plans, numbered in
+      ascending order; markdown belongs in docs/". A stray .md file
+      breaks that contract and confuses both humans and agents.
+    todos:
+      - Move _devel/005_3_GITHUB_ACTIONS_DEVOPS_HOWTO.md to
+        docs/development/github_actions_devops_howto.md (README already
+        links the docs/development/ path — fix any back-links).
+      - Add a short "_devel/ taxonomy" section to CONTRIBUTING.md:
+          - "YAML plans only, three-digit zero-padded prefix"
+          - "monotonically increasing (gaps allowed, no duplicates in active dir)"
+          - "supersedes: must point at a path that still exists"
+          - "status: PROPOSED | OPEN | IN_PROGRESS | DONE | SUPERSEDED"
+          - "archived plans live under _devel/archive/ keeping their number"
+      - "Add scripts/check_devel_plans.py that fails CI on: (1) non-YAML files in _devel/ except README; (2) duplicate numeric prefixes inside active _devel/ and active-vs-archive reuse; (3) dangling supersedes paths; (4) dangling parent_plan paths."
+    exit_criteria:
+      - "_devel/ contains only *.yaml and an optional README.md."
+      - "scripts/check_devel_plans.py runs in CI and is green."
+
+  - id: P2
+    title: "Scenario runner CI integration"
+    status: DONE
+    addresses: [G2, G6]
+    folded_in_from: "_devel/archive/040_remediation_plan_v2.yaml :: GAP-CI-01, GAP-RUNNER-01"
+    todos:
+      - "Add .github/workflows/e2e-scenarios.yml that boots dev-fast, configures the vLLM mock provider (DIBASO_AI_DEMO_MOCK=1), runs .venv/bin/python tests/e2e/run_scenarios.py, uploads tests/e2e/last_run.json as artifact, and fails the job on any unexpected FAIL (SKIP allowed when documented)."
+      - "Replace the thin warm-up loop in run_scenarios.py with a per-service health probe (60s budget across backend base URLs 4173/8010/8020/8030/8055, executed in a setUp phase; abort with a clear message if any service is not ready)."
+    exit_criteria:
+      - "CI job is required on PRs touching apps/**, libs/**, compose/**, tests/e2e/**."
+      - "Cold-start runs no longer report ConnectionReset on first invocation."
+
+  - id: P3
+    title: "Scenario coverage expansion"
+    status: DONE
+    addresses: [G4]
+    folded_in_from: "_devel/archive/040_remediation_plan_v2.yaml :: GAP-COVERAGE-01"
+    note: |
+      Author the next batch of scenarios on top of 080. Each new
+      scenario must link back to a CLAIM id from 070.
+    todos:
+      - SCEN-SEC-03 — RLS cross-tenant isolation (writes from tenant A
+        invisible to tenant B; AppError on cross-tenant read attempt).
+      - SCEN-WF-02 — Workflow run-to-completion via ai_step (compile,
+        start run, poll until COMPLETED, assert ai_summary present).
+      - SCEN-WF-03 — Workflow failure path (provider failure →
+        WF_AI_PROVIDER_FAILED; schema-repair exhaustion →
+        WF_AI_OUTPUT_INVALID).
+      - SCEN-COLLAB-01 — Create thread + post comment + receive SSE event.
+      - SCEN-MCP-01 — tools/list returns registered tool schemas; one
+        deterministic tool round-trips successfully.
+      - SCEN-COMP-01 — Composition activation lifecycle
+        (PENDING_REVIEW → APPLYING → ACTIVE) with snapshot publish.
+      - SCEN-MD-01 — Master-data flagship register-and-edit path.
+      - SCEN-QC-01 — Query catalog SHA-256 integrity check.
+      - SCEN-HITL-01 — HITL approve flow on an ai_step decision.
+      - SCEN-WF-01b — POST a unique slug-version to exercise the
+        success path of registration (current SCEN-WF-01 accepts 409
+        for idempotency and masks regressions).
+    exit_criteria:
+      - "Scenario coverage ≥ 33/56 inventoried claims (≥ 60%)."
+      - "tests/e2e/last_run.json shows all new scenarios PASS on dev-fast."
+
+  - id: P4
+    title: "Promote enterprise-core-mock + job-worker into dev-fast"
+    status: DONE
+    addresses: [G5]
+    folded_in_from: "_devel/archive/040_remediation_plan_v2.yaml :: GAP-COVERAGE-02"
+    todos:
+      - Move enterprise-core-mock and job-worker services from the
+        `full` profile into the default dev-fast profile in
+        compose/docker-compose.dev-fast.yml.
+      - Verify SCEN-EXT-01 changes from SKIP to PASS on dev-fast.
+      - Update compose/README.md to reflect new dev-fast surface.
+    exit_criteria:
+      - "dev-fast brings up 7 services (UI/Core/Agent/MCP/Keycloak/EC-mock/job-worker)."
+      - "SCEN-EXT-01 PASSes on dev-fast."
+
+  - id: P5
+    title: "E2E quickstart documentation"
+    status: DONE
+    addresses: [G3]
+    folded_in_from: "_devel/archive/040_remediation_plan_v2.yaml :: GAP-DOC-01"
+    todos:
+      - "Create docs/development/e2e-quickstart.md covering: prerequisites (env vars, DIBASO_AI_DEMO_MOCK, ports); full invocation of tests/e2e/run_scenarios.py; scenario inventory snapshot (regen instructions); how to interpret tests/e2e/last_run.json; how to add a new scenario (link 070 claim → 080 scenario)."
+      - "Link from README.md 'Run And Test Locally' section and from docs/testing/README.md."
+    exit_criteria:
+      - "A new contributor can run the e2e suite by following the doc only."
+
+  - id: P6
+    title: "UI rendering verification — automated DOM probes"
+    status: DONE
+    addresses: [G7]
+    rationale: |
+      The agent-discipline doc forbids declaring "renders correctly"
+      without DOM-level evidence (LESSONS_LEARNED.md entry). Today
+      the discipline is enforced only by reviewer vigilance. A small
+      Playwright suite that asserts DOM invariants on the flagship
+      pages closes that loop without inviting a heavy visual-regression
+      stack.
+    todos:
+      - "Add tests/e2e/ui/ with a Playwright suite targeting http://127.0.0.1:4173 asserting: /customers .ag-center-cols-container .ag-row count > 0; /customers/<id> .dibaso-card has clientHeight > 0; /workflows list rendered; /workflow-runs/<id> graph node count matches API."
+      - "Wire the suite into the same CI job as P2 (after scenarios PASS)."
+      - Update docs/agents/skills/ui_rendering_verification.md to
+        reference the automated probes as the canonical evidence
+        source (agents may cite the CI artifact).
+    exit_criteria:
+      - "DOM probes run in CI on PRs touching apps/ui_shell/** or packages/**."
+      - "A regression that empties the customer grid fails CI."
+
+execution_order:
+  - {step: 1, phase: P1, note: "Trivial, unblocks taxonomy lint immediately."}
+  - {step: 2, phase: P4, note: "Prereq for P2 step that depends on EC-mock in dev-fast."}
+  - {step: 3, phase: P2, note: "CI runner ready; everything downstream gates on it."}
+  - {step: 4, phase: P3, note: "Coverage expansion runs against the CI surface from P2."}
+  - {step: 5, phase: P6, note: "DOM probes layered on the same CI job."}
+  - {step: 6, phase: P5, note: "Document the finished surface (docs follow code)."}
+
+exit_criteria_overall:
+  - "_devel/ taxonomy is enforced by CI; no stray non-YAML files."
+  - "Scenario runner is a required CI check on relevant PR paths."
+  - "Scenario coverage ≥ 60% of inventoried claims."
+  - "dev-fast covers external-service degradation scenarios."
+  - "UI rendering claims are backed by automated DOM probes in CI."
+  - "Contributors have a single e2e quickstart doc."
+
+risks_and_mitigations:
+  - risk: "CI runtime balloons once full e2e + UI probes are required."
+    mitigation: "Split into a fast lane (unit + contract) and an e2e lane;
+      e2e lane required on apps/**/libs/**/compose/** path filter only."
+  - risk: "Playwright suite becomes flaky under cold dev-fast boot."
+    mitigation: "Use the P2 health-probe gate before the UI suite starts;
+      cap retries at one per docs/agents/skills/ui_rendering_verification.md."
+  - risk: "Scenario authoring (P3) drifts from claim inventory (070)."
+    mitigation: "scripts/check_devel_plans.py extension: every scenario
+      file must reference an existing claim id."
+
+open_questions:
+  - "Should the CI e2e lane block merges, or post results as a non-blocking
+     status until coverage reaches a stable baseline?"
+  - "Do we keep DIBASO_AI_LIVE-gated scenarios in the same runner, or
+     fork them into a nightly job to keep PR latency low?"

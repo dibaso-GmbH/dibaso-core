@@ -3,6 +3,13 @@
 Parses a YAML definition string into a validated WorkflowDefinitionDSL,
 builds the internal node graph, validates structure, and returns a
 CompiledWorkflow ready for the runtime.
+
+DETERMINISTIC ZONE
+------------------
+This module is part of the native interpreter deterministic zone. It MUST
+NOT import ``random``, ``datetime.now``, ``time.time``, ``uuid.uuid4``,
+``httpx``, ``requests``, ``socket``, or ``open``. See
+``libs/dibaso_workflows/src/dibaso_workflows/_sandbox_check.py``.
 """
 from __future__ import annotations
 
@@ -14,8 +21,20 @@ from dibaso_common.errors import AppError
 from dibaso_workflows.contracts.dsl import (
     GatewayNode,
     NodeUnion,
+    TaskNode,
     WorkflowDefinitionDSL,
 )
+
+
+# Task kinds the native runtime is willing to execute. agent_tool, robot_call,
+# and external_call are intentionally absent — they are placeholder-only and
+# the plan (N4_task_kind_reality_check) requires compile-time rejection rather
+# than silent stub success.
+NATIVE_SUPPORTED_TASK_KINDS: frozenset[str] = frozenset({
+    "human_form",
+    "ai_step",
+    "system_step",
+})
 
 
 @dataclass(frozen=True, slots=True)
@@ -28,6 +47,7 @@ class CompiledWorkflow:
     reverse_adjacency: dict[str, list[str]]
     start_node_key: str
     topological_order: list[str]
+    definition_hash: str = ""
 
 
 def compile(definition_yaml: str) -> CompiledWorkflow:
@@ -43,6 +63,26 @@ def compile(definition_yaml: str) -> CompiledWorkflow:
     dsl = WorkflowDefinitionDSL(**raw)
 
     nodes: dict[str, NodeUnion] = {n.node_key: n for n in dsl.nodes}
+
+    # N4 — reject unsupported task kinds at compile time.
+    supported = NATIVE_SUPPORTED_TASK_KINDS
+    for n in dsl.nodes:
+        if isinstance(n, TaskNode) and n.task_kind not in supported:
+            raise AppError(
+                "WF_TASK_KIND_UNSUPPORTED",
+                meta={
+                    "kind": n.task_kind,
+                    "node": n.node_key,
+                    "supported": ",".join(sorted(supported)),
+                },
+            )
+        # N5 — validate compensation_task_key references an existing node.
+        if isinstance(n, TaskNode) and n.compensation_task_key is not None:
+            if n.compensation_task_key not in {x.node_key for x in dsl.nodes}:
+                raise AppError(
+                    "WF_INVALID_EDGE_TARGET",
+                    meta={"node": n.compensation_task_key},
+                )
     adjacency: dict[str, list[str]] = {k: [] for k in nodes}
     reverse_adjacency: dict[str, list[str]] = {k: [] for k in nodes}
 
@@ -95,4 +135,38 @@ def compile(definition_yaml: str) -> CompiledWorkflow:
         reverse_adjacency=reverse_adjacency,
         start_node_key=start_node_key,
         topological_order=topo_order,
+        definition_hash=_compute_definition_hash(definition_yaml),
+    )
+
+
+def _compute_definition_hash(definition_yaml: str) -> str:
+    import hashlib
+
+    return hashlib.sha256(definition_yaml.encode("utf-8")).hexdigest()
+
+
+def compile_to_snapshot(definition_yaml: str, *, interpreter_version: str | None = None):
+    """Compile a YAML definition into an engine-neutral :class:`CompiledSnapshot`.
+
+    The snapshot is what both the native interpreter and any future Temporal
+    adapter consume — see ``shared_engine_neutral_contracts`` in
+    ``_devel/130_native_vs_temporal.yaml``.
+    """
+    # Local import to keep the compiler import-cycle free.
+    from dibaso_workflows.contracts.engine import CompiledSnapshot
+    from dibaso_workflows.replayer import CURRENT_INTERPRETER_VERSION
+
+    cw = compile(definition_yaml)
+    serialized_nodes = {
+        k: v.model_dump(mode="json") for k, v in cw.nodes.items()
+    }
+    return CompiledSnapshot(
+        definition_hash=cw.definition_hash,
+        interpreter_version=interpreter_version or CURRENT_INTERPRETER_VERSION,
+        start_node_key=cw.start_node_key,
+        topological_order=tuple(cw.topological_order),
+        nodes=serialized_nodes,
+        adjacency={k: tuple(v) for k, v in cw.adjacency.items()},
+        reverse_adjacency={k: tuple(v) for k, v in cw.reverse_adjacency.items()},
+        supported_task_kinds=tuple(sorted(NATIVE_SUPPORTED_TASK_KINDS)),
     )

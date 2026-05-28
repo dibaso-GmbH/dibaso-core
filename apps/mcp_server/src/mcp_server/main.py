@@ -30,6 +30,11 @@ from dibaso_common.service_availability import ServiceDescriptor, ServiceRegistr
 from dibaso_enterprise_core_client import EnterpriseCoreClient, EnterpriseCoreConfig
 from dibaso_examples.master_data import create_or_merge_contact, force_create_contact
 from dibaso_examples.rust_hooks import _cologne_phonetic, _canonical_token
+from dibaso_workflows.contracts.statuses import TaskStatus, sql_status_list
+
+_ALREADY_TERMINATED_TASK_STATUSES_SQL = sql_status_list(
+    {TaskStatus.CANCELED, TaskStatus.ABORTED}
+)
 
 SERVICE_NAME = 'mcp-server'
 
@@ -534,7 +539,7 @@ async def rewind_run(
         if not run_row:
             return {'error': f'Run {run_id} not found'}
         await conn.execute(
-            "UPDATE workflow.biz_task_instance SET status = 'CANCELED', ended_at = $3 WHERE run_id = $1 AND node_key = $2 AND status NOT IN ('CANCELED', 'ABORTED')",
+            f"UPDATE workflow.biz_task_instance SET status = 'CANCELED', ended_at = $3 WHERE run_id = $1 AND node_key = $2 AND status NOT IN {_ALREADY_TERMINATED_TASK_STATUSES_SQL}",
             run_id, from_node_key, now,
         )
         await conn.execute(

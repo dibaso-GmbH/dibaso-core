@@ -2,17 +2,29 @@
 
 Computes next tasks, evaluates gateways via CEL, handles retry logic,
 and determines run status transitions.
+
+DETERMINISTIC ZONE
+------------------
+Code in this module is part of the native interpreter deterministic zone.
+It MUST NOT import ``random``, ``datetime.now``, ``time.time``, ``uuid.uuid4``,
+``httpx``, ``requests``, ``socket``, or ``open``. Non-determinism enters
+through explicit :class:`~dibaso_workflows.clock.Clock` and
+:class:`~dibaso_workflows.clock.JitterSource` parameters supplied by the
+scheduler. See ``libs/dibaso_workflows/src/dibaso_workflows/_sandbox_check.py``
+(idea ``sandbox_determinism_rules`` /
+``temporal_ideas_imported_to_native``).
 """
 from __future__ import annotations
 
-import random
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta
+from datetime import datetime
 from typing import Any
 
 import celpy
 import celpy.celtypes
 
 from dibaso_common.errors import AppError
+from dibaso_workflows.clock import Clock, FixedJitter, JitterSource
 from dibaso_workflows.contracts.dsl import GatewayNode, RetryPolicy, TaskNode
 from dibaso_workflows.contracts.statuses import TaskStatus, WorkflowRunStatus
 from dibaso_workflows.compiler import CompiledWorkflow
@@ -94,22 +106,30 @@ def _evaluate_cel(expression: str, context: dict[str, Any]) -> Any:
 def compute_retry_at(
     retry_policy: RetryPolicy,
     attempt_no: int,
+    *,
+    now: datetime,
+    jitter: JitterSource | None = None,
 ) -> datetime:
-    """Compute next retry time with exponential backoff and jitter."""
+    """Compute next retry time with exponential backoff and jitter.
+
+    Pure function — deterministic for identical (now, jitter) inputs. The
+    scheduler is responsible for supplying ``now`` (from a
+    :class:`~dibaso_workflows.clock.Clock`) and the ``jitter`` source, and
+    for persisting the returned timestamp before the next loop iteration.
+    """
+    if jitter is None:
+        jitter = FixedJitter(0.0)
     interval = min(
         retry_policy.initial_interval_seconds * (retry_policy.backoff_coefficient ** (attempt_no - 1)),
         retry_policy.max_interval_seconds,
     )
-    jitter = random.uniform(0, interval * 0.1)  # noqa: S311 — non-security jitter
-    return datetime.now(timezone.utc) + timedelta(seconds=interval + jitter)
+    return now + timedelta(seconds=interval + jitter.jitter(interval))
 
 
-def check_timeout(timeout_at: datetime | None, now: datetime | None = None) -> bool:
-    """Return True if the task has timed out."""
+def check_timeout(timeout_at: datetime | None, *, now: datetime) -> bool:
+    """Return True if the task has timed out as of ``now``."""
     if timeout_at is None:
         return False
-    if now is None:
-        now = datetime.now(timezone.utc)
     return now >= timeout_at
 
 

@@ -62,6 +62,15 @@ class TaskNode(BaseModel):
     output_mapping: dict[str, Any] = Field(default_factory=dict)
     ai_budget: AITaskBudget | None = None
     output_schema: OutputSchemaRef | None = None
+    compensation_task_key: str | None = Field(
+        default=None,
+        description=(
+            "Optional node_key of a task to invoke as compensation if this "
+            "task ultimately fails. The referenced node must also exist in "
+            "the same workflow. Scope: linear sagas only (see N5 in "
+            "_devel/130_native_vs_temporal.yaml)."
+        ),
+    )
 
 
 class GatewayNode(BaseModel):

@@ -1,8 +1,8 @@
 """Integration tests for the customer_ui_plugin against a live DB.
 
-Verifies that registering the plugin yields the same EntitySchema +
-list/card shapes as the legacy ui_customer_views helpers, and that
-EntityReader.read_record / list_records work over RLS-bound connections.
+Verifies that registering the plugin yields the expected EntitySchema
+and list/card shapes, and that EntityReader.read_record / list_records
+work over RLS-bound connections.
 
 These tests require Docker (skipped otherwise via the pg_env fixture).
 """
@@ -15,7 +15,7 @@ import pytest
 
 from dibaso_common.security.security_context import SecurityContext
 from dibaso_examples.customer_ui_plugin import register_customer_ui_plugin
-from dibaso_examples.ui_customer_views import (
+from dibaso_examples._customer_sql import (
     _customer_entity_schema,
     _customer_field_flags,
 )

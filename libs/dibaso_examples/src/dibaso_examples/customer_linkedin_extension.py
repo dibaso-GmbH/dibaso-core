@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 from .extension_pipeline import build_zero_downtime_delivery_pipeline
 from .extensions_model import ExtensionManifest, ExtensionPatch, build_execution_plan
 
-router = APIRouter(prefix="/v1/examples/extensions", tags=["examples", "extensions"])
+router = APIRouter(prefix="/v1/examples/extensions", tags=["examples", "extensions"])  # allowed-prefix-dup: disjoint endpoints under shared base
 
 
 CHANGE_REQUEST = {

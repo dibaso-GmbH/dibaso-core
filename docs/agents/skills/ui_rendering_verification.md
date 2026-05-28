@@ -78,6 +78,41 @@ If none of the four are available in the current environment, the
 correct action is to say so and stop, NOT to substitute upstream
 evidence.
 
+### Browser-free evidence sources (added 2026-05-28)
+
+When a real browser/container is not available (e.g. CI lane where
+`dibaso-ui-shell-1` is not running, agent sandbox without chromium),
+the following count as **partial** DOM evidence — sufficient for the
+specific claim type listed, and only that:
+
+5. **Svelte 5 SSR render** via the official `svelte/server` `render()`
+   API. The returned `body` is a real HTML string from the
+   component's server-rendering pass. Counting `data-testid` hooks in
+   that string is direct DOM observation, NOT an upstream substitute.
+   Reference suite:
+   [`apps/ui_shell/tests/component/ssr-smoke.test.ts`](../../../apps/ui_shell/tests/component/ssr-smoke.test.ts).
+   Runner: `cd apps/ui_shell && ./node_modules/.bin/vitest run tests/component`.
+   * **Covers:** structural claims (testid presence, slot rendering,
+     conditional branches that depend on `$props`/`$state` initial
+     values, fallback i18n bundle).
+   * **Does NOT cover:** `$effect` side-effects, fetch calls, dialog
+     state transitions after user input, AG-Grid row population
+     (AG-Grid is client-only).
+6. **Curl + HTMLParser probe** against a live SvelteKit shell:
+   [`scripts/check_ui_dom.py`](../../../scripts/check_ui_dom.py).
+   Walks the HTML returned by the running stack and asserts
+   `data-testid` attribute counts on real DOM nodes.
+   * **Covers:** SSR shell structure (page header, navigation, action
+     buttons, mode toggles) is present in the byte stream the browser
+     receives.
+   * **Does NOT cover:** anything that requires JS hydration,
+     including grid data, fetched lists, $effect-driven state.
+
+For client-only claims (grid populated with N rows, dialog opens on
+click, dirty-state warning fires), Playwright at
+[`tests/e2e/ui/`](../../../tests/e2e/ui/) remains the only honest
+evidence source.
+
 ## Mandatory protocol for "the user reports the page looks wrong"
 
 When the user reports a UI rendering issue, follow this protocol in
@@ -162,3 +197,25 @@ A UI change is NOT done unless:
   — "UI rendering verification" section makes this skill mandatory.
 - [docs/agents/skill_registry.md](../skill_registry.md) — lists this
   skill in the hand-curated table.
+
+## Evidence matrix (plan 120 P11)
+
+Map your claim type to the *minimum* evidence source that can justify
+it. "Sufficient" means: the AI may declare verification complete after
+producing this evidence; "Insufficient" means: must produce something
+stronger before claiming verification.
+
+| Claim type                                        | Sufficient evidence                                | Insufficient (do not accept) |
+|---------------------------------------------------|----------------------------------------------------|------------------------------|
+| Grid populated with ≥ N rows                      | Playwright `.ag-row` count assertion + screenshot  | API JSON row count; HTTP 200 |
+| Shell renders mode toggle / dialog opens          | SSR DOM probe (curl + selector) **or** Playwright  | Component unit test only     |
+| Specific column visible in grid header            | Playwright `[col-id="…"]` selector OR DOM probe    | View JSON column array       |
+| Localised label appears (en/de)                   | SSR-render test with `locale=` prop + body match   | i18n.ts unit-test only       |
+| Dialog interactive failure renders error testid   | happy-dom mount + fetch stub + selector            | SSR render alone             |
+| Empty-state copy renders                          | curl + HTMLParser probe OR Playwright              | Backend `204 No Content`     |
+| Hover/focus visual change                         | Playwright screenshot diff                         | CSS source review            |
+| Auth-gated page redirects unauthenticated user    | Playwright with cleared cookies                    | Route registration check     |
+| Form posts payload X on submit                    | Playwright form interaction + network mock         | Component code review        |
+
+If your claim is not in the matrix, default to **Playwright + screenshot**.
+Then propose the matrix row in a follow-up doc PR.

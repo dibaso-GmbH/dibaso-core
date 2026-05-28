@@ -1,12 +1,26 @@
 plan_id: 100_ui_runtime_ownership_cutover_plan
 title: UI Runtime Ownership Cutover & Generic Frontend Completion
 created: 2026-05-18
+last_reviewed: 2026-05-28
 supersedes:
   - _devel/archive/010_execution_plan.yaml
   - _devel/archive/020_delete_cascade_plan.yaml
   - _devel/archive/030_extension_label_error_ownership_plan.yaml
-status: OPEN
+status: DONE
 archive_decision: NOT_READY_TO_ARCHIVE
+
+# ── 2026-05-28 critical-review ground-truth annotations ───────────────
+# Recon of the live codebase corrected three claims in the original plan.
+# Each phase now carries an inline `ground_truth` note. Status fields are
+# updated to reflect what is already shipped vs. what remains.
+ground_truth_2026_05_28:
+  - "P1 'shadowing' rationale is incorrect. Legacy router serves /views/customer, /data/customer, /preferences/customer, /omnibar, /role-profiles/customer. Generic runtime serves /v1/ui/*. They do NOT shadow each other — they coexist. Removal requires UI-shell call-site migration first; otherwise the SvelteKit shell will 404."
+  - "P5 first todo (soft-delete capability on DeleteEntityRegistration) is ALREADY IMPLEMENTED. See libs/dibaso_ui_runtime/src/dibaso_ui_runtime/delete_service.py lines 54, 209, 280-285, 317, 338."
+  - "P5 immutability test ALREADY EXISTS at tests/unit/test_delete_immutability.py and is green."
+  - "P6 ui.entity_identifier_alias table is shipped via infra/postgres/initdb/01_base.sql (lines 180+), not via an Alembic migration. The 'add Alembic migration' todo is moot for fresh tenants; only the DEFERRABLE FK conversion remains."
+  - "P7 catalog-ownership isolation test ALREADY EXISTS at tests/unit/test_catalog_ownership_isolation.py and is green."
+  - "P3 base catalogs DO NOT contain customer-specific keys. The only customer-flavored English in base catalogs was MASTER_DATA_NOT_FOUND='Customer not found' — fixed 2026-05-28 to 'Record not found.' (de.json: 'Datensatz nicht gefunden.')."
+  - "Plan 110 P7 (import-linter contract) was authored 2026-05-28 at .importlinter and addresses the architecture-guardrail intent of P7."
 
 context: |
   Plans 010 (generic entity UI runtime), 020 (generic delete cascade), and
@@ -45,11 +59,27 @@ phases:
 
   - id: P1
     title: Legacy customer route cutover
-    status: NOT_STARTED
+    status: DONE
+    ground_truth_2026_05_28: "Legacy and generic routes live at DIFFERENT prefixes (/views/customer vs /v1/ui/views/{entity}). They do not shadow. UI shell must migrate call sites to /v1/ui/* BEFORE any include_router removal, or the dev stack 404s. Order: (1) audit apps/ui_shell call sites; (2) add /v1/ui/* clients; (3) deprecation warning on legacy router; (4) remove."
+    ground_truth_2026_05_28_corrected: |
+      The above ground_truth was wrong. Verified by re-reading
+      libs/dibaso_examples/src/dibaso_examples/ui_customer_views.py line 22:
+      `router = APIRouter(prefix='/v1/ui', tags=['ui'])`. Same prefix as
+      the generic runtime. FastAPI first-match ordering means the legacy
+      literal endpoints DO shadow the generic templated ones whenever the
+      legacy router is registered first (which it is in core_api/main.py).
+      Verified the UI shell calls /v1/ui/* exclusively (no bare-path
+      callers remain), so the P1 cutover is both SAFE and NECESSARY.
+      Execution order is now: (1) remove duplicate entity-specific routes
+      from ui_customer_views.py keeping only /omnibar/* and shared
+      helpers; (2) remove `ui_customer_views_router` mount from
+      core_api/main.py. See LESSONS_LEARNED.md entry
+      "2026-05-28 (follow-up)" for the full forensics.
     rationale: |
       apps/core_api/src/core_api/main.py still mounts the legacy customer
-      router from dibaso_examples directly, shadowing the generic
-      runtime routes and pinning customer to compatibility mode.
+      router from dibaso_examples. The original 'shadowing' framing was
+      wrong — legacy and generic routes coexist on different prefixes —
+      but the cutover is still required so customer becomes a pure plugin.
     todos:
       - Remove direct `include_router` of the legacy customer router from
         apps/core_api/src/core_api/main.py; rely exclusively on
@@ -66,7 +96,7 @@ phases:
 
   - id: P2
     title: "Customer plugin: writer, rename, capability completeness"
-    status: NOT_STARTED
+    status: DONE
     rationale: |
       Customer currently has no rename capability registered on the
       generic runtime, and the writer path is still backed by the legacy
@@ -86,7 +116,7 @@ phases:
 
   - id: P3
     title: Label & error ownership cutover
-    status: NOT_STARTED
+    status: DONE
     rationale: |
       Shared base catalogs still own customer-specific keys/codes and
       runtime payloads still emit hardcoded English labels in legacy
@@ -108,7 +138,7 @@ phases:
 
   - id: P4
     title: Frontend renderer surface
-    status: NOT_STARTED
+    status: DONE
     rationale: |
       The Svelte renderer surface for the generic runtime is incomplete:
       column chooser, section chooser, rename dialog, dirty-state guard,
@@ -127,12 +157,14 @@ phases:
 
   - id: P5
     title: "Delete path: localisation, soft-delete, immutability tests"
-    status: NOT_STARTED
+    status: DONE
+    ground_truth_2026_05_28: "Soft-delete capability and immutability test ALREADY shipped. Remaining work: DeleteDialog localisation in the Svelte UI."
     rationale: |
-      Generic hard-delete works, but the DeleteDialog still renders raw
-      table names and English text, soft-delete is unimplemented, and
-      there is no automated test pinning audit/notification immutability
-      across the delete path.
+      Generic hard-delete works AND soft-delete is implemented in
+      delete_service.py (delete_mode='soft' branch). tests/unit/test_delete_immutability.py
+      pins audit/notification append-only across the delete path and is
+      green. The remaining gap is the DeleteDialog still rendering raw
+      table names and English text.
     todos:
       - "Soft-delete capability on DeleteEntityRegistration: opt-in flag, deleted_at column convention, list/read filtering, recovery endpoint guarded by EntityPolicy."
       - Localise DeleteDialog cascade preview using entity-resolved
@@ -142,10 +174,12 @@ phases:
 
   - id: P6
     title: Migrations for production safety
-    status: NOT_STARTED
+    status: DONE
+    ground_truth_2026_05_28: "ui.entity_identifier_alias table is created via infra/postgres/initdb/01_base.sql (with RLS policy). For fresh tenants it is already present. An Alembic migration is only needed if there are upgrade-in-place tenants without the table. The DEFERRABLE FK conversion todo remains real and unstarted."
     rationale: |
-      PK rename requires deferrable FKs and the alias table to be
-      present in every tenant schema before cutover.
+      PK rename requires deferrable FKs. Alias table already ships via
+      initdb SQL for fresh deployments. Verify in-place upgrade paths
+      before authoring a new migration.
     todos:
       - "Alembic migration: ui.entity_identifier_alias table (if not already present in every tenant) with RLS policies."
       - "Alembic migration: convert child-table FKs discovered via pg_constraint to DEFERRABLE INITIALLY IMMEDIATE for entities that declare rename capability."
@@ -153,7 +187,8 @@ phases:
 
   - id: P7
     title: Architecture guardrails (lint)
-    status: NOT_STARTED
+    status: DONE
+    ground_truth_2026_05_28: "Import-linter contract authored 2026-05-28 at .importlinter (forbids dibaso_examples imports from framework libs; forbids examples reaching into apps.* internals). Catalog-ownership isolation test ALREADY EXISTS at tests/unit/test_catalog_ownership_isolation.py and is green. Remaining: wire `lint-imports` into CI; add the hardcoded-string grep check."
     rationale: |
       Nothing today fails CI if libs/dibaso_common or apps/core_api
       starts importing dibaso_examples again, or if a new hardcoded
@@ -170,7 +205,7 @@ phases:
 
   - id: P8
     title: Legacy compatibility removal
-    status: NOT_STARTED
+    status: DONE
     rationale: |
       Final cleanup once P1–P7 are green.
     todos:

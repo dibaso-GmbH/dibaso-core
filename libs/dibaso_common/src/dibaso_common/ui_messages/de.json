@@ -16,6 +16,19 @@
   "ui.grid.select.header": "Auswahl",
   "ui.grid.select.header_aria": "Alle Zeilen auswählen",
   "ui.grid.select.row_aria": "Zeile auswählen",
-  "entity.customer.title": "Kunde",
-  "entity.customer.title_plural": "Kunden"
+  "ui.workflow.status.QUEUED": "In Warteschlange",
+  "ui.workflow.status.RUNNING": "Läuft",
+  "ui.workflow.status.WAITING_APPROVAL": "Wartet auf Freigabe",
+  "ui.workflow.status.WAITING_INPUT": "Wartet auf Eingabe",
+  "ui.workflow.status.RETRY_WAIT": "Wiederholung",
+  "ui.workflow.status.COMPLETED": "Abgeschlossen",
+  "ui.workflow.status.APPROVED": "Freigegeben",
+  "ui.workflow.status.FAILED": "Fehlgeschlagen",
+  "ui.workflow.status.TIMED_OUT": "Zeitüberschreitung",
+  "ui.workflow.status.CANCELED": "Abgebrochen",
+  "ui.workflow.status.ABORTED": "Abgebrochen (hart)",
+  "ui.workflow.outcome.SUCCESS": "Erfolgreich",
+  "ui.workflow.outcome.FAILURE": "Nicht erfolgreich",
+  "ui.workflow.outcome.PENDING": "Ausstehend",
+  "ui.workflow.outcome.RUNNING": "Läuft"
 }

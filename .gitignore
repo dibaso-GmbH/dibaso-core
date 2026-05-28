@@ -66,3 +66,8 @@ coverage-html/
 htmlcov/
 # Dist artifacts
 dist/
+
+# Plan 120 P0 — e2e + Playwright artefacts (never checked in).
+tests/e2e/last_run.json
+tests/e2e/ui/.playwright-artifacts/
+playwright-report/

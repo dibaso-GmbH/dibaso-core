@@ -21,7 +21,7 @@ from .match_scoring import (
     route_match,
 )
 
-router = APIRouter(prefix="/v1/examples/master-data", tags=["examples", "master-data"])
+router = APIRouter(prefix="/v1/examples/master-data", tags=["examples", "master-data"])  # allowed-prefix-dup: disjoint endpoints under shared base
 
 
 class ContactCreateRequest(BaseModel):

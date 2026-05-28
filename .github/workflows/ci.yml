@@ -79,3 +79,59 @@ jobs:
         run: docker buildx bake -f docker-bake.hcl core-api-runtime-ft
       - name: Smoke inspect baked target
         run: echo "Built core-api-runtime-ft successfully"
+
+  # ── _devel/ planning taxonomy lint (plan 110 P1) ──
+  devel-taxonomy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5  # v4.3.1
+      - name: Set up Python 3.14
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
+        with:
+          python-version: "3.14"
+      - name: Install PyYAML
+        run: python -m pip install --upgrade pyyaml
+      - name: Lint _devel/ plans
+        run: python scripts/check_devel_plans.py
+
+      # Plan 120 P7 — guard against duplicate FastAPI prefixes
+      # at lint time (complements the runtime collision_guard).
+      - name: Lint router prefixes
+        run: python scripts/check_router_prefixes.py
+
+      # Plan 120 P5 — fail CI if a UI .svelte file regresses to a
+      # hardcoded English string (mark exceptions with // i18n-ignore).
+      - name: Lint UI hardcoded strings
+        run: python scripts/check_no_hardcoded_strings.py
+
+  # ── Import-linter (plan 100 P7 follow-up) ──
+  #
+  # Enforces architectural boundaries declared in `.importlinter`:
+  #   * Framework libs (dibaso_common, dibaso_ui_runtime, ...) must not
+  #     import dibaso_examples.
+  #   * dibaso_examples must not import apps.* (core_api, agent_api,
+  #     mcp_server, ...).
+  # Failing builds catch the canonical "extension reaches into framework"
+  # and "framework couples to example plugin" regressions early.
+  lint-imports:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5  # v4.3.1
+      - name: Set up Python 3.14
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
+        with:
+          python-version: "3.14"
+      - name: Install uv
+        run: pip install --upgrade uv
+      - name: Sync workspace (editable installs needed for import-linter)
+        run: uv sync --frozen --all-extras
+      - name: Install import-linter
+        run: uv pip install import-linter
+      - name: Run import-linter
+        # During the bring-up window this job is informational. Promote to
+        # required-status once the catalog of legitimate cross-imports has
+        # been cleared. Tracked in plan 100 P7 follow-up.
+        continue-on-error: true
+        run: uv run lint-imports

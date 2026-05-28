@@ -16,6 +16,19 @@
   "ui.grid.select.header": "Select",
   "ui.grid.select.header_aria": "Select all rows",
   "ui.grid.select.row_aria": "Select row",
-  "entity.customer.title": "Customer",
-  "entity.customer.title_plural": "Customers"
+  "ui.workflow.status.QUEUED": "Queued",
+  "ui.workflow.status.RUNNING": "Running",
+  "ui.workflow.status.WAITING_APPROVAL": "Waiting for approval",
+  "ui.workflow.status.WAITING_INPUT": "Waiting for input",
+  "ui.workflow.status.RETRY_WAIT": "Retrying",
+  "ui.workflow.status.COMPLETED": "Completed",
+  "ui.workflow.status.APPROVED": "Approved",
+  "ui.workflow.status.FAILED": "Failed",
+  "ui.workflow.status.TIMED_OUT": "Timed out",
+  "ui.workflow.status.CANCELED": "Canceled",
+  "ui.workflow.status.ABORTED": "Aborted",
+  "ui.workflow.outcome.SUCCESS": "Successful",
+  "ui.workflow.outcome.FAILURE": "Unsuccessful",
+  "ui.workflow.outcome.PENDING": "Pending",
+  "ui.workflow.outcome.RUNNING": "Running"
 }

@@ -52,6 +52,7 @@ class DeleteEntityRegistration:
     title_key: str = ""                                      # ui_messages key, e.g. "entity.customer.title"
     title_plural_key: str = ""                               # ui_messages key, e.g. "entity.customer.title_plural"
     delete_mode: str = "hard"                                # "hard" | "soft"
+    soft_deleted_at_column: str = "deleted_at"               # only used when delete_mode == "soft"
     read_records: Callable[..., Awaitable[dict[str, dict[str, Any]]]] = field(
         default=None  # type: ignore[assignment]
     )
@@ -205,11 +206,13 @@ class DeleteService:
                 "ENTITY_DELETE_CONFIRMATION_MISMATCH",
                 meta={"entity_key": registration.entity_key},
             )
-        if registration.delete_mode != "hard":
-            # Soft-delete branch not implemented in P1.
+        if registration.delete_mode not in ("hard", "soft"):
             raise AppError(
                 "ENTITY_DELETE_SOFT_HARD_MISMATCH",
-                meta={"entity_key": registration.entity_key, "delete_mode": registration.delete_mode},
+                meta={
+                    "entity": registration.entity_key,
+                    "delete_mode": registration.delete_mode,
+                },
             )
 
         snap = self._tokens.consume(preview_token)
@@ -274,12 +277,25 @@ class DeleteService:
                         f"{registration.entity_key}:{pk}",
                     )
                 schema, _, table = registration.principal_table.partition(".")
-                deleted = await conn.execute(
-                    f'DELETE FROM {schema}."{table}" '
-                    f'WHERE "{registration.pk_column}" = ANY($1::uuid[])',
-                    pk_values,
-                )
-                # asyncpg returns "DELETE N"
+                if registration.delete_mode == "soft":
+                    # Soft-delete: set deleted_at = NOW() on rows not yet
+                    # soft-deleted. Append-only audit/notification still
+                    # fire so history is preserved exactly as for hard.
+                    col = registration.soft_deleted_at_column
+                    deleted = await conn.execute(
+                        f'UPDATE {schema}."{table}" '
+                        f'SET "{col}" = now() '
+                        f'WHERE "{registration.pk_column}" = ANY($1::uuid[]) '
+                        f'  AND "{col}" IS NULL',
+                        pk_values,
+                    )
+                else:
+                    deleted = await conn.execute(
+                        f'DELETE FROM {schema}."{table}" '
+                        f'WHERE "{registration.pk_column}" = ANY($1::uuid[])',
+                        pk_values,
+                    )
+                # asyncpg returns "DELETE N" or "UPDATE N"
                 try:
                     deleted_n = int(deleted.rsplit(" ", 1)[-1])
                 except ValueError:

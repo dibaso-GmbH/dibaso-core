@@ -10,6 +10,22 @@ CREATE SCHEMA IF NOT EXISTS platform;
 CREATE SCHEMA IF NOT EXISTS audit;
 CREATE SCHEMA IF NOT EXISTS collab;
 
+-- A non-superuser application role used by RLS-isolation tests (and intended
+-- for runtime app connections in deployments where the bootstrap user is a
+-- superuser). Postgres bypasses RLS for superusers and for the table owner
+-- even when ``FORCE ROW LEVEL SECURITY`` is set, so any test that wants to
+-- exercise tenant isolation MUST connect (or ``SET ROLE``) as this role.
+-- Schema-level GRANTs are issued by ``99_grants.sql`` after every schema has
+-- been created by the preceding init scripts.
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'dibaso_app') THEN
+    CREATE ROLE dibaso_app NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE
+      LOGIN PASSWORD 'dibaso_app';
+  END IF;
+END
+$$;
+
 -- Session helpers (tenant/principal are injected by the app per DB connection)
 -- Example (asyncpg):
 --   SELECT set_config('app.tenant_id', '<uuid>', true);

@@ -1,0 +1,1052 @@
+schema_version: "2.0"
+id: "dibaso-130-native-vs-temporal"
+title: "130 — Native dibaso_workflows vs Temporal: long-term engine strategy and migration gates"
+status: "IN_PROGRESS"
+owner: "platform_team"
+last_reviewed: "2026-05-28"
+related:
+  - "libs/dibaso_workflows/"
+  - "apps/job_worker/"
+  - "apps/core_api/src/core_api/workflow_api.py"
+  - "apps/core_api/alembic/versions/0004_business_workflow_schema.py"
+  - "apps/core_api/alembic/versions/0008_native_workflow_engine_hardening.py"
+  - "libs/dibaso_workflows/src/dibaso_workflows/contracts/engine.py"
+  - "libs/dibaso_workflows/src/dibaso_workflows/contracts/statuses.py"
+  - "libs/dibaso_workflows/src/dibaso_workflows/clock.py"
+  - "libs/dibaso_workflows/src/dibaso_workflows/replayer.py"
+  - "libs/dibaso_workflows/src/dibaso_workflows/_sandbox_check.py"
+  - "libs/dibaso_workflows/src/dibaso_workflows/testing.py"
+  - "tests/unit/test_workflow_native_hardening.py"
+  - "tests/unit/test_workflow_statuses.py"
+  - "tests/integration/test_workflow_native_hardening.py"
+
+execution_log:
+  - date: "2026-05-28"
+    author: "copilot+platform_team"
+    summary: "Native track N0–N6, N9, N10 implemented and validated. Unit: 559/559 green. Docker integration: 4/4 green (alembic upgrade 0001→0008 against fresh Postgres, event_key idempotency proven by partial unique index, materialize_next_tasks progresses linear DAG, cancellation gate blocks new materialization). Status hardcoded SQL lists removed from scheduler.py, core_api/workflow_api.py, mcp_server/main.py, job_worker/workflow_jobs.py — all derived from contracts/statuses.py via sql_status_list(). Regression guard test_no_call_site_uses_hardcoded_status_in_lists prevents reintroduction."
+    closed_items:
+      - "N0_contracts_and_invariants"
+      - "N1_native_gap_regression_tests"
+      - "N2_native_dag_progression"
+      - "N3_deterministic_retry_timer_and_clock"
+      - "N4_task_kind_reality_check"
+      - "N5_human_signals_cancel_and_rewind (DSL + SQL + cancel gate; HTTP routes pending—see open_followups)"
+      - "N6_native_observability_and_operations (schema + heartbeat helpers; Grafana dashboards pending)"
+      - "N9_native_replayer_and_versioning (CURRENT_INTERPRETER_VERSION + INTERPRETER_PATCHES + NativeReplayer)"
+      - "N10_native_sandbox_visibility_and_time_skipping (AST scanner replaces runtime sandbox; native_time_skipping fixture)"
+    open_followups:
+      - "Wire POST /v1/workflows/runs/{id}/signals/{name}, /tasks/{node_key}/submit, GET /v1/workflows/runs/{id}/state in core_api (envelopes already defined in contracts/engine.py)."
+      - "Grafana dashboards + runbook for stuck tasks/heartbeats (data model + sweepers shipped)."
+      - "N7 Temporal spike (deferred until promotion gate triggers)."
+  - date: "2026-05-28"
+    summary: "Status taxonomy hardened: WorkflowRunStatus/TaskStatus enums backed by StatusMeta (outcome, terminality, color, i18n key). Outcome classification SUCCESS/FAILURE/PENDING/RUNNING with derive_task_outcome(status, error_code) rule (error_code wins over terminal status). i18n labels added to en.json + de.json under ui.workflow.status.* and ui.workflow.outcome.*. sql_status_list() renders enum sets as deterministic SQL IN-literals."
+  - date: "2026-05-28"
+    summary: "Restored archived alembic revisions (20260226_0001/0002/0003) chained after 0008. Added FORCE ROW LEVEL SECURITY to core.items/inventory_ledger/unpaid_invoices and a non-superuser dibaso_app role + 99_grants.sql so RLS isolation can actually be demonstrated (Postgres bypasses RLS for superusers/owners even with FORCE)."
+
+
+assessment:
+  audited_at: "2026-05-28"
+  conclusion: "The first HYBRID verdict was directionally useful but too decisive. Long-term strategy should be staged native-first with Temporal-compatible contracts: harden a bounded dibaso-native runner now, prove it with end-to-end tests and benchmarks, and keep Temporal as the promotion path when replay/versioning/timer/signal/scale requirements exceed the native subset."
+  verified_correct_findings:
+    - "Native DAG progression is incomplete: workflow_ready_task_loop completes/fails a claimed task and updates run status, but never calls compute_next_tasks() or creates downstream biz_task_instance rows. Multi-step workflows currently stall after the root task."
+    - "Native executors remain placeholder-heavy: agent_tool/system_step/external_call return deterministic stubs; robot_call raises NotImplementedError; only ai_step and human_form have meaningful behavior."
+    - "Native retry timing is non-deterministic (random jitter + datetime.now in compute_retry_at); there is no replay verifier or sandbox."
+    - "Temporal Server is MIT-licensed, self-hostable, and can use PostgreSQL persistence; the Python SDK has deterministic replay, patching, signals, queries, updates, cancellation, timers, activity heartbeats, time-skipping tests, and Replayer support."
+  corrected_findings:
+    - "Temporal Python versioning uses workflow.patched() / workflow.deprecate_patch() and Worker Versioning. `getVersion()` is not the Python SDK API and must not appear in implementation guidance."
+    - "The compiler must NOT dynamically register a workflow class per YAML definition. Temporal workers register workflow types at process start. The safe architecture is one static `DibasoDSLWorkflow` (or a dynamic workflow fallback only if absolutely needed) whose input is a frozen, JSON-serializable compiled definition snapshot."
+    - "Gateway CEL evaluation should not run inside workflow code until cel-python is proven sandbox-safe and deterministic. MVP should evaluate gateways through a pure activity whose result is recorded in Event History."
+    - "Do not drop biz_task_instance in the first Temporal cutover. Keep it as a read/model compatibility projection until all UI/API consumers use biz_run_event + Temporal metadata."
+
+long_term_reassessment:
+  triggered_by: "User challenge: Temporal is open source, so maybe dibaso can reproduce the useful parts without adding a service dependency; also verify fit with Rust, Python 3.14, Wasm notifications, RLS, and current repo architecture."
+  conclusion: "Do not approve an unconditional Temporal migration today. Approve engine-neutral contracts and native hardening first. Temporal remains the reference implementation and escape hatch for durable-execution requirements that are not strategic for dibaso to own."
+  open_source_does_not_make_temporal_cheap_to_clone:
+    - "Reading Temporal source can guide design, but reproducing it means owning an event-sourced history service, matching/task queues, worker protocol, workflow replay, deterministic SDK restrictions, heartbeats, cancellation semantics, versioning, visibility, admin tooling, and a long compatibility tail."
+    - "The cheap part is copying interface ideas. The expensive part is proving correctness across crashes, retries, worker upgrades, partial outages, long timers, and old histories. That proof burden would move onto the dibaso team."
+    - "A private Temporal-like engine also becomes a permanent product: every Python/runtime/Postgres/Rust/Wasm change must be tested against replay and scheduling invariants."
+  repository_fit:
+    rust: "The active Rust workspace is for hot-path helpers and thin Python bindings, not a service-orchestration substrate. Temporal's Python SDK already uses Rust sdk-core internally, so Rust is not a mismatch; however adopting it adds an external Rust wheel/runtime to the deployment path that must be tested under Python 3.14."
+    python_314: "The repo targets Python 3.14. Temporal Python says Python 3.9+, but Python 3.14 support must be verified with an actual install/import/worker spike before dependency adoption. Native hardening can proceed immediately without that gate."
+    wasm: "The wasm/ directory is currently a planned placeholder for a future Wasm Skills runtime, not a production notification or workflow runtime. Workflow strategy should keep Wasm as a future activity/task-kind implementation detail, not as the orchestration engine foundation."
+    notifications: "Collaboration notifications already flow through collab.notification_event -> inbox -> job_worker delivery. This is orthogonal to Temporal; both native and Temporal paths must emit notifications through dibaso activities/services, never directly from deterministic workflow code."
+    rls: "Postgres RLS remains the security boundary. Temporal namespaces/search attributes cannot replace rls_connection(SecurityContext); all DB side effects must stay in dibaso-owned activity/executor code."
+  long_term_recommendation: "Build a bounded native workflow engine for the near term, but design every new contract so it can be run by either the native scheduler or a Temporal adapter. Promote Temporal only for workflows needing deterministic replay, durable timers/signals, in-flight orchestration-code versioning, high concurrency, or operator-grade history inspection."
+  decision_name: "STAGED_NATIVE_FIRST_WITH_TEMPORAL_COMPATIBLE_CONTRACTS"
+
+# ---------------------------------------------------------------------------
+# RECOMMENDATION (verdict first — phases below are the execution plan)
+# ---------------------------------------------------------------------------
+recommendation:
+  verdict: "STAGED NATIVE-FIRST WITH TEMPORAL-COMPATIBLE CONTRACTS — keep dibaso_workflows as the source workflow product, harden the native runner to a deliberately bounded subset, and keep Temporal as the promotion path for durable-execution requirements that would be too costly to reproduce."
+  short_form: "Do not drop the native engine today; do not build an unbounded private Temporal. Stabilize native contracts first, then decide with gates."
+  confidence: "medium-high for the staged strategy; low for an immediate mandatory Temporal cutover until Python 3.14, performance, payload, and operations gates pass"
+
+  why_not_keep_pure_native:
+    - "These are blockers to calling the current native engine production-grade; they are not by themselves proof that Temporal must be adopted immediately."
+    - "dibaso_workflows currently has placeholder executors for agent_tool, system_step, robot_call, external_call (see executors/*.py; only ai_step and human_form have meaningful behavior). Native hardening must either implement each task kind or reject it explicitly at compile time."
+    - "compute_next_tasks/evaluate_gateway in runtime.py are not wired into the worker loop. DAG progression after a completed task is the first native-hardening milestone."
+    - "There is no in-flight orchestration-code versioning story. Definition rows are immutable, which protects business DSL changes, but native engine code changes still need either compatibility rules, run-to-completion constraints, or a Temporal-style promotion path."
+    - "No first-class compensation/saga contract exists. A bounded native subset may support explicit compensation tasks, but full replay-safe saga semantics should trigger Temporal evaluation."
+    - "Determinism is informally enforced (random jitter in compute_retry_at, wall-clock calls, no replay verifier, no sandbox, no deterministic time API). Native MVP must remove nondeterministic scheduler decisions or persist them before use."
+    - "The polling-loop scheduler (SELECT FOR UPDATE SKIP LOCKED) can be acceptable for modest short-lived workflows, but it is not a long-term substitute for sharded history/task-queue infrastructure if dibaso needs high concurrency, fair scheduling, long timers, or high fan-out."
+    - "Scheduler tests are unit-only; no end-to-end test progresses a run through more than one task. This is a release blocker for native maturity, not automatically an adoption mandate for Temporal."
+    - "Engineering opportunity cost remains real: copying Temporal concepts is fine; owning Temporal-grade correctness forever is a multi-quarter platform commitment."
+
+  why_not_drop_dibaso_workflows_entirely:
+    - "YAML DSL (WorkflowDefinitionDSL) is a low-code surface that business analysts can edit — Temporal alone forces Python code-as-workflow."
+    - "biz_workflow_definition + biz_run_event + biz_task_attempt tables are already integrated with audit, collaboration notifications, RLS, and the OmnibarService. Throwing this away breaks tenant-scoped visibility."
+    - "ai_step has dibaso-specific behavior (AIRuntimeService routing, ai_budget with deadline_ms/max_repair_attempts, structured-output repair loop, WF_AI_PROVIDER_FAILED / WF_AI_OUTPUT_INVALID error contract) not in Temporal."
+    - "MCP server (apps/mcp_server) already exposes workflow control via the dibaso API — keep this surface stable."
+    - "RLS multi-tenancy: every dibaso DB call uses rls_connection(SecurityContext). Temporal namespaces do not propagate Postgres RLS — we must keep the per-activity rls_connection wrapper."
+
+  target_shape:
+    domain_layer: "WorkflowDefinitionDSL, AI-budget contracts, RLS-bound side effects, biz_run_event audit, task/run projections, MCP/API surface, and collaboration notifications remain dibaso-owned regardless of engine."
+    engine_neutral_contracts: "Compiler emits a frozen JSON-serializable execution snapshot plus typed task inputs/results, idempotency keys, signal/update envelopes, payload policy, and event projection contracts. The native runner and any Temporal adapter must both consume these contracts."
+    native_engine_track: "Default near-term runtime. Implement DAG progression, gateway decisions, deterministic retry scheduling, durable timers sufficient for short/medium workflows, human-form resume, cancellation, explicit unsupported-task rejection, idempotent event writes, and multi-step E2E tests."
+    temporal_adapter_track: "Conditional runtime. Build only after native contracts exist and after a Python 3.14/performance/operations spike passes. One static `DibasoDSLWorkflow` interprets the same frozen snapshot and dispatches task nodes to typed dibaso activities."
+    state_of_record:
+      native_default: "workflow.biz_workflow_run + biz_task_instance + biz_task_attempt + biz_run_event remain the operational and business state for native runtime."
+      temporal_if_promoted: "Temporal Event History becomes operational state for temporal runs; dibaso tables remain business/audit/projection state and compatibility surface."
+      reconciliation: "Every side-effecting task writes a biz_run_event row with an event_key idempotency guard. For Temporal, workflow_id should equal biz_workflow_run.run_id and Temporal metadata is stored in a link/projection table."
+    multi_tenancy: "RLS remains enforced at the dibaso DB access layer. If Temporal is adopted, start with pooled namespaces + tenant_id metadata unless namespace-per-tenant is proven cheap enough at target scale."
+    ai_step_lives_in: "The same AIRuntimeService-backed ai_step implementation is used in native executors and Temporal activities. ai_budget.deadline_ms maps to activity timeout only; max_repair_attempts remains the structured-output repair loop and must not be conflated with Temporal activity retry attempts."
+
+  cost_estimate:
+    native_bounded_subset:
+      estimate: "4-8 weeks"
+      scope: "Wire downstream tasks, gateway progression, deterministic retry timestamps, human-form resume, cancellation, idempotent event_key writes, explicit unsupported task-kind rejection, and E2E tests for linear/gateway/retry/timer/human/AI workflows."
+    native_temporal_grade_engine:
+      estimate: "3-6 engineer-quarters or more"
+      scope: "Replay/history verification, deterministic sandbox or equivalent restrictions, worker versioning, durable signals/queries/updates, heartbeats, long timers, high-scale queueing, visibility UI, reset/rewind semantics, and compatibility tooling."
+    temporal_adapter_after_contracts:
+      estimate: "6-10 weeks after native contracts stabilize"
+      scope: "Self-hosted Temporal service, Python SDK integration, static interpreter workflow, dibaso activities, client provider, schema links, payload codec, observability, E2E/replay CI, and rollout controls."
+    additive_dependencies:
+      - "Native-first path: no new stateful service."
+      - "Temporal path if promoted: Temporal server (self-hosted Docker image, Postgres-backed) plus temporalio Python SDK wheel containing Rust sdk-core."
+    operational_overhead:
+      - "Native-first path: no additional stateful workflow service; operational risk stays in the existing Postgres + job_worker shape."
+      - "Temporal path if promoted: +1 stateful service (Temporal server) backed by a separate Temporal database/schema in the existing Postgres cluster, so no new datastore technology but no sharing of dibaso RLS tables."
+      - "Temporal path if promoted: +1 worker pool (Temporal Worker process per tenant pool or per task queue) alongside or eventually replacing native workflow loops for promoted workflow classes."
+    code_to_delete:
+      - "Native-first path: do not delete scheduler.py or workflow_jobs.py; harden them behind engine-neutral contracts."
+      - "Temporal path if promoted and after all active native runs close: deprecate native scheduling loops, but keep pure compiler/DAG tests as regression fixtures."
+    code_to_keep:
+      - "libs/dibaso_workflows/src/dibaso_workflows/contracts/dsl.py (the DSL is the user-facing API)."
+      - "libs/dibaso_workflows/src/dibaso_workflows/compiler.py (extended to emit an engine-neutral execution snapshot and, conditionally, Temporal interpreter input)."
+      - "libs/dibaso_workflows/src/dibaso_workflows/executors/ai_step.py (native executor remains; also wrapped as a Temporal activity if Temporal is promoted)."
+      - "biz_workflow_definition / biz_workflow_run / biz_task_attempt / biz_run_event tables (business event sourcing)."
+
+  risks_and_mitigations:
+    - risk: "False economy from cloning Temporal because it is open source."
+      mitigation: "Use Temporal source/docs as design input, but commit only to a bounded native subset unless the team explicitly funds a multi-quarter durable-execution platform effort."
+    - risk: "Python 3.14 compatibility with temporalio wheel/Rust sdk-core is assumed but not proven."
+      mitigation: "Make import, worker startup, time-skipping test, and minimal activity execution under `.venv/bin/python3` / Python 3.14 a hard P0 gate before adding Temporal as a required dependency."
+    - risk: "Wasm roadmap is mistaken for an existing workflow runtime."
+      mitigation: "Treat Wasm as a future task/activity execution backend only. Orchestration remains native scheduler or Temporal; Wasm tasks must report through the same activity/executor contract."
+    - risk: "Data residency — workflow inputs/outputs flow through Temporal server's Event History."
+      mitigation: "Only applies if Temporal is promoted. Configure DataConverter.payload_codec with AES-GCM using per-tenant keys. Treat SDK ExternalStorage as experimental; prefer explicit Garage references written by activity code for large business payloads until retrieve-after-restart tests pass."
+    - risk: "Dual state during cutover — biz_workflow_run still authoritative until activities are wired."
+      mitigation: "Feature flag DIBASO_TEMPORAL_ENABLED=1; per-definition opt-in via biz_workflow_definition.runtime='temporal' column."
+    - risk: "On-prem deployment complexity grows (one more service)."
+      mitigation: "Ship Temporal as a compose service in compose/docker-compose.yml; use Postgres persistence (already deployed); document in TECHNICAL_README.md."
+    - risk: "Vendor lock-in to Temporal."
+      mitigation: "Engine-neutral contracts reduce lock-in. Do not claim Temporal replacement is ~500 LoC; realistic replacement includes client/provider code, worker bootstrap, payload codec, schema links, observability, API branching, and tests."
+    - risk: "Team learning curve."
+      mitigation: "Temporal docs are comprehensive; Python SDK has a sandbox that catches non-determinism at dev time. Plan budgets an explicit compatibility spike before production adoption."
+    - risk: "License / governance — depending on a vendor-led OSS."
+      mitigation: "Temporal Server and SDKs are MIT-licensed; persistence backend is plain Postgres; we own the operational data. No Temporal Cloud commitment."
+
+  alternatives_considered:
+    - name: "Bounded native engine with Temporal-compatible contracts"
+      verdict: "ACCEPTED"
+      reason: "Best long-term fit for current evidence: minimal new operations burden, preserves RLS/collaboration/AI architecture, lets dibaso ship short/medium business workflows, and keeps a clean Temporal adoption path if durable-execution demands grow."
+    - name: "Build out native engine to feature parity with Temporal"
+      verdict: "REJECTED"
+      reason: "Estimated effort: 3-6+ engineer-quarters to reach Temporal-grade guarantees (deterministic replay, sandbox, sharded history, time-skipping tests, in-flight versioning, child workflows, signals, queries, schedules, saga). Source availability reduces discovery cost, not ownership cost."
+    - name: "Drop dibaso_workflows entirely, code-as-workflow only"
+      verdict: "REJECTED"
+      reason: "Loses YAML low-code surface, audit-event integration, AI-budget contracts, RLS-bound activity model. Business stakeholders cannot read Python workflow files."
+    - name: "Adopt Prefect / Airflow / Dagster instead"
+      verdict: "REJECTED"
+      reason: "Prefect/Airflow target data pipelines, not long-running business workflows with signals/queries/timers. None offer Temporal's deterministic replay guarantee or per-workflow versioning. Dagster is asset-graph oriented — wrong shape."
+    - name: "Hosted Temporal Cloud"
+      verdict: "DEFERRED"
+      reason: "On-prem requirement (vLLM, Postgres, Keycloak all self-hosted). Revisit if/when SaaS becomes viable; the code change is zero (same SDK)."
+
+# ---------------------------------------------------------------------------
+# COMPARISON MATRIX (evidence behind the recommendation)
+# ---------------------------------------------------------------------------
+comparison:
+  determinism_and_replay:
+    dibaso: "No replay. random.jitter() in compute_retry_at. No deterministic time API. No sandbox. Workflows progress is whatever the worker loop does at the moment."
+    temporal: "Replay-first. Workflow code re-executed against Event History on every recovery. Sandbox (workflow_sandbox.SandboxedWorkflowRunner) intercepts non-deterministic stdlib calls. Temporal provides workflow-safe time/timer utilities and records activity results in Event History. Replayer can validate past histories against new code."
+    winner: "temporal"
+
+  in_flight_versioning:
+    dibaso: "biz_workflow_definition is immutable; new versions = new definition rows. NO migration path for runs that started under v1 when v2 ships."
+    temporal: "Python SDK supports workflow.patched('change-id') / workflow.deprecate_patch('change-id') and Worker Versioning. Replayer validates that pre-existing histories still produce the same commands."
+    winner: "temporal"
+
+  state_persistence:
+    dibaso: "Postgres-only, custom schema (biz_workflow_run + biz_task_instance + biz_task_attempt + biz_run_event), state-table+append-only mix."
+    temporal: "Postgres / MySQL / Cassandra. Sharded history service. Event-sourced (true append-only Event History; mutable state is materialized projection). Workflow execution cache for hot runs."
+    winner: "temporal (operational maturity)"
+    note: "dibaso schema stays as a BUSINESS event log; Temporal becomes the OPERATIONAL state."
+
+  scheduling_and_queueing:
+    dibaso: "Single-process asyncio polling (workflow_trigger_loop, workflow_ready_task_loop, workflow_timeout_sweeper_loop). SELECT FOR UPDATE SKIP LOCKED per tenant. No backpressure, no fair scheduling across tenants, no priority queues."
+    temporal: "Task queues with long-polling workers. Per-queue worker pools. sticky_queue cache. Configurable max_concurrent_workflow_tasks / max_concurrent_activities. Rate limiting per task queue."
+    winner: "temporal"
+
+  retries_and_timeouts:
+    dibaso: "RetryPolicy + TimeoutPolicy in DSL. fail_task applies retry_policy_json. Workflow-level global timeout not enforced."
+    temporal: "RetryPolicy on activity (initial_interval, backoff_coefficient, maximum_attempts, maximum_interval, non_retryable_error_types). schedule_to_start_timeout / start_to_close_timeout / schedule_to_close_timeout / heartbeat_timeout. Workflow execution timeout AND run timeout."
+    winner: "temporal"
+
+  cancellation_and_signals:
+    dibaso: "cancel_run API exists. No external signal mechanism for in-flight workflows. No queries."
+    temporal: "First-class signals (workflow.signal), queries (workflow.query), updates (workflow.update with validators). Cancel propagates as asyncio.CancelledError with shield() escape hatch."
+    winner: "temporal"
+
+  compensation_and_saga:
+    dibaso: "Not implemented."
+    temporal: "Idiomatic via try/finally inside workflow + compensation activities. No special primitive needed; the deterministic replay makes it correct."
+    winner: "temporal"
+
+  ai_step_support:
+    dibaso: "Native first-class: ai_budget (max_tokens/deadline_ms/max_repair_attempts/temperature/seed), output_schema, structured-output repair loop, WF_AI_PROVIDER_FAILED + WF_AI_OUTPUT_INVALID error mapping, AIRuntimeService routing (vllm_remote etc.)."
+    temporal: "No native AI primitives. Has OpenAI Agents SDK integration, LangGraph integration, Pydantic AI integration — but they assume direct provider calls."
+    winner: "dibaso (kept as activity wrapper around AIRuntimeService)"
+
+  multi_tenancy:
+    dibaso: "Postgres RLS via rls_connection(SecurityContext) on every DB call. Tenant_id is the primary security boundary."
+    temporal: "Namespaces (one tenant per namespace possible, but expensive at scale). Search Attributes for tenant_id. No DB-level RLS — security must be enforced at activity boundary."
+    winner: "tie — Temporal namespaces orthogonal; RLS preserved by keeping activities as the DB-access layer."
+
+  observability:
+    dibaso: "OTel spans in worker loops + API. Structured logs. biz_run_event audit table. No UI."
+    temporal: "Built-in Web UI showing Event History, pending activities, retries, stack traces. OTel metrics + tracing via TracingInterceptor. Search Attributes for ad-hoc filtering."
+    winner: "temporal"
+
+  testing_ergonomics:
+    dibaso: "Unit tests only (test_workflow_contracts, test_workflow_runtime). No integration test progresses a run E2E. Building one is non-trivial (need to mock 3 async loops + DB)."
+    temporal: "WorkflowEnvironment.start_time_skipping() — runs entire workflow in milliseconds with skipped timers. Mockable activities. Replayer for regression-checking against captured histories."
+    winner: "temporal"
+
+  dsl_authoring:
+    dibaso: "YAML DSL editable by non-developers. Definitions are stored, versioned, validated against Pydantic models."
+    temporal: "Code-as-workflow only. No YAML / no-code surface."
+    winner: "dibaso (keep)"
+
+  operational_complexity:
+    dibaso: "Zero new services — uses our existing Postgres + asyncio worker."
+    temporal: "+1 service (temporal server). +1 worker process pattern. +1 admin UI port."
+    winner: "dibaso"
+    note: "But this is a one-time cost paid in exchange for the durability/replay/versioning benefits."
+
+  license:
+    dibaso: "AGPL (this repo)."
+    temporal: "MIT (server + SDKs)."
+    winner: "tie"
+
+# ---------------------------------------------------------------------------
+# EXECUTION PHASES (staged native-first strategy)
+# ---------------------------------------------------------------------------
+phases:
+
+  P0_evidence_and_contracts:
+    title: "Evidence + engine-neutral contracts"
+    status: "PROPOSED"
+    goal: "Stop arguing from preference. Create the contracts and tests that let native and Temporal be compared against the same behavior."
+    deliverables:
+      - "Engine-neutral compiled workflow snapshot contract."
+      - "Task input/result, signal/update, event projection, idempotency key, and payload policy contracts."
+      - "Regression test proving current native multi-step runs stall after the root task, or an implementation that fixes it."
+      - "Baseline metrics for current native scheduler: cold boot, one-task latency, multi-step latency after fix, retry latency, DB query count."
+    success_criteria:
+      - "A reviewer can run one test suite that defines expected behavior independent of engine."
+      - "No new required service dependency has been added."
+    blocker_if_fails: "Do not add Temporal or continue native expansion until the behavior contract is clear."
+
+  P1_native_bounded_engine:
+    title: "Harden native runner to the bounded production subset"
+    status: "PROPOSED"
+    depends_on: ["P0_evidence_and_contracts"]
+    work:
+      - "Wire compute_next_tasks/evaluate_gateway into workflow_ready_task_loop and create downstream biz_task_instance rows idempotently."
+      - "Persist retry_at decisions; remove random/wall-clock nondeterminism from pure runtime helpers or pass clock/jitter as explicit inputs."
+      - "Implement durable timer handling sufficient for short/medium business workflows."
+      - "Model human_form resume through a stable submit endpoint and event projection."
+      - "Implement cancellation propagation at run/task level."
+      - "Reject unsupported task_kinds at compile time instead of returning successful placeholder outputs."
+      - "Add event_key unique idempotency guard to biz_run_event."
+    out_of_scope:
+      - "No claim of deterministic replay or Temporal-grade in-flight orchestration-code migration."
+
+  P2_native_e2e_and_security:
+    title: "Native E2E, RLS, and notification proof"
+    status: "PROPOSED"
+    depends_on: ["P1_native_bounded_engine"]
+    work:
+      - "E2E tests for linear multi-step, gateway branch, retry, timeout, cancel, human_form submit, ai_step, and tenant isolation."
+      - "Verify notifications still flow through collab.notification_event -> inbox -> job_worker delivery."
+      - "Verify RLS tenant A cannot read or mutate tenant B runs/tasks/events."
+      - "Add a benchmark report comparing native before/after hardening."
+    acceptance:
+      - "Native runner may be used for short/medium workflows only if this suite is green."
+
+  P3_temporal_compatibility_spike:
+    title: "Temporal compatibility spike using the same contracts"
+    status: "PROPOSED"
+    depends_on: ["P0_evidence_and_contracts"]
+    work:
+      - "Install/import temporalio under the repo's Python 3.14 environment."
+      - "Start one self-hosted Temporal dev service against isolated Postgres persistence."
+      - "Run one linear workflow and one timer/human-form workflow through a static interpreter consuming the engine-neutral snapshot."
+      - "Measure cold boot delta, p50/p95 start-to-complete latency, worker memory, payload size behavior, and failure/retry behavior."
+      - "Verify Temporal worker does not bypass rls_connection or collaboration notification rules."
+    success_criteria:
+      - "Python 3.14 import and worker startup pass."
+      - "Temporal path produces equivalent biz_run_event projection for the same contract fixture."
+      - "Operational overhead and latency are documented, not assumed."
+
+  P4_long_term_decision_gate:
+    title: "Decide native-only subset vs Temporal promotion"
+    status: "PROPOSED"
+    depends_on: ["P2_native_e2e_and_security", "P3_temporal_compatibility_spike"]
+    work:
+      - "Keep native as default if workflows remain short/medium-lived, E2E passes, SKIP LOCKED queue metrics are acceptable, and manual remediation/rewind is preferred over replay."
+      - "Promote Temporal for any workflow class requiring long timers, high signal/update frequency, deterministic replay, in-flight orchestration-code versioning, heartbeats, high fan-out, or operator-grade event-history inspection."
+      - "Record decision in docs/architecture/workflow_engine.md and update this plan status."
+    acceptance:
+      - "Decision is based on test and benchmark evidence, not general claims about Temporal maturity or dependency aversion."
+
+  P5_temporal_adapter_if_promoted:
+    title: "Conditional Temporal adapter implementation"
+    status: "PROPOSED"
+    depends_on: ["P4_long_term_decision_gate"]
+    work:
+      - "Use the conditional_temporal_adapter_plan below."
+      - "Keep native runtime available for definitions that do not require Temporal semantics."
+      - "No production cutover until payload encryption, RLS tests, replay tests, and rewind/reset decision are complete."
+
+  P6_native_operations_if_kept:
+    title: "Native operations if native remains default"
+    status: "PROPOSED"
+    depends_on: ["P4_long_term_decision_gate"]
+    work:
+      - "Document supported workflow shapes and explicit non-goals."
+      - "Add dashboards for queue backlog, retry count, task age, timeout count, and stuck run detection."
+      - "Add runbooks for stuck tasks, idempotency conflicts, manual compensation, and safe rewind."
+      - "Schedule periodic re-evaluation against Temporal promotion criteria."
+
+# ---------------------------------------------------------------------------
+# TEMPORAL PHILOSOPHY IDEAS IMPORTED INTO DIBASO NATIVE
+# ---------------------------------------------------------------------------
+# These are concepts proven valuable by Temporal that dibaso adopts WITHOUT
+# adopting Temporal as a runtime. Each idea is mapped to a concrete native
+# realization and to the native phase that implements it. Importing the idea
+# is in the dibaso_native track; it does NOT pull in temporalio, the Temporal
+# server, or any Temporal SDK dependency.
+temporal_ideas_imported_to_native:
+
+  deterministic_clock_and_jitter:
+    temporal_concept: "Workflow code uses workflow.now()/workflow-safe time; the SDK sandbox blocks datetime.now()/time.time()/random in workflow code."
+    native_realization: "Inject a Clock and JitterSource interface into runtime helpers. compute_retry_at(now, jitter) becomes pure. Scheduler code (not pure runtime) is the only place allowed to call wall clock + random; the chosen retry_at/timeout_at is persisted immediately so later passes never recompute."
+    implemented_in: "N3_deterministic_retry_timer_and_clock"
+
+  append_only_event_history:
+    temporal_concept: "Event History is the single source of truth; all state is derived by replay."
+    native_realization: "workflow.biz_run_event is append-only, with event_key unique index per (tenant_id, run_id, event_key) as the idempotency guard. biz_task_instance/biz_task_attempt remain materialized projections derivable from the event stream for the supported subset."
+    implemented_in: "N0_contracts_and_invariants, N2_native_dag_progression, N9_native_replayer_and_versioning"
+
+  idempotency_keys_per_attempt:
+    temporal_concept: "Activity retries reuse the same activity attempt identity; replays do not duplicate side effects."
+    native_realization: "Idempotency key format `wf:{run_id}:node:{node_key}:attempt:{attempt_no}:event:{event_type}` is the only legal event_key for side-effecting executors. Duplicate writes are rejected by the unique index, not by application-level checks."
+    implemented_in: "N0_contracts_and_invariants, N4_task_kind_reality_check"
+
+  workflow_vs_activity_separation:
+    temporal_concept: "Workflow code is deterministic and pure; all side effects live in activities."
+    native_realization: "Interpreter/scheduler modules (runtime.py, compiler.py, native scheduler) are forbidden from doing DB writes, HTTP calls, file I/O, datetime.now(), random, or sockets. All side effects live in executors/ and are invoked via the executor contract only."
+    implemented_in: "N4_task_kind_reality_check, N10_native_sandbox_visibility_and_time_skipping"
+
+  signals_queries_updates_split:
+    temporal_concept: "Signals mutate, queries read, updates validate+mutate with a return value."
+    native_realization: "Native HTTP surface separates these: POST /v1/workflows/runs/{id}/signals/{name} (fire-and-forget mutation), POST /v1/workflows/runs/{id}/tasks/{node_key}/submit (validated update with return value, e.g. human_form), GET /v1/workflows/runs/{id}/state (pure read derived from projections). MCP tools wrap the same endpoints."
+    implemented_in: "N5_human_signals_cancel_and_rewind"
+
+  patched_marker_versioning:
+    temporal_concept: "workflow.patched('change-id') lets new orchestration code coexist with replay of old histories."
+    native_realization: "biz_workflow_run records interpreter_version at start. New orchestration semantics gated by interpreter_patch markers consulted only via a deterministic helper (e.g. runtime.patched(run, 'change-id')). Old runs continue under their pinned interpreter_version until they close. Business DSL versioning continues to be handled by immutable biz_workflow_definition rows."
+    implemented_in: "N9_native_replayer_and_versioning"
+
+  replayer_regression_harness:
+    temporal_concept: "Replayer re-runs captured histories against current workflow code to catch non-determinism before deploy."
+    native_realization: "Native replayer takes a captured biz_run_event stream + initial input and re-runs the interpreter, asserting the same sequence of next-task decisions and the same final state. Runs in CI on every change touching runtime.py/compiler.py."
+    implemented_in: "N9_native_replayer_and_versioning"
+
+  sandbox_determinism_rules:
+    temporal_concept: "SandboxedWorkflowRunner intercepts non-deterministic stdlib calls inside workflow code."
+    native_realization: "Static lint rule (ruff custom or import-time guard) forbids `random`, `datetime.now`, `time.time`, `time.monotonic`, `uuid.uuid4`, `httpx`, `requests`, `socket`, `open` inside libs/dibaso_workflows/src/dibaso_workflows/runtime.py and the native scheduler module. CI fails on violation. No runtime sandbox is attempted — the boundary is enforced by code structure + lint."
+    implemented_in: "N10_native_sandbox_visibility_and_time_skipping"
+
+  durable_timers:
+    temporal_concept: "Workflow timers survive process restarts because they are recorded in history."
+    native_realization: "Timer task_kind persists due_at on biz_task_instance with an index on (status, due_at). A dedicated sweeper wakes timers exactly once with event_key idempotency. No in-memory asyncio.sleep is used for business-visible delays."
+    implemented_in: "N3_deterministic_retry_timer_and_clock"
+
+  activity_heartbeats:
+    temporal_concept: "Long-running activities heartbeat so the server can detect stuck workers."
+    native_realization: "biz_task_attempt gains last_heartbeat_at; executors running >30s update it from inside their RLS connection. A stuck-task rule (heartbeat older than executor's heartbeat_timeout) fails the attempt with a retryable AppError. No heartbeat payload contains secrets."
+    implemented_in: "N6_native_observability_and_operations"
+
+  time_skipping_test_environment:
+    temporal_concept: "WorkflowEnvironment.start_time_skipping() advances workflow time instantly during tests."
+    native_realization: "Test fixture VirtualClock + VirtualTimerSweeper drive the native scheduler in-process: timers fire immediately when advanced, retry_at is honored against the virtual clock. E2E tests for timer/retry/timeout workflows run in milliseconds without sleeping."
+    implemented_in: "N10_native_sandbox_visibility_and_time_skipping"
+
+  search_attributes_for_visibility:
+    temporal_concept: "Search Attributes are indexed fields used to filter visibility queries."
+    native_realization: "biz_workflow_run gets indexed columns (workflow_slug, status, primary_resource_urn, started_at, runtime). API surfaces a filterable list endpoint backed by these columns; no JSONB scans for hot list views."
+    implemented_in: "N6_native_observability_and_operations"
+
+  cancellation_as_first_class_state:
+    temporal_concept: "Cancellation is a propagated signal that workflow code can observe and drain."
+    native_realization: "biz_workflow_run.cancellation_requested_at + biz_task_instance.cancel_requested flag. Executors observe the flag at safe checkpoints; the scheduler refuses to start new downstream tasks once cancellation is requested. Cancel is a state transition, not a delete."
+    implemented_in: "N5_human_signals_cancel_and_rewind"
+
+  payload_policy:
+    temporal_concept: "PayloadCodec encrypts/transforms payloads before they enter history; large payloads use ExternalStorage."
+    native_realization: "Secrets MUST NOT enter biz_run_event payload_json or biz_task_instance input_json/output_json. Large payloads are stored by reference (Garage URN) and referenced from the event row. A size guard rejects oversize payloads at compile time. Field-level encryption is deferred until a concrete tenant data-residency requirement appears."
+    implemented_in: "N0_contracts_and_invariants"
+
+  compile_time_rejection_of_unsupported_kinds:
+    temporal_concept: "Temporal rejects unregistered workflow/activity types at worker registration time."
+    native_realization: "Compiler rejects unsupported task_kind values with a translated AppError before a run is created. No executor returns a synthetic success."
+    implemented_in: "N4_task_kind_reality_check"
+
+  bounded_saga_compensation:
+    temporal_concept: "Compensation is just an activity invoked in a try/finally inside deterministic workflow code."
+    native_realization: "DSL gains an explicit compensation_task ref per node. On failure of a node with compensation, the scheduler runs compensation tasks in reverse completion order for nodes that succeeded, each as a normal task with its own retry/idempotency. Scope: linear sagas only; cyclic graphs are out of scope for the native subset."
+    implemented_in: "N5_human_signals_cancel_and_rewind"
+
+# ---------------------------------------------------------------------------
+# WORK SPLIT — strict separation of dibaso vs Temporal effort
+# ---------------------------------------------------------------------------
+# Every item in native_first_execution_plan is track=dibaso_native_only and
+# MUST NOT depend on temporalio, the Temporal server, the Temporal Web UI,
+# Temporal Search Attributes, or any temporal_* settings keys. Every item in
+# conditional_temporal_adapter_plan is track=temporal_adapter_only and MUST
+# NOT alter native scheduler behavior, native DB schema semantics, or native
+# API behavior for runtime='native' definitions. The only legal coupling
+# between the two tracks is the shared_engine_neutral_contracts list below.
+work_split:
+
+  dibaso_native_only:
+    description: "Native engine items. No new external service or SDK dependency. Implements Temporal-philosophy ideas as dibaso code per temporal_ideas_imported_to_native above."
+    items:
+      - "N0_contracts_and_invariants"
+      - "N1_native_gap_regression_tests"
+      - "N2_native_dag_progression"
+      - "N3_deterministic_retry_timer_and_clock"
+      - "N4_task_kind_reality_check"
+      - "N5_human_signals_cancel_and_rewind"
+      - "N6_native_observability_and_operations"
+      - "N9_native_replayer_and_versioning"
+      - "N10_native_sandbox_visibility_and_time_skipping"
+    forbidden_in_this_track:
+      - "Importing temporalio in any permanent (non-spike) module."
+      - "Adding compose services for temporal/temporal-ui."
+      - "Introducing DIBASO_TEMPORAL_* settings keys."
+      - "Branching native API code on definition.runtime — that branch belongs to the temporal_adapter track."
+
+  cross_track_decision_phases:
+    description: "Bridge phases that intentionally touch both tracks. Time-boxed: produce evidence, then exit. Code written here (e.g. N7 spike) lives in a throwaway branch or under tests/spike/ and is NOT merged into permanent libs/apps unless promoted by N8."
+    items:
+      - "N7_temporal_spike_against_same_contracts"
+      - "N8_decision_and_rollout"
+    rules:
+      - "N7 may import temporalio ONLY in spike/test code; it must not land permanent imports in libs/dibaso_workflows or apps/job_worker."
+      - "N8 produces a written decision in docs/architecture/workflow_engine.md and updates this plan's status; it writes no runtime code."
+
+  temporal_adapter_only:
+    description: "Conditional Temporal adapter items. Only executed after N8 promotion gate passes. MUST NOT degrade or alter native behavior."
+    items:
+      - "I0_preflight_and_decisions"
+      - "I1_dependencies_and_local_temporal_service"
+      - "I2_schema_and_business_projection"
+      - "I3_temporal_contracts_and_configuration"
+      - "I4_compile_dsl_to_temporal_snapshot"
+      - "I5_temporal_client_provider_and_namespace_bootstrap"
+      - "I6_activity_layer"
+      - "I7_static_interpreter_workflow"
+      - "I8_job_worker_temporal_bootstrap"
+      - "I9_core_api_temporal_cutover"
+      - "I10_data_converter_payload_codec_and_security"
+      - "I11_observability_and_admin_operations"
+      - "I12_test_suite_and_ci_gates"
+      - "I13_rollout_and_cleanup"
+    forbidden_in_this_track:
+      - "Rewriting native runtime.py/scheduler behavior to require Temporal."
+      - "Reusing biz_task_instance as Temporal source of truth (it stays a projection)."
+      - "Bypassing rls_connection inside any activity."
+      - "Sending notifications from workflow (deterministic) code instead of from activities."
+
+  shared_engine_neutral_contracts:
+    description: "The ONLY artefacts that both tracks consume. Owned by the native track; the Temporal adapter must conform to them, not the other way around."
+    items:
+      - "Compiled workflow snapshot (definition_hash, node map, adjacency, retry/timeout policy, ai_budget, output_schema)."
+      - "Task input/result contracts (TaskInput, TaskResult, GatewayInput, GatewayResult)."
+      - "Event projection contract for biz_run_event (event_key, event_type, source_engine, payload_json)."
+      - "Idempotency key format `wf:{run_id}:node:{node_key}:attempt:{attempt_no}:event:{event_type}`."
+      - "Signal/update/query envelope shapes (submit, signal, state)."
+      - "AppError code catalogue for workflow failures, mirrored in en.json + de.json."
+      - "Payload policy (no secrets in snapshots; large payloads by reference)."
+      - "source_engine field ('native' | 'temporal') on every projected event so observers can attribute behavior."
+    enforcement:
+      - "These contracts live in libs/dibaso_workflows/src/dibaso_workflows/contracts/ and have unit tests proving canonical JSON serialization."
+      - "Any change to a shared contract requires touching tests in BOTH tracks (or explicitly documenting that the Temporal track has not yet adopted it)."
+
+# ---------------------------------------------------------------------------
+# NATIVE-FIRST IMPLEMENTATION PLAN
+# ---------------------------------------------------------------------------
+# All items below are track=dibaso_native_only (see work_split). They
+# implement the ideas catalogued in temporal_ideas_imported_to_native
+# WITHOUT adopting Temporal as a runtime.
+native_first_execution_plan:
+
+  N0_contracts_and_invariants:
+    status: "DONE 2026-05-28"
+    objective: "Define the engine-neutral contracts before changing either runtime."
+    concrete_tasks:
+      - "Create a compiled execution snapshot contract that contains definition_hash, node map, stable ordering, adjacency, reverse adjacency, task_kind, retry/timeout policy, input/output mappings, AI budget, and supported signal/update names."
+      - "Create task input/result contracts that can be consumed by both native executors and future Temporal activities."
+      - "Create event projection contract with event_key, tenant_id, run_id, node_key, event_type, attempt_no, source_engine, and payload_json."
+      - "Define idempotency key format once: `wf:{run_id}:node:{node_key}:attempt:{attempt_no}:event:{event_type}`."
+      - "Define payload policy: secrets never enter workflow snapshots; large payloads are stored by reference; all user-facing formatting follows dibaso_common.locale."
+      - "Add AppError codes for unsupported task kinds and invalid workflow runtime choices in both en.json and de.json."
+    acceptance:
+      - "Contracts serialize to canonical JSON deterministically."
+      - "No contract contains asyncpg connections, raw SecurityContext objects, credentials, or non-timezone-aware datetimes."
+
+  N1_native_gap_regression_tests:
+    status: "DONE 2026-05-28 — see tests/unit/test_workflow_native_hardening.py + tests/integration/test_workflow_native_hardening.py"
+    objective: "Turn the known native runtime gaps into executable evidence."
+    concrete_tasks:
+      - "Add an integration test for a two-task linear workflow showing whether downstream task creation happens after root completion."
+      - "Add gateway branch test, retry test, timeout test, human_form waiting/resume test, cancel test, and ai_step mock test."
+      - "Test tenant isolation on run/task/event reads and writes through the public API."
+      - "Keep a benchmark fixture that records task latency, DB round trips, and queue age before hardening."
+    acceptance:
+      - "The current stall is either captured as a failing/xfail regression test or fixed in the same phase."
+      - "Tests exercise worker progression, not just pure runtime helpers."
+
+  N2_native_dag_progression:
+    status: "DONE 2026-05-28 — see materialize_next_tasks() in scheduler.py and _materialize_downstream() in workflow_jobs.py; integration test progresses linear DAG."
+    objective: "Make the native runner actually progress multi-step workflows."
+    concrete_tasks:
+      - "After complete_task(), load the persisted definition snapshot for the run and current task statuses."
+      - "Call compute_next_tasks() and create missing biz_task_instance rows in one RLS-scoped transaction."
+      - "Make downstream task insertion idempotent by unique `(tenant_id, run_id, node_key)` semantics."
+      - "Use node metadata from the compiled definition, not task input_json guesses, to choose task_kind, actor_kind, timeout, retry policy, and assignee metadata."
+      - "Emit biz_run_event entries for TASK_QUEUED/TASK_READY transitions with event_key."
+    acceptance:
+      - "Linear and gateway workflows progress through more than one task in E2E tests."
+
+  N3_deterministic_retry_timer_and_clock:
+    status: "DONE 2026-05-28 — Clock/JitterSource protocols; FrozenClock/FixedJitter for replay; compute_retry_at/check_timeout are pure."
+    track: "dibaso_native"
+    temporal_ideas_realized: ["deterministic_clock_and_jitter", "durable_timers"]
+    objective: "Remove hidden nondeterminism from native scheduling decisions."
+    concrete_tasks:
+      - "Define a Clock protocol and JitterSource protocol. Inject them into the scheduler; pure runtime helpers receive them as arguments."
+      - "Change compute_retry_at() to accept `now` and a deterministic jitter value; remove direct calls to random/datetime.now from libs/dibaso_workflows/src/dibaso_workflows/runtime.py."
+      - "Persist timeout_at and retry_at decisions on biz_task_instance/task_attempt rather than recalculating from wall clock in pure helpers."
+      - "Make timer nodes first-class native tasks with durable wake-up timestamps; add an index on (status, due_at) for the sweeper."
+      - "Add tests that freeze time via the injected Clock and prove retry/timer behavior is byte-identical across runs."
+    acceptance:
+      - "Pure runtime functions are deterministic for identical inputs."
+      - "grep for `datetime.now`/`random.` in runtime.py returns no matches."
+
+  N4_task_kind_reality_check:
+    status: "DONE 2026-05-28 — NATIVE_SUPPORTED_TASK_KINDS = {human_form, ai_step, system_step}; compile() raises WF_TASK_KIND_UNSUPPORTED for the rest; executors agent_tool.py + external_call.py raise AppError as defense-in-depth."
+    objective: "Stop pretending unsupported task kinds succeeded."
+    concrete_tasks:
+      - "Replace placeholder success for agent_tool, system_step, external_call, and robot_call with either real implementations or compile-time AppError rejection."
+      - "Keep ai_step routed only through AIRuntimeService."
+      - "Document which task kinds are supported in native runtime and which require Temporal or future adapters."
+      - "Add tests proving unsupported task kinds fail before runs start."
+    acceptance:
+      - "No placeholder executor can silently produce a successful business run."
+
+  N5_human_signals_cancel_and_rewind:
+    status: "PARTIAL 2026-05-28 — DSL compensation_task_key field + scheduler cancellation gate + envelopes (SignalEnvelope/SubmitEnvelope/RunStateEnvelope) shipped; HTTP routes still TODO."
+    track: "dibaso_native"
+    temporal_ideas_realized: ["signals_queries_updates_split", "cancellation_as_first_class_state", "bounded_saga_compensation"]
+    objective: "Define native interaction semantics before comparing to Temporal."
+    concrete_tasks:
+      - "Split the public surface along Temporal's signal/query/update axis: POST /v1/workflows/runs/{id}/signals/{name} (fire-and-forget), POST /v1/workflows/runs/{id}/tasks/{node_key}/submit (validated update, returns body), GET /v1/workflows/runs/{id}/state (pure read)."
+      - "Implement submit endpoint semantics for human_form nodes using the canonical event_key idempotency format."
+      - "Add biz_workflow_run.cancellation_requested_at + biz_task_instance.cancel_requested. Scheduler refuses to materialize new downstream tasks once cancellation is requested; executors check at safe checkpoints."
+      - "Add explicit compensation_task ref to DSL node schema. On failure, scheduler runs compensation tasks in reverse completion order for the linear-saga subset."
+      - "Define rewind behavior for native runs: allowed states, side-effect constraints, compensation requirements, and audit events."
+      - "Add API and MCP tests so public workflow control behavior remains stable across both engines."
+    acceptance:
+      - "Human submit, cancel, and rewind behavior is explicit and tested."
+      - "Cancellation is observable as a state on the run, not deduced from absence of new tasks."
+
+  N6_native_observability_and_operations:
+    status: "PARTIAL 2026-05-28 — schema (heartbeats + visibility indexes + source_engine + runtime + interpreter_version) shipped via alembic 0008; heartbeat_task_attempt() + sweep_stuck_heartbeats() helpers shipped; Grafana dashboards + runbook still TODO."
+    track: "dibaso_native"
+    temporal_ideas_realized: ["activity_heartbeats", "search_attributes_for_visibility"]
+    objective: "Make the native engine operable if it remains the long-term default."
+    concrete_tasks:
+      - "Add biz_task_attempt.last_heartbeat_at + per-task_kind heartbeat_timeout. Long-running executors update it from inside their RLS connection. Sweeper fails attempts whose heartbeat is stale."
+      - "Add indexed visibility columns on biz_workflow_run (workflow_slug, status, primary_resource_urn, started_at, runtime). Native list/filter endpoints use these indexes — no JSONB scans on hot paths."
+      - "Add metrics for queue depth, oldest queued task age, retry count, timeout count, stuck RUNNING tasks (via heartbeat), and task execution p95."
+      - "Add OTel span attributes: tenant_id, run_id, workflow_slug, workflow_version, node_key, task_kind, attempt_no, source_engine=native."
+      - "Create Grafana dashboard and runbook for stuck tasks, idempotency conflicts, replay-not-supported limitations, and manual compensation."
+    acceptance:
+      - "An operator can diagnose a failed or stuck native workflow without querying tables manually."
+      - "Visibility list queries are index-only on the documented attribute columns."
+
+  N7_temporal_spike_against_same_contracts:
+    objective: "Evaluate Temporal with facts after native contracts exist."
+    concrete_tasks:
+      - "Install temporalio in the repo's Python 3.14 environment and record exact wheel/platform behavior."
+      - "Run a static interpreter workflow over the same compiled snapshot used by native tests."
+      - "Measure cold boot, memory, task latency, timer latency, retry behavior, payload size limits, and failure recovery."
+      - "Verify Temporal activities preserve rls_connection, AIRuntimeService, and collab notification invariants."
+      - "Run at least one Replayer test against a captured history."
+    acceptance:
+      - "Temporal is either proven compatible enough to keep as an adapter, or rejected with concrete failure data."
+
+  N8_decision_and_rollout:
+    track: "dibaso_native"
+    objective: "Choose long-term runtime based on gates, not taste."
+    concrete_tasks:
+      - "Keep native as default if N1-N6, N9, and N10 pass and target workflows remain bounded, short/medium-lived, and low/moderate concurrency."
+      - "Promote Temporal per workflow class if deterministic replay beyond the native subset, long timers, signal/update heavy workflows, high fan-out, in-flight orchestration-code versioning beyond native interpreter_patch capability, or operator event-history UI becomes mandatory."
+      - "If Temporal is promoted, execute conditional_temporal_adapter_plan below with runtime='temporal' opt-in and native fallback until active native runs close."
+      - "Update docs/architecture/workflow_engine.md with the final decision and explicit revisit criteria."
+    acceptance:
+      - "The repo has one documented default runtime, one documented conditional adapter path, and no ambiguous claims that both are equally authoritative."
+
+  N9_native_replayer_and_versioning:
+    status: "DONE 2026-05-28 — CURRENT_INTERPRETER_VERSION='1'; INTERPRETER_PATCHES dict; patched(version, change_id) deterministic; NativeReplayer with ReplayReport.raise_if_diverged()."
+    track: "dibaso_native"
+    temporal_ideas_realized: ["replayer_regression_harness", "patched_marker_versioning", "append_only_event_history"]
+    objective: "Port Temporal's replay-and-patch discipline to native without adopting Temporal."
+    concrete_tasks:
+      - "Add biz_workflow_run.interpreter_version (text, NOT NULL, set at start_run). Runs are pinned to their starting interpreter_version for the duration of the run."
+      - "Implement runtime.patched(run, change_id) deterministic helper that consults a static patch table keyed by interpreter_version; never reads wall clock or DB."
+      - "Build NativeReplayer: takes (initial_input, captured biz_run_event stream) and re-runs the interpreter, asserting the same compute_next_tasks() decisions, the same gateway selections, and the same terminal state. Diff is surfaced as a structured non-determinism report."
+      - "Capture at least two reference event-history fixtures (linear + gateway) under tests/integration/fixtures/native_histories/."
+      - "Add CI gate: any PR touching runtime.py, compiler.py, or executor contracts MUST pass NativeReplayer against all captured histories."
+      - "Document interpreter_patch lifecycle (introduce → deprecate → remove) in docs/development/workflow_engine_developer_guide.md."
+    acceptance:
+      - "Two captured histories replay green on current main."
+      - "An intentional nondeterminism injection (e.g. add datetime.now to runtime helper) makes the replay test fail."
+      - "An old run started before an interpreter_patch continues to see the pre-patch behavior."
+
+  N10_native_sandbox_visibility_and_time_skipping:
+    status: "DONE 2026-05-28 — AST scanner in _sandbox_check.py replaces runtime sandbox; scan_deterministic_zone() asserts CLEAN on main; native_time_skipping fixture in testing.py."
+    track: "dibaso_native"
+    temporal_ideas_realized: ["sandbox_determinism_rules", "time_skipping_test_environment", "workflow_vs_activity_separation"]
+    objective: "Enforce deterministic-zone boundaries and make timer/retry tests instant — without a runtime sandbox."
+    concrete_tasks:
+      - "Add a static lint check (ruff custom rule or import-time guard) that forbids `random`, `datetime.now`, `datetime.utcnow`, `time.time`, `time.monotonic`, `uuid.uuid4`, `httpx`, `requests`, `socket`, `urllib`, `open` inside libs/dibaso_workflows/src/dibaso_workflows/runtime.py, libs/dibaso_workflows/src/dibaso_workflows/compiler.py, and apps/job_worker/src/job_worker/workflow_jobs.py."
+      - "Wire the lint check into CI; failing imports block merge."
+      - "Build a VirtualClock + VirtualTimerSweeper test fixture that advances simulated time and fires durable timers immediately; provide a pytest fixture `native_time_skipping`."
+      - "Convert at least the timer, retry, and timeout E2E tests to use native_time_skipping so they execute in <100ms each."
+      - "Document the deterministic-zone boundary (which files are workflow code, which are activity/executor code) in docs/development/workflow_engine_developer_guide.md."
+    acceptance:
+      - "Importing `random` into runtime.py fails CI."
+      - "Timer-based E2E suite runs to completion without sleeping wall-clock time."
+      - "The developer guide names every file in the deterministic zone explicitly."
+
+# ---------------------------------------------------------------------------
+# CONDITIONAL TEMPORAL ADAPTER PLAN (only after N8 promotes Temporal)
+# ---------------------------------------------------------------------------
+# All items below are track=temporal_adapter_only (see work_split). They
+# MUST NOT modify native runtime behavior or shared contracts; they consume
+# the shared engine-neutral contracts and add Temporal-specific code paths
+# behind DIBASO_TEMPORAL_ENABLED.
+conditional_temporal_adapter_plan:
+
+  I0_preflight_and_decisions:
+    objective: "Turn the recommendation into pinned implementation decisions before code changes begin."
+    concrete_tasks:
+      - "Pin Temporal Server to the latest stable minor available in the deployment window (currently v1.31.x per temporalio/temporal releases) and Python SDK to `temporalio>=1.27,<2`."
+      - "Record that temporalio/temporal and temporalio/sdk-python are MIT-licensed in the architecture decision record."
+      - "Choose initial namespace mode: dev/staging use one namespace (`dibaso-dev` / `dibaso-staging`); production uses namespace-per-tenant only if P0 namespace bootstrap latency is acceptable, otherwise pooled namespace + tenant_id Search Attribute."
+      - "Decide the first three workflow definitions to migrate: one linear, one human_form wait, one ai_step. Do not start with a loop-heavy workflow."
+      - "Define the rollback rule: native remains default until a workflow definition has runtime='temporal' and has passed the Temporal E2E suite."
+    files_to_touch:
+      - "_devel/130_native_vs_temporal.yaml"
+      - "docs/architecture/workflow_engine.md"
+    acceptance:
+      - "All open_questions either resolved or explicitly assigned to a later phase gate."
+      - "A reviewer can answer: version, namespace strategy, first migrated workflows, rollback path."
+
+  I1_dependencies_and_local_temporal_service:
+    objective: "Make Temporal runnable locally without changing production behavior."
+    concrete_tasks:
+      - "Add `temporalio>=1.27,<2` to apps/job_worker/pyproject.toml and libs/dibaso_workflows/pyproject.toml only if that library imports Temporal types directly."
+      - "Regenerate `uv.lock` in a connected Python 3.14 environment."
+      - "Add Temporal server + Temporal UI to compose/docker-compose.dev-fast.yml behind a profile `temporal` at first; do not make it default until P0 passes."
+      - "Create separate Postgres DBs/schemas for Temporal persistence and visibility (`temporal`, `temporal_visibility`) using the existing Postgres container. Never place Temporal tables inside dibaso application schemas."
+      - "Expose Temporal gRPC only on localhost for dev (`127.0.0.1:7233:7233`) and UI only on localhost (`127.0.0.1:8233:8080` or the image's actual UI port)."
+      - "Add settings keys: DIBASO_TEMPORAL_ENABLED, DIBASO_TEMPORAL_ADDRESS, DIBASO_TEMPORAL_NAMESPACE, DIBASO_TEMPORAL_TASK_QUEUE_PREFIX, DIBASO_TEMPORAL_UI_URL."
+    files_to_touch:
+      - "apps/job_worker/pyproject.toml"
+      - "libs/dibaso_workflows/pyproject.toml"
+      - "compose/docker-compose.dev-fast.yml"
+      - "compose/docker-compose.yml"
+      - "settings.toml.example"
+      - "scripts/dev_prereqs_check.sh"
+    tests_and_checks:
+      - "docker compose -f compose/docker-compose.yml -f compose/docker-compose.dev-fast.yml --profile temporal up -d temporal temporal-ui"
+      - "temporal operator namespace list --address 127.0.0.1:7233"
+      - ".venv/bin/python -c 'import temporalio; print(temporalio.__version__)'"
+    acceptance:
+      - "Temporal starts in dev-fast profile without affecting current default dev-fast startup."
+      - "scripts/dev_prereqs_check.sh reports actionable guidance if Temporal profile is enabled but unreachable."
+
+  I2_schema_and_business_projection:
+    objective: "Add Temporal link/projection state without removing native tables."
+    concrete_tasks:
+      - "Create apps/core_api/alembic/versions/0008_temporal_workflow_runtime.py."
+      - "Add `runtime text NOT NULL DEFAULT 'native'` to workflow.biz_workflow_definition with CHECK runtime IN ('native','temporal')."
+      - "Add `runtime_config_json jsonb NOT NULL DEFAULT '{}'::jsonb` to workflow.biz_workflow_definition for namespace/task_queue overrides."
+      - "Create workflow.biz_workflow_temporal_link(tenant_id, run_id, temporal_namespace, temporal_workflow_id, temporal_run_id, task_queue, status, started_at, closed_at, last_sync_at, search_attributes_json, PRIMARY KEY(tenant_id, run_id))."
+      - "Add `event_key text` to workflow.biz_run_event and unique index `(tenant_id, run_id, event_key)` WHERE event_key IS NOT NULL. This is the idempotency guard for retried activities."
+      - "Optionally add `temporal_event_id bigint` and `temporal_activity_id text` to biz_run_event for operator diagnostics."
+      - "Keep workflow.biz_task_instance and workflow.biz_task_attempt; treat them as compatibility projections, not Temporal source of truth."
+      - "Add RLS policies for biz_workflow_temporal_link matching the existing workflow schema policy pattern."
+    files_to_touch:
+      - "apps/core_api/alembic/versions/0008_temporal_workflow_runtime.py"
+      - "tests/unit/test_migration_separation.py"
+      - "tests/unit/test_workflow_temporal_schema.py"
+    tests_and_checks:
+      - ".venv/bin/python -m pytest tests/unit/test_migration_separation.py tests/unit/test_workflow_temporal_schema.py"
+    acceptance:
+      - "Migration is additive and reversible."
+      - "No existing workflow API query breaks when runtime columns are absent in older DBs during blue/green deployment (code handles defaults until migration completes)."
+
+  I3_temporal_contracts_and_configuration:
+    objective: "Define serializable inputs/outputs that are safe in Temporal history."
+    concrete_tasks:
+      - "Create libs/dibaso_workflows/src/dibaso_workflows/temporal/contracts.py."
+      - "Define frozen dataclasses or Pydantic v2 models: CompiledTemporalDefinition, TemporalRunInput, TemporalSecurityContext, TemporalTaskInput, TemporalTaskResult, TemporalGatewayInput, TemporalGatewayResult, TemporalAuditEvent."
+      - "Ensure every Temporal payload is JSON-serializable using Temporal's default converter or pydantic_data_converter; UUIDs must serialize as strings if not using Pydantic converter."
+      - "Do NOT include access tokens, API keys, or raw secrets in workflow inputs/history. Activities retrieve secrets from server-side settings/secrets at execution time."
+      - "Add AppError codes to both error_messages/en.json and de.json: WF_TEMPORAL_DISABLED, WF_TEMPORAL_UNAVAILABLE, WF_TEMPORAL_NAMESPACE_FAILED, WF_TEMPORAL_START_FAILED, WF_TEMPORAL_SIGNAL_FAILED, WF_TEMPORAL_QUERY_FAILED, WF_TEMPORAL_ACTIVITY_FAILED, WF_TEMPORAL_PAYLOAD_CODEC_FAILED."
+    files_to_touch:
+      - "libs/dibaso_workflows/src/dibaso_workflows/temporal/contracts.py"
+      - "libs/dibaso_common/src/dibaso_common/error_messages/en.json"
+      - "libs/dibaso_common/src/dibaso_common/error_messages/de.json"
+      - "tests/unit/test_temporal_contracts.py"
+    tests_and_checks:
+      - ".venv/bin/python -m pytest tests/unit/test_temporal_contracts.py"
+      - "Manual JSON round-trip for every contract."
+    acceptance:
+      - "No Temporal contract contains non-serializable asyncpg, SecurityContext, datetime-without-timezone, or secret-bearing fields."
+
+  I4_compile_dsl_to_temporal_snapshot:
+    objective: "Make the YAML DSL executable by one static Temporal workflow."
+    concrete_tasks:
+      - "Extend compiler.py with `compile_to_temporal(definition_yaml: str) -> CompiledTemporalDefinition`."
+      - "Preserve existing `compile()` behavior for native tests."
+      - "Flatten Pydantic DSL nodes into stable dict/dataclass snapshots: node_key, node_type, task_kind, retry_policy, timeout_policy, input_mapping, output_mapping, ai_budget, output_schema, outgoing edges."
+      - "Precompute adjacency/reverse_adjacency/topological_order exactly once at start."
+      - "Compute and store `definition_hash` inside CompiledTemporalDefinition so the workflow can verify it is executing the persisted definition."
+      - "Reject unsupported constructs early with AppError codes, not runtime exceptions."
+      - "Do not import temporalio from compiler.py unless unavoidable; keep most compile tests fast and server-free."
+    files_to_touch:
+      - "libs/dibaso_workflows/src/dibaso_workflows/compiler.py"
+      - "libs/dibaso_workflows/src/dibaso_workflows/temporal/contracts.py"
+      - "tests/unit/test_dsl_to_temporal_compiler.py"
+    tests_and_checks:
+      - "Compile a linear workflow, gateway workflow, timer workflow, subworkflow workflow, ai_step workflow."
+      - "Snapshot-test CompiledTemporalDefinition ordering so replay does not depend on dict iteration."
+    acceptance:
+      - "Two compiles of the same YAML produce byte-identical JSON after canonical serialization."
+
+  I5_temporal_client_provider_and_namespace_bootstrap:
+    objective: "Provide a single safe way for API and workers to connect to Temporal."
+    concrete_tasks:
+      - "Create libs/dibaso_workflows/src/dibaso_workflows/temporal/client.py with `TemporalClientProvider`."
+      - "Provider reads settings, connects with TLS when configured, and exposes `get_client(namespace)` without leaking clients across forks."
+      - "Create `ensure_namespace(namespace)` helper using Temporal operator APIs or documented bootstrap CLI path; make it idempotent."
+      - "Create `task_queue_for_tenant(tenant_id)` helper with deterministic names: `dibaso-wf-{shard}` or `dibaso-wf-{tenant_uuid}` depending on namespace mode."
+      - "Create Search Attributes plan: tenant_id, workflow_slug, workflow_version, primary_resource_urn, dibaso_run_id, runtime='temporal'."
+      - "Map Temporal service failures to AppError codes and never expose raw gRPC traces to clients."
+    files_to_touch:
+      - "libs/dibaso_workflows/src/dibaso_workflows/temporal/client.py"
+      - "tests/unit/test_temporal_client_config.py"
+    acceptance:
+      - "Unit tests cover disabled mode, missing address, namespace derivation, task queue derivation, and AppError mapping."
+
+  I6_activity_layer:
+    objective: "Convert dibaso task kinds into retry-safe Temporal activities."
+    concrete_tasks:
+      - "Create libs/dibaso_workflows/src/dibaso_workflows/temporal/activities/__init__.py exporting all activity callables."
+      - "Create audit/projection helpers: `record_run_event_activity`, `upsert_task_projection_activity`, `complete_task_projection_activity`, `fail_task_projection_activity`."
+      - "Implement `ai_step_activity` by wrapping existing AIStepExecutor logic and AIRuntimeService; map provider failures to WF_AI_PROVIDER_FAILED and schema failures to WF_AI_OUTPUT_INVALID."
+      - "Implement `gateway_eval_activity` using existing celpy logic; return only the selected next node(s), never perform business side effects."
+      - "Implement `system_step_activity` for deterministic internal operations; if it remains placeholder after P0, keep it explicitly marked unsupported instead of pretending success."
+      - "Implement `external_call_activity` through dibaso_enterprise_core_client or another approved client layer; do not add raw service-specific httpx calls in workflow code."
+      - "Implement `agent_tool_activity` via the MCP server client surface; include timeout, retry, and idempotency key."
+      - "Implement `robot_call_activity` only when there is a real robot/integration contract; until then mark task_kind unsupported in compiler for Temporal definitions."
+      - "Every activity opens `async with rls_connection(pool, ctx)` and sets tenant-scoped audit metadata."
+      - "Activities that run longer than 30s heartbeat; heartbeat_details include node_key and business checkpoint only, not secrets."
+      - "Activities must be idempotent. The idempotency key format is `wf:{run_id}:node:{node_key}:attempt:{attempt_no}:event:{event_type}`."
+    files_to_touch:
+      - "libs/dibaso_workflows/src/dibaso_workflows/temporal/activities/*.py"
+      - "tests/unit/test_temporal_activities_*.py"
+      - "tests/integration/test_temporal_ai_step_activity.py"
+    tests_and_checks:
+      - "ActivityEnvironment tests for heartbeat and cancellation behavior."
+      - "DB integration test verifies duplicate activity retry does not duplicate biz_run_event due to event_key unique index."
+    acceptance:
+      - "No activity writes outside RLS context."
+      - "No workflow code performs DB/network/file I/O."
+
+  I7_static_interpreter_workflow:
+    objective: "Implement the durable orchestration loop in Temporal workflow code."
+    concrete_tasks:
+      - "Create libs/dibaso_workflows/src/dibaso_workflows/temporal/interpreter.py with one `@workflow.defn(name='DibasoDSLWorkflow')` class."
+      - "Use `@workflow.init` if handlers need run input before `run()` starts."
+      - "State kept in workflow: node_statuses, context_json, pending_human_forms, current_outputs, selected_gateway_edges, cancellation_requested."
+      - "Main run algorithm: record start via activity, seed start node, process ready nodes until no runnable nodes remain, wait on human_form signals when needed, finalize output, record completion via activity."
+      - "Task nodes: call the mapped activity with RetryPolicy and timeout derived from DSL. Store result in context via output_mapping."
+      - "human_form nodes: record WAITING_INPUT projection via activity, notify via activity, then `await workflow.wait_condition(lambda: node_key in submitted_forms)`."
+      - "Gateway nodes: call gateway_eval_activity, then select outgoing edges from result. Do not import celpy into workflow code in MVP."
+      - "Timer nodes: use `await asyncio.sleep(delay_seconds)`; Temporal persists the timer."
+      - "Subworkflow nodes: start child `DibasoDSLWorkflow` with child run metadata and await completion; parent records child link in biz_run_event."
+      - "Signal handlers: `submit_form(node_key, payload, submitted_by)`, `request_cancel(reason)`, optional dynamic signal handler only for forward-compatible admin operations."
+      - "Query handlers: `current_state()`, `current_node_statuses()`, `pending_forms()`; queries must not mutate workflow state."
+      - "Update handlers: use for synchronous human-form submit if caller needs validation/return value; validator rejects unknown node_key before history is written."
+      - "Before completion/cancel/fail, `await workflow.wait_condition(workflow.all_handlers_finished)` to avoid abandoned update handlers."
+      - "Add workflow.patched() markers only for changes to interpreter orchestration semantics after first release; do not patch business DSL definitions (those are versioned by definition_hash)."
+    files_to_touch:
+      - "libs/dibaso_workflows/src/dibaso_workflows/temporal/interpreter.py"
+      - "tests/unit/test_temporal_interpreter_unit.py"
+      - "tests/integration/test_temporal_interpreter_e2e.py"
+    acceptance:
+      - "Time-skipping integration test completes a timer workflow instantly."
+      - "Replayer can replay a captured linear workflow history after a no-op code change."
+
+  I8_job_worker_temporal_bootstrap:
+    objective: "Run Temporal Workers alongside the existing native loops."
+    concrete_tasks:
+      - "Create apps/job_worker/src/job_worker/temporal_worker.py."
+      - "In job_worker main lifespan, start Temporal Worker only when DIBASO_TEMPORAL_ENABLED=true."
+      - "Register workflows=[DibasoDSLWorkflow] and activities=[all concrete activity callables]."
+      - "Configure max_concurrent_activities, max_concurrent_workflow_tasks, graceful_shutdown_timeout, identity (`job-worker:{hostname}:{pid}`), and task_queue from settings."
+      - "Add Worker interceptor or context propagation for trace_id and dibaso run metadata."
+      - "Native workflow loops continue running for runtime='native'. Temporal worker ignores native definitions."
+      - "On shutdown, wait for worker graceful shutdown before closing the Postgres pool."
+    files_to_touch:
+      - "apps/job_worker/src/job_worker/temporal_worker.py"
+      - "apps/job_worker/src/job_worker/main.py"
+      - "tests/unit/test_job_worker_temporal_bootstrap.py"
+    acceptance:
+      - "Job worker starts with Temporal disabled exactly as today."
+      - "Job worker starts with Temporal enabled and registers one workflow type and expected activity names."
+
+  I9_core_api_temporal_cutover:
+    objective: "Start/control Temporal-backed runs while keeping public API stable."
+    concrete_tasks:
+      - "In create/update definition API, accept optional runtime='native'|'temporal' and runtime_config_json. Default remains native."
+      - "In start_run(), branch by definition.runtime. Native path remains untouched. Temporal path: create biz_workflow_run, compile_to_temporal, insert biz_workflow_temporal_link placeholder, then client.start_workflow(DibasoDSLWorkflow.run, TemporalRunInput, id=str(run_id), task_queue=...)."
+      - "On Temporal start failure, update biz_workflow_run to FAILED and emit RUN_START_FAILED with WF_TEMPORAL_START_FAILED; do not leave orphan QUEUED runs."
+      - "Implement POST /v1/workflows/runs/{run_id}/tasks/{node_key}/submit to send an Update or Signal to submit_form. Prefer Update when caller needs validation result."
+      - "Implement POST /v1/workflows/runs/{run_id}/signals/{signal_name} for generic admin-only signals."
+      - "Implement GET /v1/workflows/runs/{run_id}/state to merge biz projections + Temporal query current_state()."
+      - "Map cancel_run() to workflow_handle.cancel() for Temporal runs; keep existing DB cancel for native runs."
+      - "Decide whether rewind_run() maps to Temporal reset or remains unsupported for Temporal MVP. If unsupported, raise AppError('WF_TEMPORAL_REWIND_UNSUPPORTED') with translations."
+      - "MCP tools call existing core API endpoints; no MCP direct Temporal dependency."
+    files_to_touch:
+      - "apps/core_api/src/core_api/workflow_api.py"
+      - "libs/dibaso_workflows/src/dibaso_workflows/contracts/api.py"
+      - "apps/mcp_server/src/mcp_server/main.py"
+      - "tests/unit/test_workflow_api_temporal_branching.py"
+      - "tests/integration/test_workflow_api_temporal_e2e.py"
+    acceptance:
+      - "Existing native workflow API tests still pass."
+      - "Temporal run can be started, queried, submitted to, canceled, and observed through the same /v1/workflows surface."
+
+  I10_data_converter_payload_codec_and_security:
+    objective: "Prevent sensitive workflow payloads from being plaintext in Temporal persistence."
+    concrete_tasks:
+      - "Create libs/dibaso_workflows/src/dibaso_workflows/temporal/codec.py implementing PayloadCodec AES-GCM encode/decode."
+      - "Key lookup must be by tenant_id / key_version and must not store raw key material in workflow history."
+      - "Encode metadata includes algorithm, key_version, tenant_id hash (not raw if avoidable), and compression flag."
+      - "Add max inline payload size guard. Payloads above threshold are rejected until explicit Garage storage is implemented or Temporal ExternalStorage is validated."
+      - "If Temporal ExternalStorage is used, mark it experimental in config and require an integration test proving retrieve after restart."
+      - "Configure codec on both Client and Worker."
+    files_to_touch:
+      - "libs/dibaso_workflows/src/dibaso_workflows/temporal/codec.py"
+      - "libs/dibaso_workflows/src/dibaso_workflows/temporal/client.py"
+      - "apps/job_worker/src/job_worker/temporal_worker.py"
+      - "tests/unit/test_temporal_payload_codec.py"
+    acceptance:
+      - "Round-trip, tamper, wrong-key, and unknown-key-version tests pass."
+      - "Integration test confirms Temporal DB payload column does not contain a known plaintext marker."
+
+  I11_observability_and_admin_operations:
+    objective: "Make Temporal runs operable in dibaso's existing OTel/Grafana stack."
+    concrete_tasks:
+      - "Configure Temporal Python runtime telemetry with OTel tracing and metrics."
+      - "Add trace attributes: tenant_id, run_id, workflow_slug, workflow_version, node_key, task_kind (avoid PII)."
+      - "Add Grafana dashboard: workflow starts/sec, completions/sec, failures/sec, activity retry count, activity p95, workflow task failures, replay failures, queue backlog."
+      - "Expose Temporal Web UI admin-only behind Caddy in dev-secure/prod; not tenant-facing."
+      - "Add runbook docs: restart worker, stuck workflow, cancel vs terminate, reset workflow, replay CI failure."
+    files_to_touch:
+      - "infra/grafana/"
+      - "infra/otel/"
+      - "infra/caddy/"
+      - "docs/operations/workflow_temporal_runbook.md"
+    acceptance:
+      - "A failed activity can be traced from core API request → Temporal workflow → activity → DB audit row."
+
+  I12_test_suite_and_ci_gates:
+    objective: "Prevent the migration from becoming another unverified workflow engine."
+    concrete_tasks:
+      - "Unit: compiler snapshot, contracts serialization, retry/timeout mapping, AppError mapping, payload codec, namespace/task_queue derivation."
+      - "Activity unit: ActivityEnvironment tests for ai_step, gateway_eval, event projection, heartbeat/cancel."
+      - "Workflow integration: WorkflowEnvironment.start_time_skipping() for linear, timer, human_form submit, activity retry, cancel, gateway branch, subworkflow."
+      - "API integration: ASGI start_run + submit_form + query_state over a local Temporal test server."
+      - "Replay CI: capture at least two JSON histories and run Replayer on every PR touching interpreter.py or activities."
+      - "Security tests: payload plaintext marker not stored in Temporal DB; RLS tenant A cannot read tenant B run through dibaso API."
+      - "Regression test for the native bug: a multi-step native workflow remains marked unsupported/known gap until native path is retired, so reviewers do not assume it works."
+    files_to_touch:
+      - ".github/workflows/ci.yml"
+      - "tests/unit/test_dsl_to_temporal_compiler.py"
+      - "tests/unit/test_temporal_payload_codec.py"
+      - "tests/integration/test_temporal_interpreter_e2e.py"
+      - "tests/integration/test_workflow_api_temporal_e2e.py"
+      - "tests/integration/fixtures/temporal_histories/*.json"
+    acceptance:
+      - "CI has a Temporal job separate from fast unit tests, and it fails on replay incompatibility."
+
+  I13_rollout_and_cleanup:
+    objective: "Roll out Temporal only for workflow classes promoted by the N8 decision gate; do not retire native execution by default."
+    concrete_tasks:
+      - "Stage 1: dev-only P0 workflows runtime='temporal'. Native remains default."
+      - "Stage 2: staging opt-in for promoted workflow classes only. Compare biz_run_event/task projection output against native contract fixtures."
+      - "Stage 3: production canary for one low-risk promoted workflow and one tenant. Monitor at least 7 days."
+      - "Stage 4: migrate only workflow definitions whose requirements justify Temporal. Keep bounded native definitions native."
+      - "Stage 5: disable native loops only if a later architecture decision retires native for all active workflow classes."
+      - "Stage 6: do not drop workflow tables until a separate schema-cleanup plan confirms no API/UI/MCP consumers."
+      - "Update docs, README_INDEX, TECHNICAL_README, and LESSONS_LEARNED after each promoted-runtime rollout completes."
+    rollback:
+      - "If a Temporal canary fails before side effects: terminate Temporal run, set definition.runtime='native', start native replacement run with same idempotency_key."
+      - "If a Temporal canary fails after side effects: use compensation workflow or manual remediation; never blindly replay native side effects."
+      - "If Temporal service is down: API returns WF_TEMPORAL_UNAVAILABLE for temporal definitions; native definitions continue."
+    acceptance:
+      - "Every Temporal production definition has an explicit promotion reason and rollback/compensation plan."
+      - "Native remains documented and supported for bounded workflow classes unless a later decision retires it."
+
+# ---------------------------------------------------------------------------
+# DECISION CHECKPOINTS (gates that must pass before phase N+1 starts)
+# ---------------------------------------------------------------------------
+gates:
+  after_P0_contracts:
+    must_pass:
+      - "Engine-neutral contracts exist and serialize deterministically."
+      - "Current native multi-step behavior is captured by an E2E regression test or fixed."
+      - "Baseline native scheduler measurements are recorded."
+    if_fail: "Stop. Do not adopt Temporal or expand native behavior until the workflow contract is stable."
+
+  after_P2_native_hardening:
+    must_pass:
+      - "Native E2E tests pass for linear, gateway, retry, timeout, cancel, human_form, and ai_step workflows."
+      - "RLS tenant-isolation tests pass through API and worker paths."
+      - "No placeholder executor can silently complete a workflow."
+      - "NativeReplayer (N9) is green on captured histories and the sandbox lint rule (N10) is enforced in CI."
+    if_fail: "Native cannot be promoted to the bounded production subset; either fix native or promote Temporal for the affected workflow classes."
+
+  after_P3_temporal_spike:
+    must_pass:
+      - "temporalio imports, starts a worker, and executes a minimal workflow under Python 3.14."
+      - "Temporal path produces equivalent biz_run_event rows for the same contract fixture."
+      - "Cold boot, memory, latency, payload, and replay results are recorded."
+    if_fail: "Temporal remains a reference design only; keep hardening native or reassess other engines."
+
+  after_P4_decision_gate:
+    must_pass:
+      - "Each workflow class is classified as native-bounded or Temporal-promoted with evidence."
+      - "Rewind/reset semantics are resolved before any Temporal production cutover."
+      - "The chosen default runtime is documented in docs/architecture/workflow_engine.md."
+
+# ---------------------------------------------------------------------------
+# DELIVERABLES (so a future reviewer can grep for completion artefacts)
+# ---------------------------------------------------------------------------
+deliverables:
+  documentation:
+    - "docs/architecture/workflow_engine.md — final architecture diagram + ADR."
+    - "docs/development/workflow_engine_developer_guide.md — how to add a task_kind for native and optional Temporal adapters."
+    - "docs/operations/workflow_native_runbook.md — native queue, retry, timeout, and stuck-task operations."
+    - "docs/development/temporal_developer_guide.md — only if Temporal is promoted."
+    - "TECHNICAL_README.md — section: 'Workflow engine (native-first with optional Temporal adapter)'."
+  code:
+    - "Engine-neutral contracts and compiler snapshot in libs/dibaso_workflows."
+    - "Hardened native scheduler/worker progression in apps/job_worker/src/job_worker/workflow_jobs.py and libs/dibaso_workflows."
+    - "Native Clock/JitterSource injection + persisted retry_at/timeout_at decisions."
+    - "NativeReplayer + interpreter_version pinning + runtime.patched() helper."
+    - "Static sandbox lint rule enforcing the deterministic zone."
+    - "VirtualClock test fixture (native_time_skipping)."
+    - "biz_workflow_run visibility columns (workflow_slug, status, primary_resource_urn, started_at, runtime) + biz_task_attempt.last_heartbeat_at."
+    - "Optional libs/dibaso_workflows/temporal/ — interpreter, activities, payload codec, only after promotion."
+    - "Optional apps/job_worker/src/job_worker/temporal_worker.py — Worker bootstrap, only after promotion."
+  tests:
+    - "tests/integration/test_workflow_native_progression_e2e.py — native DSL run progresses through multiple tasks."
+    - "tests/integration/test_workflow_native_rls_notifications.py — RLS and collab.notification_event invariants."
+    - "tests/integration/test_workflow_native_replayer.py — captured histories replay deterministically."
+    - "tests/integration/fixtures/native_histories/*.json — reference event-history fixtures."
+    - "tests/unit/test_workflow_engine_contracts.py — canonical serialization and idempotency key contracts."
+    - "tests/unit/test_runtime_deterministic_zone_lint.py — sandbox lint rule passes on runtime.py/compiler.py."
+    - "Optional tests/integration/test_temporal_interpreter_e2e.py — DSL snapshot -> Temporal run -> biz_run_event verification."
+    - "Optional tests/unit/test_payload_codec_aes_gcm.py — Temporal payload codec round-trip + tamper detection."
+
+# ---------------------------------------------------------------------------
+# OPEN QUESTIONS (must be resolved before production runtime promotion)
+# ---------------------------------------------------------------------------
+open_questions:
+  - id: "Q1"
+    question: "Namespace strategy: one namespace per tenant (clean isolation, expensive at >1000 tenants) vs one namespace per task_queue with tenant_id in Search Attributes (cheaper, requires policy guards)."
+    recommendation: "Only relevant if Temporal is promoted. Start with pooled namespace + tenant_id Search Attributes unless namespace-per-tenant creation/list/retention costs are proven acceptable at target tenant count."
+
+  - id: "Q2"
+    question: "CEL evaluation in workflow code — currently dibaso_common uses cel-python. Is it sandbox-safe (no random, no time.time(), no I/O)? Audit required."
+    recommendation: "Resolved for MVP: do NOT run cel-python inside workflow code. Use evaluate_gateway_activity() so Temporal records the result in Event History. Audit cel-python only if we later optimize gateway evaluation into workflow code."
+
+  - id: "Q3"
+    question: "Where does the OmnibarService notification fire when a workflow completes — from the interpreter workflow (deterministic) or from a completion activity (side-effecting)?"
+    recommendation: "From dibaso side-effect code only: native worker/service code for native runs, completion activity for Temporal runs. Deterministic workflow code must not send notifications directly."
+
+  - id: "Q4"
+    question: "Do we expose Temporal UI to tenants, or wrap our own (dibaso-grid-driven) UI on top of /v1/workflows/runs/{id}?"
+    recommendation: "Wrap our own. If Temporal is promoted, Temporal UI remains admin-only behind mTLS."
+
+  - id: "Q5"
+    question: "Which workflow classes require Temporal-grade semantics instead of the bounded native subset?"
+    recommendation: "Classify by long timers, signals/updates, fan-out, replay/versioning, heartbeat/cancel needs, and operator visibility requirements after N1-N3 measurements."
+
+  - id: "Q6"
+    question: "Can native rewind semantics remain a product feature if Temporal is promoted for some workflow classes?"
+    recommendation: "Resolve before Temporal production cutover. Either map to Temporal reset with strict side-effect constraints or mark rewind unsupported for Temporal-promoted definitions with translated AppError codes."
+
+# ---------------------------------------------------------------------------
+# REJECT CRITERIA (when the recommendation should be retracted)
+# ---------------------------------------------------------------------------
+reject_if:
+  - "Native hardening cannot pass multi-step/RLS/notification/idempotency E2E tests within the bounded scope and Temporal also fails Python 3.14 or operational gates."
+  - "A tenant requirement forbids both self-hosted Temporal and the native scheduler's Postgres queue model."
+  - "Temporal replay or payload behavior cannot handle representative dibaso workflows within the agreed performance/payload envelope, and native cannot support the required long-running semantics."
+  - "Workflow requirements expand into Temporal-grade replay/versioning/history/queueing but the team refuses both Temporal adoption and funding a multi-quarter native engine effort."

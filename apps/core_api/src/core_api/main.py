@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import asyncio
-import os
 from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI
@@ -39,10 +38,6 @@ from dibaso_examples.ui_action_flows import (
     router as ui_action_flows_router,
     set_pool as set_ui_action_flows_pool,
 )
-from dibaso_examples.ui_customer_views import (
-    router as ui_customer_views_router,
-    set_pool as set_ui_customer_views_pool,
-)
 from dibaso_examples import register_ui_entities
 from dibaso_ui_runtime import bootstrap_ui_runtime
 from dibaso_composition.api import router as composition_router, set_pool as set_composition_pool
@@ -67,7 +62,6 @@ async def lifespan(app: FastAPI):
     dsn = load_database_dsn()
     _pool = await create_pool(dsn, min_size=1, max_size=10)
     set_master_data_pool(_pool)
-    set_ui_customer_views_pool(_pool)
     set_ui_action_flows_pool(_pool)
     set_composition_pool(_pool)
     set_push_pool(_pool)
@@ -75,13 +69,22 @@ async def lifespan(app: FastAPI):
     set_settings_pool(_pool)
     set_workflow_pool(_pool)
 
-    # Generic entity UI runtime (plan 010 P3). Mounted AFTER the legacy
-    # customer router so legacy literal paths win during the compatibility
-    # window. The new router serves any registered entity whose paths
-    # don't collide with legacy literals.
+    # Generic entity UI runtime owns the /v1/ui/* surface end-to-end.
+    # Domain plugins (e.g. customer) register their schema / reader /
+    # writer / rename / delete / omnibar resolvers via
+    # register_ui_entities(). assert_no_route_collisions() hard-fails
+    # if any plugin attempts to re-register the same (method, path).
+    from dibaso_ui_runtime import (
+        OmnibarService,
+        assert_no_route_collisions,
+        build_omnibar_router,
+    )
     _ui_router, _ui_registry = bootstrap_ui_runtime(pool=_pool)
-    register_ui_entities(_ui_registry, pool=_pool)
+    _omnibar = OmnibarService(_pool)
+    register_ui_entities(_ui_registry, pool=_pool, omnibar=_omnibar)
     app.include_router(_ui_router)
+    app.include_router(build_omnibar_router(_omnibar))
+    assert_no_route_collisions(app)
 
     # Wire Enterprise Core client + service registry
     ec_config = EnterpriseCoreConfig.from_env()
@@ -129,7 +132,6 @@ app.include_router(customer_notes_extension_router)
 app.include_router(customer_linkedin_extension_router)
 app.include_router(customer_extension_bundle_router)
 app.include_router(customer_vendor_bank_accounts_extension_router)
-app.include_router(ui_customer_views_router)
 app.include_router(ui_action_flows_router)
 app.include_router(session_api_router)
 app.include_router(composition_router)

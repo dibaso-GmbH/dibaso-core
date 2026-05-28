@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 
 from dibaso_examples.customer_extension_bundle import build_customer_bundle_example
 
-router = APIRouter(prefix="/v1/examples/extensions", tags=["examples", "extensions", "chat", "bundle"])
+router = APIRouter(prefix="/v1/examples/extensions", tags=["examples", "extensions", "chat", "bundle"])  # allowed-prefix-dup: disjoint endpoints under shared base
 
 
 class BundlePromptRequest(BaseModel):

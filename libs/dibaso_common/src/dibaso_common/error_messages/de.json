@@ -3,6 +3,8 @@
   "INTERNAL_RETRY_EXHAUSTED": "Wiederholungsversuche ohne Ergebnis erschöpft.",
   "NOT_FOUND": "Die angeforderte Ressource wurde nicht gefunden.",
   "VALIDATION_FAILED": "Die Anfrage konnte nicht validiert werden.",
+  "UI_ROUTE_COLLISION": "Doppelt registrierte /v1/ui/*-Route: {path}.",
+  "UI_GENERIC_RUNTIME_DISABLED": "Die generische UI-Laufzeit ist über DIBASO_DISABLE_GENERIC_UI deaktiviert; Legacy-Routen bedienen den Verkehr.",
   "AI_DEMO_TESTKIT_MISSING": "Der KI-Demo-Mock benötigt das Paket dibaso_testkit, welches in diesem Runtime-Image nicht installiert ist.",
 
   "DB_NOT_READY": "Datenbankverbindungspool ist nicht bereit.",
@@ -61,6 +63,15 @@
   "WF_AI_PROVIDER_FAILED": "AI-Schritt '{node}' fehlgeschlagen: Provider '{provider}' Modell '{model}' meldete Fehler '{provider_code}'.",
   "WF_AI_BUDGET_EXCEEDED": "AI-Schritt '{node}' hat sein Budget überschritten ({reason}).",
   "WF_AI_MISSING_PROMPT": "AI-Schritt '{node}' fehlt ein erforderliches Eingabefeld: {field}.",
+  "WF_TASK_KIND_UNSUPPORTED": "Aufgaben-Typ '{kind}' wird von der nativen Laufzeit nicht unterstützt (Knoten '{node}'). Unterstützt: {supported}.",
+  "WF_INVALID_RUNTIME": "Ungültige Workflow-Laufzeit '{runtime}'. Erlaubt: {allowed}.",
+  "WF_RUN_CANCELLED": "Workflow-Durchlauf ist abgebrochen und kann keine neuen Aufgaben annehmen.",
+  "WF_REPLAY_DIVERGED": "Native Wiedergabe abgewichen am Knoten '{node}': erwartet {expected}, erhalten {actual}.",
+  "WF_PAYLOAD_TOO_LARGE": "Nutzlast für Knoten '{node}' ist {size} Bytes, überschreitet Limit {limit}.",
+  "WF_SECRET_IN_PAYLOAD": "Workflow-Snapshot für Knoten '{node}' enthält ein verbotenes geheimnisbehaftetes Feld '{field}'.",
+  "WF_HEARTBEAT_TIMEOUT": "Aufgabenversuch für Knoten '{node}' hat seinen Heartbeat verpasst (last_heartbeat_at älter als {timeout_seconds}s).",
+  "WF_COMPENSATION_FAILED": "Kompensationsaufgabe '{compensation_node}' für Knoten '{node}' fehlgeschlagen: {detail}.",
+  "WF_INTERPRETER_VERSION_MISMATCH": "Durchlauf wurde mit interpreter_version '{run_version}' gestartet, aktueller Interpreter ist '{current_version}'.",
 
   "COMP_UNKNOWN_BUNDLE": "Unbekanntes Paket.",
   "COMP_BUNDLE_ERROR": "{detail}",
@@ -79,7 +90,7 @@
   "HITL_CANCELLED": "Kontakterstellung abgebrochen.",
 
   "MASTER_DATA_INVALID_MESSAGE": "Nachrichtenformat nicht erkannt. Beispiel: 'Neuen Kontakt erstellen Rainer Meyer, Rhonestrasse 14, 1204 Genf, CH'",
-  "MASTER_DATA_NOT_FOUND": "Kunde nicht gefunden.",
+  "MASTER_DATA_NOT_FOUND": "Datensatz nicht gefunden.",
   "MASTER_DATA_REPORT_NOT_FOUND": "Berichtsauftrag nicht gefunden.",
 
   "QC_ENTRY_NOT_FOUND": "Abfragekatalog-Eintrag {catalog_id} nicht gefunden.",
@@ -136,9 +147,6 @@
   "PK_RENAME_CROSS_TENANT_FORBIDDEN": "Tenantübergreifende Primärschlüssel-Umbenennung ist nicht erlaubt.",
   "PREFS_PAYLOAD_INVALID": "Einstellungs-Payload ist ungültig.",
   "FIELD_COMPUTED_FROM_UNKNOWN": "Feld '{field}' verweist auf unbekannte berechnete Quelle '{missing}'.",
-  "CUSTOMER_INVALID_COUNTRY_CODE": "Ländercode muss ein zweistelliger ISO-3166-1-Code sein.",
-  "CUSTOMER_INVALID_POSTAL_CODE": "Postleitzahl darf höchstens 16 Zeichen lang sein.",
-  "CUSTOMER_UPDATE_CONFLICT": "Kundenaktualisierung steht im Konflikt mit vorhandenen Daten.",
 
   "ENTITY_DELETE_NOT_SUPPORTED": "Entität '{entity}' unterstützt Löschen nicht.",
   "OPTIMISTIC_LOCK_CONFLICT": "Dieser Datensatz wurde inzwischen von jemand anderem geändert. Bitte neu laden und erneut versuchen.",

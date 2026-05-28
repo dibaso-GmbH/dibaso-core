@@ -11,7 +11,7 @@ from .extensions_model import ExtensionManifest, ExtensionPatch, build_execution
 from .customer_notes_extension import _customer_notes_manifest
 from .customer_linkedin_extension import _customer_linkedin_manifest
 
-router = APIRouter(prefix="/v1/examples/extensions", tags=["examples", "extensions"])
+router = APIRouter(prefix="/v1/examples/extensions", tags=["examples", "extensions"])  # allowed-prefix-dup: disjoint endpoints under shared base
 
 EXAMPLES_ROOT = Path(__file__).resolve().parents[4] / "examples" / "customer_vendor_bank_accounts_extension"
 

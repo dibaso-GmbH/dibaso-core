@@ -25,10 +25,9 @@ if TYPE_CHECKING:  # pragma: no cover
 def register_ui_label_catalogs() -> None:
     """Register extension-owned example UI labels.
 
-    Shared ``dibaso_common.ui_messages`` still carries customer keys during the
-    compatibility window. Registering the same values from dibaso_examples is
-    the first step toward moving removable customer text out of the base
-    catalog without breaking existing callers.
+    Customer-owned UI label keys (e.g. ``entity.customer.title``) live
+    exclusively in this extension catalog; the base
+    ``dibaso_common.ui_messages`` catalog only carries framework keys.
     """
     from dibaso_common.ui_messages import register_catalog
 
@@ -56,19 +55,27 @@ def register_error_message_catalogs() -> None:
         )
 
 
-def register_ui_entities(registry: "EntityRegistry", *, pool: "asyncpg.Pool") -> None:
+def register_ui_entities(
+    registry: "EntityRegistry",
+    *,
+    pool: "asyncpg.Pool",
+    omnibar: "Any | None" = None,
+) -> None:
     """Register all example domain plugins against the UI runtime registry.
 
     Currently registers:
-      * customer  (read-parity via customer_ui_plugin)
-
-    Writers/renames remain on the legacy ``ui_customer_views`` router
-    until plan 010 P5-P8 cutover.
+      * customer  (read/write/rename/delete via customer_ui_plugin)
+      * customer omnibar resolver (when ``omnibar`` is supplied)
     """
     register_ui_label_catalogs()
     register_error_message_catalogs()
-    from .customer_ui_plugin import register_customer_ui_plugin
+    from .customer_ui_plugin import (
+        register_customer_ui_plugin,
+        register_customer_omnibar_resolver,
+    )
     register_customer_ui_plugin(registry, pool=pool)
+    if omnibar is not None:
+        register_customer_omnibar_resolver(omnibar)
 
 
 try:  # pragma: no cover - depends on optional migration dependencies
