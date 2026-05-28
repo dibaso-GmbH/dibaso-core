@@ -9,6 +9,7 @@ Tiers:
 
 The pipeline reads extension-scoped thresholds from match_config.
 """
+
 from __future__ import annotations
 
 import logging
@@ -227,11 +228,11 @@ def score_name(
     elif trigram_score is not None:
         surname_score = trigram_score
     else:
-        # Basic character overlap fallback
+        # Use Rust-accelerated Jaro-Winkler as a fast fallback when the caller
+        # didn't supply a pg_trgm similarity from Postgres.
         if input_surname_norm and candidate_surname_norm:
-            common = len(set(input_surname_norm) & set(candidate_surname_norm))
-            total = max(len(set(input_surname_norm)), len(set(candidate_surname_norm)))
-            surname_score = common / total if total else 0.0
+            from dibaso_common.matching import jaro_winkler as _jw
+            surname_score = _jw(input_surname_norm, candidate_surname_norm)
         else:
             surname_score = 0.0
 

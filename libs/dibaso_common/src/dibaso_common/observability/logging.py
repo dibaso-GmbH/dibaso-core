@@ -6,6 +6,8 @@ import sys
 from datetime import UTC, datetime
 from typing import Any
 
+import dibaso_rust
+
 from .config import load_observability_config
 from .context import current_request_context
 from .redaction import redact_mapping
@@ -18,29 +20,38 @@ class DibasoJsonFormatter(logging.Formatter):
 
     def format(self, record: logging.LogRecord) -> str:
         ctx = current_request_context()
-        payload: dict[str, Any] = {
-            'timestamp': datetime.now(UTC).isoformat(),
-            'level': record.levelname,
-            'logger': record.name,
-            'event': getattr(record, 'event', 'log'),
-            'message': record.getMessage(),
-            'service': self._cfg.service_name,
-            'version': self._cfg.service_version,
-            'environment': self._cfg.service_env,
-            'request_id': ctx.request_id if ctx else None,
-            'trace_id': ctx.trace_id if ctx else None,
-            'route': ctx.route if ctx else None,
-            'method': ctx.method if ctx else None,
-            'principal_type': ctx.principal_type if ctx else None,
-            'status_code': getattr(record, 'status_code', None),
-            'duration_ms': getattr(record, 'duration_ms', None),
-        }
+        
+        # Prepare payload
         extra_payload = getattr(record, 'payload', None)
+        payload_str = None
         if isinstance(extra_payload, dict):
-            payload['payload'] = redact_mapping(extra_payload, mode=self._cfg.log_redaction_mode, preview_chars=self._cfg.log_safe_preview_chars)
+            redacted = redact_mapping(extra_payload, mode=self._cfg.log_redaction_mode, preview_chars=self._cfg.log_safe_preview_chars)
+            # Serialize individually to pass as string, avoiding PyO3 mapping overhead
+            payload_str = json.dumps(redacted, ensure_ascii=False)
+            
+        exc_str = None
         if record.exc_info:
-            payload['exc_info'] = self.formatException(record.exc_info)
-        return json.dumps(payload, ensure_ascii=False)
+            exc_str = self.formatException(record.exc_info)
+
+        return dibaso_rust.format_json_log_record(
+            timestamp=datetime.now(UTC).isoformat(),
+            level=record.levelname,
+            logger_name=record.name,
+            event=getattr(record, 'event', 'log'),
+            message=record.getMessage(),
+            service=self._cfg.service_name,
+            version=self._cfg.service_version,
+            environment=self._cfg.service_env,
+            request_id=ctx.request_id if ctx else None,
+            trace_id=ctx.trace_id if ctx else None,
+            route=ctx.route if ctx else None,
+            method=ctx.method if ctx else None,
+            principal_type=ctx.principal_type if ctx else None,
+            status_code=getattr(record, 'status_code', None),
+            duration_ms=getattr(record, 'duration_ms', None),
+            payload=payload_str,
+            exc_info=exc_str,
+        )
 
 
 def configure_logging(service_name: str) -> None:

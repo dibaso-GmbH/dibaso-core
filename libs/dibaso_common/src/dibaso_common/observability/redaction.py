@@ -1,7 +1,14 @@
 from __future__ import annotations
 
+import json
 from collections.abc import Mapping, Sequence
 from typing import Any
+
+try:
+    import dibaso_rust  # type: ignore[import-not-found]
+    _RUST = True
+except ImportError:  # pragma: no cover
+    _RUST = False
 
 SENSITIVE_KEYS = {
     'authorization', 'api_key', 'x-api-key', 'push_auth_secret', 'auth_secret', 'p256dh',
@@ -31,4 +38,18 @@ def redact_value(key: str | None, value: Any, *, mode: str = 'mask', preview_cha
 
 
 def redact_mapping(payload: Mapping[str, Any], *, mode: str = 'mask', preview_chars: int = 4) -> dict[str, Any]:
+    """Redact sensitive keys.
+
+    Tries to delegate to the Rust binding for large payloads (≥ 8 keys);
+    falls back to the pure-Python implementation when the payload is small
+    (PyO3 marshalling overhead dominates) or contains non-JSON-serialisable
+    values.
+    """
+    if _RUST and len(payload) >= 8:
+        try:
+            raw = json.dumps(dict(payload), ensure_ascii=False, default=str)
+            out = dibaso_rust.redact_json(raw, sorted(SENSITIVE_KEYS), mode, preview_chars)
+            return json.loads(out)
+        except (TypeError, ValueError):
+            pass
     return {k: redact_value(str(k), v, mode=mode, preview_chars=preview_chars) for k, v in payload.items()}

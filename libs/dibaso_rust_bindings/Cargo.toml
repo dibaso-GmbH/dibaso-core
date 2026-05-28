@@ -11,3 +11,5 @@ crate-type = ["cdylib"]
 [dependencies]
 pyo3 = { version = "0.28.2", features = ["extension-module"] }
 dibaso_rust_core = { path = "../../crates/dibaso_rust_core" }
+serde_json = "1.0"
+

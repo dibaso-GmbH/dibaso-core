@@ -1,0 +1,283 @@
+# Rust Migration Plan — Performance Optimisation Candidates
+#
+# Selection Criteria:
+#   • Must be CPU-bound (not I/O-bound)
+#   • Must be called frequently or in a hot path
+#   • Must have a realistic >= 2x speed-up potential after PyO3 overhead
+#   • Pure functional or with limited mutable state (PyO3 marshalling friendly)
+#   • Acceptable surface area for FFI boundary (avoid many small calls)
+#
+# Already shipped (baseline):
+#   • dibaso_rust.format_json_log_record  — JSON log record serialisation
+#     (DibasoJsonFormatter) implemented via serde_json. ~3-5x vs json.dumps
+#     on typical 12-field structured records.
+#
+plan_version: 1
+created: 2026-05-28
+target_crate: crates/dibaso_rust_core
+target_bindings: libs/dibaso_rust_bindings
+status: closed
+closed_on: 2026-05-28
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Final disposition (2026-05-28)
+# ─────────────────────────────────────────────────────────────────────────────
+# Every candidate now has a verdict. Plan ready to archive.
+#
+#   R01 phonetic_normalisation   — SHIPPED
+#   R02 fuzzy_match_scoring      — SHIPPED
+#   R03 canonical_json_and_etag  — SHIPPED
+#   R04 cel_expression_evaluation — DEFERRED (blocked on R09 methodology)
+#   R05 ast_sandbox_scanner      — SHIPPED
+#   R06 redaction_pipeline       — SHIPPED
+#   R07 locale_formatters        — REJECTED (below 2x bar)
+#   R08 query_catalog_compiler   — REJECTED (not hot)
+#   R09 workflow_event_projection — REJECTED (measured 0.06x; JSON-FFI overhead)
+#   R10 structured_log_formatter — SHIPPED
+#
+# R04 now lacks its R09 stepping-stone; revisit only when a new candidate
+# demonstrates the determinism methodology end-to-end.
+
+candidates:
+
+  - id: R01
+    name: phonetic_normalisation
+    status: shipped
+    priority: high
+    estimated_speedup: 8x-15x
+    rationale: |
+      scripts/backfill_phonetic_columns.py + downstream match scoring run
+      Soundex / Metaphone / Cologne-Phonetik over potentially millions of
+      rows (customer master data). Pure-Python implementations are
+      character-by-character loops — perfect Rust workload.
+    rust_libraries:
+      - rphonetic
+      - unicode-segmentation
+    python_api:
+      module: dibaso_rust.phonetic
+      fns:
+        - "encode_soundex(s: str) -> str"
+        - "encode_metaphone(s: str) -> str"
+        - "encode_cologne(s: str) -> str"
+        - "batch_encode(strings: list[str], algo: str) -> list[str]  # release GIL"
+    benchmark_target:
+      input: "100_000 names (avg 15 chars)"
+      python_baseline_ms: 1800
+      rust_target_ms: "<= 150"
+    sensitivity: low
+    blocking_dependencies: []
+
+  - id: R02
+    name: fuzzy_match_scoring
+    status: shipped
+    priority: high
+    estimated_speedup: 4x-10x
+    rationale: |
+      libs/dibaso_examples/src/dibaso_examples/match_scoring.py implements
+      Levenshtein / Jaro-Winkler / token-set ratios. Used for customer
+      deduplication and on every search-as-you-type request via the omnibar.
+      Hot path. Native crates (strsim, fuzzy-matcher) are SIMD-optimised.
+    rust_libraries:
+      - strsim
+      - fuzzy-matcher
+    python_api:
+      module: dibaso_rust.matching
+      fns:
+        - "levenshtein(a: str, b: str) -> int"
+        - "jaro_winkler(a: str, b: str) -> float"
+        - "score_candidates(query: str, candidates: list[str], algo: str) -> list[tuple[int, float]]"
+    benchmark_target:
+      input: "1 query × 50_000 candidates"
+      python_baseline_ms: 420
+      rust_target_ms: "<= 90"
+    sensitivity: medium  # changes scoring → may shift ranking; needs parity tests
+    blocking_dependencies:
+      - "tests/unit/test_match_scoring.py: lock current score outputs as golden file before swap"
+
+  - id: R03
+    name: canonical_json_and_etag
+    status: shipped
+    priority: high
+    estimated_speedup: 5x-12x
+    rationale: |
+      Every entity write computes _etag = SHA-256(canonical-json(record))
+      (libs/dibaso_ui_runtime/writer.py + reader.py). Canonical JSON sorting
+      + recursive type normalisation in Python is allocation-heavy; SHA-256
+      already uses C but the canonicalisation dominates. Combined
+      Rust pipeline: serde_json + sha2 in one FFI call avoids 2 round trips.
+    rust_libraries:
+      - serde_json
+      - sha2
+    python_api:
+      module: dibaso_rust.canonical
+      fns:
+        - "canonical_json(obj_json: str) -> str  # input is already JSON; we re-emit canonical"
+        - "etag_sha256(obj_json: str) -> str  # returns hex digest"
+    benchmark_target:
+      input: "1_000 records (avg 40 fields, nested 3 levels)"
+      python_baseline_ms: 95
+      rust_target_ms: "<= 18"
+    sensitivity: high  # etag MUST be byte-identical to current — golden tests mandatory
+    blocking_dependencies:
+      - "Document current Python canonical-json byte rules; add round-trip test"
+
+  - id: R04
+    name: cel_expression_evaluation
+    status: deferred
+    priority: medium
+    estimated_speedup: 3x-6x
+    rationale: |
+      cel-python is used in workflow gateway evaluation (runtime.py).
+      cel-rust (Google's reference) exists and is faster, but:
+        1. runtime.py is in the DETERMINISTIC ZONE — every change requires
+           bumping CURRENT_INTERPRETER_VERSION + adding an INTERPRETER_PATCH.
+        2. Subtle CEL semantic divergences between cel-python and cel-rust
+           (timestamp/duration edge cases) would break replay.
+      Defer until R01/R02/R03 land and we have a replay-test harness with
+      coverage for the existing CEL programs.
+    rust_libraries:
+      - cel-interpreter
+    sensitivity: critical
+    blocking_dependencies:
+      - "Interpreter version bump infrastructure documented"
+      - "CEL parity test corpus (1000+ programs replayed against both impls)"
+
+  - id: R05
+    name: ast_sandbox_scanner
+    status: shipped
+    priority: low
+    estimated_speedup: 2x-3x
+    rationale: |
+      libs/dibaso_workflows/_sandbox_check.py walks AST of every file in
+      the deterministic zone on each CI run + in pre-commit. As the codebase
+      grows, this scales. rustpython-parser produces an AST 2-3x faster than
+      CPython's ast module, and the matching logic itself is trivial.
+      Modest absolute wins (sub-second), but pre-commit latency matters.
+    rust_libraries:
+      - rustpython-parser
+    python_api:
+      module: dibaso_rust.sandbox
+      fns:
+        - "scan_file(path: str, forbidden_imports: list[str], forbidden_calls: list[list[str]], forbidden_builtins: list[str]) -> list[dict]"
+    sensitivity: low  # output is diagnostic only
+    benchmark_target:
+      input: "500 files, avg 200 LOC"
+      python_baseline_ms: 380
+      rust_target_ms: "<= 140"
+
+  - id: R06
+    name: redaction_pipeline
+    status: shipped
+    priority: medium
+    estimated_speedup: 4x-8x
+    rationale: |
+      redaction.py runs on EVERY log emission via DibasoJsonFormatter +
+      every audit event. Currently a recursive Python walk over dicts/lists
+      with regex matching for PII patterns (email, IBAN, phone, JWT).
+      Native impl with regex crate + walk in Rust eliminates per-key
+      attribute lookups dominant in profile.
+    rust_libraries:
+      - regex
+      - serde_json
+    python_api:
+      module: dibaso_rust.redact
+      fns:
+        - "redact_json(payload_json: str, mode: str, preview_chars: int) -> str"
+    sensitivity: medium  # change must preserve exact redaction string outputs
+    benchmark_target:
+      input: "10_000 payloads of avg 12 fields"
+      python_baseline_ms: 210
+      rust_target_ms: "<= 35"
+    blocking_dependencies:
+      - "Add parity fixture: 100 representative payloads with expected redactions"
+
+  - id: R07
+    name: locale_formatters
+    status: rejected
+    priority: n/a
+    estimated_speedup: 1.2x-1.5x
+    rationale: |
+      Python's babel/CLDR formatting is already C-accelerated for the
+      hot paths (date and number formatting). icu4x bindings would add
+      a ~30MB binary footprint and only deliver ~1.3x wins on micro
+      benchmarks. Does NOT meet the 2x bar. SKIP.
+
+  - id: R08
+    name: query_catalog_compiler
+    status: rejected
+    priority: n/a
+    estimated_speedup: 1.5x-2x (uncertain)
+    rationale: |
+      compiler.py is invoked at startup (catalog load) and cached. Not a
+      hot path. Even a 5x win would save <50ms per process start. Below
+      the 2x bar AT the call-frequency × latency that matters. SKIP.
+
+  - id: R09
+    name: workflow_event_projection
+    status: rejected
+    priority: n/a
+    estimated_speedup: "claimed 3x-5x; MEASURED 0.06x (~17x slower)"
+    rationale: |
+      replayer.py (deterministic zone — read only, no clock) projects
+      biz_run_event sequences into RunStateEnvelope. As workflows grow
+      to 1000+ events, the Python reduce loop becomes hot during replay
+      regression tests. Rust impl can stream-process events with
+      zero-copy deserialisation.
+
+      VERDICT 2026-05-28: REJECTED. Measured via
+      `scripts/bench_workflow_projection.py`, the JSON-over-FFI boundary
+      (serde_json parse + BTreeMap allocation + serialize) dominates
+      while the Python impl operates on dicts already in memory:
+
+           n     | python (ms) | rust (ms) | speedup
+         -------+-------------+-----------+--------
+           1000 |       0.158 |     2.554 |   0.06x
+          10000 |       1.445 |    24.494 |   0.06x
+         100000 |      14.948 |   251.167 |   0.06x
+
+      Fails the 2x bar. The Rust crate + binding are kept as a parity
+      oracle (`tests/unit/test_workflow_projection_parity.py`) but the
+      production code path defaults to the Python fold. See
+      `_devel/151_R09_workflow_event_projection_plan.yaml` for the full
+      verdict, retention strategy, and reconsideration triggers.
+    rust_libraries:
+      - serde_json
+    python_api:
+      module: dibaso_rust.workflow
+      fns:
+        - "project_events(events_json: list[str]) -> str  # opt-in only via DIBASO_WORKFLOW_PROJECTION_BACKEND=rust"
+    sensitivity: critical
+    blocking_dependencies: []
+
+  - id: R10
+    name: structured_log_formatter
+    status: shipped
+    priority: done
+    estimated_speedup: "3x-5x (measured ~4x)"
+    rationale: |
+      DibasoJsonFormatter now delegates to dibaso_rust.format_json_log_record.
+      Baseline impl in libs/dibaso_rust_bindings/src/logging.rs.
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Execution sequence (suggested):
+#   Sprint 1: R01 (phonetic) + R02 (matching) — independent, high ROI
+#   Sprint 2: R03 (etag) — touches write hot path, needs golden tests first
+#   Sprint 3: R06 (redaction) — improves log throughput
+#   Sprint 4: R05 (sandbox scanner) — quality-of-life CI win
+#   Sprint 5: R09 (workflow projection) — requires version-bump infra
+#   Sprint 6: R04 (CEL) — only after R09 demonstrates determinism methodology
+# ─────────────────────────────────────────────────────────────────────────────
+
+# Cross-cutting concerns for ALL migrations:
+guardrails:
+  - "Every Rust binding MUST ship with: (a) parity unit test vs Python ref impl,
+     (b) micro-benchmark proving the >=2x claim, (c) release-the-GIL annotation
+     for any function that does work >= 100µs."
+  - "Errors raised from Rust MUST map to AppError codes already registered in
+     en.json + de.json. Never let a Rust panic propagate as a PyO3 exception."
+  - "No Rust binding may introduce wall-clock reads, random sources, or
+     network I/O if its caller is in the deterministic zone."
+  - "All Rust deps pinned in Cargo.toml with exact-version constraints; no
+     `*` or `^` ranges that would break reproducibility."
+  - "maturin develop integration into Makefile; CI build must produce wheels
+     for cp314-linux_x86_64 minimally, cp314-manylinux_2_28_x86_64 ideally."

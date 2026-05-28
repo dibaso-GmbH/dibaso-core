@@ -17,6 +17,14 @@ use std::sync::LazyLock;
 #[cfg(feature = "libpostal")]
 mod postal_normalize;
 
+pub mod canonical;
+pub mod logging;
+pub mod matching;
+pub mod phonetic;
+pub mod redact;
+pub mod sandbox;
+pub mod workflow_projection;
+
 // ---------------------------------------------------------------------------
 // PlaceAliasResolver — injectable place-name resolution (L6)
 // ---------------------------------------------------------------------------
