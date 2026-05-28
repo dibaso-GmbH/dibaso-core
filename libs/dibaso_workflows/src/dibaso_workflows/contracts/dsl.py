@@ -1,5 +1,5 @@
-"""Pydantic models for the workflow definition DSL."""
 from __future__ import annotations
+"""Pydantic models for the workflow definition DSL."""
 
 from typing import Annotated, Any, Literal, Union
 

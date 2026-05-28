@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dibaso_common.observability import log_call
+
 import logging
 import time
 
@@ -12,6 +14,7 @@ from .models import CapabilityProbeResult, ServiceDescriptor
 log = logging.getLogger("dibaso.service_availability.probe")
 
 
+@log_call("probe_service")
 async def probe_service(
     descriptor: ServiceDescriptor,
     *,
@@ -66,6 +69,7 @@ async def probe_service(
         )
 
 
+@log_call("probe_all_services")
 async def probe_all_services(
     descriptors: list[ServiceDescriptor],
     *,

@@ -1,4 +1,5 @@
 from __future__ import annotations
+from dibaso_common.observability import log_call
 
 import asyncio
 import logging
@@ -63,6 +64,7 @@ async def _run_cpu_demo() -> int:
     return await loop.run_in_executor(cpu_executor(), _demo_cpu_work, 500_000)
 
 
+@log_call("heartbeat_loop")
 async def heartbeat_loop() -> None:
     global _pool
     assert _pool is not None
@@ -90,6 +92,7 @@ async def heartbeat_loop() -> None:
         await asyncio.sleep(float(get_setting('DIBASO_HEARTBEAT_SECONDS', '15')))
 
 
+@log_call("collab_poll_loop")
 async def collab_poll_loop() -> None:
     """Poll for pending collaboration events and fan them out."""
     from job_worker.collaboration_jobs import deliver_push_notifications, fanout_notification_event
@@ -136,6 +139,7 @@ async def collab_poll_loop() -> None:
 
 
 @asynccontextmanager
+@log_call("lifespan")
 async def lifespan(app: FastAPI):
     enforce_safe_auth_configuration()
     configure_logging(SERVICE_NAME)
@@ -171,11 +175,13 @@ configure_http_security(app)
 
 
 @app.get('/health')
+@log_call("health")
 async def health() -> dict:
     return {'status': 'ok', 'service': SERVICE_NAME, 'threading': explain_threading_mode()}
 
 
 @app.get('/metrics')
+@log_call("metrics")
 async def metrics():
     return metrics_response()
 

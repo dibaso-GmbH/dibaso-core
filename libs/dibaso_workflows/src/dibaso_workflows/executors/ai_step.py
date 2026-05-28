@@ -24,7 +24,9 @@ Output_json shape:
         "upstream_request_id": <str|None>,
     }
 """
+
 from __future__ import annotations
+from dibaso_common.observability import log_call
 
 import json
 import logging
@@ -125,6 +127,7 @@ class AIStepExecutor(TaskExecutor):
             return self._service
         return build_default_runtime_service(service_name="workflow.ai_step")
 
+    @log_call("execute")
     async def execute(
         self,
         task: dict,

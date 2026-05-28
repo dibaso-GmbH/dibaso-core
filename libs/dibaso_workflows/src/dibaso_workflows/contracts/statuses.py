@@ -1,3 +1,4 @@
+from __future__ import annotations
 """Status enums and actor kinds for the workflow module.
 
 This module is the single source of truth for workflow / task status
@@ -10,7 +11,6 @@ See ``_devel/130_native_vs_temporal.yaml`` \u2192 ``N0_engine_neutral_contracts`
 and the user requirement that status be enum-driven, i18n-aware, and
 classifiable into *successful / unsuccessful / pending*.
 """
-from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import StrEnum

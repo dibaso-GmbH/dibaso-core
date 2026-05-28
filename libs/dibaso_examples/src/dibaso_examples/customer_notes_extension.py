@@ -1,4 +1,5 @@
 from __future__ import annotations
+from dibaso_common.observability import log_call
 
 from copy import deepcopy
 from pathlib import Path
@@ -313,11 +314,13 @@ class CustomerNotesFromPromptRequest(BaseModel):
 
 
 @router.get("/customer-notes/spec")
+@log_call("customer_notes_spec")
 async def customer_notes_spec() -> dict[str, Any]:
     return build_customer_notes_example()
 
 
 @router.post("/customer-notes/from-prompt")
+@log_call("customer_notes_from_prompt")
 async def customer_notes_from_prompt(body: CustomerNotesFromPromptRequest) -> dict[str, Any]:
     # This public example intentionally only supports one well-defined redesign request.
     msg = body.message.lower()

@@ -1,5 +1,7 @@
 """Suite runner — executes test cases from a parsed SuiteManifest."""
+
 from __future__ import annotations
+from dibaso_common.observability import log_call
 
 import asyncio
 import subprocess
@@ -156,6 +158,7 @@ def run_suite(manifest: SuiteManifest) -> SuiteResult:
     )
 
 
+@log_call("run_suite_async")
 async def run_suite_async(manifest: SuiteManifest) -> SuiteResult:
     """Run suite in a thread pool to avoid blocking the event loop."""
     loop = asyncio.get_running_loop()

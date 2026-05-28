@@ -1,4 +1,5 @@
 from __future__ import annotations
+from dibaso_common.observability import log_call
 
 import hashlib
 import logging
@@ -82,6 +83,7 @@ async def _record_migration(
     )
 
 
+@log_call("execute_migration_plan")
 async def execute_migration_plan(
     conn: asyncpg.Connection,
     migration_plan: dict[str, Any],

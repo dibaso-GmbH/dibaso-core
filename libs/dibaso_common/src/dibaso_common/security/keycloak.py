@@ -1,4 +1,5 @@
 from __future__ import annotations
+from dibaso_common.observability import log_call
 
 import time
 from dataclasses import dataclass
@@ -28,6 +29,7 @@ class _OidcCache:
         self._issuer: str | None = None
         self._expires_at: float = 0.0
 
+    @log_call("get")
     async def get(self, cfg: KeycloakConfig) -> tuple[str, dict[str, Any]]:
         now = time.time()
         if self._jwks is not None and self._issuer is not None and now < self._expires_at:
@@ -81,6 +83,7 @@ def _select_jwk(token: str, jwks: Mapping[str, Any]) -> Mapping[str, Any]:
     return key
 
 
+@log_call("decode_and_verify_jwt")
 async def decode_and_verify_jwt(token: str, cfg: KeycloakConfig) -> Mapping[str, Any]:
     """Decode and verify a Keycloak-issued JWT (RS256)."""
     _require_jose()

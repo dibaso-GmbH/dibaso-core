@@ -3,6 +3,7 @@
 Each task_kind maps to a concrete executor class. The registry ``get_executor``
 dispatches by kind string.
 """
+
 from __future__ import annotations
 
 from dibaso_common.errors import AppError

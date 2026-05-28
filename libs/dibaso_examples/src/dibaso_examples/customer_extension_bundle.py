@@ -1,5 +1,6 @@
-
 from __future__ import annotations
+
+from dibaso_common.observability import log_call
 
 from copy import deepcopy
 from typing import Any
@@ -48,5 +49,6 @@ def build_customer_bundle_example(user_overrides: list[tuple[str, str]] | None =
 
 
 @router.get("/customer-bundle/spec")
+@log_call("customer_bundle_spec")
 async def customer_bundle_spec() -> dict[str, Any]:
     return build_customer_bundle_example()

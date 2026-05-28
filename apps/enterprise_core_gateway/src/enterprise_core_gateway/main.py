@@ -1,4 +1,5 @@
 from __future__ import annotations
+from dibaso_common.observability import log_call
 
 import logging
 from contextlib import asynccontextmanager
@@ -33,6 +34,7 @@ _client: EnterpriseCoreClient | None = None
 
 
 @asynccontextmanager
+@log_call("lifespan")
 async def lifespan(app: FastAPI):
     enforce_safe_auth_configuration()
     configure_logging(SERVICE_NAME)
@@ -62,6 +64,7 @@ def _get_client() -> EnterpriseCoreClient:
 
 
 @app.get('/health')
+@log_call("health")
 async def health() -> dict:
     client = _get_client()
     upstream_healthy = False
@@ -79,11 +82,13 @@ async def health() -> dict:
 
 
 @app.get('/metrics')
+@log_call("metrics")
 async def metrics():
     return metrics_response()
 
 
 @app.get('/v1/capabilities')
+@log_call("capabilities")
 async def capabilities(ctx: SecurityContext = Depends(get_security_context)) -> CapabilitySet:
     client = _get_client()
     try:
@@ -93,6 +98,7 @@ async def capabilities(ctx: SecurityContext = Depends(get_security_context)) -> 
 
 
 @app.post('/v1/search')
+@log_call("search")
 async def search(request: SearchRequest, ctx: SecurityContext = Depends(get_security_context)) -> SearchResponse:
     client = _get_client()
     try:
@@ -102,6 +108,7 @@ async def search(request: SearchRequest, ctx: SecurityContext = Depends(get_secu
 
 
 @app.post('/v1/documents/ingest')
+@log_call("ingest_document")
 async def ingest_document(request: DocumentIngestRequest, ctx: SecurityContext = Depends(get_security_context)) -> DocumentIngestResponse:
     client = _get_client()
     try:
@@ -111,6 +118,7 @@ async def ingest_document(request: DocumentIngestRequest, ctx: SecurityContext =
 
 
 @app.get('/v1/evidence/{document_id}')
+@log_call("evidence")
 async def evidence(document_id: str, ctx: SecurityContext = Depends(get_security_context)) -> EvidenceResponse:
     client = _get_client()
     try:

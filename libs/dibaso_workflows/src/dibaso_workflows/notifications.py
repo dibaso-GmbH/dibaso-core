@@ -3,7 +3,9 @@
 All notifications flow through collab.notification_event → notification_inbox →
 job_worker delivery. This module NEVER sends push/email directly.
 """
+
 from __future__ import annotations
+from dibaso_common.observability import log_call
 
 import uuid
 from typing import Any
@@ -14,6 +16,7 @@ from dibaso_common.security.security_context import SecurityContext
 from dibaso_collaboration.repository import create_notification_event, fan_out_inbox
 
 
+@log_call("notify_task_waiting")
 async def notify_task_waiting(
     pool: Any,
     ctx: SecurityContext,
@@ -46,6 +49,7 @@ async def notify_task_waiting(
     )
 
 
+@log_call("notify_run_completed")
 async def notify_run_completed(
     pool: Any,
     ctx: SecurityContext,
@@ -68,6 +72,7 @@ async def notify_run_completed(
     )
 
 
+@log_call("notify_run_failed")
 async def notify_run_failed(
     pool: Any,
     ctx: SecurityContext,
@@ -90,6 +95,7 @@ async def notify_run_failed(
     )
 
 
+@log_call("notify_task_timed_out")
 async def notify_task_timed_out(
     pool: Any,
     ctx: SecurityContext,
@@ -117,6 +123,7 @@ async def notify_task_timed_out(
     )
 
 
+@log_call("create_run_thread")
 async def create_run_thread(
     pool: Any,
     ctx: SecurityContext,
@@ -140,6 +147,7 @@ async def create_run_thread(
     return thread.thread_id
 
 
+@log_call("add_task_comment")
 async def add_task_comment(
     pool: Any,
     ctx: SecurityContext,

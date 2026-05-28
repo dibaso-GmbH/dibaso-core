@@ -1,5 +1,7 @@
 """Reporters for suite runner results — DB persistence and structured output."""
+
 from __future__ import annotations
+from dibaso_common.observability import log_call
 
 import json
 import uuid
@@ -8,6 +10,7 @@ from typing import Any
 from .runner import SuiteResult
 
 
+@log_call("persist_suite_result")
 async def persist_suite_result(
     conn: Any,
     *,

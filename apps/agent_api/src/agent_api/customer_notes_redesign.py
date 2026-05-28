@@ -1,4 +1,5 @@
 from __future__ import annotations
+from dibaso_common.observability import log_call
 
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
@@ -15,6 +16,7 @@ class RedesignPromptRequest(BaseModel):
 
 
 @router.post("/customer-notes/from-prompt")
+@log_call("redesign_customer_notes_from_prompt")
 async def redesign_customer_notes_from_prompt(body: RedesignPromptRequest) -> dict:
     message_l = body.message.lower()
     if not ("customer" in message_l and "notes" in message_l):

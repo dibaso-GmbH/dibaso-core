@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dibaso_common.observability import log_call
+
 from uuid import UUID
 
 import asyncpg
@@ -15,6 +17,7 @@ from .gateway_scan import scan_gateway_contracts
 from .sqlalchemy_scan import scan_metadata
 
 
+@log_call("compile_catalog")
 async def compile_catalog(
     *,
     framework_metadata: MetaData,

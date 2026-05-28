@@ -6,6 +6,7 @@ Enforces the 4 security policy rules from 006:
   COLLAB-SEC-003: mentions don't override visibility
   COLLAB-SEC-004: all reads tenant-scoped + RLS
 """
+
 from __future__ import annotations
 
 from dibaso_common.security.security_context import SecurityContext

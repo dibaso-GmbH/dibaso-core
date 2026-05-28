@@ -5,7 +5,9 @@ it is exempt from the "all LLM calls go through AIRuntimeService" rule
 that applies to caller code (workflows, agent_api, mcp_server). Here we
 talk to vLLM directly to keep the mock self-contained.
 """
+
 from __future__ import annotations
+from dibaso_common.observability import log_call
 
 import json
 import logging
@@ -38,6 +40,7 @@ class VllmRagClient:
         self.model = model or os.getenv("DIBASO_AI_MODEL_ALIAS", "default")
         self._timeout = timeout_seconds
 
+    @log_call("complete")
     async def complete(
         self,
         *,

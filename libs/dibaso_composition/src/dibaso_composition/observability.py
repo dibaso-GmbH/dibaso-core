@@ -4,6 +4,7 @@ Phase 2 observability for extension lifecycle events.  Does NOT duplicate
 Phase 1 HTTP/AI-runtime observability — only adds activation-specific
 instrumentation.
 """
+
 from __future__ import annotations
 
 import logging

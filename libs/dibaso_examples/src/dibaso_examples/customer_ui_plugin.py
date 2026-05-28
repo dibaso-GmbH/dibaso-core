@@ -10,6 +10,8 @@ Pure SQL/schema helpers live in ``_customer_sql`` (plan 120 P2).
 
 from __future__ import annotations
 
+from dibaso_common.observability import log_call
+
 import json
 import uuid
 from typing import Any
@@ -92,6 +94,7 @@ class _CustomerSchemaProvider:
         async with rls_connection(self._pool, ctx) as conn:
             return await _customer_field_flags(conn)
 
+    @log_call("entity_schema")
     async def entity_schema(self, ctx: SecurityContext) -> dict[str, Any]:
         schema = _customer_entity_schema(await self._flags(ctx))
         # Surface plan-010 additive fields.
@@ -100,16 +103,19 @@ class _CustomerSchemaProvider:
         schema.setdefault("cardViewKey", "default")
         return schema
 
+    @log_call("list_view")
     async def list_view(
         self, ctx: SecurityContext, view_key: str
     ) -> dict[str, Any]:
         return _customer_list_view_schema(await self._flags(ctx))
 
+    @log_call("card_view")
     async def card_view(
         self, ctx: SecurityContext, view_key: str
     ) -> dict[str, Any]:
         return _customer_card_view_schema(await self._flags(ctx))
 
+    @log_call("role_profile")
     async def role_profile(
         self, ctx: SecurityContext, view_key: str
     ) -> dict[str, Any]:
@@ -137,6 +143,7 @@ class _CustomerReader:
     def __init__(self, pool: asyncpg.Pool) -> None:
         self._pool = pool
 
+    @log_call("list_records")
     async def list_records(
         self, ctx: SecurityContext, request: dict[str, Any]
     ) -> dict[str, Any]:
@@ -150,6 +157,7 @@ class _CustomerReader:
             total = int(await conn.fetchval(count_sql, *count_params) or 0)
         return {"rows": [dict(r) for r in rows], "total": total}
 
+    @log_call("read_record")
     async def read_record(
         self, ctx: SecurityContext, pk: str
     ) -> dict[str, Any] | None:
@@ -301,6 +309,7 @@ class _CustomerWriter:
         self._pool = pool
         self._reader = reader
 
+    @log_call("create_record")
     async def create_record(
         self, ctx: SecurityContext, payload: dict[str, Any]
     ) -> dict[str, Any]:
@@ -391,6 +400,7 @@ class _CustomerWriter:
             raise AppError("INTERNAL_ERROR", meta={"reason": "created record disappeared"})
         return record
 
+    @log_call("patch_record")
     async def patch_record(
         self,
         ctx: SecurityContext,
@@ -485,6 +495,7 @@ class _CustomerRename:
         self._reader = reader
         self._alias = AliasService(pool)
 
+    @log_call("rename_business_key")
     async def rename_business_key(
         self, ctx: SecurityContext, pk: str, new_value: str
     ) -> dict[str, Any]:
@@ -521,6 +532,7 @@ class _CustomerRename:
             raise AppError("MASTER_DATA_NOT_FOUND")
         return record
 
+    @log_call("rename_pk")
     async def rename_pk(
         self, ctx: SecurityContext, old_pk: str, new_pk: str
     ) -> dict[str, Any]:

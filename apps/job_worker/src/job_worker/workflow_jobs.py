@@ -5,7 +5,9 @@ Three loops:
   - workflow_ready_task_loop: claims and executes runnable tasks
   - workflow_timeout_sweeper_loop: marks timed-out tasks
 """
+
 from __future__ import annotations
+from dibaso_common.observability import log_call
 
 import json
 import logging
@@ -55,6 +57,7 @@ _WORKER_CTX = SecurityContext(
 )
 
 
+@log_call("workflow_trigger_loop")
 async def workflow_trigger_loop(pool: Any) -> None:
     """Start new runs based on cron/interval definitions. Interval: 5s."""
     import asyncio
@@ -140,6 +143,7 @@ async def workflow_trigger_loop(pool: Any) -> None:
         await asyncio.sleep(interval)
 
 
+@log_call("workflow_ready_task_loop")
 async def workflow_ready_task_loop(pool: Any) -> None:
     """Claim and execute runnable tasks. Interval: 1s."""
     import asyncio
@@ -250,6 +254,7 @@ async def workflow_ready_task_loop(pool: Any) -> None:
         await asyncio.sleep(interval)
 
 
+@log_call("workflow_timeout_sweeper_loop")
 async def workflow_timeout_sweeper_loop(pool: Any) -> None:
     """Mark RUNNING tasks as timed out. Interval: 5s."""
     import asyncio

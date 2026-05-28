@@ -3,7 +3,9 @@
 Uses ``JobType.COLLAB_FAN_OUT``, ``COLLAB_INBOX_DELIVER``,
 ``COLLAB_PUSH_DELIVER``, and ``COLLAB_CLEANUP`` from the contracts.
 """
+
 from __future__ import annotations
+from dibaso_common.observability import log_call
 
 import logging
 import uuid
@@ -16,6 +18,7 @@ from dibaso_common.security.security_context import SecurityContext
 log = logging.getLogger(__name__)
 
 
+@log_call("fanout_notification_event")
 async def fanout_notification_event(
     pool: Any,
     event_id: uuid.UUID,
@@ -68,6 +71,7 @@ async def fanout_notification_event(
     return count
 
 
+@log_call("deliver_push_notifications")
 async def deliver_push_notifications(pool: Any, tenant_id: uuid.UUID, limit: int = 50) -> int:
     """Attempt push delivery for pending inbox items.
 
@@ -127,6 +131,7 @@ async def deliver_push_notifications(pool: Any, tenant_id: uuid.UUID, limit: int
     return count
 
 
+@log_call("expire_broken_subscriptions")
 async def expire_broken_subscriptions(pool: Any, max_age_days: int = 30) -> int:
     """Clean up old FAILED delivery attempts and DISMISSED inbox older than *max_age_days*."""
     ctx = SecurityContext(

@@ -4,7 +4,9 @@ Pulls a small, query-relevant slice of the live database (tenant-scoped
 via RLS) plus a fingerprint of the schema and active extensions, so the
 LLM has enough grounding to answer questions like a real RAG system.
 """
+
 from __future__ import annotations
+from dibaso_common.observability import log_call
 
 import os
 from dataclasses import asdict, dataclass, field
@@ -19,6 +21,7 @@ except Exception:  # pragma: no cover
 _pool: "asyncpg.Pool | None" = None
 
 
+@log_call("get_pool")
 async def get_pool() -> "asyncpg.Pool | None":
     """Lazily create one shared asyncpg pool. Returns None if the DB is
     not configured or if asyncpg is unavailable."""
@@ -34,6 +37,7 @@ async def get_pool() -> "asyncpg.Pool | None":
     return _pool
 
 
+@log_call("close_pool")
 async def close_pool() -> None:
     global _pool
     if _pool is not None:
@@ -184,6 +188,7 @@ async def _load_customer_records(
     return [dict(r) for r in rows]
 
 
+@log_call("build_context")
 async def build_context(
     *, query: str, tenant_id: str | None, max_records: int = 20
 ) -> ContextBundle:

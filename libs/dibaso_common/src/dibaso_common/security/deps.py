@@ -1,4 +1,5 @@
 from __future__ import annotations
+from dibaso_common.observability import log_call
 
 import os
 from typing import Any, Iterable, Mapping
@@ -118,6 +119,7 @@ def _resolve_locale(request: Request) -> str:
     return DEFAULT_LOCALE_CODE
 
 
+@log_call("get_security_context")
 async def get_security_context(
     request: Request,
     authorization: str | None = Header(default=None),

@@ -10,6 +10,7 @@ Implementation status: contract types — consumed by core_api and collaboration
 
 from __future__ import annotations
 
+
 import enum
 from datetime import datetime
 from typing import Any

@@ -1,4 +1,5 @@
 from __future__ import annotations
+from dibaso_common.observability import log_call
 
 from fastapi import APIRouter, Depends
 
@@ -9,6 +10,7 @@ router = APIRouter(prefix="/v1/session", tags=["session"])
 
 
 @router.get("")
+@log_call("get_session")
 async def get_session(ctx: SecurityContext = Depends(get_security_context)) -> dict:
     return {
         "principal": {
@@ -32,6 +34,7 @@ async def get_session(ctx: SecurityContext = Depends(get_security_context)) -> d
 
 
 @router.get("/claims")
+@log_call("get_session_claims")
 async def get_session_claims(ctx: SecurityContext = Depends(get_security_context)) -> dict:
     return {
         "principalId": str(ctx.principal_id) if ctx.principal_id else None,

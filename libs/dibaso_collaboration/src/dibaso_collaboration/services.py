@@ -2,7 +2,9 @@
 
 These are the entry points that core_api routes and job_worker will call.
 """
+
 from __future__ import annotations
+from dibaso_common.observability import log_call
 
 import uuid
 from typing import Any
@@ -33,6 +35,7 @@ from dibaso_collaboration.repository import (
 from dibaso_collaboration.selectors import validate_selector
 
 
+@log_call("create_thread_with_event")
 async def create_thread_with_event(
     pool: Any,
     ctx: SecurityContext,
@@ -60,6 +63,7 @@ async def create_thread_with_event(
     return thread
 
 
+@log_call("add_comment_with_event")
 async def add_comment_with_event(
     pool: Any,
     ctx: SecurityContext,
@@ -91,6 +95,7 @@ async def add_comment_with_event(
     return comment
 
 
+@log_call("create_annotation_with_event")
 async def create_annotation_with_event(
     pool: Any,
     ctx: SecurityContext,
@@ -120,6 +125,7 @@ async def create_annotation_with_event(
     return annotation
 
 
+@log_call("process_notification_fan_out")
 async def process_notification_fan_out(
     pool: Any,
     ctx: SecurityContext,

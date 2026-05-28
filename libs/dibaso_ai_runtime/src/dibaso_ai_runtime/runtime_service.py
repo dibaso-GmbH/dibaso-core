@@ -1,4 +1,5 @@
 from __future__ import annotations
+from dibaso_common.observability import log_call
 
 import asyncio
 import logging
@@ -58,6 +59,7 @@ class AIRuntimeService:
             )
             raise
 
+    @log_call("chat")
     async def chat(self, request: AIChatRequest) -> AIChatResponse:
         try:
             return await self._call_chat_once(request)
@@ -77,6 +79,7 @@ class AIRuntimeService:
                 raise ai_no_fallback(request.provider_alias, request.model_alias, request.operation) from exc
             raise
 
+    @log_call("stream_chat")
     async def stream_chat(self, request: AIChatRequest) -> AsyncIterator:
         if not self._circuits.allow(request.provider_alias, request.model_alias, 'chat.stream', half_open_max_trials=self.policy.circuit_policy.half_open_max_trials):
             raise ai_circuit_open(request.provider_alias, request.model_alias, 'chat.stream')

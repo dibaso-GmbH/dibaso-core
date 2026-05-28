@@ -36,9 +36,12 @@ import time
 from contextlib import contextmanager
 from typing import Any, Awaitable, Callable, Iterator, TypeVar
 
+from ..settings import get_setting
+
 T = TypeVar("T")
 
 _log = logging.getLogger("dibaso.calls")
+_global_call_log_level = logging.getLevelNamesMapping().get(get_setting("DIBASO_CALL_LOG_LEVEL", "INFO").upper(), logging.INFO)
 
 
 def _app_error_cls() -> type:
@@ -49,6 +52,11 @@ def _app_error_cls() -> type:
 
 def _emit(level: int, event: str, message: str, *, payload: dict[str, Any] | None = None,
           duration_ms: float | None = None, exc_info: bool = False) -> None:
+    if level < _global_call_log_level:
+        return
+    if not _log.isEnabledFor(level):
+        return
+        
     extra: dict[str, Any] = {"event": event}
     if payload is not None:
         extra["payload"] = payload

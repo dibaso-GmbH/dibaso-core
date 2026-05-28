@@ -14,6 +14,7 @@ See ``_devel/020_delete_cascade_plan.yaml`` decision record DR07.
 
 from __future__ import annotations
 
+
 import secrets
 import time
 from dataclasses import dataclass

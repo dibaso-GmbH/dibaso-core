@@ -9,7 +9,9 @@ state — its job is to read the clock once, persist the chosen timestamp,
 and feed it to :mod:`dibaso_workflows.runtime` helpers as an explicit
 argument.
 """
+
 from __future__ import annotations
+from dibaso_common.observability import log_call
 
 import json
 import uuid
@@ -38,6 +40,7 @@ _DEFAULT_CLOCK: Clock = SystemClock()
 _DEFAULT_JITTER: JitterSource = RandomJitter()
 
 
+@log_call("claim_ready_tasks")
 async def claim_ready_tasks(
     pool: Any,
     ctx: SecurityContext,
@@ -63,6 +66,7 @@ async def claim_ready_tasks(
     return [dict(r) for r in rows]
 
 
+@log_call("start_task_attempt")
 async def start_task_attempt(
     pool: Any,
     ctx: SecurityContext,
@@ -103,6 +107,7 @@ async def start_task_attempt(
     return {"attempt_id": attempt_row["attempt_id"], "attempt_no": attempt_no}
 
 
+@log_call("complete_task")
 async def complete_task(
     pool: Any,
     ctx: SecurityContext,
@@ -130,6 +135,7 @@ async def complete_task(
         await conn.execute(sql_attempt, task_id, now)
 
 
+@log_call("fail_task")
 async def fail_task(
     pool: Any,
     ctx: SecurityContext,
@@ -196,6 +202,7 @@ async def fail_task(
     return new_status
 
 
+@log_call("timeout_tasks")
 async def timeout_tasks(
     pool: Any,
     ctx: SecurityContext,
@@ -213,6 +220,7 @@ async def timeout_tasks(
     return [row["task_id"] for row in rows]
 
 
+@log_call("emit_run_event")
 async def emit_run_event(
     pool: Any,
     ctx: SecurityContext,
@@ -261,6 +269,7 @@ async def emit_run_event(
     return row["event_id"] if row else None
 
 
+@log_call("heartbeat_task_attempt")
 async def heartbeat_task_attempt(
     pool: Any,
     ctx: SecurityContext,
@@ -279,6 +288,7 @@ async def heartbeat_task_attempt(
         await conn.execute(sql, attempt_id, clock.now())
 
 
+@log_call("sweep_stuck_heartbeats")
 async def sweep_stuck_heartbeats(
     pool: Any,
     ctx: SecurityContext,
@@ -311,6 +321,7 @@ async def sweep_stuck_heartbeats(
     return [r["attempt_id"] for r in rows]
 
 
+@log_call("request_run_cancellation")
 async def request_run_cancellation(
     pool: Any,
     ctx: SecurityContext,
@@ -337,6 +348,7 @@ async def request_run_cancellation(
     return row is not None
 
 
+@log_call("is_run_cancellation_requested")
 async def is_run_cancellation_requested(
     pool: Any,
     ctx: SecurityContext,
@@ -353,6 +365,7 @@ async def is_run_cancellation_requested(
     return bool(row and row["requested"])
 
 
+@log_call("materialize_next_tasks")
 async def materialize_next_tasks(
     pool: Any,
     ctx: SecurityContext,

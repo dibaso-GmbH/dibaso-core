@@ -1,4 +1,5 @@
 """Collaboration-specific event wrappers around the platform EventEnvelope."""
+
 from __future__ import annotations
 
 import uuid

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dibaso_common.observability import log_call
+
 import asyncio
 import datetime
 import logging
@@ -67,6 +69,7 @@ class ServiceRegistry:
         """Check if a service is enabled by configuration."""
         return self._enabled.get(service_id, False)
 
+    @log_call("probe")
     async def probe(self, service_id: str) -> CapabilityProbeResult:
         """Probe a specific service (uses cache if available)."""
         cached = self._cache.get_cached_result(service_id)
@@ -81,6 +84,7 @@ class ServiceRegistry:
         self._cache.cache_probe_result(result)
         return result
 
+    @log_call("probe_all")
     async def probe_all(self) -> dict[str, CapabilityProbeResult]:
         """Probe all registered services."""
         results: dict[str, CapabilityProbeResult] = {}

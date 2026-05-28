@@ -8,6 +8,7 @@ DR06 precedence (010_execution_plan):
 
 from __future__ import annotations
 
+
 import re
 from typing import Any
 

@@ -14,6 +14,7 @@ Usage::
     msg = resolve_message("DB_NOT_READY")
     msg = resolve_message("WF_DEFINITION_NOT_FOUND", locale="de-DE", slug="my-workflow")
 """
+
 from __future__ import annotations
 
 from collections import defaultdict

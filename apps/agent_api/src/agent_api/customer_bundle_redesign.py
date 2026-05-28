@@ -1,5 +1,6 @@
-
 from __future__ import annotations
+
+from dibaso_common.observability import log_call
 
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
@@ -15,6 +16,7 @@ class BundlePromptRequest(BaseModel):
 
 
 @router.post("/customer-bundle/from-prompts")
+@log_call("redesign_customer_bundle_from_prompts")
 async def redesign_customer_bundle_from_prompts(body: BundlePromptRequest) -> dict:
     prompts = " ".join(body.messages).lower()
     if not ("notes" in prompts and "linkedin" in prompts and "customer" in prompts):

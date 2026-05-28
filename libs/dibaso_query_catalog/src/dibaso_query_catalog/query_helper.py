@@ -11,6 +11,8 @@ falls back to the provided inline SQL.
 
 from __future__ import annotations
 
+from dibaso_common.observability import log_call
+
 import logging
 from uuid import UUID
 
@@ -30,6 +32,7 @@ def configure_catalog(loader: RuntimeLoader, snapshot_id: UUID) -> None:
     _default_snapshot_id = snapshot_id
 
 
+@log_call("resolve_query")
 async def resolve_query(
     query_key: str,
     *,

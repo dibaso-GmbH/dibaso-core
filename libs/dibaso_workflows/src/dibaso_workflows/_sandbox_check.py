@@ -11,6 +11,7 @@ fail CI.
 See ``_devel/130_native_vs_temporal.yaml`` ->
 ``N10_native_sandbox_visibility_and_time_skipping``.
 """
+
 from __future__ import annotations
 
 import ast
@@ -86,10 +87,40 @@ class SandboxViolation:
 
 
 def scan_file(path: Path) -> list[SandboxViolation]:
-    """Scan a single file for deterministic-zone violations."""
+    """Scan a single file for deterministic-zone violations.
+
+    Fast path: delegates to the Rust regex-based scanner when available.
+    The Rust path covers all rules exposed at module level — the Python
+    AST path remains the source of truth and is used both as a fallback
+    and as the parity oracle in tests.
+    """
     if not path.exists():
         return []
     source = path.read_text(encoding="utf-8")
+    try:
+        import dibaso_rust  # type: ignore[import-not-found]
+        raw = dibaso_rust.sandbox_scan_source(
+            source,
+            sorted(FORBIDDEN_IMPORTS),
+            [list(s) for s in FORBIDDEN_CALL_SUFFIXES],
+            sorted(FORBIDDEN_BUILTINS),
+        )
+        return [
+            SandboxViolation(
+                path=path,
+                line=v["line"],
+                col=v["col"],
+                rule=v["rule"],
+                detail=v["detail"],
+            )
+            for v in raw
+        ]
+    except ImportError:
+        return _scan_file_python(path, source)
+
+
+def _scan_file_python(path: Path, source: str) -> list[SandboxViolation]:
+    """Pure-Python AST fallback / parity oracle for :func:`scan_file`."""
     tree = ast.parse(source, filename=str(path))
 
     violations: list[SandboxViolation] = []

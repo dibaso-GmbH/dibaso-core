@@ -1,4 +1,5 @@
 from __future__ import annotations
+from dibaso_common.observability import log_call
 
 import json
 import os
@@ -49,6 +50,7 @@ def build_demo_service() -> AIRuntimeService:
 
 
 @router.post('/chat')
+@log_call("ai_demo_chat")
 async def ai_demo_chat(body: AIDemoRequest) -> dict:
     if body.mock_mode:
         os.environ['DIBASO_AI_DEMO_MOCK_MODE'] = body.mock_mode
@@ -65,6 +67,7 @@ async def ai_demo_chat(body: AIDemoRequest) -> dict:
 
 
 @router.post('/stream')
+@log_call("ai_demo_stream")
 async def ai_demo_stream(body: AIDemoRequest):
     if body.mock_mode:
         os.environ['DIBASO_AI_DEMO_MOCK_MODE'] = body.mock_mode

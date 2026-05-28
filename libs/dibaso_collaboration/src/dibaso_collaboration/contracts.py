@@ -1,4 +1,5 @@
 """Pydantic request/response contracts for the Collaboration API."""
+
 from __future__ import annotations
 
 import uuid

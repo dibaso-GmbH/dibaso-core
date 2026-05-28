@@ -12,6 +12,7 @@ Usage::
     cfg.date_format   # "%d.%m.%Y"
     cfg.decimal_sep   # ","
 """
+
 from __future__ import annotations
 
 import re

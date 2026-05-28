@@ -5,6 +5,7 @@ service: it must answer ONLY from the provided context and must return
 a small, parseable JSON envelope so the omnibar/UX gets predictable
 output.
 """
+
 from __future__ import annotations
 
 

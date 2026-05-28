@@ -3,7 +3,9 @@
 Used for data transformations, condition checks, DB writes.
 The function is looked up by node config.
 """
+
 from __future__ import annotations
+from dibaso_common.observability import log_call
 
 from typing import Any
 
@@ -13,6 +15,7 @@ from dibaso_workflows.executors.base import ExecutorResult, TaskExecutor
 
 
 class SystemStepExecutor(TaskExecutor):
+    @log_call("execute")
     async def execute(
         self,
         task: dict,

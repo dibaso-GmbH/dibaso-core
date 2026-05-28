@@ -5,7 +5,9 @@ stub remains as defense in depth: if a definition somehow bypasses the
 compiler, the executor fails loudly with :class:`AppError` instead of
 fabricating success.
 """
+
 from __future__ import annotations
+from dibaso_common.observability import log_call
 
 from typing import Any
 
@@ -16,6 +18,7 @@ from dibaso_workflows.executors.base import ExecutorResult, TaskExecutor
 
 
 class ExternalCallExecutor(TaskExecutor):
+    @log_call("execute")
     async def execute(
         self,
         task: dict,

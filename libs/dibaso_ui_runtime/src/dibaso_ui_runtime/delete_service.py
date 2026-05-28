@@ -18,6 +18,8 @@ Caller-supplied artefacts (so the service stays plugin-agnostic):
 
 from __future__ import annotations
 
+from dibaso_common.observability import log_call
+
 import logging
 import time
 import uuid
@@ -103,6 +105,7 @@ class DeleteService:
         self._tokens = token_store
         self._pool = pool
 
+    @log_call("preview")
     async def preview(
         self,
         *,
@@ -179,6 +182,7 @@ class DeleteService:
             },
         )
 
+    @log_call("commit")
     async def commit(
         self,
         *,

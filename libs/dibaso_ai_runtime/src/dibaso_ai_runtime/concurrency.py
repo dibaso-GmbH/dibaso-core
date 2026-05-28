@@ -1,4 +1,5 @@
 from __future__ import annotations
+from dibaso_common.observability import log_call
 
 import asyncio
 from contextlib import asynccontextmanager
@@ -20,6 +21,7 @@ class ConcurrencyRegistry:
         return self._limits[key]
 
     @asynccontextmanager
+    @log_call("acquire")
     async def acquire(self, provider_alias: str, model_alias: str, operation: str, *, limit: int, mode: str = 'queue'):
         sem = self.get(provider_alias, model_alias, operation, limit)
         if mode == 'reject' and sem.locked() and sem._value <= 0:  # type: ignore[attr-defined]

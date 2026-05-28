@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dibaso_common.observability import log_call
+
 import functools
 from collections.abc import Callable
 from typing import Any
@@ -19,12 +21,14 @@ def require_service(service_id: str) -> Callable:
 
         @app.get("/v1/search")
         @require_service("enterprise_core")
+        @log_call("search")
         async def search(...):
             ...
     """
 
     def decorator(fn: Callable) -> Callable:
         @functools.wraps(fn)
+        @log_call("wrapper")
         async def wrapper(*args: Any, **kwargs: Any) -> Any:
             registry = ServiceRegistry.instance()
             if not registry.is_available(service_id):

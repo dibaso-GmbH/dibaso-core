@@ -1,4 +1,5 @@
 from __future__ import annotations
+from dibaso_common.observability import log_call
 
 import os
 from contextlib import asynccontextmanager
@@ -19,6 +20,7 @@ SERVICE_NAME = 'edge-gateway'
 
 
 @asynccontextmanager
+@log_call("lifespan")
 async def lifespan(app: FastAPI):
     enforce_safe_auth_configuration()
     configure_logging(SERVICE_NAME)
@@ -35,16 +37,19 @@ configure_http_security(app)
 
 
 @app.get('/health')
+@log_call("health")
 async def health() -> dict:
     return {'status': 'ok', 'service': SERVICE_NAME, 'threading': explain_threading_mode()}
 
 
 @app.get('/metrics')
+@log_call("metrics")
 async def metrics():
     return metrics_response()
 
 
 @app.post('/v1/robotics/dispatch')
+@log_call("dispatch")
 async def dispatch(body: dict, ctx: SecurityContext = Depends(get_security_context)) -> dict:
     return {'status': 'stub', 'tenant_id': str(ctx.tenant_id) if ctx.tenant_id else None, 'task': body}
 

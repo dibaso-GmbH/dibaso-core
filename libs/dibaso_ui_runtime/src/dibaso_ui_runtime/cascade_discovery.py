@@ -15,6 +15,8 @@ See ``_devel/020_delete_cascade_plan.yaml`` sections 7 + 8.
 
 from __future__ import annotations
 
+from dibaso_common.observability import log_call
+
 from dataclasses import dataclass, field
 from typing import Any, Awaitable, Callable, Literal
 
@@ -102,6 +104,7 @@ async def _fk_children(conn: Any, principal_table: str) -> list[dict[str, Any]]:
     return [dict(r) for r in rows]
 
 
+@log_call("discover_cascade")
 async def discover_cascade(
     *,
     ctx: Any,

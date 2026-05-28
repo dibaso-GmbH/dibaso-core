@@ -1,5 +1,7 @@
 """SSE helper for streaming collaboration events."""
+
 from __future__ import annotations
+from dibaso_common.observability import log_call
 
 import asyncio
 import json
@@ -14,6 +16,7 @@ from dibaso_common.security.security_context import SecurityContext
 from dibaso_collaboration.events import build_collab_event
 
 
+@log_call("collaboration_event_stream")
 async def collaboration_event_stream(
     pool: Any,
     ctx: SecurityContext,

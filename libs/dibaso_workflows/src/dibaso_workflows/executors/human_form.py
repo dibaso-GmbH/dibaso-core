@@ -3,7 +3,9 @@
 Does NOT execute anything — waits for /submit endpoint.
 Emits collab notification.
 """
+
 from __future__ import annotations
+from dibaso_common.observability import log_call
 
 from typing import Any
 
@@ -13,6 +15,7 @@ from dibaso_workflows.executors.base import ExecutorResult, TaskExecutor
 
 
 class HumanFormExecutor(TaskExecutor):
+    @log_call("execute")
     async def execute(
         self,
         task: dict,

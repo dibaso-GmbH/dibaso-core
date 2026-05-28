@@ -1,4 +1,5 @@
 from __future__ import annotations
+from dibaso_common.observability import log_call
 
 import json
 import uuid
@@ -109,6 +110,7 @@ async def _load_place_aliases(conn: asyncpg.Connection) -> dict[str, str]:
     return _place_alias_cache
 
 
+@log_call("create_or_merge_contact")
 async def create_or_merge_contact(
     conn: asyncpg.Connection,
     *,
@@ -308,6 +310,7 @@ async def create_or_merge_contact(
     )
 
 
+@log_call("force_create_contact")
 async def force_create_contact(
     conn: asyncpg.Connection,
     *,
@@ -445,6 +448,7 @@ async def _rls_conn(ctx: SecurityContext):
 
 
 @router.post("/contacts", response_model=ContactCreateResponse)
+@log_call("upsert_contact")
 async def upsert_contact(
     body: ContactCreateRequest,
     ctx: SecurityContext = Depends(get_security_context),

@@ -16,6 +16,7 @@ See ``_devel/020_delete_cascade_plan.yaml`` decision record DR11.
 
 from __future__ import annotations
 
+
 import json
 import logging
 from collections import defaultdict

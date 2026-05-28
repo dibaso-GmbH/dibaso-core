@@ -1,4 +1,5 @@
 from __future__ import annotations
+from dibaso_common.observability import log_call
 
 import contextlib
 import json
@@ -75,6 +76,7 @@ async def _ctx_security(ctx: Context, access_token: str | None) -> SecurityConte
 
 
 @mcp.tool()
+@log_call("check_inventory_levels")
 async def check_inventory_levels(ctx: Context, item_id: str, access_token: str | None = None) -> dict[str, Any]:
     global _pool
     if _pool is None:
@@ -94,6 +96,7 @@ async def check_inventory_levels(ctx: Context, item_id: str, access_token: str |
 
 
 @mcp.tool()
+@log_call("generate_unpaid_invoice_report")
 async def generate_unpaid_invoice_report(ctx: Context, access_token: str | None = None) -> dict[str, Any]:
     global _pool
     if _pool is None:
@@ -125,6 +128,7 @@ def _extract_query_surname(query: str) -> str:
 
 
 @mcp.tool()
+@log_call("customer_search")
 async def customer_search(ctx: Context, query: str, access_token: str | None = None) -> dict[str, Any]:
     """Search contacts by name or city."""
     global _pool
@@ -179,6 +183,7 @@ async def customer_search(ctx: Context, query: str, access_token: str | None = N
 
 
 @mcp.tool()
+@log_call("customer_preview_create")
 async def customer_preview_create(
     ctx: Context,
     first_name: str,
@@ -241,6 +246,7 @@ async def customer_preview_create(
 
 
 @mcp.tool()
+@log_call("customer_commit_create")
 async def customer_commit_create(
     ctx: Context,
     first_name: str,
@@ -312,6 +318,7 @@ async def customer_commit_create(
 
 
 @mcp.tool()
+@log_call("customer_resolve_duplicate")
 async def customer_resolve_duplicate(
     ctx: Context,
     response_id: str,
@@ -374,6 +381,7 @@ async def customer_resolve_duplicate(
 # ── Workflow orchestration tools ─────────────────────────────────────────────
 
 @mcp.tool()
+@log_call("start_workflow")
 async def start_workflow(
     ctx: Context,
     slug: str,
@@ -425,6 +433,7 @@ async def start_workflow(
 
 
 @mcp.tool()
+@log_call("get_workflow_status")
 async def get_workflow_status(
     ctx: Context,
     run_id: str,
@@ -460,6 +469,7 @@ async def get_workflow_status(
 
 
 @mcp.tool()
+@log_call("list_pending_approvals")
 async def list_pending_approvals(
     ctx: Context,
     access_token: str | None = None,
@@ -479,6 +489,7 @@ async def list_pending_approvals(
 
 
 @mcp.tool()
+@log_call("approve_task")
 async def approve_task(
     ctx: Context,
     task_id: str,
@@ -514,6 +525,7 @@ async def approve_task(
 
 
 @mcp.tool()
+@log_call("rewind_run")
 async def rewind_run(
     ctx: Context,
     run_id: str,
@@ -557,6 +569,7 @@ async def rewind_run(
 
 
 @mcp.tool()
+@log_call("add_workflow_comment")
 async def add_workflow_comment(
     ctx: Context,
     run_id: str,
@@ -587,15 +600,18 @@ async def add_workflow_comment(
     return {'comment_id': str(comment.comment_id), 'thread_id': str(row['collab_thread_id'])}
 
 
+@log_call("health")
 async def health(_: StarletteRequest) -> JSONResponse:
     return JSONResponse({'status': 'ok', 'service': SERVICE_NAME})
 
 
+@log_call("metrics")
 async def metrics(_: StarletteRequest):
     return metrics_response()
 
 
 @contextlib.asynccontextmanager
+@log_call("lifespan")
 async def lifespan(app: Starlette):
     enforce_safe_auth_configuration()
     configure_logging(SERVICE_NAME)

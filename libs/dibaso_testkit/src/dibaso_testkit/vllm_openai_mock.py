@@ -1,4 +1,5 @@
 from __future__ import annotations
+from dibaso_common.observability import log_call
 
 import asyncio
 import hashlib
@@ -29,11 +30,13 @@ def create_vllm_openai_mock_app(*, chat_handler: Callable[[str], str] | None = N
             raise HTTPException(status_code=401, detail='Invalid API key')
 
     @app.get('/v1/models')
+    @log_call("models")
     async def models(authorization: str | None = Header(default=None)) -> dict[str, Any]:
         _check_auth(authorization)
         return {'object': 'list', 'data': [{'id': 'mock-model', 'object': 'model', 'owned_by': 'dibaso-testkit'}]}
 
     @app.post('/v1/chat/completions')
+    @log_call("chat_completions")
     async def chat_completions(body: dict[str, Any], authorization: str | None = Header(default=None)):
         _check_auth(authorization)
         model = body.get('model', 'mock-model')
@@ -75,6 +78,7 @@ def create_vllm_openai_mock_app(*, chat_handler: Callable[[str], str] | None = N
         }
 
     @app.post('/v1/embeddings')
+    @log_call("embeddings")
     async def embeddings(body: dict[str, Any], authorization: str | None = Header(default=None)) -> dict[str, Any]:
         _check_auth(authorization)
         model = body.get('model', 'mock-embedding-model')

@@ -1,4 +1,5 @@
 from __future__ import annotations
+from dibaso_common.observability import log_call
 
 import os
 import tomllib
@@ -53,6 +54,7 @@ def load_database_dsn(*, settings_path: str | None = None) -> PostgresDsn:
     )
 
 
+@log_call("create_pool")
 async def create_pool(dsn: PostgresDsn, *, min_size: int = 1, max_size: int = 10) -> asyncpg.Pool:
     return await asyncpg.create_pool(
         dsn=dsn.to_url(),
@@ -62,11 +64,13 @@ async def create_pool(dsn: PostgresDsn, *, min_size: int = 1, max_size: int = 10
     )
 
 
+@log_call("fetch_one")
 async def fetch_one(pool: asyncpg.Pool, sql: str, *args: Any) -> asyncpg.Record | None:
     async with pool.acquire() as conn:
         return await conn.fetchrow(sql, *args)
 
 
+@log_call("fetch_all")
 async def fetch_all(pool: asyncpg.Pool, sql: str, *args: Any) -> list[asyncpg.Record]:
     async with pool.acquire() as conn:
         return await conn.fetch(sql, *args)

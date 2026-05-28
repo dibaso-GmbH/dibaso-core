@@ -1,4 +1,5 @@
 from __future__ import annotations
+from dibaso_common.observability import log_call
 
 import json
 import logging
@@ -213,6 +214,7 @@ async def _insert_test_runs(conn: asyncpg.Connection, plan: ActivationPlan) -> l
     return test_runs
 
 
+@log_call("activate_bundle")
 async def activate_bundle(
     conn: asyncpg.Connection,
     plan: ActivationPlan,
@@ -307,6 +309,7 @@ async def _update_activation_status(
     )
 
 
+@log_call("execute_activation")
 async def execute_activation(
     conn: asyncpg.Connection,
     plan: ActivationPlan,

@@ -1,4 +1,5 @@
 from __future__ import annotations
+from dibaso_common.observability import log_call
 
 from copy import deepcopy
 from pathlib import Path
@@ -131,11 +132,13 @@ class PromptRequest(BaseModel):
 
 
 @router.get("/customer-vendor-bank-accounts/spec")
+@log_call("customer_vendor_bank_accounts_spec")
 async def customer_vendor_bank_accounts_spec() -> dict[str, Any]:
     return build_customer_vendor_bank_accounts_example()
 
 
 @router.post("/customer-vendor-bank-accounts/from-prompt")
+@log_call("customer_vendor_bank_accounts_from_prompt")
 async def customer_vendor_bank_accounts_from_prompt(body: PromptRequest) -> dict[str, Any]:
     preview = build_customer_vendor_bank_accounts_example()
     return {

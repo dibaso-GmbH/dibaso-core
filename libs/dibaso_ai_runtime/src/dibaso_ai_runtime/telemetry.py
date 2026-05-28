@@ -1,4 +1,5 @@
 from __future__ import annotations
+from dibaso_common.observability import log_call
 
 import hashlib
 import time
@@ -18,6 +19,7 @@ def payload_hash(payload: str) -> str:
 
 
 @asynccontextmanager
+@log_call("measure_ai_request")
 async def measure_ai_request(*, service: str, provider_alias: str, model_alias: str, operation: str):
     started = time.perf_counter()
     status = 'ok'

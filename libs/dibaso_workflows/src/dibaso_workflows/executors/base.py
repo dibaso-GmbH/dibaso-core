@@ -1,4 +1,5 @@
 """Base executor ABC."""
+
 from __future__ import annotations
 
 import abc

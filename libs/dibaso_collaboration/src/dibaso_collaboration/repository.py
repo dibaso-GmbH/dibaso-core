@@ -2,7 +2,9 @@
 
 All functions use ``rls_connection(pool, ctx)`` for tenant isolation.
 """
+
 from __future__ import annotations
+from dibaso_common.observability import log_call
 
 import uuid
 from datetime import datetime, timezone
@@ -24,6 +26,7 @@ from dibaso_collaboration.contracts import (
 
 # ── Threads ──────────────────────────────────────────────────────────────────
 
+@log_call("create_thread")
 async def create_thread(pool: Any, ctx: SecurityContext, request: ThreadCreateRequest) -> ThreadResponse:
     sql = """
     INSERT INTO collab.thread (tenant_id, resource_urn, thread_kind, visibility_scope, group_id, created_by)
@@ -39,6 +42,7 @@ async def create_thread(pool: Any, ctx: SecurityContext, request: ThreadCreateRe
     return _thread_from_row(row)
 
 
+@log_call("get_threads")
 async def get_threads(pool: Any, ctx: SecurityContext, resource_urn: str) -> list[ThreadResponse]:
     sql = """
     SELECT * FROM collab.thread
@@ -67,6 +71,7 @@ def _thread_from_row(row: Any) -> ThreadResponse:
 
 # ── Comments ─────────────────────────────────────────────────────────────────
 
+@log_call("create_comment")
 async def create_comment(pool: Any, ctx: SecurityContext, request: CommentCreateRequest) -> CommentResponse:
     import json
     mentions_json = json.dumps([str(m) for m in request.mentions])
@@ -84,6 +89,7 @@ async def create_comment(pool: Any, ctx: SecurityContext, request: CommentCreate
     return _comment_from_row(row)
 
 
+@log_call("get_comments")
 async def get_comments(pool: Any, ctx: SecurityContext, thread_id: uuid.UUID) -> list[CommentResponse]:
     sql = """
     SELECT * FROM collab.comment
@@ -112,6 +118,7 @@ def _comment_from_row(row: Any) -> CommentResponse:
 
 # ── Annotations ──────────────────────────────────────────────────────────────
 
+@log_call("create_annotation")
 async def create_annotation(pool: Any, ctx: SecurityContext, request: AnnotationCreateRequest) -> AnnotationResponse:
     import json
     sql = """
@@ -130,6 +137,7 @@ async def create_annotation(pool: Any, ctx: SecurityContext, request: Annotation
     return _annotation_from_row(row)
 
 
+@log_call("get_annotations")
 async def get_annotations(pool: Any, ctx: SecurityContext, resource_urn: str) -> list[AnnotationResponse]:
     sql = """
     SELECT * FROM collab.annotation
@@ -159,6 +167,7 @@ def _annotation_from_row(row: Any) -> AnnotationResponse:
 
 # ── Inbox ────────────────────────────────────────────────────────────────────
 
+@log_call("get_inbox")
 async def get_inbox(pool: Any, ctx: SecurityContext, limit: int = 50) -> list[InboxItemResponse]:
     sql = """
     SELECT i.*, e.type AS event_type, e.subject AS event_subject,
@@ -190,6 +199,7 @@ async def get_inbox(pool: Any, ctx: SecurityContext, limit: int = 50) -> list[In
     ]
 
 
+@log_call("mark_inbox_read")
 async def mark_inbox_read(pool: Any, ctx: SecurityContext, inbox_id: uuid.UUID) -> None:
     sql = """
     UPDATE collab.notification_inbox
@@ -201,6 +211,7 @@ async def mark_inbox_read(pool: Any, ctx: SecurityContext, inbox_id: uuid.UUID) 
         await conn.execute(sql, inbox_id, now)
 
 
+@log_call("dismiss_inbox")
 async def dismiss_inbox(pool: Any, ctx: SecurityContext, inbox_id: uuid.UUID) -> None:
     sql = """
     UPDATE collab.notification_inbox
@@ -214,6 +225,7 @@ async def dismiss_inbox(pool: Any, ctx: SecurityContext, inbox_id: uuid.UUID) ->
 
 # ── Notification Events ──────────────────────────────────────────────────────
 
+@log_call("create_notification_event")
 async def create_notification_event(
     pool: Any,
     ctx: SecurityContext,
@@ -242,6 +254,7 @@ async def create_notification_event(
     return row["event_id"]
 
 
+@log_call("fan_out_inbox")
 async def fan_out_inbox(
     pool: Any,
     ctx: SecurityContext,

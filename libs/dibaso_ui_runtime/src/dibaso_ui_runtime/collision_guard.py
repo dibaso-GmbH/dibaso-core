@@ -11,6 +11,7 @@ class of bug that hid the legacy-customer-router shadow for months
 Developer escape hatch: ``DIBASO_ALLOW_ROUTE_COLLISIONS=1`` downgrades
 to a WARN log line. Default is hard-fail in all environments.
 """
+
 from __future__ import annotations
 
 import logging

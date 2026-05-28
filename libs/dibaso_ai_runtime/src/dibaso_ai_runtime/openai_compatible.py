@@ -1,4 +1,5 @@
 from __future__ import annotations
+from dibaso_common.observability import log_call
 
 import hashlib
 import json
@@ -37,6 +38,7 @@ class OpenAICompatibleProvider(AIProvider):
         self._max_keepalive_connections = max_keepalive_connections
         self._timeout_seconds = timeout_seconds
 
+    @log_call("chat")
     async def chat(self, request: AIChatRequest) -> AIChatResponse:
         deadline = deadline_from_request(request.deadline_ms)
         payload = {'model': self._model_name, 'messages': [m.model_dump() for m in request.messages]}
@@ -89,6 +91,7 @@ class OpenAICompatibleProvider(AIProvider):
             if close_client:
                 await client.aclose()
 
+    @log_call("stream_chat")
     async def stream_chat(self, request: AIChatRequest) -> AsyncIterator[AIStreamChunk]:
         deadline = deadline_from_request(request.deadline_ms)
         payload = {'model': self._model_name, 'messages': [m.model_dump() for m in request.messages], 'stream': True}

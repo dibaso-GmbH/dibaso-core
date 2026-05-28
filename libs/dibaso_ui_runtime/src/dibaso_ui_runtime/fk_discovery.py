@@ -7,6 +7,8 @@ if any are not deferrable, unless DIBASO_SKIP_FK_DEFERRABILITY_CHECK=1.
 
 from __future__ import annotations
 
+from dibaso_common.observability import log_call
+
 import logging
 import os
 from dataclasses import dataclass
@@ -48,6 +50,7 @@ class FkChild:
     deferrable: bool
 
 
+@log_call("discover_fk_children")
 async def discover_fk_children(
     conn: asyncpg.Connection, parent_schema: str, parent_table: str
 ) -> list[FkChild]:
@@ -93,6 +96,7 @@ async def discover_fk_children(
     ]
 
 
+@log_call("discover_fk_children_for_rewrite")
 async def discover_fk_children_for_rewrite(
     conn: asyncpg.Connection, parent_schema: str, parent_table: str
 ) -> list[FkChild]:
@@ -109,6 +113,7 @@ async def discover_fk_children_for_rewrite(
     ]
 
 
+@log_call("ensure_deferrable_fks")
 async def ensure_deferrable_fks(
     conn: asyncpg.Connection, parent_schema: str, parent_table: str
 ) -> list[FkChild]:

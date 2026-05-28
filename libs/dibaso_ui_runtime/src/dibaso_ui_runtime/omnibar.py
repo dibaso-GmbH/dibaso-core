@@ -10,6 +10,7 @@ Resolver contract
 -----------------
 A resolver is an async callable with signature::
 
+    @log_call("resolver")
     async def resolver(
         conn: asyncpg.Connection,
         ctx: SecurityContext,
@@ -22,7 +23,9 @@ Return ``None`` to indicate "this resolver does not claim the query"
 (the service then tries the next registered resolver, falling back to
 a generic ``search`` intent if nothing matches).
 """
+
 from __future__ import annotations
+from dibaso_common.observability import log_call
 
 import json
 import logging
@@ -67,6 +70,7 @@ class OmnibarService:
         return tuple(r.entity for r in self._resolvers)
 
     # ── persistence ─────────────────────────────────────────────────
+    @log_call("log_command")
     async def log_command(
         self,
         conn: "asyncpg.Connection",
@@ -99,6 +103,7 @@ class OmnibarService:
         return row["log_id"]
 
     # ── public service methods (called by router) ──────────────────
+    @log_call("history")
     async def history(
         self, ctx: SecurityContext, *, limit: int, offset: int
     ) -> dict[str, Any]:
@@ -126,6 +131,7 @@ class OmnibarService:
             "offset": offset,
         }
 
+    @log_call("clear_history")
     async def clear_history(self, ctx: SecurityContext) -> int:
         async with rls_connection(self._pool, ctx) as conn:
             result = await conn.execute(
@@ -134,6 +140,7 @@ class OmnibarService:
             )
         return int(result.split()[-1]) if result else 0
 
+    @log_call("resolve")
     async def resolve(self, ctx: SecurityContext, query: str) -> dict[str, Any]:
         q = query.strip()
         q_lower = q.lower()

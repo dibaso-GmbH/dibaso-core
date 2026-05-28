@@ -4,6 +4,7 @@ These tables mirror the DDL in Alembic migration 0003 and share the
 ``metadata`` object from ``sqlalchemy_core.py`` so the introspection
 pipeline sees them alongside framework tables.
 """
+
 from __future__ import annotations
 
 import sqlalchemy as sa

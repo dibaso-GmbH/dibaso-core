@@ -1,4 +1,5 @@
 from __future__ import annotations
+from dibaso_common.observability import log_call
 
 import asyncio
 from contextlib import asynccontextmanager
@@ -53,6 +54,7 @@ _ec_client: EnterpriseCoreClient | None = None
 
 
 @asynccontextmanager
+@log_call("lifespan")
 async def lifespan(app: FastAPI):
     enforce_safe_auth_configuration()
     configure_logging(SERVICE_NAME)
@@ -142,16 +144,19 @@ app.include_router(workflow_router)
 
 
 @app.get("/health")
+@log_call("health")
 async def health() -> dict:
     return {"status": "ok", "service": SERVICE_NAME, "threading": explain_threading_mode()}
 
 
 @app.get("/metrics")
+@log_call("metrics")
 async def metrics():
     return metrics_response()
 
 
 @app.get("/diagnostics/services")
+@log_call("diagnostics_services")
 async def diagnostics_services() -> dict:
     """Return availability status of all registered external services."""
     registry = ServiceRegistry.instance()
@@ -180,6 +185,7 @@ async def diagnostics_services() -> dict:
 
 
 @app.get("/v1/items/{item_id}/inventory")
+@log_call("get_inventory")
 async def get_inventory(
     item_id: str,
     ctx: SecurityContext = Depends(get_security_context),
@@ -207,6 +213,7 @@ async def get_inventory(
 
 
 @app.get("/v1/finance/unpaid-invoices")
+@log_call("unpaid_invoices")
 async def unpaid_invoices(
     ctx: SecurityContext = Depends(get_security_context),
 ) -> dict:
@@ -254,6 +261,7 @@ def _cpu_heavy(n: int) -> int:
 
 
 @app.get("/v1/_debug/cpu-demo")
+@log_call("cpu_demo")
 async def cpu_demo(n: int = 10_000) -> dict:
     loop = asyncio.get_running_loop()
     result = await loop.run_in_executor(cpu_executor(), _cpu_heavy, n)

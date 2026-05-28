@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+
 from dibaso_enterprise_core_contracts import (
     DocumentIngestResponse,
     EvidenceItem,

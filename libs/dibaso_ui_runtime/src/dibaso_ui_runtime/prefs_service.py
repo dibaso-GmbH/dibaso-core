@@ -11,6 +11,8 @@ See _devel/010_execution_plan.yaml DR02.
 
 from __future__ import annotations
 
+from dibaso_common.observability import log_call
+
 import json
 from typing import Any
 
@@ -55,6 +57,7 @@ class PreferencesService:
     def __init__(self, pool: asyncpg.Pool) -> None:
         self._pool = pool
 
+    @log_call("get")
     async def get(
         self,
         ctx: SecurityContext,
@@ -79,6 +82,7 @@ class PreferencesService:
             "meta": {"hasOverride": bool(diff), "source": "user" if diff else "defaults"},
         }
 
+    @log_call("put")
     async def put(
         self,
         ctx: SecurityContext,
@@ -119,6 +123,7 @@ class PreferencesService:
             "meta": {"hasOverride": bool(diff), "source": "user" if diff else "defaults"},
         }
 
+    @log_call("delete")
     async def delete(
         self,
         ctx: SecurityContext,

@@ -10,6 +10,7 @@ read-only card view immediately.
 
 from __future__ import annotations
 
+
 from typing import Any
 
 __all__ = ["build_default_card_view"]

@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+from dibaso_common.observability import log_call
+
 from typing import Any
 
 import asyncpg
 
 
+@log_call("get_reference")
 async def get_reference(
     pool: asyncpg.Pool,
     key: str,
@@ -20,6 +23,7 @@ async def get_reference(
     return row["value"] if row else None
 
 
+@log_call("set_reference")
 async def set_reference(
     pool: asyncpg.Pool,
     key: str,
@@ -41,6 +45,7 @@ async def set_reference(
     )
 
 
+@log_call("list_references")
 async def list_references(
     pool: asyncpg.Pool,
     environment: str = "default",

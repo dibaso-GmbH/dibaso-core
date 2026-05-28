@@ -1,4 +1,5 @@
 from __future__ import annotations
+from dibaso_common.observability import log_call
 
 import asyncio
 import os
@@ -57,6 +58,7 @@ class ChatResponse(BaseModel):
 
 
 @asynccontextmanager
+@log_call("lifespan")
 async def lifespan(app: FastAPI):
     enforce_safe_auth_configuration()
     configure_logging(SERVICE_NAME)
@@ -129,11 +131,13 @@ if os.getenv('DIBASO_ENABLE_DEMO_ENDPOINTS', '1').strip() in {'1', 'true', 'True
 
 
 @app.get("/health")
+@log_call("health")
 async def health() -> dict:
     return {"status": "ok", "service": SERVICE_NAME, "threading": explain_threading_mode()}
 
 
 @app.get("/metrics")
+@log_call("metrics")
 async def metrics():
     return metrics_response()
 
@@ -185,6 +189,7 @@ async def _tool_unpaid(ctx: SecurityContext) -> dict:
 
 
 @app.post("/v1/chat")
+@log_call("chat")
 async def chat(
     body: dict,
     ctx: SecurityContext = Depends(get_security_context),

@@ -1,4 +1,5 @@
 from __future__ import annotations
+from dibaso_common.observability import log_call
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
@@ -36,6 +37,7 @@ class ActivateRequest(BaseModel):
 
 
 @router.get("/packages")
+@log_call("list_packages")
 async def list_packages(_ctx: SecurityContext = Depends(get_security_context)) -> dict:
     pkgs = discover_packages()
     ordered = sorted(pkgs.values(), key=lambda pkg: (pkg.extension_id, pkg.version))
@@ -54,6 +56,7 @@ async def list_packages(_ctx: SecurityContext = Depends(get_security_context)) -
 
 
 @router.get("/bundles")
+@log_call("list_bundles")
 async def list_bundles(_ctx: SecurityContext = Depends(get_security_context)) -> dict:
     bundles = discover_bundles()
     ordered = sorted(bundles.values(), key=lambda bundle: (bundle.bundle_id, bundle.version))
@@ -71,6 +74,7 @@ async def list_bundles(_ctx: SecurityContext = Depends(get_security_context)) ->
 
 
 @router.get("/bundles/{bundle_id}")
+@log_call("get_bundle")
 async def get_bundle(
     bundle_id: str,
     version: str | None = Query(default=None),
@@ -92,6 +96,7 @@ async def get_bundle(
 
 
 @router.post("/plan")
+@log_call("plan_bundle")
 async def plan_bundle(body: PlanRequest, _ctx: SecurityContext = Depends(get_security_context)) -> dict:
     try:
         plan = build_plan(body.bundle_id, body.bundle_version)
@@ -103,6 +108,7 @@ async def plan_bundle(body: PlanRequest, _ctx: SecurityContext = Depends(get_sec
 
 
 @router.post("/activate")
+@log_call("activate")
 async def activate(
     body: ActivateRequest,
     ctx: SecurityContext = Depends(COMPOSITION_ACTIVATION_DEP),

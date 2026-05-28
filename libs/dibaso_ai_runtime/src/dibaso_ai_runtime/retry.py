@@ -1,4 +1,5 @@
 from __future__ import annotations
+from dibaso_common.observability import log_call
 
 import asyncio
 import logging
@@ -13,6 +14,7 @@ from .models import RetryPolicy
 log = logging.getLogger('dibaso.ai.retry')
 
 
+@log_call("retry_async")
 async def retry_async(fn: Callable[[], Awaitable[object]], *, policy: RetryPolicy, service: str, provider_alias: str, model_alias: str, operation: str, deadline_remaining: Callable[[], float] | None = None) -> object:
     last_exc: Exception | None = None
     for idx in range(policy.max_attempts):

@@ -11,6 +11,7 @@ described in ``_devel/130_native_vs_temporal.yaml`` (idea
 ``deterministic_clock_and_jitter``, implemented_in
 ``N3_deterministic_retry_timer_and_clock``).
 """
+
 from __future__ import annotations
 
 import random

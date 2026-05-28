@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dibaso_common.observability import log_call
+
 import logging
 
 import httpx
@@ -149,16 +151,19 @@ class EnterpriseCoreClient:
                 f"Enterprise Core returned {exc.response.status_code} on {operation}"
             ) from exc
 
+    @log_call("health")
     async def health(self) -> HealthResponse:
         """Probe service health."""
         resp = await self._request("GET", "/health", operation="health")
         return HealthResponse.model_validate(resp.json())
 
+    @log_call("capabilities")
     async def capabilities(self) -> CapabilitySet:
         """Query available capabilities."""
         resp = await self._request("GET", "/v1/capabilities", operation="capabilities")
         return CapabilitySet.model_validate(resp.json())
 
+    @log_call("search")
     async def search(self, request: SearchRequest) -> SearchResponse:
         """Execute a search query."""
         resp = await self._request(
@@ -168,6 +173,7 @@ class EnterpriseCoreClient:
         )
         return SearchResponse.model_validate(resp.json())
 
+    @log_call("ingest")
     async def ingest(self, request: DocumentIngestRequest) -> DocumentIngestResponse:
         """Ingest a document."""
         resp = await self._request(
@@ -177,6 +183,7 @@ class EnterpriseCoreClient:
         )
         return DocumentIngestResponse.model_validate(resp.json())
 
+    @log_call("evidence")
     async def evidence(self, document_id: str) -> EvidenceResponse:
         """Retrieve evidence for a document."""
         resp = await self._request(
@@ -185,6 +192,7 @@ class EnterpriseCoreClient:
         )
         return EvidenceResponse.model_validate(resp.json())
 
+    @log_call("probe")
     async def probe(self) -> CapabilityProbeResponse:
         """Full capability probe with health + capabilities + latency."""
         import time
@@ -212,6 +220,7 @@ class EnterpriseCoreClient:
                 latency_ms=round(latency_ms, 1),
             )
 
+    @log_call("close")
     async def close(self) -> None:
         """Close the underlying HTTP client."""
         await self._http.aclose()

@@ -1,4 +1,5 @@
 from __future__ import annotations
+from dibaso_common.observability import log_call
 
 import hashlib
 import json
@@ -15,6 +16,7 @@ def stable_hash(payload: dict[str, Any]) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+@log_call("publish_snapshot")
 async def publish_snapshot(
     conn: asyncpg.Connection,
     snapshot_id: str,

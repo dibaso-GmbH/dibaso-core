@@ -1,4 +1,5 @@
 from __future__ import annotations
+from dibaso_common.observability import log_call
 
 from dataclasses import dataclass, field
 from typing import Protocol
@@ -324,6 +325,7 @@ class PlaceAliasResolverPy:
         """
         return {f"{alias}:{cc}": canonical for (alias, cc), canonical in self._aliases.items()}
 
+    @log_call("load_from_db")
     async def load_from_db(self, conn: object) -> None:
         """Load all aliases from the mdm.semantic_place_alias table.
 

@@ -13,9 +13,9 @@ def test_json_formatter_contains_expected_fields():
         record.duration_ms = 12.3
         formatter = DibasoJsonFormatter(service_name='svc')
         out = formatter.format(record)
-        assert '"request_id": "req1"' in out
-        assert '"trace_id": "trc1"' in out
-        assert '"event": "unit_test"' in out
-        assert '"status_code": 200' in out
+        assert '"request_id":"req1"' in out
+        assert '"trace_id":"trc1"' in out
+        assert '"event":"unit_test"' in out
+        assert '"status_code":200' in out
     finally:
         clear_request_context()

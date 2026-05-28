@@ -10,6 +10,7 @@ Extraction from the legacy ``ui_customer_views`` module (plan 120 P2).
 
 from __future__ import annotations
 
+
 from typing import Any
 
 from dibaso_common.optional_deps import asyncpg

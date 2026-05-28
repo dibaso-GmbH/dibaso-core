@@ -6,6 +6,8 @@ history tables (audit.event_log / collab.notification_event).
 
 from __future__ import annotations
 
+from dibaso_common.observability import log_call
+
 from typing import Literal
 
 from dibaso_common.db.rls import rls_connection
@@ -21,6 +23,7 @@ class AliasService:
     def __init__(self, pool: asyncpg.Pool) -> None:
         self._pool = pool
 
+    @log_call("record")
     async def record(
         self,
         ctx: SecurityContext,
@@ -45,6 +48,7 @@ class AliasService:
                 new_value,
             )
 
+    @log_call("resolve")
     async def resolve(
         self,
         ctx: SecurityContext,

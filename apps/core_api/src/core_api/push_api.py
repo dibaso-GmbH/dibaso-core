@@ -1,4 +1,5 @@
 from __future__ import annotations
+from dibaso_common.observability import log_call
 
 import json
 from datetime import datetime, timezone
@@ -72,6 +73,7 @@ def _expiration_datetime(expiration_time_ms: int | None) -> datetime | None:
 
 
 @router.get("/public-key")
+@log_call("get_public_key")
 async def get_public_key(ctx: SecurityContext = Depends(get_security_context)) -> dict[str, Any]:
     _ = ctx
     config = WebPushConfig.from_env()
@@ -85,6 +87,7 @@ async def get_public_key(ctx: SecurityContext = Depends(get_security_context)) -
 
 
 @router.post("/subscriptions")
+@log_call("register_push_subscription")
 async def register_push_subscription(
     payload: PushSubscriptionRegistration,
     request: Request,
@@ -164,6 +167,7 @@ async def register_push_subscription(
 
 
 @router.delete("/subscriptions")
+@log_call("remove_push_subscription")
 async def remove_push_subscription(
     endpoint: str = Query(..., min_length=1),
     pool: asyncpg.Pool = Depends(_require_pool),
@@ -185,6 +189,7 @@ async def remove_push_subscription(
 
 
 @router.post("/test")
+@log_call("send_test_push_notification")
 async def send_test_push_notification(
     body: PushTestNotificationRequest,
     pool: asyncpg.Pool = Depends(_require_pool),

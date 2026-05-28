@@ -1,4 +1,5 @@
 from __future__ import annotations
+from dibaso_common.observability import log_call
 
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
@@ -13,6 +14,7 @@ class PromptRequest(BaseModel):
 
 
 @router.post("/customer-vendor-bank-accounts/from-prompt")
+@log_call("customer_vendor_bank_accounts_from_prompt")
 async def customer_vendor_bank_accounts_from_prompt(body: PromptRequest) -> dict:
     preview = build_customer_vendor_bank_accounts_example()
     return {

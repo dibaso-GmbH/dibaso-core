@@ -8,6 +8,7 @@ wrappers defined by the consuming library (e.g. ``dibaso_collaboration``).
 
 from __future__ import annotations
 
+
 import uuid
 from datetime import datetime, timezone
 

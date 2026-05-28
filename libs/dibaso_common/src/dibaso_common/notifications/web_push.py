@@ -1,4 +1,5 @@
 from __future__ import annotations
+from dibaso_common.observability import log_call
 
 import asyncio
 import base64
@@ -149,6 +150,7 @@ class WebPushSendResult:
     detail: str | None = None
 
 
+@log_call("send_web_push_message")
 async def send_web_push_message(
     subscription: Mapping[str, Any],
     payload: Mapping[str, Any],

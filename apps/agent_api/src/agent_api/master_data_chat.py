@@ -1,4 +1,5 @@
 from __future__ import annotations
+from dibaso_common.observability import log_call
 
 import json
 import re
@@ -106,6 +107,7 @@ def _pending_review_from_payload(payload: Any) -> PendingReview:
 
 
 @router.post("/chat", response_model=ChatCreateResponse)
+@log_call("chat_create_contact")
 async def chat_create_contact(
     body: ChatCreateRequest,
     ctx: SecurityContext = Depends(get_security_context),
@@ -202,6 +204,7 @@ async def chat_create_contact(
 
 
 @router.post("/chat/resolve", response_model=ChatCreateResponse)
+@log_call("chat_resolve_contact")
 async def chat_resolve_contact(
     body: ChatResolveRequest,
     ctx: SecurityContext = Depends(get_security_context),
@@ -310,6 +313,7 @@ class HitlRejectRequest(BaseModel):
 
 
 @router.get("/hitl/pending", response_model=list[HitlListItem])
+@log_call("list_pending_hitl")
 async def list_pending_hitl(
     ctx: SecurityContext = Depends(get_security_context),
 ) -> list[HitlListItem]:
@@ -343,6 +347,7 @@ async def list_pending_hitl(
 
 
 @router.post("/hitl/approve")
+@log_call("approve_hitl")
 async def approve_hitl(
     body: HitlApproveRequest,
     ctx: SecurityContext = Depends(get_security_context),
@@ -355,6 +360,7 @@ async def approve_hitl(
 
 
 @router.post("/hitl/reject")
+@log_call("reject_hitl")
 async def reject_hitl(
     body: HitlRejectRequest,
     ctx: SecurityContext = Depends(get_security_context),

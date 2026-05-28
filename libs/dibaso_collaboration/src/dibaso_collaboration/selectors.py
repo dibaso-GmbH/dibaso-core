@@ -1,4 +1,5 @@
 """W3C Web Annotation-inspired selector validation."""
+
 from __future__ import annotations
 
 from typing import Any

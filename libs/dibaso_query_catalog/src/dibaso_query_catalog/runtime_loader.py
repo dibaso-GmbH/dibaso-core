@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dibaso_common.observability import log_call
+
 import hashlib
 from uuid import UUID
 
@@ -24,6 +26,7 @@ class RuntimeLoader:
         self._pool = pool
         self._cache = QueryCache()
 
+    @log_call("resolve")
     async def resolve(
         self,
         query_key: str,
@@ -63,6 +66,7 @@ class RuntimeLoader:
         await self._cache.put(contract)
         return contract.sql_text, contract.param_spec
 
+    @log_call("warmup")
     async def warmup(self, snapshot_id: UUID) -> int:
         """Preload all approved contracts for a snapshot into cache.
 
@@ -72,6 +76,7 @@ class RuntimeLoader:
         await self._cache.warmup(contracts)
         return len(contracts)
 
+    @log_call("invalidate")
     async def invalidate(self, snapshot_id: UUID) -> None:
         """Invalidate all cached entries for a snapshot."""
         await self._cache.invalidate(snapshot_id)

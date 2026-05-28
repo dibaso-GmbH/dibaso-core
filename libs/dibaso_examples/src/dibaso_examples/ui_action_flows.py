@@ -1,4 +1,5 @@
 from __future__ import annotations
+from dibaso_common.observability import log_call
 
 import uuid
 from typing import Any
@@ -39,6 +40,7 @@ class HitlDecision(BaseModel):
     reason: str | None = None
 
 @router.post('/ui/omnibar/execute')
+@log_call("omnibar_execute")
 async def omnibar_execute(body: OmnibarExecuteRequest, ctx: SecurityContext = Depends(get_security_context)) -> dict[str, Any]:
     q = body.query.strip().lower()
     with start_named_span('tool.omnibar_execute', attributes={'ui.action': 'omnibar_execute'}):
@@ -66,6 +68,7 @@ async def omnibar_execute(body: OmnibarExecuteRequest, ctx: SecurityContext = De
         return {'mode': 'chat', 'payload': {'message': body.query, 'context': body.context or {}}}
 
 @router.post('/report-jobs')
+@log_call("create_report_job")
 async def create_report_job(body: ReportJobCreate, ctx: SecurityContext = Depends(get_security_context)) -> dict[str, Any]:
     pool = await _require_pool()
     job_id = uuid.uuid4()
@@ -88,6 +91,7 @@ async def create_report_job(body: ReportJobCreate, ctx: SecurityContext = Depend
     return {'jobId': str(job_id), 'status': 'QUEUED'}
 
 @router.get('/report-jobs/{job_id}')
+@log_call("get_report_job")
 async def get_report_job(job_id: str, ctx: SecurityContext = Depends(get_security_context)) -> dict[str, Any]:
     pool = await _require_pool()
     async with rls_connection(pool, ctx) as conn:
@@ -105,6 +109,7 @@ async def get_report_job(job_id: str, ctx: SecurityContext = Depends(get_securit
     return {'jobId': row['job_id'], 'status': row['status'], 'artifact': {'artifactId': row['artifact_id']} if row['artifact_id'] else None, 'requestId': row['request_id'], 'traceId': row['trace_id']}
 
 @router.post('/hitl/approve')
+@log_call("hitl_approve")
 async def hitl_approve(body: HitlDecision, ctx: SecurityContext = Depends(get_security_context)) -> dict[str, Any]:
     pool = await _require_pool()
     async with rls_connection(pool, ctx) as conn:
@@ -125,6 +130,7 @@ async def hitl_approve(body: HitlDecision, ctx: SecurityContext = Depends(get_se
     return {'responseId': updated['response_id'], 'status': updated['status']}
 
 @router.post('/hitl/reject')
+@log_call("hitl_reject")
 async def hitl_reject(body: HitlDecision, ctx: SecurityContext = Depends(get_security_context)) -> dict[str, Any]:
     pool = await _require_pool()
     async with rls_connection(pool, ctx) as conn:

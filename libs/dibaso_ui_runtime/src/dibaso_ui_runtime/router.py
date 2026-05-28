@@ -6,6 +6,8 @@ been registered before bootstrap is called.
 
 from __future__ import annotations
 
+from dibaso_common.observability import log_call
+
 from typing import Any
 
 from fastapi import APIRouter, Body, Depends, Header, Response
@@ -74,6 +76,7 @@ def build_router(
     # Schema + Views
     # ------------------------------------------------------------------
     @router.get("/entities/{entity}/schema")
+    @log_call("get_schema")
     async def get_schema(
         entity: str,
         ctx: SecurityContext = Depends(get_security_context),
@@ -83,6 +86,7 @@ def build_router(
         return await reg.schema_provider.entity_schema(ctx)
 
     @router.get("/views/{entity}/{view_key}/list")
+    @log_call("get_list_view")
     async def get_list_view(
         entity: str,
         view_key: str,
@@ -93,6 +97,7 @@ def build_router(
         return await reg.schema_provider.list_view(ctx, view_key)
 
     @router.get("/views/{entity}/{view_key}/card")
+    @log_call("get_card_view")
     async def get_card_view(
         entity: str,
         view_key: str,
@@ -111,6 +116,7 @@ def build_router(
             return build_default_card_view(schema, profile, view_key)
 
     @router.get("/role-profiles/{entity}/{view_key}")
+    @log_call("get_role_profile")
     async def get_role_profile(
         entity: str,
         view_key: str,
@@ -137,6 +143,7 @@ def build_router(
         }
 
     @router.get("/preferences/{entity}/{view_key}")
+    @log_call("get_preferences")
     async def get_preferences(
         entity: str,
         view_key: str,
@@ -147,6 +154,7 @@ def build_router(
         return await prefs.get(ctx, entity, view_key, await _defaults(ctx, entity, view_key))
 
     @router.put("/preferences/{entity}/{view_key}")
+    @log_call("put_preferences")
     async def put_preferences(
         entity: str,
         view_key: str,
@@ -160,6 +168,7 @@ def build_router(
         )
 
     @router.delete("/preferences/{entity}/{view_key}", status_code=204)
+    @log_call("delete_preferences")
     async def delete_preferences(
         entity: str,
         view_key: str,
@@ -174,6 +183,7 @@ def build_router(
     # Data
     # ------------------------------------------------------------------
     @router.post("/data/{entity}/list")
+    @log_call("list_records")
     async def list_records(
         entity: str,
         payload: dict[str, Any] = Body(default_factory=dict),
@@ -184,6 +194,7 @@ def build_router(
         return await reg.reader.list_records(ctx, payload)
 
     @router.get("/data/{entity}/{pk}")
+    @log_call("read_record")
     async def read_record(
         entity: str,
         pk: str,
@@ -198,6 +209,7 @@ def build_router(
         return {"record": record, "_etag": etag, "evaluatedConditions": {}}
 
     @router.post("/data/{entity}", status_code=201)
+    @log_call("create_record")
     async def create_record(
         entity: str,
         payload: dict[str, Any] = Body(...),
@@ -212,6 +224,7 @@ def build_router(
         return {"record": record, "_etag": compute_etag(record), "evaluatedConditions": {}}
 
     @router.patch("/data/{entity}/{pk}")
+    @log_call("patch_record")
     async def patch_record(
         entity: str,
         pk: str,
@@ -233,6 +246,7 @@ def build_router(
     # Delete
     # ------------------------------------------------------------------
     @router.post("/data/{entity}/delete-preview")
+    @log_call("delete_preview")
     async def delete_preview(
         entity: str,
         payload: DeletePreviewRequest,
@@ -253,6 +267,7 @@ def build_router(
         return result.to_dict() if hasattr(result, "to_dict") else result
 
     @router.delete("/data/{entity}/{pk}")
+    @log_call("delete_record")
     async def delete_record(
         entity: str,
         pk: str,
@@ -284,6 +299,7 @@ def build_router(
         )
 
     @router.post("/data/{entity}/delete-batch")
+    @log_call("delete_batch")
     async def delete_batch(
         entity: str,
         payload: dict[str, Any] = Body(...),
@@ -320,6 +336,7 @@ def build_router(
     # Rename
     # ------------------------------------------------------------------
     @router.post("/data/{entity}/{pk}/rename-business-key")
+    @log_call("rename_business_key")
     async def rename_business_key(
         entity: str,
         pk: str,
@@ -335,6 +352,7 @@ def build_router(
         return result
 
     @router.post("/data/{entity}/{pk}/rename-pk")
+    @log_call("rename_pk")
     async def rename_pk(
         entity: str,
         pk: str,
@@ -356,6 +374,7 @@ def build_router(
     # CAPTCHA + alias
     # ------------------------------------------------------------------
     @router.get("/security/captcha/math")
+    @log_call("issue_captcha")
     async def issue_captcha(
         ctx: SecurityContext = Depends(get_security_context),
     ) -> dict[str, Any]:
@@ -367,6 +386,7 @@ def build_router(
         }
 
     @router.get("/alias/{entity}/{old_id}")
+    @log_call("resolve_alias")
     async def resolve_alias(
         entity: str,
         old_id: str,

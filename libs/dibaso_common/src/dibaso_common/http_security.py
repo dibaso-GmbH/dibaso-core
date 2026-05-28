@@ -7,7 +7,9 @@ Provides:
 
 All configuration is read from environment variables once at startup.
 """
+
 from __future__ import annotations
+from dibaso_common.observability import log_call
 
 import os
 
@@ -29,6 +31,7 @@ class HSTSMiddleware(BaseHTTPMiddleware):
         super().__init__(app)
         self._enabled = enabled
 
+    @log_call("dispatch")
     async def dispatch(self, request: Request, call_next):
         response: Response = await call_next(request)
         if self._enabled:

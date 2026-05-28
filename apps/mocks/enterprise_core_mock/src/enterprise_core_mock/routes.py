@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dibaso_common.observability import log_call
+
 import asyncio
 import logging
 
@@ -49,16 +51,19 @@ async def _check_error_mode(error_mode: str | None) -> None:
 
 
 @router.get("/health")
+@log_call("health")
 async def health() -> HealthResponse:
     return HealthResponse(status="ok", service="enterprise-core-mock", version="0.1.0")
 
 
 @router.get("/version")
+@log_call("version")
 async def version() -> ServiceVersion:
     return ServiceVersion(service="enterprise-core-mock", version="0.1.0", build="local")
 
 
 @router.get("/v1/capabilities")
+@log_call("capabilities")
 async def capabilities(
     x_mock_error_mode: str | None = Header(None, alias="X-Mock-Error-Mode"),
 ) -> CapabilitySet:
@@ -75,6 +80,7 @@ async def capabilities(
 
 
 @router.post("/v1/search")
+@log_call("search")
 async def search(
     request: SearchRequest,
     x_mock_error_mode: str | None = Header(None, alias="X-Mock-Error-Mode"),
@@ -84,6 +90,7 @@ async def search(
 
 
 @router.post("/v1/documents/ingest")
+@log_call("ingest")
 async def ingest(
     request: DocumentIngestRequest,
     x_mock_error_mode: str | None = Header(None, alias="X-Mock-Error-Mode"),
@@ -98,6 +105,7 @@ async def ingest(
 
 
 @router.get("/v1/evidence/{document_id}")
+@log_call("evidence")
 async def evidence(
     document_id: str,
     x_mock_error_mode: str | None = Header(None, alias="X-Mock-Error-Mode"),
@@ -150,6 +158,7 @@ def _resolve_tenant(header_value: str | None) -> str | None:
 
 
 @router.post("/v1/rag/answer", response_model=RagAnswerResponse)
+@log_call("rag_answer")
 async def rag_answer(
     request: RagAnswerRequest,
     x_mock_error_mode: str | None = Header(None, alias="X-Mock-Error-Mode"),
@@ -193,6 +202,7 @@ async def rag_answer(
 
 
 @router.post("/v1/rag/refine", response_model=RagRefineResponse)
+@log_call("rag_refine")
 async def rag_refine(
     request: RagRefineRequest,
     x_mock_error_mode: str | None = Header(None, alias="X-Mock-Error-Mode"),

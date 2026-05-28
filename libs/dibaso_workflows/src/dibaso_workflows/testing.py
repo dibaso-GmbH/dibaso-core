@@ -7,13 +7,16 @@ See ``_devel/130_native_vs_temporal.yaml`` ->
 
 Usage in tests:
 
+    @log_call("test_thing")
     async def test_thing(native_time_skipping):
         clock, jitter = native_time_skipping
         ts = compute_retry_at(policy, 1, now=clock.now(), jitter=jitter)
         clock.advance(60.0)
         ...
 """
+
 from __future__ import annotations
+from dibaso_common.observability import log_call
 
 from datetime import datetime, timezone
 

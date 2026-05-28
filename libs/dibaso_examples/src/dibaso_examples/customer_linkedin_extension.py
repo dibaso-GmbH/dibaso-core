@@ -1,5 +1,6 @@
-
 from __future__ import annotations
+
+from dibaso_common.observability import log_call
 
 from copy import deepcopy
 from typing import Any
@@ -310,11 +311,13 @@ class CustomerLinkedinFromPromptRequest(BaseModel):
 
 
 @router.get("/customer-linkedin/spec")
+@log_call("customer_linkedin_spec")
 async def customer_linkedin_spec() -> dict[str, Any]:
     return build_customer_linkedin_example()
 
 
 @router.post("/customer-linkedin/from-prompt")
+@log_call("customer_linkedin_from_prompt")
 async def customer_linkedin_from_prompt(body: CustomerLinkedinFromPromptRequest) -> dict[str, Any]:
     msg = body.message.lower()
     if not ("linkedin" in msg and ("customer" in msg or "contact" in msg)):

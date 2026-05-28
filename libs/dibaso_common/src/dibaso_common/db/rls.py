@@ -1,4 +1,5 @@
 from __future__ import annotations
+from dibaso_common.observability import log_call
 
 from contextlib import asynccontextmanager
 from typing import AsyncIterator
@@ -9,6 +10,7 @@ from ..observability.tracing import start_named_span
 
 
 @asynccontextmanager
+@log_call("rls_connection")
 async def rls_connection(pool: asyncpg.Pool, ctx: SecurityContext) -> AsyncIterator[asyncpg.Connection]:
     """Acquire a Postgres connection and bind RLS session variables for the transaction.
 

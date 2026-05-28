@@ -1,4 +1,5 @@
 """Test helpers and factories for collaboration fixtures."""
+
 from __future__ import annotations
 
 import uuid

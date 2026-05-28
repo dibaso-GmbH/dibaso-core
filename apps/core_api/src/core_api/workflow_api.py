@@ -1,5 +1,7 @@
 """Workflow control plane API routes."""
+
 from __future__ import annotations
+from dibaso_common.observability import log_call
 
 import hashlib
 import json
@@ -65,6 +67,7 @@ async def _require_pool() -> Any:
 # ── Definitions ──────────────────────────────────────────────────────────────
 
 @router.get("/workflows", response_model=list[WorkflowDefinitionResponse])
+@log_call("list_workflows")
 async def list_workflows(
     slug: str | None = Query(None, description="Filter by workflow slug"),
     page: int = Query(1, ge=1),
@@ -115,6 +118,7 @@ async def list_workflows(
 
 
 @router.post("/workflows", response_model=WorkflowDefinitionResponse, status_code=201)
+@log_call("create_workflow")
 async def create_workflow(
     request: WorkflowDefinitionCreateRequest,
     ctx: SecurityContext = Depends(get_security_context),
@@ -183,6 +187,7 @@ async def create_workflow(
 # ── Runs ─────────────────────────────────────────────────────────────────────
 
 @router.post("/workflows/{slug}/runs", response_model=WorkflowRunResponse, status_code=201)
+@log_call("start_run")
 async def start_run(
     slug: str,
     request: WorkflowRunStartRequest,
@@ -311,6 +316,7 @@ async def start_run(
 
 
 @router.get("/workflow-runs/{run_id}", response_model=dict)
+@log_call("get_run")
 async def get_run(
     run_id: uuid.UUID,
     ctx: SecurityContext = Depends(get_security_context),
@@ -349,6 +355,7 @@ async def get_run(
 
 
 @router.post("/workflow-runs/{run_id}/cancel", status_code=200)
+@log_call("cancel_run")
 async def cancel_run(
     run_id: uuid.UUID,
     ctx: SecurityContext = Depends(get_security_context),
@@ -386,6 +393,7 @@ async def cancel_run(
 
 
 @router.post("/workflow-runs/{run_id}/rewind", status_code=200)
+@log_call("rewind_run")
 async def rewind_run(
     run_id: uuid.UUID,
     request: RunRewindRequest,
@@ -451,6 +459,7 @@ async def rewind_run(
 # ── Task actions ─────────────────────────────────────────────────────────────
 
 @router.post("/workflow-tasks/{task_id}/approve", status_code=200)
+@log_call("approve_task")
 async def approve_task(
     task_id: uuid.UUID,
     request: TaskApproveRequest,
@@ -501,6 +510,7 @@ async def approve_task(
 
 
 @router.post("/workflow-tasks/{task_id}/submit", status_code=200)
+@log_call("submit_task")
 async def submit_task(
     task_id: uuid.UUID,
     request: TaskSubmitRequest,
@@ -536,6 +546,7 @@ async def submit_task(
 
 
 @router.post("/workflow-tasks/{task_id}/retry", status_code=200)
+@log_call("retry_task")
 async def retry_task(
     task_id: uuid.UUID,
     request: TaskRetryRequest | None = None,
@@ -568,6 +579,7 @@ async def retry_task(
 
 
 @router.post("/workflow-runs/{run_id}/comment", status_code=201)
+@log_call("add_run_comment")
 async def add_run_comment(
     run_id: uuid.UUID,
     body: dict,

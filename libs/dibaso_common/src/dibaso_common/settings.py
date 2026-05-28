@@ -10,6 +10,7 @@ Usage::
     log_level = get_setting("DIBASO_LOG_LEVEL", "INFO")
     keycloak_url = get_setting("KEYCLOAK_URL", "http://keycloak:8080")
 """
+
 from __future__ import annotations
 
 import os

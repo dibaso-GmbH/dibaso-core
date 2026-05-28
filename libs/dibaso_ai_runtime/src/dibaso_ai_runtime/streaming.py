@@ -1,4 +1,5 @@
 from __future__ import annotations
+from dibaso_common.observability import log_call
 
 import asyncio
 import logging
@@ -11,6 +12,7 @@ from .telemetry import record_first_token
 log = logging.getLogger('dibaso.ai.streaming')
 
 
+@log_call("monitored_stream")
 async def monitored_stream(*, service: str, provider_alias: str, model_alias: str, operation: str, chunks: AsyncIterator[AIStreamChunk]) -> AsyncIterator[AIStreamChunk]:
     started_at = time.perf_counter()
     first_seen = False

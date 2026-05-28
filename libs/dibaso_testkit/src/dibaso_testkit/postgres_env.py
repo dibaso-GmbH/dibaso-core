@@ -1,4 +1,5 @@
 from __future__ import annotations
+from dibaso_common.observability import log_call
 
 import contextlib
 import os
@@ -55,6 +56,7 @@ class PostgresTestEnv:
     dsn: str
     dbname: str
 
+    @log_call("connect")
     async def connect(self) -> asyncpg.Connection:
         return await asyncpg.connect(self.dsn)
 
@@ -123,6 +125,7 @@ class PostgresTestEnvFactory:
         self._container = container
         self._base_dsn = base_dsn
 
+    @log_call("astart")
     async def astart(self) -> None:
         self.start()
         assert self._base_dsn is not None
@@ -170,6 +173,7 @@ class PostgresTestEnvFactory:
                 await conn.execute(sql)
 
     @contextlib.asynccontextmanager
+    @log_call("isolated_db")
     async def isolated_db(self) -> AsyncIterator[PostgresTestEnv]:
         """Async context manager returning a fresh, isolated database."""
 
@@ -187,6 +191,7 @@ class PostgresTestEnvFactory:
 
     # --- Convenience helpers
 
+    @log_call("dump_debug_info")
     async def dump_debug_info(self, env: PostgresTestEnv, *, out_path: Path) -> None:
         """Dump basic debug info to help diagnose flaky CI issues."""
 

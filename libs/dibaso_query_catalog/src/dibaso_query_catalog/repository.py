@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dibaso_common.observability import log_call
+
 from uuid import UUID
 
 import asyncpg
@@ -41,6 +43,7 @@ def _row_to_contract(row: asyncpg.Record) -> QueryContract:
     )
 
 
+@log_call("load_approved_queries")
 async def load_approved_queries(
     pool: asyncpg.Pool,
     snapshot_id: UUID,
@@ -61,6 +64,7 @@ async def load_approved_queries(
     return [_row_to_contract(r) for r in rows]
 
 
+@log_call("load_query")
 async def load_query(
     pool: asyncpg.Pool,
     snapshot_id: UUID,
@@ -86,6 +90,7 @@ async def load_query(
     return _row_to_contract(row) if row else None
 
 
+@log_call("insert_compiled")
 async def insert_compiled(
     pool: asyncpg.Pool,
     contracts: list[QueryContract],
@@ -115,6 +120,7 @@ async def insert_compiled(
         )
 
 
+@log_call("update_status")
 async def update_status(
     pool: asyncpg.Pool,
     catalog_id: UUID,

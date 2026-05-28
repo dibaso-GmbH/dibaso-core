@@ -10,6 +10,7 @@ Usage::
     format_date(date.today(), "de-DE")   # "28.06.2025"
     format_number(1234.5, "de-DE")       # "1.234,5"
 """
+
 from __future__ import annotations
 
 import math
