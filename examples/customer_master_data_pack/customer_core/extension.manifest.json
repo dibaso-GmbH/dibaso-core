@@ -1,0 +1,33 @@
+{
+  "extension_id": "customer-core",
+  "version": "1.0.0",
+  "kind": "base_capsule",
+  "description": "Customer master-data base capsule: owns the canonical customer entity title labels and core CUSTOMER_* error codes shared by customer field extensions.",
+  "framework_version_range": ">=0.10,<0.99",
+  "target_entities": [
+    "customer"
+  ],
+  "capabilities": [
+    "i18n.catalog"
+  ],
+  "security": {
+    "data_classification": "INTERNAL",
+    "portal_visibility": false,
+    "pii": false,
+    "requires_hitl_for_activation": false,
+    "required_secrets": []
+  },
+  "artifacts": {
+    "i18n": {
+      "namespace_prefixes": ["customer."],
+      "ui": {
+        "en": "i18n/ui.en.json",
+        "de": "i18n/ui.de.json"
+      },
+      "errors": {
+        "en": "i18n/errors.en.json",
+        "de": "i18n/errors.de.json"
+      }
+    }
+  }
+}

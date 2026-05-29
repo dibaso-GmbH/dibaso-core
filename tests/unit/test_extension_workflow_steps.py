@@ -1,0 +1,172 @@
+"""C1 unit tests — composition system-step handlers.
+
+The deterministic admission gate runs for real (binary-free Python mirror).
+Artifact verification is stubbed (cosign/syft may be absent). Event-ledger
+writes are exercised with ``pool=None`` (no-op) — DB persistence is covered by
+the integration suite.
+"""
+from __future__ import annotations
+
+import pytest
+
+import dibaso_composition.workflow_steps as ws
+from dibaso_composition.artifact.contract import VerificationResult
+from dibaso_workflows.contracts.engine import build_task_input_envelope
+from dibaso_workflows.executors.system_step import (
+    SystemStepExecutor,
+    clear_system_steps,
+    registered_purposes,
+)
+
+
+def _task(purpose: str, run_input: dict):
+    return {
+        "node_key": purpose,
+        "input_json": build_task_input_envelope(
+            task_kind="system_step",
+            mapping={"purpose": purpose},
+            run_input=run_input,
+        ),
+    }
+
+
+@pytest.fixture(autouse=True)
+def _isolate_registry():
+    clear_system_steps()
+    yield
+    clear_system_steps()
+
+
+def test_register_handlers_registers_all_purposes():
+    ws.register_handlers()
+    purposes = set(registered_purposes())
+    assert {
+        "extension.static_admission",
+        "extension.hermetic_preview",
+        "extension.verify_artifact",
+        "extension.stage",
+        "extension.promote",
+        "extension.quarantine",
+    } <= purposes
+
+
+@pytest.mark.asyncio
+async def test_static_admission_allows_clean_extension():
+    facts = {
+        "extension_id": "demo", "version": "1.0.0",
+        "tests": {"count": 3, "e2e_count": 2},
+        "lifecycle": {"has_uninstall_path": True},
+    }
+    out = await ws.static_admission(
+        task_input={"run_input": {"admission_facts": facts}}, pool=None, ctx=None
+    )
+    assert out["verdict"] == "ALLOW"
+    assert out["denies"] == []
+
+
+@pytest.mark.asyncio
+async def test_static_admission_denies_destructive_migration():
+    facts = {
+        "extension_id": "bad", "version": "1.0.0",
+        "tests": {"count": 3, "e2e_count": 2},
+        "lifecycle": {"has_uninstall_path": True},
+        "sql": {"has_destructive": True,
+                "framework_object_mutations": ["platform.tenant"]},
+    }
+    out = await ws.static_admission(
+        task_input={"run_input": {"admission_facts": facts}}, pool=None, ctx=None
+    )
+    assert out["verdict"] == "DENY"
+    codes = {d["code"] for d in out["denies"]}
+    assert codes  # at least one deny reason recorded
+
+
+@pytest.mark.asyncio
+async def test_verify_artifact_pass(monkeypatch):
+    monkeypatch.setattr(ws, "verify_capsule", lambda *a, **k: VerificationResult(ok=True))
+    descriptor = {
+        "extension_id": "demo", "version": "1.0.0", "digest": "sha256:abc",
+        "tar_path": "/tmp/demo.tar",
+        "provenance": {"builder_id": "github", "source_ref": "git+x", "artifact_digest": "sha256:abc"},
+    }
+    out = await ws.verify_artifact(
+        task_input={"run_input": {"capsule": descriptor, "production": True}},
+        pool=None, ctx=None,
+    )
+    assert out["verified"] is True
+    assert out["reasons"] == []
+    assert out["capsule_digest"] == "sha256:abc"
+    assert out["builder_id"] == "github"
+
+
+@pytest.mark.asyncio
+async def test_verify_artifact_fail(monkeypatch):
+    monkeypatch.setattr(
+        ws, "verify_capsule",
+        lambda *a, **k: VerificationResult(ok=False, failures=["digest mismatch"]),
+    )
+    out = await ws.verify_artifact(
+        task_input={"run_input": {"capsule": {"digest": "sha256:zzz", "tar_path": "/tmp/x.tar"}, "production": True}},
+        pool=None, ctx=None,
+    )
+    assert out["verified"] is False
+    assert "digest mismatch" in out["reasons"]
+
+
+@pytest.mark.asyncio
+async def test_verify_artifact_unpackaged_dev_passes_with_warning():
+    descriptor = {
+        "extension_id": "demo", "version": "1.0.0", "digest": "sha256:abc",
+        "provenance": {"builder_id": "dibaso-composition", "source_ref": "bundle:x"},
+    }
+    out = await ws.verify_artifact(
+        task_input={"run_input": {"capsule": descriptor, "production": False}},
+        pool=None, ctx=None,
+    )
+    assert out["verified"] is True
+    assert out["warnings"] == ["unpackaged_dev_activation"]
+    assert out["builder_id"] == "dibaso-composition"
+
+
+@pytest.mark.asyncio
+async def test_hermetic_preview_pass_and_fail():
+    ok = await ws.hermetic_preview(
+        task_input={"run_input": {"preview": {"passed": True, "evidence_ref": "ev-1"}}},
+        pool=None, ctx=None,
+    )
+    assert ok == {"passed": True, "evidence_ref": "ev-1", "outcome": "PASS"}
+
+    bad = await ws.hermetic_preview(
+        task_input={"run_input": {"preview": {"passed": False}}}, pool=None, ctx=None
+    )
+    assert bad["passed"] is False
+    assert bad["outcome"] == "FAIL"
+
+
+@pytest.mark.asyncio
+async def test_stage_promote_quarantine_states():
+    s = await ws.stage(task_input={"run_input": {}}, pool=None, ctx=None)
+    assert s == {"state": "STAGED"}
+    p = await ws.promote(task_input={"run_input": {}}, pool=None, ctx=None)
+    assert p["state"] == "ACTIVE"
+    assert p["execution"] is None
+    q = await ws.quarantine(
+        task_input={"run_input": {"quarantine_state": "DENIED", "quarantine_reason": "deny"}},
+        pool=None, ctx=None,
+    )
+    assert q == {"state": "DENIED"}
+
+
+@pytest.mark.asyncio
+async def test_handler_dispatch_through_executor():
+    ws.register_handlers()
+    facts = {
+        "extension_id": "demo", "version": "1.0.0",
+        "tests": {"count": 3, "e2e_count": 2},
+        "lifecycle": {"has_uninstall_path": True},
+    }
+    result = await SystemStepExecutor().execute(
+        _task("extension.static_admission", {"admission_facts": facts}),
+        {}, {}, None, None,
+    )
+    assert result.output_json["verdict"] == "ALLOW"

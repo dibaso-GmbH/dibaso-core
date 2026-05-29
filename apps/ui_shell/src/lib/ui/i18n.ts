@@ -32,6 +32,8 @@ const FALLBACK_EN: Bundle = {
   'ui.list.selected': 'selected',
   'ui.list.delete_selected_aria': 'Delete selected records',
   'ui.list.delete': 'Delete',
+  'ui.list.title': '{name} — List',
+  'ui.component.empty': 'No entries yet.',
   'ui.choose.reset': 'Reset to defaults',
   'ui.choose.column_show': 'Show {label}',
   'ui.choose.column_hide': 'Hide {label}',
@@ -66,6 +68,8 @@ const FALLBACK_DE: Bundle = {
   'ui.list.selected': 'ausgewählt',
   'ui.list.delete_selected_aria': 'Ausgewählte Datensätze löschen',
   'ui.list.delete': 'Löschen',
+  'ui.list.title': '{name} — Liste',
+  'ui.component.empty': 'Noch keine Einträge.',
   'ui.choose.reset': 'Auf Standard zurücksetzen',
   'ui.choose.column_show': '{label} anzeigen',
   'ui.choose.column_hide': '{label} ausblenden',
@@ -88,13 +92,60 @@ export async function loadBundle(locale: string): Promise<Bundle> {
   if (cached) return cached;
   let bundle: Bundle = {};
   try {
-    bundle = (await apiGet(`/v1/ui/labels/${locale}`)) as Bundle;
+    const resp = (await apiGet(`/v1/ui/labels/${locale}`)) as
+      | Bundle
+      | { locale: string; keys: Bundle };
+    if (resp && typeof resp === 'object' && 'keys' in resp) {
+      bundle = (resp as { keys: Bundle }).keys ?? {};
+    } else {
+      bundle = (resp as Bundle) ?? {};
+    }
   } catch {
     bundle = {};
   }
   const merged = { ...fallback(locale), ...bundle };
   cache.set(locale, merged);
   return merged;
+}
+
+/**
+ * Seed the per-locale bundle cache from a server-rendered (SSR) bundle so
+ * the client does not re-fetch `/v1/ui/labels/{locale}` on hydration
+ * (plan 152 P6). The seeded value is merged over the built-in fallback,
+ * mirroring `loadBundle`.
+ */
+export function seedBundle(locale: string, ssrBundle: Bundle): Bundle {
+  const merged = { ...fallback(locale), ...(ssrBundle ?? {}) };
+  cache.set(locale, merged);
+  return merged;
+}
+
+/**
+ * Re-fetch the *active-snapshot* bundle, bypassing the per-locale cache, and
+ * return the merged bundle plus the active ``snapshotId`` / ``etag`` (plan 165
+ * D1/D2). Used by the store's `refresh()` to revalidate after idle.
+ */
+export async function refreshActiveBundle(
+  locale: string
+): Promise<{ bundle: Bundle; snapshotId: string | null; etag: string | null }> {
+  let raw: Bundle = {};
+  let snapshotId: string | null = null;
+  let etag: string | null = null;
+  try {
+    const resp = (await apiGet(`/v1/ui/labels/${locale}?scope=active`)) as {
+      keys?: Bundle;
+      snapshot_id?: string;
+      bundle_etag?: string;
+    };
+    raw = resp?.keys ?? {};
+    snapshotId = resp?.snapshot_id ?? null;
+    etag = resp?.bundle_etag ?? null;
+  } catch {
+    raw = {};
+  }
+  const merged = { ...fallback(locale), ...raw };
+  cache.set(locale, merged);
+  return { bundle: merged, snapshotId, etag };
 }
 
 export function format(template: string, params: Record<string, unknown>): string {

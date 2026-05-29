@@ -9,8 +9,11 @@ from dibaso_common.optional_deps import asyncpg
 from dibaso_common.security.deps import get_security_context, require_any_role
 from dibaso_common.security.security_context import SecurityContext
 
-from .activator import activate_bundle, build_plan, execute_activation
+from dibaso_workflows.launcher import start_workflow_run
+
+from .activator import activate_bundle, build_plan
 from .registry import discover_bundles, discover_packages, find_bundle
+from .workflow_definitions import seed_core_workflow_definitions
 
 router = APIRouter(prefix="/v1/extensions", tags=["extensions"])
 
@@ -126,16 +129,108 @@ async def activate(
     activated_by = body.activated_by or (str(ctx.principal_id) if ctx.principal_id else None)
 
     async with _pool.acquire() as conn:
-        result = await activate_bundle(conn, plan, tenant_id=tenant_id, activated_by=activated_by)
+        activation = await activate_bundle(
+            conn, plan, tenant_id=tenant_id, activated_by=activated_by
+        )
 
-        # If auto-promote eligible and no HITL required, execute activation immediately
-        if plan.auto_promote_eligible and not plan.requires_hitl:
-            execution = await execute_activation(conn, plan, result)
-        else:
-            execution = None
+    activation_id = activation["activation_id"]
+
+    # Decision: EVERY activation flows through the SAME extension-approval
+    # workflow — no inline fast lane. HITL activations pause at the human
+    # approval node; non-HITL activations seed ``auto_approve`` so the worker
+    # satisfies that node with a SYSTEM decision. All deterministic gates,
+    # staging and promotion run as workflow system_steps for one uniform,
+    # fully audited code path.
+    requires_hitl = bool(plan.requires_hitl)
+    run_input: dict = {
+        "activation_id": activation_id,
+        "bundle_id": plan.bundle_id,
+        "bundle_version": plan.bundle_version,
+        "plan_id": plan.plan_id,
+        "capsule_digest": plan.snapshot.hash,
+        "tenant_id": tenant_id,
+        "requested_by": activated_by or "system",
+        "require_distinct_approver": requires_hitl,
+        "auto_approve": not requires_hitl,
+        "admission_facts": plan.admission_facts or {},
+        "capsule": {
+            "extension_id": plan.bundle_id,
+            "version": plan.bundle_version,
+            "digest": plan.snapshot.hash,
+            "admission_verdict": (plan.admission or {}).get("verdict", "ALLOW"),
+            "provenance": {
+                "source_ref": f"bundle:{plan.bundle_id}@{plan.bundle_version}",
+                "builder_id": "dibaso-composition",
+                "artifact_digest": plan.snapshot.hash,
+                "admission_verdict": (plan.admission or {}).get("verdict", "ALLOW"),
+            },
+        },
+        "production": False,
+        "preview": {
+            "passed": not plan.hard_conflicts,
+            "evidence_ref": f"plan:{plan.plan_id}",
+            "outcome": "PASS" if not plan.hard_conflicts else "FAIL",
+        },
+        "quarantine_state": "DENIED",
+    }
+
+    try:
+        # Ensure the CORE approval workflow is registered for this tenant
+        # (idempotent lazy seed), then start the run.
+        await seed_core_workflow_definitions(_pool, ctx)
+        started = await start_workflow_run(
+            _pool,
+            ctx,
+            slug="extension-approval",
+            input_json=run_input,
+            trigger_kind="API",
+            idempotency_key=str(activation_id),
+            primary_resource_urn=f"urn:dibaso:extension-activation:{activation_id}",
+            created_by=activated_by,
+        )
+    except AppError:
+        raise
+    except Exception as e:  # pragma: no cover - defensive
+        raise AppError(
+            "EXT_APPROVAL_RUN_START_FAILED",
+            meta={"activation_id": str(activation_id), "detail": str(e)},
+        ) from e
+
+    # Link the run to the activation and move it into approval.
+    async with _pool.acquire() as conn:
+        await conn.execute(
+            """
+            UPDATE platform.extension_activation
+               SET workflow_run_id = $1, status = 'IN_APPROVAL'
+             WHERE activation_id = $2::uuid
+            """,
+            started.run_id,
+            activation_id,
+        )
+        # Surface the run id to downstream gate handlers via run input so each
+        # approval-ledger row links back to the run (root task already created).
+        await conn.execute(
+            """
+            UPDATE workflow.biz_workflow_run
+               SET input_json = jsonb_set(
+                   COALESCE(input_json, '{}'::jsonb),
+                   '{workflow_run_id}', to_jsonb($1::text), true)
+             WHERE run_id = $1
+            """,
+            started.run_id,
+        )
+
+    activation["status"] = "IN_APPROVAL"
+    activation["workflow_run_id"] = str(started.run_id)
 
     return {
         "plan": plan.to_dict(),
-        "activation": result,
-        "execution": execution,
+        "activation": activation,
+        "workflow": {
+            "run_id": str(started.run_id),
+            "slug": started.slug,
+            "version": started.version,
+            "status": started.status,
+            "requires_hitl": requires_hitl,
+        },
     }

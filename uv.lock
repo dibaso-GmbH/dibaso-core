@@ -23,6 +23,7 @@ members = [
     "dibaso-query-introspection",
     "dibaso-rust-bindings",
     "dibaso-testkit",
+    "dibaso-ui-runtime",
     "dibaso-workflows",
 ]
 
@@ -465,6 +466,7 @@ version = "0.1.0"
 source = { editable = "libs/dibaso_common" }
 dependencies = [
     { name = "asyncpg" },
+    { name = "dibaso-rust-bindings" },
     { name = "fastapi" },
     { name = "httpx" },
     { name = "opentelemetry-api" },
@@ -482,6 +484,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "asyncpg", specifier = ">=0.30" },
+    { name = "dibaso-rust-bindings", editable = "libs/dibaso_rust_bindings" },
     { name = "fastapi", specifier = ">=0.110" },
     { name = "httpx", specifier = ">=0.27" },
     { name = "opentelemetry-api", specifier = ">=1.26" },
@@ -631,15 +634,23 @@ name = "dibaso-enterprise-core-mock"
 version = "0.1.0"
 source = { editable = "apps/mocks/enterprise_core_mock" }
 dependencies = [
+    { name = "asyncpg" },
+    { name = "dibaso-common" },
     { name = "dibaso-enterprise-core-contracts" },
     { name = "fastapi" },
+    { name = "httpx" },
+    { name = "pydantic" },
     { name = "uvicorn", extra = ["standard"] },
 ]
 
 [package.metadata]
 requires-dist = [
+    { name = "asyncpg", specifier = ">=0.29" },
+    { name = "dibaso-common", editable = "libs/dibaso_common" },
     { name = "dibaso-enterprise-core-contracts", editable = "libs/dibaso_enterprise_core_contracts" },
     { name = "fastapi", specifier = ">=0.110" },
+    { name = "httpx", specifier = ">=0.27" },
+    { name = "pydantic", specifier = ">=2.6" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.30" },
 ]
 
@@ -650,6 +661,7 @@ source = { editable = "libs/dibaso_examples" }
 dependencies = [
     { name = "asyncpg" },
     { name = "dibaso-common" },
+    { name = "dibaso-ui-runtime" },
     { name = "fastapi" },
     { name = "pydantic" },
     { name = "sqlalchemy" },
@@ -665,6 +677,7 @@ requires-dist = [
     { name = "asyncpg", specifier = ">=0.29.0" },
     { name = "dibaso-common", editable = "libs/dibaso_common" },
     { name = "dibaso-rust-bindings", marker = "extra == 'rust'", editable = "libs/dibaso_rust_bindings" },
+    { name = "dibaso-ui-runtime", editable = "libs/dibaso_ui_runtime" },
     { name = "fastapi", specifier = ">=0.110" },
     { name = "pydantic", specifier = ">=2.8" },
     { name = "sqlalchemy", specifier = ">=2.0" },
@@ -810,12 +823,36 @@ requires-dist = [
 provides-extras = ["pytest"]
 
 [[package]]
+name = "dibaso-ui-runtime"
+version = "0.1.0"
+source = { editable = "libs/dibaso_ui_runtime" }
+dependencies = [
+    { name = "asyncpg" },
+    { name = "cel-python" },
+    { name = "dibaso-collaboration" },
+    { name = "dibaso-common" },
+    { name = "fastapi" },
+    { name = "pydantic" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "asyncpg", specifier = ">=0.29" },
+    { name = "cel-python", specifier = ">=0.1.5" },
+    { name = "dibaso-collaboration", editable = "libs/dibaso_collaboration" },
+    { name = "dibaso-common", editable = "libs/dibaso_common" },
+    { name = "fastapi", specifier = ">=0.115" },
+    { name = "pydantic", specifier = ">=2.7" },
+]
+
+[[package]]
 name = "dibaso-workflows"
 version = "0.1.0"
 source = { editable = "libs/dibaso_workflows" }
 dependencies = [
     { name = "asyncpg" },
     { name = "cel-python" },
+    { name = "dibaso-ai-runtime" },
     { name = "dibaso-collaboration" },
     { name = "dibaso-common" },
     { name = "pydantic" },
@@ -826,6 +863,7 @@ dependencies = [
 requires-dist = [
     { name = "asyncpg", specifier = ">=0.30" },
     { name = "cel-python", specifier = ">=0.1" },
+    { name = "dibaso-ai-runtime", editable = "libs/dibaso_ai_runtime" },
     { name = "dibaso-collaboration", editable = "libs/dibaso_collaboration" },
     { name = "dibaso-common", editable = "libs/dibaso_common" },
     { name = "pydantic", specifier = ">=2.7" },

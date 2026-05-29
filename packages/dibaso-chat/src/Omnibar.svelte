@@ -1,9 +1,16 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
-  export let placeholder = 'Search, command, or chat…';
+  export let placeholder = 'Search, command, or chat…'; // i18n-ignore: framework-agnostic default; host overrides via prop
   export let value = '';
   export let historyItems: Array<{ log_id: string; created_at: string; original_query: string }> = [];
   export let showHistory = false;
+  // Overridable labels — the host passes localized strings; English
+  // defaults keep the package usable standalone.
+  export let goLabel = 'Go'; // i18n-ignore: framework-agnostic default; host overrides via prop
+  export let historyTitle = 'Command history'; // i18n-ignore: framework-agnostic default; host overrides via prop
+  export let recentLabel = 'Recent commands'; // i18n-ignore: framework-agnostic default; host overrides via prop
+  export let clearLabel = 'Clear history'; // i18n-ignore: framework-agnostic default; host overrides via prop
+  export let emptyLabel = 'No commands yet.'; // i18n-ignore: framework-agnostic default; host overrides via prop
 
   const dispatch = createEventDispatcher<{
     submit: { query: string };
@@ -33,17 +40,17 @@
 <div class="omnibar-wrapper">
   <div class="omnibar">
     <input bind:value placeholder={placeholder} on:keydown={(e) => e.key === 'Enter' && onSubmit()} data-testid="omnibar-input" />
-    <button on:click={onSubmit} data-testid="omnibar-go">Go</button>
-    <button class="history-btn" on:click={onToggleHistory} data-testid="omnibar-history-toggle" title="Command history">⏱</button>
+    <button on:click={onSubmit} data-testid="omnibar-go">{goLabel}</button>
+    <button class="history-btn" on:click={onToggleHistory} data-testid="omnibar-history-toggle" title={historyTitle}>⏱</button>
   </div>
   {#if showHistory}
     <div class="history-panel" data-testid="omnibar-history-panel">
       <header class="history-header">
-        <span>Recent commands</span>
-        <button class="clear-btn" on:click={onClearHistory} data-testid="omnibar-history-clear">Clear history</button>
+        <span>{recentLabel}</span>
+        <button class="clear-btn" on:click={onClearHistory} data-testid="omnibar-history-clear">{clearLabel}</button>
       </header>
       {#if historyItems.length === 0}
-        <p class="history-empty" data-testid="omnibar-history-empty">No commands yet.</p>
+        <p class="history-empty" data-testid="omnibar-history-empty">{emptyLabel}</p>
       {:else}
         <ul class="history-list">
           {#each historyItems as item (item.log_id)}

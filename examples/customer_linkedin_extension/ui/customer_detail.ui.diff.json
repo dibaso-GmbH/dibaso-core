@@ -5,9 +5,9 @@
     "insert_after": "email",
     "field": {
       "key": "linkedin_profile_url",
-      "label": "LinkedIn Profile URL",
+      "labelKey": "customer_linkedin.field.linkedin_profile_url.label",
       "widget": "url",
-      "placeholder": "https://www.linkedin.com/in/..."
+      "placeholderKey": "customer_linkedin.field.linkedin_profile_url.placeholder"
     }
   }
 }

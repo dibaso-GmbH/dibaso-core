@@ -42,8 +42,8 @@ def _register_test_labels() -> None:
                 owner="contract_tests",
                 locale=locale,
                 messages={
-                    "entity.customer.title": value,
-                    "entity.customer.title_plural": value + ("s" if locale == "en" else "n"),
+                    "customer.entity.title": value,
+                    "customer.entity.title_plural": value + ("s" if locale == "en" else "n"),
                 },
             )
         except ValueError:
@@ -258,6 +258,7 @@ def _registry_with_demo(
     pk_rename_enabled: bool = False,
     policy: EntityPolicy | None = None,
 ) -> tuple[EntityRegistry, _Reader, _Writer | None, _Rename | None]:
+    _register_test_labels()
     reader = _Reader()
     writer = _Writer(reader) if with_writer else None
     rename = _Rename(reader) if with_rename else None
@@ -266,8 +267,8 @@ def _registry_with_demo(
             entity_key="demo",
             principal_table="demo.item",
             pk_column="id",
-            title_key="entity.customer.title",
-            title_plural_key="entity.customer.title_plural",
+            title_key="customer.entity.title",
+            title_plural_key="customer.entity.title_plural",
             read_records=lambda **kwargs: {},
         )
         if with_delete
@@ -726,4 +727,203 @@ def test_policy_blocks_patch(app_factory) -> None:
     )
     assert r.status_code == 403
     assert r.json()["error"]["code"] == "ENTITY_FORBIDDEN"
+
+
+# ── i18n labels endpoint (plan 152 P1) ────────────────────────────────────
+
+
+def test_labels_endpoint_returns_locale_and_keys(app_factory) -> None:
+    reg, *_ = _registry_with_demo()
+    r = app_factory(reg).get("/v1/ui/labels/en")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["locale"] == "en"
+    assert "customer.entity.title" in body["keys"]
+    assert body["keys"]["customer.entity.title"] == "Customer"
+    assert r.headers["ETag"]
+
+
+def test_labels_endpoint_en_de_have_identical_key_sets(app_factory) -> None:
+    """152 P4 acceptance: GET /v1/ui/labels/en and /de expose the same keys."""
+    reg, *_ = _registry_with_demo()
+    client = app_factory(reg)
+    en = client.get("/v1/ui/labels/en")
+    de = client.get("/v1/ui/labels/de")
+    assert en.status_code == 200
+    assert de.status_code == 200
+    en_keys = set(en.json()["keys"])
+    de_keys = set(de.json()["keys"])
+    assert en_keys, "en bundle must expose at least one key"
+    assert en_keys == de_keys, (
+        "en/de label bundles diverge: "
+        f"en-only={sorted(en_keys - de_keys)} de-only={sorted(de_keys - en_keys)}"
+    )
+
+
+def test_labels_endpoint_region_locale_falls_back_to_language(app_factory) -> None:
+    """Regression: GET /v1/ui/labels/de-DE must serve German, not English.
+
+    The catalog files are language-scoped (``de.json``), so a region-tagged
+    locale (``de-DE``) has to resolve through the ``de-DE -> de -> en`` chain.
+    A prior bug looked up ``de-DE.json`` directly, found nothing, and shipped
+    the full English bundle for every region-tagged locale.
+    """
+    reg, *_ = _registry_with_demo()
+    client = app_factory(reg)
+    de_region = client.get("/v1/ui/labels/de-DE")
+    de_lang = client.get("/v1/ui/labels/de")
+    assert de_region.status_code == 200
+    region_keys = de_region.json()["keys"]
+    lang_keys = de_lang.json()["keys"]
+    assert region_keys == lang_keys, "de-DE must resolve identically to de"
+    # A framework key that differs between en and de proves real translation.
+    assert region_keys["customer.entity.title"] == "Kunde"
+
+
+
+def test_labels_endpoint_scope_filters_keys(app_factory) -> None:
+    reg, *_ = _registry_with_demo()
+    r = app_factory(reg).get("/v1/ui/labels/en", params={"scope": "customer."})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["scope"] == "customer."
+    assert all(k.startswith("customer.") for k in body["keys"])
+    assert "customer.entity.title" in body["keys"]
+
+
+def test_labels_endpoint_scope_active_returns_full_catalog_with_snapshot(app_factory) -> None:
+    """Plan 165 D1/D2: ``scope=active`` is NOT a prefix filter — it returns the
+    full active-snapshot catalog and stamps a deterministic snapshot version."""
+    reg, *_ = _registry_with_demo()
+    client = app_factory(reg)
+    r = client.get("/v1/ui/labels/en", params={"scope": "active"})
+    assert r.status_code == 200
+    body = r.json()
+    # full catalog: both framework page.* keys and extension customer.* keys
+    assert "customer.entity.title" in body["keys"]
+    assert any(k.startswith("page.") for k in body["keys"])
+    # snapshot version surfaced in body + header
+    assert body["snapshot_id"]
+    assert body["bundle_etag"]
+    assert r.headers["X-Dibaso-Snapshot"] == body["snapshot_id"]
+    # deterministic: same content -> same snapshot id
+    r2 = client.get("/v1/ui/labels/en", params={"scope": "active"})
+    assert r2.json()["snapshot_id"] == body["snapshot_id"]
+
+
+def test_labels_endpoint_active_snapshot_resolver_is_per_tenant() -> None:
+    """Plan 165 G5/D2: when an active_snapshot_resolver is wired, the snapshot_id
+    is the tenant's resolved effective_version (per-tenant), not a content hash."""
+    reg, *_ = _registry_with_demo()
+
+    async def _resolver(tenant_id: str | None) -> str | None:
+        mapping = {"tenant-a": "ver-a", "tenant-b": "ver-b"}
+        return mapping.get(tenant_id or "")
+
+    app = FastAPI()
+    register_exception_handlers(app)
+
+    async def _ctx_override() -> SecurityContext:
+        return SecurityContext(
+            subject="u1",
+            tenant_id=uuid4(),
+            principal_id=uuid4(),
+            principal_type="HUMAN",
+            roles=frozenset(),
+            claims={},
+        )
+
+    app.dependency_overrides[get_security_context] = _ctx_override
+    app.include_router(
+        build_router(pool=object(), registry=reg, active_snapshot_resolver=_resolver)
+    )
+    client = TestClient(app)
+
+    ra = client.get(
+        "/v1/ui/labels/en",
+        params={"scope": "active"},
+        headers={"X-Dibaso-Tenant-Id": "tenant-a"},
+    )
+    rb = client.get(
+        "/v1/ui/labels/en",
+        params={"scope": "active"},
+        headers={"X-Dibaso-Tenant-Id": "tenant-b"},
+    )
+    assert ra.json()["snapshot_id"] == "ver-a"
+    assert rb.json()["snapshot_id"] == "ver-b"
+    assert ra.headers["X-Dibaso-Snapshot"] == "ver-a"
+    # Unknown tenant → resolver returns None → deterministic content-hash fallback.
+    rc = client.get("/v1/ui/labels/en", params={"scope": "active"})
+    assert rc.json()["snapshot_id"] not in ("ver-a", "ver-b")
+
+
+def test_labels_endpoint_pseudo_locale_en_xa(app_factory) -> None:
+    """Plan 165 F0: en-XA is a derived QA pseudo-locale, not a stored catalog.
+    Values are bracketed/expanded; the key set mirrors English."""
+    reg, *_ = _registry_with_demo()
+    client = app_factory(reg)
+    en = client.get("/v1/ui/labels/en", params={"scope": "active"}).json()["keys"]
+    xa = client.get("/v1/ui/labels/en-XA", params={"scope": "active"}).json()["keys"]
+    assert set(xa.keys()) == set(en.keys())
+    for k, v in xa.items():
+        assert v.startswith("[") and v.endswith("]")
+        assert v != en[k]
+
+
+def test_i18n_miss_telemetry_accepts_events(app_factory) -> None:
+    """Plan 165 E0: the i18n-miss sink accepts a batch and reports the count."""
+    reg, *_ = _registry_with_demo()
+    client = app_factory(reg)
+    r = client.post(
+        "/v1/ui/telemetry/i18n-miss",
+        json={
+            "events": [
+                {"key": "page.foo.title", "locale": "de", "owner_expected": "framework"},
+                {"key": "customer.entity.title", "locale": "de"},
+                {"locale": "de"},  # no key -> dropped
+            ]
+        },
+    )
+    assert r.status_code == 202
+    assert r.json()["accepted"] == 2
+
+
+def test_i18n_miss_telemetry_rate_limited(app_factory) -> None:
+    """Plan 165 E0: the 61st request within the window returns 429."""
+    reg, *_ = _registry_with_demo()
+    client = app_factory(reg)
+    payload = {"events": [{"key": "page.x", "locale": "en"}]}
+    last = None
+    for _ in range(61):
+        last = client.post("/v1/ui/telemetry/i18n-miss", json=payload)
+    assert last is not None
+    assert last.status_code == 429
+    assert last.json()["error"]["code"] == "UI_TELEMETRY_RATE_LIMITED"
+
+
+def test_labels_endpoint_include_ownership(app_factory) -> None:
+    reg, *_ = _registry_with_demo()
+    r = app_factory(reg).get(
+        "/v1/ui/labels/en",
+        params={"scope": "customer.", "include_ownership": "true"},
+    )
+    assert r.status_code == 200
+    body = r.json()
+    assert "ownership" in body
+    assert body["ownership"]["customer.entity.title"] in {"contract_tests", "customer-core", "framework"}
+
+
+def test_labels_endpoint_etag_304(app_factory) -> None:
+    reg, *_ = _registry_with_demo()
+    client = app_factory(reg)
+    first = client.get("/v1/ui/labels/en", params={"scope": "customer."})
+    etag = first.headers["ETag"]
+    second = client.get(
+        "/v1/ui/labels/en",
+        params={"scope": "customer."},
+        headers={"If-None-Match": etag},
+    )
+    assert second.status_code == 304
+    assert second.headers["ETag"] == etag
+
 

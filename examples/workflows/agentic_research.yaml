@@ -1,0 +1,92 @@
+# Example: Agentic research workflow (plan 170 H4).
+#
+# Demonstrates "LLM proposes, human/deterministic step decides":
+#   1. agent_tool — a budget-bounded tool-calling step that uses the read-only
+#      web.search / web.fetch tools (egress-allowlisted) to draft a summary.
+#   2. human_form — a human approval gate. The agent can only PROPOSE; a human
+#      DECIDES before anything is persisted.
+#   3. system_step — persists the approved result (the mutating action sits
+#      AFTER the approval gate, never inline in the agent step).
+#
+# The agent_tool node carries both an ai_budget (LLM side) and a tool_budget
+# (tool-calling loop), with an explicit allowed_tools allowlist.
+metadata:
+  slug: agentic-research
+  version: 0.1.0
+  name: "Agentic Research"
+  description: >-
+    An agent drafts a research summary using read-only web tools, a human
+    approves it, then a deterministic step persists the approved result.
+  owner: platform
+  source_kind: CORE
+  enabled: true
+
+inputs_schema:
+  type: object
+  required: [topic, tenant_id]
+  properties:
+    topic: { type: string }
+    tenant_id: { type: string }
+  additionalProperties: false
+
+nodes:
+  - node_type: task
+    node_key: research
+    task_kind: agent_tool
+    actor_kind: AGENT
+    ai_budget:
+      max_tokens: 512
+      deadline_ms: 90000
+      temperature: 0.0
+    tool_budget:
+      max_tool_calls: 6
+      max_wall_ms: 60000
+      allowed_tools: [web.search, web.fetch]
+      max_parallel_tool_calls: 1
+    output_schema:
+      name: ResearchSummary
+      json_schema:
+        type: object
+        required: [summary, sources]
+        properties:
+          summary: { type: string }
+          sources:
+            type: array
+            items: { type: string }
+        additionalProperties: false
+    input_mapping:
+      system: "You are a research assistant. Use the read-only web tools to gather facts, then reply with JSON only."
+      user: "Research this topic and summarise it: {{ run.input_json.topic }}"
+      provider_alias: vllm_remote
+      model_alias: cyankiwi/Mistral-Small-4-119B-2603-AWQ-4bit
+
+  - node_type: task
+    node_key: human_approval
+    task_kind: human_form
+    actor_kind: HUMAN
+    assignee_kind: ROLE
+    assignee_ref: "research.reviewer"
+    input_mapping:
+      mode: approval
+      form_template: research_approval_form
+
+  - node_type: gateway
+    node_key: approval_gate
+    gateway_type: if
+    condition_cel: "human_approval.decision == 'approved'"
+
+  - node_type: task
+    node_key: persist_summary
+    task_kind: system_step
+    actor_kind: SYSTEM
+    input_mapping:
+      purpose: research.persist_summary
+
+edges:
+  - from_node: research
+    to_node: human_approval
+  - from_node: human_approval
+    to_node: approval_gate
+  - from_node: approval_gate
+    to_node: persist_summary
+    condition_cel: "true"

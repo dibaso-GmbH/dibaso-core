@@ -143,3 +143,31 @@ When adding a new error code:
 4. For extension-owned codes, register the extension catalogs at startup
    instead of adding removable text to the base catalog.
 5. Use `{placeholder}` syntax for dynamic values.
+
+## Frontend i18n (UI shell)
+
+The SvelteKit UI shell renders the user's locale at first paint with no English
+flash, and surfaces missing translations as a production signal:
+
+- **First-paint locale.** `+layout.server.ts` fetches the active label bundle
+  (`/v1/ui/labels/{locale}?scope=active`) by cookie/`Accept-Language`, and
+  `hooks.server.ts` stamps `<html lang dir>` (including RTL) before hydration.
+- **Active-snapshot bundle.** `scope=active` returns the full merged catalog
+  (framework + every activated extension) plus a `snapshot_id` / `bundle_etag`
+  and an `X-Dibaso-Snapshot` header. When a per-tenant snapshot resolver is
+  wired (`build_router(active_snapshot_resolver=...)`), the `snapshot_id` is the
+  tenant's resolved `effective_version`; see
+  [extension-authoring.md](extension-authoring.md).
+- **Missing-key telemetry.** The frontend translator queues a cache-miss event
+  (`$lib/i18n/missTelemetry.ts`) and flushes it to
+  `POST /v1/ui/telemetry/i18n-miss` (rate-limited per IP). The backend records
+  the `dibaso_i18n_missing_key_total{owner,locale}` Prometheus counter and an
+  `i18n.missing_key` audit event, so untranslated keys are observable.
+- **Pseudo-locale QA.** `en-XA` is a derived QA pseudo-locale (not a stored
+  catalog): `pseudo_localize()` accents and expands the English base while
+  preserving `{placeholders}`, exposing hardcoded strings, truncation, and
+  broken interpolation. It is selectable in Settings.
+- **No hardcoded strings.** `scripts/check_no_hardcoded_strings.py` scans the
+  routes / `lib/ui` / `lib/components` / packages for raw user-facing text, and
+  `apps/ui_shell/tests/e2e/i18n-coverage.spec.ts` asserts no raw-key leaks per
+  surface in `en-US` and `de-DE`.

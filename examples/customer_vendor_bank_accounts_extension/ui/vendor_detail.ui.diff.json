@@ -4,18 +4,18 @@
     "action": "add_tab",
     "tab": {
       "key": "bank_accounts",
-      "title": "Bank Accounts",
+      "titleKey": "bank_account.tab.bank_accounts.title",
       "lazyLoad": true,
       "components": [
         {
           "kind": "inline_grid",
           "entity": "party_bank_account",
-          "title": "Vendor Bank Accounts"
+          "titleKey": "bank_account.grid.party_bank_account.vendor_title"
         },
         {
           "kind": "inline_grid",
           "entity": "payment_provider_link",
-          "title": "Provider Links"
+          "titleKey": "bank_account.grid.payment_provider_link.title"
         }
       ]
     }

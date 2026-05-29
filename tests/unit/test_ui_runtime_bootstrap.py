@@ -41,7 +41,7 @@ from dibaso_ui_runtime import (
 
 
 def test_bootstrap_returns_router_and_registry() -> None:
-    router, registry = bootstrap_ui_runtime(pool=object())
+    router, registry, overlay = bootstrap_ui_runtime(pool=object())
     assert isinstance(router, APIRouter)
     assert isinstance(registry, EntityRegistry)
     assert router.prefix == "/v1/ui"
@@ -49,7 +49,7 @@ def test_bootstrap_returns_router_and_registry() -> None:
 
 def test_bootstrap_uses_supplied_captcha() -> None:
     captcha = CaptchaService()
-    router, _ = bootstrap_ui_runtime(pool=object(), captcha=captcha)
+    router, _, _ = bootstrap_ui_runtime(pool=object(), captcha=captcha)
     # The injected captcha is held by closure; just ensure router built.
     assert router is not None
 

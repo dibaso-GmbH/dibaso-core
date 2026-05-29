@@ -76,6 +76,40 @@ class TaskInput:
     context_json: dict[str, Any] = field(default_factory=dict)
 
 
+# Canonical persisted task ``input_json`` envelope keys. Both the root task
+# (start_run) and downstream tasks (materialize_next_tasks) MUST persist this
+# exact shape so domain handlers read a uniform structure regardless of whether
+# a task is a root or a downstream node (FIT-GAP-03).
+TASK_INPUT_ENVELOPE_KEYS: frozenset[str] = frozenset(
+    {"task_kind", "mapping", "run_input", "upstream"}
+)
+
+
+def build_task_input_envelope(
+    *,
+    task_kind: str,
+    mapping: dict[str, Any] | None = None,
+    run_input: dict[str, Any] | None = None,
+    upstream: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Build the canonical persisted ``input_json`` envelope for a task.
+
+    - ``task_kind``: the node's task kind (drives executor dispatch).
+    - ``mapping``: the node's ``input_mapping`` (e.g. ``{"purpose": ...}``).
+    - ``run_input``: the workflow run's ``input_json`` (seeded at start).
+    - ``upstream``: ``{node_key: output_json}`` for completed/approved
+      predecessors, so handlers can read prior outputs without a DB round-trip.
+
+    Engine-neutral and JSON-only; safe inside the deterministic zone.
+    """
+    return {
+        "task_kind": task_kind,
+        "mapping": dict(mapping or {}),
+        "run_input": dict(run_input or {}),
+        "upstream": dict(upstream or {}),
+    }
+
+
 @dataclass(frozen=True, slots=True)
 class TaskResult:
     """Frozen, JSON-serializable executor / activity result."""
@@ -261,8 +295,10 @@ __all__ = [
     "SubmitEnvelope",
     "TaskInput",
     "TaskResult",
+    "TASK_INPUT_ENVELOPE_KEYS",
     "assert_no_secrets",
     "assert_payload_size",
+    "build_task_input_envelope",
     "compute_definition_hash",
     "format_event_key",
     "is_valid_event_key",

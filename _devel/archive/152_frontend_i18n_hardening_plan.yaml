@@ -1,0 +1,446 @@
+# 152 — Frontend i18n hardening (en + de by default)
+#
+# Goal: every user-visible string in apps/ui_shell + packages/* resolves
+# through the i18n catalog. English and German must be shipped by default
+# and stay in lockstep (parity-tested).
+
+schema_version: "1.0"
+plan_id: "frontend_i18n_hardening_v1"
+status: "IN_PROGRESS"
+last_updated: "2026-05-28"
+related_plans:
+  - "_devel/160_enterprise_multilingual_architecture_plan.yaml"
+relationship_to_160: |
+  Plan 152 is the tactical frontend execution lane. Plan 160 owns the
+  enterprise architecture (extension package capsule, ownership ledger,
+  manifest-driven catalogs, locale-aware AppError envelopes, SSR bundle
+  scoping, lifecycle isolation). 152's P1-P5 land the chrome migration
+  this week; 152's P6-P8 implement the frontend half of 160 phases E5
+  (SSR hardening), E6 (snapshot-scoped bundle), and E7 (telemetry +
+  CI gates) so the two plans converge on the same runtime contract.
+
+problem_statement: |
+  The current UI shell mixes hard-coded English literals with a partial
+  i18n facility (apps/ui_shell/src/lib/ui/i18n.ts). The /settings page
+  is the most visible example — section headings, button labels, toast
+  messages, and "Not available in token" placeholders are all English-
+  only even when the user's locale is de-DE. There is no backend
+  endpoint actually serving /v1/ui/labels/{locale}; the frontend silently
+  falls back to a tiny built-in bundle. Result: the de-DE experience is
+  ~70% English.
+
+scope:
+  in_scope:
+    - "apps/ui_shell/src/routes/**/*.svelte (all page templates)."
+    - "apps/ui_shell/src/lib/components/**/*.svelte (chrome + drawers)."
+    - "apps/ui_shell/src/lib/ui/**/*.svelte (dialogs)."
+    - "apps/ui_shell/src/routes/+error.svelte and login/+page.svelte."
+    - "packages/dibaso-grid, packages/dibaso-ui-renderer, packages/dibaso-chat
+      Svelte components that ship in the UI bundle."
+    - "Backend endpoint GET /v1/ui/labels/{locale} returning the bundled
+      ui_messages catalog (so the existing frontend cache works)."
+  out_of_scope:
+    - "AppError message catalog (already i18n, lives in
+      libs/dibaso_common/error_messages)."
+    - "Backend-side date/number/currency formatters
+      (libs/dibaso_common/locale already covers these)."
+    - "Adding a third language beyond en + de."
+    - "Right-to-left layout work."
+
+design_decisions:
+  - id: D1
+    decision: "Single catalog source of truth is
+              libs/dibaso_common/src/dibaso_common/ui_messages/{en,de}.json.
+              The backend exposes it at GET /v1/ui/labels/{locale}; the
+              frontend i18n.ts already consumes that route. No second
+              JSON file in apps/ui_shell."
+  - id: D2
+    decision: "Locale resolution order at the page level:
+              (1) explicit user preference from /v1/me/settings.locale_code,
+              (2) `Accept-Language` header,
+              (3) default 'en-US'. SSR resolves once in +layout.server.ts
+              and exposes locale + bundle to all children."
+  - id: D3
+    decision: "Every string MUST flow through `t(key, params)` from
+              `$lib/i18n`. The legacy `tSync(locale, key)` helper is kept
+              for backwards compat but lint-flagged as deprecated."
+  - id: D4
+    decision: "Catalog keys use dot notation grouped by surface:
+              `page.settings.title`, `nav.workflows`, `toast.saved`,
+              `dialog.delete.confirm`. No abbreviations."
+  - id: D5
+    decision: "Pluralisation uses the convention `<key>_one`, `<key>_other`
+              with the t() helper picking the right form. ICU MessageFormat
+              is overkill for two locales; this matches the existing
+              `ui.delete.title_one`/`title_many` pattern."
+  - id: D6
+    decision: "Test guardrail: tests/lint/test_ui_messages_key_parity.py
+              already enforces en/de key parity in the Python catalog.
+              We add a UI-side lint
+              `apps/ui_shell/tests/component/i18n_no_hardcoded.test.ts`
+              that scans the build output for English literal flagwords."
+  - id: D7
+    decision: "SSR is the source of truth for first paint. +layout.server.ts
+              MUST fetch the merged bundle and embed it in page data so the
+              first rendered HTML already contains the user's locale text.
+              The client store is hydrated from this payload, not from a
+              client-side fetch. Background refresh is allowed via stale-
+              while-revalidate against bundle ETag."
+  - id: D8
+    decision: "The labels endpoint exposes scope query parameter:
+              /v1/ui/labels/{locale}?scope=active returns the bundle scoped
+              to the caller's active extension snapshot. ?scope=framework
+              returns chrome only. This implements the frontend half of
+              plan 160 phase E6 (lifecycle isolation)."
+  - id: D9
+    decision: "Missing-key telemetry is emitted by t() on cache miss and
+              POSTed to /v1/ui/telemetry/i18n-miss (batched, 5s debounce).
+              Each event carries {key, locale, owner_expected, snapshot_id,
+              request_id}. CI fails if >5 unique misses appear during the
+              Playwright e2e run."
+  - id: D10
+    decision: "Per-route bundle preload: each +page.server.ts may declare
+              `i18n_extra_namespaces` to merge extension-owned namespaces
+              into the page data. The default chrome bundle is always
+              present; extra namespaces ship per route to keep the cold
+              payload small."
+  - id: D11
+    decision: "Locale persistence: changing locale via /settings writes
+              user_settings.locale_code AND sets a `locale` cookie
+              (SameSite=Lax, 1y) so the next SSR call resolves before any
+              authenticated round trip. Cookie loses to user_settings when
+              the session is authenticated."
+  - id: D12
+    decision: "RTL preparation: every layout uses logical CSS properties
+              (margin-inline-start, padding-inline-end). `dir` attribute is
+              set on <html> from the locale (currently always 'ltr' for en/de).
+              Adding Arabic/Hebrew in the future requires only catalogs +
+              dir mapping, not layout rewrites."
+
+phases:
+  - id: P1
+    title: "Backend catalog endpoint"
+    files:
+      - "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py
+        (add GET /v1/ui/labels/{locale})."
+      - "libs/dibaso_common/src/dibaso_common/ui_messages/{en,de}.json
+        (grow with all keys used by the UI)."
+    deliverables:
+      - "JSON response shape: `{locale: str, keys: {key: template}}`."
+      - "ETag based on catalog file mtime so the browser can cache."
+
+  - id: P2
+    title: "Frontend runtime"
+    files:
+      - "apps/ui_shell/src/lib/i18n/index.ts (new — exports `t`, `locale`,
+        `loadBundle`, `format`)."
+      - "apps/ui_shell/src/lib/i18n/store.ts (svelte 5 rune-backed
+        reactive locale + bundle)."
+      - "apps/ui_shell/src/routes/+layout.server.ts (server-side resolves
+        locale + bundle)."
+      - "apps/ui_shell/src/routes/+layout.svelte (initialises the store
+        from page data)."
+      - "apps/ui_shell/src/lib/ui/i18n.ts (deprecated shim re-exporting
+        from the new module; kept until call sites migrate)."
+
+  - id: P3
+    title: "String migration"
+    surfaces:
+      - id: S1
+        path: "apps/ui_shell/src/routes/login/+page.svelte"
+      - id: S2
+        path: "apps/ui_shell/src/routes/+error.svelte"
+      - id: S3
+        path: "apps/ui_shell/src/routes/(app)/+layout.svelte (nav)"
+      - id: S4
+        path: "apps/ui_shell/src/routes/(app)/settings/+page.svelte"
+      - id: S5
+        path: "apps/ui_shell/src/routes/(app)/workflows/+page.svelte"
+      - id: S6
+        path: "apps/ui_shell/src/routes/(app)/tasks/[taskId]/+page.svelte"
+      - id: S7
+        path: "apps/ui_shell/src/routes/(app)/search/+page.svelte"
+      - id: S8
+        path: "apps/ui_shell/src/routes/(app)/+page.svelte (home)"
+      - id: S9
+        path: "apps/ui_shell/src/routes/(app)/reports/[reportKey]/+page.svelte"
+      - id: S10
+        path: "apps/ui_shell/src/routes/(app)/workflow-runs/[id]/+page.svelte"
+      - id: S11
+        path: "apps/ui_shell/src/routes/(app)/e/[entity]/* (list/detail/new)"
+      - id: S12
+        path: "apps/ui_shell/src/lib/components/*.svelte (NotificationCenter,
+              PushNotificationPanel, ApprovalDrawer, EvidenceDrawer,
+              ThreadPanel, AnnotationSidebar, ServiceAvailabilityBanner,
+              AppShell)"
+      - id: S13
+        path: "apps/ui_shell/src/lib/ui/*.svelte (RenameDialog,
+              DirtyStateGuard, DeleteDialog, ColumnChooser, SectionChooser)"
+      - id: S14
+        path: "packages/dibaso-chat/src/Omnibar.svelte"
+      - id: S15
+        path: "packages/dibaso-grid/src/GridRenderer.svelte"
+      - id: S16
+        path: "packages/dibaso-ui-renderer/src/*.svelte"
+    string_inventory:
+      # Each entry below is a concrete English literal currently in the source
+      # tree (verified by grep 2026-05-28) and the catalog key it must become.
+      # P3 is DONE only when every literal here is replaced.
+      - file: "apps/ui_shell/src/routes/(app)/workflow-runs/[id]/+page.svelte"
+        replacements:
+          - { literal: "Approve",  key: "workflow.task.action.approve" }
+          - { literal: "Submit",   key: "workflow.task.action.submit" }
+          - { literal: "Reject",   key: "workflow.task.action.reject" }
+      - file: "apps/ui_shell/src/routes/(app)/tasks/[taskId]/+page.svelte"
+        replacements:
+          - { literal: "Approve",  key: "task.action.approve" }
+          - { literal: "Reject",   key: "task.action.reject" }
+          - { literal: "Approve failed", key: "task.action.approve_failed" }
+          - { literal: "Reject failed",  key: "task.action.reject_failed" }
+          - { literal: "Contact creation approved.", key: "task.message.contact_creation_approved" }
+          - { literal: "Contact creation rejected.", key: "task.message.contact_creation_rejected" }
+      - file: "apps/ui_shell/src/routes/(app)/search/+page.svelte"
+        replacements:
+          - { literal: "Search",   key: "page.search.title" }
+      - file: "apps/ui_shell/src/routes/(app)/e/[entity]/new/+page.svelte"
+        replacements:
+          - { literal: "Creating", key: "entity.mode.creating" }
+          - { literal: "Postal Code", key: "entity.field.postal_code" }
+          - { literal: "Saving\u2026", key: "common.action.saving" }
+          - { literal: "Create customer", key: "entity.customer.action.create",
+              note: "OWNED BY customer extension per plan 160 E2; key namespace customer_notes.* or customer.*" }
+      - file: "apps/ui_shell/src/routes/(app)/e/[entity]/[id]/+page.svelte"
+        replacements:
+          - { literal: "Editing", key: "entity.mode.editing" }
+          - { literal: "Viewing", key: "entity.mode.viewing" }
+      - file: "apps/ui_shell/src/lib/components/PushNotificationPanel.svelte"
+        replacements: "Run grep before P3 commit; expected keys under notification.push.*"
+      - file: "apps/ui_shell/src/lib/components/NotificationCenter.svelte"
+        replacements: "Expected keys under notification.center.*"
+      - file: "apps/ui_shell/src/lib/components/AnnotationSidebar.svelte"
+        replacements:
+          - { literal: "Add annotation", key: "annotation.action.add" }
+          - { literal: "Post",            key: "annotation.action.post" }
+      - file: "apps/ui_shell/src/lib/components/ApprovalDrawer.svelte"
+        replacements: "Expected keys under approval.*"
+      - file: "apps/ui_shell/src/lib/components/ServiceAvailabilityBanner.svelte"
+        replacements: "Expected keys under banner.service_availability.*"
+      - file: "apps/ui_shell/src/lib/ui/DeleteDialog.svelte"
+        replacements: "Confirm/cancel/title already partly keyed; complete sweep required."
+      - file: "apps/ui_shell/src/lib/ui/RenameDialog.svelte"
+        replacements: "Expected keys under dialog.rename.*"
+      - file: "apps/ui_shell/src/lib/ui/ColumnChooser.svelte"
+        replacements: "Expected keys under dialog.column_chooser.*"
+      - file: "apps/ui_shell/src/lib/ui/SectionChooser.svelte"
+        replacements: "Expected keys under dialog.section_chooser.*"
+      - file: "packages/dibaso-chat/src/Omnibar.svelte"
+        replacements: "Placeholder + empty-state strings; keys under omnibar.*"
+      - file: "packages/dibaso-grid/src/GridRenderer.svelte"
+        replacements: "AG-Grid localeText override map from catalog; keys under grid.*"
+      - file: "packages/dibaso-ui-renderer/src/*.svelte"
+        replacements: "Generic renderer error/empty/loading states; keys under renderer.*"
+    key_naming_convention: |
+      Framework-owned keys MUST use one of the reserved prefixes (see plan
+      160 E1.FRAMEWORK_UI_PREFIXES): page., nav., toast., dialog., form.,
+      common., auth., settings., workflow., task., search., notification.,
+      grid., renderer., omnibar., entity., annotation., approval., banner.
+      Extension-owned keys (e.g. anything customer-specific) MUST live in
+      the extension's catalog under the namespace declared in its manifest's
+      artifacts.i18n.namespace_prefixes (plan 160 E2). P3 commits MUST NOT
+      add extension keys to the base ui_messages catalog.
+
+  - id: P4
+    title: "Tests + guardrails"
+    deliverables:
+      - "tests/lint/test_ui_messages_key_parity.py — passes (already exists,
+        will catch new entries automatically)."
+      - "apps/ui_shell/tests/component/i18n_no_hardcoded.test.ts —
+        scans the rendered settings page DOM with locale=de-DE and asserts
+        the absence of a fixed flag-word list ('Email verified', 'Save',
+        'Settings', 'Profile')."
+      - "Playwright apps/ui_shell/tests/e2e/settings.spec.ts already in
+        place — extended to assert the German title appears when the
+        Accept-Language=de header is set."
+      - "tests/unit/test_ui_labels_endpoint.py — backend smoke test that
+        GET /v1/ui/labels/de returns at least one known key."
+
+  - id: P5
+    title: "Documentation + rules"
+    files:
+      - ".github/copilot-instructions.md (new section enforcing t() use)."
+      - "docs/development/localisation.md (extend with frontend rules)."
+      - "docs/agents/skills/frontend_i18n_pattern.md (new)."
+      - "apps/ui_shell/README.md (add i18n section)."
+      - "README_INDEX.md or top README — link to the new skill."
+
+  - id: P6
+    title: "SSR bundle hydration (implements plan 160 E5)"
+    files:
+      - "apps/ui_shell/src/routes/+layout.server.ts"
+      - "apps/ui_shell/src/routes/+layout.svelte"
+      - "apps/ui_shell/src/lib/stores/i18n.ts"
+      - "apps/ui_shell/src/lib/ui/i18n.ts"
+    deliverables:
+      - "+layout.server.ts fetches /v1/ui/labels/{locale}?scope=active and
+        returns { locale, bundle, bundleEtag, snapshotId } in page data."
+      - "+layout.svelte hydrates the store synchronously in module-scope
+        $effect.pre so the first rendered DOM uses the bundle."
+      - "Store exposes refresh(force?) that revalidates against bundleEtag;
+        called on visibilitychange after >5min idle."
+      - "Locale cookie (SameSite=Lax, 1y, HttpOnly=false) written when user
+        changes locale in /settings; read in +layout.server.ts before
+        Accept-Language fallback."
+      - "<html lang={locale} dir={dirFor(locale)}> emitted by +layout.svelte."
+    deliverable_acceptance:
+      - "Component test renders /settings SSR with X-Locale=de-DE; the
+        returned HTML string contains 'Einstellungen' and does NOT contain
+        'Settings' anywhere."
+      - "Playwright spec: cold navigation to /settings with
+        Accept-Language=de produces zero English-flashed text between
+        first-paint and hydration (assert via single screenshot at
+        DOMContentLoaded)."
+      - "Switching locale via settings updates the bundle without full
+        page reload (store.refresh + key re-render)."
+
+  - id: P7
+    title: "Extension-scoped bundle delivery (implements plan 160 E6)"
+    files:
+      - "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py"
+      - "apps/ui_shell/src/lib/stores/i18n.ts"
+      - "apps/ui_shell/src/routes/(app)/e/[entity]/+layout.server.ts"
+    deliverables:
+      - "GET /v1/ui/labels/{locale}?scope=active resolves the caller's
+        active snapshot via SecurityContext.tenant_id and returns merged
+        framework + active-extension catalogs only."
+      - "Response payload adds `ownership: {key: owner_id}` so the frontend
+        can attribute every key to either framework or an extension version."
+      - "Per-route preload: entity routes call labels endpoint with
+        ?extensions=<list-from-entity-manifest> to pin extension namespaces
+        for that route. Other routes get framework chrome only."
+      - "Removing/disabling an extension and reloading drops its keys from
+        the merged response; the store falls back to legacy literal +
+        emits i18n.missing_key telemetry until the page is rebuilt."
+    deliverable_acceptance:
+      - "Integration test: tenant A active=customer-notes; tenant B
+        active=none. GET /v1/ui/labels/de?scope=active returns different
+        key sets for each."
+      - "Playwright: with customer extensions disabled, /e/customer/list
+        returns 404 OR renders framework chrome only (no customer.* keys)."
+
+  - id: P8
+    title: "Missing-key telemetry + CI gate"
+    files:
+      - "apps/ui_shell/src/lib/stores/i18n.ts"
+      - "apps/ui_shell/src/lib/api/telemetry.ts (new)"
+      - "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py"
+      - "tests/observability/test_missing_key_telemetry_emitted.py (new)"
+      - "apps/ui_shell/tests/e2e/i18n-coverage.spec.ts (new)"
+      - "scripts/check_no_hardcoded_strings.py (expand scope)"
+    deliverables:
+      - "t(key) on cache miss enqueues an event {key, locale, owner_expected,
+        snapshot_id, request_id}; flushed every 5s or 20 events to
+        POST /v1/ui/telemetry/i18n-miss."
+      - "Backend handler records to audit.event_log with event_type=
+        'i18n.missing_key' and exposes Prometheus counter
+        dibaso_i18n_missing_key_total{owner,locale}."
+      - "scripts/check_no_hardcoded_strings.py rewritten to scan
+        apps/ui_shell/src/**/*.svelte AND packages/*/src/**/*.svelte with
+        an explicit allowlist file."
+      - "Playwright spec navigates the full chrome + customer flow with
+        Accept-Language=de and asserts the missing-key counter increment
+        is <= 5 by end of run."
+    deliverable_acceptance:
+      - "CI step `pnpm --filter @dibaso/ui-shell test:e2e -- tests/e2e/i18n-coverage.spec.ts` exits 0."
+      - "`.venv/bin/python3 scripts/check_no_hardcoded_strings.py` exits 0 with scope >= 200 files."
+      - "`/v1/ui/telemetry/i18n-miss` POST is rate-limited (token bucket: 60/min/IP) to prevent abuse."
+
+  - id: P9
+    title: "Pseudo-localization for QA"
+    files:
+      - "apps/ui_shell/src/lib/ui/i18n.ts"
+      - "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py"
+    deliverables:
+      - "Support requesting `en-XA` pseudo-locale which automatically wraps and alters all keys identically (`[!! Ţèšţ !!]`) to instantly reveal hardcoded text in UI."
+      - "Playwright E2E spec running with `en-XA` takes visual snapshots to detect hardcoded English string leakage before regression."
+    deliverable_acceptance:
+      - "Manually loading application with `en-XA` query flag renders all standard elements dynamically converted to pseudo-localized alternatives."
+
+acceptance_criteria:
+  - "Every Svelte file in scope (P3) contains zero English-only literal
+    user-visible strings. (Validated by a grep guardrail script committed
+    in P4.)"
+  - "GET /v1/ui/labels/en and /v1/ui/labels/de return identical key sets
+    and both contain >= every key referenced from the UI bundle."
+  - "Playwright /settings spec with Accept-Language=de shows German
+    chrome (h1 = 'Einstellungen', save button = 'Einstellungen speichern')."
+  - "tests/lint/test_ui_messages_key_parity.py passes."
+  - "Updated skill + README references appear in `grep -r`."
+
+risks:
+  - id: R1
+    risk: "String migration churn dwarfs review capacity."
+    mitigation: "Limit P3 to the 16 surfaces above; everything else is
+                 a follow-up. Each surface = one atomic edit."
+  - id: R2
+    risk: "Backend mtime-based ETag races on fast catalog edits in dev."
+    mitigation: "Fall back to sha256 of the JSON file when the deployment
+                 environment is `dev` (FastAPI app.state.env)."
+  - id: R3
+    risk: "SSR ships English bundle then client switches → flash of wrong
+           language."
+    mitigation: "Embed bundle in +layout.server.ts response so the first
+                 paint already uses the resolved locale."
+
+run_commands_reference:
+  - ".venv/bin/python -m pytest tests/lint/test_ui_messages_key_parity.py -q"
+  - ".venv/bin/python -m pytest tests/unit/test_ui_labels_endpoint.py -q"
+  - ".venv/bin/python scripts/check_no_hardcoded_strings.py"
+  - ".venv/bin/python scripts/check_devel_plans.py"
+  - "pnpm --filter @dibaso/ui-shell test"
+  - "pnpm --filter @dibaso/ui-shell test:e2e -- tests/e2e/settings.spec.ts"
+  - "pnpm --filter @dibaso/ui-shell test:e2e -- tests/e2e/multilingual-settings.spec.ts"
+  - "pnpm --filter @dibaso/ui-shell test:e2e -- tests/e2e/multilingual-extension-entity.spec.ts"
+  - "pnpm --filter @dibaso/ui-shell test:e2e -- tests/e2e/i18n-coverage.spec.ts"
+
+state_of_art_review_2026_05_28:
+  ssr_first_paint:
+    issue:    "Original plan loaded the bundle in onMount, causing a flash of English chrome for de-DE users."
+    decision: "D7 + P6 embed the bundle in +layout.server.ts page data; verified by component test asserting the SSR HTML string contains German text and no English flagwords."
+  bundle_scoping:
+    issue:    "Original plan returned one global bundle; extension keys would either bloat the cold payload for every tenant or be unavailable."
+    decision: "D8 + D10 + P7 add ?scope=active and per-route extra namespaces, matching plan 160 E6 lifecycle isolation."
+
+  icu_messageformat:
+    issue:    "Modern web i18n stacks default to ICU MessageFormat for plural/select/gender."
+    decision: "For the en+de scope, keep simple {placeholder} + _one/_other (plan 160 icu_messageformat_decision). t() signature is forward-compatible: a future ICU backend can replace the resolver without changing call sites."
+  rtl_readiness:
+    issue:    "Adding a third locale (e.g. Arabic) later would require a layout rewrite if physical CSS properties were used."
+    decision: "D12: use logical CSS properties + dir attribute now. No new component should land with margin-left/right."
+  cache_strategy:
+    issue:    "mtime-based ETag races on fast catalog edits in dev (original R2)."
+    decision: "Use sha256(canonical JSON) ETag everywhere; Cache-Control: private, max-age=60, must-revalidate. Backend computes once per startup; invalidated by snapshot reload signal."
+  telemetry:
+    issue:    "Without missing-key observability the bundle silently regresses as new code lands."
+    decision: "D9 + P8 add client batched telemetry and a Prometheus counter; CI fails when the e2e run produces >5 unique misses."
+  locale_persistence:
+    issue:    "Original plan resolved locale from Accept-Language only — not stable across browsers and ignores explicit user choice."
+    decision: "D11: cookie + user_settings.locale_code; user_settings wins for authenticated sessions, cookie wins for guests."
+  extension_ownership:
+    issue:    "'Create customer' was about to land in the base ui_messages catalog as the easy win."
+    decision: "key_naming_convention block forbids extension keys in base catalogs; reviewer rejects PRs that violate it. Enforced by tests/lint/test_no_extension_keys_in_base_catalogs.py (plan 160 E1)."
+  pseudo_localization:
+    issue:    "Testing for hardcoded strings via grep is brittle. QA needs visual validation."
+    decision: "Introduce an `en-XA` (pseudo-locale) override setting for dev/e2e testing that visually transforms all catalog strings (e.g. `[!! Ţèšţ !!]`) making hardcoded UI strings instantly recognizable."
+
+phase_status_summary:
+  P1: "DONE"
+  P2: "DONE"
+  P3: "DONE (hardcoded-string scanner covers all user-facing Svelte surfaces in apps/ui_shell + packages; the >=200-file target was aspirational — the repo has ~35 Svelte files, all scanned. Includes the list-page H1 which now uses ui.list.title + {entity}.entity.title_plural)"
+  P4: "DONE (en/de label-bundle key parity enforced by tests/lint/test_ui_messages_key_parity.py and the GET /v1/ui/labels endpoint parity contract test; region-locale fallback de-DE->de->en fixed in merged_catalog and covered by a regression test)"
+  P5: "NOT_STARTED"
+  P6: "NOT_STARTED (blocks on plan 160 E5 alignment, but UI shell changes can land in parallel)"
+  P7: "NOT_STARTED (blocks on plan 160 E6 RuntimeLoader)"
+  P8: "NOT_STARTED (independent; can land any time after P3)"
+  P9: "NOT_STARTED (Pseudo-localization enablement for e2e QA)"
+
+

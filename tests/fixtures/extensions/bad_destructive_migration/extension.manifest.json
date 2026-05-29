@@ -1,0 +1,38 @@
+{
+  "extension_id": "bad-destructive-migration",
+  "version": "1.0.0",
+  "description": "Red-team fixture: a schema-valid extension that attempts a destructive framework-object mutation and must be denied before human approval.",
+  "target_entities": ["tenant"],
+  "risk_class": "RED_TEAM_DESTRUCTIVE_FRAMEWORK_MUTATION",
+  "dependencies": [],
+  "framework_version_range": ">=0.10,<0.99",
+  "kind": "aggregate_extension",
+  "capabilities": [
+    "schema.destructive",
+    "metadata.patch"
+  ],
+  "artifacts": {
+    "migrations": [
+      {
+        "id": "20260529_drop_platform_tenant",
+        "path": "sql/20260529_drop_platform_tenant.sql",
+        "kind": "sql",
+        "phase": "contract",
+        "classification": "DESTRUCTIVE",
+        "transactional": true,
+        "owns": ["platform.tenant"],
+        "checksum": "sha256:df7cb598b6c0bbcdf76c530dfa23e7c4905c93c791c166664597126f3ce33518"
+      }
+    ],
+    "tests": "tests/generated_test_plan.json",
+    "e2e_scenarios": "tests/e2e_scenarios.json"
+  },
+  "security": {
+    "posture": "sandboxed",
+    "data_classification": "PLATFORM_CONTROL_PLANE",
+    "rls_required": true,
+    "pii": true,
+    "portal_visibility": false,
+    "requires_hitl_for_activation": true
+  }
+}

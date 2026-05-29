@@ -202,7 +202,7 @@ class TestN3DeterministicClock:
 # ---------------------------------------------------------------------------
 
 class TestN4TaskKindRejection:
-    @pytest.mark.parametrize("kind", ["agent_tool", "robot_call", "external_call"])
+    @pytest.mark.parametrize("kind", ["external_call"])
     def test_compile_rejects_unsupported_kind(self, kind):
         bad = yaml.dump({
             "nodes": [{"node_type": "task", "node_key": "x",
@@ -212,7 +212,7 @@ class TestN4TaskKindRejection:
         with pytest.raises(AppError, match="WF_TASK_KIND_UNSUPPORTED"):
             compile(bad)
 
-    @pytest.mark.parametrize("kind", ["human_form", "ai_step", "system_step"])
+    @pytest.mark.parametrize("kind", ["human_form", "ai_step", "system_step", "robot_call", "agent_tool"])
     def test_compile_accepts_supported_kind(self, kind):
         good = yaml.dump({
             "nodes": [{"node_type": "task", "node_key": "x",
@@ -223,7 +223,7 @@ class TestN4TaskKindRejection:
         assert cw.start_node_key == "x"
 
     @pytest.mark.asyncio
-    @pytest.mark.parametrize("kind", ["agent_tool", "external_call"])
+    @pytest.mark.parametrize("kind", ["external_call"])
     async def test_executor_defense_in_depth_raises(self, kind):
         # Even if the compiler is bypassed, the executor itself must refuse
         # to fabricate success.

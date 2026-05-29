@@ -1,0 +1,3 @@
+{
+  "CUSTOMER_NOTES_TOO_LONG": "Notizen dürfen höchstens {max_length} Zeichen lang sein."
+}

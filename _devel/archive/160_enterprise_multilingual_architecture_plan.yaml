@@ -1,0 +1,1031 @@
+# 160 — Enterprise multilingual architecture plan
+#
+# Goal: make dibaso-core multilingual support work like a modular business
+# application platform: framework text stays in framework catalogs, extension
+# text is owned by installed extensions, API errors resolve in the request
+# locale, and UI contracts are key-first so English literals are never the
+# integration contract.
+
+schema_version: "1.0"
+plan_id: "enterprise_multilingual_architecture_v1"
+status: "OPEN"
+last_updated: "2026-05-28"
+supersedes:
+  - "_devel/archive/030_extension_label_error_ownership_plan.yaml"
+related_plans:
+  - "_devel/152_frontend_i18n_hardening_plan.yaml"
+
+problem_statement: |
+  The current localisation stack is useful but not yet enterprise-grade for
+  modular extensions. Framework UI labels and AppError catalogs exist, and
+  extension contributor APIs exist, but extension text is registered through
+  hardwired Python startup calls rather than extension manifests/activation
+  state. The frontend still has hardcoded user-visible strings and several
+  runtime payload contracts still carry resolved English labels such as
+  headerName, title, and label as the primary contract. API error envelopes also
+  resolve AppError.message before the request locale is applied.
+
+  This differs from common business application platforms such as Microsoft
+  Dynamics, SAP, and Odoo, where modules/apps own their translatable resources,
+  activation/install state controls which translations are available, stable
+  technical keys/codes remain the contract, and rendering resolves labels in
+  the user's session language.
+
+current_state_summary:
+  backend_locale:
+    implemented:
+      - "SecurityContext.locale is resolved from X-Locale, Accept-Language, then en-US."
+      - "dibaso_common.locale provides BCP-47 fallback and formatters."
+    gaps:
+      - "AppError resolves message at construction time without request locale."
+      - "Unhandled/HTTP/validation exception wrappers still contain English fallback literals."
+  ui_labels:
+    implemented:
+      - "dibaso_common.ui_messages provides base catalogs and register_catalog(owner, locale, messages)."
+      - "registered extension UI labels are merged by merged_catalog(locale)."
+      - "GET /v1/ui/labels/{locale} now exposes the merged bundle to the UI shell."
+    gaps:
+      - "Catalog registration is in-memory and startup-code driven, not manifest/activation driven."
+      - "The frontend bundle is global, not scoped by active extension/module/tenant."
+      - "Owner metadata is lost before the frontend and there is no namespace enforcement."
+      - "Extension catalog parity is only covered for current examples, not every installed extension."
+  error_messages:
+    implemented:
+      - "dibaso_common.error_messages provides base catalogs and register_messages(owner, locale, messages)."
+      - "Customer example owns CUSTOMER_* messages in its own i18n/errors catalogs."
+    gaps:
+      - "API error envelopes are not reliably request-locale aware."
+      - "Some code still passes explicit English messages into AppError(message=...)."
+      - "Composition manifests do not declare or activate error catalogs."
+  frontend_runtime:
+    implemented:
+      - "apps/ui_shell/src/lib/ui/i18n.ts can load /v1/ui/labels/{locale}."
+      - "apps/ui_shell/src/lib/stores/i18n.ts exposes a reactive t() store."
+      - "settings, nav, login and workflows are partially migrated."
+    gaps:
+      - "SSR resolves locale but does not hydrate the backend/extension bundle before first render."
+      - "Many pages/components/packages still render English literals."
+      - "Fallback strings in the frontend risk becoming a second catalog."
+  extension_lifecycle:
+    implemented:
+      - "ExtensionPackage.artifacts exists and activation builds extension snapshots."
+      - "Example extension manifests already declare SQL migration artifacts via sql_migration and/or migrations."
+      - "Core/extension migration separation is documented in docs/architecture/ccf_extension_migrations.md and guarded by tests/unit/test_migration_separation.py."
+      - "platform.extension_migration_state records applied extension migrations by extension_id, extension_version, migration_id, and checksum."
+      - "Planner already supports dependencies, before, after, conflicts_with, priority, and bundle ordering overrides."
+    gaps:
+      - "Extension manifests do not model i18n artifacts."
+      - "Activator does not load/register i18n catalogs from selected extensions."
+      - "Migration artifacts are not yet first-class structured objects with ids, checksums, dependency edges, rollback policy, online-safety metadata, and ownership validation."
+      - "sql_migration and migrations coexist as loose manifest conventions; the code should converge on one structured migrations array while keeping compatibility."
+      - "Core API still directly registers example catalogs/plugins instead of loading them through a neutral composition boundary."
+      - "Optional customer UI fields are still inferred from physical schema rather than active extension state."
+
+enterprise_comparison:
+  microsoft_dynamics_pattern:
+    summary: "Solutions/components own resource keys and localized labels; metadata stores neutral names plus localized display strings; ALM controls installed resource availability."
+    dibaso_gap: "Dibaso has keys and catalogs but lacks manifest/activation ownership and key-first metadata everywhere."
+  sap_pattern:
+    summary: "Text symbols/I18N bundles are transported with the owning package; UI annotations expose stable technical metadata and resolve labels per logon language."
+    dibaso_gap: "Dibaso still transports English headerName/title/label values in several contracts and resolves some API errors before request locale."
+  odoo_pattern:
+    summary: "Modules own translatable terms; installation updates a translation registry; views/actions carry terms tied to module lifecycle."
+    dibaso_gap: "Dibaso contributor APIs are in-memory startup hooks, not a module install/activation translation registry."
+  linux_package_manager_pattern:
+    summary: "Packages carry metadata and payloads together: depends/pre-depends, recommends/suggests, provides/conflicts/replaces, maintainer scripts, file ownership, checksums, signatures, and a local package database/ledger."
+    dibaso_takeaway: "Dibaso extensions should be package capsules: manifest metadata plus migrations, i18n catalogs, metadata patches, UI/MCP diffs, tests, security posture, checksums, and activation ledger rows. Unlike Linux packages, arbitrary install scripts should be avoided; migrations and hooks must be declarative, reviewed, and sandboxed."
+
+enterprise_isolation_philosophy:
+  compute_functionality_isolation_trend:
+    trend: "Modern enterprise extensibility (Shopify, Figma, Figma plugins, modern ERPs) isolates compute aggressively. In-process plugin invocation is deprecated in favor of WebAssembly (Wasm) or out-of-process RPC (Model Context Protocol / gRPC)."
+    dibaso_adoption: "Dibaso enforces a Zero-In-Process-Execution rule for extensions. Valid patterns are: (1) Declarative metadata patches, (2) Sandboxed Expression Evaluation (CEL-Python), (3) Out-of-process execution via MCP servers (apps/mcp_server) or Wasm modules (wasm/). Arbitrary Python plugins are banned."
+  data_alembic_isolation_trend:
+    trend: "Schema-per-tenant and Schema-per-extension limits blast radius and avoids DB collisons. Extensions are banned from altering core application tables (no raw ALTER TABLE public.foo ADD COLUMN). Integration happens via metadata or strictly typed Postgres Views."
+    dibaso_adoption: "Core Alembic runs in the `public` schema. Extension migrations MUST be scoped to extension-specific schemas (e.g. `ext_customer_notes`). Cross-extension data access occurs via generated Views/APIs and Row-Level Security (RLS) enforcement, tracked in `platform.extension_migration_state`."
+  multilanguage_isolation_trend:
+    trend: "Namespaced dynamic bundles with hot-unloading, pseudo-localization for QA, and AI-accelerated contextual translation passes outside of developer workflows."
+    dibaso_adoption: "Strict UI prefixing (E1) guarantees no overlaps. Tenant-scoped catalog loading (E6) allows instant zero-leakage translation removal when an extension goes inactive. Pseudo-localization (`en-XA`) will be adopted in frontend tooling."
+
+principles:
+  - id: P0
+    rule: "Extensions execute no arbitrary Python in-process. Logic is declarative, CEL, Wasm, or MCP."
+  - id: P1
+    rule: "Technical keys/codes are the contract; resolved text is display data only."
+  - id: P2
+    rule: "Every runtime text item has exactly one owner: framework, installed extension, or authoring/demo-only."
+  - id: P3
+    rule: "Extension text must be declared in extension manifests and activated/deactivated with the extension snapshot."
+  - id: P4
+    rule: "The request/session locale controls UI labels, API error envelopes, notifications, and validation messages."
+  - id: P5
+    rule: "English and German are shipped by default and parity is enforced for framework and extension catalogs."
+  - id: P6
+    rule: "No user-visible label may be derived from a table name, physical column name, or schema-sniffed optional field."
+  - id: P7
+    rule: "DOM/screenshot evidence is required before declaring a UI localisation issue fixed."
+  - id: P8
+    rule: "Extension-owned schema changes must be packaged with the extension and applied through the CCF migration ledger, never through the core Alembic chain."
+  - id: P9
+    rule: "Extension packages may stack through explicit dependency/capability contracts, but independent packages must remain installable without unrelated bundles."
+
+repo_findings_2026_05_28:
+  package_metadata:
+    - "libs/dibaso_composition.models.ExtensionPackage already has extension_id, version, kind, dependencies, before, after, conflicts_with, priority, capabilities, security, artifacts, and root_dir."
+    - "examples/customer_master_data_pack/bundle.manifest.json pins exact extension versions and can express curated bundles."
+    - "examples/customer_linkedin_extension depends operationally on customer-notes ordering through after=['customer-notes'], but dependencies are still plain strings without version constraints or capability expressions."
+  migrations:
+    - "examples/customer_*_extension/sql/*.sql already package extension SQL beside each extension."
+    - "libs/dibaso_composition.migrator.execute_migration_plan applies SQL artifacts and records checksums in platform.extension_migration_state."
+    - "tests/unit/test_migration_separation.py blocks new extension-table references in apps/core_api/alembic/versions."
+    - "The current migration classifier is token-based and should be upgraded before trusting it as the only online-safety gate."
+  translations:
+    - "libs/dibaso_examples/i18n/ui and i18n/errors prove extension-local catalog layout works, but those catalogs are not referenced from extension.manifest.json."
+    - "register_ui_label_catalogs() and register_error_message_catalogs() are direct Python hooks; they should become a runtime loader over active package artifacts."
+  activation:
+    - "Activation persists plan, snapshot, test runs, and activation rows, then executes migrations and publishes snapshots."
+    - "Runtime lookup of active snapshot-scoped text/migration state is not yet the source of truth for UI labels or AppError messages."
+
+extension_package_model:
+  package_capsule_layout: |
+    Each extension package should be self-contained, similar to a Linux package
+    payload plus control metadata:
+
+      extension.manifest.json
+      migrations/
+        0001_add_fields.sql
+        0002_add_indexes.sql
+      i18n/
+        ui/en.json
+        ui/de.json
+        errors/en.json
+        errors/de.json
+      metadata/*.json
+      ui/*.json
+      mcp/*.json
+      tests/*.json
+      security/security_posture.md
+
+    The package may be distributed as a Python wheel, OCI artifact, signed zip,
+    or repository folder, but the runtime contract is the manifest plus
+    declared artifacts, not import-time side effects.
+  manifest_controls:
+    required:
+      - "extension_id"
+      - "version"
+      - "framework_version_range"
+      - "kind"
+      - "capabilities"
+      - "artifacts"
+      - "security"
+    package_manager_style_fields:
+      depends: "Required extensions/capabilities with version ranges; unresolved dependencies block activation."
+      pre_depends: "Rare: extension that must be migrated/active before this package's migrations can run. Use sparingly."
+      recommends: "Optional companion extensions shown in review but not required."
+      suggests: "Weak optional integrations; no activation impact."
+      provides: "Capabilities or virtual packages this extension satisfies, e.g. customer.enrichment.linkedin."
+      conflicts: "Hard incompatibilities that block joint activation."
+      replaces: "Controlled successor relation for package split/rename; must preserve migration and alias semantics."
+      breaks: "Version range known to be incompatible until another package is upgraded."
+      enhances: "Extension point declaration: this package augments another package but can be absent independently."
+  dependency_resolution: |
+    Keep the existing topological order, but make dependency edges richer:
+    resolve by (extension_id, version_range) or provided capability, then apply
+    before/after ordering only among selected packages. A standalone extension
+    with no required dependencies must resolve and activate alone. A stacked
+    extension can require a base package or merely enhance it. This mirrors
+    Linux packages where standalone packages install independently, while
+    plugins depend on or enhance the packages they extend.
+  owner_and_file_database: |
+    Add a package ownership ledger, conceptually like dpkg/rpm's local database:
+      - which extension owns each migration_id, UI label key, error code,
+        metadata patch key, UI control key, MCP tool patch, DB object, and
+        runtime capability;
+      - checksum/signature for every artifact;
+      - activation/snapshot scope and tenant scope;
+      - superseded/replaced packages.
+    This ledger becomes the source for collision detection, active bundle
+    serving, deactivation safety, and support diagnostics.
+  signatures_and_supply_chain: |
+    Before production activation, packages should support a signed artifact
+    manifest and checksum verification. Unsigned local dev packages can remain
+    allowed under an explicit dev mode. This mirrors modern package-manager
+    trust models without allowing arbitrary install scripts.
+
+migration_capsule_contract:
+  separation_rule: |
+    Core Alembic owns framework tables only. Extension schema changes are owned
+    by the extension package and applied through the CCF migrator. Extension
+    migrations may be Alembic-style in structure, but they must not become
+    revisions in apps/core_api/alembic/versions.
+  structured_manifest_shape: |
+    Replace loose sql_migration/migrations conventions with:
+
+      "artifacts": {
+        "migrations": [
+          {
+            "id": "0001_add_notes",
+            "path": "migrations/0001_add_notes.sql",
+            "kind": "sql",
+            "phase": "expand",
+            "classification": "ADDITIVE_SAFE",
+            "transactional": true,
+            "requires": [],
+            "owns": ["mdm.customer_profile_ext.notes"],
+            "checksum": "sha256:..."
+          }
+        ],
+        "i18n": {
+          "ui": {"en": "i18n/ui/en.json", "de": "i18n/ui/de.json"},
+          "errors": {"en": "i18n/errors/en.json", "de": "i18n/errors/de.json"}
+        }
+      }
+
+    Backward compatibility: load sql_migration as a single migration entry until
+    every example package is converted.
+  migration_graph: |
+    Each extension owns a local migration graph. Cross-extension migration
+    dependencies are allowed only through package dependencies/provides and must
+    be explicit. Checksums are immutable once released; changing a released SQL
+    file is drift and must fail activation.
+  online_schema_change_policy: |
+    Use expand/contract discipline:
+      - expand: add nullable columns, new tables, indexes concurrently where
+        supported, RLS policies, new views/functions;
+      - migrate/backfill: queued job or online backfill, never hidden inside a
+        request path;
+      - contract: destructive cleanup requires separate reviewed release and
+        deactivation/snapshot proof that no active package depends on it.
+    Auto-promotion is allowed only for expand-only migrations plus green tests.
+  alembic_usage: |
+    If extension authors need Alembic authoring ergonomics, generate SQL from a
+    per-extension Alembic environment during package build, then ship the
+    generated SQL plus metadata/checksum. Runtime still applies through the CCF
+    migrator and records state in platform.extension_migration_state.
+  safety_gates:
+    - "SQL parser or database dry-run replaces token-only classification for release gates."
+    - "Forbidden references prevent extension SQL from mutating framework-owned tables unless a declared extension point allows it."
+    - "Every DB object created by a package is recorded in the ownership ledger."
+    - "RLS policy and grants are mandatory for tenant-scoped extension tables."
+    - "Rollback/deactivation policy is explicit: applied additive schema may remain dormant; destructive rollback is not automatic."
+
+phases:
+  - id: E0
+    title: "Extension package contract"
+    status: "NOT_STARTED"
+    deliverables:
+      - "Promote extension.manifest.json to a package control file with depends/pre_depends/recommends/suggests/provides/conflicts/replaces/breaks/enhances semantics."
+      - "Add artifact checksums/signatures and a package ownership ledger for keys, codes, DB objects, metadata patches, UI controls, MCP patches, and capabilities."
+      - "Define a self-contained package layout that encapsulates migrations, i18n catalogs, metadata/UI/MCP diffs, generated tests, and security posture."
+      - "Keep independent packages installable alone while allowing stacked packages to depend on extension ids, version ranges, or provided capabilities."
+    tests:
+      - "Unit test standalone package resolution with no dependencies."
+      - "Unit test stacked package resolution through depends and provides."
+      - "Unit test conflicts/replaces/breaks block or redirect activation as specified."
+
+  - id: E1
+    title: "Classify text ownership"
+    status: "NOT_STARTED"
+    deliverables:
+      - "Document framework-owned key/code prefixes and extension-owned namespace rules."
+      - "Add a registry of allowed owner -> key/code prefixes for UI labels and AppError codes."
+      - "Add lint that rejects removable domain keys/codes in base dibaso_common catalogs."
+    tests:
+      - "Extend tests/unit/test_catalog_ownership_isolation.py beyond customer-specific prefixes."
+
+  - id: E2
+    title: "Manifest-driven extension i18n artifacts"
+    status: "NOT_STARTED"
+    deliverables:
+      - "Extend ExtensionPackage.artifacts with i18n.ui and i18n.errors paths."
+      - "Validate catalog file existence, JSON shape, en/de parity, placeholder parity, and namespace ownership during load_extension_manifest/validate_package."
+      - "During activation planning, include selected i18n artifacts in the effective snapshot."
+      - "During runtime startup, register active snapshot catalogs through register_catalog/register_messages without direct core_api imports."
+    tests:
+      - "Unit test a fake extension manifest with UI/error catalogs and prove activation registers both."
+      - "Unit test missing de.json, mismatched keys, mismatched placeholders, and cross-owner key collisions fail fast."
+
+  - id: E2b
+    title: "Extension-owned migration capsules & Db Schema Isolation"
+    status: "NOT_STARTED"
+    deliverables:
+      - "Converge sql_migration and migrations into one structured artifacts.migrations array with migration id, path, kind, phase, classification, dependencies, checksum, and owned DB objects."
+      - "Enforce strict Database Schema Isolation: extension tables/views must reside in an `ext_<extension_id>` Postgres schema, not `public`."
+      - "Keep extension migrations out of apps/core_api/alembic/versions; core Alembic remains framework-only."
+      - "Upgrade migration classification from token grep to SQL parser/dry-run plus forbidden-object ownership checks."
+      - "Apply migrations in dependency/topological order and record immutable checksums in platform.extension_migration_state."
+      - "Document per-extension Alembic authoring as a build-time convenience that emits runtime SQL artifacts."
+    tests:
+      - "Extend tests/unit/test_migration_separation.py to reject extension Alembic revisions and require manifest migrations for extension DB objects."
+      - "Unit test asserting that an extension attempting to create a table in the `public` schema fails validation."
+      - "Unit test migration graph ordering within and across packages."
+      - "Unit test checksum drift fails activation."
+      - "Unit test extension SQL mutating framework-owned tables is rejected."
+      - "Integration test activating notes/linkedin/bank-account packages records three package-owned migration ledger rows."
+
+  - id: E3
+    title: "Locale-aware AppError envelopes"
+    status: "NOT_STARTED"
+    deliverables:
+      - "Change AppError to preserve code/meta as canonical state and resolve message in app_error_handler using request.state/security locale or headers."
+      - "Re-resolve validation, HTTP, and unhandled envelopes through error_messages catalogs where a stable code exists."
+      - "Remove direct English message=... usage except explicitly developer-only cases covered by lint allowlist."
+    tests:
+      - "API test: X-Locale=de-DE returns German message for a framework AppError."
+      - "API test: X-Locale=de-DE returns German message for an extension-owned AppError after extension registration."
+      - "Lint test rejects raise AppError(..., 'English text') and AppError(message='English text')."
+
+  - id: E4
+    title: "Key-first UI contracts"
+    status: "DONE"  # headerKey/labelKey/titleKey land in ui contracts; customer metadata builders emit keys; covered by tests/unit/test_extension_i18n_manifest_artifacts.py and renderer/component tests (German labels resolved from extension catalogs).
+    deliverables:
+      - "Add headerKey to ListColumnSchema and prefer it over headerName."
+      - "Add labelKey to toolbar actions and action metadata."
+      - "Add titleKey to tabs, sections, side panels, inline components and dialogs."
+      - "Keep resolved label/title fields only as optional compatibility output with locale metadata."
+      - "Update customer UI metadata builders to emit keys from extension catalogs instead of English strings."
+    tests:
+      - "Contract tests prove old payloads still parse during compatibility window."
+      - "Renderer tests prove key-first payloads render German labels from extension catalogs."
+
+  - id: E5
+    title: "Frontend bundle and SSR hardening"
+    status: "NOT_STARTED"
+    deliverables:
+      - "SSR resolves the active locale and embeds the merged active-extension bundle before first paint."
+      - "Client t() handles placeholder formatting, plural forms, missing-key telemetry, and bundle refresh after locale preference changes."
+      - "Frontend fallback bundle is capped to test/offline framework chrome only and checked against the backend base catalog."
+      - "Complete plan 152 string migration across apps/ui_shell and packages/*."
+    tests:
+      - "Component/SSR test confirms de-DE first render has no English flash for /settings."
+      - "Hardcoded-string scanner covers apps/ui_shell/src and packages, with reviewed allowlist."
+      - "Playwright DOM checks assert German text on settings, entity list/card/create, delete dialog, notifications, and workflow task pages."
+
+  - id: E6
+    title: "Extension lifecycle isolation"
+    status: "DONE"  # active-extension text loaded via composition snapshots; labels endpoint scoped per active extensions; covered by tests/unit/test_extension_lifecycle_isolation.py and test_catalog_ownership_isolation.py. region-locale bundle fallback fixed in merged_catalog.
+    deliverables:
+      - "Core API loads active extension text through composition snapshots, not dibaso_examples direct imports."
+      - "Labels endpoint can return framework-only or active-extension scoped bundles for tenant/session context."
+      - "Removing/inactivating an extension removes its UI labels and AppError messages from active runtime resolution after restart or snapshot reload."
+      - "Replace information_schema-based optional UI field detection with active extension snapshot state."
+    tests:
+      - "Start runtime without customer example: customer keys/codes are unavailable and no customer routes/entities are registered."
+      - "Start runtime with customer example: customer keys/codes/entities are available in en/de."
+      - "Tenant A/B activation test where only the tenant with an active extension sees extension labels."
+
+  - id: E7
+    title: "Operational localisation quality"
+    status: "NOT_STARTED"
+    deliverables:
+      - "Add i18n CI gate: base parity, extension parity, placeholder parity, hardcoded strings, AppError raw-message ban, key reference coverage."
+      - "Add docs for extension authors: package layout, key naming, error code naming, placeholder rules, testing commands."
+      - "Add telemetry for missing key/code fallback with owner, locale, request id, and extension id."
+    tests:
+      - "CI runs all i18n lint tests."
+      - "Docs examples are exercised by a fixture extension in tests."
+
+  - id: E8
+    title: "Compute isolation & out-of-process boundaries"
+    status: "NOT_STARTED"
+    deliverables:
+      - "Formalize Zero-In-Process-Execution logic: reject extensions containing `.py` files in their capsule."
+      - "Add MCP (Model Context Protocol) integration bounds: extensions may declare a local/remote MCP server in their manifest."
+      - "Establish CEL-Python evaluation limits (e.g. execution timeouts, RAM boundaries) for inline mathematical or logical rule derivations defined in metadata."
+    tests:
+      - "Unit test asserting activation failure for extensions including `.py` files."
+      - "Unit test parsing valid MCP client configuration from the extension manifest."
+
+validation_matrix:
+  current_fact_checks:
+    - command: ".venv/bin/python3 -m pytest tests/unit/test_ui_messages_contributors.py tests/unit/test_error_message_contributors.py tests/unit/test_catalog_ownership_isolation.py -q"
+      proves: "Current contributor APIs and customer ownership isolation still work."
+    - command: "scripts/check_no_hardcoded_strings.py"
+      proves: "Existing hardcoded-string scanner scope and current remaining UI gaps."
+    - command: ".venv/bin/python3 -m pytest tests/unit/test_error_messages.py tests/unit/test_error_code_catalog_coverage.py -q"
+      proves: "Base AppError catalog parity/coverage still works."
+  required_new_tests_before_archive:
+    - "tests/unit/test_extension_package_contract.py"
+    - "tests/unit/test_extension_migration_capsules.py"
+    - "tests/unit/test_extension_i18n_manifest_artifacts.py"
+    - "tests/unit/test_app_error_locale_envelopes.py"
+    - "tests/lint/test_no_raw_app_error_messages.py"
+    - "tests/lint/test_i18n_key_reference_coverage.py"
+    - "apps/ui_shell/tests/component/i18n-ssr.test.ts"
+    - "apps/ui_shell/tests/e2e/multilingual-settings.spec.ts"
+    - "apps/ui_shell/tests/e2e/multilingual-extension-entity.spec.ts"
+
+validation_results_2026_05_28:
+  passed:
+    - command: ".venv/bin/python3 -m pytest tests/unit/test_migration_separation.py tests/unit/test_ui_messages_contributors.py tests/unit/test_error_message_contributors.py tests/unit/test_catalog_ownership_isolation.py -q"
+      result: "28 passed in 0.23s"
+      interpretation: "Current core-vs-extension migration separation and extension-owned UI/error catalog guardrails are intact after adding the package capsule architecture."
+    - command: ".venv/bin/python3 -m pytest tests/unit/test_ui_messages_contributors.py tests/unit/test_error_message_contributors.py tests/unit/test_catalog_ownership_isolation.py tests/unit/test_error_messages.py tests/unit/test_error_code_catalog_coverage.py -q"
+      result: "36 passed in 0.19s"
+      interpretation: "Existing base/extension catalog contributor APIs, customer ownership isolation, and base AppError catalog coverage are intact."
+    - command: ".venv/bin/python3 scripts/check_devel_plans.py"
+      result: "OK: _devel/ taxonomy clean (6 active plans)"
+      interpretation: "This plan uses an active/archive-safe prefix after renumbering frontend hardening to plan 152 and this plan to 160."
+    - command: ".venv/bin/python3 scripts/check_no_hardcoded_strings.py"
+      result: "clean (5 files scanned)"
+      interpretation: "The existing hardcoded-string guardrail passes, but its scope is too narrow for this plan because it scans only apps/ui_shell/src/lib/ui/*.svelte."
+    - command: "pnpm --filter @dibaso/ui-shell test"
+      result: "4 test files passed; 11 tests passed"
+      interpretation: "The partial frontend i18n runtime edits still pass the existing component test suite."
+  failed_or_incomplete:
+    - command: "pnpm --filter @dibaso/ui-shell exec svelte-kit sync && pnpm --filter @dibaso/ui-shell check"
+      result: "svelte-check found 23 errors and 22 warnings in 17 files"
+      interpretation: "Hard errors are from happy-dom declaration files under node_modules; app-level findings are warnings, including settings-page Svelte 5 event-directive/state warnings. This is not enough to archive the plan."
+    - probe: "Wider grep across apps/ui_shell/src/**/*.svelte"
+      result: "Found remaining raw English UI strings such as Search, Approve, Submit, Creating, Create customer, Editing, Viewing, Add annotation, Post, and Notification."
+      interpretation: "Plan 152's tactical frontend string migration is still needed; the current check_no_hardcoded_strings.py guardrail is insufficient."
+    - probe: "Raw AppError message grep"
+      result: "Found explicit English AppError messages in web_push.py, keycloak.py, and enterprise_core_mock routes."
+      interpretation: "E3 must add a lint guard and replace raw messages with catalog-backed code/meta patterns."
+
+archive_criteria:
+  - "All phases E0-E8 are DONE with evidence links in this plan."
+  - "No runtime user-visible strings in frontend or runtime payload builders bypass t()/catalog resolution."
+  - "AppError API envelopes localize from X-Locale/Accept-Language in en and de."
+  - "A fixture extension contributes UI labels and error messages solely through manifest artifacts."
+  - "DOM-level checks prove en/de rendering for framework pages and extension-owned customer pages."
+  - "Plan 152 is either archived as the tactical frontend migration or superseded by this plan's E5 evidence."
+
+# ---------------------------------------------------------------------------
+# Implementation specifications
+#
+# The phases block above is the contract. The sections below turn each phase
+# into actionable engineering work: phase ordering, schemas, algorithms,
+# file paths, dataclass deltas, and named test files.
+# ---------------------------------------------------------------------------
+
+phase_sequencing:
+  rationale: |
+    Phases form a dependency graph, not a strict linear sequence. The ledger
+    and manifest schema (E0) must land before any phase that reads or writes
+    extension artifacts. Locale-aware envelopes (E3) and key-first contracts
+    (E4) are independent and may run in parallel. SSR hardening (E5) and
+    lifecycle isolation (E6) both consume E0/E2/E2b outputs. CI quality
+    gates (E7) are last because they freeze the contracts everyone else just
+    landed.
+  graph:
+    E0: []                       # foundational; no deps
+    E1: []                       # ownership prefix registry; no deps
+    E2: ["E0", "E1"]             # i18n artifacts need manifest + ownership rules
+    E2b: ["E0"]                  # migration capsule needs manifest schema
+    E3: ["E1"]                   # AppError envelope localisation needs prefix registry
+    E4: ["E1"]                   # key-first contracts depend on ownership rules
+    E5: ["E2", "E3", "E4"]       # SSR/bundle hardening needs i18n + envelopes + key contracts
+    E6: ["E0", "E2", "E2b", "E8"] # lifecycle isolation needs full package capsule + compute boundaries
+    E7: ["E2", "E2b", "E3", "E4", "E5", "E6", "E8"]  # CI gates freeze final contracts
+    E8: ["E0"]                   # compute isolation relies on the package contract
+  parallelizable:
+    - ["E1", "E3", "E4"]
+    - ["E2", "E2b", "E8"]
+  cross_plan_dependency:
+    - "Plan 152 P6/P7/P8 depend on E5 SSR hardening + E6 snapshot-scoped bundle endpoint."
+
+# --- E0: package contract ---------------------------------------------------
+e0_package_contract_spec:
+  files_to_modify:
+    - "libs/dibaso_composition/src/dibaso_composition/models.py"
+    - "libs/dibaso_composition/src/dibaso_composition/validator.py"
+    - "libs/dibaso_composition/src/dibaso_composition/planner.py"
+    - "libs/dibaso_composition/src/dibaso_composition/manifest.py"
+  files_to_create:
+    - "libs/dibaso_composition/src/dibaso_composition/ownership_ledger.py"
+    - "libs/dibaso_composition/src/dibaso_composition/version_range.py"
+    - "libs/dibaso_composition/src/dibaso_composition/signing.py"
+    - "libs/dibaso_composition/schema/extension.manifest.schema.json"
+    - "tests/unit/test_extension_package_contract.py"
+    - "tests/unit/test_extension_version_resolution.py"
+    - "tests/unit/test_extension_ownership_ledger.py"
+  dataclass_deltas: |
+    # libs/dibaso_composition/src/dibaso_composition/models.py
+    @dataclass(frozen=True)
+    class VersionConstraint:
+        # PEP 440 / SemVer subset: "^1.2", ">=1.0,<2.0", "==1.2.3"
+        spec: str
+    @dataclass(frozen=True)
+    class DependencyEdge:
+        target: str                     # extension_id OR capability id
+        version: VersionConstraint | None = None
+        kind: Literal["depends", "pre_depends", "recommends", "suggests",
+                      "enhances", "conflicts", "replaces", "breaks"] = "depends"
+        reason: str | None = None
+    @dataclass(frozen=True)
+    class CapabilityDecl:
+        id: str                         # e.g. "customer.enrichment.linkedin"
+        version: str                    # SemVer of the capability surface
+    class ExtensionPackage:            # add fields:
+        depends: tuple[DependencyEdge, ...] = ()
+        pre_depends: tuple[DependencyEdge, ...] = ()
+        recommends: tuple[DependencyEdge, ...] = ()
+        suggests: tuple[DependencyEdge, ...] = ()
+        enhances: tuple[DependencyEdge, ...] = ()
+        breaks: tuple[DependencyEdge, ...] = ()
+        replaces: tuple[DependencyEdge, ...] = ()
+        provides: tuple[CapabilityDecl, ...] = ()
+        # existing: conflicts_with -> normalised into DependencyEdge(kind="conflicts")
+        signature: str | None = None    # base64 ed25519 sig over manifest+checksums
+        artifact_checksums: Mapping[str, str] = field(default_factory=dict)
+  manifest_schema_excerpt: |
+    {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "required": ["extension_id", "version", "framework_version_range",
+                   "kind", "capabilities", "artifacts", "security"],
+      "properties": {
+        "extension_id":           {"type":"string","pattern":"^[a-z][a-z0-9-]*$"},
+        "version":                {"type":"string","pattern":"^\\d+\\.\\d+\\.\\d+(?:[-+].+)?$"},
+        "framework_version_range":{"type":"string"},
+        "kind":                   {"enum":["extension","bundle"]},
+        "depends":      {"type":"array","items":{"$ref":"#/$defs/dependencyEdge"}},
+        "pre_depends":  {"type":"array","items":{"$ref":"#/$defs/dependencyEdge"}},
+        "recommends":   {"type":"array","items":{"$ref":"#/$defs/dependencyEdge"}},
+        "suggests":     {"type":"array","items":{"$ref":"#/$defs/dependencyEdge"}},
+        "enhances":     {"type":"array","items":{"$ref":"#/$defs/dependencyEdge"}},
+        "conflicts":    {"type":"array","items":{"$ref":"#/$defs/dependencyEdge"}},
+        "replaces":     {"type":"array","items":{"$ref":"#/$defs/dependencyEdge"}},
+        "breaks":       {"type":"array","items":{"$ref":"#/$defs/dependencyEdge"}},
+        "provides":     {"type":"array","items":{"$ref":"#/$defs/capabilityDecl"}},
+        "capabilities": {"type":"array","items":{"type":"string"}},
+        "artifacts":    {"$ref":"#/$defs/artifacts"},
+        "security":     {"$ref":"#/$defs/security"},
+        "signature":    {"type":"string"}
+      },
+      "$defs": {
+        "dependencyEdge": {
+          "type":"object","required":["target"],
+          "properties":{
+            "target":{"type":"string"},
+            "version":{"type":"string"},
+            "reason":{"type":"string"}
+          }
+        },
+        "capabilityDecl": {
+          "type":"object","required":["id","version"],
+          "properties":{"id":{"type":"string"},"version":{"type":"string"}}
+        },
+        "artifacts": {
+          "type":"object",
+          "properties":{
+            "migrations": {"type":"array","items":{"$ref":"#/$defs/migration"}},
+            "i18n":       {"$ref":"#/$defs/i18n"},
+            "metadata":   {"type":"array","items":{"type":"string"}},
+            "ui":         {"type":"array","items":{"type":"string"}},
+            "mcp":        {"type":"array","items":{"type":"string"}},
+            "tests":      {"type":"array","items":{"type":"string"}}
+          }
+        },
+        "i18n": {
+          "type":"object",
+          "properties":{
+            "ui":     {"type":"object","patternProperties":{"^[a-z]{2}(-[A-Z]{2})?$":{"type":"string"}}},
+            "errors": {"type":"object","patternProperties":{"^[a-z]{2}(-[A-Z]{2})?$":{"type":"string"}}},
+            "namespace_prefixes": {"type":"array","items":{"type":"string","pattern":"^[a-z][a-z0-9_]*\\.$"}}
+          },
+          "required": ["namespace_prefixes"]
+        },
+        "migration": {
+          "type":"object",
+          "required":["id","path","kind","phase","classification","checksum"],
+          "properties":{
+            "id":{"type":"string","pattern":"^\\d{4}_[a-z0-9_]+$"},
+            "path":{"type":"string"},
+            "kind":{"enum":["sql","alembic_generated"]},
+            "phase":{"enum":["expand","migrate","contract"]},
+            "classification":{"enum":["ADDITIVE_SAFE","BACKFILL","DESTRUCTIVE","UNKNOWN"]},
+            "transactional":{"type":"boolean","default":true},
+            "requires":{"type":"array","items":{"type":"string"}},
+            "owns":{"type":"array","items":{"type":"string"}},
+            "checksum":{"type":"string","pattern":"^sha256:[a-f0-9]{64}$"}
+          }
+        },
+        "security": {
+          "type":"object",
+          "required":["posture"],
+          "properties":{
+            "posture":{"enum":["sandboxed","trusted","internal"]},
+            "rls_required":{"type":"boolean"},
+            "data_classification":{"enum":["public","internal","pii","secret"]}
+          }
+        }
+      }
+    }
+  ledger_schema: |
+    -- libs/dibaso_composition/sql/ownership_ledger.sql (applied via core
+    -- Alembic because the ledger is framework-owned, not extension-owned).
+    CREATE SCHEMA IF NOT EXISTS platform;
+
+    CREATE TABLE platform.extension_artifact_ownership (
+      extension_id      TEXT      NOT NULL,
+      extension_version TEXT      NOT NULL,
+      artifact_kind     TEXT      NOT NULL,  -- 'migration'|'ui_label'|'error_code'
+                                              -- 'metadata_patch'|'ui_control'
+                                              -- 'mcp_tool'|'db_object'|'capability'
+      artifact_key      TEXT      NOT NULL,  -- e.g. 'customer.detail.title'
+      checksum          TEXT      NOT NULL,  -- 'sha256:...'
+      tenant_scope      TEXT,                -- NULL = global
+      activated_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+      superseded_by     TEXT,                -- extension_id@version
+      PRIMARY KEY (extension_id, extension_version, artifact_kind, artifact_key, tenant_scope)
+    );
+    CREATE INDEX ix_artifact_ownership_lookup
+      ON platform.extension_artifact_ownership (artifact_kind, artifact_key, tenant_scope);
+  version_resolution_algorithm: |
+    1. Parse each DependencyEdge.version into a VersionRange (use packaging.specifiers).
+    2. Build candidate set from configured package sources (local dev folder,
+       wheels, OCI registry).
+    3. Solver: greedy + backtracking, prefer highest version satisfying every
+       hard constraint (depends, pre_depends, conflicts inverted). Capability
+       targets resolve through any package whose `provides` includes a matching
+       (id, version) entry.
+    4. recommends/suggests/enhances are advisory: skipped if unresolvable.
+    5. replaces: chosen package supplants target package's ownership rows in
+       the ledger (atomic UPDATE ... SET superseded_by = ...).
+    6. breaks: if a currently-active package is in `breaks` range, refuse plan
+       unless operator explicitly approves upgrade chain.
+  acceptance_criteria:
+    - "ExtensionPackage.load_extension_manifest validates the JSON Schema."
+    - "An extension with `depends: [{target: 'customer-notes', version: '^1.0'}]` resolves against an installed customer-notes 1.2.0."
+    - "Two extensions both `provides: customer.enrichment` with non-overlapping versions co-exist."
+    - "conflicts/breaks/replaces produce typed planner errors with stable error codes EXT_CONFLICT, EXT_BREAKS, EXT_REPLACED."
+    - "ownership_ledger row exists for every artifact after activation; deactivation deletes rows."
+
+# --- E1: ownership prefix registry -----------------------------------------
+e1_ownership_registry_spec:
+  files_to_modify:
+    - "libs/dibaso_common/src/dibaso_common/ui_messages/__init__.py"
+    - "libs/dibaso_common/src/dibaso_common/error_messages/__init__.py"
+  files_to_create:
+    - "libs/dibaso_common/src/dibaso_common/ownership/__init__.py"
+    - "libs/dibaso_common/src/dibaso_common/ownership/prefix_registry.py"
+    - "tests/unit/test_ownership_prefix_registry.py"
+    - "tests/lint/test_no_extension_keys_in_base_catalogs.py"
+  api: |
+    # dibaso_common.ownership.prefix_registry
+    class PrefixRegistry:
+        def register(self, owner: str, prefixes: tuple[str, ...]) -> None: ...
+        def owner_for(self, key: str) -> str | None: ...
+        def forbidden_in_base(self) -> tuple[str, ...]: ...
+    # Framework-reserved prefixes (must never appear in extension catalogs):
+    FRAMEWORK_UI_PREFIXES = ("page.", "nav.", "toast.", "dialog.", "form.",
+                              "common.", "auth.", "settings.", "workflow.",
+                              "task.", "search.", "notification.")
+    FRAMEWORK_ERROR_PREFIXES = ("AUTH_", "AUTHZ_", "VALIDATION_", "HTTP_",
+                                 "WF_", "AI_", "DB_", "INTERNAL_")
+  acceptance_criteria:
+    - "register_catalog('customer', 'en', {'page.settings.title': '...'}) raises EXT_FORBIDDEN_PREFIX."
+    - "Base ui_messages/en.json does not contain any key with `customer.`, `linkedin.`, `bank_account.` prefixes."
+    - "Base error_messages/en.json does not contain any code starting with `CUSTOMER_`, `LINKEDIN_`."
+
+# --- E2: manifest-driven extension i18n ------------------------------------
+e2_i18n_manifest_spec:
+  files_to_modify:
+    - "libs/dibaso_composition/src/dibaso_composition/activator.py"
+    - "libs/dibaso_composition/src/dibaso_composition/validator.py"
+    - "libs/dibaso_composition/src/dibaso_composition/models.py"
+    - "examples/customer_notes_extension/extension.manifest.json"
+    - "examples/customer_linkedin_extension/extension.manifest.json"
+    - "examples/customer_vendor_bank_accounts_extension/extension.manifest.json"
+  files_to_create:
+    - "libs/dibaso_composition/src/dibaso_composition/i18n_loader.py"
+    - "tests/unit/test_extension_i18n_manifest_artifacts.py"
+  validation_rules:
+    parity:           "Every locale listed under artifacts.i18n.ui must have identical key set."
+    placeholder_parity: "{name} placeholders in en must appear in de and vice versa, order-insensitive."
+    namespace_ownership: "Every key in extension catalog must start with one of artifacts.i18n.namespace_prefixes."
+    collision:        "No key may already exist in framework base catalog or another active extension's catalog."
+    encoding:         "Files must be UTF-8, sorted alphabetically by key, max nesting depth = 4 dot segments."
+  activator_algorithm: |
+    def activate_snapshot(snapshot: ActiveSnapshot) -> None:
+        for pkg in snapshot.packages_in_topological_order():
+            if pkg.artifacts.i18n is None:
+                continue
+            for locale, path in pkg.artifacts.i18n.ui.items():
+                catalog = json.loads((pkg.root_dir / path).read_text("utf-8"))
+                _validate_namespace(catalog, pkg.artifacts.i18n.namespace_prefixes)
+                _validate_no_collision(catalog, owner=pkg.extension_id)
+                ui_messages.register_catalog(owner=pkg.extension_id,
+                                              locale=locale,
+                                              messages=catalog)
+            for locale, path in pkg.artifacts.i18n.errors.items():
+                catalog = json.loads((pkg.root_dir / path).read_text("utf-8"))
+                error_messages.register_messages(owner=pkg.extension_id,
+                                                  locale=locale,
+                                                  messages=catalog)
+            ledger.record_ownership(pkg, kind="ui_label", keys=catalog.keys())
+  test_names:
+    - "test_activator_registers_ui_and_error_catalogs_from_manifest"
+    - "test_missing_de_locale_raises_EXT_I18N_PARITY"
+    - "test_placeholder_mismatch_raises_EXT_I18N_PLACEHOLDER"
+    - "test_namespace_prefix_violation_raises_EXT_I18N_NAMESPACE"
+    - "test_cross_extension_key_collision_raises_EXT_I18N_COLLISION"
+    - "test_deactivation_removes_extension_catalog_from_merged_bundle"
+  acceptance_criteria:
+    - "Activating customer-notes registers customer_notes.* keys in both en and de."
+    - "Removing customer-notes from snapshot removes customer_notes.* from merged_catalog()."
+    - "No direct import of dibaso_examples from libs/dibaso_ui_runtime or apps/core_api."
+
+# --- E2b: migration capsule ------------------------------------------------
+e2b_migration_capsule_spec:
+  files_to_modify:
+    - "libs/dibaso_composition/src/dibaso_composition/migrator.py"
+    - "libs/dibaso_composition/src/dibaso_composition/manifest.py"
+    - "tests/unit/test_migration_separation.py"
+  files_to_create:
+    - "libs/dibaso_composition/src/dibaso_composition/sql_classifier.py"
+    - "libs/dibaso_composition/src/dibaso_composition/migration_graph.py"
+    - "tests/unit/test_extension_migration_capsules.py"
+    - "tests/unit/test_sql_classifier.py"
+    - "tests/integration/test_three_extension_migration_ledger.py"
+    - "docs/architecture/extension_migration_capsule.md"
+  sql_classifier_contract: |
+    # Replaces the current token grep with a real parser (sqlglot).
+    class SqlClassifier:
+        def classify(self, sql: str) -> Classification: ...
+        def owned_objects(self, sql: str) -> tuple[str, ...]: ...
+        def references_objects(self, sql: str) -> tuple[str, ...]: ...
+        def is_forbidden_against(self, sql: str,
+                                  framework_objects: set[str]) -> tuple[str, ...]: ...
+    Classification = Literal["ADDITIVE_SAFE","BACKFILL","DESTRUCTIVE","UNKNOWN"]
+  drift_detection: |
+    On activation: compute sha256 of each migration SQL file; compare with
+    manifest checksum AND with platform.extension_migration_state.checksum
+    for previously-applied migrations. Mismatch -> raise EXT_MIGRATION_DRIFT.
+    Released migration files are immutable; corrections ship as a new
+    migration id.
+  ordering_algorithm: |
+    Per-package: lexical sort by migration.id within each phase
+    (expand -> migrate -> contract). Cross-package: only allowed via
+    DependencyEdge('pre_depends') which guarantees the dependency's
+    migrations are fully applied before the dependent package's begin.
+  test_names:
+    - "test_token_classifier_rejected_in_favor_of_sql_classifier"
+    - "test_extension_alembic_revision_rejected"
+    - "test_extension_sql_touching_framework_table_rejected"
+    - "test_checksum_drift_blocks_activation"
+    - "test_migration_topological_order_across_packages"
+    - "test_three_packages_record_three_ledger_rows[notes|linkedin|bank]"
+  acceptance_criteria:
+    - "All three example extensions converted from sql_migration to artifacts.migrations[]."
+    - "Token classifier removed once sql_classifier passes parity tests."
+    - "platform.extension_migration_state.checksum is enforced not advisory."
+
+# --- E3: locale-aware AppError envelopes -----------------------------------
+e3_locale_envelope_spec:
+  files_to_modify:
+    - "libs/dibaso_common/src/dibaso_common/errors/__init__.py"
+    - "libs/dibaso_common/src/dibaso_common/errors/app_error_handler.py"
+    - "apps/core_api/src/core_api/main.py"
+    - "apps/agent_api/src/agent_api/main.py"
+    - "apps/mcp_server/src/mcp_server/main.py"
+    - "libs/dibaso_collaboration/src/dibaso_collaboration/web_push.py"
+    - "libs/dibaso_common/src/dibaso_common/auth/keycloak.py"
+    - "apps/mocks/src/.../enterprise_core_mock.py"
+  files_to_create:
+    - "tests/unit/test_app_error_locale_envelopes.py"
+    - "tests/lint/test_no_raw_app_error_messages.py"
+  apperror_refactor: |
+    class AppError(Exception):
+        def __init__(self, code: str, *, meta: Mapping[str, Any] | None = None,
+                     http_status: int | None = None):
+            self.code = code
+            self.meta = dict(meta or {})
+            self.http_status = http_status
+            super().__init__(code)   # do NOT resolve message at construct time
+
+        def resolved(self, locale: str) -> str:
+            return resolve_message(self.code, locale=locale, **self.meta)
+  envelope_algorithm: |
+    # libs/dibaso_common/errors/app_error_handler.py
+    async def app_error_handler(request: Request, exc: AppError) -> JSONResponse:
+        locale = _request_locale(request)        # SecurityContext.locale or
+                                                  # X-Locale header, or
+                                                  # Accept-Language negotiation,
+                                                  # or "en-US".
+        payload = {
+            "error_code": exc.code,
+            "error": exc.resolved(locale),
+            "meta": exc.meta,
+            "locale": locale,
+        }
+        return JSONResponse(status_code=exc.http_status or 400, content=payload)
+
+    # Same algorithm for validation_error_handler (RequestValidationError)
+    # and unhandled_exception_handler (Exception) — each maps to a stable
+    # framework code (VALIDATION_INVALID, INTERNAL_UNEXPECTED) so the envelope
+    # never contains an English literal.
+  locale_fallback_chain: |
+    Given request locale "de-DE":
+      1. exact         -> "de-DE"
+      2. base language -> "de"
+      3. region siblings of base language (deterministic, sorted) -> "de-AT", "de-CH"
+      4. catalog default -> "en"
+      5. hardcoded reserve key MISSING_KEY -> returns "[{code}]" for diagnostics.
+  lint_rules:
+    - "AST scan rejects AppError(..., 'some english literal' ) positional message."
+    - "AST scan rejects AppError(code=..., message='...') keyword."
+    - "Allowlist file tests/lint/app_error_raw_message_allowlist.txt for legacy cases pending migration; new entries require a tracking issue."
+  test_names:
+    - "test_app_error_envelope_localises_to_de_DE_for_framework_code"
+    - "test_app_error_envelope_localises_to_de_DE_for_extension_code"
+    - "test_validation_error_envelope_localises_field_messages"
+    - "test_unhandled_exception_envelope_uses_INTERNAL_UNEXPECTED_code"
+    - "test_lint_rejects_raw_app_error_message"
+  acceptance_criteria:
+    - "GET any endpoint with X-Locale=de-DE returns German error.message."
+    - "Allowlist is non-empty initially and shrinks to zero by E7 archive."
+
+# --- E4: key-first UI contracts --------------------------------------------
+e4_key_first_contracts_spec:
+  files_to_modify:
+    - "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/contracts.py"
+    - "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/views/list_view.py"
+    - "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/views/card_view.py"
+    - "libs/dibaso_examples/src/.../customer_ui_metadata.py"
+    - "packages/dibaso-ui-contracts/src/index.ts"
+    - "packages/dibaso-grid/src/types.ts"
+    - "packages/dibaso-ui-renderer/src/types.ts"
+  contract_deltas: |
+    interface ListColumnSchema {
+      field: string;
+      headerKey?: string;         // NEW: canonical
+      headerName?: string;        // DEPRECATED: kept for compat window
+      // ...
+    }
+    interface ToolbarAction {
+      id: string;
+      labelKey?: string;          // NEW
+      label?: string;             // DEPRECATED
+    }
+    interface Tab|Section|Dialog {
+      titleKey?: string;          // NEW
+      title?: string;             // DEPRECATED
+    }
+  resolution_rule: |
+    Frontend t() resolves *Key fields against the active extension+framework
+    bundle. If only the legacy field is present, it is rendered verbatim and
+    counted in missing-key telemetry as PROVENANCE=legacy_literal.
+  compatibility_window:
+    starts: "E4 deliverables merged"
+    ends:   "E7 CI gate flips legacy fields to errors"
+  test_names:
+    - "test_list_view_emits_headerKey_for_every_column"
+    - "test_card_view_emits_titleKey_for_every_section"
+    - "test_legacy_headerName_still_renders_with_telemetry_marker"
+    - "test_customer_ui_metadata_emits_only_keys_not_literals"
+
+# --- E5: SSR + bundle hardening --------------------------------------------
+e5_ssr_bundle_spec:
+  cross_plan_link: "Implements plan 152 P6 (SSR hydration) and P7 (extension-scoped bundle)."
+  files_to_modify:
+    - "apps/ui_shell/src/routes/+layout.server.ts"
+    - "apps/ui_shell/src/routes/+layout.svelte"
+    - "apps/ui_shell/src/lib/stores/i18n.ts"
+    - "apps/ui_shell/src/lib/ui/i18n.ts"
+    - "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py"
+  files_to_create:
+    - "apps/ui_shell/tests/component/i18n-ssr.test.ts"
+    - "apps/ui_shell/tests/e2e/multilingual-settings.spec.ts"
+    - "apps/ui_shell/tests/e2e/multilingual-extension-entity.spec.ts"
+  endpoint_contract: |
+    GET /v1/ui/labels/{locale}?scope=active   -- bundle scoped to caller's
+                                                  active extension snapshot
+    GET /v1/ui/labels/{locale}?scope=framework -- framework chrome only
+    GET /v1/ui/labels/{locale}?extensions=customer-notes,customer-linkedin
+                                                  -- explicit subset (admin)
+    Response:
+      {
+        "locale": "de-DE",
+        "bundle_etag": "sha256:...",
+        "ownership": { "page.settings.title": "framework",
+                        "customer_notes.title": "customer-notes@1.2.0" },
+        "keys": { "...": "..." }
+      }
+    Headers: ETag + Cache-Control: private, max-age=60, must-revalidate.
+  ssr_algorithm: |
+    +layout.server.ts:
+      1. Resolve locale: user_settings.locale_code ?? Accept-Language ?? "en-US".
+      2. Resolve active snapshot id from session (tenant + user).
+      3. Fetch /v1/ui/labels/{locale}?scope=active with snapshot_etag.
+      4. Return { locale, bundle, bundleEtag, snapshotId } as page data.
+    +layout.svelte:
+      onMount: initStoreFromPageData(); revalidate in background if
+               document.visibilityState becomes "visible" after >5min.
+  acceptance_criteria:
+    - "Component test: rendering /settings with locale=de-DE produces no English literal in first SSR HTML."
+    - "Playwright: navigating cold to /e/customer with Accept-Language=de shows German column headers."
+    - "Switching locale via settings updates bundle without full reload (store invalidate)."
+
+# --- E6: lifecycle isolation -----------------------------------------------
+e6_lifecycle_spec:
+  files_to_modify:
+    - "apps/core_api/src/core_api/main.py"        # remove direct dibaso_examples imports
+    - "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py"  # snapshot-scoped labels
+    - "libs/dibaso_ui_runtime/src/.../optional_fields.py"       # use snapshot, not info_schema
+  files_to_create:
+    - "libs/dibaso_composition/src/dibaso_composition/runtime_loader.py"
+    - "tests/integration/test_runtime_without_customer_example.py"
+    - "tests/integration/test_runtime_with_customer_example.py"
+    - "tests/integration/test_tenant_scoped_extension_visibility.py"
+  runtime_loader_contract: |
+    class RuntimeLoader:
+        def load_active_snapshot(self, tenant_id: str | None) -> ActiveSnapshot: ...
+        def install_into_process(self, snap: ActiveSnapshot) -> None:
+            # registers ui labels, error messages, entities, mcp tools, etc.
+            # idempotent; called at boot and on snapshot reload signal.
+  deactivation_algorithm: |
+    1. Resolve packages that will be removed from the next snapshot.
+    2. For each removed package: scan ownership_ledger for in-flight references
+       (e.g. active workflow tasks referencing extension-owned error codes).
+    3. If references exist and package is not in `replaces` chain, raise
+       EXT_DEACTIVATION_BLOCKED with the offending references in meta.
+    4. Otherwise: unregister catalogs (ui_messages.clear_owner(pkg.extension_id),
+       error_messages.clear_owner(pkg.extension_id)); mark ledger rows
+       deactivated_at; reload frontend bundle ETag.
+    5. DB objects are NOT dropped — schema removal requires explicit
+       contract-phase migration in a follow-up release.
+  acceptance_criteria:
+    - "Boot with DIBASO_DISABLE_EXAMPLES=1: no customer entity/route/key/code exists."
+    - "Boot with examples enabled: customer entities/keys/codes available in en+de."
+    - "Two tenants with different active snapshots see different bundles via /v1/ui/labels/de?scope=active."
+    - "optional_fields no longer queries information_schema; reads from snapshot."
+
+# --- E7: operational quality / CI gates ------------------------------------
+e7_ci_quality_spec:
+  files_to_create:
+    - "tests/lint/test_i18n_key_reference_coverage.py"
+    - "tests/lint/test_no_raw_app_error_messages.py"   # owned by E3, gated here
+    - "tests/lint/test_extension_manifest_schema.py"
+    - "tests/lint/test_catalog_placeholder_parity.py"
+    - "tests/observability/test_missing_key_telemetry_emitted.py"
+    - "docs/agents/skills/extension_package_pattern.md"
+    - "docs/development/extension_i18n_authoring.md"
+  ci_gates:
+    - id: G1
+      gate: "Framework + extension catalog en/de key parity"
+      tooling: "tests/lint/test_ui_messages_key_parity.py + new test_catalog_placeholder_parity"
+    - id: G2
+      gate: "No raw AppError English messages outside allowlist (must be empty)"
+      tooling: "tests/lint/test_no_raw_app_error_messages.py"
+    - id: G3
+      gate: "Manifest JSON-schema validation for all examples/*/extension.manifest.json"
+      tooling: "tests/lint/test_extension_manifest_schema.py"
+    - id: G4
+      gate: "Hardcoded-string scanner expanded to apps/ui_shell/src/**/*.svelte and packages/*/src/**/*.svelte"
+      tooling: "scripts/check_no_hardcoded_strings.py (rewritten)"
+    - id: G5
+      gate: "Missing-key telemetry surfaces fewer than N events per CI e2e run"
+      tooling: "tests/observability/test_missing_key_telemetry_emitted.py"
+  telemetry_event_shape: |
+    {
+      "event": "i18n.missing_key",
+      "key": "page.foo.bar",
+      "locale": "de-DE",
+      "owner_expected": "framework"|"customer-notes"|"unknown",
+      "request_id": "...",
+      "tenant_id": "...",
+      "snapshot_id": "..."
+    }
+
+# --- E8: Compute isolation boundaries --------------------------------------
+e8_compute_isolation_spec:
+  files_to_modify:
+    - "libs/dibaso_composition/src/dibaso_composition/manifest.py"
+    - "libs/dibaso_composition/src/dibaso_composition/validator.py"
+  files_to_create:
+    - "tests/unit/test_extension_compute_isolation.py"
+  validation_rules:
+    no_python_code: "Reject any extension capsule containing `.py` files to enforce zero-in-process-execution."
+    valid_mcp_config: "Extension manifest `artifacts.mcp` must reference valid configuration dictating endpoint, token management, and permitted tool scopes."
+  acceptance_criteria:
+    - "Activating an extension with `.py` scripts throws EXT_COMPUTE_VIOLATION."
+    - "Successfully loading an extension with an MCP declaration registers the tools via AI runtime without executing arbitrary code."
+
+stable_error_codes_added_by_this_plan:
+  - "EXT_COMPUTE_VIOLATION"      # E8
+  - "EXT_FORBIDDEN_PREFIX"       # E1
+  - "EXT_I18N_PARITY"            # E2
+  - "EXT_I18N_PLACEHOLDER"       # E2
+  - "EXT_I18N_NAMESPACE"         # E2
+  - "EXT_I18N_COLLISION"         # E2
+  - "EXT_MIGRATION_DRIFT"        # E2b
+  - "EXT_MIGRATION_FORBIDDEN_REF"  # E2b
+  - "EXT_CONFLICT"               # E0
+  - "EXT_BREAKS"                 # E0
+  - "EXT_REPLACED"               # E0
+  - "EXT_DEACTIVATION_BLOCKED"   # E6
+  - "INTERNAL_UNEXPECTED"        # E3
+  - "VALIDATION_INVALID"         # E3
+  # All require en + de entries in error_messages catalogs.
+
+icu_messageformat_decision:
+  decision: "Keep simple {placeholder} interpolation + _one/_other plural keys for the en/de scope. Re-evaluate only when (a) a third language with non-binary plural rules is added (Polish, Arabic, Russian) or (b) gendered text becomes a requirement."
+  rationale: "ICU MessageFormat adds parser/runtime cost and authoring friction. en+de plural rules are isomorphic to _one/_other. CLDR plural rule lookup can be added behind the t() helper without breaking the contract."
+  forward_compatible_api: "t(key, params) signature is stable; an ICU backend can be swapped in by replacing the resolver implementation when needed."
+
+supply_chain_signing_decision:
+  decision: "Phase E0 reserves a `signature` manifest field but verification is optional in dev. Production deployments enable DIBASO_REQUIRE_PACKAGE_SIGNATURES=1 which makes activator.execute_plan refuse unsigned packages."
+  algorithm: "ed25519 signature over canonical JSON (sorted keys) of (extension_id, version, artifact_checksums)."
+  trust_root: "Configured set of public keys per environment; rotation through ledger.add_trusted_key entries."

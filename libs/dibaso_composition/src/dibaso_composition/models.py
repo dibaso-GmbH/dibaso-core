@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field, asdict
-from typing import Any, Literal
+from typing import Any, Literal, Mapping
 
 
 ConflictSeverity = Literal["ERROR", "WARNING"]
@@ -11,6 +11,46 @@ MigrationClass = Literal[
     "DESTRUCTIVE",
     "MANUAL",
 ]
+
+DependencyKind = Literal[
+    "depends",
+    "pre_depends",
+    "recommends",
+    "suggests",
+    "enhances",
+    "conflicts",
+    "replaces",
+    "breaks",
+]
+
+
+@dataclass(frozen=True)
+class DependencyEdge:
+    """A package-manager-style dependency edge (plan 160 E0)."""
+
+    target: str  # extension_id OR capability id
+    version: str | None = None  # version range spec ("^1.0", ">=1,<2", ...)
+    kind: DependencyKind = "depends"
+    reason: str | None = None
+
+    def to_dict(self) -> dict[str, Any]:
+        out: dict[str, Any] = {"target": self.target, "kind": self.kind}
+        if self.version:
+            out["version"] = self.version
+        if self.reason:
+            out["reason"] = self.reason
+        return out
+
+
+@dataclass(frozen=True)
+class CapabilityDecl:
+    """A capability/virtual-package this extension provides (plan 160 E0)."""
+
+    id: str
+    version: str
+
+    def to_dict(self) -> dict[str, Any]:
+        return {"id": self.id, "version": self.version}
 
 
 @dataclass(slots=True)
@@ -31,6 +71,30 @@ class ExtensionPackage:
     artifacts: dict[str, Any] = field(default_factory=dict)
     match_config: dict[str, Any] = field(default_factory=dict)
     root_dir: str = ""
+    # --- plan 160 E0 package-capsule fields ---
+    depends: tuple[DependencyEdge, ...] = ()
+    pre_depends: tuple[DependencyEdge, ...] = ()
+    recommends: tuple[DependencyEdge, ...] = ()
+    suggests: tuple[DependencyEdge, ...] = ()
+    enhances: tuple[DependencyEdge, ...] = ()
+    breaks: tuple[DependencyEdge, ...] = ()
+    replaces: tuple[DependencyEdge, ...] = ()
+    conflicts: tuple[DependencyEdge, ...] = ()
+    provides: tuple[CapabilityDecl, ...] = ()
+    signature: str | None = None
+    artifact_checksums: Mapping[str, str] = field(default_factory=dict)
+
+    def all_dependency_edges(self) -> tuple[DependencyEdge, ...]:
+        """Every declared edge, including conflicts_with normalised in."""
+        return (
+            *self.depends,
+            *self.pre_depends,
+            *self.recommends,
+            *self.suggests,
+            *self.enhances,
+            *self.breaks,
+            *self.replaces,
+        )
 
 
 @dataclass(slots=True)
@@ -82,6 +146,8 @@ class ActivationPlan:
     snapshot: EffectiveSnapshot
     requires_hitl: bool
     auto_promote_eligible: bool
+    admission: dict[str, Any] | None = None
+    admission_facts: dict[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -98,4 +164,6 @@ class ActivationPlan:
             "snapshot": self.snapshot.to_dict(),
             "requires_hitl": self.requires_hitl,
             "auto_promote_eligible": self.auto_promote_eligible,
+            "admission": self.admission,
+            "admission_facts": self.admission_facts,
         }

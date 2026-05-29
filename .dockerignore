@@ -20,3 +20,7 @@ coverage/
 .DS_Store
 artifact-manifest.json
 RELEASE_NOTES.md
+.tmp_garage_data/
+**/*.mdb
+target/
+crates/target/

@@ -8,6 +8,9 @@
     "customer"
   ],
   "dependencies": [],
+  "depends": [
+    {"target": "customer-core", "version": "^1.0"}
+  ],
   "before": [],
   "after": [],
   "conflicts_with": [],
@@ -38,7 +41,28 @@
       "mcp/customer.read.tool.diff.json",
       "mcp/customer.update.tool.diff.json"
     ],
-    "sql_migration": "sql/20260226_0001_add_notes_to_customer_profile_ext.sql",
+    "e2e_scenarios": "tests/e2e_scenarios.json",
+    "i18n": {
+      "namespace_prefixes": ["customer_notes."],
+      "ui": {
+        "en": "i18n/ui.en.json",
+        "de": "i18n/ui.de.json"
+      },
+      "errors": {
+        "en": "i18n/errors.en.json",
+        "de": "i18n/errors.de.json"
+      }
+    },
+    "migrations": [
+      {
+        "id": "20260226_0001",
+        "path": "sql/20260226_0001_add_notes_to_customer_profile_ext.sql",
+        "kind": "sql",
+        "phase": "expand",
+        "classification": "ADDITIVE_SAFE",
+        "checksum": "sha256:662188fc4b30f1cfa02798596b9e167e090961bdaa211ee8a7e9046e9203d430"
+      }
+    ],
     "tests": "tests/generated_test_plan.json"
   },
   "catalog_metadata": {

@@ -30,6 +30,19 @@ import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
+
+# Plan 152 P3 — the scanner covers every user-facing Svelte surface, not just
+# the legacy lib/ui directory. Scope globs are resolved relative to REPO_ROOT.
+SCAN_GLOBS = (
+    "apps/ui_shell/src/routes/**/*.svelte",
+    "apps/ui_shell/src/lib/ui/*.svelte",
+    "apps/ui_shell/src/lib/components/*.svelte",
+    "packages/dibaso-chat/src/**/*.svelte",
+    "packages/dibaso-grid/src/**/*.svelte",
+    "packages/dibaso-ui-renderer/src/**/*.svelte",
+)
+
+# Back-compat alias used by older callers / tests.
 SCAN_DIR = REPO_ROOT / "apps" / "ui_shell" / "src" / "lib" / "ui"
 
 # Allowlist of paths we never scan.
@@ -82,12 +95,23 @@ def is_suspect_line(line: str) -> str | None:
     return None
 
 
+def _iter_scan_files() -> list[Path]:
+    """Resolve every Svelte file in the P3 scan scope (deduped, sorted)."""
+    seen: set[Path] = set()
+    for glob in SCAN_GLOBS:
+        for path in REPO_ROOT.glob(glob):
+            if path.is_file() and path.suffix == ".svelte":
+                seen.add(path)
+    return sorted(seen)
+
+
 def main() -> int:
-    if not SCAN_DIR.is_dir():
-        print(f"[check-no-hardcoded] {SCAN_DIR} not found", file=sys.stderr)
+    files = _iter_scan_files()
+    if not files:
+        print("[check-no-hardcoded] no Svelte files found in scan scope", file=sys.stderr)
         return 2
     failures: list[tuple[Path, int, str, str]] = []
-    for path in sorted(SCAN_DIR.glob("*.svelte")):
+    for path in files:
         if path.name in SKIP_FILES:
             continue
         for lineno, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
@@ -102,12 +126,12 @@ def main() -> int:
             print(f"    | {line}")
         print()
         print(
-            "Fix: replace with t('ui.…') from $lib/ui/i18n, or add "
+            "Fix: replace with t('ui.…')/$t('…') from the i18n runtime, or add "
             "`// i18n-ignore` (script) / `<!-- i18n-ignore -->` (template) "
             "to the offending line if the string is not user-visible."
         )
         return 1
-    print(f"[check-no-hardcoded] clean ({len(list(SCAN_DIR.glob('*.svelte')))} files scanned)")
+    print(f"[check-no-hardcoded] clean ({len(files)} files scanned)")
     return 0
 
 

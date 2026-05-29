@@ -1,0 +1,5 @@
+{
+  "BANK_ACCOUNT_INVALID_IBAN": "Die IBAN ist ungültig.",
+  "BANK_ACCOUNT_INVALID_BIC": "Der SWIFT/BIC ist ungültig.",
+  "BANK_ACCOUNT_MANDATE_REFERENCE_REQUIRED": "Bei aktiviertem Lastschriftverfahren ist eine Mandatsreferenz erforderlich."
+}

@@ -60,10 +60,7 @@ _OIDC_CACHE = _OidcCache()
 
 def _require_jose() -> None:
     if jwt is None:
-        raise AppError(
-            code="AUTH_DEPENDENCY_MISSING",
-            message="python-jose is required when DIBASO_AUTH_MODE=keycloak.",
-        )
+        raise AppError(code="AUTH_DEPENDENCY_MISSING")
 
 
 def _select_jwk(token: str, jwks: Mapping[str, Any]) -> Mapping[str, Any]:
@@ -71,15 +68,15 @@ def _select_jwk(token: str, jwks: Mapping[str, Any]) -> Mapping[str, Any]:
     headers = jwt.get_unverified_header(token)
     kid = headers.get("kid")
     if not kid:
-        raise AppError(code="AUTH_INVALID_TOKEN", message="Missing kid header")
+        raise AppError(code="AUTH_INVALID_TOKEN", meta={"reason": "missing_kid"})
 
     keys = jwks.get("keys", [])
     if not isinstance(keys, list):
-        raise AppError(code="AUTH_INVALID_TOKEN", message="Invalid JWKS format")
+        raise AppError(code="AUTH_INVALID_TOKEN", meta={"reason": "invalid_jwks"})
 
     key = next((k for k in keys if isinstance(k, dict) and k.get("kid") == kid), None)
     if not key:
-        raise AppError(code="AUTH_INVALID_TOKEN", message="Unknown kid")
+        raise AppError(code="AUTH_INVALID_TOKEN", meta={"reason": "unknown_kid"})
     return key
 
 

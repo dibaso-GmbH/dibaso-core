@@ -26,6 +26,7 @@ from .metrics import (
     record_hitl_decision,
     record_hitl_request,
     record_http_request,
+    record_i18n_missing_key,
     record_notification_delivery,
     record_worker_heartbeat,
     set_ai_circuit_open,
@@ -56,6 +57,7 @@ __all__ = [
     'record_http_request', 'record_notification_delivery', 'record_worker_heartbeat',
     'record_hitl_request', 'record_hitl_decision',
     'record_ec_probe', 'record_ec_degradation',
+    'record_i18n_missing_key',
     'set_ai_circuit_open', 'get_current_trace_id', 'get_current_span_id', 'set_span_error',
     'add_safe_span_attributes', 'start_named_span', 'redact_mapping', 'redact_value',
     'update_request_context', 'log_call', 'logged_block'

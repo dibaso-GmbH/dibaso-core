@@ -33,10 +33,7 @@ async def _require_pool() -> asyncpg.Pool:
 
 def _require_identity(ctx: SecurityContext) -> tuple[str, str]:
     if ctx.tenant_id is None or ctx.principal_id is None:
-        raise AppError(
-            "AUTH_INVALID_CONTEXT",
-            "Web push notifications require both tenant and principal identifiers in the security context.",
-        )
+        raise AppError("AUTH_INVALID_CONTEXT")
     return str(ctx.tenant_id), str(ctx.principal_id)
 
 
@@ -198,10 +195,7 @@ async def send_test_push_notification(
     tenant_id, principal_id = _require_identity(ctx)
     config = WebPushConfig.from_env()
     if config is None:
-        raise AppError(
-            "WEB_PUSH_NOT_CONFIGURED",
-            "Web push notifications are not configured. Run scripts/generate_vapid_keys.py and set the VAPID environment variables first.",
-        )
+        raise AppError("WEB_PUSH_NOT_CONFIGURED")
 
     # catalog: platform.push_subscription/list
     sql = """
@@ -215,10 +209,7 @@ async def send_test_push_notification(
     async with rls_connection(pool, ctx) as conn:
         rows = await conn.fetch(sql, tenant_id, principal_id)
         if not rows:
-            raise AppError(
-                "WEB_PUSH_SUBSCRIPTION_NOT_FOUND",
-                "No registered push subscriptions were found for the current user.",
-            )
+            raise AppError("WEB_PUSH_SUBSCRIPTION_NOT_FOUND")
 
         payload = build_web_push_payload(
             title=body.title,

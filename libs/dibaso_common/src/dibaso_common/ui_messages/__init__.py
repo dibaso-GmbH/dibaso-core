@@ -26,8 +26,12 @@ from typing import Any
 
 __all__ = [
     "available_locales",
+    "clear_owner",
     "clear_registered_catalogs",
     "load_catalog",
+    "merged_catalog",
+    "owner_of",
+    "ownership_map",
     "registered_catalogs",
     "register_catalog",
     "resolve",
@@ -77,9 +81,12 @@ def register_catalog(
     extension text cannot silently override framework text or another
     extension's text.
     """
+    from dibaso_common.ownership import assert_extension_ui_key
+
     catalog = _EXTENSION_CATALOGS[locale]
     base = load_catalog(locale)
     for key, value in messages.items():
+        assert_extension_ui_key(key, owner=owner)
         existing = catalog.get(key)
         if existing is not None and existing[1] != value:
             raise ValueError(
@@ -97,12 +104,65 @@ def clear_registered_catalogs() -> None:
     _EXTENSION_CATALOGS.clear()
 
 
+def clear_owner(owner: str) -> None:
+    """Remove all UI labels registered by *owner* across every locale.
+
+    Used on extension deactivation (plan 160 E6) so a removed extension's
+    keys drop out of :func:`merged_catalog` after a snapshot reload.
+    """
+    for catalog in _EXTENSION_CATALOGS.values():
+        for key in [k for k, (own, _) in catalog.items() if own == owner]:
+            del catalog[key]
+
+
+def owner_of(key: str, locale: str | None = None) -> str:
+    """Return the owner of *key* ('framework' for base-catalog keys)."""
+    loc = locale or _DEFAULT_LOCALE
+    ext = _EXTENSION_CATALOGS.get(loc, {})
+    if key in ext:
+        return ext[key][0]
+    ext_en = _EXTENSION_CATALOGS.get(_DEFAULT_LOCALE, {})
+    if key in ext_en:
+        return ext_en[key][0]
+    if key in load_catalog(_DEFAULT_LOCALE) or key in load_catalog(loc):
+        return "framework"
+    return "unknown"
+
+
+def ownership_map(locale: str) -> dict[str, str]:
+    """Return ``{key: owner}`` for the merged bundle of *locale*."""
+    return {key: owner_of(key, locale) for key in merged_catalog(locale)}
+
+
 def registered_catalogs() -> dict[str, dict[str, str]]:
     """Return registered extension catalogs without owner metadata."""
     return {
         locale: {key: value for key, (_, value) in catalog.items()}
         for locale, catalog in _EXTENSION_CATALOGS.items()
     }
+
+
+def merged_catalog(locale: str) -> dict[str, str]:
+    """Return the full key->template map for ``locale`` with English fallback.
+
+    Used by the ``GET /v1/ui/labels/{locale}`` endpoint to ship a single
+    bundle to the UI. Extension-registered keys win over the framework
+    base catalog only when they were registered for the requested locale.
+
+    The requested locale is resolved through the same fallback chain as
+    :func:`resolve` (e.g. ``de-DE`` -> ``de`` -> ``en``) so a region-tagged
+    locale still picks up its language catalog and registered extension
+    keys.
+    """
+    chain = _locale_chain(locale)
+    merged: dict[str, str] = {}
+    # Apply from least- to most-specific so the requested locale wins.
+    for loc in reversed(chain):
+        merged.update(load_catalog(loc))
+        merged.update(
+            {k: v for k, (_, v) in _EXTENSION_CATALOGS.get(loc, {}).items()}
+        )
+    return merged
 
 
 def resolve(key: str, locale: str | None = None, **meta: Any) -> str:

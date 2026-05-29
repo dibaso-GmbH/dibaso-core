@@ -30,6 +30,7 @@ from dibaso_workflows.contracts.statuses import (
 )
 from dibaso_workflows.runtime import compute_retry_at
 from dibaso_workflows.contracts.dsl import RetryPolicy
+from dibaso_workflows.contracts.engine import build_task_input_envelope
 
 # Pre-rendered once at import time — the enum set is closed.
 _TERMINAL_RUN_STATUSES_SQL = sql_status_list(TERMINAL_RUN_STATUSES)
@@ -122,14 +123,20 @@ async def complete_task(
     WHERE task_id = $1
     """
     async with rls_connection(pool, ctx) as conn:
-        await conn.execute(sql, task_id, now, output_json)
+        await conn.execute(
+            sql, task_id, now,
+            json.dumps(output_json) if output_json is not None else None,
+        )
 
     # Also close the latest attempt
     sql_attempt = """
     UPDATE workflow.biz_task_attempt
     SET status = 'COMPLETED', ended_at = $2
-    WHERE task_id = $1 AND ended_at IS NULL
-    ORDER BY attempt_no DESC LIMIT 1
+    WHERE attempt_id = (
+        SELECT attempt_id FROM workflow.biz_task_attempt
+        WHERE task_id = $1 AND ended_at IS NULL
+        ORDER BY attempt_no DESC LIMIT 1
+    )
     """
     async with rls_connection(pool, ctx) as conn:
         await conn.execute(sql_attempt, task_id, now)
@@ -179,7 +186,10 @@ async def fail_task(
         WHERE task_id = $1
         """
         async with rls_connection(pool, ctx) as conn:
-            await conn.execute(sql_update, task_id, retry_at, error, error_json)
+            await conn.execute(
+                sql_update, task_id, retry_at, error,
+                json.dumps(error_json) if error_json is not None else None,
+            )
     else:
         new_status = TaskStatus.FAILED
         sql_update = """
@@ -188,7 +198,10 @@ async def fail_task(
         WHERE task_id = $1
         """
         async with rls_connection(pool, ctx) as conn:
-            await conn.execute(sql_update, task_id, now, error, error_json)
+            await conn.execute(
+                sql_update, task_id, now, error,
+                json.dumps(error_json) if error_json is not None else None,
+            )
 
     # Close the latest attempt
     sql_attempt = """
@@ -253,8 +266,9 @@ async def emit_run_event(
     sql = """
     INSERT INTO workflow.biz_run_event
         (tenant_id, run_id, task_id, event_type, from_status, to_status,
-         actor, data_json, trace_id, event_key, source_engine)
-    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+         actor, data_json, trace_id, event_key, source_engine,
+         node_key, attempt_no)
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
     ON CONFLICT (tenant_id, run_id, event_key) WHERE event_key IS NOT NULL
         DO NOTHING
     RETURNING event_id
@@ -265,6 +279,7 @@ async def emit_run_event(
             from_status, to_status, actor,
             json.dumps(data_json) if data_json is not None else None,
             trace_id, event_key, source_engine,
+            node_key, attempt_no,
         )
     return row["event_id"] if row else None
 
@@ -378,15 +393,25 @@ async def materialize_next_tasks(
 ) -> list[str]:
     """Insert ``biz_task_instance`` rows for nodes that are now ready.
 
-    Idempotent under the ``(tenant_id, run_id, node_key, attempt=0)`` unique
-    constraint already present on ``biz_task_instance``. Respects the run's
-    ``cancellation_requested_at`` flag: when cancellation is requested, no
-    new downstream tasks are materialized.
+    Gateway-aware: when a gateway becomes reachable (its predecessor task has
+    completed/approved), its outgoing branch is selected by evaluating the
+    edge ``condition_cel`` against the run context (run input + completed task
+    outputs), the decision is recorded as an append-only ``GATEWAY_DECISION``
+    event, and only the chosen downstream branch is materialized.
 
-    Returns the list of ``node_key`` values that were newly inserted.
+    Idempotent under the ``(tenant_id, run_id, node_key, iteration)`` unique
+    constraint on ``biz_task_instance``. Respects the run's
+    ``cancellation_requested_at`` flag. Returns newly inserted ``node_key``s.
     """
-    from dibaso_workflows.contracts.dsl import GatewayNode, TaskNode, TimerNode, SubworkflowNode
-    from dibaso_workflows.runtime import compute_next_tasks
+    from dibaso_workflows.contracts.dsl import GatewayNode, TaskNode
+    from dibaso_workflows.runtime import (
+        compute_ready_tasks,
+        evaluate_gateway,
+        forward_reached,
+        loop_body_task_nodes,
+        loop_continue_exit_targets,
+        select_gateway_branch,
+    )
 
     clock = clock or _DEFAULT_CLOCK
     now = clock.now()
@@ -395,26 +420,246 @@ async def materialize_next_tasks(
     if await is_run_cancellation_requested(pool, ctx, run_id):
         return []
 
-    # Read current task statuses for the run
-    sql_statuses = """
-    SELECT node_key, status FROM workflow.biz_task_instance WHERE run_id = $1
+    # Read current task statuses + completed outputs + the run input.
+    sql_tasks = """
+    SELECT node_key, iteration, status, output_json
+    FROM workflow.biz_task_instance WHERE run_id = $1
+    """
+    sql_run = "SELECT input_json FROM workflow.biz_workflow_run WHERE run_id = $1"
+    sql_decisions = """
+    SELECT node_key, data_json FROM workflow.biz_run_event
+    WHERE run_id = $1 AND event_type = 'GATEWAY_DECISION'
+    """
+    sql_loop_events = """
+    SELECT node_key, attempt_no, event_type FROM workflow.biz_run_event
+    WHERE run_id = $1 AND event_type IN ('LOOP_CONTINUE', 'LOOP_EXIT')
     """
     async with rls_connection(pool, ctx) as conn:
-        rows = await conn.fetch(sql_statuses, run_id)
-    task_statuses = {r["node_key"]: TaskStatus(r["status"]) for r in rows}
+        task_rows = await conn.fetch(sql_tasks, run_id)
+        run_row = await conn.fetchrow(sql_run, run_id)
+        decision_rows = await conn.fetch(sql_decisions, run_id)
+        loop_event_rows = await conn.fetch(sql_loop_events, run_id)
 
-    ready = compute_next_tasks(task_statuses, compiled)
-    if not ready:
-        return []
+    _SATISFIED = (TaskStatus.COMPLETED, TaskStatus.APPROVED, TaskStatus.REJECTED)
+
+    # Group rows by node_key: the latest iteration drives readiness; all
+    # satisfied iterations feed the accumulation context (I2 / FIT-GAP-07).
+    rows_by_node: dict[str, list[Any]] = {}
+    for r in task_rows:
+        rows_by_node.setdefault(r["node_key"], []).append(r)
+
+    task_statuses: dict[str, TaskStatus] = {}
+    max_iteration: dict[str, int] = {}
+    for nk, rows in rows_by_node.items():
+        latest = max(rows, key=lambda x: x["iteration"])
+        task_statuses[nk] = TaskStatus(latest["status"])
+        max_iteration[nk] = latest["iteration"]
+
+    # Accumulation context: each node maps to its last output's keys (flat,
+    # backward-compatible) PLUS ``last`` and ``accumulated`` (the ordered list
+    # of every satisfied iteration's output) so CEL list macros can aggregate
+    # across loop iterations, e.g. ``sum(robot_pick.accumulated.map(o, o.qty))``.
+    upstream: dict[str, Any] = {}
+    for nk, rows in rows_by_node.items():
+        accumulated: list[Any] = []
+        for r in sorted(rows, key=lambda x: x["iteration"]):
+            if TaskStatus(r["status"]) in _SATISFIED:
+                out = r["output_json"]
+                if isinstance(out, str):
+                    out = json.loads(out)
+                accumulated.append(out or {})
+        if not accumulated:
+            continue
+        last = accumulated[-1]
+        node_ctx: dict[str, Any] = dict(last) if isinstance(last, dict) else {"value": last}
+        node_ctx["last"] = last
+        node_ctx["accumulated"] = accumulated
+        upstream[nk] = node_ctx
+
+    run_input = run_row["input_json"] if run_row else None
+    if isinstance(run_input, str):
+        run_input = json.loads(run_input)
+    run_input = run_input or {}
+
+    # CEL context: run inputs at top level, an ``inputs`` alias, and each
+    # completed node's output addressable by node_key (e.g. static_admission.verdict).
+    context_json: dict[str, Any] = {**run_input, "inputs": run_input, **upstream}
+
+    gateway_decisions: dict[str, str] = {}
+    for r in decision_rows:
+        data = r["data_json"]
+        if isinstance(data, str):
+            data = json.loads(data)
+        chosen = (data or {}).get("chosen")
+        if r["node_key"] is not None and chosen is not None:
+            gateway_decisions[r["node_key"]] = str(chosen)
+
+    # Loop decisions already taken, keyed (gateway_node_key, iteration).
+    decided_loop_iters: set[tuple[str, int]] = set()
+    for r in loop_event_rows:
+        if r["node_key"] is not None and r["attempt_no"] is not None:
+            decided_loop_iters.add((r["node_key"], int(r["attempt_no"])))
+
+
+    # Resolve any newly-reachable, undecided gateways to a fixpoint, recording
+    # each decision as an append-only event.
+    from dibaso_workflows.contracts.engine import format_event_key
+
+    edges = compiled.definition.edges
+    changed = True
+    while changed:
+        changed = False
+        reached = forward_reached(task_statuses, compiled, gateway_decisions)
+        for nk in compiled.topological_order:
+            node = compiled.nodes[nk]
+            if not isinstance(node, GatewayNode):
+                continue
+            if nk not in reached or nk in gateway_decisions:
+                continue
+            out_edges = [e for e in edges if e.from_node == nk]
+            target = select_gateway_branch(node, out_edges, context_json)
+            if target is None:
+                continue
+            gateway_decisions[nk] = target
+            event_key = format_event_key(run_id, nk, 0, "GATEWAY_DECISION")
+            await emit_run_event(
+                pool, ctx,
+                tenant_id=tenant_id,
+                run_id=run_id,
+                event_type="GATEWAY_DECISION",
+                actor=actor,
+                node_key=nk,
+                data_json={"chosen": target},
+                event_key=event_key,
+            )
+            changed = True
 
     inserted: list[str] = []
-    sql_insert = """
+
+    # ── Loop gateways (I2 / FIT-GAP-07) ───────────────────────────────────
+    # A loop gateway re-materializes its (single-node) body at the next
+    # iteration while ``loop_condition_cel`` holds, accumulating each
+    # iteration's output. When the condition is false it records the exit
+    # branch as a normal gateway decision so the DAG proceeds past the loop.
+    sql_loop_insert = """
     INSERT INTO workflow.biz_task_instance
-        (tenant_id, run_id, node_key, status, actor_kind,
+        (tenant_id, run_id, node_key, iteration, status, actor_kind,
          assignee_kind, assignee_ref, max_attempts, retry_policy_json,
          timeout_seconds, input_json, created_by)
-    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
-    ON CONFLICT (tenant_id, run_id, node_key, attempt) DO NOTHING
+    VALUES ($1, $2, $3, $4, 'QUEUED', $5, $6, $7, $8, $9, $10, $11, $12)
+    ON CONFLICT (tenant_id, run_id, node_key, iteration) DO NOTHING
+    RETURNING task_id, node_key
+    """
+    for nk in compiled.topological_order:
+        node = compiled.nodes[nk]
+        if not isinstance(node, GatewayNode) or node.gateway_type != "loop":
+            continue
+        reached = forward_reached(task_statuses, compiled, gateway_decisions)
+        if nk not in reached or nk in gateway_decisions:
+            continue
+        body = loop_body_task_nodes(compiled, nk)
+        if not body:
+            continue
+        # Body must be fully materialized, iteration-aligned, and satisfied.
+        body_iters = [max_iteration.get(b) for b in body]
+        if any(i is None for i in body_iters) or len(set(body_iters)) != 1:
+            continue
+        cur_iter = int(body_iters[0])
+        if not all(task_statuses.get(b) in _SATISFIED for b in body):
+            continue
+        if (nk, cur_iter) in decided_loop_iters:
+            continue
+
+        branch = evaluate_gateway(node, context_json)  # "continue" | "exit"
+        if branch == "continue":
+            new_iter = cur_iter + 1
+            for b in body:
+                b_node = compiled.nodes[b]
+                retry_policy_json = (
+                    b_node.retry_policy.model_dump() if b_node.retry_policy else None
+                )
+                timeout_seconds = (
+                    b_node.timeout_policy.timeout_seconds if b_node.timeout_policy else None
+                )
+                max_attempts = b_node.retry_policy.max_attempts if b_node.retry_policy else 3
+                body_input = build_task_input_envelope(
+                    task_kind=b_node.task_kind,
+                    mapping=dict(b_node.input_mapping) if b_node.input_mapping else {},
+                    run_input=run_input,
+                    upstream=upstream,
+                )
+                async with rls_connection(pool, ctx) as conn:
+                    row = await conn.fetchrow(
+                        sql_loop_insert,
+                        tenant_id, run_id, b, new_iter, b_node.actor_kind,
+                        b_node.assignee_kind, b_node.assignee_ref, max_attempts,
+                        json.dumps(retry_policy_json) if retry_policy_json is not None else None,
+                        timeout_seconds, json.dumps(body_input), actor,
+                    )
+                if row is not None:
+                    inserted.append(b)
+                    await emit_run_event(
+                        pool, ctx,
+                        tenant_id=tenant_id,
+                        run_id=run_id,
+                        task_id=row["task_id"],
+                        event_type="TASK_QUEUED",
+                        to_status="QUEUED",
+                        actor=actor,
+                        node_key=b,
+                        attempt_no=new_iter,
+                        event_key=format_event_key(run_id, b, new_iter, "TASK_QUEUED"),
+                    )
+            await emit_run_event(
+                pool, ctx,
+                tenant_id=tenant_id,
+                run_id=run_id,
+                event_type="LOOP_CONTINUE",
+                actor=actor,
+                node_key=nk,
+                attempt_no=cur_iter,
+                data_json={"iteration": cur_iter, "next_iteration": new_iter},
+                event_key=format_event_key(run_id, nk, cur_iter, "LOOP_CONTINUE"),
+            )
+        else:
+            _, exit_target = loop_continue_exit_targets(compiled, nk)
+            if exit_target is not None:
+                gateway_decisions[nk] = exit_target
+                await emit_run_event(
+                    pool, ctx,
+                    tenant_id=tenant_id,
+                    run_id=run_id,
+                    event_type="GATEWAY_DECISION",
+                    actor=actor,
+                    node_key=nk,
+                    data_json={"chosen": exit_target},
+                    event_key=format_event_key(run_id, nk, cur_iter, "GATEWAY_DECISION"),
+                )
+            await emit_run_event(
+                pool, ctx,
+                tenant_id=tenant_id,
+                run_id=run_id,
+                event_type="LOOP_EXIT",
+                actor=actor,
+                node_key=nk,
+                attempt_no=cur_iter,
+                data_json={"iteration": cur_iter},
+                event_key=format_event_key(run_id, nk, cur_iter, "LOOP_EXIT"),
+            )
+        decided_loop_iters.add((nk, cur_iter))
+
+    ready = compute_ready_tasks(task_statuses, compiled, gateway_decisions)
+    if not ready:
+        return inserted
+
+
+    sql_insert = """
+    INSERT INTO workflow.biz_task_instance
+        (tenant_id, run_id, node_key, iteration, status, actor_kind,
+         assignee_kind, assignee_ref, max_attempts, retry_policy_json,
+         timeout_seconds, input_json, created_by)
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+    ON CONFLICT (tenant_id, run_id, node_key, iteration) DO NOTHING
     RETURNING task_id, node_key
     """
     sql_event_task = """
@@ -427,10 +672,6 @@ async def materialize_next_tasks(
     """
     for node_key in ready:
         node = compiled.nodes[node_key]
-        # Skip gateways/timers/subworkflows here — they are not "task instances"
-        # in the executor sense; subsequent phases handle them. For MVP we
-        # only materialize TaskNode entries; gateways are evaluated by the
-        # worker loop separately.
         if not isinstance(node, TaskNode):
             continue
         retry_policy_json = (
@@ -442,16 +683,19 @@ async def materialize_next_tasks(
         max_attempts = (
             node.retry_policy.max_attempts if node.retry_policy else 3
         )
-        input_json: dict[str, Any] = {"task_kind": node.task_kind}
-        if node.input_mapping:
-            input_json["mapping"] = dict(node.input_mapping)
-
-        from dibaso_workflows.contracts.engine import format_event_key
+        # Canonical task-input envelope (FIT-GAP-03): identical shape for root
+        # and downstream tasks so handlers do not special-case position.
+        input_json = build_task_input_envelope(
+            task_kind=node.task_kind,
+            mapping=dict(node.input_mapping) if node.input_mapping else {},
+            run_input=run_input,
+            upstream=upstream,
+        )
 
         async with rls_connection(pool, ctx) as conn:
             row = await conn.fetchrow(
                 sql_insert,
-                tenant_id, run_id, node_key, "QUEUED", node.actor_kind,
+                tenant_id, run_id, node_key, 0, "QUEUED", node.actor_kind,
                 node.assignee_kind, node.assignee_ref,
                 max_attempts,
                 json.dumps(retry_policy_json) if retry_policy_json is not None else None,

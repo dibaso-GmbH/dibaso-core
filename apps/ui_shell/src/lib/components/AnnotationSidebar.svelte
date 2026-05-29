@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { t } from '$lib/stores/i18n';
   import {
     createAnnotation,
     getAnnotations,
@@ -48,12 +49,12 @@
 </script>
 
 <section class="annotation-sidebar">
-  <h4>Annotations</h4>
+  <h4>{$t('annotation.title')}</h4>
 
   {#if loading}
-    <p class="muted">Loading…</p>
+    <p class="muted">{$t('common.state.loading')}</p>
   {:else if annotations.length === 0}
-    <p class="muted">No annotations on this resource.</p>
+    <p class="muted">{$t('annotation.empty')}</p>
   {:else}
     <ul>
       {#each annotations as ann (ann.annotation_id)}
@@ -70,17 +71,17 @@
 
   <form on:submit|preventDefault={addAnnotation}>
     <select bind:value={selectorType}>
-      <option value="WHOLE_RESOURCE">Whole resource</option>
-      <option value="TEXT_QUOTE">Text quote</option>
-      <option value="TEXT_POSITION">Text position</option>
+      <option value="WHOLE_RESOURCE">{$t('annotation.target.whole_resource')}</option>
+      <option value="TEXT_QUOTE">{$t('annotation.target.text_quote')}</option>
+      <option value="TEXT_POSITION">{$t('annotation.target.text_position')}</option>
     </select>
 
     {#if selectorType === 'TEXT_QUOTE'}
-      <input type="text" bind:value={selectorExact} placeholder="Quoted text…" />
+      <input type="text" bind:value={selectorExact} placeholder={$t('annotation.placeholder.quoted_text')} />
     {/if}
 
-    <textarea bind:value={newBody} placeholder="Note (Markdown)…" rows="2"></textarea>
-    <button type="submit">Add annotation</button>
+    <textarea bind:value={newBody} placeholder={$t('annotation.placeholder.note')} rows="2"></textarea>
+    <button type="submit">{$t('annotation.action.add')}</button>
   </form>
 </section>
 

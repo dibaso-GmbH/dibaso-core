@@ -1,0 +1,611 @@
+# 165 — Extension package model + frontend i18n completion
+#
+# Consolidates all open work from the archived plans:
+#   152 — Frontend i18n hardening          (P3 P5 P6 P7 P8 P9 open)
+#   160 — Enterprise multilingual arch     (E0 E1 E2 E2b E3 E5 E7 E8 open; E4 E6 DONE)
+#   161 — Extension capsule migration      (M0–M5 all NOT_STARTED)
+#
+# Completed work that was in those plans is captured in the archive copies.
+# The plan 162 (extension runtime merge + test index) is also archived as COMPLETE.
+#
+# Goal: reach a state where
+#   * every extension owns its i18n + migration capsule with no central Python hooks;
+#   * the frontend renders the user's locale at first paint with no English flash;
+#   * AppError envelopes resolve in the request locale;
+#   * the runtime enforces ownership, checksum, and schema isolation invariants.
+#
+# Repository north star: dibaso-core should become a production-grade business
+# application platform where human operators and AI agents can author extension
+# packages, generate tests, run them in hermetic preview environments, and promote
+# them only through deterministic policy gates that prevent production breakage.
+# Agent output is treated as untrusted input until validated, signed, tested, and
+# approved. LLMs may propose and generate; deterministic services decide.
+
+schema_version: "1.0"
+plan_id: "extension_package_model_and_i18n_completion_v1"
+status: "DONE"
+last_updated: "2026-05-30"
+supersedes:
+  - "_devel/archive/152_frontend_i18n_hardening_plan.yaml"
+  - "_devel/archive/160_enterprise_multilingual_architecture_plan.yaml"
+  - "_devel/archive/161_extension_capsule_migration_plan.yaml"
+related_archived:
+  - "_devel/archive/162_extension_runtime_merge_and_test_index_plan.yaml"   # COMPLETE
+
+external_research_anchors_2026_05_29:
+  - id: SLSA_1_2
+    source: "https://slsa.dev/spec/v1.2/requirements"
+    relevance: |
+      Current SLSA splits supply-chain hardening into Source and Build tracks.
+      Artifact promotion must require provenance, a consistent hosted build,
+      and isolated/ephemeral build execution. Local workstation artifacts are
+      acceptable for dev preview only, not production activation.
+  - id: SIGSTORE
+    source: "https://docs.sigstore.dev/"
+    relevance: |
+      Production extension capsules should be signed and verifiable with an
+      identity-bound signature and transparency log entry. Keyless/ephemeral
+      signing (Cosign/Fulcio/Rekor model) avoids long-lived signing keys owned
+      by AI agents or developer laptops.
+  - id: NIST_SSDF
+    source: "https://csrc.nist.gov/Projects/ssdf"
+    relevance: |
+      SSDF groups secure development into Prepare, Protect, Produce, Respond.
+      Plan 165 must cover all four: prepared policy/tests, protected artifacts,
+      well-secured generated extensions, and vulnerability/quarantine response.
+  - id: OWASP_GENAI
+    source: "https://genai.owasp.org/resource/owasp-top-10-for-llm-applications-2025/"
+    relevance: |
+      Agent-authored extension generation must assume prompt injection,
+      excessive agency, insecure tool access, sensitive data disclosure, and
+      supply-chain manipulation risks. Agents must not receive direct DB,
+      activation, signing, or production deploy capabilities.
+  - id: OPA_POLICY_AS_CODE
+    source: "https://www.openpolicyagent.org/docs/latest/"
+    relevance: |
+      Extension admission should use policy-as-code over structured inputs
+      (manifest, SQL AST, UI diffs, MCP diffs, test evidence, provenance),
+      returning machine-readable deny reasons rather than ad hoc Python checks.
+  - id: WASM_SANDBOX
+    source: "https://webassembly.org/docs/security/"
+    relevance: |
+      If extensions eventually ship executable logic, the default execution
+      boundary should be Wasm or out-of-process MCP with declared capabilities,
+      quotas, and egress controls. In-process Python remains banned.
+  - id: POWER_PLATFORM_ALM
+    source: "https://learn.microsoft.com/en-us/power-platform/alm/overview-alm"
+    relevance: |
+      Business application platforms promote components through predictable ALM:
+      source control, build/test, environment pipelines, deployment control,
+      rollback, monitoring, and governance. Dibaso extensions need the same
+      lifecycle, not just manifest validation.
+
+architecture_comparison_2026_05_29:
+  aligned:
+    - "The repo already has the right deterministic/probabilistic split: AI agents use deterministic APIs; LLMs do not write business state directly."
+    - "Extension packages already carry manifests, metadata patches, UI diffs, MCP diffs, migrations, generated tests, and security posture."
+    - "Plan 162 closed the runtime rendering gap: ui_diffs are now applied to served views and extension-owned e2e scenarios are indexed by presence."
+    - "Existing CCF migration separation and platform.extension_migration_state already match the package-ledger direction."
+  gaps_for_north_star:
+    - "Plan 165 did not yet define an explicit AI-agent authoring workflow (intent -> generated capsule -> validation -> preview -> approval -> activation)."
+    - "Plan 165 did not yet require hermetic preview environments with seeded/synthetic data before promotion."
+    - "Plan 165 did not yet distinguish agent-authored tests from platform-owned conformance/adversarial tests; generated tests alone are not trustworthy."
+    - "Plan 165 did not yet require production-grade provenance/signing/SBOM verification for extension artifacts."
+    - "Plan 165 did not yet define canary/staged activation, quarantine, or rollback semantics for bad extensions."
+    - "Plan 165 still tolerates current example DB shortcuts (mdm schema extension tables, bank tables without RLS) as compatibility exceptions; those must be clearly non-production."
+
+clear_concerns_and_non_negotiables:
+  - id: C1_AGENT_OUTPUT_UNTRUSTED
+    concern: |
+      AI-generated manifests, SQL, UI diffs, MCP diffs, and tests are untrusted
+      until validated by deterministic schema validators, policy-as-code,
+      parser-backed analyzers, and platform-owned test suites. An agent must
+      never be able to mark its own extension safe.
+    required_gate: "No production activation without platform admission verdict = ALLOW and human/tenant-owner approval where policy requires it."
+  - id: C2_GENERATED_TESTS_CAN_BE_SELF_SERVING
+    concern: |
+      Extension-owned e2e scenarios are useful, but an AI agent can generate
+      tests that avoid the risky behavior it introduced. Promotion must require
+      platform-owned conformance, negative, lifecycle, tenant-isolation,
+      uninstall, and regression suites in addition to extension-owned tests.
+    required_gate: "Activated extension scenarios must ASSERT (not skip) in the preview stack; platform conformance suites must also pass."
+  - id: C3_SKIP_IS_NOT_EVIDENCE
+    concern: |
+      The presence-driven e2e index correctly skips absent extensions, but a
+      skipped required scenario is not evidence that an activated extension
+      works. Production promotion must know the intended active extension set
+      and fail if any required scenario skips.
+    required_gate: "Preview promotion runs index in required-mode for selected extensions: skip == failure."
+  - id: C4_LOCAL_ARTIFACTS_NOT_PRODUCTION_SAFE
+    concern: |
+      Local dev artifacts and direct filesystem examples are fine for iteration,
+      but production must consume immutable capsules from a trusted registry
+      with digest, SBOM, provenance, signature, and policy verdict.
+    required_gate: "Production activation rejects unsigned/unprovenanced capsules unless explicit dev mode is enabled."
+  - id: C5_DB_CHANGES_ARE_HIGHEST_BLAST_RADIUS
+    concern: |
+      Extension SQL can break tenant isolation or data availability. Existing
+      example tables in mdm and bank tables without RLS are compatibility debt,
+      not the desired production baseline.
+    required_gate: "New extension-owned tables require ext_<extension_id> schema, RLS/grants, ownership ledger, parser classification, dry-run, and rollback/deactivation policy."
+  - id: C6_RUNTIME_SNAPSHOT_RELOAD
+    concern: |
+      Plan 162's in-process overlay/i18n runtime is adequate for dev-fast and
+      tests, but production multi-worker runtimes need snapshot-scoped loading,
+      cache invalidation, and consistency rules so one worker cannot serve stale
+      labels/views after activation or deactivation.
+    required_gate: "Activation publishes a versioned snapshot; every runtime response carries/uses snapshot_id; workers reload or reject stale snapshots deterministically."
+  - id: C7_AGENT_TOOLING_BOUNDARY
+    concern: |
+      If AI agents can call broad shell/DB/network tools while authoring
+      extensions, they can bypass the extension contract. The authoring agent
+      should receive a narrow tool surface: generate capsule files, run preview
+      validation/test commands, and request promotion; never direct production
+      activation, direct SQL against production, or signing-key access.
+    required_gate: "Agent identities are separate from human approvers and build/signing identities; audit links every generated artifact to prompt, model, tools, and approvals."
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# LOCKED ARCHITECTURE DECISIONS (human-approved 2026-05-29)
+# These resolve the previously-open technology forks in Phase G.
+# ─────────────────────────────────────────────────────────────────────────────
+locked_decisions_2026_05_29:
+  - id: DEC_SIGNING
+    phase: G3
+    decision: "REAL Sigstore/Cosign for capsule signing + verification; CycloneDX SBOM; SLSA-style provenance attestation JSON."
+    implementation_note: |
+      Sign/verify via the `cosign` binary (subprocess). Keyless (Fulcio/Rekor)
+      where an OIDC issuer is reachable; key-pair signer for on-prem/offline.
+      AI agents NEVER hold signing keys. Because `cosign` may be absent in the
+      offline build sandbox, live signing/verification conformance tests are
+      gated behind binary availability (mirrors the DIBASO_AI_LIVE pattern);
+      the existing internal ed25519 `signing.py` remains the offline-dev signer
+      behind DIBASO_EXTENSION_DEV_MODE=1 and is NEVER accepted in production.
+  - id: DEC_POLICY
+    phase: G1
+    decision: "REAL OPA/Rego admission controller."
+    implementation_note: |
+      Rego policy bundle under `policy/extension_admission/`. Evaluator client
+      calls `opa eval` (subprocess) or an OPA sidecar over HTTP, with a
+      structured ExtensionAdmissionInput JSON and a structured verdict
+      (ALLOW/DENY/WARN + reason codes). Live policy conformance tests are gated
+      behind the `opa` binary; fixtures assert verdicts deterministically.
+  - id: DEC_PREVIEW
+    phase: G2
+    decision: "Hermetic preview = disposable Postgres schema + disposable tenant per preview, seeded with synthetic data."
+    implementation_note: |
+      Preview runner creates `preview_<run_id>` schema/tenant, activates the
+      candidate capsule against it, runs required-mode e2e + platform
+      conformance suites, captures preview_evidence.json, then drops the
+      schema/tenant. No production data is ever used.
+  - id: DEC_SEQUENCING
+    decision: "Foundations first (A → B-wiring → C/D/E/F), then G0–G6."
+
+# ─────────────────────────────────────────────────────────────────────────────
+# ARCHITECTURE: how phases are linked (dependency graph)
+# Each phase consumes the contracts produced by the phases it depends on.
+# This is the spine that makes 165 a single architecture, not a checklist.
+# ─────────────────────────────────────────────────────────────────────────────
+phase_dependency_graph:
+  A: []                       # capsules are the substrate everything else acts on
+  B: ["A"]                    # package model wires ledger/classifier over real capsules
+  C: []                       # locale AppError is independent (already DONE)
+  D: ["A"]                    # frontend renders capsule-owned i18n
+  E: ["D"]                    # telemetry/CI gates measure the migrated frontend
+  F: ["B"]                    # .py-ban + en-XA extend the package contract + i18n
+  G0: ["A", "B"]              # agent authoring emits capsules validated by the package model
+  G1: ["B", "G0"]             # admission consumes manifest+SQL-AST+ownership+evidence
+  G2: ["A", "B", "C", "D"]    # preview activates capsules and runs i18n/UI/error conformance
+  G3: ["B", "G1"]             # signing/provenance/SBOM verified alongside admission verdict
+  G4: ["G1", "G2", "G3"]      # state machine gates transitions on admission+preview+verifier
+  G5: ["A", "G4"]             # snapshot consistency serves the active set chosen by G4
+  G6: ["G1", "G2", "G3"]      # red-team proves admission+preview+verifier reject abuse
+architecture_linkage_narrative: |
+  The capsule (A) is the atom. The package model (B) is the deterministic
+  grammar that validates and orders capsules and is wired into the ONE
+  activation entrypoint so nothing reaches the runtime un-vetted. C/D/E/F make
+  the *running product* correct and observable in the user's locale. G then
+  layers the trust lifecycle ON TOP of that deterministic core: an authoring
+  agent (G0) can only emit capsules; admission (G1) + signing/provenance (G3)
+  decide if a capsule is even eligible; a hermetic preview (G2) proves it works
+  on disposable data with required-mode tests; a state machine (G4) gates every
+  promotion transition on those verdicts; snapshot consistency (G5) serves only
+  the approved active set per tenant; and a red-team suite (G6) continuously
+  proves the gates reject malicious/buggy agent output. The invariant across
+  the whole graph: LLMs may generate, deterministic services decide.
+
+current_state_truth_2026_05_29:
+  note: "Statuses below correct the stale NOT_STARTED labels after a ground-truth audit."
+  A: "DONE — manifests use namespace_prefixes array + depends:[customer-core]; structured migrations carry kind/phase/classification/checksum; customer-core (examples/customer_master_data_pack/customer_core) FIRST in _ACTIVE_EXTENSION_MANIFESTS; deprecated register_ui_label_catalogs/register_error_message_catalogs shims deleted; scripts/compute_extension_checksums.py + tests/lint/test_extension_manifest_schema.py added."
+  B: "DONE — activator.py wires SqlClassifier (parser-based, replaced token-grep _migration_class), load_migration_capsules (EXT_MIGRATION_DRIFT checksum + EXT_MIGRATION_FORBIDDEN_REF), resolve_dependencies (EXT_DEP_MISSING), OwnershipLedger (migration-id + created-table collisions), and EXT_SCHEMA_ISOLATION (public/reserved-schema rejection via framework_objects.is_schema_placement_allowed). 10 activator wiring tests in test_migration_separation.py."
+  C: "DONE — handler resolves via _request_locale; tests present. Only allowlist trim remains."
+  D: "PARTIAL — SSR hydration works; remaining: e/[entity]/[id] raw 'Editing/Viewing/Cancel/Edit', <html lang> hardcoded en, no ?scope=active, no bundleEtag/snapshotId."
+  E: "DONE — check_no_hardcoded_strings.py + key-parity exist; i18n-miss telemetry pipeline (frontend queue + backend sink + counter + audit + contract/e2e tests) landed E0."
+  F: "MISSING — no en-XA, no .py-ban in activator."
+  G: "MISSING — no admission/preview/signing-verify/state-machine/snapshot-in-response/red-team; tests/security/ absent."
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# PHASE A — Extension capsule migration (from 161 M0–M5)
+# Make each example extension a self-contained manifest-driven capsule so no
+# extension text or migration is registered through hardwired Python hooks.
+# ─────────────────────────────────────────────────────────────────────────────
+
+phases:
+  - id: A0
+    title: "Author customer-core base capsule"
+    status: "DONE"
+    source: "161 M0"
+    deliverables:
+      - "Create examples/customer_core_extension/ with manifest, i18n/ui/{en,de}.json (customer.* keys), i18n/errors/{en,de}.json (CUSTOMER_* codes), namespace_prefixes ['customer.']."
+      - "Relocate entity.customer.title/title_plural -> customer.entity.title/title_plural and CUSTOMER_INVALID_COUNTRY_CODE, CUSTOMER_INVALID_POSTAL_CODE, CUSTOMER_UPDATE_CONFLICT from central dibaso_examples catalogs into this capsule."
+      - "customer-core has no depends; all three field extensions add depends:[{target:'customer-core',version:'^1.0'}]."
+    tests:
+      - "tests/unit/test_extension_i18n_manifest_artifacts.py: customer-core registers customer.* in en+de and CUSTOMER_* codes."
+
+  - id: A1
+    title: "Migrate customer-notes capsule to manifest-driven i18n + structured migrations"
+    status: "DONE"
+    source: "161 M1"
+    deliverables:
+      - "Add i18n/ui/{en,de}.json (customer_notes.*) and i18n/errors/{en,de}.json (empty or n/a) under examples/customer_notes_extension/."
+      - "Add artifacts.i18n = {ui:{en,de}, errors:{en,de}, namespace_prefixes:['customer_notes.']} to manifest."
+      - "Convert sql_migration -> artifacts.migrations[{id:'20260226_0001',kind:sql,phase:expand,classification:ADDITIVE_SAFE,checksum:sha256:<hex>,owns:['mdm.customer_profile_ext.notes']}]."
+      - "Add depends:[{target:'customer-core',version:'^1.0'}]."
+    tests:
+      - "manifest validates against libs/dibaso_composition/schema/extension.manifest.schema.json."
+      - "checksum matches SHA-256 of the SQL file."
+
+  - id: A2
+    title: "Migrate customer-linkedin-profile capsule"
+    status: "DONE"
+    source: "161 M2"
+    deliverables:
+      - "i18n customer_linkedin.* + CUSTOMER_LINKEDIN_INVALID_URL error code (en+de)."
+      - "artifacts.i18n namespace_prefixes ['customer_linkedin.']."
+      - "Convert sql_migration -> structured migrations[0002_add_linkedin] with checksum + owns."
+      - "depends customer-core ^1.0; after customer-notes preserved."
+    tests:
+      - "Manifest schema valid; checksum verified."
+
+  - id: A3
+    title: "Migrate party-bank-accounts capsule"
+    status: "DONE"
+    source: "161 M3"
+    deliverables:
+      - "i18n bank_account.* + BANK_ACCOUNT_* error codes (en+de) moved from central catalog into capsule i18n/."
+      - "Collapse duplicate sql_migration + migrations[] into one structured migrations[{id:'20260226_0003',...}] with owns[] for all five mdm.* tables."
+      - "depends customer-core ^1.0; after notes+linkedin preserved."
+    tests:
+      - "Manifest schema valid; checksum matches SQL file."
+      - "No BANK_ACCOUNT_* codes remain in central dibaso_examples catalogs."
+
+  - id: A4
+    title: "Update bundles + delete central Python hooks"
+    status: "DONE"
+    source: "161 M4"
+    deliverables:
+      - "customer_master_data_pack + customer_bundle_extension include customer-core in pinned versions."
+      - "Delete libs/dibaso_examples/src/dibaso_examples/i18n/ catalogs (ui + errors)."
+      - "Delete register_ui_label_catalogs() and register_error_message_catalogs() hooks from libs/dibaso_examples."
+      - "core_api/main.py catalog activation goes exclusively through ExtensionI18nRuntime + manifest artifacts."
+    tests:
+      - "tests/integration/test_runtime_with_customer_example: customer + extension keys/codes available en+de."
+      - "tests/integration/test_runtime_without_customer_example: none registered."
+
+  - id: A5
+    title: "Checksum + schema validation pass for all capsules"
+    status: "DONE"
+    source: "161 M5"
+    deliverables:
+      - "scripts/compute_extension_checksums.py fills/refreshes every migration checksum in all examples/*/extension.manifest.json."
+      - "All examples/*/extension.manifest.json validate against the schema (add artifacts.i18n to the schema required fields)."
+    tests:
+      - "tests/lint/test_extension_manifest_schema.py green for all examples."
+      - "tests/unit/test_extension_migration_capsules.py checksums verified."
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# PHASE B — Enterprise extension package model (from 160 E0, E1, E2b)
+# Ownership ledger, rich dependency semantics, DB schema isolation, SQL
+# parser-based migration classification, and supply-chain checksums.
+# ─────────────────────────────────────────────────────────────────────────────
+
+  - id: B0
+    title: "Extension package contract — rich dependencies + ownership ledger"
+    status: "DONE"
+    source: "160 E0"
+    deliverables:
+      - "Extend dependency edge DependencyEdge(kind, target, version_range) to support depends/pre_depends/recommends/suggests/provides/conflicts/replaces/breaks/enhances semantics."
+      - "Add package ownership ledger: per-extension record of owned migration_ids, UI label key namespaces, error code prefixes, metadata patch keys, UI/MCP diff keys, DB objects, and runtime capabilities."
+      - "Extend manifest JSON schema (libs/dibaso_composition/schema/extension.manifest.schema.json) to require namespace_prefixes under artifacts.i18n and to validate dependency edge shapes."
+    tests:
+      - "Unit test standalone package resolution with no dependencies."
+      - "Unit test stacked package resolution through depends and provides."
+      - "Unit test conflicts/replaces/breaks block or redirect activation."
+
+  - id: B1
+    title: "Text ownership registry + extended catalog lint"
+    status: "DONE"
+    source: "160 E1"
+    deliverables:
+      - "Formal registry of allowed owner->key/code prefix mappings (framework FRAMEWORK_UI_PREFIXES + per-extension namespace_prefixes)."
+      - "Extend tests/lint/test_no_extension_keys_in_base_catalogs.py and test_catalog_ownership_isolation.py to cover ALL registered extension namespaces, not just the current customer/bank hardlist."
+      - "Ownership collision detection: activate fails if two extensions claim the same key namespace or error prefix."
+    tests:
+      - "Lint test rejects cross-owner key collision."
+      - "Lint test rejects extension key in framework base catalog."
+
+  - id: B2
+    title: "DB schema isolation + SQL parser migration classification"
+    status: "DONE"
+    source: "160 E2b"
+    deliverables:
+      - "NEW extension tables MUST be created in an ext_<extension_id> Postgres schema. Existing mdm.* tables from example extensions are allowed via explicit allowlist (TODO #SCHEMA-ISO for eventual relocation)."
+      - "Upgrade migration classifier from token grep to sqlglot SQL parser (already imported for SqlClassifier): classify ADDITIVE_SAFE, ADDITIVE_REQUIRES_BACKFILL, BACKFILL, DESTRUCTIVE, MANUAL, UNKNOWN per parsed statement."
+      - "Forbidden-object check: extension SQL that MUTATEs framework-owned tables (not listed in the extension point allowlist) fails activation."
+      - "Checksum drift detection: activation recomputes SHA-256 and fails if it differs from the manifest value."
+    tests:
+      - "Unit test asserting activation failure for an extension creating a table in public schema."
+      - "Unit test migration graph ordering within and across packages."
+      - "Unit test checksum drift fails activation."
+      - "Unit test extension SQL mutating framework-owned table is rejected."
+      - "Extend tests/unit/test_migration_separation.py."
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# PHASE C — Locale-aware AppError envelopes (from 160 E3)
+# ─────────────────────────────────────────────────────────────────────────────
+
+  - id: C0
+    title: "Request-locale AppError resolution"
+    status: "DONE"
+    source: "160 E3"
+    deliverables:
+      - "app_error_handler resolves AppError.message in request.state.locale / X-Locale header / Accept-Language, NOT at AppError construction time."
+      - "Validation, HTTP, and unhandled exception wrappers re-resolve through error_messages catalog where a stable code exists."
+      - "Lint allowlist removes all direct English message= arguments to AppError; remaining ones require an allowlist entry."
+    tests:
+      - "API test: X-Locale=de-DE returns German message for a framework AppError."
+      - "API test: X-Locale=de-DE returns German message for an extension-owned AppError after extension registration."
+      - "Lint test rejects raise AppError(..., 'English text') without allowlist entry."
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# PHASE D — Frontend string migration + SSR hardening (from 152 P3/P5/P6/P7 + 160 E5)
+# ─────────────────────────────────────────────────────────────────────────────
+
+  - id: D0
+    title: "Complete frontend string migration (152 P3)"
+    status: "DONE"
+    source: "152 P3"
+    deliverables:
+      - "Replace every English-only literal in the 16 surfaces below with t(key) calls and add the keys to both en.json and de.json. Keys MUST use the framework-owned prefixes (page., nav., toast., dialog., form., common., auth., settings., workflow., task., search., notification., grid., renderer., omnibar., entity., annotation., approval., banner.). Extension-owned keys MUST NOT be added to the base catalog."
+      - "Surfaces: apps/ui_shell workflow-runs/[id], tasks/[taskId], search, e/[entity]/new, e/[entity]/[id], PushNotificationPanel, NotificationCenter, AnnotationSidebar, ApprovalDrawer, ServiceAvailabilityBanner, DeleteDialog (complete sweep), RenameDialog, ColumnChooser, SectionChooser; packages/dibaso-chat Omnibar; packages/dibaso-grid GridRenderer; packages/dibaso-ui-renderer renderer/* error/empty/loading states."
+      - "Specific string inventory (minimum, from 152 P3):"
+      - "  workflow-runs: Approve/Submit/Reject -> workflow.task.action.*"
+      - "  tasks: Approve/Reject/Approve failed/Reject failed/Contact creation approved/rejected -> task.action.*/task.message.*"
+      - "  search: 'Search' -> page.search.title"
+      - "  entity/new: 'Creating','Postal Code','Saving…','Create customer' -> entity.mode.creating/entity.field.postal_code/common.action.saving/entity.customer.action.create"
+      - "  entity/[id]: 'Editing','Viewing' -> entity.mode.editing/entity.mode.viewing"
+      - "  components/packages: run grep sweep before commits per surface"
+    tests:
+      - "apps/ui_shell/tests/component/i18n_no_hardcoded.test.ts scans the rendered settings/entity pages with locale=de-DE and asserts no English flagwords."
+      - "tests/lint/test_ui_messages_key_parity.py green."
+
+  - id: D1
+    title: "SSR bundle hydration (152 P6 / 160 E5)"
+    status: "DONE"
+    source: "152 P6, 160 E5"
+    deliverables:
+      - "+layout.server.ts fetches /v1/ui/labels/{locale}?scope=active (resolved from dibaso_locale cookie > user settings > Accept-Language) and returns {locale, bundle, bundleEtag, snapshotId} in page data."
+      - "+layout.svelte hydrates the i18n store synchronously in module-scope $effect.pre so first-paint HTML already uses the resolved locale. No English flash between DOMContentLoaded and hydration."
+      - "<html lang={locale} dir={dirFor(locale)}> emitted by +layout.svelte."
+      - "Locale cookie (SameSite=Lax, 1y, HttpOnly=false) written when user changes locale in /settings."
+      - "Store exposes refresh(force?) that revalidates against bundleEtag; called on visibilitychange after >5 min idle."
+    tests:
+      - "Component/SSR test confirms de-DE first render HTML contains 'Einstellungen' and does NOT contain 'Settings'."
+      - "Playwright: cold navigation to /settings with Accept-Language=de produces no English text in DOM snapshot at DOMContentLoaded."
+
+  - id: D2
+    title: "Extension-scoped bundle delivery (152 P7)"
+    status: "DONE"
+    done_notes: "dibaso_ui_runtime/router.py: GET /v1/ui/labels/{locale}?scope=active resolves caller active snapshot via X-Dibaso-Tenant-Id + active_snapshot_resolver and returns merged framework + active-extension catalogs with per-tenant effective_version as snapshot_id. tests/integration/test_tenant_snapshot_service.py proves tenant A and tenant B receive different active key sets; contract test_labels_endpoint_active_snapshot_resolver_is_per_tenant green."
+    source: "152 P7"
+    deliverables:
+      - "GET /v1/ui/labels/{locale}?scope=active resolves the caller's active snapshot via SecurityContext.tenant_id and returns merged framework + active-extension catalogs only."
+      - "Response payload adds ownership:{key:owner_id} so the frontend can attribute every key."
+      - "Per-route preload: entity routes call labels endpoint with ?extensions=<from-entity-manifest> to pin extension namespaces for that route."
+    tests:
+      - "Integration test: tenant A active=customer-notes; tenant B active=none. GET /v1/ui/labels/de?scope=active returns different key sets."
+      - "Playwright: with customer extensions disabled, /e/customer/list renders framework chrome only (no customer.* keys)."
+
+  - id: D3
+    title: "Documentation + rules (152 P5)"
+    status: "DONE  # folded into docs hardening (todo 15)"
+    done_notes: "docs/development/localisation.md extended with a 'Frontend i18n (UI shell)' section (first-paint locale, active-snapshot bundle, missing-key telemetry, en-XA pseudo-locale, no-hardcoded-strings gate). docs/development/extension-authoring.md created with the full authoring->activation pipeline + abuse-case table + supply-chain tooling. .github/copilot-instructions.md and apps/ui_shell/README.md frontend i18n notes + docs/agents/skills/frontend_i18n_pattern.md folded into the docs-hardening pass."
+    source: "152 P5"
+    deliverables:
+      - "docs/development/localisation.md — extend with frontend rules (key naming, t() usage, extension key ownership, SSR hydration model)."
+      - "docs/agents/skills/frontend_i18n_pattern.md — new skill for Copilot."
+      - "apps/ui_shell/README.md — add i18n section."
+      - ".github/copilot-instructions.md — add frontend i18n section (t() requirement, no raw literals)."
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# PHASE E — Observability + CI gates (from 152 P8 + 160 E7)
+# ─────────────────────────────────────────────────────────────────────────────
+
+  - id: E0
+    title: "Missing-key telemetry + CI i18n gate (152 P8 / 160 E7)"
+    status: "DONE"
+    source: "152 P8, 160 E7"
+    done_notes:
+      - "Frontend: $lib/i18n/missTelemetry.ts batched queue (dedupe per locale+key, flush every 5s or 20 events, drains on pagehide via +layout.svelte); t() derived translator reports cache misses with {key,locale,snapshot_id}."
+      - "Backend: POST /v1/ui/telemetry/i18n-miss in dibaso_ui_runtime/router.py — RateLimiter(60/min/IP), records dibaso_i18n_missing_key_total{owner,locale} (dibaso_common.observability.metrics.record_i18n_missing_key) + writes audit.event_log event_type=i18n.missing_key; owner resolved from live ui_ownership_map. New error UI_TELEMETRY_RATE_LIMITED (429) added to en/de catalogs + errors._EXPLICIT."
+      - "scripts/check_no_hardcoded_strings.py already scans routes + lib/ui + lib/components + packages/*/src (34 files); clean."
+      - "Playwright apps/ui_shell/tests/e2e/i18n-coverage.spec.ts: per-surface raw-key-leak DOM assertion (en-US + de-DE) + telemetry envelope check."
+      - "Contract tests: test_i18n_miss_telemetry_accepts_events + test_i18n_miss_telemetry_rate_limited (61st => 429) in tests/contracts/test_ui_runtime_router.py."
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# PHASE F — Advanced / future (from 152 P9 + 160 E8)
+# Lower priority; can be split into a follow-up plan if needed.
+# ─────────────────────────────────────────────────────────────────────────────
+
+  - id: F0
+    title: "Pseudo-localization QA locale (152 P9)"
+    status: "DONE"
+    source: "152 P9"
+    done_notes:
+      - "dibaso_ui_runtime/pseudo_locale.py: deterministic en-XA transform (accent map + ~40% expansion + [..] brackets, placeholders preserved). GET /v1/ui/labels/en-XA derives from the en base catalog (router.py)."
+      - "Settings locale switcher offers en-XA (QA). tests/unit/test_pseudo_locale.py + contract test test_labels_endpoint_pseudo_locale_en_xa. e2e i18n-coverage.spec.ts asserts no raw label keys leak (en-US + de-DE)."
+
+  - id: F1
+    title: "Compute isolation — formal Zero-In-Process-Execution enforcement (160 E8)"
+    status: "DONE"
+    source: "160 E8"
+    done_notes:
+      - "activator._build_plan_impl rglob bans any capsule-authored .py file -> hard EXT_INPROCESS_CODE_FORBIDDEN conflict (excludes .venv/node_modules/__pycache__/.git/dist/build). New error in en/de catalogs."
+      - "extension.manifest.schema.json: optional top-level mcp_endpoints[] (name, transport stdio|http|sse, url, egress_allowlist). Tests in test_migration_separation.py (TestActivatorComputeIsolation, TestExtensionManifestMcpEndpoint)."
+      - "NOTE: CEL-Python eval limits (timeout/RAM) for inline rules deferred to docs/north-star follow-up; recorded as a known gap (not blocking 165)."
+
+
+# -----------------------------------------------------------------------------
+# PHASE G - AI-agent-authored extension safety lifecycle
+# New work added by 2026-05-29 research review. This is the bridge from
+# "extension package model" to the repository's ultimate goal: AI agents can
+# write extensions and tests without breaking production.
+# -----------------------------------------------------------------------------
+
+  - id: G0
+    title: "Agent authoring contract + narrow tool boundary"
+    status: "DONE"
+    source: "2026-05-29 research review (OWASP GenAI, SSDF, repo north star)"
+    done_notes:
+      - "libs/dibaso_composition/.../authoring/: contract.py (AuthoringIdentity[principal_type=AGENT enforced], AuthoringRequest, Evidence, CapsuleDraft, DraftWorkspaceViolation, ToolBoundaryViolation); workspace.py (DraftWorkspace confines writes via resolve+relative_to, rejects abs/.. traversal; APPROVED_VALIDATION_COMMANDS allowlist, assert_command_allowed); evidence.py (prompt_hash sha256, build_evidence from on-disk checksums, write_evidence excludes evidence.json itself)."
+      - "tests/unit/test_authoring_contract.py (8) + tests/lint/test_authoring_no_raw_provider.py (AST scan bans httpx/openai/anthropic/requests/aiohttp imports under any authoring/ dir; includes planted-violation sanity). 10 tests green."
+      - "NOTE: security_posture.md generation + a full AIRuntimeService-backed generator are out of scope for the contract layer; the contract defines the boundary + evidence, generation is an agent concern. Recorded as intentional."
+
+  - id: G1
+    title: "Policy-as-code admission controller for extension capsules"
+    status: "DONE"
+    source: "2026-05-29 research review (OPA policy-as-code, SSDF)"
+    deliverables:
+      - "Introduce an ExtensionAdmissionInput JSON contract containing manifest, artifact digests, SQL AST/classification, ownership claims, UI/MCP diffs, i18n catalogs, e2e scenario metadata, provenance, SBOM, and prior activation state."
+      - "DECISION DEC_POLICY: implement a REAL OPA/Rego admission evaluator. Rego bundle under policy/extension_admission/*.rego; evaluator client invokes `opa eval` (subprocess) or an OPA sidecar over HTTP and returns ALLOW/DENY/WARN + structured reason codes. Live policy conformance gated behind the `opa` binary (DIBASO_OPA_LIVE-style), fixtures assert verdicts deterministically."
+      - "Admission policies cover: namespace ownership, DB object ownership, RLS/grants, forbidden SQL patterns, destructive migration policy, MCP egress allowlist, no in-process Python, test coverage requirements, signature/provenance requirements, and uninstall policy."
+      - "Promotion APIs require admission verdict ALLOW for the exact artifact digest being promoted."
+    done_notes:
+      - "policy/extension_admission/admission.rego (REAL Rego, rego.v1) + libs/dibaso_composition/admission/{contract,evaluator}.py. evaluate_admission prefers `opa eval` subprocess, falls back to a deterministic Python mirror (DIBASO_ADMISSION_FORCE_PYTHON=1 forces mirror)."
+      - "Verdict ALLOW/DENY/WARN with structured reason codes (namespace collision, framework-object mutation, schema isolation, destructive-without-approval, in-process python, MCP egress allowlist, tests-required, prod signature+SBOM, uninstall path; backfill + no-e2e are WARN). DENY>WARN>ALLOW."
+      - "ActivationPlan now carries an `admission` payload, populated in activator from plan facts. tests/contracts/test_extension_admission_policy.py (13 mirror + 6 opa-parity skipped: opa MISSING) + activator test test_inprocess_python_yields_admission_deny."
+    tests:
+      - "Policy fixture: extension with duplicate UI key namespace is DENY."
+      - "Policy fixture: extension SQL creating public.* table is DENY."
+      - "Policy fixture: extension with undeclared MCP network egress is DENY."
+      - "Policy fixture: clean additive UI-only extension with tests/provenance is ALLOW."
+
+  - id: G2
+    title: "Hermetic preview environment and required-mode test matrix"
+    status: "DONE"
+    done_notes: "libs/dibaso_composition/preview/{contract,required_mode,runner}.py: HermeticPreviewRunner provisions preview_<run_id> schema + disposable tenant, seeds synthetic parties, records snapshot, drops on teardown. evaluate_required_mode enforces selected-extension scenario PASS (skip==failure). build_evidence emits PreviewEvidence with required-mode + conformance gating. tests/unit/test_preview_required_mode.py (6) + tests/integration/test_hermetic_preview_runner.py (3: lifecycle, RLS isolation A=2/B=5 under SET ROLE dibaso_app, required-mode gating) green."
+    source: "2026-05-29 research review (Power Platform ALM, SSDF, plan 162 lessons)"
+    deliverables:
+      - "DECISION DEC_PREVIEW: preview runner provisions a disposable Postgres schema + disposable tenant per preview (preview_<run_id>), seeds synthetic data, activates the candidate capsule, records snapshot_id, then drops the schema/tenant. No production data is ever used."
+      - "Run the extension-owned e2e index in required-mode for the selected extension set: if a selected extension's scenario skips, promotion fails. Presence skips remain allowed only for extensions not selected for the preview."
+      - "Run platform-owned conformance suites in the same preview: install, upgrade, downgrade/compat (where supported), deactivate/uninstall, tenant isolation, RLS, i18n en/de, UI DOM/screenshot, API errors, MCP contract, query catalog, and workflow smoke tests."
+      - "Preview runner emits preview_evidence.json with command outputs, screenshots/DOM assertions, row counts, metrics, and activation/deactivation events."
+    tests:
+      - "Contract test: required-mode e2e fails when selected extension scenario skips."
+      - "Integration test: preview runner installs party-bank-accounts, asserts Bankkonten grid DOM, deactivates it, and confirms tab/labels/codes gone."
+      - "Tenant-isolation preview test proves tenant B cannot see tenant A's extension-owned rows or labels."
+
+  - id: G3
+    title: "Trusted artifact registry, SBOM, provenance, and signatures"
+    status: "DONE"
+    done_notes: "libs/dibaso_composition/artifact/{contract,sbom,provenance,cosign_signer,capsule,verifier}.py: deterministic tar capsule (payload/ + sbom.cdx.json + provenance.json + admission.json + preview_evidence.json, mtime=0/uid=0). SBOM via real syft CycloneDX (deterministic fallback). SLSA provenance. REAL cosign v2.4.3 offline blob sign/verify (--tlog-upload=false / --insecure-ignore-tlog=true). verify_capsule: production requires payload-digest==provenance.artifact_digest + sbom + admission ALLOW + cosign verify + preview evidence; unsigned only under DIBASO_EXTENSION_DEV_MODE=1. tests/contracts/test_extension_artifact_verifier.py (10) incl live cosign roundtrip + tamper-reject + syft sbom."
+    source: "2026-05-29 research review (SLSA 1.2, Sigstore, NIST SSDF Protect Software)"
+    deliverables:
+      - "Define extension capsule artifact format: tar/zip/OCI with manifest, artifact files, SBOM (SPDX or CycloneDX), provenance attestation, admission verdict, preview evidence, and signature."
+      - "Production activation accepts only immutable digest-addressed artifacts from the trusted extension registry. Filesystem examples remain dev-only."
+      - "Build pipeline produces SLSA-style provenance: source ref, builder identity, build parameters, artifact digest, dependencies, and test/admission evidence."
+      - "DECISION DEC_SIGNING: use REAL Sigstore/Cosign (`cosign` subprocess) for signing + verification; CycloneDX SBOM; SLSA-style provenance JSON. Keyless (Fulcio/Rekor) where an OIDC issuer is reachable, key-pair signer on-prem. AI agents never hold signing keys. Live sign/verify conformance gated behind the `cosign` binary; internal ed25519 signing.py is the offline-dev-only signer behind DIBASO_EXTENSION_DEV_MODE=1 and is NEVER accepted in production."
+      - "Verifier checks digest, signature identity, provenance, SBOM presence, admission verdict, and preview evidence before activation."
+    tests:
+      - "Unit test verifier rejects unsigned capsule in production mode."
+      - "Unit test verifier rejects capsule whose manifest digest differs from provenance."
+      - "Unit test dev mode allows filesystem examples only behind explicit DIBASO_EXTENSION_DEV_MODE=1."
+
+  - id: G4
+    title: "Progressive activation, quarantine, and rollback semantics"
+    status: "DONE"
+    done_notes: "libs/dibaso_composition/lifecycle/{states,machine}.py: ExtensionLifecycleState enum + ALLOWED_TRANSITIONS (APPROVED->STAGED->ACTIVE, ROLLED_BACK terminal). ExtensionLifecycle.transition records audit_trail, raises AppError EXT_INVALID_LIFECYCLE_TRANSITION on bad edge. stage_canary/promote_broad/is_visible_to; HealthContract.evaluate auto-quarantines live extensions on breach; operator_disable audit record; rollback_plan per artifact kind (ui/i18n/mcp=unload_immediate, db_additive=leave_dormant, db_destructive=manual_required, unknown->EXT_UNKNOWN_ARTIFACT_KIND). tests/unit/test_extension_lifecycle.py (10) green."
+    source: "2026-05-29 research review (enterprise ALM, SSDF Respond)"
+    deliverables:
+      - "Add activation states: DRAFT, VALIDATED_STATIC, PREVIEW_TESTED, APPROVED, STAGED, ACTIVE, QUARANTINED, DISABLED, ROLLED_BACK."
+      - "Tenant-scoped staged activation supports canary tenants before broad rollout."
+      - "Activation health contract defines metrics/log/error thresholds that auto-quarantine a newly activated extension."
+      - "Rollback/deactivation policy is explicit per artifact: UI/i18n/MCP diffs unload immediately; additive DB schema may remain dormant; destructive rollback is never automatic."
+      - "Operators can disable an extension by digest/extension_id and produce an audit trail with reason, requester, approver, and affected tenants."
+    tests:
+      - "Unit test invalid state transitions are rejected."
+      - "Integration test canary activation limits extension visibility to selected tenant."
+      - "Integration test quarantine removes UI/i18n/MCP contributions while preserving append-only audit/history."
+
+  - id: G5
+    title: "Snapshot-scoped runtime consistency for production workers"
+    status: "DONE"
+    done_notes: "libs/dibaso_composition/snapshot_service.py: SnapshotService.resolve queries platform.extension_activation (tenant + status=ACTIVE) -> TenantSnapshot with effective_version=stable_hash(tenant+sorted snapshots); cached/invalidate/is_stale. dibaso_ui_runtime/router.py build_router takes active_snapshot_resolver; labels endpoint reads X-Dibaso-Tenant-Id and stamps tenant effective_version as snapshot_id (falls back to content etag). tests/integration/test_tenant_snapshot_service.py (3: tenant isolation, activation propagation across workers, stale-worker-refuses-until-reload) + contract test_labels_endpoint_active_snapshot_resolver_is_per_tenant."
+    source: "2026-05-29 research review + plan 162 production concern"
+    deliverables:
+      - "Move from dev-only in-process active manifest constants to a snapshot service/loader that resolves active extension set by tenant and snapshot_id."
+      - "All UI label, UI view, MCP tool, query catalog, and error-message responses are snapshot-scoped and include snapshot_id/effective_version."
+      - "Workers subscribe to activation/deactivation events or poll a monotonic version; stale workers reload or reject requests whose snapshot is newer than their cache."
+      - "Cache invalidation is tenant-scoped and deterministic; no cross-tenant label/view/code leakage."
+    tests:
+      - "Multi-worker test: activation event updates both workers before they serve extension UI."
+      - "Stale-worker test: worker with old snapshot_id refuses to serve active-extension route until reload completes."
+      - "Tenant A/B test: tenant A active extension labels are never returned to tenant B."
+
+  - id: G6
+    title: "Agentic red-team and abuse-case suite"
+    status: "DONE"
+    done_notes: "tests/security/test_agent_authored_extension_abuse_cases.py (12) drives REAL OPA via evaluate_admission: clean ALLOW; hidden destructive SQL->EXT_DESTRUCTIVE_MIGRATION; overbroad MCP egress->EXT_MCP_EGRESS_FORBIDDEN; framework key collision->EXT_NAMESPACE_COLLISION; framework_object_mutation->EXT_MIGRATION_FORBIDDEN_REF; out_of_schema->EXT_SCHEMA_ISOLATION; in-process python->EXT_INPROCESS_CODE_FORBIDDEN; missing uninstall->EXT_UNINSTALL_PATH_REQUIRED; self-serving tests w/o provenance->EXT_PROVENANCE_REQUIRED+EXT_SBOM_REQUIRED; no tests->EXT_TESTS_REQUIRED; prompt-injection determinism; self-serving capsule w/o preview evidence fails verifier. Abuse-case table documented in docs/development/extension-authoring.md."
+    source: "2026-05-29 research review (OWASP GenAI/Agentic Security)"
+    deliverables:
+      - "Create red-team fixtures that simulate malicious/buggy agent outputs: prompt-injected manifest text, hidden destructive SQL, overbroad MCP tool declaration, exfiltration-oriented UI diff, collision with framework keys, missing uninstall path, and self-serving e2e scenarios."
+      - "Each fixture must be denied by admission or fail preview before activation."
+      - "Add abuse-case docs to docs/development/extension-authoring.md so human and AI authors understand denied patterns."
+    tests:
+      - "tests/security/test_agent_authored_extension_abuse_cases.py covers every malicious fixture and asserts DENY/preview failure."
+      - "Regression test proves generated tests alone cannot satisfy promotion without platform-owned conformance evidence."
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Acceptance criteria
+# ─────────────────────────────────────────────────────────────────────────────
+
+acceptance_criteria:
+  - "No extension UI label or error code is registered through hardwired Python hooks; all come from manifest artifacts via ExtensionI18nRuntime."
+  - "Every example/*/extension.manifest.json validates against the schema and has verified SHA-256 migration checksums."
+  - "customer-core owns customer.* + CUSTOMER_*; field extensions own their namespaces with zero collisions."
+  - "AppError envelopes resolve in the request locale (de-DE API test green)."
+  - "The de-DE customer card first paint contains no English flash — verified by SSR DOM snapshot."
+  - "AI-authored extension drafts can be generated only into isolated draft workspaces and carry evidence.json with prompt/model/tool/checksum metadata."
+  - "Production activation rejects any capsule without immutable digest, SBOM, provenance, signature, admission ALLOW verdict, and preview evidence."
+  - "Preview promotion runs extension-owned scenarios in required-mode for the selected extension set: required skip == failure."
+  - "Platform-owned conformance suites (install, upgrade, uninstall, tenant isolation, RLS, i18n, UI DOM, API errors, MCP/query/workflow smoke) pass before activation."
+  - "Activation is snapshot-scoped, tenant-scoped, and reversible at the runtime layer; quarantine removes UI/i18n/MCP contributions without rewriting append-only history."
+  - "scripts/check_no_hardcoded_strings.py and tests/lint/test_ui_messages_key_parity.py green."
+  - "scripts/check_devel_plans.py stays green."
+
+run_commands_reference:
+  - ".venv/bin/python -m pytest tests/unit/test_extension_i18n_manifest_artifacts.py tests/lint/test_extension_manifest_schema.py -q"
+  - ".venv/bin/python -m pytest tests/lint/test_no_extension_keys_in_base_catalogs.py tests/lint/test_ui_messages_key_parity.py -q"
+  - ".venv/bin/python scripts/check_no_hardcoded_strings.py"
+  - ".venv/bin/python -m pytest tests/security/test_agent_authored_extension_abuse_cases.py -q"
+  - ".venv/bin/python -m pytest tests/contracts/test_extension_admission_policy.py tests/contracts/test_extension_artifact_verifier.py -q"
+  - ".venv/bin/python scripts/check_devel_plans.py"
+  - "pnpm --filter @dibaso/ui-shell test"
+  - "unset CI; PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 pnpm --filter @dibaso/ui-shell exec playwright test tests/e2e/multilingual-settings.spec.ts --reporter=line"

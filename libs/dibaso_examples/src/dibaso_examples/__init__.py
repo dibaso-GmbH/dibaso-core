@@ -1,7 +1,6 @@
 from __future__ import annotations
 
-import json
-from importlib import resources
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 __all__ = [
@@ -12,8 +11,7 @@ __all__ = [
     'customer_extension_bundle',
     'customer_vendor_bank_accounts_extension',
     'sqlalchemy_metadata',
-    'register_error_message_catalogs',
-    'register_ui_label_catalogs',
+    'register_customer_core_capsule',
     'register_ui_entities',
 ]
 
@@ -22,37 +20,28 @@ if TYPE_CHECKING:  # pragma: no cover
     from dibaso_ui_runtime import EntityRegistry
 
 
-def register_ui_label_catalogs() -> None:
-    """Register extension-owned example UI labels.
+_CUSTOMER_CORE_CAPSULE = (
+    Path(__file__).resolve().parents[4]
+    / "examples"
+    / "customer_master_data_pack"
+    / "customer_core"
+    / "extension.manifest.json"
+)
 
-    Customer-owned UI label keys (e.g. ``entity.customer.title``) live
-    exclusively in this extension catalog; the base
-    ``dibaso_common.ui_messages`` catalog only carries framework keys.
+
+def register_customer_core_capsule() -> None:
+    """Register the customer-core base capsule i18n via the manifest loader.
+
+    The canonical customer entity title labels (``customer.entity.title``)
+    and the shared ``CUSTOMER_*`` error codes are owned by the manifest-driven
+    ``customer-core`` base capsule (plan 161 M0), not by any single field
+    extension and not by hand-rolled registration code.
     """
-    from dibaso_common.ui_messages import register_catalog
+    from dibaso_composition.i18n_loader import load_extension_i18n
+    from dibaso_composition.manifest import load_extension_manifest
 
-    base = resources.files(__package__) / "i18n" / "ui"
-    for locale in ("en", "de"):
-        catalog = json.loads((base / f"{locale}.json").read_text(encoding="utf-8"))
-        register_catalog(
-            owner="dibaso_examples.customer",
-            locale=locale,
-            messages=catalog,
-        )
-
-
-def register_error_message_catalogs() -> None:
-    """Register extension-owned example AppError messages."""
-    from dibaso_common.error_messages import register_messages
-
-    base = resources.files(__package__) / "i18n" / "errors"
-    for locale in ("en", "de"):
-        catalog = json.loads((base / f"{locale}.json").read_text(encoding="utf-8"))
-        register_messages(
-            owner="dibaso_examples.customer",
-            locale=locale,
-            messages=catalog,
-        )
+    package = load_extension_manifest(_CUSTOMER_CORE_CAPSULE)
+    load_extension_i18n(package)
 
 
 def register_ui_entities(
@@ -66,9 +55,11 @@ def register_ui_entities(
     Currently registers:
       * customer  (read/write/rename/delete via customer_ui_plugin)
       * customer omnibar resolver (when ``omnibar`` is supplied)
+
+    Customer-core i18n is NOT loaded here: it is materialised from the
+    ``customer-core`` package manifest by ``ExtensionI18nRuntime`` alongside
+    the other active extensions (plan 165 A4), so there is no central text hook.
     """
-    register_ui_label_catalogs()
-    register_error_message_catalogs()
     from .customer_ui_plugin import (
         register_customer_ui_plugin,
         register_customer_omnibar_resolver,

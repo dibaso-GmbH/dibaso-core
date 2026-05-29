@@ -1,8 +1,9 @@
 <script lang="ts">
+	import { t } from '$lib/stores/i18n';
 	let { data } = $props();
 </script>
 
-<h1>Workflows</h1>
+<h1>{$t('page.workflows.title')}</h1>
 
 {#if data.error}
 	<p class="error">{data.error}</p>
@@ -12,12 +13,12 @@
 	<table>
 		<thead>
 			<tr>
-				<th>Slug</th>
-				<th>Version</th>
-				<th>Enabled</th>
-				<th>Source</th>
-				<th>Created</th>
-				<th>Actions</th>
+				<th>{$t('page.workflows.col.slug')}</th>
+				<th>{$t('page.workflows.col.version')}</th>
+				<th>{$t('page.workflows.col.enabled')}</th>
+				<th>{$t('page.workflows.col.source')}</th>
+				<th>{$t('page.workflows.col.created')}</th>
+				<th>{$t('page.workflows.col.actions')}</th>
 			</tr>
 		</thead>
 		<tbody>
@@ -29,12 +30,12 @@
 					<td>{wf.source_kind}</td>
 					<td>{new Date(wf.created_at).toLocaleDateString()}</td>
 					<td>
-						<a href="/workflows/{wf.slug}/runs">Runs</a>
+						<a href="/workflows/{wf.slug}/runs">{$t('nav.workflow_runs')}</a>
 					</td>
 				</tr>
 			{/each}
 		</tbody>
 	</table>
 {:else}
-	<p>No workflow definitions found.</p>
+	<p>{$t('page.workflows.empty')}</p>
 {/if}

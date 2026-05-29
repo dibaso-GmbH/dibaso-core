@@ -1,9 +1,17 @@
 # ROADMAP
 
-**Last updated:** 2026-04-27  
+**Last updated:** 2026-05-29  
 **Repository baseline:** `dibaso-core v0.2.3`
 
 This roadmap is the **current source of truth** for implementation phases in the public `dibaso-core` repository.
+
+## Strategic North Star
+
+dibaso-core is being built toward one clear production goal: a business application platform where AI agents can write extensions and tests without breaking production.
+
+That means extension authoring can be assisted or performed by agents, but production activation must remain deterministic, governed, observable, and reversible. The platform must require manifest validation, ownership isolation, SQL/RLS safety checks, policy-as-code admission, hermetic preview environments, required-mode e2e scenarios, platform-owned conformance tests, provenance/signatures, staged activation, quarantine, and rollback before any AI-authored extension can affect a tenant.
+
+The active plan that carried this north star, [_devel/archive/165_extension_package_model_and_i18n_completion.yaml](_devel/archive/165_extension_package_model_and_i18n_completion.yaml), has been completed and archived. It superseded the archived frontend i18n, enterprise multilingual architecture, extension capsule migration, and runtime merge plans, consolidating them into one production-safety track for AI-authored extensions. The implemented pipeline is documented in [docs/development/extension-authoring.md](docs/development/extension-authoring.md).
 
 > The current repository state is the **baseline** for all future work. Historical Phase 0 (Foundation and packaging) and Phase 1 (Headless deterministic core + MCP MVP) are complete and archived in `docs/history/`. Active phases below start from what is not yet finished.
 
@@ -37,6 +45,8 @@ The repository already contains a functioning public framework slice that is the
 **Status:** 🟡 In progress  
 **Current maturity:** substantially implemented, hardening in progress
 
+**North-star outcome:** AI agents can author extension capsules and tests, but only deterministic platform gates can promote those capsules into production.
+
 Scope:
 - extension package model
 - bundle manifests
@@ -48,6 +58,11 @@ Scope:
 - deactivation/rollback semantics
 - query-catalog adoption across extensions
 - standard suite execution and validation gates
+- AI-agent extension authoring boundary
+- policy-as-code admission for extension capsules
+- hermetic preview environments with required-mode extension-owned e2e tests
+- platform-owned conformance and abuse-case suites
+- trusted artifact registry, SBOM/provenance, signatures, staged activation, quarantine, and rollback
 
 **Current state (as of 2026-03-25)**
 - Core Composition Framework exists with activation runner, test gates, snapshot tracking
@@ -59,12 +74,15 @@ Scope:
 
 **Remaining gaps**
 - dynamic filter DSL is not complete
-- deactivation/rollback needs stronger implementation
 - query-catalog adoption in remaining extensions
+
+The production-safety gates for AI-authored extensions are now implemented end to end: agent authoring contract, policy-as-code admission (OPA/Rego), hermetic preview runner, capsule artifact verifier (cosign + SBOM + provenance), promotion lifecycle with canary/quarantine/rollback, per-tenant snapshot-scoped worker consistency, and an agentic red-team suite. See [docs/development/extension-authoring.md](docs/development/extension-authoring.md).
 
 **Change log**
 - **2026-03-19:** Started based on the implemented composition framework, extension examples, and dynamic UI shell.
 - **2026-03-25:** Renumbered from historical Phase 2 to Phase 0 during roadmap baseline reset.
+- **2026-05-29:** North star clarified: Phase 0 is the production safety lane for AI-authored extensions.
+- **2026-05-30:** Production-safety gates (authoring boundary, admission, preview, artifact verifier, lifecycle, snapshot consistency, red-team) implemented and tested; the consolidating plan was archived.
 
 ---
 

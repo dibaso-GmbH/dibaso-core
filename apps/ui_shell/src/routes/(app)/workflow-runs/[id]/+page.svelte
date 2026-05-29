@@ -1,8 +1,9 @@
 <script lang="ts">
+	import { t } from '$lib/stores/i18n';
 	let { data } = $props();
 </script>
 
-<h1>Workflow Run</h1>
+<h1>{$t('workflow.run.title')}</h1>
 
 {#if data.error}
 	<p class="error">{data.error}</p>
@@ -12,34 +13,34 @@
 	<section>
 		<h2>{data.run.slug} v{data.run.version}</h2>
 		<dl>
-			<dt>Run ID</dt>
+			<dt>{$t('workflow.run.field.run_id')}</dt>
 			<dd>{data.run.run_id}</dd>
-			<dt>Status</dt>
+			<dt>{$t('workflow.run.field.status')}</dt>
 			<dd>{data.run.status}</dd>
-			<dt>Started</dt>
+			<dt>{$t('workflow.run.field.started')}</dt>
 			<dd>{data.run.started_at ? new Date(data.run.started_at).toLocaleString() : '—'}</dd>
-			<dt>Ended</dt>
+			<dt>{$t('workflow.run.field.ended')}</dt>
 			<dd>{data.run.ended_at ? new Date(data.run.ended_at).toLocaleString() : '—'}</dd>
-			<dt>Trigger</dt>
+			<dt>{$t('workflow.run.field.trigger')}</dt>
 			<dd>{data.run.trigger_kind}</dd>
-			<dt>Revision</dt>
+			<dt>{$t('workflow.run.field.revision')}</dt>
 			<dd>{data.run.run_revision}</dd>
 		</dl>
 	</section>
 
 	<section>
-		<h2>Tasks</h2>
+		<h2>{$t('workflow.run.tasks.title')}</h2>
 		{#if data.tasks.length > 0}
 			<table>
 				<thead>
 					<tr>
 						<th>Node</th>
-						<th>Status</th>
-						<th>Actor</th>
-						<th>Attempt</th>
-						<th>Started</th>
-						<th>Ended</th>
-						<th>Actions</th>
+						<th>{$t('workflow.run.tasks.col.status')}</th>
+						<th>{$t('workflow.run.tasks.col.actor')}</th>
+						<th>{$t('workflow.run.tasks.col.attempt')}</th>
+						<th>{$t('workflow.run.tasks.col.started')}</th>
+						<th>{$t('workflow.run.tasks.col.ended')}</th>
+						<th>{$t('workflow.run.tasks.col.actions')}</th>
 					</tr>
 				</thead>
 				<tbody>
@@ -54,12 +55,12 @@
 							<td>
 								{#if task.status === 'WAITING_APPROVAL'}
 									<form method="POST" action="/api/v1/workflow-tasks/{task.task_id}/approve">
-										<button type="submit">Approve</button>
+										<button type="submit">{$t('workflow.task.action.approve')}</button>
 									</form>
 								{/if}
 								{#if task.status === 'WAITING_INPUT'}
 									<form method="POST" action="/api/v1/workflow-tasks/{task.task_id}/submit">
-										<button type="submit">Submit</button>
+										<button type="submit">{$t('workflow.task.action.submit')}</button>
 									</form>
 								{/if}
 							</td>
@@ -68,12 +69,12 @@
 				</tbody>
 			</table>
 		{:else}
-			<p>No tasks yet.</p>
+			<p>{$t('workflow.run.tasks.empty')}</p>
 		{/if}
 	</section>
 
 	<section>
-		<h2>Timeline</h2>
+		<h2>{$t('workflow.run.timeline.title')}</h2>
 		{#if data.events.length > 0}
 			<ul>
 				{#each data.events as event}
@@ -90,9 +91,9 @@
 				{/each}
 			</ul>
 		{:else}
-			<p>No events yet.</p>
+			<p>{$t('workflow.run.timeline.empty')}</p>
 		{/if}
 	</section>
 {:else}
-	<p>Run not found.</p>
+	<p>{$t('workflow.run.not_found')}</p>
 {/if}

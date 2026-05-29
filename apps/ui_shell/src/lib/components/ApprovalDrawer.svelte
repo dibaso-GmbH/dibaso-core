@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { apiGet, apiPost } from '$lib/api/client';
+  import { t } from '$lib/stores/i18n';
 
   interface HitlItem {
     response_id: string;
@@ -19,7 +20,7 @@
     try {
       items = await apiGet('/v1/examples/master-data/hitl/pending') as HitlItem[];
     } catch (e) {
-      error = e instanceof Error ? e.message : 'Failed to load';
+      error = e instanceof Error ? e.message : $t('approval.error.load');
     } finally {
       loading = false;
     }
@@ -30,7 +31,7 @@
       await apiPost('/v1/examples/master-data/hitl/approve', { responseId });
       items = items.filter((i) => i.response_id !== responseId);
     } catch (e) {
-      error = e instanceof Error ? e.message : 'Approve failed';
+      error = e instanceof Error ? e.message : $t('approval.action.approve_failed');
     }
   }
 
@@ -39,7 +40,7 @@
       await apiPost('/v1/examples/master-data/hitl/reject', { responseId, reason: 'Rejected from UI' });
       items = items.filter((i) => i.response_id !== responseId);
     } catch (e) {
-      error = e instanceof Error ? e.message : 'Reject failed';
+      error = e instanceof Error ? e.message : $t('approval.action.reject_failed');
     }
   }
 
@@ -47,14 +48,14 @@
 </script>
 
 <section>
-  <h3>Approvals <button class="refresh-btn" onclick={refresh} disabled={loading}>↻</button></h3>
+  <h3>{$t('approval.title')} <button class="refresh-btn" onclick={refresh} disabled={loading} title={$t('common.action.refresh')}>↻</button></h3>
 
   {#if loading}
-    <p class="muted">Loading…</p>
+    <p class="muted">{$t('common.state.loading')}</p>
   {:else if error}
     <p class="error">{error}</p>
   {:else if items.length === 0}
-    <p class="muted">No approvals pending.</p>
+    <p class="muted">{$t('approval.empty')}</p>
   {:else}
     <ul class="hitl-list">
       {#each items as item (item.response_id)}
@@ -67,8 +68,8 @@
             <div class="hitl-detail">{item.payload.street_line}</div>
           {/if}
           <div class="hitl-actions">
-            <button class="btn-approve" onclick={() => approve(item.response_id)}>Approve</button>
-            <button class="btn-reject" onclick={() => reject(item.response_id)}>Reject</button>
+            <button class="btn-approve" onclick={() => approve(item.response_id)}>{$t('approval.action.approve')}</button>
+            <button class="btn-reject" onclick={() => reject(item.response_id)}>{$t('task.action.reject')}</button>
           </div>
         </li>
       {/each}

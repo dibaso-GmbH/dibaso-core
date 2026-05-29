@@ -1,0 +1,35 @@
+# dev-overlay: bind-mount locally-edited source over the prebuilt :local
+# images so code changes are live WITHOUT a full image rebuild (the build
+# sandbox cannot reach deb.debian.org / pypi.org).
+#
+# Rationale: all dibaso Python packages are installed *editable* in the
+# baked image (.pth -> /app/libs, /app/examples). A bind mount keeps the
+# warm uv build cache intact (it is content-keyed, so the unchanged Rust
+# crate is not rebuilt), unlike a `COPY` overlay which changes mtimes and
+# forces uv to re-resolve build deps from pypi.
+#
+# The ui-shell runtime serves a static SvelteKit bundle; rebuild it
+# locally first with `pnpm --filter @dibaso/ui-shell build`, then this
+# overlay mounts the fresh build/ over the image.
+#
+# Usage:
+#   docker compose -f compose/docker-compose.yml \
+#                  -f compose/docker-compose.dev-fast.yml \
+#                  -f compose/docker-compose.dev-overlay.yml up -d
+services:
+  core-api:
+    # Keep the default entrypoint (`uv run` re-syncs editable installs +
+    # builds the maturin `dibaso_rust` crate). The *runtime* container has
+    # network access (unlike the image *build* sandbox), so this sync
+    # succeeds. The source bind mounts below make the edited Python live.
+    volumes:
+      - ../libs/dibaso_common/src/dibaso_common:/app/libs/dibaso_common/src/dibaso_common:ro
+      - ../libs/dibaso_composition/src/dibaso_composition:/app/libs/dibaso_composition/src/dibaso_composition:ro
+      - ../libs/dibaso_ui_runtime/src/dibaso_ui_runtime:/app/libs/dibaso_ui_runtime/src/dibaso_ui_runtime:ro
+      - ../libs/dibaso_examples/src/dibaso_examples:/app/libs/dibaso_examples/src/dibaso_examples:ro
+      - ../apps/core_api/src/core_api:/app/apps/core_api/src/core_api:ro
+      - ../examples:/app/examples:ro
+
+  ui-shell:
+    volumes:
+      - ../apps/ui_shell/build:/app/build:ro

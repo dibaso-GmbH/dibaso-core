@@ -355,6 +355,48 @@ scenarios:
     expect: "Only in tests/, fixtures/, audit/, internal helpers"
     notes: "Soft check; flag as warning rather than fail"
 
+  # ── MULTILINGUAL UI (plans 152 / 160 / 161) ──────────────────────────
+  - id: SCEN-LOC-03
+    claim: LOC-03
+    name: UI label catalogs en.json/de.json have identical key sets
+    method: pytest
+    steps:
+      - "pytest tests/lint/test_ui_messages_key_parity.py -q"
+    expect: "2 passed (key parity + non-empty values)"
+
+  - id: SCEN-LOC-04
+    claim: LOC-04
+    name: GET /v1/ui/labels/en and /de expose identical key sets
+    method: pytest
+    steps:
+      - "pytest tests/contracts/test_ui_runtime_router.py::test_labels_endpoint_en_de_have_identical_key_sets -q"
+    expect: "1 passed"
+
+  - id: SCEN-LOC-05
+    claim: LOC-05
+    name: No hardcoded English literals in user-facing Svelte surfaces
+    method: shell
+    steps:
+      - ".venv/bin/python3 scripts/check_no_hardcoded_strings.py"
+    expect: "exit 0 (all user-facing .svelte surfaces scanned)"
+
+  - id: SCEN-LOC-06
+    claim: LOC-06
+    name: Settings page renders German chrome under locale=de-DE
+    method: playwright
+    steps:
+      - "pnpm --filter @dibaso/ui-shell test:e2e -- tests/e2e/multilingual-settings.spec.ts"
+    expect: "h1 == 'Einstellungen'; no English flag-words ('Settings','Profile','Email verified') in DOM"
+
+  - id: SCEN-LOC-07
+    claim: LOC-07
+    name: Customer entity surface renders German labels from capsule + extensions
+    method: playwright
+    steps:
+      - "pnpm --filter @dibaso/ui-shell test:e2e -- tests/e2e/multilingual-extension-entity.spec.ts"
+    expect: "list shows 'Kunden' (not 'Customers'); bank-accounts tab shows 'Bankkonten'"
+    notes: "Requires live dev stack (core_api + UI shell + active extensions)."
+
   # ── PACKAGING ────────────────────────────────────────────────────────
   - id: SCEN-PKG-01
     claim: PKG-01
@@ -382,5 +424,5 @@ scenarios:
     expect: "2 passed"
 
 # ── End of plan ──────────────────────────────────────────────────────
-total_scenarios: 32
+total_scenarios: 37
 estimated_runtime_seconds: 600

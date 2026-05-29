@@ -28,7 +28,7 @@ async def test_ui_customer_schema_endpoint_reflects_extension_columns(pg_pool, t
     if not getattr(core_main, "_test_ui_runtime_mounted", False):
         from dibaso_examples import register_ui_entities
         from dibaso_ui_runtime import bootstrap_ui_runtime
-        router, registry = bootstrap_ui_runtime(pool=pg_pool)
+        router, registry, overlay = bootstrap_ui_runtime(pool=pg_pool)
         register_ui_entities(registry, pool=pg_pool)
         core_main.app.include_router(router)
         core_main._test_ui_runtime_mounted = True  # type: ignore[attr-defined]

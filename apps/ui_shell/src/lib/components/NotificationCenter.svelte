@@ -2,6 +2,7 @@
   import { onMount, onDestroy } from 'svelte';
   import { apiGet, apiPost } from '$lib/api/client';
   import { connectCollabStream, type CollabSSEEvent } from '$lib/collaboration/eventSource';
+  import { t } from '$lib/stores/i18n';
 
   interface InboxItem {
     inbox_id: string;
@@ -28,7 +29,7 @@
     try {
       items = (await apiGet('/v1/collab/inbox?limit=50')) as InboxItem[];
     } catch (e) {
-      error = e instanceof Error ? e.message : 'Failed to load inbox';
+      error = e instanceof Error ? e.message : $t('notification.center.error.load');
     } finally {
       loading = false;
     }
@@ -67,7 +68,7 @@
 </script>
 
 <div class="notification-center">
-  <button type="button" class="bell" on:click={toggle} aria-label="Notifications">
+  <button type="button" class="bell" on:click={toggle} aria-label={$t('notification.center.title')}>
     🔔
     {#if unreadCount > 0}
       <span class="badge">{unreadCount}</span>
@@ -76,28 +77,28 @@
 
   {#if open}
     <div class="dropdown">
-      <h4>Notifications</h4>
+      <h4>{$t('notification.center.title')}</h4>
       {#if loading}
-        <p class="muted">Loading…</p>
+        <p class="muted">{$t('common.state.loading')}</p>
       {:else if error}
         <p class="error">{error}</p>
       {:else if items.length === 0}
-        <p class="muted">No notifications</p>
+        <p class="muted">{$t('notification.center.empty')}</p>
       {:else}
         <ul>
           {#each items as item (item.inbox_id)}
             <li class:unread={item.delivery_state === 'PENDING'}>
               <div class="item-body">
-                <span class="subject">{item.event_subject ?? item.event_type ?? 'Notification'}</span>
+                <span class="subject">{item.event_subject ?? item.event_type ?? $t('notification.center.fallback_subject')}</span>
                 {#if item.event_resource_urn}
-                  <a href="/e/{item.event_resource_urn}" class="resource-link">→ open</a>
+                  <a href="/e/{item.event_resource_urn}" class="resource-link">{$t('notification.center.action.open')}</a>
                 {/if}
               </div>
               <div class="item-actions">
                 {#if item.delivery_state === 'PENDING'}
-                  <button type="button" on:click={() => markRead(item)}>Read</button>
+                  <button type="button" on:click={() => markRead(item)}>{$t('notification.center.action.read')}</button>
                 {/if}
-                <button type="button" on:click={() => dismiss(item)}>Dismiss</button>
+                <button type="button" on:click={() => dismiss(item)}>{$t('notification.center.action.dismiss')}</button>
               </div>
             </li>
           {/each}

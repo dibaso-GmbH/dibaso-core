@@ -28,6 +28,7 @@ HITL_DECISION_DURATION_SECONDS = Histogram('dibaso_hitl_decision_duration_second
 EC_PROBE_TOTAL = Counter('dibaso_enterprise_core_probe_total', 'Enterprise Core capability probes', ['service', 'status']) if Counter else None
 EC_PROBE_LATENCY_SECONDS = Histogram('dibaso_enterprise_core_probe_latency_seconds', 'Enterprise Core probe latency', ['service']) if Histogram else None
 EC_DEGRADATION_TOTAL = Counter('dibaso_enterprise_core_degradation_total', 'Enterprise Core degradation events', ['service', 'reason']) if Counter else None
+I18N_MISSING_KEY_TOTAL = Counter('dibaso_i18n_missing_key_total', 'Frontend i18n missing-key telemetry events', ['owner', 'locale']) if Counter else None
 
 
 def record_http_request(*, service: str, method: str, path: str, status_code: int, duration_seconds: float) -> None:
@@ -106,6 +107,11 @@ def record_ec_probe(*, service: str, status: str, latency_seconds: float) -> Non
 def record_ec_degradation(*, service: str, reason: str) -> None:
     if EC_DEGRADATION_TOTAL:
         EC_DEGRADATION_TOTAL.labels(service=service, reason=reason).inc()
+
+
+def record_i18n_missing_key(*, owner: str, locale: str, count: int = 1) -> None:
+    if I18N_MISSING_KEY_TOTAL:
+        I18N_MISSING_KEY_TOTAL.labels(owner=owner, locale=locale).inc(count)
 
 
 def metrics_response() -> Response:

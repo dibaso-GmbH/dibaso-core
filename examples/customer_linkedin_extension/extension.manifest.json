@@ -8,6 +8,9 @@
     "customer"
   ],
   "dependencies": [],
+  "depends": [
+    {"target": "customer-core", "version": "^1.0"}
+  ],
   "before": [],
   "after": [
     "customer-notes"
@@ -42,7 +45,28 @@
       "mcp/customer.read.tool.diff.json",
       "mcp/customer.update.tool.diff.json"
     ],
-    "sql_migration": "sql/20260226_0002_add_linkedin_profile_url_to_customer_profile_ext.sql",
+    "e2e_scenarios": "tests/e2e_scenarios.json",
+    "i18n": {
+      "namespace_prefixes": ["customer_linkedin."],
+      "ui": {
+        "en": "i18n/ui.en.json",
+        "de": "i18n/ui.de.json"
+      },
+      "errors": {
+        "en": "i18n/errors.en.json",
+        "de": "i18n/errors.de.json"
+      }
+    },
+    "migrations": [
+      {
+        "id": "20260226_0002",
+        "path": "sql/20260226_0002_add_linkedin_profile_url_to_customer_profile_ext.sql",
+        "kind": "sql",
+        "phase": "expand",
+        "classification": "ADDITIVE_SAFE",
+        "checksum": "sha256:9cae8d3ddf2a4808eb898dddff82e43ea32237ce9202888cb141ad7b6860df76"
+      }
+    ],
     "tests": "tests/generated_test_plan.json"
   },
   "catalog_metadata": {

@@ -76,6 +76,11 @@ class TaskApproveRequest(BaseModel):
     evidence_ref: str | None = None
 
 
+class TaskRejectRequest(BaseModel):
+    reason: str | None = None
+    evidence_ref: str | None = None
+
+
 class TaskSubmitRequest(BaseModel):
     output_json: dict = Field(default_factory=dict)
 
@@ -88,3 +93,22 @@ class RunRewindRequest(BaseModel):
 
 class TaskRetryRequest(BaseModel):
     pass
+
+
+class TaskCallbackRequest(BaseModel):
+    """Asynchronous robot/external callback that resumes a WAITING_CALLBACK task.
+
+    ``kind`` is one of ``progress`` (feedback, task stays waiting), ``result``
+    (goal completed), ``failed`` (goal failed), or ``canceled`` (goal
+    preempted). ``sequence_token`` MUST match the token issued at dispatch to
+    guard against out-of-order / stale resumes. ``override`` lets an authorized
+    operator force completion when hardware is physically degraded.
+    """
+
+    sequence_token: str
+    kind: str = "result"
+    output_json: dict | None = None
+    error_json: dict | None = None
+    actor: str | None = None
+    signature: str | None = None
+    override: bool = False

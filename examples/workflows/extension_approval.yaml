@@ -1,0 +1,177 @@
+metadata:
+  slug: extension-approval
+  version: 0.1.0
+  name: "Extension Approval"
+  description: >-
+    Gated promotion of an extension capsule: deterministic static admission,
+    hermetic preview, and artifact verification, then second-person human
+    approval, then staged and broad activation. Human approval is reachable
+    only after all deterministic gates pass.
+  owner: platform
+  source_kind: CORE
+  enabled: true
+
+inputs_schema:
+  type: object
+  required:
+    - activation_id
+    - bundle_id
+    - bundle_version
+    - plan_id
+    - capsule_digest
+    - tenant_id
+    - requested_by
+  properties:
+    activation_id:
+      type: string
+      format: uuid
+    bundle_id:
+      type: string
+    bundle_version:
+      type: string
+    plan_id:
+      type: string
+      format: uuid
+    capsule_digest:
+      type: string
+    tenant_id:
+      type: string
+      format: uuid
+    requested_by:
+      type: string
+    require_distinct_approver:
+      type: boolean
+      default: true
+    auto_approve:
+      type: boolean
+      default: false
+    workflow_run_id:
+      type: string
+    production:
+      type: boolean
+      default: false
+    admission_facts:
+      type: object
+    capsule:
+      type: object
+    preview:
+      type: object
+    quarantine_state:
+      type: string
+    quarantine_reason:
+      type: string
+  additionalProperties: false
+
+nodes:
+  - node_type: task
+    node_key: static_admission
+    task_kind: system_step
+    actor_kind: SYSTEM
+    input_mapping:
+      purpose: extension.static_admission
+
+  - node_type: gateway
+    node_key: admission_gate
+    gateway_type: if
+    condition_cel: "static_admission.verdict == 'ALLOW'"
+
+  - node_type: task
+    node_key: hermetic_preview
+    task_kind: system_step
+    actor_kind: SYSTEM
+    input_mapping:
+      purpose: extension.hermetic_preview
+
+  - node_type: gateway
+    node_key: preview_gate
+    gateway_type: if
+    condition_cel: "hermetic_preview.passed == true"
+
+  - node_type: task
+    node_key: verify_artifact
+    task_kind: system_step
+    actor_kind: SYSTEM
+    input_mapping:
+      purpose: extension.verify_artifact
+
+  - node_type: gateway
+    node_key: verify_gate
+    gateway_type: if
+    condition_cel: "verify_artifact.verified == true"
+
+  - node_type: task
+    node_key: human_approval
+    task_kind: human_form
+    actor_kind: HUMAN
+    assignee_kind: ROLE
+    assignee_ref: "extension.approver"
+    input_mapping:
+      mode: approval
+      require_distinct_approver: true
+      form_template: extension_approval_form
+
+  - node_type: gateway
+    node_key: approval_gate
+    gateway_type: if
+    condition_cel: "human_approval.decision == 'approved'"
+
+  - node_type: task
+    node_key: stage
+    task_kind: system_step
+    actor_kind: SYSTEM
+    input_mapping:
+      purpose: extension.stage
+
+  - node_type: task
+    node_key: promote
+    task_kind: system_step
+    actor_kind: SYSTEM
+    input_mapping:
+      purpose: extension.promote
+
+  - node_type: task
+    node_key: quarantine
+    task_kind: system_step
+    actor_kind: SYSTEM
+    input_mapping:
+      purpose: extension.quarantine
+
+edges:
+  - from_node: static_admission
+    to_node: admission_gate
+  - from_node: admission_gate
+    to_node: hermetic_preview
+    condition_cel: "static_admission.verdict == 'ALLOW'"
+  - from_node: admission_gate
+    to_node: quarantine
+    condition_cel: "static_admission.verdict != 'ALLOW'"
+
+  - from_node: hermetic_preview
+    to_node: preview_gate
+  - from_node: preview_gate
+    to_node: verify_artifact
+    condition_cel: "hermetic_preview.passed == true"
+  - from_node: preview_gate
+    to_node: quarantine
+    condition_cel: "hermetic_preview.passed != true"
+
+  - from_node: verify_artifact
+    to_node: verify_gate
+  - from_node: verify_gate
+    to_node: human_approval
+    condition_cel: "verify_artifact.verified == true"
+  - from_node: verify_gate
+    to_node: quarantine
+    condition_cel: "verify_artifact.verified != true"
+
+  - from_node: human_approval
+    to_node: approval_gate
+  - from_node: approval_gate
+    to_node: stage
+    condition_cel: "human_approval.decision == 'approved'"
+  - from_node: approval_gate
+    to_node: quarantine
+    condition_cel: "human_approval.decision != 'approved'"
+
+  - from_node: stage
+    to_node: promote

@@ -1,0 +1,244 @@
+# 162 — Extension runtime merge, localization, self-owned tests & clean uninstall
+#
+# Goal: make the *active extension set* behave as a fully functional,
+# merged + localized product at runtime, and prove it. Concretely:
+#   * extension UI diffs (add_tab/add_section/add_field) are APPLIED to the
+#     card/list views the generic UI runtime serves — not just merged into a
+#     persisted snapshot that nothing reads (the gap found in plan 160 e2e);
+#   * each extension OWNS its own e2e test scenarios inside its capsule;
+#   * a single Playwright "index" spec discovers active extensions and runs
+#     each extension's scenarios IF AND ONLY IF the extension is present,
+#     otherwise it skips with a recorded reason;
+#   * a fully functional environment merges + localizes ALL active
+#     extensions, with demo seed data so inline grids/summaries render;
+#   * uninstalling (deactivating) an extension removes its tab, labels and
+#     error codes from active runtime resolution — verified by test.
+#
+# This plan is the RUNTIME / RENDERING / TESTING complement to plan 161
+# (which is the STATIC capsule migration of i18n + migrations into
+# manifests). 161 makes the manifests authoritative; 162 makes the running
+# product actually consume them and proves it end to end.
+
+schema_version: "1.0"
+plan_id: "extension_runtime_merge_and_test_index_v1"
+status: "COMPLETE"
+last_updated: "2026-05-29"
+depends_on:
+  - "_devel/160_enterprise_multilingual_architecture_plan.yaml"   # E4 key-first UI, E6 lifecycle isolation
+  - "_devel/161_extension_capsule_migration_plan.yaml"            # manifest artifacts authoritative
+related_plans:
+  - "_devel/152_frontend_i18n_hardening_plan.yaml"
+  - "_devel/080_e2e_scenario_test_plan.yaml"
+
+problem_statement: |
+  The composition engine merges extension ui_diffs into an EffectiveSnapshot
+  (libs/dibaso_composition/merger.py) and activate_bundle persists it as
+  platform.extension_snapshot.ui_snapshot_json, but NO runtime consumer
+  applies those ui_diffs to the views served by the generic UI runtime.
+  The card endpoint
+  (libs/dibaso_ui_runtime/router.py :: get_card_view) returns ONLY
+  reg.schema_provider.card_view(); the customer card is hardcoded in
+  libs/dibaso_examples/_customer_sql.py::_customer_card_view_schema and
+  exposes a single "general" tab. Therefore the party-bank-accounts
+  extension's customer_detail.ui.diff.json (add_tab "bank_accounts",
+  titleKey bank_account.tab.bank_accounts.title) NEVER reaches the browser,
+  even though:
+    * the merger reads it,
+    * the i18n bundle already resolves the German title (Bankkonten), and
+    * packages/dibaso-ui-renderer/src/CardRenderer.svelte already renders
+      cardViewSchema.tabs via resolveLabel(t, tab.titleKey, tab.title).
+  Additionally:
+    * Extensions declare static JSON test-plan descriptors
+      (tests/generated_test_plan.json) but own no executable e2e scenarios,
+      and the central Playwright specs hardcode extension-specific
+      assertions (e.g. the bank-accounts tab) that fail when the extension
+      or its seed data is absent.
+    * There is no demo seed for party_bank_account rows, so even once the
+      tab renders, its inline grid is empty.
+    * There is no test proving that DEACTIVATING an extension cleanly
+      removes its tab + labels + error codes from active resolution.
+
+design_decisions:
+  - id: D1
+    decision: |
+      Introduce an in-process UI overlay registry in dibaso_ui_runtime
+      (ui_overlay.py :: UiDiffOverlay). It stores ui_diff payloads keyed by
+      (extension_id) so deactivation is exact and clean. The generic card
+      endpoint, after obtaining the base card view from the schema provider,
+      calls overlay.apply_card_view(entity, card_view) to fold in add_tab /
+      add_section / add_field patches. Form-to-view mapping convention:
+      a ui_diff with form "<entity>_detail" targets that entity's card view.
+      This matches the existing in-process dev-fast model (no DB snapshot
+      round-trip required) and is independently unit-testable.
+  - id: D2
+    decision: |
+      Extensions are activated into the overlay by a lifecycle-isolated
+      runtime loader (dibaso_composition.runtime_loader :: ExtensionUiRuntime)
+      that mirrors ExtensionI18nRuntime: it reads artifacts.ui_diffs from each
+      active manifest capsule and registers them; deactivate(extension_id)
+      removes exactly that extension's diffs. core_api activates the same
+      _ACTIVE_EXTENSION_MANIFESTS set for both i18n and UI diffs, and
+      deactivates both on shutdown. This preserves 160 E6 lifecycle
+      isolation: an inactive extension contributes no tabs, labels or codes.
+  - id: D3
+    decision: |
+      Each extension OWNS its e2e scenarios in its capsule at
+      <capsule>/tests/e2e_scenarios.json, declared in the manifest as
+      artifacts.e2e_scenarios. Scenario schema (declarative, no code):
+        { id, title, locale, route, probe:{kind:"dom_text"|"selector", value},
+          asserts:[{kind:"dom_text_present"|"dom_text_absent", value}],
+          requires_seed?:bool }
+      The probe decides presence: if the probe target is NOT found on the
+      live page, the scenario is SKIPPED (extension/feature not active in this
+      target stack) rather than failed. If present, the asserts must hold.
+  - id: D4
+    decision: |
+      A single Playwright "index" spec
+      (apps/ui_shell/tests/e2e/extension-index.spec.ts) is the e2e index. It
+      enumerates examples/*/extension.manifest.json, loads each declared
+      e2e_scenarios.json, and generates one test per scenario. The decision
+      to actually assert vs skip is taken at runtime from the probe — i.e.
+      "whether the extension is there or not". No extension-specific
+      assertions live in hand-written specs.
+  - id: D5
+    decision: |
+      Demo seed data for the fully functional environment is idempotent SQL
+      OWNED BY THE EXTENSION CAPSULE
+      (examples/customer_vendor_bank_accounts_extension/seed/
+      demo_party_bank_accounts.sql), declared in the manifest as
+      artifacts.demo_seed. IMPLEMENTATION NOTE / DEVIATION: the original
+      idea of an infra/postgres/initdb seed file is WRONG, because the bank
+      tables are created by an Alembic migration that runs AFTER initdb
+      (initdb only sees mdm.party / customer_profile_ext). The seed must
+      therefore run AFTER migrations. It is applied by a post-migration
+      runner (apps/core_api/src/core_api/seed_demo.py) that discovers every
+      capsule's artifacts.demo_seed and applies it; the migrator CMD runs
+      `alembic upgrade head && python -m core_api.seed_demo`. The runner is
+      gated by DIBASO_DEMO_SEED (default off; set to "1" on the dev-fast
+      core-api-migrator overlay) so production migrator runs never seed demo
+      data. Each seed is ON CONFLICT DO NOTHING, tenant-scoped to the dev
+      tenant 00000000-0000-0000-0000-000000000001, and guarded by
+      to_regclass so it no-ops when the extension's tables are absent.
+  - id: D6
+    decision: |
+      Clean uninstall is proven by a contract test
+      (tests/contracts/test_extension_uninstall_clean.py): activating the
+      party-bank-accounts capsule makes the customer card view expose the
+      bank_accounts tab AND resolves bank_account.tab.bank_accounts.title in
+      de; deactivating it removes the tab from the card view AND makes the
+      label + BANK_ACCOUNT_* codes unavailable in active resolution.
+
+phases:
+  - id: R1
+    title: "UI overlay registry + card endpoint application"
+    status: "DONE"
+    deliverables:
+      - "libs/dibaso_ui_runtime/ui_overlay.py :: UiDiffOverlay with register_diff/unregister/clear/apply_card_view."
+      - "build_router gains ui_overlay param; get_card_view applies overlay after base card view (and after the NotImplementedError default path)."
+      - "bootstrap_ui_runtime exposes/accepts the overlay so the host can populate it."
+    tests:
+      - "tests/unit/test_ui_overlay.py: add_tab folds a tab into a base card view; unregister removes it; unknown form is a no-op; ordering is stable."
+
+  - id: R2
+    title: "Lifecycle-isolated UI runtime loader"
+    status: "DONE"
+    deliverables:
+      - "dibaso_composition.runtime_loader :: ExtensionUiRuntime (activate_manifests/activate_package/deactivate/deactivate_all) reading artifacts.ui_diffs into a provided UiDiffOverlay."
+      - "core_api/main.py builds the overlay, passes it to bootstrap_ui_runtime, activates the active manifest set, deactivates on shutdown."
+    tests:
+      - "tests/unit/test_extension_ui_runtime.py: activating party-bank-accounts registers the customer_detail diff; deactivate removes it; idempotent per extension_id."
+
+  - id: R3
+    title: "Demo seed for fully functional environment"
+    status: "DONE"
+    deliverables:
+      - "examples/customer_vendor_bank_accounts_extension/seed/demo_party_bank_accounts.sql: idempotent, to_regclass-guarded party_bank_account + bank_account + direct_debit_mandate rows for seeded customers under the dev tenant; declared as manifest artifacts.demo_seed."
+      - "apps/core_api/src/core_api/seed_demo.py: post-migration runner that discovers every capsule's artifacts.demo_seed and applies it; gated by DIBASO_DEMO_SEED."
+      - "apps/core_api/Dockerfile (migrator target) CMD = alembic upgrade head && python -m core_api.seed_demo; dev-fast overlay sets DIBASO_DEMO_SEED=1 on core-api-migrator."
+    tests:
+      - "Live: after docker compose down -v && up, party_bank_account rows > 0; the bank-accounts inline grid renders the seeded BNP row (DOM-verified)."
+
+  - id: R4
+    title: "Extension-owned e2e scenarios + manifest declaration"
+    status: "DONE"
+    deliverables:
+      - "Each active extension capsule gains tests/e2e_scenarios.json and artifacts.e2e_scenarios in its manifest (customer-notes, customer-linkedin, party-bank-accounts)."
+      - "Scenarios cover: localized field/section/tab presence per extension, in de and en."
+    tests:
+      - "tests/lint/test_extension_e2e_scenarios.py: every declared scenarios file parses, has required keys, references existing routes, and locale in {en,de,de-DE,...}."
+
+  - id: R5
+    title: "Playwright e2e index by presence"
+    status: "DONE"
+    deliverables:
+      - "apps/ui_shell/tests/e2e/extension-index.spec.ts enumerates manifests, loads e2e_scenarios.json, and per scenario probes presence -> assert or skip(reason)."
+      - "Remove extension-specific hard assertions from hand-written specs (fold the bank-accounts tab assertion into the index via the capsule scenario)."
+    tests:
+      - "Live dev-fast: index runs; with all extensions active + seed, the bank-accounts de scenario ASSERTS (not skips) and passes."
+
+  - id: R6
+    title: "Clean uninstall verification"
+    status: "DONE"
+    deliverables:
+      - "tests/contracts/test_extension_uninstall_clean.py proves activate->tab+label present, deactivate->tab+label+codes gone."
+    tests:
+      - "Green in unit/contract suite."
+
+acceptance_criteria:
+  - "The live customer card view (de-DE) renders a 'Bankkonten' tab whose inline grid shows seeded bank-account rows — verified at the DOM level."
+  - "Every active extension's localized contribution (field/section/tab) is asserted by a scenario the EXTENSION owns, run through the index spec."
+  - "The e2e index skips an extension's scenarios (with a recorded reason) when that extension is not present, and asserts when it is."
+  - "Deactivating party-bank-accounts removes its tab, labels and error codes from active resolution (contract test)."
+  - "scripts/check_devel_plans.py stays green."
+
+run_commands_reference:
+  - ".venv/bin/python -m pytest tests/unit/test_ui_overlay.py tests/unit/test_extension_ui_runtime.py tests/contracts/test_extension_uninstall_clean.py tests/lint/test_extension_e2e_scenarios.py -q"
+  - "export DOCKER_HOST=unix:///var/run/docker.sock; DOCKER_BUILDKIT=0 docker build --network=host -f apps/core_api/Dockerfile --target runtime -t dibaso/core-api:local ."
+  - "unset CI; PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 pnpm --filter @dibaso/ui-shell exec playwright test tests/e2e/extension-index.spec.ts --reporter=line"
+  - ".venv/bin/python scripts/check_devel_plans.py"
+
+results:
+  status: "COMPLETE — 2026-05-29"
+  evidence: |
+    Live dev-fast stack (fresh volume, demo seed applied by migrator):
+      * extension-index.spec.ts: 4/4 passed (3 scenarios ASSERT, not skip):
+        - [party-bank-accounts] Bankkonten tab renders German chrome
+        - [customer-notes] Notizen field renders German chrome
+        - [customer-linkedin-profile] LinkedIn-Profil-URL renders German chrome
+      * DOM capture of the customer card (Sophie Dubois, de-DE) shows the
+        merged + localized + SEEDED surface: "Bankkonten" tab, "Bankkonten
+        des Kunden" inline grid with the seeded BNP row
+        (FR** **** **** **** **** *78 9 | BNPAFRPP | BNP Paribas | COLLECTION
+        | Primary (BNP)), and "SEPA-Lastschriftmandate" with localized empty
+        state "Noch keine Einträge."
+      * Python: test_ui_overlay (8), test_extension_ui_runtime (3),
+        test_extension_uninstall_clean (1), test_extension_e2e_scenarios (4)
+        all green; ui-shell vitest 21 passed.
+  implementation_discoveries:
+    - id: F1
+      note: |
+        The renderer only iterated tab.sections. The party-bank-accounts tab
+        carries tab-level COMPONENTS (inline_grid party_bank_account,
+        relation_summary direct_debit_mandate) with no sections. Required:
+        extend TabSchema (optional components, sections default []), add
+        packages/dibaso-ui-renderer/src/ComponentRenderer.svelte, and
+        normalize component kinds (summary->relation_summary, grid->inline_grid;
+        entity->relationKey) in UiDiffOverlay. The inline grid is fed by the
+        new relations data plane: read_record returns relations and the
+        customer reader implements read_relations guarded by to_regclass.
+    - id: F2
+      note: |
+        Notes/LinkedIn card fields were merged by the base schema provider
+        (_customer_sql.py) with HARDCODED English labels and no labelKey, so
+        they rendered English under de-DE while the bank tab rendered German.
+        Fix: give those fields the extension i18n labelKey
+        (customer_notes.field.notes.label /
+        customer_linkedin.field.linkedin_profile_url.label) with the English
+        string kept only as fallback. FieldRenderer resolves labelKey first.
+    - id: F3
+      note: |
+        The list grid navigates to the card on row ACTIVATION
+        (onRowDoubleClicked), not a single select click. The e2e index's
+        first_customer_card navigation uses dblclick. A single click only
+        selects the row — the prior 160 spec's single-click + test.skip
+        guard meant the bank-accounts assertion had NEVER actually run.

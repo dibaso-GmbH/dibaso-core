@@ -1,0 +1,4 @@
+# Plan 160 E3 — legacy AppError raw-message allowlist.
+# Each entry is "relative/path.py:lineno". This file MUST shrink to zero by
+# plan 160 E7. Adding a new entry requires a tracking issue. Currently empty:
+# all known offenders were converted to code + meta in E3.

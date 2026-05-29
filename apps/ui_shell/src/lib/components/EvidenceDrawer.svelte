@@ -1,11 +1,12 @@
 <script lang="ts">
+  import { t } from '$lib/stores/i18n';
   export let evidence: Array<{ title: string; summary?: string }> = [];
 </script>
 
 <section>
-  <h3>Evidence</h3>
+  <h3>{$t('panel.evidence.title')}</h3>
   {#if evidence.length === 0}
-    <p>No evidence selected.</p>
+    <p>{$t('panel.evidence.empty')}</p>
   {:else}
     <ul>
       {#each evidence as item}

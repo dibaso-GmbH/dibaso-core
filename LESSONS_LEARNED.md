@@ -41,7 +41,137 @@ for the full discipline and how to format an entry.
 
 ## Entries
 
+### 2026-05-29 — forward_reached used a single topological pass, breaking loop exit propagation
+
+- **Author:** GitHub Copilot session (plan 170 — I2 loop gateway state accumulation).
+- **Task:** Re-materialize a single-node loop body once per iteration and route to the exit branch when the loop condition becomes false.
+- **Artifact(s):** [libs/dibaso_workflows/src/dibaso_workflows/runtime.py](libs/dibaso_workflows/src/dibaso_workflows/runtime.py) (`forward_reached`).
+- **What was wrong:** `forward_reached` propagated reachability in a SINGLE pass over `compiled.topological_order`. That is valid for a DAG, but a loop back-edge makes the topological order invalid for forward propagation — a loop gateway can appear *before* its body in the order. On the iteration where the loop exits, the gateway's chosen exit branch (`done`) was never added to the reached set because the gateway was visited before the body that satisfied it, so the downstream `done` task was never materialized and the run stalled.
+- **Why it happened:** The single-pass implementation silently assumed acyclicity; the new loop feature introduced legitimate cycles. The if/switch gateway resolver already used a `while changed` fixpoint, but `forward_reached` (used by `compute_ready_tasks`) did not.
+- **Impact if shipped:** Every loop workflow would hang at the exit edge — the body would complete but the post-loop branch would never run.
+- **What will be done better next time:** Reachability over a graph that may contain cycles MUST iterate to a fixpoint, never rely on a single topological pass. When adding cycles to a previously-acyclic engine, audit every traversal that assumes topo order.
+- **Repo guardrails added:** `forward_reached` now iterates to a fixpoint; [tests/integration/test_workflow_loop_accumulation.py](tests/integration/test_workflow_loop_accumulation.py) drives a 5-iteration loop through to its exit branch and asserts the post-loop `done` task is materialized.
+
+### 2026-05-30 — extension_snapshot.is_active existed only in a hand-rolled test table
+
+- **Author:** GitHub Copilot session (plan 170 — extension approval via the workflow engine, phase F1).
+- **Task:** Promote an approved extension to ACTIVE end-to-end (publish the runtime snapshot).
+- **Artifact(s):** [libs/dibaso_composition/src/dibaso_composition/snapshot.py](libs/dibaso_composition/src/dibaso_composition/snapshot.py), [apps/core_api/alembic/versions/0002_composition_framework.py](apps/core_api/alembic/versions/0002_composition_framework.py), [infra/postgres/initdb/01_base.sql](infra/postgres/initdb/01_base.sql), [apps/core_api/alembic/versions/0012_extension_snapshot_is_active.py](apps/core_api/alembic/versions/0012_extension_snapshot_is_active.py).
+- **What was wrong:** `publish_snapshot` toggles `platform.extension_snapshot.is_active`, but the column was defined in NEITHER the alembic chain NOR the initdb mirror. The only place it existed was a `CREATE TABLE` hand-rolled inside [tests/integration/test_extension_activation_runner.py](tests/integration/test_extension_activation_runner.py), which masked the drift. Promotion against any real (migrated or initdb) database failed at snapshot publication.
+- **Why it happened:** A test fabricated its own schema instead of using the canonical migrations/initdb, so the green test gave false confidence that the column existed. The production code path was never exercised against the real schema.
+- **Impact if shipped:** Every extension promotion would mark the activation FAILED at snapshot-publish time; no extension could ever become ACTIVE in production.
+- **What will be done better next time:** Integration tests MUST build their schema from the canonical alembic head (or the initdb mirror), never hand-roll `CREATE TABLE` for framework tables. Any column referenced by production SQL must exist in both alembic and the initdb mirror.
+- **Repo guardrails added:** Migration [0012_extension_snapshot_is_active.py](apps/core_api/alembic/versions/0012_extension_snapshot_is_active.py) + initdb mirror now define the column; [tests/integration/test_extension_approval_e2e.py](tests/integration/test_extension_approval_e2e.py) promotes against alembic head and asserts ACTIVE. TODO #NNNN: rewrite `test_extension_activation_runner.py` to use the migrated schema instead of a hand-rolled table.
+
+### 2026-05-30 — Native workflow completion path had never been run end-to-end
+
+- **Author:** GitHub Copilot session (plan 170 — extension approval via the workflow engine, phases C1/D1/E1).
+- **Task:** Route every extension activation through the native workflow engine and prove the deterministic gates run end-to-end.
+- **Artifact(s):** [libs/dibaso_workflows/src/dibaso_workflows/scheduler.py](libs/dibaso_workflows/src/dibaso_workflows/scheduler.py), [libs/dibaso_workflows/src/dibaso_workflows/executors/system_step.py](libs/dibaso_workflows/src/dibaso_workflows/executors/system_step.py), [tests/integration/test_extension_activate_starts_workflow.py](tests/integration/test_extension_activate_starts_workflow.py).
+
+#### What was wrong
+1. `complete_task` closed the latest task attempt with `UPDATE ... ORDER BY attempt_no DESC LIMIT 1` — **invalid Postgres** (UPDATE does not support ORDER BY/LIMIT). Any system_step completing would have raised a syntax error.
+2. `complete_task` / `fail_task` passed Python `dict` values straight into `jsonb` columns (`output_json`, `last_error_json`). No json codec is registered anywhere in the pool, so asyncpg would reject the dict. The rest of the codebase `json.dumps(...)` before binding jsonb; these two functions did not.
+3. `SystemStepExecutor.execute` read `task["input_json"]` assuming a `dict`, but asyncpg returns `jsonb` as a `str` (no decoder codec). The executor saw a string, found no `mapping.purpose`, and raised `WF_SYSTEM_STEP_PURPOSE_MISSING`. `HumanFormExecutor` had the same latent assumption.
+
+- **Why it happened:** The native engine's task-completion + system-step dispatch path had unit tests that fed pre-parsed dicts and never round-tripped through Postgres. "Green unit tests" were mistaken for a working runtime; the worker loop body was never exercised against a real DB in CI.
+- **Impact if shipped:** The job worker would crash on the first system_step (syntax error) or refuse to dispatch any system_step (purpose missing). The entire native workflow execution path was non-functional in production despite passing unit suites.
+- **What will be done better next time:** Treat "passes unit tests" as insufficient for any code that touches the DB boundary. Every executor/scheduler change must have an integration test that drives the real worker body (claim → execute → complete → materialize) against `pg_env`, and DB-bound code must `json.dumps` jsonb params and `json.loads` jsonb reads explicitly (no implicit codec).
+- **Repo guardrails added:** [tests/integration/test_extension_activate_starts_workflow.py](tests/integration/test_extension_activate_starts_workflow.py) now drives the worker body end-to-end against Postgres. TODO #NNNN: add a lint that flags `UPDATE ... ORDER BY/LIMIT` and dict binds to known `*_json` jsonb columns in `libs/dibaso_workflows`.
+
+### 2026-05-29 — Extension ui_diffs were merged into a snapshot nothing reads
+
+- **Author:** GitHub Copilot session (plan 162 — extension runtime merge & test index).
+- **Task:** Make active extensions render as a fully merged + localized product at runtime and prove it end-to-end.
+- **Artifact(s):** [libs/dibaso_ui_runtime/src/dibaso_ui_runtime/ui_overlay.py](libs/dibaso_ui_runtime/src/dibaso_ui_runtime/ui_overlay.py), [libs/dibaso_composition/src/dibaso_composition/runtime_loader.py](libs/dibaso_composition/src/dibaso_composition/runtime_loader.py), [libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py](libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py), [_devel/162_extension_runtime_merge_and_test_index_plan.yaml](_devel/162_extension_runtime_merge_and_test_index_plan.yaml).
+
+#### What was wrong
+1. The composition engine merged extension `ui_diffs` into an `EffectiveSnapshot` and persisted it, but NO runtime consumer applied those diffs to the views the UI runtime served. `get_card_view` returned only `reg.schema_provider.card_view()`, so the party-bank-accounts `add_tab` never reached the browser despite the i18n bundle resolving the German title and the renderer being able to render `tab.titleKey`.
+2. The prior 160 e2e "verified" the bank-accounts tab with a single-click navigation + `test.skip` guard — but the list grid navigates on row *activation* (`onRowDoubleClicked`), so the single click only selected the row and the assertion had NEVER actually executed. The skip masked the fact that nothing rendered.
+
+#### Why it happened
+1. "Merge" was equated with "persist a merged snapshot" rather than "apply the merge to served output". The data pipeline existed; the rendering consumer did not.
+2. Verification trusted HTTP 200 + a skip-guarded assertion instead of a DOM observation; the skip path made an un-run test look green.
+
+#### Impact if shipped
+- Every extension's UI contribution (tabs/sections/fields/components) would be invisible in the running product even though activation "succeeded" — the core value proposition of the composition engine would silently not work.
+
+#### What will be done better next time
+1. A merge is not done until a runtime consumer applies it to served output AND a DOM-level probe observes it. For UI work, drive the real page and assert on the rendered DOM (per [docs/agents/skills/ui_rendering_verification.md](docs/agents/skills/ui_rendering_verification.md)); never accept a `test.skip` as evidence of rendering.
+
+#### Repo guardrails added
+- In-process [UiDiffOverlay](libs/dibaso_ui_runtime/src/dibaso_ui_runtime/ui_overlay.py) + lifecycle-isolated [ExtensionUiRuntime](libs/dibaso_composition/src/dibaso_composition/runtime_loader.py) applied at the card endpoint, with unit tests [tests/unit/test_ui_overlay.py](tests/unit/test_ui_overlay.py) and [tests/unit/test_extension_ui_runtime.py](tests/unit/test_extension_ui_runtime.py).
+- Presence-driven e2e index [apps/ui_shell/tests/e2e/extension-index.spec.ts](apps/ui_shell/tests/e2e/extension-index.spec.ts) (asserts when the extension is present, skips with a reason when absent) replacing the hand-written skip-guarded assertion.
+- Clean-uninstall contract [tests/contracts/test_extension_uninstall_clean.py](tests/contracts/test_extension_uninstall_clean.py).
+
+### 2026-05-29 — Extension field labels hardcoded English in the base schema provider
+
+- **Author:** GitHub Copilot session (plan 162).
+- **Task:** Localize all active extensions' contributions on the customer card under de-DE.
+- **Artifact(s):** [libs/dibaso_examples/src/dibaso_examples/_customer_sql.py](libs/dibaso_examples/src/dibaso_examples/_customer_sql.py).
+
+#### What was wrong
+- The notes and LinkedIn card fields were added by the base schema provider with a hardcoded English `"label"` and no `labelKey`, so they rendered "Notes"/"LinkedIn Profile" under de-DE while the bank-accounts tab (which used `titleKey`) rendered German. The same renderer + bundle were used; only the field payload lacked the i18n key.
+
+#### Why it happened
+- The fields predated the key-first i18n model; the literal labels were never migrated to `labelKey`, and the gap was invisible until the rest of the card finally rendered in German.
+
+#### Impact if shipped
+- A "localized" customer card would mix German chrome with English extension field labels — an obvious, user-visible localization defect.
+
+#### What will be done better next time
+- Every user-facing label produced by a schema/UI provider MUST carry a `labelKey`/`titleKey`; a raw `label`/`title` is a fallback only, never the sole source.
+
+#### Repo guardrails added
+- `labelKey` added to the notes/linkedin card fields; localization asserted live by the extension-owned scenarios in [apps/ui_shell/tests/e2e/extension-index.spec.ts](apps/ui_shell/tests/e2e/extension-index.spec.ts). (Broader lint that every card field carries a labelKey — TODO, not yet implemented.)
+
+
+
+- **Author:** GitHub Copilot session (live Docker+Keycloak multilingual e2e, plans 152/160).
+- **Task:** Make `GET /v1/ui/labels/{locale}` return German for `de-DE` and prove it with live DOM checks.
+- **Artifact(s):** [libs/dibaso_common/src/dibaso_common/ui_messages/__init__.py](libs/dibaso_common/src/dibaso_common/ui_messages/__init__.py), [tests/contracts/test_ui_runtime_router.py](tests/contracts/test_ui_runtime_router.py).
+
+#### What was wrong
+1. `merged_catalog(locale)` looked up `{locale}.json` directly. Catalog files are language-scoped (`en.json`, `de.json`), so `de-DE` matched no file and the function returned the full English base catalog for every region-tagged locale.
+
+#### Why it happened
+1. `resolve()` already used `_locale_chain(locale)` (de-DE → de → en) but `merged_catalog` was written independently and never reused the chain, so the two code paths disagreed.
+
+#### Impact if shipped
+- Any enterprise locale carrying a region subtag (de-DE, de-CH, en-GB) would silently render the entire UI in English — the headline multilingual feature would be broken for the most common real-world locale form.
+
+#### What will be done better next time
+1. All locale lookups MUST go through `_locale_chain` / `resolve`; never index a catalog file by raw locale string.
+
+#### Repo guardrails added
+- [tests/contracts/test_ui_runtime_router.py](tests/contracts/test_ui_runtime_router.py) `test_labels_endpoint_region_locale_falls_back_to_language` asserts `/v1/ui/labels/de-DE` == `/v1/ui/labels/de` and the customer entity title is German.
+
+### 2026-05-29 — dibaso_common hard-imported dibaso_rust without declaring the dependency
+
+- **Author:** GitHub Copilot session (containerized core-api migrator bring-up).
+- **Task:** Resolve the migrator container exiting 1 during dev-fast stack bring-up.
+- **Artifact(s):** [libs/dibaso_common/pyproject.toml](libs/dibaso_common/pyproject.toml), [apps/core_api/Dockerfile](apps/core_api/Dockerfile).
+
+#### What was wrong
+1. `dibaso_common.observability.logging` does an unconditional `import dibaso_rust`, but `libs/dibaso_common/pyproject.toml` never declared `dibaso-rust-bindings`. A closure-scoped `uv sync --package dibaso-core-api` therefore omitted the native wheel and the container died with `ModuleNotFoundError: No module named 'dibaso_rust'`.
+2. The core-api Dockerfile did not `COPY crates/` or the root `Cargo.toml`, so the maturin/PyO3 build of `dibaso-rust-bindings` failed even once the dependency was declared.
+
+#### Why it happened
+1. The host `.venv` is built with a full `uv sync` (all workspace members), which masked the missing declaration. Scoped, per-package syncs in containers exposed it.
+2. Pattern transfer: pure-Python service images normally don't need the Rust crate sources copied in.
+
+#### Impact if shipped
+- The containerized stack (the supported deployment form) could never start the core API or run migrations, despite all host tests passing.
+
+#### What will be done better next time
+1. Every package that imports a workspace sibling MUST declare it in `dependencies` + `[tool.uv.sources]`. Container image builds (scoped sync) — not just the host venv — are the source of truth for dependency closure.
+2. Service Dockerfiles that build native bindings MUST copy the crate sources and workspace `Cargo.toml`.
+
+#### Repo guardrails added
+- TODO #NNNN: add a CI job that builds the core-api image with `uv sync --frozen --package dibaso-core-api` and imports `dibaso_common.observability.logging` to catch undeclared native deps. (Not yet implemented.)
+
 ### 2026-05-28 — Three Alembic migrations reference extension tables (grandfathered)
+
 
 - **Author:** GitHub Copilot session (error-handling + logging hardening).
 - **Task:** Make the unit suite green so plan 140's verification step can declare a clean baseline.
@@ -604,3 +734,63 @@ exposing any observable diagnostic.
   [`apps/ui_shell/tests/e2e/settings.spec.ts`](apps/ui_shell/tests/e2e/settings.spec.ts)
   asserts no `target="_blank"` anchors and no `window.open` in the rendered
   DOM.
+
+## 2026-05-30 — Assumed `latest` Cosign would support offline blob signing (pattern transfer from keyless CI)
+
+- **What was wrong:** the supply-chain artifact signer
+  ([`scripts/install_supply_chain_tools.sh`](scripts/install_supply_chain_tools.sh)
+  and `libs/dibaso_composition/artifact/cosign_signer.py`) initially installed
+  the **latest** `cosign` release (v3.0.x) and called `cosign sign-blob` for
+  offline, air-gapped key-pair signing. Cosign v3 **removed** offline blob
+  signing: it now requires a signing-config / bundle and refused with a
+  "create bundle file" error when `--tlog-upload=false` was used without a
+  transparency log. Live capsule sign/verify conformance tests could not run.
+- **Why it happened:** I transferred the mental model from keyless,
+  Rekor/Fulcio-backed CI signing (where `latest` is correct and a transparency
+  log is always reachable) onto the on-prem / air-gapped key-pair flow this
+  repo needs. "Use the newest tool" is a good default for most binaries, but
+  for a security tool with a major-version behavior removal it silently broke
+  the offline path.
+- **Impact if shipped:** production extension activation requires a
+  cosign-signed capsule; with v3 installed the verifier path would have been
+  un-runnable on-prem, blocking every real promotion and forcing operators to
+  either skip signing or wire an internet-reachable transparency log into an
+  air-gapped deployment.
+- **What is done better now:** the installer **pins cosign v2.4.3** (the last
+  line that supports offline `sign-blob` / `verify-blob`), and the signer uses
+  the offline flags explicitly (`--tlog-upload=false` on sign,
+  `--insecure-ignore-tlog=true` on verify, `COSIGN_PASSWORD=""` for
+  unencrypted keys). A live sign→verify→tamper-reject roundtrip is exercised in
+  [`tests/contracts/test_extension_artifact_verifier.py`](tests/contracts/test_extension_artifact_verifier.py).
+  General lesson: for security/crypto CLIs, pin the version and assert the
+  exact subcommand behavior with a live test rather than tracking `latest`.
+- **Guardrail:** the pinned version constant in
+  [`scripts/install_supply_chain_tools.sh`](scripts/install_supply_chain_tools.sh)
+  plus the live roundtrip + tamper-reject assertions in
+  [`tests/contracts/test_extension_artifact_verifier.py`](tests/contracts/test_extension_artifact_verifier.py).
+
+## 2026-05-30 — `set_config(..., true)` made tenant context transaction-local and vanish across statements
+
+- **What was wrong:** the hermetic preview runner
+  ([`libs/dibaso_composition/preview/runner.py`](libs/dibaso_composition/preview/runner.py))
+  set the RLS tenant GUC with `SELECT set_config('app.tenant_id', $1, true)`.
+  The third argument `true` makes the setting **transaction-local**; with
+  asyncpg's autocommit-per-statement execution it was reset before the next
+  query ran, so the tenant context was empty and RLS row counts were wrong
+  (the isolation assertion read 0 / leaked rows instead of A=2 / B=5).
+- **Why it happened:** I conflated `set_config(name, value, is_local)` with the
+  more familiar session-vs-`SET LOCAL` distinction and reached for `true`
+  ("local to this unit of work") without accounting for the connection's
+  autocommit boundary.
+- **Impact if shipped:** the RLS tenant-isolation preview gate would silently
+  pass on empty context (or fail noisily), undermining the whole point of the
+  hermetic preview — a candidate extension could appear isolation-safe while
+  the check never actually enforced a tenant.
+- **What is done better now:** the runner uses `false` (session-scoped) so the
+  GUC persists across autocommit statements for the lifetime of the connection,
+  and the integration test asserts concrete cross-tenant counts under
+  `SET ROLE dibaso_app` (the RLS-enforced role) rather than as the
+  RLS-bypassing owner.
+- **Guardrail:** the RLS isolation assertions (A=2 visible, B=5 visible, no
+  cross-tenant leakage, executed under `SET ROLE dibaso_app`) in
+  [`tests/integration/test_hermetic_preview_runner.py`](tests/integration/test_hermetic_preview_runner.py).

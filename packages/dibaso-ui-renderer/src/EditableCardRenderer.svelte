@@ -1,10 +1,12 @@
 <script lang="ts">
   import type { CardViewSchema, EntitySchema, FieldSchema } from '@dibaso/ui-contracts';
+  import { resolveLabel, identityTranslator, type Translator } from './labelResolver';
 
   export let entitySchema: EntitySchema;
   export let cardViewSchema: CardViewSchema;
   export let record: Record<string, unknown>;
   export let onSave: (patch: Record<string, unknown>) => Promise<void> | void;
+  export let t: Translator = identityTranslator;
 
   const fieldMap = new Map(entitySchema.fields.map((f) => [f.key, f]));
   const editableFields: FieldSchema[] = entitySchema.fields.filter((f) => f.editable);
@@ -26,7 +28,7 @@
       );
       await onSave(patch);
     } catch (err) {
-      error = (err as Error).message ?? 'Save failed';
+      error = (err as Error).message ?? t('renderer.editable.save_failed');
     } finally {
       saving = false;
     }
@@ -35,22 +37,22 @@
 
 <form class="edit-card" data-testid="edit-card" on:submit|preventDefault={submit}>
   <header>
-    <h1>{record[cardViewSchema.header.titleField] ?? entitySchema.title}</h1>
+    <h1>{record[cardViewSchema.header.titleField] ?? resolveLabel(t, entitySchema.titleKey, entitySchema.title)}</h1>
   </header>
 
   {#each cardViewSchema.tabs as tab}
     <section class="tab">
-      <h2>{tab.title}</h2>
-      {#each tab.sections as section}
+      <h2>{resolveLabel(t, tab.titleKey, tab.title)}</h2>
+      {#each tab.sections ?? [] as section}
         <fieldset>
-          <legend>{section.title}</legend>
+          <legend>{resolveLabel(t, section.titleKey, section.title)}</legend>
           <div class="fields">
             {#each section.fields ?? [] as key}
               {#if fieldMap.has(key)}
                 {@const field = fieldMap.get(key) as FieldSchema}
                 <label class="field" data-testid={`field-${key}`}>
                   <span class="label">
-                    {field.label}{#if !field.editable} <em>(read-only)</em>{/if}
+                    {resolveLabel(t, field.labelKey, field.label)}{#if !field.editable} <em>(read-only)</em>{/if}
                   </span>
                   {#if field.editable}
                     {#if field.type === 'text'}
@@ -88,12 +90,12 @@
   {/each}
 
   {#if editableFields.length === 0}
-    <p class="hint">No editable fields are defined for this entity.</p>
+    <p class="hint">{t('renderer.editable.no_fields')}</p>
   {/if}
 
   <footer class="actions">
     <button type="submit" data-testid="save-button" disabled={saving}>
-      {saving ? 'Saving…' : 'Save changes'}
+      {saving ? t('renderer.editable.saving') : t('renderer.editable.save')}
     </button>
     {#if error}
       <span class="error" data-testid="save-error">{error}</span>

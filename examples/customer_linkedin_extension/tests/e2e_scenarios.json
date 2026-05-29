@@ -1,0 +1,18 @@
+{
+  "schema_version": "1",
+  "extension_id": "customer-linkedin-profile",
+  "scenarios": [
+    {
+      "id": "linkedin-field-de",
+      "title": "LinkedIn profile field renders German chrome on the customer card",
+      "locale": "de-DE",
+      "entry_route": "/e/customer/list",
+      "navigate": "first_customer_card",
+      "requires_seed": true,
+      "presence_probe": { "kind": "dom_text", "value": "LinkedIn-Profil-URL" },
+      "asserts": [
+        { "kind": "dom_text_present", "value": "LinkedIn-Profil-URL" }
+      ]
+    }
+  ]
+}

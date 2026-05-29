@@ -17,9 +17,12 @@ log = logging.getLogger('dibaso.errors')
 class AppError(Exception):
     """Structured application error.
 
-    When *message* is omitted the human-readable text is resolved
-    automatically from the error-message catalog using *code* and any
-    keyword entries in *meta* as template parameters.
+    *code* and *meta* are the canonical state. The human-readable text is
+    resolved on demand from the error-message catalog via :meth:`resolved`,
+    in the request locale, by the exception handlers. For backward
+    compatibility *message* is still populated at construction time in the
+    default locale when omitted; callers should prefer reading ``code`` and
+    calling ``resolved(locale)`` at the boundary.
     """
 
     code: str
@@ -31,8 +34,40 @@ class AppError(Exception):
             from .error_messages import resolve_message
             object.__setattr__(self, 'message', resolve_message(self.code, **(dict(self.meta) if self.meta else {})))
 
+    def resolved(self, locale: str | None = None) -> str:
+        """Resolve the message in *locale* from the catalog (code + meta)."""
+        from .error_messages import resolve_message
+        return resolve_message(self.code, locale=locale or 'en-US', **(dict(self.meta) if self.meta else {}))
+
     def __str__(self) -> str:  # pragma: no cover
         return f"{self.code}: {self.message}"
+
+
+def _request_locale(request: Request) -> str:
+    """Resolve the request locale for error envelopes.
+
+    Order: a locale stashed on ``request.state`` (set by security deps),
+    then the ``X-Locale`` header, then ``Accept-Language`` negotiation,
+    then ``en-US``. Imports are lazy to keep this module import-light.
+    """
+    state_locale = getattr(getattr(request, 'state', object()), 'locale', None)
+    if isinstance(state_locale, str) and state_locale:
+        return state_locale
+    try:
+        from .locale import DEFAULT_LOCALE_CODE, get_locale_config, parse_accept_language
+    except Exception:  # pragma: no cover - locale package always present
+        return 'en-US'
+    headers = getattr(request, 'headers', None)
+    explicit = headers.get('x-locale') if headers is not None else None
+    if explicit:
+        return get_locale_config(explicit).code
+    accept = headers.get('accept-language') if headers is not None else None
+    if accept:
+        for tag in parse_accept_language(accept):
+            cfg = get_locale_config(tag)
+            if cfg.code != DEFAULT_LOCALE_CODE or tag.split('-')[0].lower() == cfg.language:
+                return cfg.code
+    return DEFAULT_LOCALE_CODE
 
 
 def app_error_status_code(exc: AppError) -> int:
@@ -49,8 +84,26 @@ def app_error_status_code(exc: AppError) -> int:
         'ETAG_MISMATCH': 409,
         'ETAG_MISSING': 428,
         'SETTINGS_RATE_LIMITED': 429,
+        'UI_TELEMETRY_RATE_LIMITED': 429,
+        'EXT_INVALID_LIFECYCLE_TRANSITION': 409,
         'SETTINGS_ACCOUNT_ACTION_FAILED': 502,
         'SETTINGS_AUDIT_EMIT_FAILED': 500,
+        'WF_SYSTEM_STEP_PURPOSE_MISSING': 422,
+        'WF_SYSTEM_STEP_PURPOSE_UNKNOWN': 422,
+        'WF_APPROVAL_SELF_APPROVAL_FORBIDDEN': 409,
+        'EXT_APPROVAL_RUN_START_FAILED': 500,
+        'WF_ROBOT_TARGET_UNRESOLVED': 422,
+        'WF_ROBOT_DISPATCH_FAILED': 502,
+        'WF_ROBOT_CALLBACK_CONFLICT': 409,
+        'WF_ROBOT_CALLBACK_SIGNATURE_INVALID': 403,
+        'WF_LOOP_BODY_UNSUPPORTED': 422,
+        'WF_AGENT_TOOL_BUDGET_EXCEEDED': 422,
+        'WF_AGENT_TOOL_NOT_ALLOWED': 403,
+        'WF_AGENT_OUTPUT_INVALID': 422,
+        'WF_AGENT_EGRESS_FORBIDDEN': 403,
+        'WF_AGENT_SHELL_COMMAND_NOT_ALLOWED': 403,
+        'WF_AGENT_SHELL_SANDBOX_FAILED': 500,
+        'WF_AGENT_SHELL_TIMEOUT': 504,
     }
     if code in _EXPLICIT:
         return _EXPLICIT[code]
@@ -92,12 +145,14 @@ def app_error_status_code(exc: AppError) -> int:
 async def app_error_handler(request: Request, exc: AppError) -> JSONResponse:
     request_id = getattr(getattr(request, 'state', object()), 'request_id', None) or current_request_id()
     trace_id = getattr(getattr(request, 'state', object()), 'trace_id', None) or current_trace_id()
+    locale = _request_locale(request)
     safe_meta = redact_mapping(dict(exc.meta or {}), mode='mask', preview_chars=8)
     body = {
         'error': {
             'code': exc.code,
-            'message': exc.message,
+            'message': exc.resolved(locale),
             'meta': safe_meta,
+            'locale': locale,
             'request_id': request_id,
             'trace_id': trace_id,
         }
@@ -115,11 +170,14 @@ async def app_error_handler(request: Request, exc: AppError) -> JSONResponse:
 async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
     request_id = getattr(getattr(request, 'state', object()), 'request_id', None) or current_request_id()
     trace_id = getattr(getattr(request, 'state', object()), 'trace_id', None) or current_trace_id()
+    locale = _request_locale(request)
+    err = AppError("INTERNAL_UNEXPECTED")
     body = {
         'error': {
-            'code': 'INTERNAL_ERROR',
-            'message': 'An unexpected error occurred.',
+            'code': err.code,
+            'message': err.resolved(locale),
             'meta': {},
+            'locale': locale,
             'request_id': request_id,
             'trace_id': trace_id,
         }
@@ -144,11 +202,14 @@ def register_exception_handlers(app: Any) -> None:
         # For other HTTPException codes, mirror status but use a generic envelope.
         request_id = getattr(getattr(request, 'state', object()), 'request_id', None) or current_request_id()
         trace_id = getattr(getattr(request, 'state', object()), 'trace_id', None) or current_trace_id()
+        locale = _request_locale(request)
+        from .error_messages import resolve_message
         body = {
             'error': {
                 'code': 'HTTP_ERROR',
-                'message': str(exc.detail) if exc.detail else 'HTTP error',
+                'message': str(exc.detail) if exc.detail else resolve_message('HTTP_ERROR', locale=locale),
                 'meta': {'status_code': exc.status_code},
+                'locale': locale,
                 'request_id': request_id,
                 'trace_id': trace_id,
             }
@@ -170,11 +231,13 @@ def register_exception_handlers(app: Any) -> None:
         # Force 422 to preserve client semantics.
         request_id = getattr(getattr(request, 'state', object()), 'request_id', None) or current_request_id()
         trace_id = getattr(getattr(request, 'state', object()), 'trace_id', None) or current_trace_id()
+        locale = _request_locale(request)
         body = {
             'error': {
                 'code': wrapped.code,
-                'message': wrapped.message,
+                'message': wrapped.resolved(locale),
                 'meta': {'errors': errors_payload},
+                'locale': locale,
                 'request_id': request_id,
                 'trace_id': trace_id,
             }

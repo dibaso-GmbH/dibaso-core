@@ -45,6 +45,21 @@ class OutputSchemaRef(BaseModel):
     json_schema: dict[str, Any]
 
 
+class ToolBudget(BaseModel):
+    """Per-task budget for an agent_tool tool-calling loop.
+
+    The loop fails closed (WF_AGENT_TOOL_BUDGET_EXCEEDED) once any bound is
+    hit, so an agent can never run unbounded.
+    """
+    model_config = ConfigDict(frozen=True)
+
+    max_tool_calls: int = 8
+    max_wall_ms: int = 60000
+    allowed_tools: list[str] = Field(default_factory=list)
+    max_parallel_tool_calls: int = 1
+    deferred_tool_namespaces: list[str] = Field(default_factory=list)
+
+
 # ── Node types ───────────────────────────────────────────────────────────────
 
 class TaskNode(BaseModel):
@@ -62,6 +77,7 @@ class TaskNode(BaseModel):
     output_mapping: dict[str, Any] = Field(default_factory=dict)
     ai_budget: AITaskBudget | None = None
     output_schema: OutputSchemaRef | None = None
+    tool_budget: ToolBudget | None = None
     compensation_task_key: str | None = Field(
         default=None,
         description=(

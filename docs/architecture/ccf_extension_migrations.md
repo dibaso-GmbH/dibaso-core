@@ -15,6 +15,68 @@ Core schema and extension schema have different lifecycle, ownership, and approv
 
 Mixing them in a single Alembic chain creates coupling that blocks independent extension development.
 
+## Extension package capsule model
+
+An extension owns its runtime surface the same way an operating-system
+package owns its installed files: the package metadata and payload travel
+together, activation records what was installed, and another package may
+depend on or conflict with that owned surface.
+
+Recommended package layout:
+
+```text
+extension.manifest.json
+migrations/
+	0001_add_fields.sql
+i18n/
+	ui/en.json
+	ui/de.json
+	errors/en.json
+	errors/de.json
+metadata/*.json
+ui/*.json
+mcp/*.json
+tests/*.json
+security/security_posture.md
+```
+
+The manifest should declare all package-owned artifacts, including
+migrations and translations. A future structured migration entry should
+replace the current loose `sql_migration` / `migrations` conventions:
+
+```json
+{
+	"artifacts": {
+		"migrations": [
+			{
+				"id": "0001_add_notes",
+				"path": "migrations/0001_add_notes.sql",
+				"kind": "sql",
+				"phase": "expand",
+				"classification": "ADDITIVE_SAFE",
+				"transactional": true,
+				"requires": [],
+				"owns": ["mdm.customer_profile_ext.notes"],
+				"checksum": "sha256:..."
+			}
+		]
+	}
+}
+```
+
+Linux package-manager ideas that translate well to CCF:
+
+- `depends` / version ranges for required extension packages.
+- `provides` for virtual capabilities that another package can depend on.
+- `conflicts`, `replaces`, and `breaks` for safe package evolution.
+- A local ownership ledger for migration IDs, DB objects, label keys,
+	error codes, UI controls, MCP patches, checksums, and active snapshot.
+
+One important difference: CCF should avoid arbitrary maintainer scripts in
+production. Extension authors may use Alembic-style tooling at build time,
+but the runtime artifact applied by CCF should be reviewed SQL plus metadata,
+checksums, tests, and explicit ownership.
+
 ## Migration state ledger
 
 `platform.extension_migration_state` records every SQL migration applied per extension:

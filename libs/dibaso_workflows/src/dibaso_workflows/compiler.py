@@ -27,14 +27,18 @@ from dibaso_workflows.contracts.dsl import (
 )
 
 
-# Task kinds the native runtime is willing to execute. agent_tool, robot_call,
-# and external_call are intentionally absent — they are placeholder-only and
-# the plan (N4_task_kind_reality_check) requires compile-time rejection rather
-# than silent stub success.
+# Task kinds the native runtime is willing to execute. agent_tool and
+# external_call remain intentionally absent — they are placeholder-only and the
+# plan (N4_task_kind_reality_check) requires compile-time rejection rather than
+# silent stub success. robot_call is supported: it dispatches an asynchronous
+# hardware goal and parks the task in WAITING_CALLBACK until a signed callback
+# resumes it (plan 170, I1).
 NATIVE_SUPPORTED_TASK_KINDS: frozenset[str] = frozenset({
     "human_form",
     "ai_step",
     "system_step",
+    "robot_call",
+    "agent_tool",
 })
 
 
@@ -128,6 +132,42 @@ def compile(definition_yaml: str) -> CompiledWorkflow:
             raise AppError("WF_CYCLE_DETECTED", meta={"detail": str(non_loop_cycle)})
         # Add remaining loop-gateway nodes to order
         topo_order.extend(remaining)
+
+    # I2: the native loop scheduler re-materializes a loop body one iteration
+    # at a time and only supports a SINGLE-node body (the common robotics
+    # "repeat one action and accumulate" shape). Reject multi-node loop bodies
+    # at compile time rather than corrupt intra-body ordering at runtime.
+    def _reach(start: str, target: str) -> bool:
+        seen: set[str] = set()
+        stack = [start]
+        while stack:
+            n = stack.pop()
+            if n == target:
+                return True
+            if n in seen:
+                continue
+            seen.add(n)
+            stack.extend(adjacency.get(n, []))
+        return False
+
+    for nk, node in nodes.items():
+        if not (isinstance(node, GatewayNode) and node.gateway_type == "loop"):
+            continue
+        continue_target = next(
+            (t for t in adjacency.get(nk, []) if _reach(t, nk)), None
+        )
+        if continue_target is None:
+            continue
+        body = [
+            b
+            for b, bn in nodes.items()
+            if isinstance(bn, TaskNode) and _reach(continue_target, b) and _reach(b, nk)
+        ]
+        if len(body) > 1:
+            raise AppError(
+                "WF_LOOP_BODY_UNSUPPORTED",
+                meta={"gateway": nk, "body": ",".join(sorted(body))},
+            )
 
     return CompiledWorkflow(
         definition=dsl,

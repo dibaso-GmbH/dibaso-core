@@ -1,23 +1,34 @@
 <script lang="ts">
   import type { CardViewSchema, EntitySchema, FieldSchema, SectionSchema } from '@dibaso/ui-contracts';
   import FieldRenderer from './FieldRenderer.svelte';
+  import ComponentRenderer from './ComponentRenderer.svelte';
+  import { resolveLabel, identityTranslator, type Translator } from './labelResolver';
 
   export let entitySchema: EntitySchema;
   export let section: SectionSchema;
   export let record: Record<string, unknown>;
+  export let relations: Record<string, unknown> = {};
+  export let t: Translator = identityTranslator;
 
   const fieldMap = new Map(entitySchema.fields.map((f) => [f.key, f]));
 </script>
 
 <section class="section">
-  <h3>{section.title}</h3>
+  <h3>{resolveLabel(t, section.titleKey, section.title)}</h3>
   <div class="fields">
     {#each section.fields ?? [] as key}
       {#if fieldMap.has(key)}
-        <FieldRenderer field={fieldMap.get(key) as FieldSchema} value={record[key]} />
+        <FieldRenderer field={fieldMap.get(key) as FieldSchema} value={record[key]} {t} />
       {/if}
     {/each}
   </div>
+  {#if section.components}
+    <div class="components">
+      {#each section.components as component}
+        <ComponentRenderer {component} {relations} {t} />
+      {/each}
+    </div>
+  {/if}
 </section>
 
 <style>

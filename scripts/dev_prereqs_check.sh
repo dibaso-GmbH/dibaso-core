@@ -45,6 +45,11 @@ need_cmd node "Install Node.js 22+ (for UI work)"
 need_cmd npm "Install npm (usually bundled with Node.js packages)"
 need_cmd corepack "Enable Corepack for pnpm: corepack enable"
 
+# Extension trust pipeline (plan 165 Phase G): policy + supply-chain tooling.
+need_cmd opa "Install OPA (admission policy): scripts/install_supply_chain_tools.sh"
+need_cmd cosign "Install cosign (artifact signing): scripts/install_supply_chain_tools.sh"
+need_cmd syft "Install syft (CycloneDX SBOM): scripts/install_supply_chain_tools.sh"
+
 if [[ $warn -gt 0 ]]; then
   echo
   echo "Prereq check failed: $warn missing required dependency(s), $ok present."

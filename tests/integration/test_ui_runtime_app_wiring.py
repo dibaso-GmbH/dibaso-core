@@ -29,7 +29,7 @@ async def _wire_app(pg_pool, tenant_seed, tenant_id: uuid.UUID) -> None:
     set_master_data_pool(pg_pool)
     # Mount the runtime router once per test app — gated to avoid double-include.
     if not getattr(core_main, "_test_ui_runtime_mounted", False):
-        router, registry = bootstrap_ui_runtime(pool=pg_pool)
+        router, registry, overlay = bootstrap_ui_runtime(pool=pg_pool)
         register_ui_entities(registry, pool=pg_pool)
         core_main.app.include_router(router)
         core_main._test_ui_runtime_mounted = True  # type: ignore[attr-defined]

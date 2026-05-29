@@ -4,18 +4,18 @@
     "action": "add_tab",
     "tab": {
       "key": "bank_accounts",
-      "title": "Bank Accounts",
+      "titleKey": "bank_account.tab.bank_accounts.title",
       "lazyLoad": true,
       "components": [
         {
           "kind": "inline_grid",
           "entity": "party_bank_account",
-          "title": "Customer Bank Accounts"
+          "titleKey": "bank_account.grid.party_bank_account.title"
         },
         {
           "kind": "summary",
           "entity": "direct_debit_mandate",
-          "title": "Direct Debit Mandates"
+          "titleKey": "bank_account.summary.direct_debit_mandate.title"
         }
       ]
     }

@@ -50,11 +50,11 @@ def build_default_card_view(
     sections: list[dict[str, Any]] = []
     if primary:
         sections.append(
-            {"key": "primary", "title": "Overview", "kind": "section", "importance": "primary", "fields": primary}
+            {"key": "primary", "title": "Overview", "titleKey": "card.section.overview.title", "kind": "section", "importance": "primary", "fields": primary}
         )
     if secondary:
         sections.append(
-            {"key": "details", "title": "Details", "kind": "section", "importance": "secondary", "fields": secondary}
+            {"key": "details", "title": "Details", "titleKey": "card.section.details.title", "kind": "section", "importance": "secondary", "fields": secondary}
         )
 
     title_field = (primary or keep or ["id"])[0]
@@ -62,5 +62,5 @@ def build_default_card_view(
         "entity": entity_schema.get("entity"),
         "viewKey": view_key,
         "header": {"titleField": title_field, "subtitleFields": []},
-        "tabs": [{"key": "main", "title": "Main", "sections": sections}],
+        "tabs": [{"key": "main", "title": "Main", "titleKey": "card.tab.main.title", "sections": sections}],
     }

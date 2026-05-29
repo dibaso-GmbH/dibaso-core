@@ -18,7 +18,11 @@ dependencies = [
   "prometheus-client>=0.20",
   "sqlalchemy>=2.0",
   "pywebpush>=2.0",
+  "dibaso-rust-bindings",
 ]
+
+[tool.uv.sources]
+dibaso-rust-bindings = { workspace = true }
 
 [build-system]
 requires = ["setuptools>=70"]

@@ -86,14 +86,14 @@ def normalize_push_subscription(subscription: Mapping[str, Any]) -> dict[str, An
     endpoint = str(subscription.get("endpoint") or "").strip()
     keys = subscription.get("keys")
     if not endpoint:
-        raise AppError("WEB_PUSH_INVALID_SUBSCRIPTION", "Push subscription is missing an endpoint.")
+        raise AppError("WEB_PUSH_INVALID_SUBSCRIPTION", meta={"field": "endpoint"})
     if not isinstance(keys, Mapping):
-        raise AppError("WEB_PUSH_INVALID_SUBSCRIPTION", "Push subscription is missing encryption keys.")
+        raise AppError("WEB_PUSH_INVALID_SUBSCRIPTION", meta={"field": "keys"})
 
     p256dh = str(keys.get("p256dh") or "").strip()
     auth = str(keys.get("auth") or "").strip()
     if not p256dh or not auth:
-        raise AppError("WEB_PUSH_INVALID_SUBSCRIPTION", "Push subscription is missing encryption keys.")
+        raise AppError("WEB_PUSH_INVALID_SUBSCRIPTION", meta={"field": "keys"})
 
     expiration_time = subscription.get("expirationTime")
     if expiration_time is not None:
@@ -159,10 +159,7 @@ async def send_web_push_message(
 ) -> WebPushSendResult:
     config = config or WebPushConfig.from_env()
     if config is None:
-        raise AppError(
-            "WEB_PUSH_NOT_CONFIGURED",
-            "Web push notifications are not configured. Set the VAPID public/private key environment variables first.",
-        )
+        raise AppError("WEB_PUSH_NOT_CONFIGURED")
 
     normalized = normalize_push_subscription(subscription)
     payload_json = json.dumps(payload)
@@ -178,10 +175,7 @@ async def send_web_push_message(
             ttl=config.ttl_seconds,
         )
     except ModuleNotFoundError as exc:
-        raise AppError(
-            "WEB_PUSH_UNAVAILABLE",
-            "pywebpush is not installed in this runtime, so push delivery is unavailable.",
-        ) from exc
+        raise AppError("WEB_PUSH_UNAVAILABLE") from exc
     except Exception as exc:  # pragma: no cover - exercised via tests with synthetic exceptions
         response = getattr(exc, "response", None)
         status_code = getattr(response, "status_code", None)
@@ -191,8 +185,7 @@ async def send_web_push_message(
         record_notification_delivery(service='core-api', channel='web_push', status='failed', duration_seconds=time.perf_counter() - started)
         raise AppError(
             "WEB_PUSH_DELIVERY_FAILED",
-            "The push service rejected the notification delivery request.",
-            {"status_code": status_code, "detail": str(exc)},
+            meta={"status_code": status_code, "detail": str(exc)},
         ) from exc
 
     record_notification_delivery(service='core-api', channel='web_push', status='ok', duration_seconds=time.perf_counter() - started)

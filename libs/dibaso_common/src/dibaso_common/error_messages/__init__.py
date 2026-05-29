@@ -30,8 +30,10 @@ DEFAULT_LANGUAGE = "en"
 
 __all__ = [
     "DEFAULT_LANGUAGE",
+    "clear_owner",
     "clear_registered_messages",
     "list_codes",
+    "owner_of",
     "registered_messages",
     "register_messages",
     "resolve_message",
@@ -78,9 +80,12 @@ def register_messages(
     Conflicting duplicates fail fast at startup, mirroring the UI label
     ownership rules from plan 030.
     """
+    from dibaso_common.ownership import assert_extension_error_code
+
     catalog = _EXTENSION_MESSAGES[locale]
     base = _load_locale(locale)
     for code, template in messages.items():
+        assert_extension_error_code(code, owner=owner)
         existing = catalog.get(code)
         if existing is not None and existing[1] != template:
             raise ValueError(
@@ -96,6 +101,26 @@ def register_messages(
 def clear_registered_messages() -> None:
     """Clear extension-owned message catalogs. Intended for tests."""
     _EXTENSION_MESSAGES.clear()
+
+
+def clear_owner(owner: str) -> None:
+    """Remove all error codes registered by *owner* across every locale (E6)."""
+    for catalog in _EXTENSION_MESSAGES.values():
+        for code in [c for c, (own, _) in catalog.items() if own == owner]:
+            del catalog[code]
+
+
+def owner_of(code: str, locale: str = DEFAULT_LANGUAGE) -> str:
+    """Return the owner of *code* ('framework' for base-catalog codes)."""
+    ext = _EXTENSION_MESSAGES.get(locale, {})
+    if code in ext:
+        return ext[code][0]
+    ext_en = _EXTENSION_MESSAGES.get(DEFAULT_LANGUAGE, {})
+    if code in ext_en:
+        return ext_en[code][0]
+    if code in _load_locale(DEFAULT_LANGUAGE) or code in _load_locale(locale):
+        return "framework"
+    return "unknown"
 
 
 def registered_messages() -> dict[str, dict[str, str]]:

@@ -1,11 +1,12 @@
 <script lang="ts">
+  import { t } from '$lib/stores/i18n';
   let { data } = $props();
 </script>
 
-<h1>Report Job</h1>
-<p>Job ID: {data.job?.jobId ?? data.reportKey}</p>
-<p>Status: {data.job?.status ?? 'UNKNOWN'}</p>
+<h1>{$t('page.report.title')}</h1>
+<p>{$t('page.report.field.job_id')}: {data.job?.jobId ?? data.reportKey}</p>
+<p>{$t('page.report.field.status')}: {data.job?.status ?? 'UNKNOWN'}</p>
 
 {#if data.job?.artifact?.artifactId}
-  <p>Artifact ID: {data.job.artifact.artifactId}</p>
+  <p>{$t('page.report.field.artifact_id')}: {data.job.artifact.artifactId}</p>
 {/if}

@@ -6,6 +6,9 @@ if [[ ! -f ".env" ]]; then
   cp .env.example .env
 fi
 
+echo "Installing extension trust-pipeline tooling (opa, cosign, syft)..."
+./scripts/install_supply_chain_tools.sh
+
 echo "Checking local prerequisites..."
 ./scripts/dev_prereqs_check.sh
 

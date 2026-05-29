@@ -197,10 +197,27 @@ class TestExecutors:
             get_executor("nonexistent")
 
     @pytest.mark.asyncio
-    async def test_robot_call_raises_not_implemented(self):
+    async def test_robot_call_dispatches_and_waits_for_callback(self):
+        from dibaso_workflows.contracts.engine import build_task_input_envelope
+        from dibaso_workflows.executors.robot_call import reset_robot_dispatcher
+
+        reset_robot_dispatcher()
         executor = get_executor("robot_call")
-        with pytest.raises(NotImplementedError, match="stub in v1"):
-            await executor.execute({}, {}, {}, None, None)
+        task = {
+            "task_id": "11111111-1111-1111-1111-111111111111",
+            "attempt": 0,
+            "input_json": build_task_input_envelope(
+                task_kind="robot_call",
+                mapping={"target": "arm1", "action": "pick"},
+                run_input={"robot_proxy_url": "http://robot-proxy.local"},
+            ),
+        }
+        result = await executor.execute(task, {}, {}, None, None)
+        assert result.waiting_status == "WAITING_CALLBACK"
+        assert result.output_json["status"] == "DISPATCHED"
+        assert result.output_json["sequence_token"].startswith(
+            "11111111-1111-1111-1111-111111111111:"
+        )
 
     @pytest.mark.asyncio
     async def test_human_form_returns_waiting(self):
@@ -210,15 +227,36 @@ class TestExecutors:
 
     @pytest.mark.asyncio
     async def test_system_step_returns_output(self):
-        executor = get_executor("system_step")
-        result = await executor.execute({"node_key": "test"}, {}, {}, None, None)
-        assert result.output_json is not None
-        assert result.waiting_status is None
+        from dibaso_workflows.contracts.engine import build_task_input_envelope
+        from dibaso_workflows.executors.system_step import (
+            clear_system_steps,
+            register_system_step,
+        )
+
+        async def handler(*, task_input, pool, ctx):
+            return {"result": "ok"}
+
+        clear_system_steps()
+        register_system_step("test.purpose", handler)
+        try:
+            executor = get_executor("system_step")
+            task = {
+                "node_key": "test",
+                "input_json": build_task_input_envelope(
+                    task_kind="system_step", mapping={"purpose": "test.purpose"}
+                ),
+            }
+            result = await executor.execute(task, {}, {}, None, None)
+            assert result.output_json == {"result": "ok"}
+            assert result.waiting_status is None
+        finally:
+            clear_system_steps()
 
     def test_compiler_rejects_unsupported_task_kind(self):
-        # N4 — agent_tool / robot_call / external_call are placeholder-only
-        # and must be rejected at compile time, not silently succeed.
-        for unsupported in ("agent_tool", "robot_call", "external_call"):
+        # N4 — external_call is placeholder-only and must be rejected at compile
+        # time, not silently succeed. robot_call (I1) and agent_tool (H1) are
+        # now supported.
+        for unsupported in ("external_call",):
             bad_yaml = yaml.dump({
                 "nodes": [
                     {"node_type": "task", "node_key": "x",

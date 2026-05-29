@@ -35,6 +35,45 @@ make doctor
 Why this is still required:
 - Commands like `make doctor`, `uv run ...`, `cargo test`, and `corepack pnpm ...` run in your host shell unless you explicitly invoke them inside a container.
 
+## Docker daemon socket and rootless setups
+
+If `docker compose` fails to reach the daemon (e.g. "Cannot connect to the
+Docker daemon"), point the CLI at the daemon socket explicitly:
+
+```bash
+export DOCKER_HOST="unix:///var/run/docker.sock"
+```
+
+Export it in every shell that runs `docker`/`docker compose` (it is not
+persisted automatically). Add it to your shell profile to make it permanent.
+
+## Building images on IPv6-only / restricted-DNS hosts
+
+On hosts where the Docker default bridge network cannot resolve public
+package mirrors (`deb.debian.org`, `pypi.org`) — common on IPv6-only-DNS
+machines — image builds fail at the `apt-get`/`uv sync` steps. Build with the
+host network so the build containers inherit working DNS:
+
+```bash
+export DOCKER_HOST="unix:///var/run/docker.sock"
+DOCKER_BUILDKIT=0 docker build --network=host \
+  -f apps/core_api/Dockerfile --target runtime -t dibaso/core-api:local .
+```
+
+Notes:
+- Use `DOCKER_BUILDKIT=0` (legacy builder) when `docker buildx` is not
+  installed; BuildKit refuses to run without buildx.
+- `apps/core_api/Dockerfile` copies `crates/` and `Cargo.toml` so the
+  `dibaso-rust-bindings` (maturin/PyO3) wheel can be built during
+  `uv sync`. `dibaso-common` declares `dibaso-rust-bindings` as a
+  workspace dependency because `dibaso_common.observability.logging`
+  imports the `dibaso_rust` native module at import time.
+- Keep `uv.lock` in sync with every workspace member listed under
+  `[tool.uv.workspace]` in the root `pyproject.toml`. A stale lock forces a
+  network `uv sync` at container start. Regenerate with `uv lock` (run it in
+  a `python:3.14-slim` container with `--network=host` if `uv` is not on the
+  host).
+
 ## Profiles and modes
 
 Garage image policy:

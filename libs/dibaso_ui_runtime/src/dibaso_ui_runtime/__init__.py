@@ -40,6 +40,7 @@ from .reader import EntityReader
 from .registry import EntityRegistration, EntityRegistry
 from .router import build_router
 from .schema_provider import SchemaProvider, assert_field_known
+from .ui_overlay import UiDiffOverlay, card_form_for_entity, entity_for_card_form
 from .validators import validate_patch
 from .writer import EntityWriter, RenameCapability
 
@@ -72,11 +73,14 @@ __all__ = [
     "build_default_card_view",
     "build_router",
     "canonical_json",
+    "card_form_for_entity",
     "compute_etag",
     "compute_sparse_diff",
     "discover_fk_children",
     "discover_fk_children_for_rewrite",
     "ensure_deferrable_fks",
+    "entity_for_card_form",
     "merge_with_defaults",
+    "UiDiffOverlay",
     "validate_patch",
 ]

@@ -19,7 +19,10 @@ from dibaso_common.errors import AppError
 
 from dibaso_workflows.compiler import CompiledWorkflow
 from dibaso_workflows.contracts.statuses import TaskStatus, WorkflowRunStatus
-from dibaso_workflows.runtime import compute_next_tasks, transition_run_status
+from dibaso_workflows.runtime import (
+    compute_ready_tasks,
+    transition_run_status,
+)
 
 
 # ---------------------------------------------------------------------------
@@ -84,13 +87,15 @@ _EVENT_TO_STATUS: dict[str, TaskStatus] = {
 class CapturedEvent:
     """Replay-relevant subset of ``workflow.biz_run_event``.
 
-    The replayer only needs (node_key, event_type, attempt_no). Other
+    The replayer needs (node_key, event_type, attempt_no) and, for
+    ``GATEWAY_DECISION`` events, the recorded ``data`` (chosen branch). Other
     columns are intentionally ignored so captured fixtures remain stable.
     """
 
     node_key: str | None
     event_type: str
     attempt_no: int = 0
+    data: Mapping[str, Any] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -143,9 +148,18 @@ class NativeReplayer:
         task_statuses: dict[str, TaskStatus] = {}
         run_status = WorkflowRunStatus.QUEUED
         divergences: list[ReplayDivergence] = []
+        gateway_decisions: dict[str, str] = {}
 
         for step, raw in enumerate(events):
             evt = _coerce(raw)
+
+            # Gateway decisions are recorded as append-only events; replay them
+            # so branch-aware readiness matches the original run deterministically.
+            if evt.event_type == "GATEWAY_DECISION":
+                chosen = (evt.data or {}).get("chosen")
+                if evt.node_key is not None and chosen is not None:
+                    gateway_decisions[evt.node_key] = str(chosen)
+                continue
 
             # Skip events that are not task status transitions.
             if evt.event_type not in _EVENT_TO_STATUS:
@@ -155,11 +169,13 @@ class NativeReplayer:
 
             # Before applying the event, ask the current interpreter what it
             # would do, and check the upcoming event is consistent with one
-            # of those choices. For TASK_QUEUED events we expect the node
-            # to be in the current ``compute_next_tasks`` ready set. For
-            # other status changes we just apply them.
+            # of those choices. For TASK_QUEUED events we expect the node to be
+            # in the current gateway-aware ready set (using replayed gateway
+            # decisions). For other status changes we just apply them.
             if evt.event_type == "TASK_QUEUED":
-                expected_ready = set(compute_next_tasks(task_statuses, compiled))
+                expected_ready = set(
+                    compute_ready_tasks(task_statuses, compiled, gateway_decisions)
+                )
                 if evt.node_key not in expected_ready:
                     divergences.append(ReplayDivergence(
                         at_step=step,
@@ -184,10 +200,18 @@ class NativeReplayer:
 def _coerce(raw: Mapping[str, Any] | CapturedEvent) -> CapturedEvent:
     if isinstance(raw, CapturedEvent):
         return raw
+    data = raw.get("data") or raw.get("data_json")
+    if isinstance(data, str):
+        import json as _json
+        try:
+            data = _json.loads(data)
+        except (ValueError, TypeError):
+            data = None
     return CapturedEvent(
         node_key=raw.get("node_key"),
         event_type=str(raw["event_type"]),
         attempt_no=int(raw.get("attempt_no", 0) or 0),
+        data=data if isinstance(data, Mapping) else None,
     )
 
 

@@ -2,6 +2,7 @@
   import { CardRenderer, EditableCardRenderer } from '@dibaso/ui-renderer';
   import { apiPost } from '$lib/api/client';
   import { goto, invalidateAll } from '$app/navigation';
+  import { t } from '$lib/stores/i18n';
 
   let { data } = $props();
 
@@ -21,14 +22,14 @@
 
 <header class="page-header" data-testid="card-header">
   <h1 data-testid="card-title">
-    {data.payload.record[data.cardViewSchema.header.titleField] ?? data.entitySchema.title}
+    {data.payload.record[data.cardViewSchema.header.titleField] ?? (data.entitySchema.titleKey ? $t(data.entitySchema.titleKey) : data.entitySchema.title)}
   </h1>
   <div class="actions">
     <span class="mode-badge" data-testid="mode-badge" data-mode={data.mode}>
-      {data.mode === 'edit' ? 'Editing' : 'Viewing'}
+      {data.mode === 'edit' ? $t('entity.mode.editing') : $t('entity.mode.viewing')}
     </span>
     <button type="button" data-testid="toggle-mode" onclick={toggleMode}>
-      {data.mode === 'edit' ? 'Cancel' : 'Edit'}
+      {data.mode === 'edit' ? $t('common.action.cancel') : $t('common.action.edit')}
     </button>
   </div>
 </header>
@@ -39,6 +40,7 @@
     cardViewSchema={data.cardViewSchema}
     record={data.payload.record}
     onSave={onSave}
+    t={$t}
   />
 {:else}
   <CardRenderer
@@ -48,6 +50,7 @@
     relations={data.payload.relations}
     roleProfile={data.roleProfile}
     userPrefs={data.userPrefs}
+    t={$t}
   />
 {/if}
 

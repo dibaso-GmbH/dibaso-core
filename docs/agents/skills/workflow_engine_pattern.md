@@ -19,3 +19,16 @@
 ## Testing
 - Use `native_time_skipping` pytest fixture.
 - Run tests: `.venv/bin/python -m pytest tests/unit/test_workflow_native_hardening.py tests/unit/test_workflow_statuses.py -q`
+
+## Extension approval uses this engine
+- Extension promotion approval is driven by this engine, **not** by the
+  `dibaso_composition` lifecycle state machine. `POST /v1/extensions/activate`
+  starts the CORE `extension-approval` run (`examples/workflows/extension_approval.yaml`).
+- Deterministic gates (`static_admission`, `hermetic_preview`, `verify_artifact`,
+  `stage`, `promote`, `quarantine`) are `system_step` handlers in
+  `dibaso_composition.workflow_steps`; the human gate is a `human_form` approval.
+- A human can never override a deterministic DENY (the approval node is
+  unreachable unless all gates pass). Non-HITL activations seed `auto_approve`
+  and the worker auto-satisfies the approval with a SYSTEM decision — one
+  uniform path, no inline fast lane. See `docs/development/extension-authoring.md` §5a.
+

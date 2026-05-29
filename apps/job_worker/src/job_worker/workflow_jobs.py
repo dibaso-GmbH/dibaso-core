@@ -181,14 +181,25 @@ async def workflow_ready_task_loop(pool: Any) -> None:
                         )
 
                         if result.waiting_status:
-                            # Task is waiting for human input/approval
+                            # Task is waiting for human input/approval or an
+                            # asynchronous external callback (robot_call). Persist
+                            # any dispatch metadata so the callback can verify the
+                            # sequence token on resume.
                             sql_wait = """
                             UPDATE workflow.biz_task_instance
-                            SET status = $2
+                            SET status = $2,
+                                output_json = COALESCE($3, output_json)
                             WHERE task_id = $1
                             """
                             async with rls_connection(pool, ctx) as conn:
-                                await conn.execute(sql_wait, task["task_id"], result.waiting_status)
+                                await conn.execute(
+                                    sql_wait,
+                                    task["task_id"],
+                                    result.waiting_status,
+                                    json.dumps(result.output_json)
+                                    if result.output_json is not None
+                                    else None,
+                                )
 
                             await emit_run_event(
                                 pool, ctx,

@@ -1,8 +1,18 @@
 # dibaso-core (Apache 2.0)
 
-> **Audience:** Contributors, integrators, AI agents | **Last reviewed:** 2026-05-28
+> **Audience:** Contributors, integrators, AI agents | **Last reviewed:** 2026-05-29
 
 dibaso-core: An on-prem-first, agent-readable framework for business systems that can change themselves safely under rules.
+
+## North Star
+
+dibaso-core exists to become a production-grade business application platform where AI agents can write extensions and tests without breaking production.
+
+That is the non-negotiable direction of the project: AI agents may propose, generate, and test extension packages, but production activation is decided by deterministic platform controls. An AI-authored extension must pass manifest/schema validation, ownership checks, parser-backed migration analysis, policy-as-code admission, hermetic preview tests, platform-owned conformance suites, provenance/signature verification, and staged rollout/quarantine controls before it can affect a tenant.
+
+In short: agents generate; dibaso verifies, tests, signs, scopes, and activates under policy.
+
+These production-safety gates are implemented today: agent authoring contract with a narrow tool boundary, policy-as-code admission (OPA/Rego), hermetic preview environments with disposable schema/tenant and required-mode tests, trusted capsule artifacts (cosign signatures, CycloneDX SBOM, SLSA-style provenance), a promotion lifecycle with canary/quarantine/rollback, per-tenant snapshot-scoped runtime consistency, and an agentic red-team suite. See [docs/development/extension-authoring.md](docs/development/extension-authoring.md) for the authoring-to-activation pipeline.
 
 <!-- 
 Landing Page / Pitch :

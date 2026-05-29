@@ -1,0 +1,5 @@
+{
+  "BANK_ACCOUNT_INVALID_IBAN": "IBAN is not valid.",
+  "BANK_ACCOUNT_INVALID_BIC": "SWIFT/BIC is not valid.",
+  "BANK_ACCOUNT_MANDATE_REFERENCE_REQUIRED": "A mandate reference is required when direct debit is enabled."
+}

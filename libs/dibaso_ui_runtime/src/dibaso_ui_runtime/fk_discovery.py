@@ -37,6 +37,7 @@ log = logging.getLogger("dibaso.fk_discovery")
 APPEND_ONLY_TABLES: frozenset[tuple[str, str]] = frozenset({
     ("audit", "event_log"),
     ("collab", "notification_event"),
+    ("platform", "extension_approval_event"),
 })
 
 

@@ -337,7 +337,7 @@ Auto-generated AST-derived index of every Python module. Run
 
 ## `libs/dibaso_examples/src/dibaso_examples`
 
-- **`__init__.py`** — Defines: register_ui_label_catalogs, register_error_message_catalogs, register_ui_entities
+- **`__init__.py`** — Defines: register_customer_core_capsule, register_ui_entities
 - **`_customer_sql.py`** — Pure SQL/schema helpers for the customer domain.
 - **`customer_extension_bundle.py`** — Defines: build_customer_bundle_example, customer_bundle_spec
 - **`customer_linkedin_extension.py`** — Defines: _customer_linkedin_manifest, _customer_contact_badge_manifest, build_customer_linkedin_example, CustomerLinkedinFromPromptRequest, customer_linkedin_spec

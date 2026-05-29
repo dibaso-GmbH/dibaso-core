@@ -27,6 +27,8 @@ COPY infra/ai /app/infra/ai
 COPY libs /app/libs
 COPY apps /app/apps
 COPY examples /app/examples
+COPY crates /app/crates
+COPY Cargo.toml /app/Cargo.toml
 RUN python -m pip install --no-cache-dir -U uv && \
     uv sync --frozen --package dibaso-core-api
 
@@ -34,4 +36,4 @@ FROM base AS runtime
 CMD ["uv", "run", "--package", "dibaso-core-api", "python", "-m", "core_api.main"]
 
 FROM base AS migrator
-CMD ["uv", "run", "--package", "dibaso-core-api", "alembic", "-c", "apps/core_api/alembic.ini", "upgrade", "head"]
+CMD ["sh", "-c", "uv run --package dibaso-core-api alembic -c apps/core_api/alembic.ini upgrade head && uv run --package dibaso-core-api python -m core_api.seed_demo"]

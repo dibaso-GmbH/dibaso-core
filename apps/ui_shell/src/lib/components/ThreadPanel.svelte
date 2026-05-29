@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { apiGet, apiPost } from '$lib/api/client';
+  import { t } from '$lib/stores/i18n';
 
   /** The resource URN to attach threads to. */
   export let resourceUrn: string;
@@ -72,14 +73,14 @@
 
 <section class="thread-panel">
   <div class="header">
-    <h4>Threads</h4>
-    <button type="button" on:click={createThread}>+ New thread</button>
+    <h4>{$t('panel.thread.title')}</h4>
+    <button type="button" on:click={createThread}>{$t('panel.thread.action.new')}</button>
   </div>
 
   {#if loading}
-    <p class="muted">Loading…</p>
+    <p class="muted">{$t('common.state.loading')}</p>
   {:else if threads.length === 0}
-    <p class="muted">No threads on this resource yet.</p>
+    <p class="muted">{$t('panel.thread.empty')}</p>
   {:else}
     <div class="thread-list">
       {#each threads as thread (thread.thread_id)}
@@ -106,8 +107,8 @@
     </div>
 
     <form on:submit|preventDefault={postComment}>
-      <textarea bind:value={newComment} placeholder="Write a comment (Markdown)…" rows="3"></textarea>
-      <button type="submit" disabled={!newComment.trim()}>Post</button>
+      <textarea bind:value={newComment} placeholder={$t('panel.thread.comment_placeholder')} rows="3"></textarea>
+      <button type="submit" disabled={!newComment.trim()}>{$t('panel.thread.action.post')}</button>
     </form>
   {/if}
 </section>

@@ -42,6 +42,7 @@ class TaskStatus(StrEnum):
     RUNNING = "RUNNING"
     WAITING_APPROVAL = "WAITING_APPROVAL"
     WAITING_INPUT = "WAITING_INPUT"
+    WAITING_CALLBACK = "WAITING_CALLBACK"
     RETRY_WAIT = "RETRY_WAIT"
     COMPLETED = "COMPLETED"
     FAILED = "FAILED"
@@ -49,6 +50,7 @@ class TaskStatus(StrEnum):
     CANCELED = "CANCELED"
     ABORTED = "ABORTED"
     APPROVED = "APPROVED"
+    REJECTED = "REJECTED"
 
 
 class ActorKind(StrEnum):
@@ -152,9 +154,11 @@ TASK_STATUS_META: dict[TaskStatus, StatusMeta] = {
     TaskStatus.RUNNING:          _meta(StatusOutcome.RUNNING,  terminal=False, color="#2563eb", key="RUNNING"),
     TaskStatus.WAITING_APPROVAL: _meta(StatusOutcome.PENDING,  terminal=False, color="#d97706", key="WAITING_APPROVAL"),
     TaskStatus.WAITING_INPUT:    _meta(StatusOutcome.PENDING,  terminal=False, color="#d97706", key="WAITING_INPUT"),
+    TaskStatus.WAITING_CALLBACK: _meta(StatusOutcome.PENDING,  terminal=False, color="#0ea5e9", key="WAITING_CALLBACK"),
     TaskStatus.RETRY_WAIT:       _meta(StatusOutcome.PENDING,  terminal=False, color="#f59e0b", key="RETRY_WAIT"),
     TaskStatus.COMPLETED:        _meta(StatusOutcome.SUCCESS,  terminal=True,  color="#16a34a", key="COMPLETED"),
     TaskStatus.APPROVED:         _meta(StatusOutcome.SUCCESS,  terminal=True,  color="#16a34a", key="APPROVED"),
+    TaskStatus.REJECTED:         _meta(StatusOutcome.FAILURE,  terminal=True,  color="#dc2626", key="REJECTED"),
     TaskStatus.FAILED:           _meta(StatusOutcome.FAILURE,  terminal=True,  color="#dc2626", key="FAILED"),
     TaskStatus.TIMED_OUT:        _meta(StatusOutcome.FAILURE,  terminal=True,  color="#dc2626", key="TIMED_OUT"),
     TaskStatus.CANCELED:         _meta(StatusOutcome.FAILURE,  terminal=True,  color="#6b7280", key="CANCELED"),

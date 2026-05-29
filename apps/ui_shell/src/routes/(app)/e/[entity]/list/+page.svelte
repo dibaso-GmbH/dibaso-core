@@ -84,7 +84,7 @@
 </script>
 
 <header class="page-header" data-testid="list-header">
-  <h1>{data.entitySchema.title} — List</h1>
+  <h1>{t('ui.list.title', { name: t(`${data.entity}.entity.title_plural`) !== `${data.entity}.entity.title_plural` ? t(`${data.entity}.entity.title_plural`) : data.entitySchema.title })}</h1>
   <div class="actions">
     <span class="mode-badge" data-testid="mode-badge" data-mode={data.mode}>
       {data.mode === 'edit' ? t('ui.list.editing_viewing').split(' / ')[0] : t('ui.list.editing_viewing').split(' / ')[1]}

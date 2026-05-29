@@ -51,8 +51,8 @@ class DeleteEntityRegistration:
     entity_key: str                                          # e.g. "customer"
     principal_table: str                                     # e.g. "mdm.party"
     pk_column: str = "party_id"
-    title_key: str = ""                                      # ui_messages key, e.g. "entity.customer.title"
-    title_plural_key: str = ""                               # ui_messages key, e.g. "entity.customer.title_plural"
+    title_key: str = ""                                      # ui_messages key, e.g. "customer.entity.title"
+    title_plural_key: str = ""                               # ui_messages key, e.g. "customer.entity.title_plural"
     delete_mode: str = "hard"                                # "hard" | "soft"
     soft_deleted_at_column: str = "deleted_at"               # only used when delete_mode == "soft"
     read_records: Callable[..., Awaitable[dict[str, dict[str, Any]]]] = field(

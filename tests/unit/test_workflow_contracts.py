@@ -40,7 +40,7 @@ class TestStatusEnums:
         assert len(WorkflowRunStatus) == 9
 
     def test_task_status_count(self):
-        assert len(TaskStatus) == 11
+        assert len(TaskStatus) == 13
 
     def test_actor_kind_count(self):
         assert len(ActorKind) == 4

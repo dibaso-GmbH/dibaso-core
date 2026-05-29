@@ -11,7 +11,7 @@ from dibaso_common.error_messages import (
     registered_messages,
     resolve_message,
 )
-from dibaso_examples import register_error_message_catalogs
+from dibaso_examples import register_customer_core_capsule
 
 
 @pytest.fixture(autouse=True)
@@ -69,16 +69,19 @@ def test_duplicate_same_error_template_is_idempotent() -> None:
 
 
 def test_conflicting_framework_error_code_fails_fast() -> None:
-    with pytest.raises(ValueError):
+    from dibaso_common.errors import AppError
+
+    with pytest.raises(AppError) as exc:
         register_messages(
             owner="bad-extension",
             locale="en",
             messages={"DB_NOT_READY": "No db"},
         )
+    assert exc.value.code == "EXT_FORBIDDEN_PREFIX"
 
 
 def test_customer_example_registers_extension_owned_error_messages() -> None:
-    register_error_message_catalogs()
+    register_customer_core_capsule()
     messages = registered_messages()
     assert messages["en"]["CUSTOMER_INVALID_POSTAL_CODE"].startswith("Postal code")
     assert messages["de"]["CUSTOMER_INVALID_POSTAL_CODE"].startswith("Postleitzahl")

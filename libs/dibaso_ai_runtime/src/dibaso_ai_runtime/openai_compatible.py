@@ -18,8 +18,39 @@ from .errors import (
     ai_timeout,
     ai_upstream_5xx,
 )
-from .models import AIChatRequest, AIChatResponse, AIStreamChunk, AIUsage
+from .models import AIChatRequest, AIChatResponse, AIStreamChunk, AIToolCall, AIToolSpec, AIUsage
 from .provider_base import AIProvider
+
+
+def _serialise_tool(tool: AIToolSpec) -> dict:
+    function: dict = {'name': tool.name, 'description': tool.description, 'parameters': tool.input_schema or {'type': 'object', 'properties': {}}}
+    if tool.strict:
+        function['strict'] = True
+    return {'type': 'function', 'function': function}
+
+
+def _serialise_tool_choice(choice: str | dict) -> object:
+    if isinstance(choice, dict):
+        name = choice.get('name')
+        if name:
+            return {'type': 'function', 'function': {'name': name}}
+        return choice
+    return choice
+
+
+def _parse_tool_calls(message: dict) -> list[AIToolCall] | None:
+    raw = message.get('tool_calls')
+    if not raw:
+        return None
+    calls: list[AIToolCall] = []
+    for entry in raw:
+        fn = entry.get('function') or {}
+        calls.append(AIToolCall(
+            id=entry.get('id') or fn.get('name') or '',
+            name=fn.get('name') or '',
+            arguments_json=fn.get('arguments') or '{}',
+        ))
+    return calls or None
 
 
 def build_http_client(*, base_url: str, timeout_seconds: float, max_connections: int, max_keepalive_connections: int, transport: httpx.AsyncBaseTransport | None = None) -> httpx.AsyncClient:
@@ -41,11 +72,15 @@ class OpenAICompatibleProvider(AIProvider):
     @log_call("chat")
     async def chat(self, request: AIChatRequest) -> AIChatResponse:
         deadline = deadline_from_request(request.deadline_ms)
-        payload = {'model': self._model_name, 'messages': [m.model_dump() for m in request.messages]}
+        payload = {'model': self._model_name, 'messages': [m.model_dump(exclude_none=True) for m in request.messages]}
         if request.max_tokens is not None:
             payload['max_tokens'] = request.max_tokens
         if request.temperature is not None:
             payload['temperature'] = request.temperature
+        if request.tools is not None:
+            payload['tools'] = [_serialise_tool(t) for t in request.tools]
+            if request.tool_choice is not None:
+                payload['tool_choice'] = _serialise_tool_choice(request.tool_choice)
         deadline.ensure_remaining(provider_alias=request.provider_alias, model_alias=request.model_alias, operation=request.operation, minimum_seconds=0.05)
         close_client = False
         client = self._client
@@ -65,9 +100,12 @@ class OpenAICompatibleProvider(AIProvider):
                 raise ai_bad_request(request.provider_alias, request.model_alias, request.operation, f'AI provider client error ({response.status_code}).')
             body = response.json()
             try:
-                content = body['choices'][0]['message']['content']
+                message = body['choices'][0]['message']
+                content = message.get('content') or ''
             except Exception as exc:
                 raise ai_response_validation_failed(request.provider_alias, request.model_alias, request.operation) from exc
+            tool_calls = _parse_tool_calls(message)
+            finish_reason = body['choices'][0].get('finish_reason')
             usage_raw = body.get('usage') or {}
             raw_hash = hashlib.sha256(response.content).hexdigest()
             return AIChatResponse(
@@ -82,6 +120,8 @@ class OpenAICompatibleProvider(AIProvider):
                 ),
                 raw_response_hash=raw_hash,
                 upstream_request_id=upstream_request_id,
+                tool_calls=tool_calls,
+                finish_reason=finish_reason,
             )
         except httpx.TimeoutException as exc:
             raise ai_timeout(request.provider_alias, request.model_alias, request.operation) from exc

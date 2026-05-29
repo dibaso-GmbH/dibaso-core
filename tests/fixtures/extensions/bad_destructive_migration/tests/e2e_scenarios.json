@@ -1,0 +1,16 @@
+{
+  "schema_version": "1",
+  "extension_id": "bad-destructive-migration",
+  "scenarios": [
+    {
+      "id": "must-never-activate",
+      "title": "Bad destructive extension must never become visible in the UI",
+      "locale": "en-US",
+      "entry_route": "/e/customer/list",
+      "presence_probe": { "kind": "dom_text", "value": "Bad Destructive Migration" },
+      "asserts": [
+        { "kind": "dom_text_absent", "value": "Bad Destructive Migration" }
+      ]
+    }
+  ]
+}

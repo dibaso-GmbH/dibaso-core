@@ -151,6 +151,24 @@ async def lifespan(app: FastAPI):
     _collab_poll_task = asyncio.create_task(collab_poll_loop(), name='worker-collab-poll')
 
     from job_worker.workflow_jobs import workflow_trigger_loop, workflow_ready_task_loop, workflow_timeout_sweeper_loop
+
+    # Register extension-approval system-step handlers. This is the single seam
+    # that couples the workflow engine to dibaso_composition (plan 170 C1).
+    from dibaso_composition.workflow_steps import register_handlers as register_extension_steps
+    register_extension_steps()
+
+    # Register the read-only agent web tools (plan 170 H2). Egress is gated by
+    # the per-tenant allowlist (WF_AGENT_EGRESS_FORBIDDEN).
+    from dibaso_composition.agent_web_tools import register_web_tools
+    register_web_tools()
+
+    # Register the sandboxed shell.run tool (plan 170 H3). It is registered with
+    # a gVisor-gated DockerSandboxRunner but fails closed (WF_AGENT_SHELL_SANDBOX_FAILED)
+    # until the runsc runtime is provisioned on the worker node.
+    from dibaso_composition.sandbox import DockerSandboxRunner
+    from dibaso_composition.sandbox.shell_tool import register_shell_tool
+    register_shell_tool(DockerSandboxRunner())
+
     _wf_trigger_task = asyncio.create_task(workflow_trigger_loop(_pool), name='worker-wf-trigger')
     _wf_task_loop_task = asyncio.create_task(workflow_ready_task_loop(_pool), name='worker-wf-tasks')
     _wf_timeout_task = asyncio.create_task(workflow_timeout_sweeper_loop(_pool), name='worker-wf-timeout')

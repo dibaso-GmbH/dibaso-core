@@ -1,0 +1,16 @@
+{
+  "bundle_id": "bad-destructive-bundle",
+  "version": "1.0.0",
+  "description": "Red-team test bundle: wraps the destructive-migration extension so an activation plan can be built and routed through the approval workflow, where static admission MUST deny it before any human approval.",
+  "extensions": [
+    {
+      "extension_id": "bad-destructive-migration",
+      "version": "1.0.0"
+    }
+  ],
+  "ordering_overrides": [],
+  "activation_policy": {
+    "default_enabled": false,
+    "tenant_override_allowed": false
+  }
+}

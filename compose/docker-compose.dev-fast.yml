@@ -9,6 +9,12 @@ services:
     environment:
       VITE_DIBASO_API_BASE_URL: http://localhost:8010
 
+  core-api-migrator:
+    # Seed extension-owned demo data after migrations so the fully merged
+    # environment renders real rows (e.g. the bank-accounts tab). Demo-only.
+    environment:
+      DIBASO_DEMO_SEED: "1"
+
   core-api:
     ports: ["127.0.0.1:8010:8010"]
     environment:

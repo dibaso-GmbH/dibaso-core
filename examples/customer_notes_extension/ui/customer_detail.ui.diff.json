@@ -5,10 +5,10 @@
     "insert_after": "delivery_instructions",
     "field": {
       "key": "notes",
-      "label": "Notes",
+      "labelKey": "customer_notes.field.notes.label",
       "widget": "textarea",
       "rows": 4,
-      "placeholder": "Internal note for customer handling..."
+      "placeholderKey": "customer_notes.field.notes.placeholder"
     }
   }
 }

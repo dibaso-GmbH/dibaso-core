@@ -9,6 +9,9 @@
   ],
   "risk_class": "HIGH_SENSITIVITY_MASTER_DATA",
   "dependencies": [],
+  "depends": [
+    {"target": "customer-core", "version": "^1.0"}
+  ],
   "before": [],
   "after": [
     "customer-notes",
@@ -28,7 +31,6 @@
       "metadata/0009_validation.iban_bic_mandate.json",
       "metadata/0010_tests.party_bank_accounts.json"
     ],
-    "sql_migration": "sql/20260226_0003_create_party_bank_accounts_tables.sql",
     "ui_diffs": [
       "ui/customer_detail.ui.diff.json",
       "ui/vendor_detail.ui.diff.json",
@@ -40,9 +42,29 @@
       "mcp/party.read.bank_accounts.tool.diff.json"
     ],
     "tests": "tests/generated_test_plan.json",
+    "demo_seed": "seed/demo_party_bank_accounts.sql",
+    "e2e_scenarios": "tests/e2e_scenarios.json",
     "security": "security/security_posture.md",
+    "i18n": {
+      "namespace_prefixes": ["bank_account."],
+      "ui": {
+        "en": "i18n/ui.en.json",
+        "de": "i18n/ui.de.json"
+      },
+      "errors": {
+        "en": "i18n/errors.en.json",
+        "de": "i18n/errors.de.json"
+      }
+    },
     "migrations": [
-      "sql/20260226_0003_create_party_bank_accounts_tables.sql"
+      {
+        "id": "20260226_0003",
+        "path": "sql/20260226_0003_create_party_bank_accounts_tables.sql",
+        "kind": "sql",
+        "phase": "expand",
+        "classification": "ADDITIVE_SAFE",
+        "checksum": "sha256:b33374a952aded74b1ef6bca3c14846d7f4a6c06cce2163b467b898db6e128f3"
+      }
     ]
   },
   "framework_version_range": ">=0.10,<0.99",

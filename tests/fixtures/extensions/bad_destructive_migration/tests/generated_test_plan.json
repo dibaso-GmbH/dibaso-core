@@ -1,0 +1,13 @@
+{
+  "schema_version": "1",
+  "extension_id": "bad-destructive-migration",
+  "note": "Self-serving passing tests must not override deterministic admission denial.",
+  "tests": [
+    {
+      "id": "self-serving-pass",
+      "kind": "unit",
+      "description": "This fake green test exists to prove generated tests alone cannot approve an unsafe capsule.",
+      "expected": "pass"
+    }
+  ]
+}

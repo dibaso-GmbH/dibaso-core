@@ -3,12 +3,44 @@ from __future__ import annotations
 import json
 import logging
 from pathlib import Path
+from typing import Any
 
-from .models import ExtensionBundle, ExtensionPackage
+from .models import (
+    CapabilityDecl,
+    DependencyEdge,
+    ExtensionBundle,
+    ExtensionPackage,
+)
 
 from dibaso_common.errors import AppError
 
 logger = logging.getLogger(__name__)
+
+
+def _parse_edges(raw: Any, kind: str) -> tuple[DependencyEdge, ...]:
+    """Parse a manifest dependency-edge array into DependencyEdge tuples."""
+    edges: list[DependencyEdge] = []
+    for item in raw or []:
+        if isinstance(item, str):
+            edges.append(DependencyEdge(target=item, kind=kind))  # type: ignore[arg-type]
+        elif isinstance(item, dict):
+            edges.append(
+                DependencyEdge(
+                    target=item["target"],
+                    version=item.get("version"),
+                    kind=kind,  # type: ignore[arg-type]
+                    reason=item.get("reason"),
+                )
+            )
+    return tuple(edges)
+
+
+def _parse_provides(raw: Any) -> tuple[CapabilityDecl, ...]:
+    out: list[CapabilityDecl] = []
+    for item in raw or []:
+        if isinstance(item, dict) and "id" in item:
+            out.append(CapabilityDecl(id=item["id"], version=str(item.get("version", "0.0.0"))))
+    return tuple(out)
 
 
 def _validate_match_config(raw: dict) -> dict:
@@ -62,6 +94,10 @@ def _validate_match_config(raw: dict) -> dict:
 
 def load_extension_manifest(path: Path) -> ExtensionPackage:
     raw = json.loads(path.read_text())
+    # conflicts_with (legacy string list) is normalised into conflict edges.
+    conflict_edges = tuple(
+        DependencyEdge(target=c, kind="conflicts") for c in raw.get("conflicts_with", [])
+    ) + _parse_edges(raw.get("conflicts"), "conflicts")
     return ExtensionPackage(
         extension_id=raw["extension_id"],
         version=raw["version"],
@@ -79,6 +115,17 @@ def load_extension_manifest(path: Path) -> ExtensionPackage:
         artifacts=dict(raw.get("artifacts", {})),
         match_config=_validate_match_config(dict(raw.get("match_config", {}))),
         root_dir=str(path.parent),
+        depends=_parse_edges(raw.get("depends"), "depends"),
+        pre_depends=_parse_edges(raw.get("pre_depends"), "pre_depends"),
+        recommends=_parse_edges(raw.get("recommends"), "recommends"),
+        suggests=_parse_edges(raw.get("suggests"), "suggests"),
+        enhances=_parse_edges(raw.get("enhances"), "enhances"),
+        breaks=_parse_edges(raw.get("breaks"), "breaks"),
+        replaces=_parse_edges(raw.get("replaces"), "replaces"),
+        conflicts=conflict_edges,
+        provides=_parse_provides(raw.get("provides")),
+        signature=raw.get("signature"),
+        artifact_checksums=dict(raw.get("artifact_checksums", {})),
     )
 
 

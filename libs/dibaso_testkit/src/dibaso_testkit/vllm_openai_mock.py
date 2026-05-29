@@ -51,6 +51,74 @@ def create_vllm_openai_mock_app(*, chat_handler: Callable[[str], str] | None = N
             return JSONResponse(content='not-json', media_type='application/json')
         if local_mode == 'timeout':
             await asyncio.sleep(2.0)
+        if local_mode == 'tool_loop_forever':
+            # Always request a tool call, never finalise — exercises the
+            # agent_tool budget cut-off (WF_AGENT_TOOL_BUDGET_EXCEEDED).
+            tools = body.get('tools') or []
+            first = tools[0] if tools else {}
+            fn = (first.get('function') or {}) if isinstance(first, dict) else {}
+            tool_name = fn.get('name') or first.get('name', 'echo')
+            return {
+                'id': 'chatcmpl-mock-loop',
+                'object': 'chat.completion',
+                'created': 1735689600,
+                'model': model,
+                'choices': [{
+                    'index': 0,
+                    'message': {
+                        'role': 'assistant',
+                        'content': None,
+                        'tool_calls': [{'id': 'call_loop', 'type': 'function', 'function': {'name': tool_name, 'arguments': '{"value": "again"}'}}],
+                    },
+                    'finish_reason': 'tool_calls',
+                }],
+                'usage': {'prompt_tokens': 1, 'completion_tokens': 1, 'total_tokens': 2},
+            }
+        if local_mode == 'tool_call':
+            # Function-calling loop: on the first turn (no tool result yet) ask
+            # the model to call the first advertised tool; once a tool-role
+            # message has been fed back, return a final content turn.
+            has_tool_result = any(m.get('role') == 'tool' for m in messages)
+            tools = body.get('tools') or []
+            if not has_tool_result and tools:
+                first = tools[0]
+                fn = (first.get('function') or {}) if isinstance(first, dict) else {}
+                tool_name = body.get('mock_force_tool_name') or fn.get('name') or first.get('name', 'echo')
+                tool_args = body.get('mock_tool_arguments') or '{"value": "ping"}'
+                return {
+                    'id': 'chatcmpl-mock-tool-0001',
+                    'object': 'chat.completion',
+                    'created': 1735689600,
+                    'model': model,
+                    'choices': [{
+                        'index': 0,
+                        'message': {
+                            'role': 'assistant',
+                            'content': None,
+                            'tool_calls': [{
+                                'id': 'call_mock_0001',
+                                'type': 'function',
+                                'function': {'name': tool_name, 'arguments': tool_args},
+                            }],
+                        },
+                        'finish_reason': 'tool_calls',
+                    }],
+                    'usage': {'prompt_tokens': 12, 'completion_tokens': 6, 'total_tokens': 18},
+                }
+            tool_result = ''
+            for msg in reversed(messages):
+                if msg.get('role') == 'tool':
+                    tool_result = msg.get('content', '') or ''
+                    break
+            final = body.get('mock_final_content') or f'done:{tool_result}'
+            return {
+                'id': 'chatcmpl-mock-tool-0002',
+                'object': 'chat.completion',
+                'created': 1735689600,
+                'model': model,
+                'choices': [{'index': 0, 'message': {'role': 'assistant', 'content': final}, 'finish_reason': 'stop'}],
+                'usage': {'prompt_tokens': 14, 'completion_tokens': 7, 'total_tokens': 21},
+            }
         last_text = ''
         for msg in reversed(messages):
             content = msg.get('content', '')

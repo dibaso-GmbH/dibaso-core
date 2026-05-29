@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { t } from '$lib/stores/i18n';
   import {
     disablePushNotifications,
     enablePushNotifications,
@@ -30,13 +31,13 @@
   function permissionLabel(permission: PushPermissionState): string {
     switch (permission) {
       case 'granted':
-        return 'allowed';
+        return $t('notification.push.permission.allowed');
       case 'denied':
-        return 'blocked';
+        return $t('notification.push.permission.blocked');
       case 'default':
-        return 'not decided';
+        return $t('notification.push.permission.not_decided');
       default:
-        return 'unsupported';
+        return $t('notification.push.permission.unsupported');
     }
   }
 
@@ -135,51 +136,49 @@
 </script>
 
 <section class="card">
-  <h3>Push notifications</h3>
+  <h3>{$t('notification.push.title')}</h3>
   <p class="intro">
-    Enable browser and smartphone notifications for approvals, mentions, comments, and future
-    collaboration events.
+    {$t('notification.push.intro')}
   </p>
 
   {#if !state.supported}
-    <p class="muted">This browser does not expose the Service Worker + Push APIs required for web push.</p>
+    <p class="muted">{$t('notification.push.unsupported')}</p>
   {:else if !state.configured}
-    <p class="muted">The dibaso backend has not been configured with VAPID keys yet.</p>
+    <p class="muted">{$t('notification.push.not_configured')}</p>
   {:else}
     <dl class="status-grid">
       <div>
-        <dt>Permission</dt>
+        <dt>{$t('notification.push.field.permission')}</dt>
         <dd>{permissionLabel(state.permission)}</dd>
       </div>
       <div>
-        <dt>Subscription</dt>
-        <dd>{state.subscribed ? 'active' : 'not active'}</dd>
+        <dt>{$t('notification.push.field.subscription')}</dt>
+        <dd>{state.subscribed ? $t('notification.push.subscription.active') : $t('notification.push.subscription.inactive')}</dd>
       </div>
     </dl>
 
     <div class="actions">
       <button type="button" on:click={enable} disabled={state.busy || state.subscribed}>
-        Enable
+        {$t('notification.push.action.enable')}
       </button>
       <button type="button" on:click={disable} disabled={state.busy || !state.subscribed}>
-        Disable
+        {$t('notification.push.action.disable')}
       </button>
       <button type="button" on:click={sendTest} disabled={state.busy || !state.subscribed}>
-        Send test
+        {$t('notification.push.action.send_test')}
       </button>
       <button type="button" on:click={() => refresh()} disabled={state.busy}>
-        Refresh
+        {$t('common.action.refresh')}
       </button>
     </div>
   {/if}
 
   {#if state.permission === 'denied'}
-    <p class="hint">Notifications are blocked in the browser. Re-enable them in the site settings.</p>
+    <p class="hint">{$t('notification.push.blocked')}</p>
   {/if}
 
   <p class="hint">
-    Some mobile browsers require the app to be installed to the home screen before push delivery is
-    available.
+    {$t('notification.push.install_hint')}
   </p>
 
   {#if state.message}

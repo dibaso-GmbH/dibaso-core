@@ -39,6 +39,23 @@ These are integrated into `AppShell.svelte` and consume `/v1/collab/*` endpoints
 - `/workflows` — List all workflow definitions (slug, version, enabled, source)
 - `/workflow-runs/[id]` — Run detail: status, tasks with approve/submit actions, timeline events
 
+## Internationalisation (i18n)
+- **No hardcoded user-facing strings.** Every label/message goes through the
+  `t()` translator with a namespaced key (`owner.surface.element`).
+  `scripts/check_no_hardcoded_strings.py` and
+  `apps/ui_shell/tests/e2e/i18n-coverage.spec.ts` fail on raw text.
+- **First-paint locale, no English flash.** The server layout preloads the
+  active label bundle and `hooks.server.ts` stamps `<html lang dir>` (including
+  RTL) before hydration.
+- **Snapshot-scoped, owned bundles.** Labels are delivered from
+  `/v1/ui/labels/{locale}?scope=active`; framework keys and extension keys are
+  owned by their respective catalogs and never cross over.
+- **Missing-key telemetry + pseudo-locale.** Cache misses are reported to
+  `POST /v1/ui/telemetry/i18n-miss`; `en-XA` is a derived QA pseudo-locale for
+  surfacing hardcoded strings and truncation.
+- See `docs/development/localisation.md` (Frontend i18n section) and the skill
+  `docs/agents/skills/frontend_i18n_pattern.md`.
+
 ## Key endpoints
 - `browser-facing routes under `/``
 - `server-side backend bridge in `src/lib/server/backend.ts``

@@ -7,6 +7,7 @@
   import { goto } from '$app/navigation';
   import { apiPost, apiGet } from '$lib/api/client';
   import { toRoute } from '$lib/utils/routeResolver';
+  import { t } from '$lib/stores/i18n';
 
   let { children } = $props();
 
@@ -86,15 +87,21 @@
 
 <AppShell>
   <div slot="top" class="topbar-shell">
-    <nav class="topnav" aria-label="Primary">
-      <a href="/workflows">Workflows</a>
-      <a href="/settings">Settings</a>
+    <nav class="topnav" aria-label={$t('nav.home')}>
+      <a href="/workflows">{$t('nav.workflows')}</a>
+      <a href="/settings">{$t('nav.settings')}</a>
     </nav>
     <Omnibar
       on:submit={onOmnibarSubmit}
       on:toggleHistory={onToggleHistory}
       on:clearHistory={onClearHistory}
       on:selectHistory={onSelectHistory}
+      placeholder={$t('omnibar.placeholder')}
+      goLabel={$t('omnibar.go')}
+      historyTitle={$t('omnibar.history.title')}
+      recentLabel={$t('omnibar.history.recent')}
+      clearLabel={$t('omnibar.history.clear')}
+      emptyLabel={$t('omnibar.history.empty')}
       {historyItems}
       {showHistory}
     />

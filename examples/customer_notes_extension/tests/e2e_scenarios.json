@@ -1,0 +1,18 @@
+{
+  "schema_version": "1",
+  "extension_id": "customer-notes",
+  "scenarios": [
+    {
+      "id": "notes-field-de",
+      "title": "Notes field renders German chrome on the customer card",
+      "locale": "de-DE",
+      "entry_route": "/e/customer/list",
+      "navigate": "first_customer_card",
+      "requires_seed": true,
+      "presence_probe": { "kind": "dom_text", "value": "Notizen" },
+      "asserts": [
+        { "kind": "dom_text_present", "value": "Notizen" }
+      ]
+    }
+  ]
+}

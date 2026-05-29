@@ -3,6 +3,7 @@ from dibaso_common.observability import log_call
 
 import asyncio
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -42,6 +43,7 @@ from dibaso_examples.ui_action_flows import (
 from dibaso_examples import register_ui_entities
 from dibaso_ui_runtime import bootstrap_ui_runtime
 from dibaso_composition.api import router as composition_router, set_pool as set_composition_pool
+from dibaso_composition import ExtensionI18nRuntime, ExtensionUiRuntime
 from core_api.collaboration_api import router as collaboration_router, set_pool as set_collaboration_pool
 from core_api.push_api import router as push_router, set_pool as set_push_pool
 from core_api.settings_api import router as settings_router, set_pool as set_settings_pool
@@ -51,6 +53,20 @@ SERVICE_NAME = "core-api"
 
 _pool = None
 _ec_client: EnterpriseCoreClient | None = None
+_ext_i18n_runtime: ExtensionI18nRuntime | None = None
+_ext_ui_runtime: ExtensionUiRuntime | None = None
+
+# Active extension set for this deployment (plan 160 E6). Their UI labels and
+# AppError messages are materialised at runtime from the package manifests via
+# the lifecycle-isolating ExtensionI18nRuntime — never a static text import.
+_EXAMPLES_ROOT = Path(__file__).resolve().parents[4] / "examples"
+_ACTIVE_EXTENSION_MANIFESTS = [
+    # customer-core MUST activate first: the field extensions depend on it.
+    _EXAMPLES_ROOT / "customer_master_data_pack" / "customer_core" / "extension.manifest.json",
+    _EXAMPLES_ROOT / "customer_notes_extension" / "extension.manifest.json",
+    _EXAMPLES_ROOT / "customer_linkedin_extension" / "extension.manifest.json",
+    _EXAMPLES_ROOT / "customer_vendor_bank_accounts_extension" / "extension.manifest.json",
+]
 
 
 @asynccontextmanager
@@ -60,7 +76,7 @@ async def lifespan(app: FastAPI):
     configure_logging(SERVICE_NAME)
     init_tracing(SERVICE_NAME)
 
-    global _pool, _ec_client
+    global _pool, _ec_client, _ext_i18n_runtime, _ext_ui_runtime
     dsn = load_database_dsn()
     _pool = await create_pool(dsn, min_size=1, max_size=10)
     set_master_data_pool(_pool)
@@ -81,12 +97,25 @@ async def lifespan(app: FastAPI):
         assert_no_route_collisions,
         build_omnibar_router,
     )
-    _ui_router, _ui_registry = bootstrap_ui_runtime(pool=_pool)
+    _ui_router, _ui_registry, _ui_overlay = bootstrap_ui_runtime(pool=_pool)
     _omnibar = OmnibarService(_pool)
     register_ui_entities(_ui_registry, pool=_pool, omnibar=_omnibar)
     app.include_router(_ui_router)
     app.include_router(build_omnibar_router(_omnibar))
     assert_no_route_collisions(app)
+
+    # Materialise the active extension set's UI labels + AppError messages
+    # from their package manifests (plan 160 E6). Lifecycle isolation: these
+    # are loaded from disk capsules, not static text imports, so an inactive
+    # extension leaks no translations into active resolution.
+    _ext_i18n_runtime = ExtensionI18nRuntime()
+    _ext_i18n_runtime.activate_manifests(list(_ACTIVE_EXTENSION_MANIFESTS))
+
+    # Apply the active extension set's UI diffs (add_tab/add_section/add_field)
+    # to the views the generic UI runtime serves (plan 162 R2). Same lifecycle
+    # isolation as i18n: deactivating an extension removes its tabs cleanly.
+    _ext_ui_runtime = ExtensionUiRuntime(_ui_overlay)
+    _ext_ui_runtime.activate_manifests(list(_ACTIVE_EXTENSION_MANIFESTS))
 
     # Wire Enterprise Core client + service registry
     ec_config = EnterpriseCoreConfig.from_env()
@@ -104,6 +133,12 @@ async def lifespan(app: FastAPI):
     try:
         yield
     finally:
+        if _ext_ui_runtime is not None:
+            _ext_ui_runtime.deactivate_all()
+            _ext_ui_runtime = None
+        if _ext_i18n_runtime is not None:
+            _ext_i18n_runtime.deactivate_all()
+            _ext_i18n_runtime = None
         if _ec_client is not None:
             await _ec_client.close()
             _ec_client = None

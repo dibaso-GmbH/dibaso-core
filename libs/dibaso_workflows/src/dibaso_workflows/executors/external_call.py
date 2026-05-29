@@ -32,6 +32,6 @@ class ExternalCallExecutor(TaskExecutor):
             meta={
                 "kind": "external_call",
                 "node": task.get("node_key", "<unknown>"),
-                "supported": "human_form,ai_step,system_step",
+                "supported": "human_form,ai_step,system_step,robot_call,agent_tool",
             },
         )

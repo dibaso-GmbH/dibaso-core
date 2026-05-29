@@ -1,11 +1,26 @@
 # dibaso-core — Technical Architecture
 
-> **Audience:** Contributors, integrators, AI agents | **Last reviewed:** 2026-03-22
+> **Audience:** Contributors, integrators, AI agents | **Last reviewed:** 2026-05-29
 
 For what dibaso is, quickstart, and how to contribute, see [`README.md`](README.md).
 For phase status and execution tracking, see [`ROADMAP.md`](ROADMAP.md).
 
 This document describes **what is built, how the subsystems fit together, and the architectural principles they follow**.
+
+## North Star
+
+The technical north star is explicit: dibaso-core is a business application platform where AI agents can author extensions and tests, but cannot break production.
+
+Agent output is treated as untrusted input until deterministic platform services prove otherwise. The safe path is:
+
+1. An agent writes a draft extension capsule: manifest, migrations, UI diffs, MCP diffs, i18n catalogs, tests, security posture, and evidence.
+2. The platform validates the capsule with schemas, ownership ledgers, checksum verification, parser-backed SQL analysis, RLS/schema-isolation rules, and policy-as-code admission.
+3. The platform runs the extension in a hermetic preview environment with synthetic or seeded data.
+4. The extension-owned e2e scenarios run in required mode for the selected extension set, and platform-owned conformance suites also run: install, upgrade, uninstall, tenant isolation, i18n, UI DOM/screenshot checks, API errors, MCP/query/workflow smoke tests.
+5. Production accepts only immutable, digest-addressed, signed artifacts with SBOM/provenance, an admission ALLOW verdict, preview evidence, and approval where policy requires it.
+6. Runtime activation is tenant-scoped and snapshot-scoped, with staged rollout, quarantine, and rollback semantics.
+
+This is the core architectural line: LLMs may generate; deterministic services decide what becomes active. See [docs/development/extension-authoring.md](docs/development/extension-authoring.md) for the implemented authoring-to-activation pipeline.
 
 ## Operational Run And Test Checklist
 
@@ -51,6 +66,7 @@ Validation signals:
 
 - **Deterministic truth stays deterministic.** Typed services + PostgreSQL own business state. LLMs never write directly.
 - **Probabilistic planning stays contained.** LLMs operate behind strict tool schemas, policy gates, and evidence trails.
+- **AI-authored extensions are untrusted until admitted.** Generated manifests, SQL, UI diffs, MCP diffs, and tests must pass deterministic validation, preview execution, provenance checks, and policy gates before activation.
 - **Chat-first is the primary UX** — without banning rich pages where required.
 - **Humans and AI agents are first-class operators.** Both use the same APIs.
 - **On-prem is non-negotiable:** Keycloak, PostgreSQL, Garage (S3), OpenSearch, vLLM — self-hostable.
@@ -75,6 +91,8 @@ A metadata-driven rendering engine, not hand-built forms. The backend provides e
 
 ### Extension and composition layer
 The framework treats change as a first-class lifecycle: extension packages, bundle manifests, metadata diffs, UI diffs, MCP/tool diffs, migrations, generated tests, and composition planning. The Core Composition Framework (`dibaso_composition`) discovers, validates, orders, and activates extensions.
+
+For AI-authored extensions, this layer is also the production safety boundary. Agents may create draft capsules, but admission must be deterministic: manifest schema validation, package dependency resolution, namespace ownership, SQL migration classification, RLS/schema isolation, MCP capability limits, extension-owned required-mode e2e scenarios, platform conformance tests, provenance/signature verification, and snapshot-scoped activation.
 
 ### Query catalog layer
 All SQL reads flow through a compiled, snapshot-aware **query catalog**. The `dibaso_query_introspection` library scans SQLAlchemy metadata and extension manifests to produce a column/relationship catalog. The `dibaso_query_catalog` library compiles YAML query specs into `QueryContract` objects with SHA-256 integrity hashes, join-safety validation, and deterministic approval rules. A runtime loader with in-process cache resolves queries by `(snapshot_id, query_key)`. SQL writes remain inline and are explicitly annotated `# WRITE — not catalog-managed`.
@@ -229,9 +247,13 @@ Extensions are the primary mechanism for adding business capabilities:
 1. **Extension package** — a folder containing metadata patches, UI diffs, MCP diffs, SQL migrations, tests, and a manifest.
 2. **Bundle** — a group of extensions activated together as a coherent feature.
 3. **Ontology package** (Phase 3) — a data-only artifact containing LinkML YAML, JSON-LD contexts, and mapping declarations, loaded by the Semantic Engine.
-4. **Activation** — the CCF validates, plans, and applies extensions/bundles to a target environment.
+4. **Preview** — the platform activates a candidate capsule in an isolated environment and runs required extension-owned scenarios plus platform-owned conformance suites.
+5. **Admission** — deterministic policy evaluates the exact artifact digest, manifest, SQL analysis, ownership claims, tests, provenance, and evidence.
+6. **Activation** — the CCF applies approved extensions/bundles to a target tenant/snapshot with staged rollout, quarantine, and rollback semantics.
 
 Extensions never fork the framework. They compose on top of it.
+
+AI agents do not get a shortcut around this lifecycle. A generated extension is only a draft until the platform has admitted the immutable artifact and produced preview evidence.
 
 See `docs/architecture/core_composition_framework.md` and the `examples/` directory.
 

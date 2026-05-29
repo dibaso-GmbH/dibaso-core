@@ -96,6 +96,7 @@ def _customer_entity_schema(flags: dict[str, bool]) -> dict[str, Any]:
             {
                 "key": "notes",
                 "label": "Notes",
+                "labelKey": "customer_notes.field.notes.label",
                 "type": "text",
                 "nullable": True,
                 "editable": True,
@@ -112,6 +113,7 @@ def _customer_entity_schema(flags: dict[str, bool]) -> dict[str, Any]:
             {
                 "key": "linkedin_profile_url",
                 "label": "LinkedIn Profile",
+                "labelKey": "customer_linkedin.field.linkedin_profile_url.label",
                 "type": "url",
                 "nullable": True,
                 "editable": True,

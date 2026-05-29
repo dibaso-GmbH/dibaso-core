@@ -1,0 +1,7 @@
+{
+  "bank_account.tab.bank_accounts.title": "Bankkonten",
+  "bank_account.grid.party_bank_account.title": "Bankkonten des Kunden",
+  "bank_account.grid.party_bank_account.vendor_title": "Bankkonten des Lieferanten",
+  "bank_account.summary.direct_debit_mandate.title": "SEPA-Lastschriftmandate",
+  "bank_account.grid.payment_provider_link.title": "Provider-Verknüpfungen"
+}

@@ -21,6 +21,11 @@ def test_append_only_tables_contains_canonical_pair() -> None:
     assert ("collab", "notification_event") in APPEND_ONLY_TABLES
 
 
+def test_append_only_tables_contains_extension_approval_event() -> None:
+    # Plan 170 B1 — the extension approval ledger is append-only.
+    assert ("platform", "extension_approval_event") in APPEND_ONLY_TABLES
+
+
 def test_append_only_tables_is_frozen() -> None:
     assert isinstance(APPEND_ONLY_TABLES, frozenset)
     with pytest.raises(AttributeError):

@@ -1,0 +1,237 @@
+# 161 — Extension capsule migration plan
+#
+# Goal: migrate every example extension under examples/* from the legacy
+# loose-manifest + central-catalog model to the enterprise package-capsule
+# model defined by plan 160 (E0/E2/E2b/E8). After this plan, no extension
+# text or migration is registered through hardwired Python hooks in
+# libs/dibaso_examples; everything flows from each extension's own
+# extension.manifest.json artifacts, validated and activated by the
+# composition runtime.
+
+schema_version: "1.0"
+plan_id: "extension_capsule_migration_v1"
+status: "IN_PROGRESS"
+last_updated: "2026-05-28"
+depends_on:
+  - "_devel/160_enterprise_multilingual_architecture_plan.yaml"   # E0,E1,E2,E2b,E8 contracts
+related_plans:
+  - "_devel/152_frontend_i18n_hardening_plan.yaml"
+
+problem_statement: |
+  The example extensions (examples/customer_*_extension and the bundles)
+  predate plan 160's package-capsule contract. Concretely:
+    * i18n is NOT in the capsules. The only extension catalogs that exist
+      live centrally in
+      libs/dibaso_examples/src/dibaso_examples/i18n/{ui,errors}/{en,de}.json
+      and are registered through the Python hooks
+      register_ui_label_catalogs() / register_error_message_catalogs().
+      They use a single shared owner "dibaso_examples.customer" and the
+      keys entity.customer.title / entity.customer.title_plural plus error
+      codes CUSTOMER_INVALID_COUNTRY_CODE, CUSTOMER_INVALID_POSTAL_CODE,
+      CUSTOMER_UPDATE_CONFLICT. This violates 160 P3 (manifest-declared,
+      activation-scoped) and 160 P2 (one owner per text item).
+    * Migrations are declared with the loose conventions sql_migration
+      (single path) and/or migrations (list of paths). party-bank-accounts
+      carries BOTH. None declare id/phase/classification/checksum/owns
+      (160 E2b structured shape).
+    * No manifest declares artifacts.i18n or namespace_prefixes.
+    * Manifests are not validated against a JSON schema and carry no
+      artifact checksums or dependency version ranges.
+
+inventory:
+  field_extensions:
+    - id: customer-notes
+      dir: "examples/customer_notes_extension"
+      version: "1.0.0"
+      legacy_migration: "sql/20260226_0001_add_notes_to_customer_profile_ext.sql"
+      owns_db: ["mdm.customer_profile_ext.notes"]
+      i18n_namespace_prefix: "customer_notes."
+      ui_keys:
+        - "customer_notes.field.notes.label"
+        - "customer_notes.section.delivery_logistics.title"
+      error_codes: []
+    - id: customer-linkedin-profile
+      dir: "examples/customer_linkedin_extension"
+      version: "1.0.0"
+      after: ["customer-notes"]
+      legacy_migration: "sql/20260226_0002_add_linkedin_profile_url_to_customer_profile_ext.sql"
+      owns_db: ["mdm.customer_profile_ext.linkedin_profile_url"]
+      i18n_namespace_prefix: "customer_linkedin."
+      ui_keys:
+        - "customer_linkedin.field.linkedin_profile_url.label"
+        - "customer_linkedin.section.contact_information.title"
+      error_codes:
+        - "CUSTOMER_LINKEDIN_INVALID_URL"
+    - id: party-bank-accounts
+      dir: "examples/customer_vendor_bank_accounts_extension"
+      version: "1.0.0"
+      after: ["customer-notes", "customer-linkedin-profile"]
+      legacy_migration: "sql/20260226_0003_create_party_bank_accounts_tables.sql"
+      duplicate_migration_field: true     # has BOTH sql_migration and migrations[]
+      owns_db:
+        - "mdm.bank_account"
+        - "mdm.party_bank_account"
+        - "mdm.direct_debit_mandate"
+        - "mdm.payment_provider_link"
+        - "mdm.bank_reconciliation_profile"
+      i18n_namespace_prefix: "bank_account."
+      ui_keys:
+        - "bank_account.entity.title"
+        - "bank_account.entity.title_plural"
+        - "bank_account.field.iban_masked.label"
+        - "bank_account.section.bank_accounts.title"
+      error_codes:
+        - "BANK_ACCOUNT_INVALID_IBAN"
+        - "BANK_ACCOUNT_INVALID_BIC"
+        - "BANK_ACCOUNT_MANDATE_REQUIRED"
+  shared_customer_keys_to_relocate:
+    note: |
+      The base "customer" entity title (entity.customer.title /
+      entity.customer.title_plural) and error codes CUSTOMER_INVALID_*/
+      CUSTOMER_UPDATE_CONFLICT currently registered centrally belong to the
+      customer master-data domain, NOT to any single field extension. They
+      move into a new base example capsule.
+    target_capsule: "examples/customer_master_data_pack (or a dedicated customer-core capsule)"
+    owner_id: "customer-core"
+    namespace_prefix: "customer."
+  bundles:
+    - "examples/customer_master_data_pack/bundle.manifest.json"
+    - "examples/customer_bundle_extension/extension.bundle.manifest.json"
+    - "examples/customer_master_data_stewardship (review only)"
+
+design_decisions:
+  - id: D1
+    decision: |
+      Each extension owns its i18n under <capsule>/i18n/ui/{en,de}.json and
+      <capsule>/i18n/errors/{en,de}.json. The manifest declares
+      artifacts.i18n = {ui:{en,de}, errors:{en,de}, namespace_prefixes:[...]}
+      per the 160 E0 schema. The central libs/dibaso_examples i18n catalogs
+      and the register_*_catalogs() hooks are DELETED once the runtime
+      loader (160 E6 RuntimeLoader) registers from manifests.
+  - id: D2
+    decision: |
+      "customer" entity-level labels and CUSTOMER_* error codes are owned by
+      a NEW base capsule customer-core (namespace_prefix "customer.",
+      error prefix "CUSTOMER_"). The three field extensions depend on
+      customer-core via depends:[{target:'customer-core',version:'^1.0'}].
+      This keeps field extensions independently installable on top of the
+      base customer domain (160 P9) and gives every text item exactly one
+      owner (160 P2).
+  - id: D3
+    decision: |
+      Convert every legacy sql_migration / migrations entry into the
+      structured artifacts.migrations[] array (160 E2b shape) with id, path,
+      kind=sql, phase=expand, classification (from sqlglot SqlClassifier),
+      transactional, requires, owns, checksum=sha256:<hex>. The duplicate
+      party-bank-accounts sql_migration field is removed in favour of the
+      single migrations[] array.
+  - id: D4
+    decision: |
+      Checksums are computed by a helper script
+      scripts/compute_extension_checksums.py and written into the manifest.
+      Activation recomputes and compares (160 E2b drift detection).
+  - id: D5
+    decision: |
+      Schema isolation (160 E2b): the example SQL currently targets the
+      framework-owned mdm schema. Field-extension columns on
+      mdm.customer_profile_ext are a declared extension point (the *_ext
+      table is purpose-built for additive extension columns) and remain
+      allowed via an explicit allowlist entry. NEW aggregate tables
+      (party-bank-accounts) SHOULD live in ext_party_bank_accounts schema;
+      because changing the physical schema is a destructive/relocating
+      migration, this plan keeps existing tables in mdm for the compat
+      window and records a follow-up (TODO #SCHEMA-ISO) to relocate behind
+      an expand/contract release. The owns[] entries and ledger make the
+      ownership explicit in the meantime.
+  - id: D6
+    decision: |
+      Zero-in-process-execution (160 E8): example capsules under examples/*
+      already contain no .py files (verified). The compute-isolation
+      validator (E8) runs against them as a regression guard. MCP diffs stay
+      declarative.
+  - id: D7
+    decision: |
+      Dependency edges gain version ranges. after:[...] ordering hints are
+      preserved but the hard requirement customer-linkedin/party-bank ->
+      customer-core is expressed via depends. conflicts_with normalises into
+      DependencyEdge(kind='conflicts').
+
+phases:
+  - id: M0
+    title: "Author customer-core base capsule"
+    status: "NOT_STARTED"
+    deliverables:
+      - "Create examples/customer_core_extension/ capsule with manifest,
+        i18n/ui/{en,de}.json (customer.* keys), i18n/errors/{en,de}.json
+        (CUSTOMER_* codes), namespace_prefixes ['customer.']."
+      - "Relocate entity.customer.title/title_plural -> customer.entity.title/
+        title_plural and the three CUSTOMER_* codes from the central
+        dibaso_examples catalogs into this capsule."
+    tests:
+      - "test_extension_i18n_manifest_artifacts: customer-core registers
+        customer.* in en+de and CUSTOMER_* codes."
+
+  - id: M1
+    title: "Migrate customer-notes capsule"
+    status: "NOT_STARTED"
+    deliverables:
+      - "Add i18n/ui/{en,de}.json (customer_notes.*), errors/{en,de}.json (empty or n/a)."
+      - "Add artifacts.i18n with namespace_prefixes ['customer_notes.']."
+      - "Convert sql_migration -> artifacts.migrations[0001_add_notes] with checksum, owns, classification."
+      - "Add depends:[{target:'customer-core',version:'^1.0'}]."
+
+  - id: M2
+    title: "Migrate customer-linkedin-profile capsule"
+    status: "NOT_STARTED"
+    deliverables:
+      - "i18n customer_linkedin.* + CUSTOMER_LINKEDIN_INVALID_URL error code (en+de)."
+      - "artifacts.i18n namespace_prefixes ['customer_linkedin.']."
+      - "Convert sql_migration -> migrations[0002_add_linkedin]."
+      - "depends customer-core ^1.0; after customer-notes preserved."
+
+  - id: M3
+    title: "Migrate party-bank-accounts capsule"
+    status: "NOT_STARTED"
+    deliverables:
+      - "i18n bank_account.* + BANK_ACCOUNT_* error codes (en+de)."
+      - "Collapse duplicate sql_migration + migrations[] into one migrations[0003_create_bank_accounts_tables]."
+      - "owns[] lists all five mdm.* tables; classification from sqlglot."
+      - "depends customer-core ^1.0; after notes+linkedin preserved."
+
+  - id: M4
+    title: "Update bundles + delete central hooks"
+    status: "NOT_STARTED"
+    deliverables:
+      - "customer_master_data_pack + customer_bundle_extension include customer-core in pinned versions."
+      - "Delete libs/dibaso_examples i18n catalogs + register_ui_label_catalogs/register_error_message_catalogs once RuntimeLoader registers from manifests."
+      - "register_ui_entities no longer calls the catalog hooks; catalogs come from active snapshot."
+    tests:
+      - "test_runtime_with_customer_example: customer + field-extension keys/codes available en+de."
+      - "test_runtime_without_customer_example: none registered."
+
+  - id: M5
+    title: "Checksum + schema validation pass"
+    status: "NOT_STARTED"
+    deliverables:
+      - "scripts/compute_extension_checksums.py fills/refreshes every manifest checksum."
+      - "All examples/*/extension.manifest.json validate against
+        libs/dibaso_composition/schema/extension.manifest.schema.json."
+    tests:
+      - "tests/lint/test_extension_manifest_schema.py green for all examples."
+      - "tests/unit/test_extension_migration_capsules.py converts + checksums verified."
+
+acceptance_criteria:
+  - "No extension UI label or error code is registered through hardwired
+    Python hooks; all come from manifest artifacts via RuntimeLoader."
+  - "Every example manifest validates against the 160 E0 JSON schema."
+  - "Every example migration is a structured artifacts.migrations[] entry
+    with a verified sha256 checksum."
+  - "customer-core owns customer.* + CUSTOMER_*; the three field/aggregate
+    extensions own their own namespaces with zero cross-owner collisions."
+  - "Booting with DIBASO_DISABLE_EXAMPLES=1 yields no customer keys/codes/entities."
+
+run_commands_reference:
+  - ".venv/bin/python -m pytest tests/unit/test_extension_i18n_manifest_artifacts.py tests/unit/test_extension_migration_capsules.py -q"
+  - ".venv/bin/python -m pytest tests/lint/test_extension_manifest_schema.py -q"
+  - ".venv/bin/python -m pytest tests/integration/test_runtime_with_customer_example.py tests/integration/test_runtime_without_customer_example.py -q"
+  - ".venv/bin/python scripts/check_devel_plans.py"

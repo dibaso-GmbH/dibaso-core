@@ -1,0 +1,3 @@
+{
+  "CUSTOMER_NOTES_TOO_LONG": "Notes must be at most {max_length} characters."
+}

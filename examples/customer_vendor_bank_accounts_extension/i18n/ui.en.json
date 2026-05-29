@@ -1,0 +1,7 @@
+{
+  "bank_account.tab.bank_accounts.title": "Bank Accounts",
+  "bank_account.grid.party_bank_account.title": "Customer Bank Accounts",
+  "bank_account.grid.party_bank_account.vendor_title": "Vendor Bank Accounts",
+  "bank_account.summary.direct_debit_mandate.title": "Direct Debit Mandates",
+  "bank_account.grid.payment_provider_link.title": "Provider Links"
+}

@@ -1,1 +1,6 @@
-<h1>Login</h1><p>This boilerplate expects dibaso backend dev-auth or a future Keycloak integration proxy.</p>
+<script lang="ts">
+  import { t } from '$lib/stores/i18n';
+</script>
+
+<h1>{$t('page.login.title')}</h1>
+<p>{$t('page.login.intro')}</p>

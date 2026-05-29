@@ -1,0 +1,118 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://dibaso.dev/schema/extension.manifest.schema.json",
+  "title": "Dibaso extension package manifest",
+  "type": "object",
+  "required": ["extension_id", "version", "framework_version_range", "kind", "capabilities", "artifacts", "security"],
+  "properties": {
+    "extension_id": {"type": "string", "pattern": "^[a-z][a-z0-9-]*$"},
+    "version": {"type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+(?:[-+].+)?$"},
+    "framework_version_range": {"type": "string"},
+    "kind": {"type": "string"},
+    "description": {"type": "string"},
+    "target_entities": {"type": "array", "items": {"type": "string"}},
+    "dependencies": {"type": "array"},
+    "before": {"type": "array", "items": {"type": "string"}},
+    "after": {"type": "array", "items": {"type": "string"}},
+    "priority": {"type": "integer"},
+    "depends": {"type": "array", "items": {"$ref": "#/$defs/dependencyEdge"}},
+    "pre_depends": {"type": "array", "items": {"$ref": "#/$defs/dependencyEdge"}},
+    "recommends": {"type": "array", "items": {"$ref": "#/$defs/dependencyEdge"}},
+    "suggests": {"type": "array", "items": {"$ref": "#/$defs/dependencyEdge"}},
+    "enhances": {"type": "array", "items": {"$ref": "#/$defs/dependencyEdge"}},
+    "conflicts": {"type": "array", "items": {"$ref": "#/$defs/dependencyEdge"}},
+    "conflicts_with": {"type": "array", "items": {"type": "string"}},
+    "replaces": {"type": "array", "items": {"$ref": "#/$defs/dependencyEdge"}},
+    "breaks": {"type": "array", "items": {"$ref": "#/$defs/dependencyEdge"}},
+    "provides": {"type": "array", "items": {"$ref": "#/$defs/capabilityDecl"}},
+    "capabilities": {"type": "array", "items": {"type": "string"}},
+    "artifacts": {"$ref": "#/$defs/artifacts"},
+    "security": {"$ref": "#/$defs/security"},
+    "catalog_metadata": {"type": "object"},
+    "match_config": {"type": "object"},
+    "risk_class": {"type": "string"},
+    "signature": {"type": "string"},
+    "artifact_checksums": {"type": "object"},
+    "mcp_endpoints": {"type": "array", "items": {"$ref": "#/$defs/mcpEndpoint"}}
+  },
+  "$defs": {
+    "dependencyEdge": {
+      "type": "object",
+      "required": ["target"],
+      "properties": {
+        "target": {"type": "string"},
+        "version": {"type": "string"},
+        "reason": {"type": "string"}
+      }
+    },
+    "capabilityDecl": {
+      "type": "object",
+      "required": ["id", "version"],
+      "properties": {"id": {"type": "string"}, "version": {"type": "string"}}
+    },
+    "mcpEndpoint": {
+      "type": "object",
+      "required": ["name", "transport"],
+      "properties": {
+        "name": {"type": "string", "pattern": "^[a-z][a-z0-9_-]*$"},
+        "transport": {"enum": ["stdio", "http", "sse"]},
+        "command": {"type": "string"},
+        "args": {"type": "array", "items": {"type": "string"}},
+        "url": {"type": "string", "format": "uri"},
+        "egress_allowlist": {"type": "array", "items": {"type": "string"}},
+        "description": {"type": "string"}
+      }
+    },
+    "artifacts": {
+      "type": "object",
+      "properties": {
+        "migrations": {"type": "array", "items": {"$ref": "#/$defs/migration"}},
+        "i18n": {"$ref": "#/$defs/i18n"},
+        "metadata_patches": {"type": "array", "items": {"type": "string"}},
+        "ui_diffs": {"type": "array", "items": {"type": "string"}},
+        "mcp_diffs": {"type": "array", "items": {"type": "string"}},
+        "sql_migration": {"type": "string"},
+        "tests": {"type": "string"},
+        "demo_seed": {"type": "string"},
+        "e2e_scenarios": {"type": "string"},
+        "security": {"type": "string"}
+      }
+    },
+    "i18n": {
+      "type": "object",
+      "required": ["namespace_prefixes"],
+      "properties": {
+        "ui": {"type": "object", "patternProperties": {"^[a-z]{2}(-[A-Z]{2})?$": {"type": "string"}}},
+        "errors": {"type": "object", "patternProperties": {"^[a-z]{2}(-[A-Z]{2})?$": {"type": "string"}}},
+        "namespace_prefixes": {"type": "array", "items": {"type": "string", "pattern": "^[a-z][a-z0-9_]*\\.$"}}
+      }
+    },
+    "migration": {
+      "type": "object",
+      "required": ["id", "path", "kind", "phase", "classification", "checksum"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^\\d{4,}_[a-z0-9_]+$"},
+        "path": {"type": "string"},
+        "kind": {"enum": ["sql", "alembic_generated"]},
+        "phase": {"enum": ["expand", "migrate", "contract"]},
+        "classification": {"enum": ["ADDITIVE_SAFE", "ADDITIVE_REQUIRES_BACKFILL", "BACKFILL", "DESTRUCTIVE", "MANUAL", "UNKNOWN"]},
+        "transactional": {"type": "boolean"},
+        "requires": {"type": "array", "items": {"type": "string"}},
+        "owns": {"type": "array", "items": {"type": "string"}},
+        "checksum": {"type": "string", "pattern": "^sha256:[a-f0-9]{64}$"}
+      }
+    },
+    "security": {
+      "type": "object",
+      "properties": {
+        "posture": {"enum": ["sandboxed", "trusted", "internal"]},
+        "data_classification": {"type": "string"},
+        "rls_required": {"type": "boolean"},
+        "pii": {"type": "boolean"},
+        "portal_visibility": {"type": "boolean"},
+        "requires_hitl_for_activation": {"type": "boolean"},
+        "required_secrets": {"type": "array", "items": {"type": "string"}}
+      }
+    }
+  }
+}

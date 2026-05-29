@@ -198,6 +198,45 @@ class _CustomerReader:
             row = await conn.fetchrow(sql, pk)
         return dict(row) if row else None
 
+    @log_call("read_relations")
+    async def read_relations(
+        self, ctx: SecurityContext, pk: str
+    ) -> dict[str, Any]:
+        """Return extension-contributed related records for a customer.
+
+        Lifecycle-isolated: each related set is guarded by table existence
+        (``to_regclass``) so if the party-bank-accounts extension's tables
+        are not present, the relation is simply absent — no error, no leak.
+        This is what lets the bank-accounts UI tab show real seeded rows when
+        the extension is active and an empty state when it is not.
+        """
+        relations: dict[str, Any] = {}
+        async with rls_connection(self._pool, ctx) as conn:
+            has_pba = await conn.fetchval(
+                "SELECT to_regclass('mdm.party_bank_account') IS NOT NULL"
+            )
+            if has_pba:
+                rows = await conn.fetch(
+                    """
+                    SELECT
+                      ba.iban_masked,
+                      ba.swift_bic,
+                      ba.bank_name_input AS bank_name,
+                      pba.usage_type,
+                      pba.display_label
+                    FROM mdm.party_bank_account pba
+                    JOIN mdm.bank_account ba
+                      ON ba.tenant_id = pba.tenant_id
+                     AND ba.bank_account_id = pba.bank_account_id
+                    WHERE pba.tenant_id = auth.current_tenant_id()
+                      AND pba.party_id = $1::uuid
+                    ORDER BY pba.priority, pba.created_at
+                    """,
+                    pk,
+                )
+                relations["party_bank_account"] = [dict(r) for r in rows]
+        return relations
+
 
 def register_customer_ui_plugin(
     registry: EntityRegistry, *, pool: asyncpg.Pool
@@ -207,8 +246,8 @@ def register_customer_ui_plugin(
         entity_key="customer",
         principal_table="mdm.party",
         pk_column="party_id",
-        title_key="entity.customer.title",
-        title_plural_key="entity.customer.title_plural",
+        title_key="customer.entity.title",
+        title_plural_key="customer.entity.title_plural",
         delete_mode="hard",
         read_records=_read_customer_records,
         label_for_pk=_customer_label,

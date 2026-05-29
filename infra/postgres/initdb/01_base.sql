@@ -270,8 +270,11 @@ CREATE TABLE IF NOT EXISTS platform.extension_snapshot (
   mcp_snapshot_json jsonb NOT NULL,
   security_snapshot_json jsonb NOT NULL,
   hash text NOT NULL,
+  is_active boolean NOT NULL DEFAULT false,
   created_at timestamptz NOT NULL DEFAULT now()
 );
+CREATE INDEX IF NOT EXISTS ix_extension_snapshot_active
+  ON platform.extension_snapshot (bundle_id) WHERE is_active;
 
 CREATE TABLE IF NOT EXISTS platform.extension_activation (
   activation_id uuid PRIMARY KEY,
@@ -282,8 +285,41 @@ CREATE TABLE IF NOT EXISTS platform.extension_activation (
   activated_by uuid NULL,
   activated_at timestamptz NOT NULL DEFAULT now(),
   plan_id uuid NOT NULL,
-  snapshot_id uuid NULL REFERENCES platform.extension_snapshot(snapshot_id)
+  snapshot_id uuid NULL REFERENCES platform.extension_snapshot(snapshot_id),
+  workflow_run_id uuid NULL
 );
+
+CREATE INDEX IF NOT EXISTS idx_extension_activation_workflow_run
+  ON platform.extension_activation (workflow_run_id)
+  WHERE workflow_run_id IS NOT NULL;
+
+-- APPEND-ONLY approval ledger (plan 170 B1). INSERT-only; never UPDATE/DELETE.
+CREATE TABLE IF NOT EXISTS platform.extension_approval_event (
+  event_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  activation_id uuid NOT NULL,
+  workflow_run_id uuid NULL,
+  tenant_id uuid NULL,
+  capsule_digest text NULL,
+  decision text NOT NULL,
+  gate text NOT NULL,
+  actor_principal_id uuid NULL,
+  reason text NULL,
+  evidence_ref text NULL,
+  data_json jsonb NOT NULL DEFAULT '{}'::jsonb,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_extension_approval_event_activation
+  ON platform.extension_approval_event (activation_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_extension_approval_event_run
+  ON platform.extension_approval_event (workflow_run_id)
+  WHERE workflow_run_id IS NOT NULL;
+
+ALTER TABLE platform.extension_approval_event ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY extension_approval_event_tenant_isolation
+  ON platform.extension_approval_event
+  USING (tenant_id IS NULL OR tenant_id = auth.current_tenant_id());
 
 CREATE TABLE IF NOT EXISTS platform.extension_test_run (
   test_run_id uuid PRIMARY KEY,

@@ -14,9 +14,18 @@ from dibaso_common.optional_deps import asyncpg
 from dibaso_examples.extension_pipeline import STANDARD_TEST_SUITE
 
 from .conflict_detector import detect_conflicts
+from .admission import ExtensionAdmissionInput, evaluate_admission
+from .admission.contract import (
+    ArtifactFacts as AdmissionArtifactFacts,
+    LifecycleFacts as AdmissionLifecycleFacts,
+    SqlFacts as AdmissionSqlFacts,
+    TestFacts as AdmissionTestFacts,
+)
+from .framework_objects import FRAMEWORK_OWNED_OBJECTS, is_schema_placement_allowed
 from .merger import merge_effective_snapshot
+from .migration_capsule import load_migration_capsules
 from .migrator import execute_migration_plan
-from .models import ActivationPlan, ExtensionPackage
+from .models import ActivationPlan, Conflict, ExtensionPackage
 from .observability import (
     activation_span,
     log_activation_transition,
@@ -29,9 +38,12 @@ from .observability import (
     snapshot_publish_span,
     suite_run_span,
 )
+from .ownership_ledger import OwnershipLedger
 from .planner import resolve_order
+from .package_resolver import resolve_dependencies
 from .registry import discover_bundles, discover_packages, default_examples_dir, find_bundle, find_package
 from .snapshot import publish_snapshot
+from .sql_classifier import SqlClassifier
 from .validator import validate_bundle, validate_package
 
 logger = logging.getLogger(__name__)
@@ -40,34 +52,13 @@ logger = logging.getLogger(__name__)
 class ActivationStatus(str, Enum):
     PENDING_REVIEW = "PENDING_REVIEW"
     READY_TO_APPLY = "READY_TO_APPLY"
+    IN_APPROVAL = "IN_APPROVAL"
     APPLYING = "APPLYING"
+    STAGED = "STAGED"
     ACTIVE = "ACTIVE"
+    QUARANTINED = "QUARANTINED"
+    DENIED = "DENIED"
     FAILED = "FAILED"
-
-
-def _migration_class(sql_text: str) -> str:
-    s = sql_text.upper()
-    if any(tok in s for tok in [" DROP ", "DROP COLUMN", "DROP TABLE", "ALTER COLUMN", "RENAME COLUMN", "DELETE FROM", "TRUNCATE "]):
-        return "DESTRUCTIVE"
-    if "ADD COLUMN" in s or "CREATE TABLE" in s or "CREATE INDEX" in s:
-        return "ADDITIVE_SAFE"
-    return "MANUAL"
-
-
-def _load_sql(pkg: ExtensionPackage) -> list[tuple[str, str]]:
-    items: list[tuple[str, str]] = []
-    seen: set[str] = set()
-    migration_refs = list(pkg.artifacts.get("migrations") or [])
-    sql_mig = pkg.artifacts.get("sql_migration")
-    if sql_mig:
-        migration_refs.append(sql_mig)
-    for rel in migration_refs:
-        if rel in seen:
-            continue
-        seen.add(rel)
-        p = Path(pkg.root_dir) / rel
-        items.append((rel, p.read_text()))
-    return items
 
 
 def build_plan(bundle_id: str, bundle_version: str | None = None, *, examples_dir: str | None = None) -> ActivationPlan:
@@ -104,22 +95,116 @@ def _build_plan_impl(bundle_id: str, bundle_version: str | None = None, *, examp
     ordered_pkgs = [next(pkg for pkg in selected if pkg.extension_id == eid) for eid in order if eid in selected_ids]
     snapshot = merge_effective_snapshot(ordered_pkgs)
 
-    migration_items = []
-    migration_classes = []
+    # --- Phase B: package-model dependency resolution ---------------------
+    # Resolve hard dependency edges (depends/pre_depends) against the full
+    # discovered candidate set; missing hard deps become blocking conflicts,
+    # and declared conflicts/breaks raise typed planner errors.
+    resolution = resolve_dependencies(ordered_pkgs, list(packages.values()))
+    for target in resolution.missing:
+        hard.append(
+            Conflict(
+                severity="ERROR",
+                code="EXT_DEP_MISSING",
+                message=f"unresolved hard dependency: {target}",
+                details={"target": target},
+            )
+        )
+
+    # --- Phase B: parser-based migration classification + ownership -------
+    # Replaces the legacy token-grep classifier. ``load_migration_capsules``
+    # verifies each migration's checksum (EXT_MIGRATION_DRIFT on tamper) and
+    # rejects mutation of framework-owned objects (EXT_MIGRATION_FORBIDDEN_REF).
+    # An ownership ledger detects cross-extension migration-id and created-table
+    # collisions deterministically at plan time.
+    classifier = SqlClassifier()
+    ledger = OwnershipLedger()
+    framework_objects = set(FRAMEWORK_OWNED_OBJECTS)
+    migration_items: list[dict[str, Any]] = []
+    migration_classes: list[str] = []
     for pkg in ordered_pkgs:
-        for rel, text in _load_sql(pkg):
-            cls = _migration_class(text)
+        nodes = load_migration_capsules(
+            pkg, framework_objects=framework_objects, classifier=classifier
+        )
+        for node in nodes:
+            try:
+                ledger.record(
+                    extension_id=node.extension_id,
+                    extension_version=node.extension_version,
+                    artifact_kind="migration",
+                    artifact_key=node.id,
+                    checksum=node.checksum,
+                )
+                # db-object ownership uses CREATEd tables only: field
+                # extensions legitimately ALTER the shared extension table.
+                for obj in classifier.created_objects(Path(node.path).read_text()):
+                    if not is_schema_placement_allowed(obj, extension_id=node.extension_id):
+                        raise AppError(
+                            "EXT_SCHEMA_ISOLATION",
+                            meta={
+                                "owner": f"{node.extension_id}@{node.extension_version}",
+                                "object": obj,
+                                "migration": node.id,
+                            },
+                        )
+                    ledger.record(
+                        extension_id=node.extension_id,
+                        extension_version=node.extension_version,
+                        artifact_kind="db_object",
+                        artifact_key=obj,
+                        checksum=node.checksum,
+                    )
+            except AppError as exc:
+                hard.append(
+                    Conflict(
+                        severity="ERROR",
+                        code=exc.code,
+                        message=f"ownership collision for {node.extension_id}@{node.extension_version}",
+                        details={"migration": node.id, **(exc.meta or {})},
+                    )
+                )
+            rel = os.path.relpath(node.path, pkg.root_dir)
             migration_items.append(
                 {
-                    "extension_id": pkg.extension_id,
-                    "extension_version": pkg.version,
+                    "extension_id": node.extension_id,
+                    "extension_version": node.extension_version,
                     "file": rel,
-                    "classification": cls,
+                    "classification": node.classification,
                 }
             )
-            migration_classes.append(cls)
+            migration_classes.append(node.classification)
 
     additive_only = all(cls == "ADDITIVE_SAFE" for cls in migration_classes) if migration_classes else True
+
+    # --- Phase F1: zero-in-process-execution enforcement ------------------
+    # Extension capsules describe data + declarative artifacts only. Arbitrary
+    # in-process Python is banned: any ``.py`` file inside a selected capsule
+    # is a hard activation failure (compute must run out-of-process behind a
+    # declared MCP endpoint, never imported into the platform). Vendored
+    # third-party trees and bytecode caches are not capsule-authored code and
+    # are excluded from the scan.
+    _PY_SCAN_EXCLUDES = {".venv", "venv", "node_modules", "__pycache__", ".git", "dist", "build"}
+    for pkg in ordered_pkgs:
+        root = Path(pkg.root_dir)
+        for py_file in root.rglob("*.py"):
+            rel_parts = py_file.relative_to(root).parts
+            if any(part in _PY_SCAN_EXCLUDES for part in rel_parts):
+                continue
+            hard.append(
+                Conflict(
+                    severity="ERROR",
+                    code="EXT_INPROCESS_CODE_FORBIDDEN",
+                    message=(
+                        f"extension {pkg.extension_id}@{pkg.version} ships in-process "
+                        f"Python ({'/'.join(rel_parts)}); compute must run behind a "
+                        "declared MCP endpoint"
+                    ),
+                    details={
+                        "owner": f"{pkg.extension_id}@{pkg.version}",
+                        "file": "/".join(rel_parts),
+                    },
+                )
+            )
+
     sensitive = any(bool(pkg.security.get("requires_hitl_for_activation")) for pkg in ordered_pkgs)
     auto_promote = additive_only and not hard and not sensitive
 
@@ -145,6 +230,49 @@ def _build_plan_impl(bundle_id: str, bundle_version: str | None = None, *, examp
         for pkg in ordered_pkgs
     ]
 
+    # --- Phase G1: policy-as-code admission decision ----------------------
+    # Project the plan-level facts onto the admission input contract and run
+    # the REAL OPA policy (or its deterministic Python mirror). The verdict is
+    # advisory at plan time; promotion APIs require verdict==ALLOW for the
+    # exact artifact being promoted.
+    admission_codes = {c.code for c in hard}
+    admission_input = ExtensionAdmissionInput(
+        extension_id=bundle.bundle_id,
+        version=bundle.version,
+        sql=AdmissionSqlFacts(
+            has_destructive=any(cls == "DESTRUCTIVE" for cls in migration_classes),
+            has_backfill=any(
+                cls in {"BACKFILL", "ADDITIVE_REQUIRES_BACKFILL"} for cls in migration_classes
+            ),
+            framework_object_mutations=[
+                str((c.details or {}).get("object", ""))
+                for c in hard
+                if c.code == "EXT_MIGRATION_FORBIDDEN_REF" and (c.details or {}).get("object")
+            ],
+            out_of_schema_objects=[
+                str((c.details or {}).get("object", ""))
+                for c in hard
+                if c.code == "EXT_SCHEMA_ISOLATION" and (c.details or {}).get("object")
+            ],
+        ),
+        artifacts=AdmissionArtifactFacts(
+            has_inprocess_python="EXT_INPROCESS_CODE_FORBIDDEN" in admission_codes
+        ),
+        tests=AdmissionTestFacts(
+            count=len(extension_tests),
+            e2e_count=sum(
+                1 for pkg in ordered_pkgs if pkg.artifacts.get("e2e_scenarios")
+            ),
+        ),
+        lifecycle=AdmissionLifecycleFacts(has_uninstall_path=True),
+    )
+    admission_decision = evaluate_admission(admission_input)
+    admission_payload = {
+        "verdict": admission_decision.verdict,
+        "denies": [{"code": r.code, "message": r.message} for r in admission_decision.denies],
+        "warns": [{"code": r.code, "message": r.message} for r in admission_decision.warns],
+    }
+
     return ActivationPlan(
         plan_id=str(uuid.uuid4()),
         bundle_id=bundle.bundle_id,
@@ -166,6 +294,8 @@ def _build_plan_impl(bundle_id: str, bundle_version: str | None = None, *, examp
         snapshot=snapshot,
         requires_hitl=sensitive or bool(hard) or not additive_only,
         auto_promote_eligible=auto_promote,
+        admission=admission_payload,
+        admission_facts=admission_input.to_input_document(),
     )
 
 

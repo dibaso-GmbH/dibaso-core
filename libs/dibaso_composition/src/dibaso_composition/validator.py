@@ -1,7 +1,42 @@
 from __future__ import annotations
 
+import json
+from functools import lru_cache
+from pathlib import Path
+from typing import Any
+
 from .models import Conflict, ExtensionBundle, ExtensionPackage
 from .registry import package_registry_key
+
+_SCHEMA_PATH = Path(__file__).resolve().parents[2] / "schema" / "extension.manifest.schema.json"
+
+
+@lru_cache(maxsize=1)
+def _manifest_schema() -> dict[str, Any]:
+    return json.loads(_SCHEMA_PATH.read_text("utf-8"))
+
+
+def validate_manifest_dict(raw: dict[str, Any]) -> list[str]:
+    """Validate a raw manifest dict against the JSON schema (plan 160 E0).
+
+    Returns a list of human-readable validation error strings (empty when
+    valid). Uses ``jsonschema`` if installed; otherwise performs a minimal
+    required-key check so the function is always usable.
+    """
+    try:
+        import jsonschema
+    except ImportError:  # pragma: no cover - jsonschema is a dev/runtime dep
+        required = _manifest_schema().get("required", [])
+        return [f"missing required key: {k}" for k in required if k not in raw]
+    validator = jsonschema.Draft202012Validator(_manifest_schema())
+    return [
+        f"{'/'.join(str(p) for p in e.path) or '<root>'}: {e.message}"
+        for e in sorted(validator.iter_errors(raw), key=lambda e: list(e.path))
+    ]
+
+
+def validate_manifest_file(path: Path) -> list[str]:
+    return validate_manifest_dict(json.loads(Path(path).read_text("utf-8")))
 
 
 def validate_package(pkg: ExtensionPackage) -> list[Conflict]:

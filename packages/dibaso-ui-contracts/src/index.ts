@@ -136,7 +136,10 @@ export const ListColumnSchema = z.object({
   pinned: z.enum(['left','right']).optional(),
   formatter: z.string().optional(),
   editable: z.boolean().optional(),
-  conditionalFormatting: z.array(FormattingRule).optional()
+  conditionalFormatting: z.array(FormattingRule).optional(),
+  // E4 additive (160 — key-first labels): when present, the UI resolves the
+  // header text from the i18n catalog and `headerName` is the fallback.
+  headerKey: z.string().optional()
 });
 export type ListColumnSchema = z.infer<typeof ListColumnSchema>;
 
@@ -147,30 +150,41 @@ export const ListViewSchema = z.object({
   columns: z.array(ListColumnSchema),
   defaultSort: z.array(z.object({ field: z.string(), dir: z.enum(['asc','desc']) })).default([]),
   quickFilterFields: z.array(z.string()).default([]),
-  toolbarActions: z.array(z.object({ key: z.string(), label: z.string() })).default([]),
+  toolbarActions: z.array(z.object({ key: z.string(), label: z.string(), labelKey: z.string().optional() })).default([]),
   roleProfiles: z.array(z.string()).optional()
 });
 export type ListViewSchema = z.infer<typeof ListViewSchema>;
 
+export const ComponentSchema = z.object({
+  kind: z.enum(['inline_grid','relation_summary','timeline','audit_trail','document_list']),
+  key: z.string(),
+  title: z.string().optional(),
+  titleKey: z.string().optional(),
+  relationKey: z.string().optional()
+});
+export type ComponentSchema = z.infer<typeof ComponentSchema>;
+
 export const SectionSchema = z.object({
   key: z.string(),
   title: z.string(),
+  // E4 additive (160 — key-first labels):
+  titleKey: z.string().optional(),
   kind: z.enum(['section','accordion']).default('section'),
   importance: z.enum(['primary','secondary','extended']).default('primary'),
   fields: z.array(z.string()).optional(),
-  components: z.array(z.object({
-    kind: z.enum(['inline_grid','relation_summary','timeline','audit_trail','document_list']),
-    key: z.string(),
-    title: z.string().optional(),
-    relationKey: z.string().optional()
-  })).optional()
+  components: z.array(ComponentSchema).optional()
 });
 export type SectionSchema = z.infer<typeof SectionSchema>;
 
 export const TabSchema = z.object({
   key: z.string(),
   title: z.string(),
-  sections: z.array(SectionSchema)
+  // E4 additive (160 — key-first labels):
+  titleKey: z.string().optional(),
+  sections: z.array(SectionSchema).default([]),
+  // 162 R1 additive — extension ui_diffs may contribute tab-level components
+  // (e.g. inline_grid / relation_summary) without an enclosing section.
+  components: z.array(ComponentSchema).optional()
 });
 export type TabSchema = z.infer<typeof TabSchema>;
 

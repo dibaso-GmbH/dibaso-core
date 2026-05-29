@@ -6,6 +6,8 @@ import importlib
 import os
 from pathlib import Path
 
+import pytest
+
 from dibaso_composition.migrator import classify_sql_migration, _checksum
 
 
@@ -89,3 +91,374 @@ class TestMigratorChecksum:
     def test_classify_destructive(self):
         assert classify_sql_migration("ALTER TABLE t DROP COLUMN x;") == "DESTRUCTIVE"
         assert classify_sql_migration("DROP TABLE t;") == "DESTRUCTIVE"
+
+
+class TestActivatorPackageModelWiring:
+    """Plan 165 Phase B: the activator must enforce the package model.
+
+    These tests prove ``build_plan`` no longer relies on the legacy token-grep
+    classifier and instead drives parser-based classification, checksum-drift
+    detection, framework-object protection, ownership-collision detection, and
+    dependency resolution through the composition modules.
+    """
+
+    @staticmethod
+    def _checksum(text: str) -> str:
+        import hashlib
+
+        return f"sha256:{hashlib.sha256(text.encode('utf-8')).hexdigest()}"
+
+    def _make_package(
+        self,
+        base: Path,
+        *,
+        extension_id: str,
+        sql: str,
+        depends: list[dict] | None = None,
+        declared_checksum: str | None = "auto",
+        migration_id: str = "0001_change",
+    ) -> None:
+        import json
+
+        pkg_dir = base / extension_id.replace("-", "_")
+        (pkg_dir / "sql").mkdir(parents=True)
+        sql_rel = f"sql/{migration_id}.sql"
+        (pkg_dir / sql_rel).write_text(sql)
+        migration: dict = {
+            "id": migration_id,
+            "path": sql_rel,
+            "kind": "sql",
+            "phase": "expand",
+            "classification": "ADDITIVE_SAFE",
+        }
+        if declared_checksum == "auto":
+            migration["checksum"] = self._checksum(sql)
+        elif declared_checksum is not None:
+            migration["checksum"] = declared_checksum
+        manifest: dict = {
+            "extension_id": extension_id,
+            "version": "1.0.0",
+            "kind": "field_extension",
+            "description": extension_id,
+            "artifacts": {"migrations": [migration]},
+        }
+        if depends:
+            manifest["depends"] = depends
+        (pkg_dir / "extension.manifest.json").write_text(json.dumps(manifest))
+
+    def _make_bundle(self, base: Path, *, extension_ids: list[str]) -> None:
+        import json
+
+        bundle_dir = base / "bundle"
+        bundle_dir.mkdir(parents=True)
+        (bundle_dir / "bundle.manifest.json").write_text(
+            json.dumps(
+                {
+                    "bundle_id": "test-bundle",
+                    "version": "1.0.0",
+                    "description": "test bundle",
+                    "extensions": [{"extension_id": e, "version": "1.0.0"} for e in extension_ids],
+                }
+            )
+        )
+
+    def test_parser_classification_marks_destructive_not_zero_downtime(self, tmp_path: Path):
+        from dibaso_composition.activator import build_plan
+
+        self._make_package(
+            tmp_path,
+            extension_id="destructive-ext",
+            sql="ALTER TABLE mdm.some_ext_table DROP COLUMN legacy_col;",
+        )
+        self._make_bundle(tmp_path, extension_ids=["destructive-ext"])
+        plan = build_plan("test-bundle", examples_dir=str(tmp_path))
+        assert plan.migration_plan["zero_downtime_eligible"] is False
+        assert plan.auto_promote_eligible is False
+        classes = {item["classification"] for item in plan.migration_plan["items"]}
+        assert "DESTRUCTIVE" in classes
+
+    def test_checksum_drift_is_rejected(self, tmp_path: Path):
+        from dibaso_common.errors import AppError
+        from dibaso_composition.activator import build_plan
+
+        self._make_package(
+            tmp_path,
+            extension_id="drift-ext",
+            sql="CREATE TABLE mdm.drift_table (id uuid PRIMARY KEY);",
+            declared_checksum="sha256:" + "0" * 64,
+        )
+        self._make_bundle(tmp_path, extension_ids=["drift-ext"])
+        with pytest.raises(AppError) as exc:
+            build_plan("test-bundle", examples_dir=str(tmp_path))
+        assert exc.value.code == "EXT_MIGRATION_DRIFT"
+
+    def test_framework_object_mutation_is_rejected(self, tmp_path: Path):
+        from dibaso_common.errors import AppError
+        from dibaso_composition.activator import build_plan
+
+        self._make_package(
+            tmp_path,
+            extension_id="rogue-ext",
+            sql="ALTER TABLE platform.extension_package ADD COLUMN backdoor text;",
+            declared_checksum=None,
+        )
+        self._make_bundle(tmp_path, extension_ids=["rogue-ext"])
+        with pytest.raises(AppError) as exc:
+            build_plan("test-bundle", examples_dir=str(tmp_path))
+        assert exc.value.code == "EXT_MIGRATION_FORBIDDEN_REF"
+
+    def test_created_table_collision_is_a_hard_conflict(self, tmp_path: Path):
+        from dibaso_composition.activator import build_plan
+
+        self._make_package(
+            tmp_path,
+            extension_id="alpha-ext",
+            sql="CREATE TABLE mdm.shared_new_table (id uuid PRIMARY KEY);",
+            migration_id="0001_alpha",
+        )
+        self._make_package(
+            tmp_path,
+            extension_id="beta-ext",
+            sql="CREATE TABLE mdm.shared_new_table (id uuid PRIMARY KEY);",
+            migration_id="0001_beta",
+        )
+        self._make_bundle(tmp_path, extension_ids=["alpha-ext", "beta-ext"])
+        plan = build_plan("test-bundle", examples_dir=str(tmp_path))
+        codes = {c.code for c in plan.hard_conflicts}
+        assert "EXT_CONFLICT" in codes
+
+    def test_missing_hard_dependency_is_flagged(self, tmp_path: Path):
+        from dibaso_composition.activator import build_plan
+
+        self._make_package(
+            tmp_path,
+            extension_id="dependent-ext",
+            sql="CREATE TABLE mdm.dependent_table (id uuid PRIMARY KEY);",
+            depends=[{"target": "ghost-extension", "version": "^1.0"}],
+        )
+        self._make_bundle(tmp_path, extension_ids=["dependent-ext"])
+        plan = build_plan("test-bundle", examples_dir=str(tmp_path))
+        codes = {c.code for c in plan.hard_conflicts}
+        assert "EXT_DEP_MISSING" in codes
+
+    def test_public_schema_table_violates_isolation(self, tmp_path: Path):
+        from dibaso_composition.activator import build_plan
+
+        self._make_package(
+            tmp_path,
+            extension_id="public-ext",
+            sql="CREATE TABLE public_table (id uuid PRIMARY KEY);",
+        )
+        self._make_bundle(tmp_path, extension_ids=["public-ext"])
+        plan = build_plan("test-bundle", examples_dir=str(tmp_path))
+        codes = {c.code for c in plan.hard_conflicts}
+        assert "EXT_SCHEMA_ISOLATION" in codes
+
+    def test_reserved_framework_schema_table_violates_isolation(self, tmp_path: Path):
+        from dibaso_composition.activator import build_plan
+
+        self._make_package(
+            tmp_path,
+            extension_id="sneaky-ext",
+            sql="CREATE TABLE platform.evil (id uuid PRIMARY KEY);",
+        )
+        self._make_bundle(tmp_path, extension_ids=["sneaky-ext"])
+        plan = build_plan("test-bundle", examples_dir=str(tmp_path))
+        codes = {c.code for c in plan.hard_conflicts}
+        assert "EXT_SCHEMA_ISOLATION" in codes
+
+    def test_ext_namespaced_schema_is_allowed(self, tmp_path: Path):
+        from dibaso_composition.activator import build_plan
+
+        self._make_package(
+            tmp_path,
+            extension_id="proper-ext",
+            sql="CREATE TABLE ext_proper_ext.thing (id uuid PRIMARY KEY);",
+        )
+        self._make_bundle(tmp_path, extension_ids=["proper-ext"])
+        plan = build_plan("test-bundle", examples_dir=str(tmp_path))
+        codes = {c.code for c in plan.hard_conflicts}
+        assert "EXT_SCHEMA_ISOLATION" not in codes
+
+
+class TestActivatorComputeIsolation:
+    """Plan 165 Phase F1: zero-in-process-execution enforcement.
+
+    Extension capsules are data + declarative artifacts only. Any ``.py``
+    file inside a selected capsule is a hard activation failure; compute must
+    run out-of-process behind a declared MCP endpoint.
+    """
+
+    def _make_capsule(self, base: Path, *, extension_id: str, extra_files: dict[str, str]) -> None:
+        import json
+
+        pkg_dir = base / extension_id.replace("-", "_")
+        (pkg_dir / "sql").mkdir(parents=True)
+        sql = "CREATE TABLE mdm.iso_thing (id uuid PRIMARY KEY);"
+        sql_rel = "sql/0001_change.sql"
+        (pkg_dir / sql_rel).write_text(sql)
+        import hashlib
+
+        checksum = f"sha256:{hashlib.sha256(sql.encode('utf-8')).hexdigest()}"
+        manifest = {
+            "extension_id": extension_id,
+            "version": "1.0.0",
+            "kind": "field_extension",
+            "description": extension_id,
+            "artifacts": {
+                "migrations": [
+                    {
+                        "id": "0001_change",
+                        "path": sql_rel,
+                        "kind": "sql",
+                        "phase": "expand",
+                        "classification": "ADDITIVE_SAFE",
+                        "checksum": checksum,
+                    }
+                ]
+            },
+        }
+        (pkg_dir / "extension.manifest.json").write_text(json.dumps(manifest))
+        for rel, content in extra_files.items():
+            target = pkg_dir / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(content)
+
+    def _make_bundle(self, base: Path, *, extension_ids: list[str]) -> None:
+        import json
+
+        bundle_dir = base / "bundle"
+        bundle_dir.mkdir(parents=True)
+        (bundle_dir / "bundle.manifest.json").write_text(
+            json.dumps(
+                {
+                    "bundle_id": "test-bundle",
+                    "version": "1.0.0",
+                    "description": "test bundle",
+                    "extensions": [
+                        {"extension_id": e, "version": "1.0.0"} for e in extension_ids
+                    ],
+                }
+            )
+        )
+
+    def test_inprocess_python_is_rejected(self, tmp_path: Path):
+        from dibaso_composition.activator import build_plan
+
+        self._make_capsule(
+            tmp_path,
+            extension_id="codey-ext",
+            extra_files={"hooks/on_activate.py": "print('side effect')\n"},
+        )
+        self._make_bundle(tmp_path, extension_ids=["codey-ext"])
+        plan = build_plan("test-bundle", examples_dir=str(tmp_path))
+        codes = {c.code for c in plan.hard_conflicts}
+        assert "EXT_INPROCESS_CODE_FORBIDDEN" in codes
+        assert plan.auto_promote_eligible is False
+        offending = next(c for c in plan.hard_conflicts if c.code == "EXT_INPROCESS_CODE_FORBIDDEN")
+        assert offending.details["file"] == "hooks/on_activate.py"
+
+    def test_vendored_python_under_excluded_dirs_is_ignored(self, tmp_path: Path):
+        from dibaso_composition.activator import build_plan
+
+        self._make_capsule(
+            tmp_path,
+            extension_id="clean-ext",
+            extra_files={
+                "node_modules/pkg/foo.py": "x = 1\n",
+                "__pycache__/cached.py": "y = 2\n",
+            },
+        )
+        self._make_bundle(tmp_path, extension_ids=["clean-ext"])
+        plan = build_plan("test-bundle", examples_dir=str(tmp_path))
+        codes = {c.code for c in plan.hard_conflicts}
+        assert "EXT_INPROCESS_CODE_FORBIDDEN" not in codes
+
+    def test_capsule_without_python_activates_clean(self, tmp_path: Path):
+        from dibaso_composition.activator import build_plan
+
+        self._make_capsule(
+            tmp_path,
+            extension_id="data-ext",
+            extra_files={"i18n/en.json": "{}\n"},
+        )
+        self._make_bundle(tmp_path, extension_ids=["data-ext"])
+        plan = build_plan("test-bundle", examples_dir=str(tmp_path))
+        codes = {c.code for c in plan.hard_conflicts}
+        assert "EXT_INPROCESS_CODE_FORBIDDEN" not in codes
+
+    def test_inprocess_python_yields_admission_deny(self, tmp_path: Path):
+        """Plan 165 G1: the admission decision on the plan reflects the .py ban."""
+        from dibaso_composition.activator import build_plan
+
+        self._make_capsule(
+            tmp_path,
+            extension_id="codey2-ext",
+            extra_files={"hooks/on_activate.py": "x = 1\n"},
+        )
+        self._make_bundle(tmp_path, extension_ids=["codey2-ext"])
+        plan = build_plan("test-bundle", examples_dir=str(tmp_path))
+        assert plan.admission is not None
+        assert plan.admission["verdict"] == "DENY"
+        deny_codes = {d["code"] for d in plan.admission["denies"]}
+        assert "EXT_INPROCESS_CODE_FORBIDDEN" in deny_codes
+
+
+class TestExtensionManifestMcpEndpoint:
+    """Plan 165 Phase F1: a manifest may declare out-of-process MCP endpoints."""
+
+    def test_valid_mcp_endpoint_passes_schema(self):
+        import json
+        from pathlib import Path as _P
+
+        import jsonschema
+
+        schema_path = (
+            _P(__file__).resolve().parents[2]
+            / "libs/dibaso_composition/schema/extension.manifest.schema.json"
+        )
+        schema = json.loads(schema_path.read_text())
+        manifest = {
+            "extension_id": "mcp-ext",
+            "version": "1.0.0",
+            "framework_version_range": ">=1.0.0",
+            "kind": "field_extension",
+            "capabilities": [],
+            "artifacts": {},
+            "security": {},
+            "mcp_endpoints": [
+                {
+                    "name": "scorer",
+                    "transport": "http",
+                    "url": "https://scorer.internal/mcp",
+                    "egress_allowlist": ["scorer.internal"],
+                    "description": "out-of-process scoring tool",
+                }
+            ],
+        }
+        jsonschema.validate(manifest, schema)
+
+    def test_invalid_mcp_transport_fails_schema(self):
+        import json
+        from pathlib import Path as _P
+
+        import jsonschema
+        import pytest as _pytest
+
+        schema_path = (
+            _P(__file__).resolve().parents[2]
+            / "libs/dibaso_composition/schema/extension.manifest.schema.json"
+        )
+        schema = json.loads(schema_path.read_text())
+        manifest = {
+            "extension_id": "mcp-ext",
+            "version": "1.0.0",
+            "framework_version_range": ">=1.0.0",
+            "kind": "field_extension",
+            "capabilities": [],
+            "artifacts": {},
+            "security": {},
+            "mcp_endpoints": [{"name": "scorer", "transport": "in_process"}],
+        }
+        with _pytest.raises(jsonschema.ValidationError):
+            jsonschema.validate(manifest, schema)

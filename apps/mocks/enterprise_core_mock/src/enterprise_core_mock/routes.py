@@ -45,9 +45,9 @@ async def _check_error_mode(error_mode: str | None) -> None:
     if error_mode == "timeout":
         await asyncio.sleep(30)
     elif error_mode == "unavailable":
-        raise AppError("EC_SERVICE_UNAVAILABLE", "Mock is simulating unavailability")
+        raise AppError("EC_SERVICE_UNAVAILABLE", meta={"reason": "simulated"})
     elif error_mode == "capability_denied":
-        raise AppError("EC_CAPABILITY_DENIED", "Mock is simulating capability denial")
+        raise AppError("EC_CAPABILITY_DENIED", meta={"reason": "simulated"})
 
 
 @router.get("/health")
