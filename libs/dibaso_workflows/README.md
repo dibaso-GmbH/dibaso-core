@@ -11,13 +11,12 @@
 ## TL;DR
 
 ```python
-from dibaso_workflows.contracts.dsl import WorkflowDefinitionDSL
-from dibaso_workflows.compiler import compile_workflow
+from dibaso_workflows.compiler import compile as compile_workflow
 from dibaso_workflows.scheduler import materialize_next_tasks
 from dibaso_workflows.clock import SystemClock
 
-dsl = WorkflowDefinitionDSL(**yaml_dict)
-compiled = compile_workflow(dsl)        # validates DAG, topo-sorts, rejects unsupported task_kinds
+# `compile` takes the raw YAML *text* (it parses + validates internally).
+compiled = compile_workflow(definition_yaml)  # validates DAG, topo-sorts, rejects unsupported task_kinds
 ready = await materialize_next_tasks(   # idempotent, cancellation-aware, RLS-safe
     pool, ctx, run_id, tenant_id, compiled, clock=SystemClock(),
 )
@@ -79,7 +78,8 @@ Everything else in the file is a consequence of these five constraints.
    │  ai_step,        │       │  biz_task_instance               │
    │  system_step,    │       │  biz_task_attempt                │
    │  agent_tool,     │       │  biz_run_event   (append-only)   │
-   │  external_call   │       └──────────────────────────────────┘
+   │  robot_call,     │       └──────────────────────────────────┘
+   │  external_call   │
    └──────────────────┘
 ```
 
@@ -101,8 +101,8 @@ The **deterministic zone** (everything inside the dashed box on the diagram abov
 | `replayer.py`                           | `CURRENT_INTERPRETER_VERSION`, `INTERPRETER_PATCHES`, `patched()`, `NativeReplayer.replay()` with `ReplayReport.raise_if_diverged()` |
 | `_sandbox_check.py`                     | AST scanner: deterministic-zone files MUST NOT import `random`/`httpx`/`asyncpg`/… or call `datetime.now()`/`uuid.uuid4()`/etc. |
 | `testing.py`                            | `native_time_skipping` pytest fixture (FrozenClock + FixedJitter)                                |
-| `scheduler.py`                          | DB-aware boundary: `claim_ready_task`, `complete_task`, `fail_task`, `materialize_next_tasks`, `request_run_cancellation`, `heartbeat_task_attempt`, `sweep_stuck_heartbeats` |
-| `executors/`                            | Per-`task_kind` executors. Unsupported kinds raise `AppError("WF_TASK_KIND_UNSUPPORTED")`.       |
+| `scheduler.py`                          | DB-aware boundary: `claim_ready_tasks`, `start_task_attempt`, `complete_task`, `fail_task`, `materialize_next_tasks`, `request_run_cancellation`, `heartbeat_task_attempt`, `sweep_stuck_heartbeats` |
+| `executors/`                            | Per-`task_kind` executors (`human_form`, `ai_step`, `system_step`, `agent_tool`, `robot_call`, `external_call`). `get_executor()` raises `AppError("WF_UNKNOWN_TASK_KIND")` for an unregistered kind; the compiler rejects kinds outside `NATIVE_SUPPORTED_TASK_KINDS` with `WF_TASK_KIND_UNSUPPORTED`. |
 | `notifications.py`                      | Indirection to `dibaso_collaboration` — no direct push/email                                     |
 
 ---
@@ -244,7 +244,7 @@ The `native_time_skipping` fixture (from `dibaso_workflows.testing`) gives you a
 ```python
 async def test_retry_schedule(native_time_skipping):
     clock, jitter = native_time_skipping
-    ts = compute_retry_at(policy, attempt=2, now=clock.now(), jitter=jitter)
+    ts = compute_retry_at(policy, attempt_no=2, now=clock.now(), jitter=jitter)
     clock.advance(60.0)
     ...
 ```
@@ -279,7 +279,7 @@ Then:
 
 1. Apply both Alembic migrations to your Postgres.
 2. Provide a `SecurityContext` (`tenant_id`, `principal`, `locale`) per request.
-3. Wire your job worker loop to call `claim_ready_task` → executor → `complete_task` / `fail_task` → `materialize_next_tasks` in a loop.
+3. Wire your job worker loop to call `claim_ready_tasks` → executor → `complete_task` / `fail_task` → `materialize_next_tasks` in a loop.
 4. Run `scan_deterministic_zone()` from your CI to enforce the interpreter boundary on any extension you add.
 
 There is no other coupling. No `core_api`, no `ui_shell`, no `collab` dependency at runtime (notifications are optional and indirected through `notifications.py`).

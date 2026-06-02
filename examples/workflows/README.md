@@ -37,55 +37,121 @@ YAML uses a `task_kind` outside `NATIVE_SUPPORTED_TASK_KINDS`
 
 ## Run a definition end-to-end (in-process)
 
-The minimum scheduler loop, demonstrating the new APIs added in the native
-hardening track:
+A faithful, runnable scheduler loop. This mirrors the production worker in
+[`apps/job_worker/src/job_worker/workflow_jobs.py`](../../apps/job_worker/src/job_worker/workflow_jobs.py)
+(`workflow_ready_task_loop`). The signatures below are the real ones exported
+by `dibaso_workflows.scheduler` and `dibaso_workflows.executors`.
+
+> **Note on the `task` shape.** `claim_ready_tasks` returns plain `dict` rows
+> (not objects). The `task_kind` lives inside `input_json` — exactly how the
+> worker's `_get_task_kind` helper resolves it — defaulting to `system_step`.
 
 ```python
-import uuid
-from dibaso_workflows.compiler import compile_workflow
-from dibaso_workflows.contracts.dsl import WorkflowDefinitionDSL
+import json
+from dibaso_workflows.compiler import compile as compile_workflow
 from dibaso_workflows.contracts.statuses import (
-    TaskStatus, WorkflowRunStatus, sql_status_list, ACTIVE_RUN_STATUSES,
-    derive_task_outcome,
+    TaskStatus, sql_status_list, ACTIVE_RUN_STATUSES, derive_task_outcome,
 )
-from dibaso_workflows.contracts.engine import format_event_key
+from dibaso_workflows.executors import get_executor
 from dibaso_workflows.scheduler import (
-    materialize_next_tasks, claim_ready_task, complete_task, fail_task,
+    materialize_next_tasks,
+    claim_ready_tasks,        # NOTE: plural — returns list[dict]
+    start_task_attempt,
+    complete_task,
+    fail_task,
+    emit_run_event,
     request_run_cancellation,
 )
-from dibaso_workflows.clock import SystemClock
+from dibaso_common.security.security_context import SecurityContext
 
-clock = SystemClock()
-compiled = compile_workflow(WorkflowDefinitionDSL(**yaml_dict))
+# `compile` accepts the raw YAML text (or a WorkflowDefinitionDSL); it runs
+# pydantic + DAG validation and returns a CompiledWorkflow.
+compiled = compile_workflow(definition_yaml)
+
+
+def resolve_task_kind(task: dict) -> str:
+    """Same rule the worker uses: task_kind is nested in input_json."""
+    input_json = task.get("input_json") or {}
+    if isinstance(input_json, str):
+        input_json = json.loads(input_json)
+    return input_json.get("task_kind", "system_step")
+
 
 # 1. Materialize the first batch of ready tasks (idempotent).
-newly_ready = await materialize_next_tasks(
-    pool, ctx, run_id, tenant_id, compiled, clock=clock,
-)
+await materialize_next_tasks(pool, ctx, run_id, tenant_id, compiled)
 
-# 2. Worker loop.
+# 2. Worker loop — claim a batch, execute each, then re-materialize.
 while True:
-    claimed = await claim_ready_task(pool, ctx, worker_id="worker-1")
-    if not claimed:
+    tasks = await claim_ready_tasks(pool, ctx, limit=10)
+    if not tasks:
         break
-    try:
-        result = await dispatch_to_executor(claimed)  # your code
-        await complete_task(
-            pool, ctx, claimed.task_id, attempt_no=claimed.attempt_no,
-            output_json=result.output_json, clock=clock,
-            event_key=format_event_key(run_id, claimed.node_key,
-                                       claimed.attempt_no, "TASK_COMPLETED"),
-        )
-    except Exception as exc:
-        await fail_task(pool, ctx, claimed.task_id, attempt_no=claimed.attempt_no,
-                        error_code="WF_EXECUTOR_FAILED", clock=clock)
-    # Re-materialize so downstream nodes appear.
-    await materialize_next_tasks(pool, ctx, run_id, tenant_id, compiled, clock=clock)
 
-# 3. Outcome derivation.
+    for task in tasks:
+        # Each task runs under an agent SecurityContext scoped to its tenant.
+        task_ctx = SecurityContext(
+            subject="worker",
+            tenant_id=task["tenant_id"],
+            principal_id=None,
+            principal_type="AGENT",
+            roles=frozenset({"agent_identity"}),
+            claims={},
+        )
+
+        # Mark RUNNING + open an attempt row (increments attempt counter).
+        await start_task_attempt(
+            pool, task_ctx,
+            task_id=task["task_id"],
+            tenant_id=task["tenant_id"],
+            executor_id="worker-1",
+        )
+
+        try:
+            # Dispatch by task_kind to the concrete executor: human_form,
+            # ai_step, system_step, agent_tool, robot_call, external_call.
+            executor = get_executor(resolve_task_kind(task))
+            result = await executor.execute(
+                task=task, run={}, context={}, pool=pool, ctx=task_ctx,
+            )
+
+            if result.waiting_status:
+                # Task paused for human input/approval or an async callback
+                # (e.g. robot_call -> WAITING_CALLBACK). Persist the waiting
+                # state; the resume path (form submit / callback) completes it.
+                await emit_run_event(
+                    pool, task_ctx,
+                    tenant_id=task["tenant_id"],
+                    run_id=task["run_id"],
+                    task_id=task["task_id"],
+                    event_type=f"TASK_{result.waiting_status}",
+                    from_status="RUNNING",
+                    to_status=result.waiting_status,
+                    node_key=task["node_key"],
+                    attempt_no=task["attempt"],
+                )
+                continue  # do NOT complete or re-materialize past a pause
+
+            # Terminal success.
+            await complete_task(
+                pool, task_ctx, task["task_id"],
+                output_json=result.output_json,
+            )
+        except Exception as exc:
+            # fail_task decides RETRY_WAIT vs FAILED based on the task's
+            # retry policy, and returns the resulting TaskStatus.
+            await fail_task(
+                pool, task_ctx, task["task_id"],
+                error="WF_EXECUTOR_FAILED",
+                error_json={"detail": str(exc)},
+            )
+
+    # Re-materialize so downstream nodes (and gateway branches) appear.
+    await materialize_next_tasks(pool, ctx, run_id, tenant_id, compiled)
+
+# 3. Outcome derivation (error_code wins over a terminal status).
 outcome = derive_task_outcome(TaskStatus.COMPLETED, error_code=None)  # SUCCESS
 
-# 4. Cancellation (human-in-the-loop).
+# 4. Cancellation (human-in-the-loop). Idempotent: returns False if the run
+#    was already cancellation-requested or already terminal.
 await request_run_cancellation(pool, ctx, run_id)  # blocks further materialization
 ```
 
