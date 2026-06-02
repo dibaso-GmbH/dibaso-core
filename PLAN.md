@@ -61,11 +61,11 @@ Currently all tasks execute on the default async loop. To be more scalable and h
 
 The workflow should act as an orchestrator that decides when to dispatch tasks. THe workflow can be run in the same process as the client app or in a separate process to have more isolation of the async loop.
 
-The workers should run in different processes and pull tasks from queues and execute them. Using queues allows controlling the concurrency and the rate of execution. The queues can be implemented either in Postgres or using some external queueing system (Redis, Zeromq, etc).
+The workers should run in different processes and pull tasks from queues and execute them. Using queues allows controlling the concurrency and the rate of execution. The queues can be implemented either in Postgres or using some external queueing mechanism (Redis, Zeromq, etc).
 
-## Alternatives
+# Alternatives
 
-# Conductor OSS
+## Conductor OSS
 
 - workflow defined in JSON. It can be defined programmatically in Python but is stored as JSON in the DB.
 - the state of the workflow execution is tracked in the DB
@@ -89,7 +89,7 @@ The workers should run in different processes and pull tasks from queues and exe
 - REST and GRPC API
 - large community
 
-# DBOS
+## DBOS
 
 It's already used in enterprise-core for the ingestion workflow.
 
@@ -102,4 +102,3 @@ It's already used in enterprise-core for the ingestion workflow.
 - no REST API out of the box
 - can be used in embedded mode as a library. Requires only a PostgresSQL DB.
 - small community
-
