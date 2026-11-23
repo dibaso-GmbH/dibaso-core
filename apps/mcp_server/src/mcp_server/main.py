@@ -19,23 +19,21 @@ from mcp.server.fastmcp import Context, FastMCP
 from dibaso_common.db.pool import create_pool, load_database_dsn
 from dibaso_common.db.rls import rls_connection
 from dibaso_common.errors import AppError, app_error_handler
+from dibaso_common.error_messages import resolve_message
 from dibaso_common.observability import configure_logging
 from dibaso_common.observability import RequestContextMiddleware, init_tracing, metrics_response
 from dibaso_common.observability import current_request_id, current_trace_id
 from dibaso_common.http_security import configure_http_security
 from dibaso_common.security.deps import get_security_context
-from dibaso_common.settings import get_setting
+from dibaso_common.settings import get_bool, get_setting
 from dibaso_common.security.guardrails import enforce_safe_auth_configuration
 from dibaso_common.security.security_context import SecurityContext
 from dibaso_common.service_availability import ServiceDescriptor, ServiceRegistry
 from dibaso_enterprise_core_client import EnterpriseCoreClient, EnterpriseCoreConfig
 from dibaso_examples.master_data import create_or_merge_contact, force_create_contact
 from dibaso_examples.rust_hooks import _cologne_phonetic, _canonical_token
-from dibaso_workflows.contracts.statuses import TaskStatus, sql_status_list
-
-_ALREADY_TERMINATED_TASK_STATUSES_SQL = sql_status_list(
-    {TaskStatus.CANCELED, TaskStatus.ABORTED}
-)
+from dibaso_workflows import control as workflow_control
+from dibaso_workflows.contracts.statuses import TaskStatus
 
 SERVICE_NAME = 'mcp-server'
 
@@ -75,12 +73,62 @@ async def _ctx_security(ctx: Context, access_token: str | None) -> SecurityConte
     return await get_security_context(request, authorization=None)  # type: ignore[arg-type]
 
 
+# ── MCP result helpers ───────────────────────────────────────────────────────
+# MCP tools return ``{'error_code', 'error'}`` dicts instead of raising
+# (docs/development/error-handling-rules.md §4). Guarded by
+# apps/mcp_server/tests/test_mcp_workflow_tools.py.
+
+# Operator opt-in for the ``approve_task`` tool. OFF by default (fail closed).
+# Decision record: docs/architecture/mcp_task_approval_gate.md
+MCP_TASK_APPROVAL_SETTING = 'DIBASO_MCP_ALLOW_TASK_APPROVAL'
+
+# Principal types allowed to approve over MCP (allow-list: fail closed for
+# AGENT, VENDOR, CUSTOMER and any future type).
+_MCP_APPROVER_PRINCIPAL_TYPES = frozenset({'HUMAN'})
+
+# Shared control-plane errors are re-coded into the pre-existing MCP_* tool
+# result vocabulary; everything else passes through unchanged.
+_WF_TO_MCP_ERROR = {
+    'WF_DEFINITION_NOT_FOUND': 'MCP_DEFINITION_NOT_FOUND',
+    'WF_RUN_NOT_FOUND': 'MCP_RUN_NOT_FOUND',
+    'WF_TASK_NOT_FOUND': 'MCP_TASK_NOT_FOUND',
+}
+
+
+def mcp_task_approval_enabled() -> bool:
+    """True only when an operator explicitly opted in. Read per call so a
+    config change (or a test) takes effect without a restart."""
+    return get_bool(MCP_TASK_APPROVAL_SETTING, False)
+
+
+def _mcp_error(code: str, sec: SecurityContext | None = None, **meta: Any) -> dict[str, Any]:
+    locale = getattr(sec, 'locale', None) or 'en-US'
+    return {
+        'error_code': code,
+        'error': resolve_message(code, locale, **meta),
+        'request_id': current_request_id(),
+        'trace_id': current_trace_id(),
+    }
+
+
+def _mcp_error_from(exc: AppError, sec: SecurityContext | None, **ids: Any) -> dict[str, Any]:
+    code = _WF_TO_MCP_ERROR.get(exc.code, exc.code)
+    return _mcp_error(code, sec, **{**dict(exc.meta or {}), **ids})
+
+
+def _parse_uuid(value: str, field: str, sec: SecurityContext | None) -> uuid.UUID | dict[str, Any]:
+    try:
+        return uuid.UUID(str(value))
+    except (ValueError, TypeError, AttributeError):
+        return _mcp_error('VALIDATION_INVALID_REQUEST', sec, detail=f'{field} must be a UUID')
+
+
 @mcp.tool()
 @log_call("check_inventory_levels")
 async def check_inventory_levels(ctx: Context, item_id: str, access_token: str | None = None) -> dict[str, Any]:
     global _pool
     if _pool is None:
-        raise AppError('DB_NOT_READY')
+        return _mcp_error('DB_NOT_READY')
     sec = await _ctx_security(ctx, access_token)
     # catalog: core.inventory_ledger/check_levels
     sql = """
@@ -100,7 +148,7 @@ async def check_inventory_levels(ctx: Context, item_id: str, access_token: str |
 async def generate_unpaid_invoice_report(ctx: Context, access_token: str | None = None) -> dict[str, Any]:
     global _pool
     if _pool is None:
-        raise AppError('DB_NOT_READY')
+        return _mcp_error('DB_NOT_READY')
     sec = await _ctx_security(ctx, access_token)
     # catalog: core.unpaid_invoices/list_unpaid
     sql = """
@@ -133,9 +181,9 @@ async def customer_search(ctx: Context, query: str, access_token: str | None = N
     """Search contacts by name or city."""
     global _pool
     if _pool is None:
-        raise AppError('DB_NOT_READY')
+        return _mcp_error('DB_NOT_READY')
     if not query.strip():
-        return {'error': 'query must not be empty'}
+        return _mcp_error('MCP_QUERY_EMPTY')
     sec = await _ctx_security(ctx, access_token)
 
     query_clean = query.strip()
@@ -197,10 +245,10 @@ async def customer_preview_create(
     """Dry-run contact creation to detect duplicates and preview normalisation."""
     global _pool
     if _pool is None:
-        raise AppError('DB_NOT_READY')
+        return _mcp_error('DB_NOT_READY')
     sec = await _ctx_security(ctx, access_token)
     if sec.tenant_id is None:
-        return {'error': 'Missing tenant context'}
+        return _mcp_error('MCP_MISSING_TENANT', sec)
     from dibaso_examples.rust_hooks import get_contact_normalizer, PlaceAliasResolverPy
     resolver = PlaceAliasResolverPy()
     async with rls_connection(_pool, sec) as conn:
@@ -260,10 +308,10 @@ async def customer_commit_create(
     """Create or merge a customer contact — same logic as the REST/chat paths."""
     global _pool
     if _pool is None:
-        raise AppError('DB_NOT_READY')
+        return _mcp_error('DB_NOT_READY')
     sec = await _ctx_security(ctx, access_token)
     if sec.tenant_id is None:
-        return {'error': 'Missing tenant context'}
+        return _mcp_error('MCP_MISSING_TENANT', sec)
 
     async with rls_connection(_pool, sec) as conn:
         result = await create_or_merge_contact(
@@ -328,12 +376,12 @@ async def customer_resolve_duplicate(
     """Resolve a pending HITL duplicate review (create_new_at_new_location | cancel)."""
     global _pool
     if _pool is None:
-        raise AppError('DB_NOT_READY')
+        return _mcp_error('DB_NOT_READY')
     if decision not in ('create_new_at_new_location', 'cancel'):
-        return {'error': f'Invalid decision: {decision!r}. Must be create_new_at_new_location or cancel.'}
+        return _mcp_error('MCP_INVALID_DECISION', decision=decision)
     sec = await _ctx_security(ctx, access_token)
     if sec.tenant_id is None:
-        return {'error': 'Missing tenant context'}
+        return _mcp_error('MCP_MISSING_TENANT', sec)
 
     async with rls_connection(_pool, sec) as conn:
         # catalog: workflow.hitl_request/lookup_by_response_id
@@ -342,9 +390,9 @@ async def customer_resolve_duplicate(
             sec.tenant_id, response_id,
         )
         if not row:
-            return {'error': f'HITL request {response_id} not found'}
+            return _mcp_error('MCP_HITL_NOT_FOUND', sec, response_id=response_id)
         if row['status'] != 'PENDING':
-            return {'error': f'HITL request {response_id} already resolved'}
+            return _mcp_error('MCP_HITL_ALREADY_RESOLVED', sec, response_id=response_id)
 
         if decision == 'cancel':
             # WRITE — not catalog-managed
@@ -379,6 +427,16 @@ async def customer_resolve_duplicate(
 
 
 # ── Workflow orchestration tools ─────────────────────────────────────────────
+#
+# These tools are thin adapters over ``dibaso_workflows.control`` / the run
+# launcher — the SAME functions the core_api HTTP routes call — so MCP and REST
+# enforce identical invariants (segregation of duties, decision recording,
+# run resume, idempotency, RUN_STARTED events, collab threads).
+#
+# ``approve_task`` is additionally gated by DIBASO_MCP_ALLOW_TASK_APPROVAL
+# (OFF by default). Read docs/architecture/mcp_task_approval_gate.md before
+# changing that gate.
+
 
 @mcp.tool()
 @log_call("start_workflow")
@@ -391,45 +449,29 @@ async def start_workflow(
     idempotency_key: str | None = None,
     access_token: str | None = None,
 ) -> dict[str, Any]:
-    """Start a workflow run for the given workflow slug."""
-    global _pool
+    """Start a run of the latest enabled workflow definition for a slug."""
     if _pool is None:
-        raise AppError('DB_NOT_READY')
+        return _mcp_error('DB_NOT_READY')
     sec = await _ctx_security(ctx, access_token)
-
-    import hashlib
-    from dibaso_workflows.compiler import compile as compile_workflow
-    from dibaso_workflows.notifications import create_run_thread
-    from dibaso_workflows.scheduler import emit_run_event
-    from datetime import datetime, timezone
-
-    async with rls_connection(_pool, sec) as conn:
-        row = await conn.fetchrow(
-            "SELECT workflow_id, slug, version, definition_yaml FROM workflow.biz_workflow_definition WHERE slug = $1 AND enabled = true ORDER BY version_ordinal DESC LIMIT 1",
-            slug,
+    try:
+        started, thread_id = await workflow_control.start_run(
+            _pool, sec,
+            slug=slug,
+            input_json=input_json,
+            trigger_kind=trigger_kind,
+            idempotency_key=idempotency_key,
+            primary_resource_urn=primary_resource_urn,
         )
-    if not row:
-        return {'error': f'No enabled workflow definition for slug={slug!r}'}
-
-    compiled = compile_workflow(row['definition_yaml'])
-    now = datetime.now(timezone.utc)
-    created_by = str(sec.principal_id or sec.subject)
-
-    async with rls_connection(_pool, sec) as conn:
-        run_row = await conn.fetchrow(
-            "INSERT INTO workflow.biz_workflow_run (tenant_id, workflow_id, slug, version, status, started_at, trigger_kind, input_json, idempotency_key, primary_resource_urn, created_by) VALUES ($1,$2,$3,$4,'QUEUED',$5,$6,$7,$8,$9,$10) RETURNING run_id",
-            sec.tenant_id, row['workflow_id'], row['slug'], row['version'], now,
-            trigger_kind, json.dumps(input_json) if input_json else None,
-            idempotency_key, primary_resource_urn, created_by,
-        )
-        root_node = compiled.nodes[compiled.start_node_key]
-        await conn.execute(
-            "INSERT INTO workflow.biz_task_instance (tenant_id, run_id, node_key, status, actor_kind, created_by) VALUES ($1,$2,$3,'QUEUED',$4,$5)",
-            sec.tenant_id, run_row['run_id'], compiled.start_node_key,
-            getattr(root_node, 'actor_kind', 'SYSTEM'), created_by,
-        )
-
-    return {'run_id': str(run_row['run_id']), 'slug': slug, 'status': 'QUEUED'}
+    except AppError as exc:
+        return _mcp_error_from(exc, sec, slug=slug)
+    return {
+        'run_id': str(started.run_id),
+        'slug': started.slug,
+        'version': started.version,
+        'status': started.status,
+        'reused': started.reused,
+        'collab_thread_id': str(thread_id) if thread_id else None,
+    }
 
 
 @mcp.tool()
@@ -440,25 +482,27 @@ async def get_workflow_status(
     access_token: str | None = None,
 ) -> dict[str, Any]:
     """Get the status of a workflow run including tasks and recent events."""
-    global _pool
     if _pool is None:
-        raise AppError('DB_NOT_READY')
+        return _mcp_error('DB_NOT_READY')
     sec = await _ctx_security(ctx, access_token)
+    rid = _parse_uuid(run_id, 'run_id', sec)
+    if isinstance(rid, dict):
+        return rid
 
     async with rls_connection(_pool, sec) as conn:
         run = await conn.fetchrow(
             "SELECT run_id, slug, version, status, started_at, ended_at, trigger_kind, collab_thread_id, run_revision FROM workflow.biz_workflow_run WHERE run_id = $1",
-            run_id,
+            rid,
         )
         if not run:
-            return {'error': f'Run {run_id} not found'}
+            return _mcp_error('MCP_RUN_NOT_FOUND', sec, run_id=run_id)
         tasks = await conn.fetch(
             "SELECT task_id, node_key, status, actor_kind, attempt, started_at, ended_at FROM workflow.biz_task_instance WHERE run_id = $1 ORDER BY created_at",
-            run_id,
+            rid,
         )
         events = await conn.fetch(
             "SELECT event_type, from_status, to_status, actor, created_at FROM workflow.biz_run_event WHERE run_id = $1 ORDER BY created_at DESC LIMIT 20",
-            run_id,
+            rid,
         )
 
     return {
@@ -474,18 +518,26 @@ async def list_pending_approvals(
     ctx: Context,
     access_token: str | None = None,
 ) -> dict[str, Any]:
-    """List workflow tasks waiting for approval."""
-    global _pool
+    """List workflow tasks waiting for approval.
+
+    Always available (read-only), even when approving over MCP is disabled.
+    ``approval_via_mcp_enabled`` tells the client whether ``approve_task``
+    will work or whether a human must approve in the UI / REST API.
+    """
     if _pool is None:
-        raise AppError('DB_NOT_READY')
+        return _mcp_error('DB_NOT_READY')
     sec = await _ctx_security(ctx, access_token)
 
     async with rls_connection(_pool, sec) as conn:
         rows = await conn.fetch(
-            "SELECT ti.task_id, ti.run_id, ti.node_key, ti.assignee_ref, wr.slug, wr.version FROM workflow.biz_task_instance ti JOIN workflow.biz_workflow_run wr ON wr.run_id = ti.run_id WHERE ti.status = 'WAITING_APPROVAL' ORDER BY ti.created_at LIMIT 50",
+            "SELECT ti.task_id, ti.run_id, ti.node_key, ti.assignee_ref, wr.slug, wr.version FROM workflow.biz_task_instance ti JOIN workflow.biz_workflow_run wr ON wr.run_id = ti.run_id WHERE ti.status = $1 ORDER BY ti.created_at LIMIT 50",
+            TaskStatus.WAITING_APPROVAL.value,
         )
 
-    return {'pending_approvals': [dict(r) for r in rows]}
+    return {
+        'pending_approvals': [dict(r) for r in rows],
+        'approval_via_mcp_enabled': mcp_task_approval_enabled(),
+    }
 
 
 @mcp.tool()
@@ -497,31 +549,43 @@ async def approve_task(
     evidence_ref: str | None = None,
     access_token: str | None = None,
 ) -> dict[str, Any]:
-    """Approve a workflow task that is waiting for approval."""
-    global _pool
+    """Approve a workflow task that is waiting for approval.
+
+    DISABLED BY DEFAULT. Returns MCP_TASK_APPROVAL_DISABLED unless the server
+    sets DIBASO_MCP_ALLOW_TASK_APPROVAL=1. Rationale and the decision record:
+    docs/architecture/mcp_task_approval_gate.md.
+    """
+    # Gate 1 — operator opt-in. Checked FIRST, before auth or DB access, so a
+    # default install cannot be coaxed into approving anything over MCP.
+    if not mcp_task_approval_enabled():
+        return _mcp_error('MCP_TASK_APPROVAL_DISABLED')
     if _pool is None:
-        raise AppError('DB_NOT_READY')
+        return _mcp_error('DB_NOT_READY')
     sec = await _ctx_security(ctx, access_token)
-    from datetime import datetime, timezone
-    from dibaso_workflows.scheduler import emit_run_event
 
-    now = datetime.now(timezone.utc)
-    async with rls_connection(_pool, sec) as conn:
-        row = await conn.fetchrow(
-            "UPDATE workflow.biz_task_instance SET status = 'APPROVED', ended_at = $2 WHERE task_id = $1 AND status = 'WAITING_APPROVAL' RETURNING run_id, node_key, tenant_id",
-            task_id, now,
+    # Gate 2 — only human principals (blocks agent service accounts).
+    if str(sec.principal_type).upper() not in _MCP_APPROVER_PRINCIPAL_TYPES:
+        return _mcp_error(
+            'MCP_TASK_APPROVAL_PRINCIPAL_FORBIDDEN', sec,
+            principal_type=sec.principal_type,
         )
-    if not row:
-        return {'error': f'Task {task_id} not found or not in WAITING_APPROVAL state'}
 
-    await emit_run_event(
-        _pool, sec,
-        tenant_id=row['tenant_id'], run_id=row['run_id'], task_id=uuid.UUID(task_id),
-        event_type='TASK_APPROVED', from_status='WAITING_APPROVAL', to_status='APPROVED',
-        actor=str(sec.principal_id or sec.subject),
-        data_json={'reason': reason, 'evidence_ref': evidence_ref},
-    )
-    return {'task_id': task_id, 'status': 'APPROVED'}
+    tid = _parse_uuid(task_id, 'task_id', sec)
+    if isinstance(tid, dict):
+        return tid
+
+    # Gate 3+ — the shared control plane: segregation of duties, decision
+    # recorded in output_json, TASK_APPROVED event, run resume. channel='mcp'
+    # marks the approval's origin in the audit trail.
+    try:
+        return await workflow_control.approve_task(
+            _pool, sec, tid,
+            reason=reason,
+            evidence_ref=evidence_ref,
+            channel='mcp',
+        )
+    except AppError as exc:
+        return _mcp_error_from(exc, sec, task_id=task_id)
 
 
 @mcp.tool()
@@ -534,38 +598,22 @@ async def rewind_run(
     reason: str | None = None,
     access_token: str | None = None,
 ) -> dict[str, Any]:
-    """Rewind a workflow run from a specific node."""
-    global _pool
+    """Rewind a workflow run so it resumes from a specific node."""
     if _pool is None:
-        raise AppError('DB_NOT_READY')
+        return _mcp_error('DB_NOT_READY')
     sec = await _ctx_security(ctx, access_token)
-    from datetime import datetime, timezone
-    from dibaso_workflows.scheduler import emit_run_event
-
-    now = datetime.now(timezone.utc)
-    async with rls_connection(_pool, sec) as conn:
-        run_row = await conn.fetchrow(
-            "UPDATE workflow.biz_workflow_run SET run_revision = run_revision + 1, status = 'RUNNING' WHERE run_id = $1 RETURNING run_revision, tenant_id",
-            run_id,
+    rid = _parse_uuid(run_id, 'run_id', sec)
+    if isinstance(rid, dict):
+        return rid
+    try:
+        return await workflow_control.rewind_run(
+            _pool, sec, rid,
+            from_node_key=from_node_key,
+            mode=mode,
+            reason=reason,
         )
-        if not run_row:
-            return {'error': f'Run {run_id} not found'}
-        await conn.execute(
-            f"UPDATE workflow.biz_task_instance SET status = 'CANCELED', ended_at = $3 WHERE run_id = $1 AND node_key = $2 AND status NOT IN {_ALREADY_TERMINATED_TASK_STATUSES_SQL}",
-            run_id, from_node_key, now,
-        )
-        await conn.execute(
-            "INSERT INTO workflow.biz_task_instance (tenant_id, run_id, node_key, status, actor_kind, created_by) VALUES ($1, $2, $3, 'QUEUED', 'SYSTEM', $4)",
-            run_row['tenant_id'], run_id, from_node_key, str(sec.principal_id or sec.subject),
-        )
-
-    await emit_run_event(
-        _pool, sec,
-        tenant_id=run_row['tenant_id'], run_id=uuid.UUID(run_id),
-        event_type='RUN_REWOUND', actor=str(sec.principal_id or sec.subject),
-        data_json={'from_node_key': from_node_key, 'mode': mode, 'reason': reason, 'new_revision': run_row['run_revision']},
-    )
-    return {'run_id': run_id, 'run_revision': run_row['run_revision'], 'from_node_key': from_node_key}
+    except AppError as exc:
+        return _mcp_error_from(exc, sec, run_id=run_id)
 
 
 @mcp.tool()
@@ -577,26 +625,31 @@ async def add_workflow_comment(
     access_token: str | None = None,
 ) -> dict[str, Any]:
     """Add a comment to a workflow run's collaboration thread."""
-    global _pool
     if _pool is None:
-        raise AppError('DB_NOT_READY')
+        return _mcp_error('DB_NOT_READY')
     sec = await _ctx_security(ctx, access_token)
+    rid = _parse_uuid(run_id, 'run_id', sec)
+    if isinstance(rid, dict):
+        return rid
 
     async with rls_connection(_pool, sec) as conn:
         row = await conn.fetchrow(
             "SELECT collab_thread_id FROM workflow.biz_workflow_run WHERE run_id = $1",
-            run_id,
+            rid,
         )
     if not row or not row['collab_thread_id']:
-        return {'error': f'Run {run_id} not found or has no collab thread'}
+        return _mcp_error('MCP_RUN_NO_THREAD', sec, run_id=run_id)
 
     from dibaso_collaboration.contracts import CommentCreateRequest
     from dibaso_collaboration.services import add_comment_with_event
 
-    comment = await add_comment_with_event(
-        _pool, sec,
-        CommentCreateRequest(thread_id=row['collab_thread_id'], body_markdown=body_markdown),
-    )
+    try:
+        comment = await add_comment_with_event(
+            _pool, sec,
+            CommentCreateRequest(thread_id=row['collab_thread_id'], body_markdown=body_markdown),
+        )
+    except AppError as exc:
+        return _mcp_error_from(exc, sec, run_id=run_id)
     return {'comment_id': str(comment.comment_id), 'thread_id': str(row['collab_thread_id'])}
 
 

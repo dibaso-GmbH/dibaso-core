@@ -138,6 +138,18 @@ Full schemas: `docs/mcp/tool_catalog.md` and `apps/mcp_server/public_catalog.jso
 If you add or change a tool, update both. Internal-only fields must never leak
 to partner-facing tools.
 
+- Workflow tools are thin adapters over `dibaso_workflows.control` and the
+  launcher, which are shared with the core_api REST routes. Never re-implement
+  run, approval or rewind SQL in the MCP server.
+- Tools return `_mcp_error(...)` dicts (`error_code` + localised `error`) and
+  never raise. A guard test rejects raw `{'error': ...}` dicts.
+- **`approve_task` is OFF by default** (`DIBASO_MCP_ALLOW_TASK_APPROVAL`, opt-in
+  per deployment; HUMAN principals only). An MCP call is always an AI model, and
+  with a person's token it would approve *as that person*. Never flip the
+  default, move the check, widen the principal allow-list, or add a deciding
+  tool (e.g. `reject_task`) without updating
+  `docs/architecture/mcp_task_approval_gate.md` and asking the user first.
+
 ### 4. Agent-authored extension pipeline (`libs/dibaso_composition`)
 This is the core product capability. Full spec: `docs/development/extension-authoring.md`.
 

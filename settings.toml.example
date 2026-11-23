@@ -116,6 +116,16 @@ tls_mode                       = "static"   # static | acme
 dibaso_domain                  = "dibaso.test"
 
 # ---------------------------------------------------------------------------
+# MCP server
+# ---------------------------------------------------------------------------
+[mcp]
+# Allow the MCP `approve_task` tool to approve workflow tasks. OFF BY DEFAULT.
+# An MCP call is always made by an AI model; with a human's token it would
+# approve AS that human. Read docs/architecture/mcp_task_approval_gate.md
+# before enabling. Env var: DIBASO_MCP_ALLOW_TASK_APPROVAL.
+dibaso_mcp_allow_task_approval = "false"
+
+# ---------------------------------------------------------------------------
 # AI runtime
 # ---------------------------------------------------------------------------
 # See infra/ai/README.md for the full configuration precedence:

@@ -24,6 +24,7 @@ This directory contains the architecture source-of-truth documents for the publi
 | `external_services.md` | External services architecture. |
 | `github_devops_policy.md` | CI/CD and repository governance policy. |
 | `mcp_tool_schemas.md` | MCP tool schemas for customer master-data stewardship. |
+| `mcp_task_approval_gate.md` | Decision record: MCP `approve_task` is off by default (`DIBASO_MCP_ALLOW_TASK_APPROVAL`). |
 | `modular_migrations.md` | Modular migration architecture. |
 | `observability_ai_runtime.md` | Observability and AI runtime architecture. |
 | `phase0_hardening.md` | Phase 0 hardening specification. |

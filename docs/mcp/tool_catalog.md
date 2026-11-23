@@ -13,6 +13,11 @@ Complete catalog of all MCP tools registered in `apps/mcp_server`.  Each tool in
 
 These tools implement the public flagship workflow for customer contact management.
 
+Errors are returned as `{"error_code", "error", "request_id", "trace_id"}`
+(see [Error results](#error-results)). Codes used here: `DB_NOT_READY`,
+`MCP_QUERY_EMPTY`, `MCP_MISSING_TENANT`, `MCP_INVALID_DECISION`,
+`MCP_HITL_NOT_FOUND`, `MCP_HITL_ALREADY_RESOLVED`.
+
 ### `customer_search`
 
 Search contacts by name or city within the current tenant.
@@ -152,10 +157,33 @@ Resolve a pending HITL duplicate review.
 ## Workflow Orchestration Tools
 
 These tools expose the native workflow engine (`libs/dibaso_workflows`) to MCP
-clients. All queries run under `rls_connection` with the caller's security
-context. Run/task/event identifiers are UUID strings. "Not found" conditions
-are returned as `{"error": "<message>"}` rather than raised. If the server's
-database pool is not initialised, every tool raises `DB_NOT_READY`.
+clients. They call `dibaso_workflows.control` and the run launcher, the same
+functions the core_api REST routes use, so MCP and REST enforce identical
+invariants. All queries run under `rls_connection` with the caller's security
+context. Run, task and event identifiers are UUID strings.
+
+> ⚠️ **`approve_task` is disabled by default.** It returns
+> `MCP_TASK_APPROVAL_DISABLED` unless the MCP server runs with
+> `DIBASO_MCP_ALLOW_TASK_APPROVAL=1`. See [`approve_task`](#approve_task) and the
+> decision record [docs/architecture/mcp_task_approval_gate.md](../architecture/mcp_task_approval_gate.md).
+
+### Error results
+
+Tools never raise. Failures come back as:
+
+```json
+{"error_code": "MCP_RUN_NOT_FOUND", "error": "Workflow run … not found.", "request_id": "string", "trace_id": "string"}
+```
+
+`error` is resolved from the error catalog in the caller's locale. Branch on
+`error_code`, never on `error`. Codes shared by every workflow tool:
+
+| Code | When |
+|------|------|
+| `DB_NOT_READY` | The server's database pool is not initialised |
+| `VALIDATION_INVALID_REQUEST` | A `run_id` / `task_id` argument is not a UUID |
+
+---
 
 ### `start_workflow`
 
@@ -172,14 +200,25 @@ Start a run of the latest enabled workflow definition for a slug.
 
 **Output:**
 ```json
-{"run_id": "uuid", "slug": "string", "status": "QUEUED"}
+{
+  "run_id": "uuid",
+  "slug": "string",
+  "version": "string",
+  "status": "QUEUED | <existing run status>",
+  "reused": false,
+  "collab_thread_id": "uuid | null"
+}
 ```
 
+**Errors:** `MCP_DEFINITION_NOT_FOUND` (no enabled definition for `slug`).
+
 **Notes:**
-- Selects the highest `version_ordinal` among enabled definitions for `slug`.
-  If none is found it returns `{"error": "No enabled workflow definition for slug=..."}`.
-- Creates the run and the start-node task in `QUEUED` state. The `job_worker`
-  scheduler then picks it up.
+- Uses the shared launcher (`dibaso_workflows.launcher.start_workflow_run`):
+  it picks the highest `version_ordinal` among enabled definitions, creates the
+  run and the start-node task in the canonical input envelope, and emits
+  `RUN_STARTED`. A collaboration thread is attached (best-effort).
+- With an `idempotency_key` already used for this definition, the existing run
+  is returned with `reused: true`. No second run, event or thread is created.
 
 ---
 
@@ -211,6 +250,8 @@ Get a run with its tasks and recent events.
 }
 ```
 
+**Errors:** `MCP_RUN_NOT_FOUND`.
+
 **Notes:**
 - Tasks are ordered by creation time. `recent_events` holds the 20 newest
   `biz_run_event` rows, newest first.
@@ -219,7 +260,8 @@ Get a run with its tasks and recent events.
 
 ### `list_pending_approvals`
 
-List workflow tasks waiting for approval.
+List workflow tasks waiting for approval. Read-only and **always available**,
+even when approving over MCP is disabled.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
@@ -231,12 +273,16 @@ List workflow tasks waiting for approval.
   "pending_approvals": [
     {"task_id": "uuid", "run_id": "uuid", "node_key": "string",
      "assignee_ref": "string | null", "slug": "string", "version": "string"}
-  ]
+  ],
+  "approval_via_mcp_enabled": false
 }
 ```
 
 **Notes:**
 - Returns up to 50 tasks in `WAITING_APPROVAL`, oldest first.
+- `approval_via_mcp_enabled` reflects `DIBASO_MCP_ALLOW_TASK_APPROVAL`. When it
+  is `false`, clients should tell the user to approve in the UI or REST API
+  rather than call `approve_task`.
 
 ---
 
@@ -244,10 +290,20 @@ List workflow tasks waiting for approval.
 
 Approve a workflow task that is waiting for approval.
 
+> 🔒 **Disabled by default, operator opt-in.** Unless the MCP server runs with
+> `DIBASO_MCP_ALLOW_TASK_APPROVAL=1`, this tool returns
+> `MCP_TASK_APPROVAL_DISABLED` and changes nothing.
+>
+> **Why:** every MCP call is made by an AI model. With a person's token (Claude
+> Desktop, IDEs) the server sees that person, so an enabled `approve_task` lets
+> the model approve *as them*, possibly after a prompt injection in the data it
+> read. Full reasoning, threat scenarios, options considered and how to enable
+> safely: [docs/architecture/mcp_task_approval_gate.md](../architecture/mcp_task_approval_gate.md).
+
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
 | `task_id` | `string` | yes | Task UUID |
-| `reason` | `string` | no | Approval rationale (recorded on the event) |
+| `reason` | `string` | no | Approval rationale (recorded on the decision and event) |
 | `evidence_ref` | `string` | no | Reference to supporting evidence |
 | `access_token` | `string` | no | Bearer token |
 
@@ -256,11 +312,25 @@ Approve a workflow task that is waiting for approval.
 {"task_id": "uuid", "status": "APPROVED"}
 ```
 
+**Gates, in order:**
+
+| # | Check | Error |
+|---|-------|-------|
+| 1 | `DIBASO_MCP_ALLOW_TASK_APPROVAL` is enabled (checked before auth / DB) | `MCP_TASK_APPROVAL_DISABLED` |
+| 2 | Caller's `principal_type` is `HUMAN` | `MCP_TASK_APPROVAL_PRINCIPAL_FORBIDDEN` |
+| 3 | `task_id` is a UUID | `VALIDATION_INVALID_REQUEST` |
+| 4 | Run with `require_distinct_approver: true` → approver ≠ requester | `WF_APPROVAL_SELF_APPROVAL_FORBIDDEN` |
+| 5 | Task exists and is `WAITING_APPROVAL` | `MCP_TASK_NOT_FOUND` |
+
 **Notes:**
-- Only transitions tasks currently in `WAITING_APPROVAL`. Otherwise it returns
-  `{"error": "Task ... not found or not in WAITING_APPROVAL state"}`.
-- Appends a `TASK_APPROVED` event with `reason` / `evidence_ref`. The actor is
-  the caller's principal.
+- On success it calls `dibaso_workflows.control.approve_task`, the same code as
+  `POST /v1/workflow-tasks/{task_id}/approve`. That writes the decision to the
+  task's `output_json` (`decision`, `reason`, `evidence_ref`, `decided_by`,
+  `decided_at`, `channel: "mcp"`), appends `TASK_APPROVED` (with
+  `channel: "mcp"` in `data_json`), comments on the run thread, and resumes the
+  run, so downstream gateways see the decision immediately.
+- There is intentionally no MCP `reject_task`. Any future deciding tool must
+  sit behind the same gate.
 
 ---
 
@@ -281,10 +351,15 @@ Rewind a workflow run so it resumes from a specific node.
 {"run_id": "uuid", "run_revision": "int", "from_node_key": "string"}
 ```
 
+**Errors:** `MCP_RUN_NOT_FOUND`.
+
 **Notes:**
-- Increments `run_revision` and sets the run to `RUNNING`.
-- Cancels non-terminal tasks for `from_node_key` and queues a fresh task for that node.
-- Appends a `RUN_REWOUND` event. History is never rewritten.
+- In one transaction it increments `run_revision` and sets the run to
+  `RUNNING`, marks the node's existing task instances `CANCELED` (unless already
+  `CANCELED`/`ABORTED`), and queues a fresh task as the node's next
+  `iteration`.
+- Appends a `RUN_REWOUND` event. Same code path as
+  `POST /v1/workflow-runs/{run_id}/rewind`.
 
 ---
 
@@ -303,8 +378,9 @@ Add a comment to a workflow run's collaboration thread.
 {"comment_id": "uuid", "thread_id": "uuid"}
 ```
 
+**Errors:** `MCP_RUN_NO_THREAD` (run not found, or it has no collaboration thread).
+
 **Notes:**
-- Requires the run to have a `collab_thread_id`. Otherwise it returns `{"error": ...}`.
 - Goes through `dibaso_collaboration.services.add_comment_with_event`, so the
   normal notification pipeline applies.
 
@@ -368,6 +444,7 @@ Generate a report of unpaid invoices.
 
 ## Related docs
 
+- [docs/architecture/mcp_task_approval_gate.md](../architecture/mcp_task_approval_gate.md): why `approve_task` is opt-in
 - [docs/mcp/README.md](README.md)
 - [docs/mcp/resource_catalog.md](resource_catalog.md)
 - [docs/mcp/prompt_catalog.md](prompt_catalog.md)

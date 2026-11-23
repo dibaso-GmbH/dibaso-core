@@ -1,7 +1,7 @@
 # mcp_server
 
 **Audience:** humans and AI agents  
-**Last reviewed:** 2026-05-28
+**Last reviewed:** 2026-11-23
 
 ## Purpose
 `mcp_server` exposes a Model Context Protocol (MCP) surface on top of dibaso backend capabilities so external AI tools and IDEs can talk to the framework through a standard interface.
@@ -44,13 +44,50 @@ docker build -f apps/mcp_server/Dockerfile -t dibaso/mcp-server:local .
 | `start_workflow` | Workflows | Start a run of the latest enabled definition for a slug |
 | `get_workflow_status` | Workflows | Run status, tasks, and the 20 most recent events |
 | `list_pending_approvals` | Workflows | Tasks in `WAITING_APPROVAL` (up to 50) |
-| `approve_task` | Workflows | Approve a task waiting for approval |
+| `approve_task` | Workflows | Approve a task waiting for approval. **Off by default**, see below |
 | `rewind_run` | Workflows | Re-queue a run from a given node (bumps `run_revision`) |
 | `add_workflow_comment` | Workflows | Comment on a run's collaboration thread |
 | `check_inventory_levels` | Inventory | Check item levels across warehouses |
 | `generate_unpaid_invoice_report` | Invoicing | Report unpaid invoices |
 
 See [docs/mcp/tool_catalog.md](../../docs/mcp/tool_catalog.md) for full input/output schemas.
+
+The workflow tools call `dibaso_workflows.control`, the same functions as the
+core_api REST routes, so MCP and REST enforce identical invariants. Errors are
+returned as `{"error_code", "error", "request_id", "trace_id"}` dicts, never
+raised (see `docs/development/error-handling-rules.md` §4).
+
+## Configuration
+
+| Setting | Default | Effect |
+|---------|---------|--------|
+| `DIBASO_MCP_ALLOW_TASK_APPROVAL` | `0` (off) | Lets `approve_task` approve workflow tasks. While off, it returns `MCP_TASK_APPROVAL_DISABLED`. `list_pending_approvals` reports the state as `approval_via_mcp_enabled`. |
+
+Set it in the MCP server's environment (`.env` for Docker Compose) or as
+`dibaso_mcp_allow_task_approval` in `settings.toml`. Restart the server after
+changing it.
+
+## Security: approving tasks over MCP is opt-in
+
+> **Read [docs/architecture/mcp_task_approval_gate.md](../../docs/architecture/mcp_task_approval_gate.md)
+> before enabling `DIBASO_MCP_ALLOW_TASK_APPROVAL`.**
+
+Every MCP call is made by an AI model. When a client such as Claude Desktop or
+an IDE uses a person's token, the server sees that person (`HUMAN`), so an
+enabled `approve_task` lets the model approve **as that person**. That includes
+cases where it was talked into it by a prompt injection in the data it read.
+This would turn the platform's "human decides" step into a model decision, so
+the tool fails closed by default.
+
+When enabled, `approve_task` additionally:
+
+- refuses non-`HUMAN` principals (`MCP_TASK_APPROVAL_PRINCIPAL_FORBIDDEN`);
+- enforces segregation of duties (`WF_APPROVAL_SELF_APPROVAL_FORBIDDEN`);
+- records `channel: "mcp"` on the decision and on the `TASK_APPROVED` event,
+  so MCP approvals are identifiable in the audit trail.
+
+Do not remove this gate, flip its default, or add another approving/rejecting
+MCP tool without updating the decision record.
 
 A machine-readable catalog is available at [public_catalog.json](public_catalog.json).
 
@@ -60,6 +97,7 @@ A machine-readable catalog is available at [public_catalog.json](public_catalog.
 - MCP-compatible clients
 
 ## Related docs
+- [docs/architecture/mcp_task_approval_gate.md](../../docs/architecture/mcp_task_approval_gate.md): why `approve_task` is opt-in
 - [docs/mcp/README.md](../../docs/mcp/README.md)
 - [docs/mcp/tool_catalog.md](../../docs/mcp/tool_catalog.md)
 - [apps/mcp_server/AGENT_CHECKLIST.md](AGENT_CHECKLIST.md)

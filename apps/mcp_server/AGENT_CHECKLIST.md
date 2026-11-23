@@ -1,7 +1,7 @@
 # mcp_server — AGENT CHECKLIST
 
 **Audience:** AI agents first, humans second  
-**Last reviewed:** 2026-03-19
+**Last reviewed:** 2026-11-23
 
 ## Purpose
 
@@ -11,14 +11,23 @@ Guard rails and mandatory checks for changes to mcp_server — the Model Context
 - `README.md`
 - `apps/mcp_server/README.md`
 - `AGENT_CHECKLIST_INDEX.md`
+- `docs/architecture/mcp_task_approval_gate.md`, before touching `approve_task`,
+  `DIBASO_MCP_ALLOW_TASK_APPROVAL`, or adding any tool that approves, rejects or
+  otherwise decides on a human's behalf
 
 ## Required outputs for non-trivial changes
-- update MCP tool docs and tests when tool shape changes
+- update MCP tool docs and tests when tool shape changes: `docs/mcp/tool_catalog.md`
+  **and** `apps/mcp_server/public_catalog.json`
+- workflow tools must call `dibaso_workflows.control` / the launcher. Do not
+  re-implement run, approval or rewind SQL in the MCP server.
+- return errors via `_mcp_error(...)` (`error_code` + localised `error`); never
+  return a raw `{'error': ...}` dict or raise out of a tool
 - keep auth expectations explicit
 - update examples if transport/endpoint behavior changes
 
 ## Validation steps
-- `cd apps/mcp_server && python -m pytest tests/ -v`
+- `.venv/bin/python -m pytest apps/mcp_server/tests -q`
+- `.venv/bin/python -m pytest tests/integration/test_mcp_workflow_tools_integration.py -q` (Docker)
 - `pytest tests/unit tests/integration -k mcp -v`
 - `docker compose -f compose/docker-compose.yml config --quiet`
 - `docker compose -f compose/docker-compose.yml --profile full config --quiet`
@@ -38,6 +47,12 @@ Guard rails and mandatory checks for changes to mcp_server — the Model Context
 - put final business truth in the MCP server
 - bypass backend auth context
 - change tool contracts silently
+- enable task approval by default, flip the default of
+  `DIBASO_MCP_ALLOW_TASK_APPROVAL`, move its check after auth/DB access, or widen
+  `_MCP_APPROVER_PRINCIPAL_TYPES` beyond `HUMAN` without updating
+  `docs/architecture/mcp_task_approval_gate.md` and getting explicit human sign-off
+- add a `reject_task` (or any other deciding) MCP tool without putting it behind
+  the same gate
 
 ## Observability requirements
 - This service must use `RequestContextMiddleware` for request correlation.
@@ -56,6 +71,7 @@ Guard rails and mandatory checks for changes to mcp_server — the Model Context
 ## Related docs
 
 - `apps/mcp_server/README.md`
+- `docs/architecture/mcp_task_approval_gate.md`
 - `docs/development/error-handling-rules.md`
 - `docs/development/localisation.md`
 - `AGENT_CHECKLIST_INDEX.md`

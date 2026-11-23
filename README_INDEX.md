@@ -2,7 +2,7 @@
 
 This file indexes all `README.md` files in the repository and summarizes what each one contains so humans and agents can quickly understand how the repo is documented.
 
-**Generated:** 2026-11-23 08:31 UTC
+**Generated:** 2026-11-23 12:05 UTC
 
 ## Maintenance contract
 
@@ -92,7 +92,7 @@ This file indexes all `README.md` files in the repository and summarizes what ea
 ### [apps/mcp_server/README.md](apps/mcp_server/README.md)
 - **Title:** mcp_server
 - **Audience:** humans and AI agents
-- **Last reviewed:** 2026-05-28
+- **Last reviewed:** 2026-11-23
 - **Summary:** `mcp_server` exposes a Model Context Protocol (MCP) surface on top of dibaso backend capabilities so external AI tools and IDEs can talk to the framework through a standard interface.
 - **Key sections:** Purpose, Responsibilities, What this component does not own, Local usage, Key endpoints, Registered tools, …
 - **Use this file for:** component/service guide with responsibilities, local usage, and related docs
@@ -540,7 +540,7 @@ This file indexes all `README.md` files in the repository and summarizes what ea
 ### [docs/mcp/README.md](docs/mcp/README.md)
 - **Title:** MCP Documentation
 - **Audience:** developers, integrators, AI agents
-- **Last reviewed:** 2026-05-28
+- **Last reviewed:** 2026-11-23
 - **Summary:** This directory documents the Model Context Protocol (MCP) surface exposed by the dibaso framework through `apps/mcp_server`.
 - **Key sections:** Purpose, Contents, Quick reference, Machine-readable catalog, Related docs
 - **Use this file for:** documentation index or thematic guide for architecture, testing, examples, or agents

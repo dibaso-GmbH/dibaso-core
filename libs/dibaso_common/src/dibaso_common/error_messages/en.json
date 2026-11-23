@@ -163,6 +163,8 @@
   "MCP_INVALID_DECISION": "Invalid decision: '{decision}'. Must be create_new_at_new_location or cancel.",
   "MCP_DEFINITION_NOT_FOUND": "No enabled workflow definition for slug '{slug}'.",
   "MCP_RUN_NO_THREAD": "Workflow run {run_id} not found or has no collaboration thread.",
+  "MCP_TASK_APPROVAL_DISABLED": "Approving workflow tasks over MCP is disabled on this server. Approve the task in the UI or REST API, or ask an operator to enable DIBASO_MCP_ALLOW_TASK_APPROVAL.",
+  "MCP_TASK_APPROVAL_PRINCIPAL_FORBIDDEN": "Only human principals may approve workflow tasks over MCP (principal type: {principal_type}).",
 
   "SETTINGS_NOT_FOUND": "User settings not found.",
   "SETTINGS_INVALID_LOCALE": "Unsupported locale: {locale_code}.",

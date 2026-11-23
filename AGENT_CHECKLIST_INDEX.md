@@ -2,7 +2,7 @@
 
 This file indexes all `AGENT_CHECKLIST.md` files in the repository and summarizes what each one contains so agents can quickly locate the right checklist for a given component.
 
-**Generated:** 2026-11-23 08:31 UTC
+**Generated:** 2026-11-23 12:05 UTC
 
 ## Maintenance contract
 
@@ -57,7 +57,7 @@ This file indexes all `AGENT_CHECKLIST.md` files in the repository and summarize
 ### [apps/mcp_server/AGENT_CHECKLIST.md](apps/mcp_server/AGENT_CHECKLIST.md)
 - **Title:** mcp_server — AGENT CHECKLIST
 - **Audience:** AI agents first, humans second
-- **Last reviewed:** 2026-03-19
+- **Last reviewed:** 2026-11-23
 - **Summary:** Guard rails and mandatory checks for changes to mcp_server — the Model Context Protocol surface exposing deterministic tools to external AI clients and IDEs.
 - **Key sections:** Purpose, Read before changing anything, Required outputs for non-trivial changes, Validation steps, Stop conditions, Required docs/artifacts to update, …
 - **Use this file for:** component/service guide with responsibilities, local usage, and related docs

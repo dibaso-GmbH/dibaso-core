@@ -154,6 +154,8 @@
   "MCP_INVALID_DECISION": "Ungültige Entscheidung: '{decision}'. Muss create_new_at_new_location oder cancel sein.",
   "MCP_DEFINITION_NOT_FOUND": "Keine aktivierte Workflow-Definition für Slug '{slug}'.",
   "MCP_RUN_NO_THREAD": "Workflow-Durchlauf {run_id} nicht gefunden oder hat keinen Kollaborations-Thread.",
+  "MCP_TASK_APPROVAL_DISABLED": "Das Genehmigen von Workflow-Aufgaben über MCP ist auf diesem Server deaktiviert. Genehmigen Sie die Aufgabe in der Oberfläche oder über die REST-API, oder bitten Sie einen Betreiber, DIBASO_MCP_ALLOW_TASK_APPROVAL zu aktivieren.",
+  "MCP_TASK_APPROVAL_PRINCIPAL_FORBIDDEN": "Nur menschliche Prinzipale dürfen Workflow-Aufgaben über MCP genehmigen (Prinzipaltyp: {principal_type}).",
 
   "SETTINGS_NOT_FOUND": "Benutzereinstellungen nicht gefunden.",
   "SETTINGS_INVALID_LOCALE": "Nicht unterstuetztes Gebietsschema: {locale_code}.",

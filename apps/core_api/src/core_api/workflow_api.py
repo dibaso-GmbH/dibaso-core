@@ -19,6 +19,7 @@ from dibaso_common.security.deps import get_security_context
 from dibaso_common.security.security_context import SecurityContext
 
 from dibaso_workflows.compiler import compile as compile_workflow
+from dibaso_workflows import control as workflow_control
 from dibaso_workflows.contracts.engine import build_task_input_envelope
 from dibaso_workflows.contracts.api import (
     RunRewindRequest,
@@ -35,9 +36,7 @@ from dibaso_workflows.contracts.api import (
 )
 from dibaso_workflows.contracts.statuses import (
     ACTIVE_TASK_STATUSES,
-    TERMINAL_RUN_STATUSES,
     TaskStatus,
-    WorkflowRunStatus,
     sql_status_list,
 )
 
@@ -51,8 +50,6 @@ _RETRIABLE_TASK_STATUSES_SQL = sql_status_list(
 )
 from dibaso_workflows.notifications import add_task_comment, create_run_thread
 from dibaso_workflows.scheduler import complete_task, emit_run_event
-from dibaso_workflows.scheduler import materialize_next_tasks
-from dibaso_workflows.runtime import transition_run_status
 
 router = APIRouter(prefix="/v1", tags=["workflows"])  # allowed-prefix-dup: disjoint endpoints under shared base
 
@@ -70,96 +67,12 @@ async def _require_pool() -> Any:
     return _pool
 
 
-async def _resume_run(
-    pool: Any,
-    ctx: SecurityContext,
-    run_id: uuid.UUID,
-    tenant_id: uuid.UUID,
-) -> None:
-    """Resume a run after a human/API task transition: materialize newly-ready
-    downstream tasks (gateway-aware) and recompute the run status immediately,
-    instead of waiting for the next worker poll (FIT-GAP-04)."""
-    sql = """
-    SELECT d.definition_yaml
-    FROM workflow.biz_workflow_run r
-    JOIN workflow.biz_workflow_definition d ON d.workflow_id = r.workflow_id
-    WHERE r.run_id = $1
-    """
-    async with rls_connection(pool, ctx) as conn:
-        row = await conn.fetchrow(sql, run_id)
-    if not row:
-        return
-    compiled = compile_workflow(row["definition_yaml"])
-    await materialize_next_tasks(pool, ctx, run_id, tenant_id, compiled)
-    await _recompute_run_status(pool, ctx, run_id, tenant_id)
-
-
-async def _recompute_run_status(
-    pool: Any,
-    ctx: SecurityContext,
-    run_id: uuid.UUID,
-    tenant_id: uuid.UUID,
-) -> None:
-    """Transition the run status from the current task statuses + emit an event."""
-    sql_tasks = "SELECT node_key, status FROM workflow.biz_task_instance WHERE run_id = $1"
-    sql_run = "SELECT status FROM workflow.biz_workflow_run WHERE run_id = $1"
-    async with rls_connection(pool, ctx) as conn:
-        task_rows = await conn.fetch(sql_tasks, run_id)
-        run_row = await conn.fetchrow(sql_run, run_id)
-    if not run_row:
-        return
-    task_statuses = {r["node_key"]: TaskStatus(r["status"]) for r in task_rows}
-    current_status = WorkflowRunStatus(run_row["status"])
-    new_status = transition_run_status(current_status, task_statuses)
-    if new_status == current_status:
-        return
-    now = datetime.now(timezone.utc)
-    ended_at = now if new_status in TERMINAL_RUN_STATUSES else None
-    sql_update = "UPDATE workflow.biz_workflow_run SET status = $2, ended_at = $3 WHERE run_id = $1"
-    async with rls_connection(pool, ctx) as conn:
-        await conn.execute(sql_update, run_id, str(new_status), ended_at)
-    await emit_run_event(
-        pool, ctx,
-        tenant_id=tenant_id,
-        run_id=run_id,
-        event_type="RUN_STATUS_CHANGED",
-        from_status=str(current_status),
-        to_status=str(new_status),
-    )
-
-
-async def _enforce_distinct_approver(
-    pool: Any,
-    ctx: SecurityContext,
-    task_id: uuid.UUID,
-    approver: str,
-) -> None:
-    """Segregation-of-duties guard. If the run carries
-    ``require_distinct_approver: true`` in its input, the approving principal
-    must differ from the run's author (``input_json.requested_by`` or the run
-    ``created_by``). Raises WF_APPROVAL_SELF_APPROVAL_FORBIDDEN otherwise."""
-    sql = """
-    SELECT r.input_json, r.created_by
-    FROM workflow.biz_task_instance t
-    JOIN workflow.biz_workflow_run r ON r.run_id = t.run_id
-    WHERE t.task_id = $1
-    """
-    async with rls_connection(pool, ctx) as conn:
-        row = await conn.fetchrow(sql, task_id)
-    if not row:
-        return
-    run_input = row["input_json"]
-    if isinstance(run_input, str):
-        run_input = json.loads(run_input)
-    run_input = run_input or {}
-    if not run_input.get("require_distinct_approver"):
-        return
-    author = str(run_input.get("requested_by") or row["created_by"] or "")
-    if author and author == approver:
-        raise AppError(
-            "WF_APPROVAL_SELF_APPROVAL_FORBIDDEN",
-            meta={"approver": approver},
-        )
+# Shared control-plane operations live in ``dibaso_workflows.control`` so the
+# HTTP API and the MCP server enforce identical invariants. The private aliases
+# below keep existing call sites (and tests) working.
+_resume_run = workflow_control.resume_run
+_recompute_run_status = workflow_control.recompute_run_status
+_enforce_distinct_approver = workflow_control.enforce_distinct_approver
 
 
 # ── Definitions ──────────────────────────────────────────────────────────────
@@ -509,59 +422,12 @@ async def rewind_run(
     pool: Any = Depends(_require_pool),
 ) -> dict:
     with start_named_span("workflow.rewind_run", attributes={"dibaso.entity": "workflow_run"}):
-        now = datetime.now(timezone.utc)
-        actor = str(ctx.principal_id or ctx.subject)
-
-        # Increment run_revision
-        sql_bump = """
-        UPDATE workflow.biz_workflow_run
-        SET run_revision = run_revision + 1, status = 'RUNNING'
-        WHERE run_id = $1
-        RETURNING run_revision, workflow_id, slug, version
-        """
-        async with rls_connection(pool, ctx) as conn:
-            run_row = await conn.fetchrow(sql_bump, run_id)
-        if not run_row:
-            raise AppError("WF_RUN_NOT_FOUND")
-
-        # Reset downstream tasks from the given node
-        sql_reset = f"""
-        UPDATE workflow.biz_task_instance
-        SET status = 'CANCELED', ended_at = $3
-        WHERE run_id = $1 AND node_key = $2
-          AND status NOT IN {_ALREADY_TERMINATED_TASK_STATUSES_SQL}
-        """
-        async with rls_connection(pool, ctx) as conn:
-            await conn.execute(sql_reset, run_id, request.from_node_key, now)
-
-        # Re-create task for the rewound node
-        sql_requeue = """
-        INSERT INTO workflow.biz_task_instance
-            (tenant_id, run_id, node_key, status, actor_kind, created_by)
-        VALUES ($1, $2, $3, 'QUEUED', 'SYSTEM', $4)
-        """
-        async with rls_connection(pool, ctx) as conn:
-            await conn.execute(sql_requeue, ctx.tenant_id, run_id, request.from_node_key, actor)
-
-        await emit_run_event(
-            pool, ctx,
-            tenant_id=ctx.tenant_id,
-            run_id=run_id,
-            event_type="RUN_REWOUND",
-            actor=actor,
-            data_json={
-                "from_node_key": request.from_node_key,
-                "mode": request.mode,
-                "reason": request.reason,
-                "new_revision": run_row["run_revision"],
-            },
+        return await workflow_control.rewind_run(
+            pool, ctx, run_id,
+            from_node_key=request.from_node_key,
+            mode=request.mode,
+            reason=request.reason,
         )
-
-    return {
-        "run_id": str(run_id),
-        "run_revision": run_row["run_revision"],
-        "from_node_key": request.from_node_key,
-    }
 
 
 # ── Task actions ─────────────────────────────────────────────────────────────
@@ -575,58 +441,11 @@ async def approve_task(
     pool: Any = Depends(_require_pool),
 ) -> dict:
     with start_named_span("workflow.approve_task", attributes={"dibaso.entity": "workflow_task"}):
-        now = datetime.now(timezone.utc)
-        actor = str(ctx.principal_id or ctx.subject)
-
-        await _enforce_distinct_approver(pool, ctx, task_id, actor)
-
-        decision_output = {
-            "decision": "approved",
-            "reason": request.reason,
-            "evidence_ref": request.evidence_ref,
-            "decided_by": actor,
-            "decided_at": now.isoformat(),
-        }
-        sql = """
-        UPDATE workflow.biz_task_instance
-        SET status = 'APPROVED', ended_at = $2, output_json = $3
-        WHERE task_id = $1 AND status = 'WAITING_APPROVAL'
-        RETURNING run_id, node_key, tenant_id, collab_thread_id
-        """
-        async with rls_connection(pool, ctx) as conn:
-            row = await conn.fetchrow(sql, task_id, now, json.dumps(decision_output))
-        if not row:
-            raise AppError("WF_TASK_NOT_FOUND", meta={"state": "WAITING_APPROVAL"})
-
-        await emit_run_event(
-            pool, ctx,
-            tenant_id=row["tenant_id"],
-            run_id=row["run_id"],
-            task_id=task_id,
-            event_type="TASK_APPROVED",
-            from_status="WAITING_APPROVAL",
-            to_status="APPROVED",
-            actor=actor,
-            data_json={"reason": request.reason, "evidence_ref": request.evidence_ref},
+        return await workflow_control.approve_task(
+            pool, ctx, task_id,
+            reason=request.reason,
+            evidence_ref=request.evidence_ref,
         )
-
-        # Add comment to thread if available
-        if row["collab_thread_id"]:
-            try:
-                await add_task_comment(
-                    pool, ctx,
-                    thread_id=row["collab_thread_id"],
-                    task_id=task_id,
-                    node_key=row["node_key"],
-                    status="APPROVED",
-                )
-            except Exception:
-                pass
-
-        # Resume the DAG immediately (gateway-aware) after the human decision.
-        await _resume_run(pool, ctx, row["run_id"], row["tenant_id"])
-
-    return {"task_id": str(task_id), "status": "APPROVED"}
 
 
 @router.post("/workflow-tasks/{task_id}/reject", status_code=200)

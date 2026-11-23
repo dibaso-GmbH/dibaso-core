@@ -34,7 +34,9 @@
             }
           },
           "request_id": {"type": "string"},
-          "trace_id": {"type": "string"}
+          "trace_id": {"type": "string"},
+          "error_code": {"type": "string"},
+          "error": {"type": "string"}
         }
       }
     },
@@ -69,9 +71,19 @@
               "street_line": {"type": "string"}
             }
           },
-          "duplicates": {"type": "array", "items": {"type": "object", "properties": {"party_id": {"type": "string"}}}},
+          "duplicates": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "party_id": {"type": "string"}
+              }
+            }
+          },
           "request_id": {"type": "string"},
-          "trace_id": {"type": "string"}
+          "trace_id": {"type": "string"},
+          "error_code": {"type": "string"},
+          "error": {"type": "string"}
         }
       }
     },
@@ -100,7 +112,9 @@
           "response_id": {"type": ["string", "null"]},
           "message": {"type": "string"},
           "request_id": {"type": "string"},
-          "trace_id": {"type": "string"}
+          "trace_id": {"type": "string"},
+          "error_code": {"type": "string"},
+          "error": {"type": "string"}
         }
       }
     },
@@ -124,7 +138,9 @@
           "party_id": {"type": ["string", "null"]},
           "message": {"type": "string"},
           "request_id": {"type": "string"},
-          "trace_id": {"type": "string"}
+          "trace_id": {"type": "string"},
+          "error_code": {"type": "string"},
+          "error": {"type": "string"}
         }
       }
     },
@@ -154,7 +170,9 @@
                 "qty": {"type": "string"}
               }
             }
-          }
+          },
+          "error_code": {"type": "string"},
+          "error": {"type": "string"}
         }
       }
     },
@@ -186,7 +204,9 @@
                 "status": {"type": "string"}
               }
             }
-          }
+          },
+          "error_code": {"type": "string"},
+          "error": {"type": "string"}
         }
       }
     },
@@ -211,7 +231,11 @@
         "properties": {
           "run_id": {"type": "string"},
           "slug": {"type": "string"},
-          "status": {"type": "string", "enum": ["QUEUED"]},
+          "status": {"type": "string"},
+          "version": {"type": "string"},
+          "reused": {"type": "boolean"},
+          "collab_thread_id": {"type": ["string", "null"]},
+          "error_code": {"type": "string"},
           "error": {"type": "string"}
         }
       }
@@ -232,8 +256,15 @@
         "type": "object",
         "properties": {
           "run": {"type": "object"},
-          "tasks": {"type": "array", "items": {"type": "object"}},
-          "recent_events": {"type": "array", "items": {"type": "object"}},
+          "tasks": {
+            "type": "array",
+            "items": {"type": "object"}
+          },
+          "recent_events": {
+            "type": "array",
+            "items": {"type": "object"}
+          },
+          "error_code": {"type": "string"},
           "error": {"type": "string"}
         }
       }
@@ -241,7 +272,7 @@
     {
       "name": "list_pending_approvals",
       "domain": "workflows",
-      "description": "List workflow tasks in WAITING_APPROVAL (up to 50, oldest first).",
+      "description": "List workflow tasks in WAITING_APPROVAL (up to 50, oldest first). Always available; approval_via_mcp_enabled tells whether approve_task is enabled.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -265,14 +296,17 @@
                 "version": {"type": "string"}
               }
             }
-          }
+          },
+          "approval_via_mcp_enabled": {"type": "boolean"},
+          "error_code": {"type": "string"},
+          "error": {"type": "string"}
         }
       }
     },
     {
       "name": "approve_task",
       "domain": "workflows",
-      "description": "Approve a workflow task that is waiting for approval.",
+      "description": "Approve a workflow task that is waiting for approval. DISABLED BY DEFAULT: returns MCP_TASK_APPROVAL_DISABLED unless the server sets DIBASO_MCP_ALLOW_TASK_APPROVAL=1. HUMAN principals only; enforces distinct approver. See docs/architecture/mcp_task_approval_gate.md.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -288,8 +322,15 @@
         "properties": {
           "task_id": {"type": "string"},
           "status": {"type": "string", "enum": ["APPROVED"]},
+          "error_code": {"type": "string"},
           "error": {"type": "string"}
         }
+      },
+      "security": {
+        "default_enabled": false,
+        "enable_setting": "DIBASO_MCP_ALLOW_TASK_APPROVAL",
+        "allowed_principal_types": ["HUMAN"],
+        "decision_record": "docs/architecture/mcp_task_approval_gate.md"
       }
     },
     {
@@ -313,6 +354,7 @@
           "run_id": {"type": "string"},
           "run_revision": {"type": "integer"},
           "from_node_key": {"type": "string"},
+          "error_code": {"type": "string"},
           "error": {"type": "string"}
         }
       }
@@ -335,6 +377,7 @@
         "properties": {
           "comment_id": {"type": "string"},
           "thread_id": {"type": "string"},
+          "error_code": {"type": "string"},
           "error": {"type": "string"}
         }
       }

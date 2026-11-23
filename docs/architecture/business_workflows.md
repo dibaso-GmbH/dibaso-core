@@ -162,14 +162,15 @@ Three background loops in `job_worker`:
 
 ## MCP tools
 
-Six tools exposed to AI agents:
+Six tools exposed to AI agents. They call the same `dibaso_workflows.control`
+functions as the REST routes, so both surfaces enforce identical invariants:
 
 | Tool | Purpose |
 |------|---------|
 | `start_workflow` | Start a workflow run by slug |
 | `get_workflow_status` | Get run status and task list |
 | `list_pending_approvals` | List tasks awaiting approval |
-| `approve_task` | Approve a waiting task |
+| `approve_task` | Approve a waiting task. **Off by default**, enable with `DIBASO_MCP_ALLOW_TASK_APPROVAL=1`; see [mcp_task_approval_gate.md](mcp_task_approval_gate.md) |
 | `rewind_run` | Rewind a run to a previous node |
 | `add_workflow_comment` | Add a comment to a run thread |
 

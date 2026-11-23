@@ -55,6 +55,13 @@ this repository.
 - All notifications flow through `collab.notification_event` → inbox →
   job_worker delivery.
 - RLS and auth invariants must be preserved in every DB query.
+- The MCP `approve_task` tool is **off by default** and gated by
+  `DIBASO_MCP_ALLOW_TASK_APPROVAL` (HUMAN principals only). Never enable it by
+  default, weaken the gate, or add another MCP tool that approves/rejects on a
+  human's behalf without updating
+  [docs/architecture/mcp_task_approval_gate.md](../docs/architecture/mcp_task_approval_gate.md).
+- MCP workflow tools must call `dibaso_workflows.control` (shared with core_api
+  REST) and never duplicate run/approval SQL.
 
 ## AI runtime
 
