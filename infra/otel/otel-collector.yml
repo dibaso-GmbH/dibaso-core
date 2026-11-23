@@ -9,11 +9,11 @@ processors:
     limit_mib: 256
   batch:
 exporters:
-  logging:
+  debug:  # "logging" was removed in collector v0.111; "debug" is its replacement
     verbosity: basic
 service:
   pipelines:
     traces:
       receivers: [otlp]
       processors: [memory_limiter, batch]
-      exporters: [logging]
+      exporters: [debug]

@@ -56,9 +56,13 @@ def _stack_reachable(url: str, timeout: float = 1.0) -> bool:
         return False
 
 
-if "pytest" in sys.modules and not _stack_reachable(MOCK):
+if "pytest" in sys.modules:
+    # Always skip under pytest: the checks below run at import time and end in
+    # sys.exit(), which aborts pytest collection (INTERNALERROR) whenever the
+    # mock IS reachable. Run it as a script or via tests/e2e/run_scenarios.py.
     _pytest.skip(
-        f"Enterprise Core mock not reachable at {MOCK}; e2e script requires dev stack.",
+        "runnable e2e script (top-level checks + sys.exit); run directly or via "
+        f"tests/e2e/run_scenarios.py (mock reachable at {MOCK}: {_stack_reachable(MOCK)})",
         allow_module_level=True,
     )
 VLLM = os.getenv("DIBASO_AI_BASE_URL", "")

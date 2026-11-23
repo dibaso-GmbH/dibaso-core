@@ -80,7 +80,7 @@ if [[ "$STATUS_ONLY" == "1" ]]; then
 fi
 
 echo "[ensure-dev-fast] bringing up dev-fast stack…"
-compose up -d --remove-orphans
+compose up -d --build --remove-orphans  # --build: dibaso/*:local images are never pullable
 
 DEADLINE=$(( $(date +%s) + BUDGET ))
 ATTEMPT=0

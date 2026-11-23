@@ -39,14 +39,14 @@ services:
     # Plan 110 P4: promote out of the `with-mocks`/`full` profile so
     # SCEN-EXT-01 and external-service degradation scenarios run on
     # dev-fast. Empty profiles list = always-on under this overlay.
-    profiles: []
+    profiles: !reset []  # `!reset` is required: a plain [] is merged with the base file and does not clear it
     ports: ["127.0.0.1:8055:8055"]
 
   job-worker:
     # Plan 110 P4: promote out of the `full` profile so async
     # background-loop scenarios (SCEN-WF-05, SCEN-WF-06, collaboration
     # fan-out) run on dev-fast.
-    profiles: []
+    profiles: !reset []  # `!reset` is required: a plain [] is merged with the base file and does not clear it
 
   keycloak:
     ports: ["127.0.0.1:8080:8080"]

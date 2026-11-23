@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = "==3.14.*"
 
 [manifest]
@@ -507,11 +507,14 @@ dependencies = [
     { name = "asyncpg" },
     { name = "dibaso-common" },
     { name = "dibaso-examples" },
+    { name = "docker" },
     { name = "fastapi" },
     { name = "opentelemetry-api" },
     { name = "opentelemetry-sdk" },
+    { name = "packaging" },
     { name = "prometheus-client" },
     { name = "pydantic" },
+    { name = "sqlglot" },
 ]
 
 [package.metadata]
@@ -519,11 +522,14 @@ requires-dist = [
     { name = "asyncpg", specifier = ">=0.29.0" },
     { name = "dibaso-common", editable = "libs/dibaso_common" },
     { name = "dibaso-examples", editable = "libs/dibaso_examples" },
+    { name = "docker", specifier = ">=7.0" },
     { name = "fastapi", specifier = ">=0.110" },
     { name = "opentelemetry-api", specifier = ">=1.20" },
     { name = "opentelemetry-sdk", specifier = ">=1.20" },
+    { name = "packaging", specifier = ">=24.0" },
     { name = "prometheus-client", specifier = ">=0.19" },
     { name = "pydantic", specifier = ">=2.8" },
+    { name = "sqlglot", specifier = ">=30.8.0" },
 ]
 
 [[package]]
@@ -692,6 +698,7 @@ dependencies = [
     { name = "asyncpg" },
     { name = "dibaso-collaboration" },
     { name = "dibaso-common" },
+    { name = "dibaso-composition" },
     { name = "dibaso-workflows" },
     { name = "fastapi" },
     { name = "uvicorn", extra = ["standard"] },
@@ -702,6 +709,7 @@ requires-dist = [
     { name = "asyncpg", specifier = ">=0.30" },
     { name = "dibaso-collaboration", editable = "libs/dibaso_collaboration" },
     { name = "dibaso-common", editable = "libs/dibaso_common" },
+    { name = "dibaso-composition", editable = "libs/dibaso_composition" },
     { name = "dibaso-workflows", editable = "libs/dibaso_workflows" },
     { name = "fastapi", specifier = ">=0.110" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.30" },
@@ -855,6 +863,7 @@ dependencies = [
     { name = "dibaso-ai-runtime" },
     { name = "dibaso-collaboration" },
     { name = "dibaso-common" },
+    { name = "jsonschema" },
     { name = "pydantic" },
     { name = "pyyaml" },
 ]
@@ -866,6 +875,7 @@ requires-dist = [
     { name = "dibaso-ai-runtime", editable = "libs/dibaso_ai_runtime" },
     { name = "dibaso-collaboration", editable = "libs/dibaso_collaboration" },
     { name = "dibaso-common", editable = "libs/dibaso_common" },
+    { name = "jsonschema", specifier = ">=4.20" },
     { name = "pydantic", specifier = ">=2.7" },
     { name = "pyyaml", specifier = ">=6.0" },
 ]
@@ -2065,6 +2075,15 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/c8/95/32107c4d13be077a9cae61e9ae49966a35dc4bf442a8852dd871db31f62e/sqlalchemy-2.0.48-cp314-cp314t-win32.whl", hash = "sha256:b8438ec5594980d405251451c5b7ea9aa58dda38eb7ac35fb7e4c696712ee24f", size = 2147209, upload-time = "2026-03-02T15:52:54.274Z" },
     { url = "https://files.pythonhosted.org/packages/d2/d7/1e073da7a4bc645eb83c76067284a0374e643bc4be57f14cc6414656f92c/sqlalchemy-2.0.48-cp314-cp314t-win_amd64.whl", hash = "sha256:d854b3970067297f3a7fbd7a4683587134aa9b3877ee15aa29eea478dc68f933", size = 2182198, upload-time = "2026-03-02T15:52:55.606Z" },
     { url = "https://files.pythonhosted.org/packages/46/2c/9664130905f03db57961b8980b05cab624afd114bf2be2576628a9f22da4/sqlalchemy-2.0.48-py3-none-any.whl", hash = "sha256:a66fe406437dd65cacd96a72689a3aaaecaebbcd62d81c5ac1c0fdbeac835096", size = 1940202, upload-time = "2026-03-02T15:52:43.285Z" },
+]
+
+[[package]]
+name = "sqlglot"
+version = "30.33.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/f6/4d/ce64044d87620a6cfeb0de779359400f29730ad169d7f804c050f8de7c5e/sqlglot-30.33.0.tar.gz", hash = "sha256:9c007e0471c93e778d8613f25853543b959a3f793d9dadf1341b3d6bd53246a8", size = 6253207, upload-time = "2026-11-17T12:19:03.18Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/32/b2/564252e22f8e0a383adee6b38afc4a0e38fccbc4046b5c36a387a2308f23/sqlglot-30.33.0-py3-none-any.whl", hash = "sha256:a5b279fe7397a9fb6cdd0274a13a5fcee0fa83ac6ff617083f1f2832031e90bc", size = 829420, upload-time = "2026-11-17T12:19:01.389Z" },
 ]
 
 [[package]]

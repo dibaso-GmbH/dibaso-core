@@ -27,6 +27,8 @@ COPY infra/ai /app/infra/ai
 COPY libs /app/libs
 COPY apps /app/apps
 COPY examples /app/examples
+COPY crates /app/crates
+COPY Cargo.toml /app/Cargo.toml
 RUN python -m pip install --no-cache-dir -U uv && \
     uv sync --frozen --package dibaso-edge-gateway
 

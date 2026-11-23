@@ -54,6 +54,8 @@ Gates that CI runs and that you should run locally when you touch the relevant a
 | Markdown links | `.venv/bin/python3 scripts/check_markdown_links.py` (old `LESSONS_LEARNED.md` entries are append-only, so leave their links as they are) |
 | Any README / AGENT_CHECKLIST | `python3 scripts/generate_readme_index.py . -o README_INDEX.md` and `... -o AGENT_CHECKLIST_INDEX.md --checklists` (pre-commit runs these with `--check`) |
 | Python modules added/removed | `.venv/bin/python3 scripts/generate_project_map.py` |
+| New import of a third-party or workspace package | Declare it in the **importing** package's `pyproject.toml`, run `uv lock`, then `.venv/bin/python -m pytest tests/lint/test_workspace_dependency_closure.py`. The host `.venv` has everything installed, so a missing declaration only shows up in the container images (see below). |
+| Dockerfiles / compose / service deps | `./scripts/dev_fast_up.sh` (builds) and check that every service is up: `docker compose -f compose/docker-compose.yml -f compose/docker-compose.dev-fast.yml ps -a` |
 | Query catalog / SQLAlchemy metadata | `make catalog-dry-run`, `make catalog-audit` |
 
 Test gating to know about:
@@ -63,6 +65,18 @@ Test gating to know about:
   `docs/operations/gvisor_runsc_provisioning.md`.
 - Live OPA, cosign (2.x only), and syft tests run when the binaries are installed
   (`scripts/install_supply_chain_tools.sh`). Otherwise they fall back to the Python mirrors.
+
+Container images vs. host venv:
+- Each service image installs only its own closure (`uv sync --frozen --package <service>`),
+  while the host `.venv` has the whole workspace. Host tests can therefore pass while a
+  container crashes on an undeclared import. `tests/lint/test_workspace_dependency_closure.py`
+  checks this from `uv.lock`.
+- Every Python service Dockerfile must `COPY crates` and `Cargo.toml`: `dibaso-common`
+  hard-depends on the PyO3 `dibaso-rust-bindings`.
+- If `uv` is not on the host PATH, relock with a built service image:
+  `docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e UV_CACHE_DIR=/tmp/uvcache -v "$PWD":/work -w /work --entrypoint uv dibaso/core-api:local lock`
+- "pull access denied for dibaso/…" means compose tried to pull a local-only image.
+  Bring the stack up with `--build` (the scripts do).
 
 ---
 

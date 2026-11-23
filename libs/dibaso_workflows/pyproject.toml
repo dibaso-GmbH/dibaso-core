@@ -11,6 +11,9 @@ dependencies = [
   "pydantic>=2.7",
   "asyncpg>=0.30",
   "pyyaml>=6.0",
+  # Full JSON-Schema validation of agent tool args/outputs. Without it
+  # tool_registry._validate silently degrades to a top-level type check.
+  "jsonschema>=4.20",
 ]
 
 [tool.uv.sources]
