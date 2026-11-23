@@ -23,7 +23,7 @@ The repository already contains a functioning public framework slice that is the
 
 **What the baseline includes:**
 - Deterministic CRUD APIs (`core_api`) with Alembic migrations
-- Agent orchestration (`agent_api`) with LangGraph workflows and HITL
+- Agent orchestration: `agent_api` prompt-to-preview flows with HITL, plus agentic `ai_step` / `agent_tool` steps in the native workflow engine (`libs/dibaso_workflows`)
 - MCP server with tool schemas for the flagship workflow
 - Dynamic SvelteKit UI shell with metadata-driven rendering
 - Core Composition Framework with activation runner, test gates, and snapshot tracking

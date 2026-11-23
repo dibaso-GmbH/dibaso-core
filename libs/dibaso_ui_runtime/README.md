@@ -8,7 +8,7 @@ service, default card view builder, math-CAPTCHA service, identifier
 alias service). It must never be moved into `libs/dibaso_examples`,
 which is reserved for example domain plugins.
 
-See [_devel/010_execution_plan.yaml](../../_devel/010_execution_plan.yaml)
+See [_devel/archive/010_execution_plan.yaml](../../_devel/archive/010_execution_plan.yaml)
 for the execution baseline and
 [LESSONS_LEARNED.md](../../LESSONS_LEARNED.md) for the design history.
 

@@ -2,7 +2,7 @@
 
 This file indexes all `AGENT_CHECKLIST.md` files in the repository and summarizes what each one contains so agents can quickly locate the right checklist for a given component.
 
-**Generated:** 2026-04-15 12:50 UTC
+**Generated:** 2026-11-23 08:31 UTC
 
 ## Maintenance contract
 
@@ -10,7 +10,7 @@ This file indexes all `AGENT_CHECKLIST.md` files in the repository and summarize
 - Regenerate it whenever a `AGENT_CHECKLIST.md` is added, removed, renamed, or materially changed.
 - Recommended repo implementation: run this generator in a pre-commit hook and in CI, and fail the build if the generated file differs from the checked-in copy.
 
-**Indexed AGENT_CHECKLIST.md count:** 28
+**Indexed AGENT_CHECKLIST.md count:** 29
 
 ## Apps
 
@@ -87,14 +87,6 @@ This file indexes all `AGENT_CHECKLIST.md` files in the repository and summarize
 - **Summary:** Guard rails and mandatory checks for changes to dibaso_ai_runtime — the shared AI-provider runtime layer with provider abstraction, retry/deadline/circuit primitives, and offline mock support.
 - **Key sections:** Purpose, Read before changing anything, Required outputs for non-trivial changes, Validation steps, Stop conditions, Required docs/artifacts to update, …
 - **Use this file for:** shared library guide describing abstractions and intended consumers
-
-### [libs/dibaso_ui_runtime/AGENT_CHECKLIST.md](libs/dibaso_ui_runtime/AGENT_CHECKLIST.md)
-- **Title:** dibaso_ui_runtime — AGENT CHECKLIST
-- **Audience:** AI agents first, humans second
-- **Last reviewed:** 2026-05-18
-- **Summary:** Guard rails for the framework-level generic entity UI runtime — registry, router, sparse preferences, default card view, math-CAPTCHA, identifier alias mapping. Never co-located with example domain plugins.
-- **Key sections:** Purpose, Before making changes, Cross-cutting rules, After making changes, Related docs
-- **Use this file for:** shared library guide for the entity UI runtime
 
 ### [libs/dibaso_collaboration/AGENT_CHECKLIST.md](libs/dibaso_collaboration/AGENT_CHECKLIST.md)
 - **Title:** AGENT_CHECKLIST — dibaso_collaboration
@@ -192,6 +184,14 @@ This file indexes all `AGENT_CHECKLIST.md` files in the repository and summarize
 - **Key sections:** Purpose, Read before changing anything, Required outputs for non-trivial changes, Validation steps, Stop conditions, Required docs/artifacts to update, …
 - **Use this file for:** shared library guide describing abstractions and intended consumers
 
+### [libs/dibaso_ui_runtime/AGENT_CHECKLIST.md](libs/dibaso_ui_runtime/AGENT_CHECKLIST.md)
+- **Title:** dibaso_ui_runtime — AGENT CHECKLIST
+- **Audience:** AI coding agents first, humans second.
+- **Last reviewed:** 2026-05-18
+- **Summary:** `libs/dibaso_ui_runtime` is the **only** home for the framework-level generic entity UI runtime. It owns: - `EntityRegistry` and registration interfaces (`SchemaProvider`,
+- **Key sections:** Purpose, Before making changes, Cross-cutting rules, After making changes, Related docs
+- **Use this file for:** shared library guide describing abstractions and intended consumers
+
 ### [libs/dibaso_workflows/AGENT_CHECKLIST.md](libs/dibaso_workflows/AGENT_CHECKLIST.md)
 - **Title:** AGENT_CHECKLIST — dibaso_workflows
 - **Audience:** AI coding agents
@@ -254,7 +254,7 @@ This file indexes all `AGENT_CHECKLIST.md` files in the repository and summarize
 
 ## Metadata compliance
 
-All 28 files have the required metadata fields. ✅
+All 29 files have the required metadata fields. ✅
 ## Suggested automation
 
 1. Add this script as `scripts/generate_readme_index.py`.

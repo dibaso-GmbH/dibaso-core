@@ -2,7 +2,7 @@
   "schema": "dibaso-mcp-catalog/v1",
   "server": "dibaso-mvp",
   "transport": "streamable-http",
-  "generated_at": "2026-03-20",
+  "generated_at": "2026-11-23",
   "tools": [
     {
       "name": "customer_search",
@@ -187,6 +187,155 @@
               }
             }
           }
+        }
+      }
+    },
+    {
+      "name": "start_workflow",
+      "domain": "workflows",
+      "description": "Start a run of the latest enabled workflow definition for a slug.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "slug": {"type": "string", "description": "Workflow definition slug"},
+          "input_json": {"type": ["object", "null"], "description": "Run input payload"},
+          "trigger_kind": {"type": "string", "default": "API", "description": "Trigger kind"},
+          "primary_resource_urn": {"type": ["string", "null"], "description": "URN of the primary business resource"},
+          "idempotency_key": {"type": ["string", "null"], "description": "Client idempotency key"},
+          "access_token": {"type": "string", "description": "Bearer token (optional)"}
+        },
+        "required": ["slug"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "run_id": {"type": "string"},
+          "slug": {"type": "string"},
+          "status": {"type": "string", "enum": ["QUEUED"]},
+          "error": {"type": "string"}
+        }
+      }
+    },
+    {
+      "name": "get_workflow_status",
+      "domain": "workflows",
+      "description": "Get a workflow run with its tasks and the 20 most recent events.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "run_id": {"type": "string", "description": "Workflow run UUID"},
+          "access_token": {"type": "string", "description": "Bearer token (optional)"}
+        },
+        "required": ["run_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "run": {"type": "object"},
+          "tasks": {"type": "array", "items": {"type": "object"}},
+          "recent_events": {"type": "array", "items": {"type": "object"}},
+          "error": {"type": "string"}
+        }
+      }
+    },
+    {
+      "name": "list_pending_approvals",
+      "domain": "workflows",
+      "description": "List workflow tasks in WAITING_APPROVAL (up to 50, oldest first).",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "access_token": {"type": "string", "description": "Bearer token (optional)"}
+        },
+        "required": []
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "pending_approvals": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "task_id": {"type": "string"},
+                "run_id": {"type": "string"},
+                "node_key": {"type": "string"},
+                "assignee_ref": {"type": ["string", "null"]},
+                "slug": {"type": "string"},
+                "version": {"type": "string"}
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "approve_task",
+      "domain": "workflows",
+      "description": "Approve a workflow task that is waiting for approval.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "task_id": {"type": "string", "description": "Task UUID"},
+          "reason": {"type": ["string", "null"], "description": "Approval rationale"},
+          "evidence_ref": {"type": ["string", "null"], "description": "Reference to supporting evidence"},
+          "access_token": {"type": "string", "description": "Bearer token (optional)"}
+        },
+        "required": ["task_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "task_id": {"type": "string"},
+          "status": {"type": "string", "enum": ["APPROVED"]},
+          "error": {"type": "string"}
+        }
+      }
+    },
+    {
+      "name": "rewind_run",
+      "domain": "workflows",
+      "description": "Rewind a workflow run so it resumes from a specific node (bumps run_revision).",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "run_id": {"type": "string", "description": "Workflow run UUID"},
+          "from_node_key": {"type": "string", "description": "Node to re-execute from"},
+          "mode": {"type": "string", "default": "reset_downstream", "description": "Rewind mode"},
+          "reason": {"type": ["string", "null"], "description": "Rewind rationale"},
+          "access_token": {"type": "string", "description": "Bearer token (optional)"}
+        },
+        "required": ["run_id", "from_node_key"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "run_id": {"type": "string"},
+          "run_revision": {"type": "integer"},
+          "from_node_key": {"type": "string"},
+          "error": {"type": "string"}
+        }
+      }
+    },
+    {
+      "name": "add_workflow_comment",
+      "domain": "workflows",
+      "description": "Add a comment to a workflow run's collaboration thread.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "run_id": {"type": "string", "description": "Workflow run UUID"},
+          "body_markdown": {"type": "string", "description": "Comment body (Markdown)"},
+          "access_token": {"type": "string", "description": "Bearer token (optional)"}
+        },
+        "required": ["run_id", "body_markdown"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "comment_id": {"type": "string"},
+          "thread_id": {"type": "string"},
+          "error": {"type": "string"}
         }
       }
     }

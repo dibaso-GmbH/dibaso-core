@@ -1,7 +1,7 @@
 # MCP Tool Catalog
 
 **Audience:** developers, integrators, AI agents  
-**Last reviewed:** 2026-03-20
+**Last reviewed:** 2026-11-23
 
 ## Purpose
 
@@ -146,6 +146,167 @@ Resolve a pending HITL duplicate review.
 **Notes:**
 - Only valid when the referenced `hitl_request` has `status=PENDING`.
 - `create_new_at_new_location` forces creation of a new party; `cancel` rejects the request.
+
+---
+
+## Workflow Orchestration Tools
+
+These tools expose the native workflow engine (`libs/dibaso_workflows`) to MCP
+clients. All queries run under `rls_connection` with the caller's security
+context. Run/task/event identifiers are UUID strings. "Not found" conditions
+are returned as `{"error": "<message>"}` rather than raised. If the server's
+database pool is not initialised, every tool raises `DB_NOT_READY`.
+
+### `start_workflow`
+
+Start a run of the latest enabled workflow definition for a slug.
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `slug` | `string` | yes | Workflow definition slug |
+| `input_json` | `object` | no | Run input payload |
+| `trigger_kind` | `string` | no | Trigger kind (default `API`) |
+| `primary_resource_urn` | `string` | no | URN of the primary business resource |
+| `idempotency_key` | `string` | no | Client idempotency key |
+| `access_token` | `string` | no | Bearer token |
+
+**Output:**
+```json
+{"run_id": "uuid", "slug": "string", "status": "QUEUED"}
+```
+
+**Notes:**
+- Selects the highest `version_ordinal` among enabled definitions for `slug`.
+  If none is found it returns `{"error": "No enabled workflow definition for slug=..."}`.
+- Creates the run and the start-node task in `QUEUED` state. The `job_worker`
+  scheduler then picks it up.
+
+---
+
+### `get_workflow_status`
+
+Get a run with its tasks and recent events.
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `run_id` | `string` | yes | Workflow run UUID |
+| `access_token` | `string` | no | Bearer token |
+
+**Output:**
+```json
+{
+  "run": {
+    "run_id": "uuid", "slug": "string", "version": "string", "status": "string",
+    "started_at": "datetime", "ended_at": "datetime | null", "trigger_kind": "string",
+    "collab_thread_id": "uuid | null", "run_revision": "int"
+  },
+  "tasks": [
+    {"task_id": "uuid", "node_key": "string", "status": "string", "actor_kind": "string",
+     "attempt": "int", "started_at": "datetime | null", "ended_at": "datetime | null"}
+  ],
+  "recent_events": [
+    {"event_type": "string", "from_status": "string | null", "to_status": "string | null",
+     "actor": "string", "created_at": "datetime"}
+  ]
+}
+```
+
+**Notes:**
+- Tasks are ordered by creation time. `recent_events` holds the 20 newest
+  `biz_run_event` rows, newest first.
+
+---
+
+### `list_pending_approvals`
+
+List workflow tasks waiting for approval.
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `access_token` | `string` | no | Bearer token |
+
+**Output:**
+```json
+{
+  "pending_approvals": [
+    {"task_id": "uuid", "run_id": "uuid", "node_key": "string",
+     "assignee_ref": "string | null", "slug": "string", "version": "string"}
+  ]
+}
+```
+
+**Notes:**
+- Returns up to 50 tasks in `WAITING_APPROVAL`, oldest first.
+
+---
+
+### `approve_task`
+
+Approve a workflow task that is waiting for approval.
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `task_id` | `string` | yes | Task UUID |
+| `reason` | `string` | no | Approval rationale (recorded on the event) |
+| `evidence_ref` | `string` | no | Reference to supporting evidence |
+| `access_token` | `string` | no | Bearer token |
+
+**Output:**
+```json
+{"task_id": "uuid", "status": "APPROVED"}
+```
+
+**Notes:**
+- Only transitions tasks currently in `WAITING_APPROVAL`. Otherwise it returns
+  `{"error": "Task ... not found or not in WAITING_APPROVAL state"}`.
+- Appends a `TASK_APPROVED` event with `reason` / `evidence_ref`. The actor is
+  the caller's principal.
+
+---
+
+### `rewind_run`
+
+Rewind a workflow run so it resumes from a specific node.
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `run_id` | `string` | yes | Workflow run UUID |
+| `from_node_key` | `string` | yes | Node to re-execute from |
+| `mode` | `string` | no | Rewind mode, recorded on the event (default `reset_downstream`) |
+| `reason` | `string` | no | Rewind rationale |
+| `access_token` | `string` | no | Bearer token |
+
+**Output:**
+```json
+{"run_id": "uuid", "run_revision": "int", "from_node_key": "string"}
+```
+
+**Notes:**
+- Increments `run_revision` and sets the run to `RUNNING`.
+- Cancels non-terminal tasks for `from_node_key` and queues a fresh task for that node.
+- Appends a `RUN_REWOUND` event. History is never rewritten.
+
+---
+
+### `add_workflow_comment`
+
+Add a comment to a workflow run's collaboration thread.
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `run_id` | `string` | yes | Workflow run UUID |
+| `body_markdown` | `string` | yes | Comment body (Markdown) |
+| `access_token` | `string` | no | Bearer token |
+
+**Output:**
+```json
+{"comment_id": "uuid", "thread_id": "uuid"}
+```
+
+**Notes:**
+- Requires the run to have a `collab_thread_id`. Otherwise it returns `{"error": ...}`.
+- Goes through `dibaso_collaboration.services.add_comment_with_event`, so the
+  normal notification pipeline applies.
 
 ---
 

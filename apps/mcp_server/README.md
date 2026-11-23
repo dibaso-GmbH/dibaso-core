@@ -41,6 +41,12 @@ docker build -f apps/mcp_server/Dockerfile -t dibaso/mcp-server:local .
 | `customer_preview_create` | Master Data | Dry-run create to detect duplicates |
 | `customer_commit_create` | Master Data | Create or merge a customer contact |
 | `customer_resolve_duplicate` | Master Data | Resolve a pending HITL review |
+| `start_workflow` | Workflows | Start a run of the latest enabled definition for a slug |
+| `get_workflow_status` | Workflows | Run status, tasks, and the 20 most recent events |
+| `list_pending_approvals` | Workflows | Tasks in `WAITING_APPROVAL` (up to 50) |
+| `approve_task` | Workflows | Approve a task waiting for approval |
+| `rewind_run` | Workflows | Re-queue a run from a given node (bumps `run_revision`) |
+| `add_workflow_comment` | Workflows | Comment on a run's collaboration thread |
 | `check_inventory_levels` | Inventory | Check item levels across warehouses |
 | `generate_unpaid_invoice_report` | Invoicing | Report unpaid invoices |
 

@@ -1,6 +1,6 @@
 # Migration 0007 — Deferrable FKs for PK Rename
 
-**Plan reference**: [_devel/120_critical_review_remediation_plan.yaml](../../_devel/120_critical_review_remediation_plan.yaml) phase P3.
+**Plan reference**: [_devel/archive/120_critical_review_remediation_plan.yaml](../../_devel/archive/120_critical_review_remediation_plan.yaml) phase P3.
 
 ## Purpose
 
@@ -90,5 +90,5 @@ so this is also the gate for marking the rollout complete.
 
 ## See also
 
-* [_devel/100_ui_runtime_ownership_cutover_plan.yaml](../../_devel/100_ui_runtime_ownership_cutover_plan.yaml) — the parent plan that introduced PK rename.
+* [_devel/archive/100_ui_runtime_ownership_cutover_plan.yaml](../../_devel/archive/100_ui_runtime_ownership_cutover_plan.yaml) — the parent plan that introduced PK rename.
 * [apps/core_api/alembic/versions/0007_deferrable_fk_for_pk_rename.py](../../apps/core_api/alembic/versions/0007_deferrable_fk_for_pk_rename.py)

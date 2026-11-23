@@ -46,11 +46,15 @@ git commit -m "chore: regenerate skill registry catalogs"
 ## Hand-curated skills
 
 These skills live under `docs/agents/skills/` and are referenced by
-`.github/copilot-instructions.md`. They are not part of the extracted
-catalogs above.
+`.github/copilot-instructions.md` and `CLAUDE.md`. They are not part of the
+extracted catalogs above.
 
 | Skill | File | Purpose |
 |-------|------|---------|
 | Lessons-learned discipline | [skills/lessons_learned_discipline.md](skills/lessons_learned_discipline.md) | Mandatory append-only log of AI errors; defines entry schema. |
-| Generic entity UI runtime pattern | [skills/entity_ui_runtime_pattern.md](skills/entity_ui_runtime_pattern.md) | How to register a new entity in `dibaso_ui_runtime`. (Lands with phase P10 of [_devel/010_execution_plan.yaml](../../_devel/010_execution_plan.yaml).) |
+| Agentic workflow pattern | [skills/agentic_workflow_pattern.md](skills/agentic_workflow_pattern.md) | `agent_tool` steps, the tool registry, web/shell agent tools; read-only vs mutating capabilities, budgets, egress allowlist, gVisor shell sandbox. |
+| Workflow engine pattern | [skills/workflow_engine_pattern.md](skills/workflow_engine_pattern.md) | Rules for `libs/dibaso_workflows`: status enums, `sql_status_list`, deterministic zone, interpreter versioning, append-only history. |
+| Generic entity UI runtime pattern | [skills/entity_ui_runtime_pattern.md](skills/entity_ui_runtime_pattern.md) | How to register a new entity in `dibaso_ui_runtime` (see [_devel/archive/010_execution_plan.yaml](../../_devel/archive/010_execution_plan.yaml) for the original plan). |
+| Frontend i18n pattern | [skills/frontend_i18n_pattern.md](skills/frontend_i18n_pattern.md) | No hardcoded strings in `ui_shell` / `packages/*`; `owner.surface.element` keys; snapshot-scoped label bundles; first-paint locale. |
 | UI rendering verification | [skills/ui_rendering_verification.md](skills/ui_rendering_verification.md) | DOM-first verification protocol for UI bugs; bans declaring "no rendering bug" from DB/API evidence; caps retries at one. |
+| Rust bindings pattern | [skills/rust_bindings_pattern.md](skills/rust_bindings_pattern.md) | When to use `dibaso_rust`, the Python-facade-with-fallback pattern, the 2× speed-up bar, parity tests. |
