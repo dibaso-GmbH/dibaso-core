@@ -64,4 +64,4 @@ hardcoded strings.
 - `docs/development/localisation.md` — "Frontend i18n (UI shell)"
   section.
 - `apps/ui_shell/README.md` — i18n section.
-- `.github/copilot-instructions.md` — "Frontend i18n (UI shell)" rules.
+- `.github/instructions/frontend-i18n.instructions.md` — "Frontend i18n (UI shell)" rules.

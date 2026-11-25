@@ -61,5 +61,5 @@ generic entity UI runtime. It owns:
 - [_devel/archive/010_execution_plan.yaml](../../_devel/archive/010_execution_plan.yaml)
 - [LESSONS_LEARNED.md](../../LESSONS_LEARNED.md)
 - [docs/agents/skills/lessons_learned_discipline.md](../../docs/agents/skills/lessons_learned_discipline.md)
-- [.github/copilot-instructions.md](../../.github/copilot-instructions.md)
-  — "Generic entity UI runtime" section
+- [.github/instructions/entity-ui-runtime.instructions.md](../../.github/instructions/entity-ui-runtime.instructions.md)
+  — generic entity UI runtime rules

@@ -14,9 +14,9 @@ Thanks for considering a contribution.
   The file is append-only.
 - Framework-level entity UI runtime code lives in
   `libs/dibaso_ui_runtime`. Example domain plugins (e.g. customer)
-  live in `libs/dibaso_examples`. Do not mix the two — see the
-  "Generic entity UI runtime" section of
-  [.github/copilot-instructions.md](.github/copilot-instructions.md).
+  live in `libs/dibaso_examples`. Do not mix the two — see
+  [.github/instructions/entity-ui-runtime.instructions.md](.github/instructions/entity-ui-runtime.instructions.md).
+  All AI-agent rules: [AGENTS.md](AGENTS.md).
 
 ## `_devel/` planning taxonomy
 

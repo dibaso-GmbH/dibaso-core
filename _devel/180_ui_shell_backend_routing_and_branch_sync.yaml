@@ -1,0 +1,223 @@
+# 180 — UI shell backend routing, unified approvals, demo workflow seed
+#
+# Trigger: user screenshot of http://localhost:4173/workflows on the dev-fast
+# stack (2026-11-25): "Failed to load workflows: 500", approvals panel
+# "The requested resource was not found.", banner "Enterprise Core is
+# currently unavailable", "Keine Workflow-Definitionen registriert".
+#
+# All findings come from read-only code reading. Nothing was changed, built or
+# run while writing this plan. I have not observed the rendered DOM beyond the
+# user's screenshot. Verification is incomplete.
+
+status: PROPOSED
+created: 2026-11-25
+revised: 2026-11-25   # rev 2: user answers to Q1-Q5 incorporated
+owner: claude-code session (awaiting user approval of phases A-D)
+
+findings:
+
+  F1_workflows_500:
+    symptom: "Failed to load workflows: 500"
+    cause: >
+      The workflows and workflow-run loaders fetch `/api/v1/...`. The only
+      backend proxy route is `/api/backend/[...path]`, which every other caller
+      uses. No route matches, and the ui-shell server logs
+      `TypeError: fetch failed`. Wrong since the initial commit (337cab0).
+    evidence:
+      - "apps/ui_shell/src/routes/(app)/workflows/+page.server.ts:4"
+      - "apps/ui_shell/src/routes/(app)/workflow-runs/[id]/+page.server.ts:4"
+      - "apps/ui_shell/src/routes/api/backend/[...path]/+server.ts"
+      - "apps/ui_shell/src/lib/api/client.ts:1  API_BASE = '/api/backend'"
+
+  F2_approvals_404:
+    symptom: "Genehmigungen: The requested resource was not found."
+    cause: >
+      ApprovalDrawer and tasks/[taskId] call
+      `/v1/examples/master-data/hitl/{pending,approve,reject}` via
+      `/api/backend`, which always proxies to core-api. Those routes exist only
+      in agent-api, and the UI shell has no server-side path to agent-api.
+      Caddy routes by hostname; the server-side proxy does not use that.
+    evidence:
+      - "apps/ui_shell/src/lib/components/ApprovalDrawer.svelte:21,31,40"
+      - "apps/ui_shell/src/routes/(app)/tasks/[taskId]/+page.svelte:13,26"
+      - "apps/agent_api/src/agent_api/master_data_chat.py:21,315,349,362"
+      - "apps/ui_shell/src/lib/server/backend.ts:2 (core-api base only)"
+
+  F3_enterprise_core_banner:
+    symptom: "Enterprise Core is currently unavailable" (warning variant)
+    cause: >
+      The browser fetches `${VITE_DIBASO_API_BASE_URL}/diagnostics/services`.
+      VITE_* is compiled in at build time and the ui-shell Dockerfile passes no
+      build arg. Even with localhost:8010 compiled in, the request is
+      cross-origin and CORS only allows https://app.dibaso.test. The fetch
+      fails, `services` stays empty, and the banner reads that as
+      "enabled + unhealthy". Proof: the user's .env had
+      DIBASO_ENTERPRISE_CORE_ENABLED=false, which would render the
+      "disabled" info variant had the data arrived.
+    evidence:
+      - "apps/ui_shell/src/routes/+layout.svelte:41-42"
+      - "apps/ui_shell/src/lib/stores/serviceAvailability.ts:25-55"
+      - "apps/ui_shell/src/lib/components/ServiceAvailabilityBanner.svelte:9-19"
+
+  F4_no_workflow_definitions:
+    cause: >
+      Partly F1. Separately, nothing seeds workflow definitions:
+      core_api/seed_demo.py only applies extension demo_seed SQL.
+      `dibaso_composition.workflow_definitions.ensure_core_workflow_definition`
+      already does idempotent, compile-validated, tenant-scoped registration,
+      but hardcodes source_kind='CORE'.
+
+  F5_approvals_incomplete:
+    cause: >
+      The "Genehmigungen" panel lists only master-data HITL requests
+      (agent-api, workflow.hitl_request). Workflow tasks in WAITING_APPROVAL
+      (core-api) are never shown. core-api has approve/reject routes
+      (POST /v1/workflow-tasks/{id}/approve|reject) but NO list route. The only
+      list query is inline SQL in the MCP tool `list_pending_approvals`.
+    evidence:
+      - "apps/core_api/src/core_api/workflow_api.py (no GET pending-task route)"
+      - "apps/mcp_server/src/mcp_server/main.py list_pending_approvals (inline SQL)"
+
+  F6_hardcoded_strings:
+    cause: "User-visible English strings outside the i18n catalogs (frontend i18n rule)."
+    evidence:
+      - "ServiceAvailabilityBanner.svelte:14,16 (both banner texts)"
+      - "workflows/+page.server.ts:6 'Failed to load workflows: …'"
+      - "workflow-runs/[id]/+page.server.ts:6 'Failed to load run: …'"
+      - "Catalogs: libs/dibaso_common/src/dibaso_common/ui_messages/{en,de}.json; t() supports {param} interpolation (apps/ui_shell/src/lib/stores/i18n.ts:30-47)"
+
+  F7_missing_workflow_ui_features:
+    note: >
+      Found while reading; not part of this plan's fixes. workflows/+page.svelte
+      links each row to `/workflows/{slug}/runs`, but that route does not exist
+      (only workflow-runs/[id]). core-api has no "list runs for slug" endpoint,
+      and the UI cannot start a run. See open item O2.
+
+decisions:  # user answers 2026-11-25
+  Q1_seed_example_workflows: "YES: the dev demo seed registers example workflow definitions."
+  Q2_enterprise_core: >
+    YES, enable it. The user sets DIBASO_ENTERPRISE_CORE_ENABLED=true in their
+    own .env (Claude does not edit .env). How to emulate Enterprise Core,
+    e.g. driven by a coding agent, stays OPEN (O1).
+  Q3_approvals: "Show everything (master-data HITL + workflow approvals). Layout is reworked later; keep it minimal."
+  Q4_i18n: "YES: fix the hardcoded strings."
+  Q5_order_scope: "User asked for a recommendation based on scope and best practice; see recommendation below."
+
+branch_sync:
+  status: DONE
+  result: >
+    2026-11-25: fetched via the gh credential helper and ran
+    `git rebase --autostash origin/main`. No conflicts (remote commits touched
+    only PLAN.md). Pushed 28db930..e716ba6. User's uncommitted changes
+    restored, not pushed.
+
+recommendation:  # answer to Q5
+  summary: >
+    Four small phases, one commit each, in dependency order: wiring bugs
+    first, then the new capability, then data. Each commit is independently
+    reviewable and revertible, and no commit mixes UI bug fixes with schema,
+    API or seed changes.
+  rationale:
+    - "Bug fixes before features: A and B make the existing UI work as designed; C and D add behaviour."
+    - "Shared logic in one place: the new pending-approvals list goes into dibaso_workflows.control, used by core-api AND the MCP tool. Same pattern as e2dc58e, so the two cannot drift."
+    - "Seed data last: it changes database contents on every dev-fast start, so it should land on top of working UI and API code."
+    - "This plan file is committed together with Phase A, so the decision record lives in the repo (_devel taxonomy)."
+    - "No pushes until the user has reviewed each phase in the browser (rule 5: I cannot verify the DOM)."
+
+phases:
+  # One file per step, applied in order after approval. Nothing is built, run
+  # or verified by me afterwards unless the user asks.
+
+  A_wiring_and_i18n:
+    commit: "fix(ui-shell): route workflow loaders and service availability through the backend proxy; localise errors"
+    steps:
+      - {id: A1, file: "libs/dibaso_common/src/dibaso_common/ui_messages/en.json",
+         change: "Add page.workflows.error.load ('Failed to load workflows ({status})'), page.workflow_run.error.load, service.enterprise_core.unavailable, service.enterprise_core.disabled."}
+      - {id: A2, file: "libs/dibaso_common/src/dibaso_common/ui_messages/de.json", change: "Same keys, German."}
+      - {id: A3, file: "apps/ui_shell/src/routes/(app)/workflows/+page.server.ts",
+         change: "fetch('/api/backend/v1/workflows?page=1&page_size=50'); return {errorKey, errorStatus} instead of an English string."}
+      - {id: A4, file: "apps/ui_shell/src/routes/(app)/workflows/+page.svelte", change: "Render $t(data.errorKey, {status: data.errorStatus})."}
+      - {id: A5, file: "apps/ui_shell/src/routes/(app)/workflow-runs/[id]/+page.server.ts", change: "Path /api/backend/v1/workflow-runs/{id}; errorKey/errorStatus."}
+      - {id: A6, file: "apps/ui_shell/src/routes/(app)/workflow-runs/[id]/+page.svelte", change: "Render the localised error."}
+      - {id: A7, file: "apps/ui_shell/src/routes/+layout.svelte", change: "fetchServiceAvailability('/api/backend'): same-origin, server-side proxied, no VITE_* or CORS dependency."}
+      - {id: A8, file: "apps/ui_shell/src/lib/stores/serviceAvailability.ts", change: "A failed fetch (error set) must not count as 'Enterprise Core unavailable'. Only real probe data drives the banner."}
+      - {id: A9, file: "apps/ui_shell/src/lib/components/ServiceAvailabilityBanner.svelte", change: "Use $t('service.enterprise_core.unavailable' | '.disabled')."}
+      - {id: A10, file: "_devel/180_ui_shell_backend_routing_and_branch_sync.yaml", change: "Set status IN_PROGRESS and commit with this phase."}
+
+  B_agent_api_proxy:
+    commit: "fix(ui-shell): proxy master-data HITL calls to agent-api"
+    steps:
+      - {id: B1, file: "apps/ui_shell/src/lib/server/backend.ts",
+         change: "AGENT_BASE = process.env.DIBASO_AGENT_API_BASE_URL || 'http://agent-api:8020'; proxyBackend(event, path, base = BACKEND_BASE). Existing behaviour unchanged."}
+      - {id: B2, file: "apps/ui_shell/src/routes/api/agent/[...path]/+server.ts (new)", change: "Mirror of the backend route, calling proxyBackend(event, path, AGENT_BASE)."}
+      - {id: B3, file: "apps/ui_shell/src/lib/api/client.ts", change: "Export AGENT_API_BASE = '/api/agent'; optional base parameter on apiGet/apiPost (default API_BASE)."}
+      - {id: B4, file: "apps/ui_shell/src/routes/(app)/tasks/[taskId]/+page.svelte", change: "hitl approve/reject via AGENT_API_BASE."}
+      - {id: B5, file: "compose/docker-compose.yml", change: "ui-shell env DIBASO_AGENT_API_BASE_URL: http://agent-api:8020 (explicit)."}
+    note: "ApprovalDrawer is rewritten in C3 and switches to AGENT_API_BASE there."
+
+  C_unified_approvals:
+    commit: "feat(workflows): list pending workflow approvals; show them with master-data HITL in the approvals panel"
+    steps:
+      - {id: C1, file: "libs/dibaso_workflows/src/dibaso_workflows/control.py",
+         change: "Add list_pending_approvals(pool, ctx, *, limit=50) → task_id, run_id, node_key, assignee_ref, slug, version, created_at. Status via TaskStatus.WAITING_APPROVAL (enum, parameterised)."}
+      - {id: C2, file: "apps/core_api/src/core_api/workflow_api.py",
+         change: "GET /v1/workflow-tasks/pending-approvals → control.list_pending_approvals (thin adapter, like approve/rewind)."}
+      - {id: C3, file: "apps/ui_shell/src/lib/components/ApprovalDrawer.svelte",
+         change: >
+           Load both sources in parallel: agent-api /v1/examples/master-data/hitl/pending
+           (via AGENT_API_BASE) and core-api /v1/workflow-tasks/pending-approvals.
+           Merge them into one list with kind 'master_data' | 'workflow'. Approve/reject
+           dispatch by kind (workflow: POST /v1/workflow-tasks/{id}/approve|reject).
+           If one source fails, still show the other plus a per-source error.
+           Minimal layout (user: layout later)."}
+      - {id: C4, file: "libs/dibaso_common/src/dibaso_common/ui_messages/{en,de}.json", change: "Labels for the workflow item (e.g. approval.item.workflow '{slug} · {node_key}') and the per-source load error."}
+      - {id: C5, file: "apps/mcp_server/src/mcp_server/main.py",
+         change: "list_pending_approvals tool calls control.list_pending_approvals. Output unchanged; created_at is additive."}
+      - {id: C6, file: "docs/mcp/tool_catalog.md + apps/mcp_server/public_catalog.json", change: "Only if C5 adds created_at to the MCP output (CLAUDE.md MCP rule)."}
+    security_note: >
+      The REST approve route keeps segregation of duties (shared
+      control.approve_task). The MCP approval gate (default OFF) is untouched;
+      this phase only adds a READ endpoint and UI.
+
+  D_demo_workflow_seed:
+    commit: "feat(dev): seed example workflow definitions for the demo tenant"
+    steps:
+      - {id: D1, file: "libs/dibaso_composition/src/dibaso_composition/workflow_definitions.py",
+         change: "ensure_core_workflow_definition gets source_kind: str = 'CORE' (backwards compatible) so examples are stored as source_kind='EXAMPLE', not posing as platform CORE definitions."}
+      - {id: D2, file: "apps/core_api/src/core_api/seed_demo.py",
+         change: >
+           After the extension SQL seeds (same DIBASO_DEMO_SEED gate), register every
+           examples/workflows/*.yaml for the demo tenant 00000000-0000-0000-0000-000000000001
+           (as the existing bank-account demo seed does). Use metadata.slug/version,
+           source_kind='EXAMPLE', principal 'demo-seed'. extension-approval stays CORE
+           (seeded by the existing helper). Idempotent via definition_hash. A file that
+           fails to compile is logged and skipped, so it never aborts the migrator."}
+    seeded_slugs: [agentic-research, ai-extract-company-facts, customer-dedupe-extension-pivot, product-development-new-item, extension-approval]
+    note: "agentic-research and ai-extract-company-facts need the vLLM endpoint / egress allowlist to RUN. Registering them is harmless."
+
+open_items:
+  O1_enterprise_core_emulation: >
+    OPEN by user decision. How Enterprise Core should be emulated for
+    development (static mock, current vLLM-backed RAG mock, or an emulator
+    driven by a coding agent behind the same contract) is to be designed
+    separately. Until then: user sets DIBASO_ENTERPRISE_CORE_ENABLED=true in
+    .env. With A7/A8 in place and the mock running in dev-fast, the banner is
+    driven by the mock's real health.
+  O2_workflow_run_ui: >
+    F7: the run list per workflow (/workflows/{slug}/runs, UI route + core-api
+    list endpoint) and a "start run" action are missing. Proposal: a separate
+    plan after this one.
+  O3_localised_dates: >
+    workflows/+page.svelte and ApprovalDrawer use raw
+    toLocaleDateString/toLocaleString. The localisation rule asks for the
+    shared formatters. Small; can join phase A if the user wants.
+
+suggested_gates_not_run:
+  # For the user to run, or to ask me to run. Not part of done_when.
+  - "Phase A/B/C UI: corepack pnpm --filter @dibaso/ui-shell check, and .venv/bin/python3 scripts/check_no_hardcoded_strings.py"
+  - "Phase C/D backend: .venv/bin/python -m pytest tests/lint tests/unit -q"
+  - "All phases: ./scripts/dev_fast_up.sh, then open /workflows and the Genehmigungen panel in the browser"
+
+done_when:
+  - "Phases A-D applied as four separate commits, each after the user approved the plan."
+  - "O1-O3 recorded and either scheduled or closed by the user."

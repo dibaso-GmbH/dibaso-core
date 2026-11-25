@@ -1,0 +1,230 @@
+# 181 — Repo-specific contract graph, enforced by CI on every change
+#
+# PRIORITY: HIGHEST (user decision 2026-11-25). Plan 180 (UI routing fixes)
+# is deferred until phases P1-P2 here land, so that 180's fixes are proven by
+# the gate (baseline shrinks) instead of by an agent's word.
+#
+# Rationale (research summary, see chat 2026-11-25): published code-graph work
+# (RepoGraph ICLR'25, LocAgent ACL'25, KGCompass) improves *localization* in
+# single-language repos with modest absolute gains. This repo's failures are
+# mostly cross-boundary CONTRACT breaks (TS->proxy->service URLs, service
+# ownership, package closure, duplicated logic, Dockerfile/compose patterns,
+# docs<->code). Those are cheap to extract deterministically and to check in
+# CI, which matches the repo invariant "AI proposes; deterministic gates
+# decide".
+#
+# All facts below come from read-only exploration. Nothing was changed, built
+# or run.
+
+status: PROPOSED
+created: 2026-11-25
+priority: highest
+owner: claude-code session (awaiting user approval)
+defers: "_devel/180_ui_shell_backend_routing_and_branch_sync.yaml (until P2 done)"
+
+# ─────────────────────────────────────────────────────────────────────────────
+critical_findings:
+
+  CF1_actions_disabled:
+    fact: >
+      GitHub Actions is DISABLED for dibaso-GmbH/dibaso-core
+      (GET /repos/.../actions/permissions -> {"enabled": false}). All 62
+      workflow runs ever are Dependabot updates. ci, python-ci, frontend-ci,
+      e2e-scenarios, codeql and release have NEVER run.
+    consequence: >
+      No ruff, test, lint or gate has ever executed in CI. Every "CI enforces
+      X" statement in docs and LESSONS_LEARNED is untrue. A new gate is
+      worthless until this changes.
+
+  CF2_no_branch_protection:
+    fact: "main: 'Branch not protected' (HTTP 404); no rulesets returned."
+    consequence: "Even running checks could not block a merge."
+
+  CF3_advisory_forever:
+    fact: >
+      e2e-scenarios.yml (`continue-on-error: true`, "remove once suite is
+      stable") and the ci.yml lint-imports job (`continue-on-error: true`,
+      "bring-up window") are permanently advisory.
+
+  CF4_first_run_will_likely_be_red:
+    fact: >
+      reusable-python-ci.yml syncs with
+      `--no-install-package dibaso-rust-bindings`, while dibaso-common
+      hard-imports dibaso_rust (LESSONS_LEARNED 2026-05-29). Unit tests are
+      therefore expected to fail on the first CI run. Not verified (CI never ran).
+    consequence: "Enabling Actions needs a triage step before any check can be required."
+
+# ─────────────────────────────────────────────────────────────────────────────
+design:
+
+  principle: >
+    Declared intent (small, human-reviewed manifest) is compared against
+    extracted facts (deterministic, static, no network, no Docker). Any
+    mismatch fails CI. The extracted graph is committed as a snapshot, so
+    every PR shows its contract changes as a reviewable diff, like a lockfile.
+
+  components:
+    manifest: >
+      contracts/topology.yaml (NEW, human-owned, CODEOWNERS-protected):
+      services (name, uv package, port); UI proxy prefixes -> target service
+      (/api/backend -> core-api; /api/agent -> agent-api once plan 180 B lands;
+      /api/session -> ui-shell itself); table write owners (table -> allowed
+      modules); Dockerfile template rules; doc artifacts to keep in sync.
+    extractor: >
+      scripts/contract_graph/ (NEW Python package, stdlib + pyyaml only, same
+      layout style as scripts/skill_extractor/). CLI:
+      `python -m scripts.contract_graph extract|check|query`.
+    snapshot: "contracts/graph.json: nodes and edges, sorted, deterministic, committed."
+    baseline: >
+      contracts/baseline.json: known violations by rule ID + location. CI fails
+      on any violation NOT in the baseline (ratchet). Entries may only be
+      removed, never added, without a CODEOWNERS-approved diff.
+    ci_job: "`contract-graph` job in ci.yml: python + pyyaml only, a few seconds, no uv sync. Becomes a required check."
+
+  graph_model:
+    nodes: [service, route, ui_call, ui_page, ui_link, package, module, table, dockerfile, compose_service, mcp_tool, doc_artifact]
+    edges:
+      - "service -SERVES-> route        (FastAPI decorators + include_router resolution, AST)"
+      - "ui_call -TARGETS-> route       (literal/template-literal paths + proxy prefix from manifest)"
+      - "ui_link -TARGETS-> ui_page     (href literals vs SvelteKit routes dir; (group) and [param] aware)"
+      - "service -INSTALLS-> package    (uv.lock closure)"
+      - "module -IMPORTS-> package      (AST)"
+      - "module -WRITES-> table         (INSERT/UPDATE/DELETE in Python string literals, AST)"
+      - "mcp_tool -DOCUMENTED_IN-> doc_artifact"
+
+  rules:  # stable IDs; each lists which past defects it would have caught
+    CG-ROUTE-001:
+      check: "Every UI/package HTTP call resolves to a route served by the service its proxy prefix targets (method + path template; params normalised, query stripped)."
+      would_have_caught: ["/api/v1/workflows 500 (plan 180 F1)", "hitl calls proxied to core-api, served only by agent-api (F2)"]
+    CG-ROUTE-002:
+      check: "Every internal href in .svelte files resolves to an existing SvelteKit page."
+      would_have_caught: ["/workflows/{slug}/runs dead link (plan 180 F7)"]
+    CG-ROUTE-003:
+      check: "Calls with a non-literal base (e.g. fetch(`${x}${p}`)) need a `// contract: base=<prefix>` annotation or a baseline entry. Unknown bases are not silently skipped."
+      would_have_caught: ["VITE-based /diagnostics/services fetch, flagged for review (F3)"]
+    CG-PKG-001:
+      check: "Each service's uv.lock closure covers every import its closure executes (moves tests/lint/test_workspace_dependency_closure.py logic into the tool)."
+      would_have_caught: ["sqlglot / jsonschema / packaging / docker / dibaso_composition (commit e716ba6)"]
+      note: "Needs the synced venv for import->distribution mapping, so it runs in the python-ci job, not the light job."
+    CG-DATA-001:
+      check: "A table is written only by modules declared as its owners in topology.yaml."
+      would_have_caught: ["MCP tools re-implementing approve/rewind SQL (commit 2dc0515)"]
+      current_state: >
+        From read-only grep: workflow.biz_task_instance is written by
+        core_api/workflow_api, job_worker/workflow_jobs, dibaso_workflows
+        control/launcher/scheduler. workflow.biz_workflow_run is also written by
+        dibaso_composition/api. workflow.hitl_request by agent_api, mcp_server
+        and dibaso_examples/ui_action_flows. These go into the baseline; owner
+        declarations are a user decision (Q3).
+    CG-INFRA-001:
+      check: "Every Python service Dockerfile follows the template: COPY crates, COPY Cargo.toml, uv sync --frozen --package <its package>."
+      would_have_caught: ["COPY crates fixed in 1 of 6 Dockerfiles; mock using pip (commit e716ba6)"]
+    CG-INFRA-002:
+      check: "Compose overlays clearing a list (profiles, ports, ...) must use `!reset`; a plain `[]` override is flagged."
+      would_have_caught: ["dev-fast `profiles: []` not starting job-worker/mock"]
+    CG-DOC-001:
+      check: "The @mcp.tool() set (AST) == tool names in apps/mcp_server/public_catalog.json == `### <tool>` headings in docs/mcp/tool_catalog.md."
+      would_have_caught: ["MCP docs listing 6 of 12 tools (commit d102c7c)"]
+
+  explicitly_not_covered:  # needs a running system; see P8 / open item O2
+    - "Build-time env semantics (VITE_*), CORS"
+    - "Third-party version drift (OTel exporter removal)"
+    - "DB constraint vs insert logic (rewind iteration collision)"
+    - "Rendered DOM correctness"
+
+  known_limits:
+    - "TS/Svelte extraction is regex-based (no Node dependency). Template literals map ${...} to a path param. Dynamic paths need annotations."
+    - "SQL extraction sees literal SQL only; ORM/SQLAlchemy Core writes need a later extension."
+    - "Static route resolution covers APIRouter(prefix)+decorators and include_router(symbol). Factories (build_router, build_omnibar_router) are resolved by an explicit mapping in topology.yaml."
+
+# ─────────────────────────────────────────────────────────────────────────────
+phases:  # one commit per phase, one file at a time; nothing run by Claude unless asked
+
+  P0_prerequisites:
+    who: user (repository admin)
+    blocking: true
+    steps:
+      - "Enable GitHub Actions for the repository (Settings -> Actions -> General)."
+      - "Let ci run once on main. Triage the first result. If red (expected, CF4), I write a small separate fix plan before anything else."
+      - "Create a ruleset for main requiring `ci / contract-graph` (after P7) plus the already-documented required checks once green."
+    note: "Claude does not change repository settings; these are outward-facing admin actions."
+
+  P1_skeleton:
+    commit: "feat(contracts): contract graph skeleton, topology manifest, CLI"
+    files:
+      - "contracts/topology.yaml: services, proxy prefixes, router factory mapping; table owners initially empty"
+      - "scripts/contract_graph/__init__.py, __main__.py (CLI: extract | check | query)"
+      - "scripts/contract_graph/model.py: node/edge dataclasses, deterministic JSON serialisation"
+      - "scripts/contract_graph/README.md: purpose, rule list, how to add an annotation or baseline entry"
+
+  P2_routes:
+    commit: "feat(contracts): route graph + CG-ROUTE-001/002/003"
+    files:
+      - "scripts/contract_graph/extract_py_routes.py"
+      - "scripts/contract_graph/extract_ui_calls.py (apiGet/apiPost/apiRequest/fetch/EventSource + href)"
+      - "scripts/contract_graph/rules_routes.py"
+      - "contracts/baseline.json: seeded with the current violations (expected to include the plan-180 bugs)"
+    then: "Plan 180 phases A/B are implemented next; each fix removes its baseline entries."
+
+  P3_packages:
+    commit: "refactor(contracts): move service import-closure check into the contract graph (CG-PKG-001)"
+    files:
+      - "scripts/contract_graph/extract_packages.py + rules_packages.py"
+      - "tests/lint/test_workspace_dependency_closure.py: becomes a thin call into the tool, or is removed (Q2)"
+
+  P4_data_ownership:
+    commit: "feat(contracts): table write ownership (CG-DATA-001)"
+    files:
+      - "scripts/contract_graph/extract_sql_writes.py + rules_data.py"
+      - "contracts/topology.yaml: table owners per Q3; current multi-writers go into the baseline"
+
+  P5_infra:
+    commit: "feat(contracts): Dockerfile template + compose !reset rules (CG-INFRA-001/002)"
+    files: ["scripts/contract_graph/extract_infra.py + rules_infra.py"]
+
+  P6_docs:
+    commit: "feat(contracts): MCP tool catalog consistency (CG-DOC-001)"
+    files: ["scripts/contract_graph/extract_mcp.py + rules_docs.py"]
+
+  P7_ci_and_review:
+    commit: "ci: contract-graph required job, graph snapshot freshness, code owners for contracts/"
+    files:
+      - ".github/workflows/ci.yml: new `contract-graph` job (extract --check-snapshot, check)"
+      - ".github/workflows/reusable-python-ci.yml: CG-PKG-001 step"
+      - "contracts/graph.json: first committed snapshot"
+      - ".github/CODEOWNERS: /contracts/ -> human owners"
+      - "docs/agents/COMMANDS.md (does not exist yet; CLAUDE.md already points to it): contract-graph commands"
+
+  P8_optional_followups:
+    - "Agent use: document read-only `contract_graph query` (e.g. 'who serves /v1/x', 'who writes table y') as the first lookup instead of loading large docs. Research supports small, targeted context over long context files."
+    - "Measured pilot: replay bugs from LESSONS_LEARNED with and without the query tool (only if the user asks for an evaluation)."
+    - "Separate plan: make e2e-scenarios and lint-imports required (remove continue-on-error) once CI is green. That covers the runtime class the static graph cannot see."
+
+# ─────────────────────────────────────────────────────────────────────────────
+recommendation:
+  order: "P0 (user) -> P1 -> P2 -> plan 180 A/B (proven by baseline shrink) -> P3 -> P4 -> P5 -> P6 -> P7"
+  why:
+    - "P0 is a hard prerequisite: without running, required CI, every gate is decoration (CF1-CF3)."
+    - "P2 has the highest value per effort: it would have caught 4 of today's UI defects, and it turns plan 180 into a measurable baseline reduction."
+    - "Ratchet baseline instead of fix-everything-first: the gate can go live on day one without blocking unrelated work, and regressions are impossible from then on."
+    - "Declared manifest + extracted facts, rather than a generic code-graph product: the checked contracts (proxies, owners, templates) are repo-specific and must be human-decided (invariant: humans decide)."
+
+open_questions:
+  Q1: "P0: will you enable GitHub Actions and set up a ruleset for main? Do you want a separate fix plan for the expected first-run failures (CF4)?"
+  Q2: >
+    Tests for the extractor itself: under the current rules I do not write
+    tests unless you ask. I recommend small fixture tests per extractor (a gate
+    without its own tests drifts silently). Do you want them as part of each
+    phase?
+  Q3: >
+    Table ownership policy for CG-DATA-001. Proposal: workflow.* written only
+    by libs/dibaso_workflows (control/launcher/scheduler); workflow.hitl_request
+    only by agent_api; everything else as found today, via baseline. Accept,
+    or define differently?
+  Q4: "Snapshot contracts/graph.json committed (reviewable diffs, freshness check), or CI artifact only (no diffs)? Recommendation: committed."
+  Q5: "Should plan 180 stay deferred until P2 is done, as recommended?"
+
+done_when:
+  - "P0 completed by the user (Actions enabled, ruleset requiring ci / contract-graph)."
+  - "P1-P7 merged as separate commits; contracts/baseline.json committed and only shrinking."
+  - "Each rule in `rules` implemented with the ID and scope described above."

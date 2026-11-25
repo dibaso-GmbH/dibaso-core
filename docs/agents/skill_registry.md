@@ -46,7 +46,7 @@ git commit -m "chore: regenerate skill registry catalogs"
 ## Hand-curated skills
 
 These skills live under `docs/agents/skills/` and are referenced by
-`.github/copilot-instructions.md` and `CLAUDE.md`. They are not part of the
+`AGENTS.md` and the path-scoped `.github/instructions/*.instructions.md`. They are not part of the
 extracted catalogs above.
 
 | Skill | File | Purpose |
