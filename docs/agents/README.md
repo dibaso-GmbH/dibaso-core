@@ -7,6 +7,8 @@
 This directory contains the guidance programming agents need to extend or modify the framework safely.
 
 ## Start here
+- `AGENTS.md` (repo root): all shared agent rules, loaded by Claude Code and Copilot
+- `docs/agents/COMMANDS.md` and `docs/agents/PLATFORM.md`
 - `docs/agents/checklists/README.md`
 - `docs/agents/examples/README.md`
 - `docs/agents/extension_playbook.md`
