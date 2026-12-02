@@ -1,0 +1,32 @@
+# 189 — Single Rust workspace and crate licences (plan 182 follow-up, cargo-deny 11)
+#
+# Source: cargo-deny report of security run 46911837039 and the repo layout, read 2026-12-02.
+# Nothing run locally.
+
+status: OPEN
+decisions: "User 2026-12-02: approved (third in order). Q1 Apache-2.0. Q2 keep the unused deny.toml allow-list entries."
+created: 2026-12-02
+parent_plan: "_devel/182_first_ci_run_triage.yaml"
+
+facts:
+  - "Two Cargo workspaces: the root Cargo.toml (members crates/dibaso_rust_core, libs/dibaso_rust_bindings) and crates/Cargo.toml (members dibaso_rust_core) with its own crates/Cargo.lock. cargo run inside crates/ builds into crates/target (this caused plan 182 F1)."
+  - "Dependabot watches /crates (.github/dependabot.yml line 39), so its cargo PRs #1, #2, #10, #13 update the second lockfile, not the one CI and the images use."
+  - "The service Dockerfiles `COPY crates /app/crates` and the root Cargo.toml; they do not need crates/Cargo.toml."
+  - "cargo-deny: dibaso_rust_core and dibaso_rust_bindings have no `license` field (unlicensed 4, no-license-field 2); 5 allow-list entries in deny.toml are never used (license-not-encountered, informational)."
+  - "The repository LICENSE is Apache-2.0."
+
+steps:
+  - id: "S1"
+    do: "Remove crates/Cargo.toml and crates/Cargo.lock (the root workspace already contains the crate); point Dependabot's cargo entry to `/`; update crates/README.md if it documents building inside crates/."
+  - id: "S2"
+    do: "Add `license = \"Apache-2.0\"` to both crates (or `license.workspace = true` with [workspace.package] in the root Cargo.toml)."
+  - id: "S3"
+    do: "Trim the unused entries from the deny.toml licence allow-list, or keep them deliberately (Q2)."
+
+open_questions:
+  Q1: "Crate licence Apache-2.0, matching LICENSE (recommended)?"
+  Q2: "deny.toml: keep the unused allow-list entries for future dependencies (recommended) or trim them?"
+  note: "Dependabot's /crates PRs (#1, #2, #10, #13) become obsolete after S1; closing them is your call."
+
+done_when:
+  - "One Cargo workspace and one Cargo.lock; cargo-deny licences clean; rust-bindings CI green."

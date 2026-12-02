@@ -1,0 +1,40 @@
+# 187 — CI workflow hardening (plan 182 follow-up, zizmor 28)
+#
+# Source: zizmor report of security run 46911837039, read 2026-12-02. Nothing run locally.
+
+status: OPEN
+decisions: "User 2026-12-02: approved (second in order). Q1 yes: keep ./ reusable-workflow calls unless GitHub documents the self-repository syntax."
+created: 2026-12-02
+parent_plan: "_devel/182_first_ci_run_triage.yaml"
+
+findings:
+  - id: "W1"
+    rule: "artipacked (12, all workflows with actions/checkout)"
+    fix: "persist-credentials: false on every checkout that does not push (security.yml already does)."
+  - id: "W2"
+    rule: "unpinned-uses (6, e2e-scenarios.yml lines 34, 37, 42, 91, 110, 149)"
+    fix: "Pin to full commit SHAs with a version comment, like the other workflows (Trivy compromise lesson, CVE-2026-33634). Dependabot PR #12 (github-actions group, 11 updates) keeps the pins current afterwards."
+  - id: "W3"
+    rule: "template-injection (3, release.yml lines 42, 59, 62)"
+    fix: "Pass ${{ ... }} values through env: and use \"$VAR\" in the script, never inline expansion."
+  - id: "W4"
+    rule: "excessive-permissions (3, release.yml lines 25-27: contents/id-token/attestations write at workflow level)"
+    fix: "Workflow level `permissions: contents: read`; grant the write scopes only on the job that publishes."
+  - id: "W5"
+    rule: "superfluous-actions (1, release.yml line 98)"
+    fix: "Replace the release action with `gh release create` in a run step (one less third-party action)."
+  - id: "W6"
+    rule: "self-repository (3, ci.yml lines 31, 37, 44: `uses: ./.github/workflows/...`)"
+    fix: "Check the GitHub docs for the self-repository syntax zizmor suggests; adopt it if GitHub supports it, otherwise leave the local reusable-workflow calls as they are (Q1)."
+
+steps:
+  - id: "S1"
+    do: "Apply W1-W5 workflow by workflow (one commit per workflow file)."
+  - id: "S2"
+    do: "Re-capture the security baseline; zizmor findings drop out."
+
+open_questions:
+  Q1: "W6: adopt only if GitHub documents the syntax, otherwise keep `./` (recommended)?"
+
+done_when:
+  - "zizmor: 0 findings (or W6 documented as accepted); all workflows still green."

@@ -1,0 +1,36 @@
+# 190 — Code findings triage: SQL construction, Ruff S, ESLint, small defects (plan 182 follow-up)
+#
+# Source: Opengrep, Ruff S and ESLint reports of security run 46911837039, read 2026-12-02.
+# Nothing run locally.
+
+status: OPEN
+decisions: "User 2026-12-02: approved (fourth in order). Q1: a location-only match gets its own outcome."
+created: 2026-12-02
+parent_plan: "_devel/182_first_ci_run_triage.yaml"
+
+findings:
+  - id: "T1"
+    what: "SQL built from strings: Ruff S608 (25) and Opengrep sqlalchemy-execute-raw-query (11)."
+    where: "core_api workflow_api.py 5, dibaso_workflows control.py 4+2 and scheduler.py 2, dibaso_query_catalog compiler.py 3, dibaso_ui_runtime cascade_discovery.py 3 and delete_service.py 2, dibaso_examples customer_ui_plugin.py 3+1, dibaso_composition preview/runner.py 2, testkit postgres_env.py 2, alembic 0004/0007."
+    fix: "Review each site: values must be bind parameters; identifiers may only come from code constants or catalog metadata (never request input) and go through quote_ident. Fix real injection paths; for safe constant fragments (e.g. statuses.sql_status_list) add a suppression with rule id and reason, which the security gate requires."
+  - id: "T2"
+    what: "Other Ruff S: S607/S603 subprocess (26), S310 urlopen (11), S311 random (9), S104 bind all interfaces (7), S108 /tmp (5), S110/S112 try-except-pass/continue (7), S105-S107 hardcoded password-like strings (3), S101 asserts outside tests (11)."
+    fix: "Same review: fix or suppress with reason; S101 in library code becomes explicit raises where the assert guards behaviour."
+  - id: "T3"
+    what: "ESLint 50: svelte/require-each-key 18, svelte/no-navigation-without-resolve 18, no-explicit-any 9, no-unused-vars 4, valid-prop-names-in-kit-pages 1."
+    fix: "Add keys to {#each}; use resolve() from $app/paths for goto/href; type the anys; remove unused vars. UI-visible changes need DOM evidence (ui-verification)."
+  - id: "T4"
+    what: "apps/mcp_server main.py customer_preview_create: `elif loc` and `else` both set outcome 'created'."
+    fix: "Collapse into one else, unless a location-only match was meant to have its own outcome (Q1)."
+
+steps:
+  - id: "S1"
+    do: "T1 first (highest risk), one module per commit; then T2, T4, T3."
+  - id: "S2"
+    do: "Promote the Ruff S rules that end at zero into the blocking ruff config (select) so they stay at zero."
+
+open_questions:
+  Q1: "T4: should a location-only match (no person) be reported as 'created', or as its own outcome?"
+
+done_when:
+  - "Every T1/T2 site fixed or suppressed with a reason; ESLint 0 errors; baseline re-captured."
