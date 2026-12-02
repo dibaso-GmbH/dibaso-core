@@ -66,6 +66,6 @@ that tool for that tenant. stdout/stderr are tail-captured and size-capped.
 
 ## See also
 
-- Architecture: `_devel/170_extension_approval_via_workflow_engine.yaml` (phase H3)
+- Architecture: `_devel/archive/170_extension_approval_via_workflow_engine.yaml` (phase H3)
 - Code: `libs/dibaso_composition/sandbox/runner.py`, `.../sandbox/shell_tool.py`
 - Agentic overview: `docs/development/agentic-workflows.md`

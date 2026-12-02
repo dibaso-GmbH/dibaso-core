@@ -7,7 +7,7 @@
 Python 3.14 `uv` workspace (members in `pyproject.toml`), pnpm frontend, Cargo workspace for the Rust hot paths.
 
 ```bash
-uv sync --all-packages --no-install-package dibaso-rust-bindings   # setup (as CI does)
+uv sync --all-packages                       # setup incl. Rust bindings (as CI does)
 make doctor                                  # host prerequisite check
 ./scripts/dev_fast_up.sh                     # local stack (UI :4173, core :8010, agent :8020, MCP :8030, Keycloak :8080)
 

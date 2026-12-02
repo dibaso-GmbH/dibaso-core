@@ -1,0 +1,81 @@
+# 182 — Triage of the first CI run ever (PR #25, plan 181 Phase 0)
+#
+# Source: CI run 46884159331 (ci) and 46884159411 (security) on branch
+# ci/phase0-security-stack, read 2026-12-02 via `gh run view --log-failed` and
+# the security-reports artifact. Nothing was changed or run locally.
+
+status: IN_PROGRESS
+created: 2026-12-02
+decisions: "User 2026-12-02: Q1 yes (remove active 170 duplicate, repoint docs), Q2 fix shell=True to argv, Q3 baseline capture allowed, Q4 fix on the PR #25 branch."
+parent_plan: "_devel/181_contract_graph_ci_gates.yaml"
+
+facts:
+  - "The $0 Actions budget does NOT block included compute: every job started and failed inside real steps."
+  - "Skipped as designed: codeql (analyze), dependency-review. ci-release-build skipped because its needs failed."
+  - "security (scan) passed: all 10 reports present, own rule tests green, gitleaks 0 secrets, actionlint 0."
+  - "OSV-Scanner covers uv.lock (207 findings, 111 distinct vulns), pnpm-lock.yaml (55), Cargo.lock (6), requirements.txt (5): dropping pip-audit was right."
+
+phase_A_make_ci_green:  # required checks; one commit
+  - id: "A1"
+    job: "devel-taxonomy"
+    cause: "(1) My plan 180 has unquoted flow mappings with commas: YAML_PARSE_ERROR line 47. (2) PREFIX_REUSE: _devel/170_extension_approval_via_workflow_engine.yaml is byte-identical to its _devel/archive/ copy."
+    fix: "(1) Rewrite plan 180's phases in block style with quoted values (content unchanged). (2) See Q1."
+  - id: "A2"
+    job: "ci-python / lint-and-tests"
+    cause: "'Validate lockfiles' runs python scripts/check_lockfiles.py BEFORE uv sync; the runner Python has no PyYAML."
+    fix: "Move the step after 'Sync Python workspace' and run it as `uv run python scripts/check_lockfiles.py`."
+  - id: "A3"
+    job: "ci-python / integration-docker (and lint-and-tests once A2 is fixed)"
+    cause: "CI runs `uv run pytest`; with --import-mode=importlib the repo root is not on sys.path, so tests importing `scripts.*` fail to collect. Locally `python -m pytest` adds it (the form AGENTS.md prescribes)."
+    fix: "pyproject.toml [tool.pytest.ini_options] pythonpath = [\".\"]: one line, fixes CI, Makefile and every invocation."
+  - id: "A4"
+    job: "ci-python (expected next failure, CF4)"
+    cause: "CI syncs with --no-install-package dibaso-rust-bindings, but dibaso-common hard-imports dibaso_rust."
+    fix: "Drop --no-install-package dibaso-rust-bindings in reusable-python-ci.yml (both syncs; the runner has a Rust toolchain), CONTRIBUTING.md and docs/agents/COMMANDS.md."
+  - id: "A5"
+    job: "ci-frontend / frontend"
+    cause: "actions/setup-node with cache: pnpm runs before `corepack enable`, so pnpm is missing."
+    fix: "Move the `corepack enable` step before setup-node."
+  - id: "A6"
+    job: "rust-bindings (advisory)"
+    cause: "`maturin develop` needs a virtualenv; none exists."
+    fix: "Create one first: `python -m venv .venv` before maturin (maturin finds ./.venv)."
+  - id: "A7"
+    job: "free-threaded-smoke (advisory)"
+    cause: "Bakes core-api-runtime-ft, whose base image dibaso/python:3.14-free-threaded comes from bake target python-free-threaded that is never built."
+    fix: "Bake both targets: `docker buildx bake -f docker-bake.hcl python-free-threaded core-api-runtime-ft` with the base wired via bake contexts (target:python-free-threaded)."
+
+phase_B_security_noise:  # advisory stack tuning; one commit
+  - id: "B1"
+    cause: "Third-party rules are cloned into .tools/rules inside the workspace, so Ruff (551 of 626 non-test findings) and OSV (68, .tools/rules/Pipfile.lock) scan their intentionally vulnerable fixtures."
+    fix: "Clone into $RUNNER_TEMP/rules (outside the workspace) and pass that path to Opengrep."
+  - id: "B2"
+    cause: "Ruff S: 2,185 of 2,811 findings are in tests (S101 assert dominates)."
+    fix: "pyproject [tool.ruff.lint.per-file-ignores]: \"tests/**\" and \"**/tests/**\" = [\"S101\", \"S105\", \"S106\"] (harmless while S is not selected repo-wide)."
+  - id: "B3"
+    cause: "Opengrep third-party: 72 of 91 findings are non-security rules (maintainability, best-practice, correctness)."
+    fix: "After cloning, keep only rule files under */security/* (same mechanism as the */audit/* removal)."
+  - id: "B4"
+    cause: "Own guardrails: 8 hits, all explained."
+    fix: "Allowlist subprocess in admission/evaluator.py (opa) and artifact/sbom.py (syft); exclude libs/dibaso_testkit/** from dibaso-no-httpexception (the OpenAI mock must emit HTTP errors); exclude scripts/** from dibaso-no-direct-dibaso-rust (Rust-vs-Python benchmark). testkit suite_runner/runner.py:70 shell=True: see Q2."
+  - id: "B5"
+    fix: "Baseline capture after B1-B4: see Q3."
+
+follow_ups_separate_plans:  # real findings, not part of making CI green
+  - "Dependency vulnerabilities: uv.lock 111 distinct OSV vulns, pnpm 55, Cargo 6 (Dependabot is now on and will open PRs too)."
+  - "CI workflow hardening (zizmor 28): artipacked 12, unpinned-uses 6 (e2e-scenarios uses @v4 tags), template-injection 3, excessive-permissions 3, self-repository 3."
+  - "Dockerfile hardening (Checkov 35, hadolint 25): no HEALTHCHECK, root user, unpinned apt packages."
+  - "cargo-deny: own crates have no license field (unlicensed 4, no-license-field 2)."
+  - "Rust workspace: crates/Cargo.toml is a second workspace also containing dibaso_rust_core (root Cargo.toml lists it too); crates/Cargo.lock duplicates the root lockfile."
+  - "Code-quality hits worth a look: unreachable code libs/dibaso_ai_runtime/config.py:140; duplicate branch apps/mcp_server main.py:282 (customer_preview_create); ESLint 50 (svelte/require-each-key 18, no-navigation-without-resolve 18)."
+
+open_questions:
+  Q1: "Plan 170 duplicate: remove the active _devel/170 file (identical to the archive copy) and repoint its 3 references (docs/development/agentic-workflows.md, docs/agents/skills/agentic_workflow_pattern.md, docs/operations/gvisor_runsc_provisioning.md) to _devel/archive/? Removing a repo file is not a GitHub delete action, but you decide."
+  Q2: "testkit suite_runner/runner.py:70 uses subprocess with shell=True: fix it to an argv list (recommended, small code change) or allowlist it?"
+  Q3: "Baseline capture needs running the gate with --update-baseline on the reports artifact (download + run locally, then commit .github/security/baseline.json). Allowed once B1-B4 are merged?"
+  Q4: "Order: phase A and B as two commits on the PR #25 branch (recommended, so the PR goes green before merge), or merge PR #25 first and fix in a new PR?"
+
+done_when:
+  - "All required ci jobs green on the Phase 0 PR; advisory jobs green or explained."
+  - "Security findings reduced to own-code findings; baseline committed (Q3)."
+  - "Follow-ups filed as separate _devel plans."

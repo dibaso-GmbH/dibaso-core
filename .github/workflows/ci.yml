@@ -66,6 +66,7 @@ jobs:
 
       - name: Build Rust bindings
         run: |
+          python -m venv .venv
           cd libs/dibaso_rust_bindings
           maturin develop --release
 

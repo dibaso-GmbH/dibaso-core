@@ -44,7 +44,7 @@ findings:
       - "apps/ui_shell/src/lib/server/backend.ts:2 (core-api base only)"
 
   F3_enterprise_core_banner:
-    symptom: "Enterprise Core is currently unavailable" (warning variant)
+    symptom: "'Enterprise Core is currently unavailable' (warning variant)"
     cause: >
       The browser fetches `${VITE_DIBASO_API_BASE_URL}/diagnostics/services`.
       VITE_* is compiled in at build time and the ui-shell Dockerfile passes no
@@ -163,8 +163,7 @@ phases:
       - {id: C2, file: "apps/core_api/src/core_api/workflow_api.py",
          change: "GET /v1/workflow-tasks/pending-approvals → control.list_pending_approvals (thin adapter, like approve/rewind)."}
       - {id: C3, file: "apps/ui_shell/src/lib/components/ApprovalDrawer.svelte",
-         change: >
-           Load both sources in parallel: agent-api /v1/examples/master-data/hitl/pending
+         change: "Load both sources in parallel: agent-api /v1/examples/master-data/hitl/pending
            (via AGENT_API_BASE) and core-api /v1/workflow-tasks/pending-approvals.
            Merge them into one list with kind 'master_data' | 'workflow'. Approve/reject
            dispatch by kind (workflow: POST /v1/workflow-tasks/{id}/approve|reject).
@@ -185,8 +184,7 @@ phases:
       - {id: D1, file: "libs/dibaso_composition/src/dibaso_composition/workflow_definitions.py",
          change: "ensure_core_workflow_definition gets source_kind: str = 'CORE' (backwards compatible) so examples are stored as source_kind='EXAMPLE', not posing as platform CORE definitions."}
       - {id: D2, file: "apps/core_api/src/core_api/seed_demo.py",
-         change: >
-           After the extension SQL seeds (same DIBASO_DEMO_SEED gate), register every
+         change: "After the extension SQL seeds (same DIBASO_DEMO_SEED gate), register every
            examples/workflows/*.yaml for the demo tenant 00000000-0000-0000-0000-000000000001
            (as the existing bank-account demo seed does). Use metadata.slug/version,
            source_kind='EXAMPLE', principal 'demo-seed'. extension-approval stays CORE
