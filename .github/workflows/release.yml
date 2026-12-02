@@ -67,6 +67,7 @@ jobs:
           docker compose -f compose/docker-compose.yml --profile full config --quiet
 
       - name: Attest build provenance
+        if: vars.ATTESTATIONS_ENABLED == 'true'
         uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be  # v2.4.0
         with:
           subject-path: dist/dibaso-core-${{ steps.meta.outputs.version }}.zip

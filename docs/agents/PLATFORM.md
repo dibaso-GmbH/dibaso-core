@@ -1,13 +1,10 @@
-# Platform overview & how to work in this repo
+# Platform overview & how to work here
 
-> **Audience:** AI agents and contributors | **Last reviewed:** 2026-11-25
+> **Audience:** AI agents and contributors | **Last reviewed:** 2026-12-01
 >
-> Rules live in [AGENTS.md](../../AGENTS.md); this file is on-demand reference.
+> Rules: [AGENTS.md](../../AGENTS.md). This file is on-demand reference.
 
-## What this repo is
-On-prem-first framework for business systems that change themselves safely under rules. **North-star invariant: LLMs propose; deterministic gates or a human decide.** It applies in two places:
-1. The **product**: AI-authored extensions and agentic workflow steps can only take effect through deterministic platform gates.
-2. **You** (the agent working in this repo): the repo has its own agent-guidance system (skills, checklists, lessons log, skill registry). Use it.
+On-prem-first framework for business systems that change themselves safely under rules. **North star: LLMs propose; deterministic gates or a human decide** — in the **product** (AI-authored extensions and agentic workflow steps take effect only through deterministic platform gates) and for **you**: use the repo's guidance system (skills, checklists, lessons log, skill registry).
 
 ## Layout
 ```
@@ -23,46 +20,43 @@ policy/    extension_admission/admission.rego (OPA)
 examples/  extension packages + examples/workflows/*.yaml
 _devel/    execution plans (YAML, numbered; finished ones move to _devel/archive/)
 ```
-The composition root (`apps/*/main.py`) is the **only** place that may wire `dibaso_examples` into the runtime. `import-linter` enforces this.
+Only the composition root (`apps/*/main.py`) wires `dibaso_examples` into the runtime (`import-linter`).
 
-## Agentic capabilities of the platform
-Read the matching rule file before changing anything that involves an LLM, a tool call, or an agent-authored artifact:
+## Agentic capabilities
+Read the matching rule file before touching anything with an LLM, a tool call, or an agent-authored artifact.
 
-| Capability | Rules (full detail) |
+| Capability | Rules |
 |---|---|
-| 1. AI runtime (`libs/dibaso_ai_runtime`) | `.github/instructions/ai-runtime-agentic.instructions.md` |
-| 2. Agentic workflow steps (`ai_step`, `agent_tool`, tool registry, `web.*`, `shell.run`) | `.github/instructions/ai-runtime-agentic.instructions.md`, `workflow-engine.instructions.md` |
-| 3. MCP server (`apps/mcp_server`, 12 tools, approval gate) | `.github/instructions/mcp-server.instructions.md` |
-| 4. Agent-authored extension pipeline (`libs/dibaso_composition`) | `.github/instructions/extensions.instructions.md` |
-| 5. agent_api (port 8020) | `.github/instructions/ai-runtime-agentic.instructions.md` |
+| AI runtime; agentic workflow steps (`ai_step`, `agent_tool`, tool registry, `web.*`, `shell.run`); agent_api (8020) | `.github/instructions/ai-runtime-agentic.instructions.md` (+ `workflow-engine`) |
+| MCP server (12 tools, approval gate) | `.github/instructions/mcp-server.instructions.md` |
+| Agent-authored extension pipeline (`libs/dibaso_composition`) | `.github/instructions/extensions.instructions.md` |
 
-## How to work in this repo (agent-guidance system)
+## Working in this repo
+**Before a non-trivial task**
+1. Unfamiliar area: check the top of `LESSONS_LEARNED.md` and address its warnings.
+2. Locate code via `scripts/skill_extractor/extracted_skills/component_catalog.yaml` before scanning broadly; `resource_catalog.yaml` ranks authoritative docs; `PROJECT_MAP.md` indexes every Python module.
+3. Read the component's `README.md` **and** `AGENT_CHECKLIST.md` (index: `AGENT_CHECKLIST_INDEX.md`).
+4. Follow a matching skill or checklist.
 
-**Before a non-trivial task:**
-1. For unfamiliar areas, check the top of `LESSONS_LEARNED.md` for warnings and address them explicitly.
-2. To locate code, read `scripts/skill_extractor/extracted_skills/component_catalog.yaml` before scanning broadly. `resource_catalog.yaml` ranks the authoritative docs. `PROJECT_MAP.md` is an AST index of every Python module.
-3. Read the target component's `README.md` **and** `AGENT_CHECKLIST.md`. All of them are indexed in `AGENT_CHECKLIST_INDEX.md`.
-4. If the task matches a skill or checklist below, follow it.
+**Skills** (`docs/agents/skills/`)
 
-**Skills** (`docs/agents/skills/`):
-
-| When you touch… | Read |
+| Touching | Read |
 |---|---|
 | LLM tool calls, `agent_tool`, web/shell tools | `agentic_workflow_pattern.md` |
-| `libs/dibaso_workflows` or workflow callers | `workflow_engine_pattern.md` |
-| Registering an entity in the generic UI runtime | `entity_ui_runtime_pattern.md` |
-| Any user-facing string in `ui_shell` / `packages/*` | `frontend_i18n_pattern.md` |
-| Any UI bug or "it renders" claim | `ui_rendering_verification.md` |
+| `libs/dibaso_workflows` or its callers | `workflow_engine_pattern.md` |
+| An entity in the generic UI runtime | `entity_ui_runtime_pattern.md` |
+| User-facing strings in `ui_shell` / `packages/*` | `frontend_i18n_pattern.md` |
+| A UI bug or "it renders" claim | `ui_rendering_verification.md` |
 | Rust / PyO3 hot paths | `rust_bindings_pattern.md` |
 | Every session | `lessons_learned_discipline.md` |
 
-**Task checklists** (`docs/agents/checklists/*.yaml`): `add_field`, `add_view_component`, `add_action_workflow`, `add_bank_account_extension`, `compose_bundle`, `collaboration_foundation`, `skill_registry_generation`. Example prompts for agent-driven extension work are in `docs/agents/examples/`.
+**Checklists** (`docs/agents/checklists/*.yaml`): `add_field`, `add_view_component`, `add_action_workflow`, `add_bank_account_extension`, `compose_bundle`, `collaboration_foundation`, `skill_registry_generation`. Example prompts: `docs/agents/examples/`.
 
-**After the task:**
-- Regenerate whichever generated artifacts you affected (gates table in `docs/agents/COMMANDS.md`), per `AGENT_TEST_MODE`.
-- If you found a non-trivial AI error (wrong placement, a hallucinated schema, a broken invariant, contradicting an earlier iteration, pattern transfer from a different stack), **prepend** an entry to `LESSONS_LEARNED.md` using its schema: what was wrong, why it happened, impact if shipped, what will be done better next time, and the repo guardrail that now enforces it (or a `TODO #NNNN`). The file is append-only: never edit or delete past entries.
-- Do not claim UI behaviour without DOM or screenshot evidence. If you have none, say: "I have not observed the rendered DOM. Verification is incomplete."
+**After the task**
+- Regenerate affected artifacts (gates in `docs/agents/COMMANDS.md`), per `AGENT_TEST_MODE`.
+- Non-trivial AI error (wrong placement, hallucinated schema, broken invariant, contradicting an earlier iteration, pattern transfer from a different stack): **prepend** a `LESSONS_LEARNED.md` entry — what was wrong, why, impact if shipped, what to do better, the guardrail that now enforces it (or `TODO #NNNN`). Never edit or delete past entries.
+- No UI claim without DOM or screenshot evidence; otherwise say "I have not observed the rendered DOM. Verification is incomplete."
 
-**Sources of truth when docs disagree:** code > `ROADMAP.md` (status) > component README > other docs. `docs/_archive/` and `_devel/archive/` are historical only. Do not use them unless asked.
+**Truth order:** code > `ROADMAP.md` (status) > component README > other docs. `docs/_archive/` and `_devel/archive/` are history; use them only when asked.
 
-**Planning:** new execution plans go in `_devel/NNN_slug.yaml`. Use a unique prefix that is not already used in the archive. Valid `status:` values are `PROPOSED|OPEN|IN_PROGRESS|DONE|SUPERSEDED`. `parent_plan:` / `supersedes:` must point to existing files. YAML only at the top of `_devel/`. Move finished plans to `_devel/archive/` (enforced by `scripts/check_devel_plans.py`).
+**Planning:** `_devel/NNN_slug.yaml`, prefix unused in the archive too; `status:` one of `PROPOSED|OPEN|IN_PROGRESS|DONE|SUPERSEDED`; `parent_plan:` / `supersedes:` must point to existing files; YAML only at the top of `_devel/`; finished plans move to `_devel/archive/` (`scripts/check_devel_plans.py`).

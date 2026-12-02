@@ -1,0 +1,68 @@
+# Desired GitHub settings to close Phase 0 of _devel/181_contract_graph_ci_gates.yaml.
+#
+# Applied by scripts/github_admin/apply_github_settings.py, run by a repository
+# admin with an authenticated GitHub CLI (`gh auth status`; scopes `repo` and
+# `workflow` are enough, no `admin:org` needed).
+#
+#   .venv/bin/python3 scripts/github_admin/apply_github_settings.py            # dry run: show diff only
+#   .venv/bin/python3 scripts/github_admin/apply_github_settings.py --apply    # apply sections 1-2
+#   .venv/bin/python3 scripts/github_admin/apply_github_settings.py --apply --ruleset   # + section 3, only once CI is green
+#
+# Safety (enforced by the script, see AGENTS.md Rule 0):
+#   - never issues a DELETE request and never removes anything;
+#   - only creates the ruleset if none with the same name exists (never edits one);
+#   - creates the ruleset only if the latest `ci` run on the default branch succeeded
+#     AND every required check context below appeared on that commit.
+
+repository: dibaso-GmbH/dibaso-core
+
+# 1. GitHub Actions (plan 181 P0-S7, AGENTS.md grant a)
+actions:
+  enabled: true
+  allowed_actions: all                     # all | local_only | selected
+  default_workflow_permissions: read       # read-only GITHUB_TOKEN by default
+  can_approve_pull_request_reviews: false  # workflows may not approve PRs
+
+# 2. Free dependency security (plan 181 P0-S6; free on private repos)
+security:
+  vulnerability_alerts: true               # Dependabot alerts
+  automated_security_fixes: true           # Dependabot security update PRs
+
+# Repository variables that switch licence-bound workflow parts ON (plan 181 P0-S2/S3).
+# Leave them out (unset = skipped) until the licence exists. The script only creates or
+# updates variables listed here and never deletes any.
+variables: {}
+  # CODE_SECURITY_ENABLED: "true"          # after licensing GitHub Code Security
+  # ATTESTATIONS_ENABLED: "true"           # after moving to GitHub Enterprise Cloud
+
+# 3. Ruleset for the default branch (plan 181 P0-S9, AGENTS.md grant c). Requires --ruleset.
+ruleset:
+  name: main-protection
+  enforcement: active
+  include_refs: ["~DEFAULT_BRANCH"]
+  pull_request:
+    # 0 = PR required but self-merge possible (current one-maintainer flow).
+    # Raise to 1 once a second reviewer is available.
+    required_approving_review_count: 0
+    dismiss_stale_reviews_on_push: true
+    require_code_owner_review: false       # enable after CODEOWNERS slugs are fixed (P0-S4)
+    require_last_push_approval: false
+    required_review_thread_resolution: false
+  required_status_checks:
+    strict: false                          # true = branch must be up to date before merge
+    contexts:                              # check-run names: "<caller job> / <reusable job>"
+      - "ci-python / lint-and-tests"
+      - "ci-frontend / frontend"
+      - "ci-release-build / release-verify"
+      - "devel-taxonomy"
+      # - "contract-graph"                 # add after plan 181 P7
+  block_force_push: true                   # rule type non_fast_forward
+  block_deletion: true                     # rule type deletion
+  bypass:
+    # Org admins may bypass in emergencies. GitHub docs use actor_id 1 for OrganizationAdmin;
+    # the dry run prints the payload so it can be checked before --apply.
+    - {actor_type: OrganizationAdmin, actor_id: 1, bypass_mode: always}
+
+# Steps the script cannot do (no documented API, or outside the agent grant). Printed as a reminder.
+manual_steps:
+  - "Org -> Settings -> Billing: set the GitHub Actions spending limit / budget to $0 beyond included usage."

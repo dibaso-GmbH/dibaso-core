@@ -16,7 +16,7 @@
 # All facts below come from read-only exploration. Nothing was changed, built
 # or run.
 
-status: PROPOSED
+status: IN_PROGRESS
 created: 2026-11-25
 priority: highest
 owner: claude-code session (awaiting user approval)
@@ -141,13 +141,128 @@ design:
 phases:  # one commit per phase, one file at a time; nothing run by Claude unless asked
 
   P0_prerequisites:
-    who: user (repository admin)
     blocking: true
+    authorization: "AGENTS.md 'GitHub authorization' (a)-(c), granted 2026-11-25. Rule 0 (no GitHub deletes) applies."
+    decisions:  # user, 2026-11-25
+      budget: "Actions spending limit $0 beyond the Team plan's included compute. Set by the USER in Org -> Settings -> Billing (outside the agent's grant)."
+      e2e: "e2e-scenarios runs manually only (workflow_dispatch) until regular CI is green."
+      codeql_dependency_review: "REPLACED by the free security stack below. codeql.yml and dependency-review.yml are disabled by a guard and marked 'replaced', NOT deleted (Rule 0). The user may delete them."
+      attestations: "release.yml attestation step skipped until GitHub Enterprise Cloud."
+      svelte: "S-Q1 (user 2026-12-01): add ESLint + eslint-plugin-svelte to the frontend (incl. svelte/no-at-html-tags). The planned Opengrep {@html} rule is dropped."
+      blocking: "S-Q3 (user 2026-12-01): ADVISORY ONLY for now. Every tool reports, nothing blocks; the security job is not a required check. Revisit after the baseline is clean."
+      third_party_rules: "S-Q4 (user 2026-12-01): fetch curated third-party rules at runtime (pinned commit + checksum), never commit them. See APACHE_2_0_REMINDER."
+    APACHE_2_0_REMINDER: "BEFORE dibaso-core is published under Apache-2.0: re-check the Semgrep Rules License v1.0 (not open source) for the runtime-fetched third-party rules; keep them uncommitted, or replace them with Apache/LGPL-licensed rules or our own. The same reminder sits in the header of .github/workflows/security.yml and in scripts/security/install_tools.sh."
     steps:
-      - "Enable GitHub Actions for the repository (Settings -> Actions -> General)."
-      - "Let ci run once on main. Triage the first result. If red (expected, CF4), I write a small separate fix plan before anything else."
-      - "Create a ruleset for main requiring `ci / contract-graph` (after P7) plus the already-documented required checks once green."
-    note: "Claude does not change repository settings; these are outward-facing admin actions."
+      - id: "P0-S1"
+        who: "claude (plan-approved code change)"
+        file: ".github/workflows/e2e-scenarios.yml"
+        change: "Triggers: workflow_dispatch only (drop the pull_request trigger)."
+      - id: "P0-S2"
+        who: "claude"
+        file: ".github/workflows/codeql.yml, .github/workflows/dependency-review.yml"
+        change: "Job-level guard: run only when repository variable CODE_SECURITY_ENABLED == 'true' (unset = skip). Header comment: replaced by security.yml."
+      - id: "P0-S3"
+        who: "claude"
+        file: ".github/workflows/release.yml"
+        change: "Attestation step guarded by repository variable ATTESTATIONS_ENABLED == 'true'."
+      - id: "P0-S4"
+        who: "claude"
+        file: ".github/CODEOWNERS"
+        change: "@dibaso/core-team -> @dibaso-GmbH/core-team and @dibaso/infra-team -> @dibaso-GmbH/infra-team (current slugs do not resolve). Add /.semgrep/ and /.github/security/ to core-team."
+      - id: "P0-S5"
+        who: "claude"
+        files:
+          - ".github/workflows/security.yml (new)"
+          - "scripts/security/install_tools.sh (new): pinned versions + SHA256 verification"
+          - "scripts/security/security_gate.py (new) + shared ratchet module (also used by the contract graph)"
+          - ".semgrep/rules/ (own rules + rule test fixtures), .semgrepignore"
+          - ".github/security/baseline.json, .github/zizmor.yml"
+          - "pyproject.toml: ruff lint.extend-select += 'S'"
+        change: "Free security stack replacing CodeQL + dependency-review. See security_stack."
+      - id: "P0-S6"
+        who: "user"
+        action: "Enable Dependabot alerts + security updates (free on private repos). Security settings are outside the agent's grant."
+      - id: "P0-S7"
+        who: "claude (grant a) or user via scripts/github_admin/apply_github_settings.py"
+        action: "Enable GitHub Actions with default workflow permissions = read."
+      - id: "P0-S8"
+        who: "claude (grant b)"
+        action: "Open the PR with S1-S5. It triggers the first ci run. Read logs, write a triage plan for failures (expected: rust bindings vs dibaso-common hard import, CF4). User approves, then fix."
+      - id: "P0-S9"
+        who: "claude (grant c) or user via the admin script with --ruleset"
+        action: "Once ci is green: create the main ruleset (PR required; required checks ci-python / lint-and-tests, ci-frontend / frontend, ci-release-build / release-verify, devel-taxonomy, later security and contract-graph; block force-push and deletion; org-admin bypass for emergencies)."
+    order: "S6 (user, anytime) | S1-S5 in one PR (pushed, not yet opened) -> S7 -> S8 (opening the PR runs CI) -> triage plan -> fixes -> S9"
+    admin_script: "S6, S7 and S9 are declared in scripts/github_admin/phase0_settings.yaml and applied by scripts/github_admin/apply_github_settings.py (dry run by default; --apply; --ruleset is CI-gated and create-only; DELETE impossible by construction). The billing limit stays manual (no documented API)."
+
+    security_stack:  # consolidated from two external proposals + verification, 2026-11-25
+      principles:
+        - "Free, open-source, widely adopted tools covering every language and artifact in the repo."
+        - "Supply chain (lesson from CVE-2026-33634, Trivy March 2026): no third-party actions on mutable tags. Tools are installed by scripts/security/install_tools.sh at pinned versions with SHA256 verification. Only GitHub-owned actions, pinned by full commit SHA."
+        - "Read-only GITHUB_TOKEN; no secrets in scanner jobs; values from github.event go through env:, never inline in run: (zizmor template-injection rule)."
+        - "Every scanner runs in its own step with continue-on-error and an explicit exit-code check, writing SARIF to reports/. One failing tool never hides the others."
+        - "One gate step (if: always()) evaluates all reports. It FAILS CLOSED when an expected report is missing or invalid."
+        - "Results: SARIF artifacts + one job-summary table (no GitHub Code Security UI on this plan)."
+        - "Rollout: advisory with baseline capture first, then enforce; required check afterwards."
+      tools:
+        sast_engine:
+          primary: "Opengrep (LGPL-2.1) with --taint-intrafile (cross-function taint within a file, Pro-only in Semgrep). Interfile taint is not released yet."
+          fallback: "Semgrep CE (same rule syntax; intra-function taint only)."
+          flags: "--metrics=off; --exclude-minified-files if supported by the pinned version (unverified); scope via .semgrepignore."
+          rules_own: "Committed in .semgrep/rules/ (Apache-2.0, ours): paved-road guardrails + sanitizer-aware taint rules. Each rule has an adjacent test file with '# ruleid:' / '# ok:' annotations (including every real false positive) run in CI."
+          rules_third_party: "Not committed (Semgrep Rules License v1.0 is not open source and the repo is intended to be public Apache-2.0). Fetched at a pinned commit with checksum at runtime. Only confidence HIGH and impact HIGH/MEDIUM rules can block; *.audit.* and LOW-confidence rules run in the weekly advisory report only."
+          semgrepignore: "build outputs, node_modules, vendored/minified JS, generated clients, test fixtures. Alembic migrations and SQL stay IN scope (they execute with DB privileges)."
+        guardrail_rules_initial:  # repo invariants from AGENTS.md / .github/instructions, enforced mechanically
+          - "No HTTPException (use AppError)."
+          - "No raw LLM provider SDK imports (openai, anthropic, litellm) outside libs/dibaso_ai_runtime."
+          - "No eval()/exec()."
+          - "No 'import dibaso_rust' outside the Python facade modules."
+          - "No subprocess outside allowlisted modules (artifact/cosign_signer.py, core_api alembic/env.py, sandbox runner); never shell=True."
+          - "No yaml.load without SafeLoader; no pickle.loads on untrusted data."
+          - "Existing pytest lint guards stay as they are (no migration in Phase 0)."
+        python: "Ruff 'S' rules replace Bandit (one suppression syntax, native SARIF). per-file-ignores tests/** = S101, S105, S106. Preview S4xx not enabled."
+        dependency_vulns:
+          - "OSV-Scanner v2 >= 2.3.4 (--output-file): uv.lock (officially listed), pnpm-lock.yaml, Cargo.lock in one pass."
+          - "pip-audit stays as fallback until OSV-Scanner is confirmed on this uv WORKSPACE lockfile (needs one user-requested run)."
+          - "cargo-deny limited to bans, licenses, sources (OSV covers advisories)."
+          - "Dependabot alerts / security updates (P0-S6)."
+        secrets: "gitleaks CLI (not the action): PR diff scan with --redact; weekly full-history scan."
+        containers_iac: "hadolint with its native SARIF output; Checkov with framework names verified on the pinned version, scoped so it does not duplicate hadolint/zizmor."
+        ci_workflows: "zizmor --strict-collection, SARIF (always exits 0, so gated in the script); .github/zizmor.yml documents tuned rules. actionlint JSON parsed by the gate."
+        svelte: "ESLint + eslint-plugin-svelte (new frontend tooling; flat config in apps/ui_shell, applied to packages/*), incl. svelte/no-at-html-tags. Output as SARIF for the gate. Existing findings go into the baseline."
+        sbom: "syft repo SBOM artifact."
+      gate_script_requirements:  # fixes to the proposed security_gate.py
+        - "Expected-report manifest; missing/invalid report = failure (fail closed)."
+        - "Tool identity from the report file name, not SARIF driver.name (Semgrep reports 'Semgrep OSS')."
+        - "Per-tool severity mapping; Ruff mapped per rule (Ruff marks every result 'error')."
+        - "Fingerprints from the normalised source line read from the file (Ruff SARIF has no fingerprints or snippets); lockfile tools keyed on (tool, rule, uri, package)."
+        - "Baseline rule: new baseline must be a SUBSET of the old one (a count check can be gamed); baseline changes need CODEOWNERS review. --update-baseline only during rollout."
+        - "Ignore governance: bare '# nosemgrep' or '# noqa: S…' without rule id AND reason fails; ignore rate per rule reported (above ~30-40% the rule is reviewed, narrowed, converted to a guardrail, or removed from the gate)."
+        - "No crash on empty messages; no string-guessing for 'fix available' without a verified OSV SARIF field."
+        - "Shares the ratchet/baseline module with the contract graph (one implementation, one review rule)."
+      blocking_policy_after_baseline:
+        - "gitleaks: any finding."
+        - "zizmor: high, plus unknown severity (fail closed)."
+        - "Opengrep: own guardrail rules with severity ERROR; third-party rules only if confidence HIGH and impact HIGH/MEDIUM."
+        - "Ruff S: curated rule list mapped to high."
+        - "OSV-Scanner: high/critical with a fix available."
+        - "cargo-deny: bans/sources errors."
+        - "Checkov, hadolint, actionlint: advisory (ratchet-tracked)."
+      ai_triage:
+        status: "DEFERRED to a separate plan, linked to open item O1 (Enterprise Core emulation)."
+        constraints:
+          - "Advisory PR comment only; never silences or overrides a gate (invariant: AI proposes, gates decide)."
+          - "LLM calls only via AIRuntimeService / the Enterprise Core client."
+          - "GitHub-hosted runners cannot reach the on-prem endpoint: needs a self-hosted runner or a reachable Enterprise Core API."
+          - "Needs pull-requests: write on that one job only."
+          - "Repository content is untrusted input (prompt injection); output is text for humans."
+      resolved: "S-Q2 test fixtures for our own Opengrep rules approved (ESLint rules need none); S-Q1 ESLint + svelte plugin; S-Q3 advisory only (blocking_policy_after_baseline kept as the later target); S-Q4 runtime-fetched pinned third-party rules + APACHE_2_0_REMINDER."
+      implementation_notes:  # P0-S5 as built (2026-12-01), minimal-code rule applied
+        - "Ruff S runs only in security.yml during the advisory phase; adding it to pyproject lint.select would break the existing `ruff check .` gate. pyproject only gains extend-exclude .semgrep (the rule fixture is deliberately bad code)."
+        - "pip-audit dropped: OSV-Scanner v2.7.1 officially lists uv.lock; the first CI run's OSV log confirms the uv workspace lockfile is covered."
+        - "Deferred until needed: .github/zizmor.yml (first tuned rule), baseline file (first --update-baseline after the first run), severity mapping and blocking (enforce step), shared ratchet module (when the contract graph exists)."
+        - "Checkov scoped to --framework dockerfile (hadolint/zizmor cover the rest); ESLint config at the workspace root (eslint.config.mjs) for apps/ui_shell and packages/*."
+        - "Unverified until the first CI run: opengrep `scan --test`, cargo-deny SARIF going to stdout (experimental format), hadolint --format sarif, eslint-formatter-sarif with ESLint 10, zizmor staying offline without a token."
+        - "Generated files still needed (need the user's OK to run tools): pnpm-lock.yaml for the ESLint devDependencies, scripts/security/requirements.txt (uv pip compile --generate-hashes)."
 
   P1_skeleton:
     commit: "feat(contracts): contract graph skeleton, topology manifest, CLI"

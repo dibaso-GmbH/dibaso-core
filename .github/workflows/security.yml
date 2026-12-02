@@ -1,0 +1,129 @@
+# Free security stack (plan 181 P0-S5), replacing CodeQL and dependency-review. ADVISORY: findings
+# never fail the job; a missing scanner report or a broken own rule does. Tools are installed by
+# scripts/security/install_tools.sh at pinned versions with SHA256 checks; no third-party actions.
+# APACHE_2_0_REMINDER: the third-party rules (semgrep/semgrep-rules at RULES_SHA) are under the
+# Semgrep Rules License v1.0, fetched at runtime and never committed. Re-check before publishing
+# this repo under Apache-2.0 (plan 181).
+name: security
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      RULES_SHA: a5ad1714f00c9f7fde980cab0ea1d6dc6d414fd2
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5  # v4.3.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
+        with:
+          python-version: "3.14"
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0
+        with:
+          node-version: "22"
+
+      - name: Install pinned tools
+        run: |
+          bash scripts/security/install_tools.sh .tools
+          echo "$PWD/.tools/bin" >> "$GITHUB_PATH"
+          mkdir -p reports
+
+      - name: Fetch third-party rules at the pinned commit
+        run: |
+          git init -q .tools/rules
+          git -C .tools/rules fetch -q --depth 1 https://github.com/semgrep/semgrep-rules "$RULES_SHA"
+          git -C .tools/rules checkout -q FETCH_HEAD
+          find .tools/rules -path '*/audit/*' -type f -delete
+
+      - name: Opengrep
+        continue-on-error: true
+        run: >-
+          opengrep scan --taint-intrafile --sarif --sarif-output reports/opengrep.sarif
+          --config .semgrep/rules --config .tools/rules/python
+          --config .tools/rules/javascript --config .tools/rules/typescript .
+
+      - name: Ruff security rules
+        continue-on-error: true
+        run: ruff check --select S --extend-exclude .semgrep --exit-zero --output-format sarif --output-file reports/ruff.sarif .
+
+      - name: ESLint (Svelte, TypeScript)
+        continue-on-error: true
+        run: |
+          corepack enable
+          pnpm install --frozen-lockfile
+          pnpm exec eslint --format @microsoft/eslint-formatter-sarif --output-file reports/eslint.sarif apps/ui_shell/src packages
+
+      - name: OSV-Scanner
+        continue-on-error: true
+        run: osv-scanner scan source -r --format sarif --output-file reports/osv.sarif . || [ $? -eq 1 ]
+
+      - name: cargo-deny
+        continue-on-error: true
+        run: cargo deny --format sarif check bans licenses sources > reports/cargo-deny.sarif
+
+      - name: gitleaks
+        continue-on-error: true
+        run: |
+          range=()
+          if [ -n "$BASE_SHA" ]; then range=(--log-opts="$BASE_SHA..$HEAD_SHA"); fi
+          gitleaks git "${range[@]}" --redact --exit-code 0 --report-format sarif --report-path reports/gitleaks.sarif .
+
+      - name: zizmor
+        continue-on-error: true
+        run: zizmor --strict-collection --format sarif .github/workflows > reports/zizmor.sarif
+
+      - name: actionlint
+        continue-on-error: true
+        run: actionlint -format '{{json .}}' > reports/actionlint.json || [ -s reports/actionlint.json ]
+
+      - name: hadolint
+        continue-on-error: true
+        run: hadolint --format sarif apps/*/Dockerfile apps/mocks/*/Dockerfile docker/python/Dockerfile.* infra/*/Dockerfile.* > reports/hadolint.sarif || [ -s reports/hadolint.sarif ]
+
+      - name: Checkov (Dockerfiles)
+        continue-on-error: true
+        run: |
+          checkov -d . --framework dockerfile --soft-fail --quiet -o sarif --output-file-path reports/checkov-out
+          mv reports/checkov-out/results_sarif.sarif reports/checkov.sarif
+
+      - name: SBOM
+        continue-on-error: true
+        run: syft dir:. -q -o cyclonedx-json=reports/sbom.cdx.json
+
+      - name: Gate (advisory)
+        if: always()
+        run: >-
+          python3 scripts/security/security_gate.py --reports reports
+          --baseline .github/security/baseline.json
+          --expected opengrep ruff eslint osv cargo-deny gitleaks zizmor actionlint hadolint checkov
+
+      - name: Own rule tests
+        if: always()
+        run: opengrep scan --test .semgrep/rules
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        if: always()
+        with:
+          name: security-reports
+          path: reports/
