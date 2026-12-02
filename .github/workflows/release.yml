@@ -22,24 +22,28 @@ concurrency:
   cancel-in-progress: false  # Never cancel a release in progress.
 
 permissions:
-  contents: write       # Create GitHub Release and upload assets.
-  id-token: write       # OIDC for artifact attestations.
-  attestations: write   # Generate build provenance attestations.
+  contents: read
 
 jobs:
   # ── Build and verify release artifacts ──
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
     outputs:
       release_version: ${{ steps.meta.outputs.version }}
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5  # v4.3.1
+        with:
+          persist-credentials: false
 
       - name: Extract version from tag
         id: meta
         run: |
-          if [[ "${{ github.ref_type }}" == "tag" ]]; then
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
             echo "version=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
           else
             echo "version=dev-$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
@@ -54,12 +58,16 @@ jobs:
         run: python scripts/check_lockfiles.py
 
       - name: Build release zip
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
         run: |
           mkdir -p dist
-          python scripts/package_release.py --src . --output dist/dibaso-core-${{ steps.meta.outputs.version }}.zip --manifest dist/artifact-manifest.json
+          python scripts/package_release.py --src . --output "dist/dibaso-core-$VERSION.zip" --manifest dist/artifact-manifest.json
 
       - name: Verify release zip
-        run: python scripts/verify_artifact.py dist/dibaso-core-${{ steps.meta.outputs.version }}.zip
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: python scripts/verify_artifact.py "dist/dibaso-core-$VERSION.zip"
 
       - name: Validate docker compose configs
         run: |
@@ -87,6 +95,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: release
+    permissions:
+      contents: write
     steps:
       - name: Download release artifacts
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4.3.0
@@ -95,11 +105,11 @@ jobs:
           path: dist/
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65  # v2.6.2
-        with:
-          files: |
-            dist/dibaso-core-${{ needs.build.outputs.release_version }}.zip
-            dist/artifact-manifest.json
-          generate_release_notes: true
-          draft: false
-          prerelease: ${{ contains(github.ref_name, '-') }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.release_version }}
+        run: |
+          flags=(--generate-notes)
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then flags+=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" "dist/dibaso-core-$VERSION.zip" dist/artifact-manifest.json \
+            --repo "$GITHUB_REPOSITORY" "${flags[@]}"
