@@ -17,9 +17,7 @@ from dibaso_composition import ExtensionI18nRuntime, ExtensionUiRuntime
 from dibaso_ui_runtime.ui_overlay import UiDiffOverlay
 
 _EXAMPLES = Path(__file__).resolve().parents[2] / "examples"
-_BANK_MANIFEST = (
-    _EXAMPLES / "customer_vendor_bank_accounts_extension" / "extension.manifest.json"
-)
+_BANK_MANIFEST = _EXAMPLES / "customer_vendor_bank_accounts_extension" / "extension.manifest.json"
 
 _TAB_KEY = "bank_accounts"
 _TAB_TITLE_KEY = "bank_account.tab.bank_accounts.title"

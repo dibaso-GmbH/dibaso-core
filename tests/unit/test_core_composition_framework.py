@@ -4,7 +4,6 @@ import json
 from pathlib import Path
 
 import pytest
-
 from dibaso_common.errors import AppError
 from dibaso_composition.activator import build_plan
 from dibaso_composition.registry import (

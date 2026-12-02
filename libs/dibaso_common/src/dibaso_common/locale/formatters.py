@@ -35,6 +35,7 @@ Numeric = Union[int, float, Decimal]
 # Date / time
 # ---------------------------------------------------------------------------
 
+
 def format_date(value: date | datetime, locale_code: str | None = None) -> str:
     """Format a date according to the locale's date pattern."""
     cfg = get_locale_config(locale_code)
@@ -56,6 +57,7 @@ def format_datetime(value: datetime, locale_code: str | None = None) -> str:
 # ---------------------------------------------------------------------------
 # Numbers
 # ---------------------------------------------------------------------------
+
 
 def _split_integer_groups(digits: str, sep: str) -> str:
     """Insert *sep* every 3 digits from the right."""
@@ -118,6 +120,7 @@ def format_number(
 # ---------------------------------------------------------------------------
 # Currency
 # ---------------------------------------------------------------------------
+
 
 def format_currency(
     value: Numeric,

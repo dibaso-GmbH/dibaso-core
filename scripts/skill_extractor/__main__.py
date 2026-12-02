@@ -24,7 +24,7 @@ import json
 import sys
 from collections import Counter
 from dataclasses import asdict
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import yaml
@@ -174,10 +174,7 @@ def main() -> int:
             return 1
     else:
         # Run all domain roles (skip preflight-only roles that don't extract)
-        roles = [
-            r for r in config.specialist_roles
-            if r.run_order == "domain"
-        ]
+        roles = [r for r in config.specialist_roles if r.run_order == "domain"]
 
     role_ids = [r.role_id for r in roles]
     _log(f"Step 1: Selected {len(roles)} roles: {role_ids}", verbose)
@@ -229,15 +226,17 @@ def main() -> int:
                 )
                 for p in entry.parameters
             ]
-            all_findings.append(RawFinding(
-                kind=FindingKind.CLI_SCRIPT,
-                name=entry.name,
-                source_file=entry.path,
-                line_number=1,
-                parameters=params,
-                docstring=entry.description,
-                role_id="cli_scripts",
-            ))
+            all_findings.append(
+                RawFinding(
+                    kind=FindingKind.CLI_SCRIPT,
+                    name=entry.name,
+                    source_file=entry.path,
+                    line_number=1,
+                    parameters=params,
+                    docstring=entry.description,
+                    role_id="cli_scripts",
+                )
+            )
             if entry.path not in all_files_scanned:
                 all_files_scanned.append(entry.path)
         all_files_scanned.sort()
@@ -256,7 +255,10 @@ def main() -> int:
             dupes_removed += 1
     all_findings = deduped_findings
 
-    _log(f"Total raw findings: {len(all_findings)} (deduplicated, {dupes_removed} cross-role duplicates removed)", verbose)
+    _log(
+        f"Total raw findings: {len(all_findings)} (deduplicated, {dupes_removed} cross-role duplicates removed)",
+        verbose,
+    )
     _log(f"Total files scanned: {len(all_files_scanned)}", verbose)
 
     # --- Step 3: Apply policy ---
@@ -330,9 +332,13 @@ def main() -> int:
         _log(f"  Prompts: {len(prompt_entries)}", verbose)
 
     # --- Build source map + version ---
-    timestamp = datetime.now(timezone.utc).isoformat()
+    timestamp = datetime.now(UTC).isoformat()
     source_map_entries = build_source_map(
-        clean + flagged, component_entries, resource_entries, prompt_entries, timestamp,
+        clean + flagged,
+        component_entries,
+        resource_entries,
+        prompt_entries,
+        timestamp,
     )
 
     version_info = {
@@ -378,7 +384,10 @@ def main() -> int:
         out_path.mkdir(parents=True, exist_ok=True)
 
         schemas_path, report_path = write_output(
-            formatted, report_dict, output_dir, args.format,
+            formatted,
+            report_dict,
+            output_dir,
+            args.format,
         )
         _log(f"Schemas written to: {schemas_path}", True)
         _log(f"Report written to:  {report_path}", True)
@@ -389,7 +398,10 @@ def main() -> int:
             with open(comp_path, "w") as fh:
                 yaml.dump(
                     [asdict(c) for c in component_entries],
-                    fh, default_flow_style=False, sort_keys=False, allow_unicode=True,
+                    fh,
+                    default_flow_style=False,
+                    sort_keys=False,
+                    allow_unicode=True,
                 )
             _log(f"Component catalog: {comp_path}", True)
 
@@ -398,7 +410,10 @@ def main() -> int:
             with open(res_path, "w") as fh:
                 yaml.dump(
                     [asdict(r) for r in resource_entries],
-                    fh, default_flow_style=False, sort_keys=False, allow_unicode=True,
+                    fh,
+                    default_flow_style=False,
+                    sort_keys=False,
+                    allow_unicode=True,
                 )
             _log(f"Resource catalog:  {res_path}", True)
 
@@ -407,7 +422,10 @@ def main() -> int:
             with open(prompt_path, "w") as fh:
                 yaml.dump(
                     [asdict(p) for p in prompt_entries],
-                    fh, default_flow_style=False, sort_keys=False, allow_unicode=True,
+                    fh,
+                    default_flow_style=False,
+                    sort_keys=False,
+                    allow_unicode=True,
                 )
             _log(f"Prompt catalog:    {prompt_path}", True)
 
@@ -416,7 +434,10 @@ def main() -> int:
             with open(smap_path, "w") as fh:
                 yaml.dump(
                     [asdict(e) for e in source_map_entries],
-                    fh, default_flow_style=False, sort_keys=False, allow_unicode=True,
+                    fh,
+                    default_flow_style=False,
+                    sort_keys=False,
+                    allow_unicode=True,
                 )
             _log(f"Source map:        {smap_path}", True)
 

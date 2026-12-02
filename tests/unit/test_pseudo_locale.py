@@ -1,4 +1,5 @@
 """Unit tests for the en-XA QA pseudo-locale (plan 165 F0)."""
+
 from __future__ import annotations
 
 from dibaso_ui_runtime.pseudo_locale import (

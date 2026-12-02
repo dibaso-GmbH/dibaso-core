@@ -3,7 +3,6 @@ from __future__ import annotations
 import json
 from typing import Any
 
-
 try:  # pragma: no cover - depends on optional runtime dependency
     import orjson  # type: ignore[import-not-found]
 except ModuleNotFoundError:  # pragma: no cover - exercised in lightweight test environments

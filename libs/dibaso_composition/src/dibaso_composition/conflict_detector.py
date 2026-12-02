@@ -12,7 +12,9 @@ def _load_json(root: str, relpath: str) -> dict[str, Any]:
 
 
 def _is_field_definition_patch(data: dict[str, Any]) -> bool:
-    return "field_key" in data and any(key in data for key in ("data_type", "physical_table", "physical_column"))
+    return "field_key" in data and any(
+        key in data for key in ("data_type", "physical_table", "physical_column")
+    )
 
 
 def detect_conflicts(packages: list[ExtensionPackage]) -> tuple[list[Conflict], list[Conflict]]:
@@ -61,8 +63,16 @@ def detect_conflicts(packages: list[ExtensionPackage]) -> tuple[list[Conflict], 
                                 f"Incompatible field definition for {key[0]}.{key[1]}",
                                 {
                                     "extensions": [prev[3], pkg.extension_id],
-                                    "left": {"data_type": prev[0], "physical_table": prev[1], "nullable": prev[2]},
-                                    "right": {"data_type": sig[0], "physical_table": sig[1], "nullable": sig[2]},
+                                    "left": {
+                                        "data_type": prev[0],
+                                        "physical_table": prev[1],
+                                        "nullable": prev[2],
+                                    },
+                                    "right": {
+                                        "data_type": sig[0],
+                                        "physical_table": sig[1],
+                                        "nullable": sig[2],
+                                    },
                                 },
                             )
                         )
@@ -82,7 +92,7 @@ def detect_conflicts(packages: list[ExtensionPackage]) -> tuple[list[Conflict], 
             data = _load_json(pkg.root_dir, rel)
             tool = data.get("tool", "unknown")
             change = data.get("change", {})
-            field = (change.get("field") or {})
+            field = change.get("field") or {}
             key = (tool, field.get("name", "unknown"))
             sig = (str(field.get("type")), bool(field.get("required", False)), pkg.extension_id)
             if key in tool_fields:

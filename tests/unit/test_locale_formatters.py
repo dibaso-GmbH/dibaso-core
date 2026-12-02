@@ -1,10 +1,9 @@
 """Tests for locale-aware formatters."""
+
 from __future__ import annotations
 
 from datetime import date, datetime, time
 from decimal import Decimal
-
-import pytest
 
 from dibaso_common.locale.formatters import (
     format_currency,

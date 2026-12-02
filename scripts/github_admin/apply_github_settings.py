@@ -52,9 +52,14 @@ class Runner:
         if method not in ALLOWED_METHODS:
             raise SystemExit(f"refusing HTTP {method} {path}: AGENTS.md Rule 0 forbids deletes")
         cmd = [
-            "gh", "api", "--method", method,
-            "-H", "Accept: application/vnd.github+json",
-            "-H", "X-GitHub-Api-Version: 2022-11-28",
+            "gh",
+            "api",
+            "--method",
+            method,
+            "-H",
+            "Accept: application/vnd.github+json",
+            "-H",
+            "X-GitHub-Api-Version: 2022-11-28",
             path,
         ]
         stdin = None
@@ -145,8 +150,13 @@ class Runner:
             status, cur = self.gh_api("GET", path)
             body = {"name": name, "value": str(value)}
             if status == 404:
-                self.change("variables", f"create {name}", "POST",
-                            f"/repos/{self.repo}/actions/variables", body)
+                self.change(
+                    "variables",
+                    f"create {name}",
+                    "POST",
+                    f"/repos/{self.repo}/actions/variables",
+                    body,
+                )
             elif status == 200 and cur.get("value") != str(value):
                 self.change("variables", f"update {name}", "PATCH", path, body)
             elif status == 200:
@@ -161,47 +171,69 @@ class Runner:
             return self.fail("ruleset", f"cannot list rulesets: {existing}")
         for rs in existing or []:
             if rs.get("name") == cfg["name"]:
-                print(f"  [ruleset] exists: '{cfg['name']}' (id {rs.get('id')}). Not modified: "
-                      "editing/removing rulesets needs explicit user approval (AGENTS.md).")
+                print(
+                    f"  [ruleset] exists: '{cfg['name']}' (id {rs.get('id')}). Not modified: "
+                    "editing/removing rulesets needs explicit user approval (AGENTS.md)."
+                )
                 return None
 
         status, repo = self.gh_api("GET", f"/repos/{self.repo}")
         if status != 200:
             return self.fail("ruleset", f"cannot read repository: {repo}")
         branch = repo["default_branch"]
-        runs_path = (f"/repos/{self.repo}/actions/workflows/{CI_WORKFLOW_FILE}/runs"
-                     f"?branch={branch}&per_page=1")
+        runs_path = (
+            f"/repos/{self.repo}/actions/workflows/{CI_WORKFLOW_FILE}/runs"
+            f"?branch={branch}&per_page=1"
+        )
         status, runs = self.gh_api("GET", runs_path)
         run_list = ((runs or {}).get("workflow_runs") or []) if status == 200 else []
         latest = run_list[0] if run_list else None
         if not latest or latest.get("conclusion") != "success":
-            state = (f"{latest.get('status')}/{latest.get('conclusion')}" if latest
-                     else "no runs")
-            return self.fail("ruleset", f"refused: latest {CI_WORKFLOW_FILE} run on {branch} "
-                                        f"is not green ({state}). AGENTS.md grant (c).")
+            state = f"{latest.get('status')}/{latest.get('conclusion')}" if latest else "no runs"
+            return self.fail(
+                "ruleset",
+                f"refused: latest {CI_WORKFLOW_FILE} run on {branch} "
+                f"is not green ({state}). AGENTS.md grant (c).",
+            )
 
         contexts = list(cfg["required_status_checks"]["contexts"])
         status, checks = self.gh_api(
-            "GET", f"/repos/{self.repo}/commits/{latest['head_sha']}/check-runs?per_page=100")
-        names = {c["name"] for c in (checks or {}).get("check_runs", [])} if status == 200 else set()
+            "GET", f"/repos/{self.repo}/commits/{latest['head_sha']}/check-runs?per_page=100"
+        )
+        names = (
+            {c["name"] for c in (checks or {}).get("check_runs", [])} if status == 200 else set()
+        )
         missing = [c for c in contexts if c not in names]
         if missing:
-            return self.fail("ruleset", f"refused: required contexts not found on "
-                                        f"{latest['head_sha'][:7]}: {missing}. Seen: {sorted(names)}")
+            return self.fail(
+                "ruleset",
+                f"refused: required contexts not found on "
+                f"{latest['head_sha'][:7]}: {missing}. Seen: {sorted(names)}",
+            )
 
         pr = cfg["pull_request"]
         rules: list[dict] = [
-            {"type": "pull_request", "parameters": {
-                "required_approving_review_count": int(pr["required_approving_review_count"]),
-                "dismiss_stale_reviews_on_push": bool(pr["dismiss_stale_reviews_on_push"]),
-                "require_code_owner_review": bool(pr["require_code_owner_review"]),
-                "require_last_push_approval": bool(pr["require_last_push_approval"]),
-                "required_review_thread_resolution": bool(pr["required_review_thread_resolution"]),
-            }},
-            {"type": "required_status_checks", "parameters": {
-                "strict_required_status_checks_policy": bool(cfg["required_status_checks"]["strict"]),
-                "required_status_checks": [{"context": c} for c in contexts],
-            }},
+            {
+                "type": "pull_request",
+                "parameters": {
+                    "required_approving_review_count": int(pr["required_approving_review_count"]),
+                    "dismiss_stale_reviews_on_push": bool(pr["dismiss_stale_reviews_on_push"]),
+                    "require_code_owner_review": bool(pr["require_code_owner_review"]),
+                    "require_last_push_approval": bool(pr["require_last_push_approval"]),
+                    "required_review_thread_resolution": bool(
+                        pr["required_review_thread_resolution"]
+                    ),
+                },
+            },
+            {
+                "type": "required_status_checks",
+                "parameters": {
+                    "strict_required_status_checks_policy": bool(
+                        cfg["required_status_checks"]["strict"]
+                    ),
+                    "required_status_checks": [{"context": c} for c in contexts],
+                },
+            },
         ]
         if cfg.get("block_force_push"):
             rules.append({"type": "non_fast_forward"})
@@ -215,8 +247,9 @@ class Runner:
             "rules": rules,
             "bypass_actors": list(cfg.get("bypass") or []),
         }
-        self.change("ruleset", f"create '{cfg['name']}'", "POST",
-                    f"/repos/{self.repo}/rulesets", body)
+        self.change(
+            "ruleset", f"create '{cfg['name']}'", "POST", f"/repos/{self.repo}/rulesets", body
+        )
         return None
 
 
@@ -256,7 +289,9 @@ def main() -> int:
         for f in runner.failures:
             print(f"  - {f}")
         return 1
-    print("\nDone." if args.apply else "\nDry run complete. Re-run with --apply to perform changes.")
+    print(
+        "\nDone." if args.apply else "\nDry run complete. Re-run with --apply to perform changes."
+    )
     return 0
 
 

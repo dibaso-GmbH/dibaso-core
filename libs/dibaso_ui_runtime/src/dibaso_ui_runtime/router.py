@@ -6,15 +6,11 @@ been registered before bootstrap is called.
 
 from __future__ import annotations
 
-from dibaso_common.observability import log_call
-
 from collections.abc import Awaitable, Callable
 from typing import Any
 
-from fastapi import APIRouter, Body, Depends, Header, Request, Response
-
 from dibaso_common.errors import AppError
-from dibaso_common.observability import record_i18n_missing_key, write_audit_event
+from dibaso_common.observability import log_call, record_i18n_missing_key, write_audit_event
 from dibaso_common.optional_deps import asyncpg
 from dibaso_common.security.deps import get_security_context
 from dibaso_common.security.rate_limit import RateLimiter, RateLimitExceeded
@@ -22,15 +18,14 @@ from dibaso_common.security.security_context import SecurityContext
 from dibaso_common.ui_messages import merged_catalog as merged_ui_catalog
 from dibaso_common.ui_messages import ownership_map as ui_ownership_map
 from dibaso_common.ui_messages import resolve as resolve_ui_message
+from fastapi import APIRouter, Body, Depends, Header, Request, Response
 
 from .alias_service import AliasService
 from .captcha_service import CaptchaService
 from .default_card_view import build_default_card_view
 from .delete_service import DeleteService
 from .etag import compute_etag
-from .pseudo_locale import is_pseudo_locale, pseudo_localize
 from .models import (
-    CaptchaAnswer,
     DeleteCommitRequest,
     DeletePreviewRequest,
     PreferencesPutPayload,
@@ -39,6 +34,7 @@ from .models import (
 )
 from .prefs_service import PreferencesService
 from .preview_tokens import PreviewTokenStore
+from .pseudo_locale import is_pseudo_locale, pseudo_localize
 from .registry import EntityRegistry
 from .ui_overlay import UiDiffOverlay
 from .validators import validate_patch
@@ -55,21 +51,19 @@ def build_router(
     ui_overlay: UiDiffOverlay | None = None,
     active_snapshot_resolver: Callable[[str | None], Awaitable[str | None]] | None = None,
 ) -> APIRouter:
-    router = APIRouter(prefix="/v1/ui", tags=["ui-runtime"])  # allowed-prefix-dup: disjoint endpoints under shared base
+    router = APIRouter(
+        prefix="/v1/ui", tags=["ui-runtime"]
+    )  # allowed-prefix-dup: disjoint endpoints under shared base
     ui_overlay = ui_overlay or UiDiffOverlay()
     prefs = PreferencesService(pool)
     alias = AliasService(pool)
     captcha = captcha or CaptchaService()
-    delete_service = delete_service or DeleteService(
-        token_store=PreviewTokenStore(), pool=pool
-    )
+    delete_service = delete_service or DeleteService(token_store=PreviewTokenStore(), pool=pool)
     # Plan 165 E0: per-IP throttle for the i18n-miss telemetry sink (60/min).
     _i18n_miss_limiter = RateLimiter(max_events=60, window_seconds=60.0)
 
     def _delete_registration(entity: str):
-        return registry.require_capability(
-            entity, capability="delete", attribute="delete"
-        )
+        return registry.require_capability(entity, capability="delete", attribute="delete")
 
     def _confirmation_text(delete_reg: Any, locale: str | None, count: int) -> str:
         key = (
@@ -282,9 +276,7 @@ def build_router(
             ctx=ctx,
             registration=delete_reg,
             pk_values=payload.pk_values,
-            confirmation_text=_confirmation_text(
-                delete_reg, ctx.locale, len(payload.pk_values)
-            ),
+            confirmation_text=_confirmation_text(delete_reg, ctx.locale, len(payload.pk_values)),
         )
         return result.to_dict() if hasattr(result, "to_dict") else result
 
@@ -295,9 +287,7 @@ def build_router(
         pk: str,
         payload: DeleteCommitRequest,
         if_match: str | None = Header(default=None, alias="If-Match"),
-        preview_token_header: str | None = Header(
-            default=None, alias="X-Delete-Preview-Token"
-        ),
+        preview_token_header: str | None = Header(default=None, alias="X-Delete-Preview-Token"),
         ctx: SecurityContext = Depends(get_security_context),
     ) -> dict[str, Any]:
         reg = registry.get(entity)
@@ -349,9 +339,7 @@ def build_router(
             if_match_etags=commit.if_match,
             preview_token=commit.preview_token,
             confirmation_text=commit.confirmation_text,
-            expected_confirmation_text=_confirmation_text(
-                delete_reg, ctx.locale, len(pk_values)
-            ),
+            expected_confirmation_text=_confirmation_text(delete_reg, ctx.locale, len(pk_values)),
         )
 
     # ------------------------------------------------------------------
@@ -366,7 +354,9 @@ def build_router(
         ctx: SecurityContext = Depends(get_security_context),
     ) -> dict[str, Any]:
         reg = registry.get(entity)
-        rename = registry.require_capability(entity, capability="rename_business_key", attribute="rename")
+        rename = registry.require_capability(
+            entity, capability="rename_business_key", attribute="rename"
+        )
         reg.policy.authorize_rename_business_key(ctx, pk)
         captcha.verify(payload.captcha.challenge_id, payload.captcha.answer)
         result = await rename.rename_business_key(ctx, pk, payload.new_value)

@@ -14,6 +14,7 @@ rendered DOM, not just upstream JSON. This probe:
 
 Skips gracefully if Playwright/Chromium are unavailable.
 """
+
 from __future__ import annotations
 
 import json
@@ -138,14 +139,16 @@ process.exit(0);
 
     proc = subprocess.run(
         ["timeout", "90", node, str(tmp)],
-        capture_output=True, text=True, timeout=120,
+        capture_output=True,
+        text=True,
+        timeout=120,
     )
     out = proc.stdout + "\n" + proc.stderr
     line = next((ln for ln in out.splitlines() if ln.startswith("::RESULT::")), None)
     if not line:
         print(f"PROBE FAILED:\n{out[-2000:]}")
         return 1
-    d = json.loads(line[len("::RESULT::"):])
+    d = json.loads(line[len("::RESULT::") :])
 
     checks: list[tuple[str, bool, str]] = []
 
@@ -154,17 +157,49 @@ process.exit(0);
         print(f"[{'PASS' if ok else 'FAIL'}] {name} — {detail}")
 
     chk("grid.initial.rows>=2", d["initialRows"] >= 2, f"initialRows={d['initialRows']}")
-    chk("delete.button.hidden.when.no.selection", d["deleteBtnHiddenInitially"], "no [data-testid=delete-selected] before select")
+    chk(
+        "delete.button.hidden.when.no.selection",
+        d["deleteBtnHiddenInitially"],
+        "no [data-testid=delete-selected] before select",
+    )
     chk("row.checkbox.clicked", d["clickedRow"], "clicked last-row __select checkbox")
-    chk("delete.button.visible.after.select", d["deleteBtnVisibleAfterSelect"], "[data-testid=delete-selected] now in DOM")
-    chk("selection.count.shows.1", "1" in d["selectionCountText"], f"text={d['selectionCountText']!r}")
+    chk(
+        "delete.button.visible.after.select",
+        d["deleteBtnVisibleAfterSelect"],
+        "[data-testid=delete-selected] now in DOM",
+    )
+    chk(
+        "selection.count.shows.1",
+        "1" in d["selectionCountText"],
+        f"text={d['selectionCountText']!r}",
+    )
     chk("delete.dialog.mounts", d["dialogMounted"], "[data-testid=delete-dialog] present")
-    chk("cascade.nodes.populated", d["cascadeNodeCount"] >= 1, f"cascade_nodes={d['cascadeNodeCount']}")
-    chk("confirm.input.present", d["confirmInputPresent"], "[data-testid=delete-confirm-input] present")
-    chk("commit.disabled.before.type", d["commitDisabledInitially"] is True, f"disabled={d['commitDisabledInitially']}")
-    chk("commit.enabled.after.correct.type", d["commitDisabledAfterType"] is False, f"disabled_after={d['commitDisabledAfterType']!r} typed={d['requiredText']!r}")
+    chk(
+        "cascade.nodes.populated",
+        d["cascadeNodeCount"] >= 1,
+        f"cascade_nodes={d['cascadeNodeCount']}",
+    )
+    chk(
+        "confirm.input.present",
+        d["confirmInputPresent"],
+        "[data-testid=delete-confirm-input] present",
+    )
+    chk(
+        "commit.disabled.before.type",
+        d["commitDisabledInitially"] is True,
+        f"disabled={d['commitDisabledInitially']}",
+    )
+    chk(
+        "commit.enabled.after.correct.type",
+        d["commitDisabledAfterType"] is False,
+        f"disabled_after={d['commitDisabledAfterType']!r} typed={d['requiredText']!r}",
+    )
     chk("commit.clicked", d["commitClicked"], "commit button clicked")
-    chk("grid.row.count.dropped.by.one", d["postRows"] == d["initialRows"] - 1, f"post={d['postRows']} initial={d['initialRows']}")
+    chk(
+        "grid.row.count.dropped.by.one",
+        d["postRows"] == d["initialRows"] - 1,
+        f"post={d['postRows']} initial={d['initialRows']}",
+    )
     chk("page.no.runtime.errors", len(d["errs"]) == 0, f"errs={d['errs']}")
 
     passed = sum(1 for _, ok, _ in checks if ok)

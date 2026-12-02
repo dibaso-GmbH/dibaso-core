@@ -1,25 +1,21 @@
 from __future__ import annotations
-from dibaso_common.observability import log_call
 
 import asyncio
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import Depends, FastAPI
-from fastapi.middleware.cors import CORSMiddleware
-
 from dibaso_common.db.pool import create_pool, load_database_dsn
 from dibaso_common.db.rls import rls_connection
 from dibaso_common.errors import AppError, register_exception_handlers
-from dibaso_common.settings import get_setting
+from dibaso_common.http_security import configure_http_security
 from dibaso_common.observability import (
     RequestContextMiddleware,
     configure_logging,
     init_tracing,
+    log_call,
     metrics_response,
     start_named_span,
 )
-from dibaso_common.http_security import configure_http_security
 from dibaso_common.responses import DEFAULT_JSON_RESPONSE_CLASS
 from dibaso_common.runtime.executors import cpu_executor
 from dibaso_common.runtime.free_threading import explain_threading_mode
@@ -27,27 +23,39 @@ from dibaso_common.security.deps import get_security_context
 from dibaso_common.security.guardrails import enforce_safe_auth_configuration
 from dibaso_common.security.security_context import SecurityContext
 from dibaso_common.service_availability import ServiceDescriptor, ServiceRegistry
+from dibaso_common.settings import get_setting
+from dibaso_composition import ExtensionI18nRuntime, ExtensionUiRuntime
+from dibaso_composition.api import router as composition_router
+from dibaso_composition.api import set_pool as set_composition_pool
 from dibaso_enterprise_core_client import EnterpriseCoreClient, EnterpriseCoreConfig
+from dibaso_examples import register_ui_entities
 from dibaso_examples.customer_extension_bundle import router as customer_extension_bundle_router
 from dibaso_examples.customer_linkedin_extension import router as customer_linkedin_extension_router
 from dibaso_examples.customer_notes_extension import router as customer_notes_extension_router
 from dibaso_examples.customer_vendor_bank_accounts_extension import (
     router as customer_vendor_bank_accounts_extension_router,
 )
-from dibaso_examples.master_data import router as master_data_router, set_pool as set_master_data_pool
+from dibaso_examples.master_data import router as master_data_router
+from dibaso_examples.master_data import set_pool as set_master_data_pool
 from dibaso_examples.session_api import router as session_api_router
 from dibaso_examples.ui_action_flows import (
     router as ui_action_flows_router,
+)
+from dibaso_examples.ui_action_flows import (
     set_pool as set_ui_action_flows_pool,
 )
-from dibaso_examples import register_ui_entities
 from dibaso_ui_runtime import bootstrap_ui_runtime
-from dibaso_composition.api import router as composition_router, set_pool as set_composition_pool
-from dibaso_composition import ExtensionI18nRuntime, ExtensionUiRuntime
-from core_api.collaboration_api import router as collaboration_router, set_pool as set_collaboration_pool
-from core_api.push_api import router as push_router, set_pool as set_push_pool
-from core_api.settings_api import router as settings_router, set_pool as set_settings_pool
-from core_api.workflow_api import router as workflow_router, set_pool as set_workflow_pool
+from fastapi import Depends, FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from core_api.collaboration_api import router as collaboration_router
+from core_api.collaboration_api import set_pool as set_collaboration_pool
+from core_api.push_api import router as push_router
+from core_api.push_api import set_pool as set_push_pool
+from core_api.settings_api import router as settings_router
+from core_api.settings_api import set_pool as set_settings_pool
+from core_api.workflow_api import router as workflow_router
+from core_api.workflow_api import set_pool as set_workflow_pool
 
 SERVICE_NAME = "core-api"
 
@@ -97,6 +105,7 @@ async def lifespan(app: FastAPI):
         assert_no_route_collisions,
         build_omnibar_router,
     )
+
     _ui_router, _ui_registry, _ui_overlay = bootstrap_ui_runtime(pool=_pool)
     _omnibar = OmnibarService(_pool)
     register_ui_entities(_ui_registry, pool=_pool, omnibar=_omnibar)
@@ -228,15 +237,18 @@ async def get_inventory(
     if _pool is None:
         raise AppError("DB_NOT_READY")
 
-    sql = '''
+    sql = """
     SELECT warehouse_id, COALESCE(SUM(quantity), 0) AS qty
     FROM core.inventory_ledger
     WHERE item_id = $1
     GROUP BY warehouse_id
     ORDER BY warehouse_id;
-    '''  # catalog: core.inventory_ledger/check_levels
+    """  # catalog: core.inventory_ledger/check_levels
 
-    with start_named_span('db.query.inventory_by_item', attributes={'db.operation': 'select', 'dibaso.entity': 'inventory_ledger'}):
+    with start_named_span(
+        "db.query.inventory_by_item",
+        attributes={"db.operation": "select", "dibaso.entity": "inventory_ledger"},
+    ):
         async with rls_connection(_pool, ctx) as conn:
             rows = await conn.fetch(sql, item_id)
 
@@ -255,14 +267,17 @@ async def unpaid_invoices(
     if _pool is None:
         raise AppError("DB_NOT_READY")
 
-    sql = '''
+    sql = """
     SELECT invoice_id, customer_id, due_date, amount, currency, status
     FROM core.unpaid_invoices
     ORDER BY due_date ASC
     LIMIT 100;
-    '''  # catalog: core.invoice/unpaid_report
+    """  # catalog: core.invoice/unpaid_report
 
-    with start_named_span('db.query.unpaid_invoices', attributes={'db.operation': 'select', 'dibaso.entity': 'unpaid_invoices'}):
+    with start_named_span(
+        "db.query.unpaid_invoices",
+        attributes={"db.operation": "select", "dibaso.entity": "unpaid_invoices"},
+    ):
         async with rls_connection(_pool, ctx) as conn:
             rows = await conn.fetch(sql)
 

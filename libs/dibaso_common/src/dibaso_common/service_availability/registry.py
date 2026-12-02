@@ -2,12 +2,11 @@
 
 from __future__ import annotations
 
-from dibaso_common.observability import log_call
-
-import asyncio
 import datetime
 import logging
 import threading
+
+from dibaso_common.observability import log_call
 
 from .cache import ProbeCache
 from .models import (

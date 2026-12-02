@@ -1,16 +1,17 @@
 from __future__ import annotations
-from dibaso_common.observability import log_call
 
 import asyncio
 import base64
 import json
-import os
 import time
+from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Any, Mapping
+from typing import Any
 
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec
+
+from dibaso_common.observability import log_call
 
 from ..errors import AppError
 from ..observability.metrics import record_notification_delivery
@@ -41,13 +42,22 @@ class WebPushConfig:
         if not public_key or not private_key:
             return None
 
-        subject = get_setting("DIBASO_WEB_PUSH_SUBJECT", "mailto:ops@example.invalid").strip() or "mailto:ops@example.invalid"
+        subject = (
+            get_setting("DIBASO_WEB_PUSH_SUBJECT", "mailto:ops@example.invalid").strip()
+            or "mailto:ops@example.invalid"
+        )
         try:
             ttl_seconds = int(get_setting("DIBASO_WEB_PUSH_TTL_SECONDS", "300"))
         except ValueError:
             ttl_seconds = 300
-        icon_path = get_setting("DIBASO_WEB_PUSH_ICON_PATH", DEFAULT_WEB_PUSH_ICON_PATH).strip() or DEFAULT_WEB_PUSH_ICON_PATH
-        badge_path = get_setting("DIBASO_WEB_PUSH_BADGE_PATH", DEFAULT_WEB_PUSH_BADGE_PATH).strip() or DEFAULT_WEB_PUSH_BADGE_PATH
+        icon_path = (
+            get_setting("DIBASO_WEB_PUSH_ICON_PATH", DEFAULT_WEB_PUSH_ICON_PATH).strip()
+            or DEFAULT_WEB_PUSH_ICON_PATH
+        )
+        badge_path = (
+            get_setting("DIBASO_WEB_PUSH_BADGE_PATH", DEFAULT_WEB_PUSH_BADGE_PATH).strip()
+            or DEFAULT_WEB_PUSH_BADGE_PATH
+        )
         return cls(
             public_key=public_key,
             private_key=private_key,
@@ -99,7 +109,7 @@ def normalize_push_subscription(subscription: Mapping[str, Any]) -> dict[str, An
     if expiration_time is not None:
         try:
             expiration_time = int(expiration_time)
-        except (TypeError, ValueError):
+        except TypeError, ValueError:
             expiration_time = None
 
     return {
@@ -180,15 +190,32 @@ async def send_web_push_message(
         response = getattr(exc, "response", None)
         status_code = getattr(response, "status_code", None)
         if status_code in (404, 410):
-            record_notification_delivery(service='core-api', channel='web_push', status='expired', duration_seconds=time.perf_counter() - started)
-            return WebPushSendResult(ok=False, expired=True, status_code=status_code, detail=str(exc))
-        record_notification_delivery(service='core-api', channel='web_push', status='failed', duration_seconds=time.perf_counter() - started)
+            record_notification_delivery(
+                service="core-api",
+                channel="web_push",
+                status="expired",
+                duration_seconds=time.perf_counter() - started,
+            )
+            return WebPushSendResult(
+                ok=False, expired=True, status_code=status_code, detail=str(exc)
+            )
+        record_notification_delivery(
+            service="core-api",
+            channel="web_push",
+            status="failed",
+            duration_seconds=time.perf_counter() - started,
+        )
         raise AppError(
             "WEB_PUSH_DELIVERY_FAILED",
             meta={"status_code": status_code, "detail": str(exc)},
         ) from exc
 
-    record_notification_delivery(service='core-api', channel='web_push', status='ok', duration_seconds=time.perf_counter() - started)
+    record_notification_delivery(
+        service="core-api",
+        channel="web_push",
+        status="ok",
+        duration_seconds=time.perf_counter() - started,
+    )
     return WebPushSendResult(
         ok=True,
         status_code=getattr(response, "status_code", None),

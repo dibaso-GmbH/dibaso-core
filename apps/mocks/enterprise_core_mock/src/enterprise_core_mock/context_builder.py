@@ -6,11 +6,12 @@ LLM has enough grounding to answer questions like a real RAG system.
 """
 
 from __future__ import annotations
-from dibaso_common.observability import log_call
 
 import os
 from dataclasses import asdict, dataclass, field
 from typing import Any
+
+from dibaso_common.observability import log_call
 
 try:  # pragma: no cover - optional in unit tests
     import asyncpg
@@ -18,11 +19,11 @@ except Exception:  # pragma: no cover
     asyncpg = None  # type: ignore[assignment]
 
 
-_pool: "asyncpg.Pool | None" = None
+_pool: asyncpg.Pool | None = None
 
 
 @log_call("get_pool")
-async def get_pool() -> "asyncpg.Pool | None":
+async def get_pool() -> asyncpg.Pool | None:
     """Lazily create one shared asyncpg pool. Returns None if the DB is
     not configured or if asyncpg is unavailable."""
     global _pool
@@ -61,7 +62,9 @@ class ContextBundle:
         parts.append("=== DATABASE SCHEMA (mdm.* tables relevant to customer master data) ===")
         if self.schema_summary:
             for tbl in self.schema_summary:
-                cols = ", ".join(f"{c['column_name']}:{c['data_type']}" for c in tbl.get("columns", []))
+                cols = ", ".join(
+                    f"{c['column_name']}:{c['data_type']}" for c in tbl.get("columns", [])
+                )
                 parts.append(f"- {tbl['table_schema']}.{tbl['table_name']}({cols})")
         else:
             parts.append("(no schema available)")
@@ -69,7 +72,9 @@ class ContextBundle:
         parts.append("\n=== ACTIVE EXTENSIONS ===")
         if self.extensions:
             for ext in self.extensions:
-                parts.append(f"- {ext.get('extension_id')}@{ext.get('version')} kind={ext.get('kind')} status={ext.get('status')}")
+                parts.append(
+                    f"- {ext.get('extension_id')}@{ext.get('version')} kind={ext.get('kind')} status={ext.get('status')}"
+                )
         else:
             parts.append("(no extensions registered)")
 
@@ -77,11 +82,18 @@ class ContextBundle:
         if self.customer_records:
             for rec in self.customer_records[:max_records]:
                 addr = ", ".join(
-                    p for p in (rec.get("street_line"), rec.get("postal_code"), rec.get("city"), rec.get("country_code")) if p
+                    p
+                    for p in (
+                        rec.get("street_line"),
+                        rec.get("postal_code"),
+                        rec.get("city"),
+                        rec.get("country_code"),
+                    )
+                    if p
                 )
                 parts.append(
                     f"- party_id={rec.get('party_id')} customer_no={rec.get('customer_no')} "
-                    f"name='{rec.get('first_name','')} {rec.get('last_name','')}' "
+                    f"name='{rec.get('first_name', '')} {rec.get('last_name', '')}' "
                     f"address='{addr}' "
                     f"delivery_instructions='{rec.get('delivery_instructions') or ''}'"
                 )
@@ -94,10 +106,17 @@ class ContextBundle:
 # ── Loaders ────────────────────────────────────────────────────────────
 
 
-_SCHEMA_TABLES = ("party", "person", "customer_profile_ext", "location", "party_location", "party_role")
+_SCHEMA_TABLES = (
+    "party",
+    "person",
+    "customer_profile_ext",
+    "location",
+    "party_location",
+    "party_role",
+)
 
 
-async def _load_schema_summary(conn: "asyncpg.Connection") -> list[dict[str, Any]]:
+async def _load_schema_summary(conn: asyncpg.Connection) -> list[dict[str, Any]]:
     rows = await conn.fetch(
         """
         SELECT table_schema, table_name, column_name, data_type
@@ -113,12 +132,11 @@ async def _load_schema_summary(conn: "asyncpg.Connection") -> list[dict[str, Any
             {"column_name": r["column_name"], "data_type": r["data_type"]}
         )
     return [
-        {"table_schema": s, "table_name": t, "columns": cols}
-        for (s, t), cols in grouped.items()
+        {"table_schema": s, "table_name": t, "columns": cols} for (s, t), cols in grouped.items()
     ]
 
 
-async def _load_extensions(conn: "asyncpg.Connection") -> list[dict[str, Any]]:
+async def _load_extensions(conn: asyncpg.Connection) -> list[dict[str, Any]]:
     try:
         rows = await conn.fetch(
             """
@@ -133,15 +151,35 @@ async def _load_extensions(conn: "asyncpg.Connection") -> list[dict[str, Any]]:
 
 
 async def _load_customer_records(
-    conn: "asyncpg.Connection", query: str, max_records: int
+    conn: asyncpg.Connection, query: str, max_records: int
 ) -> list[dict[str, Any]]:
     """Pull customer rows that match a substring of the query.
     Falls back to the most-recent N customers if the query has no
     obvious noun token."""
     # Extract the strongest token (longest word > 2 chars, drop common verbs)
-    stop = {"show", "list", "all", "the", "and", "for", "with", "give", "tell",
-            "find", "search", "edit", "create", "new", "customer", "customers",
-            "please", "me", "of", "an", "a"}
+    stop = {
+        "show",
+        "list",
+        "all",
+        "the",
+        "and",
+        "for",
+        "with",
+        "give",
+        "tell",
+        "find",
+        "search",
+        "edit",
+        "create",
+        "new",
+        "customer",
+        "customers",
+        "please",
+        "me",
+        "of",
+        "an",
+        "a",
+    }
     tokens = [t.strip(".,!?;:'\"") for t in query.lower().split() if len(t) > 2]
     keywords = [t for t in tokens if t not in stop]
     pattern = f"%{keywords[0]}%" if keywords else "%"
@@ -198,19 +236,16 @@ async def build_context(
     if pool is None:
         return bundle
 
-    async with pool.acquire() as conn:
-        async with conn.transaction():
-            # Bind RLS variables for this transaction
-            await conn.execute(
-                "SELECT set_config('app.tenant_id', $1, true)", str(tenant_id or "")
-            )
-            await conn.execute("SELECT set_config('app.principal_id', '', true)")
-            await conn.execute("SELECT set_config('app.principal_type', 'SYSTEM', true)")
+    async with pool.acquire() as conn, conn.transaction():
+        # Bind RLS variables for this transaction
+        await conn.execute("SELECT set_config('app.tenant_id', $1, true)", str(tenant_id or ""))
+        await conn.execute("SELECT set_config('app.principal_id', '', true)")
+        await conn.execute("SELECT set_config('app.principal_type', 'SYSTEM', true)")
 
-            bundle.schema_summary = await _load_schema_summary(conn)
-            bundle.extensions = await _load_extensions(conn)
-            if tenant_id:
-                bundle.customer_records = await _load_customer_records(conn, query, max_records)
+        bundle.schema_summary = await _load_schema_summary(conn)
+        bundle.extensions = await _load_extensions(conn)
+        if tenant_id:
+            bundle.customer_records = await _load_customer_records(conn, query, max_records)
 
     return bundle
 

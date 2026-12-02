@@ -3,14 +3,13 @@
 from __future__ import annotations
 
 import pytest
-from fastapi import FastAPI
-from fastapi.testclient import TestClient
-
 from dibaso_common.error_messages import (
     clear_registered_messages,
     register_messages,
 )
 from dibaso_common.errors import AppError, register_exception_handlers
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
 
 
 @pytest.fixture()

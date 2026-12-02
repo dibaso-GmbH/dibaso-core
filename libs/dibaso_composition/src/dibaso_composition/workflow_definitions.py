@@ -14,14 +14,12 @@ bootstrap routine.
 from __future__ import annotations
 
 import hashlib
-import json
 from pathlib import Path
 from typing import Any
 
 from dibaso_common.db.rls import rls_connection
 from dibaso_common.observability import log_call
 from dibaso_common.security.security_context import SecurityContext
-
 from dibaso_workflows.compiler import compile as compile_workflow
 
 from .registry import default_examples_dir
@@ -104,9 +102,7 @@ async def ensure_core_workflow_definition(
 
 
 @log_call("seed_core_workflow_definitions")
-async def seed_core_workflow_definitions(
-    pool: Any, ctx: SecurityContext
-) -> dict[str, Any]:
+async def seed_core_workflow_definitions(pool: Any, ctx: SecurityContext) -> dict[str, Any]:
     """Register every platform CORE workflow for ``ctx.tenant_id``."""
     return {
         EXTENSION_APPROVAL_SLUG: await ensure_core_workflow_definition(

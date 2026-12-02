@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-
 from dataclasses import dataclass, field
 
 from dibaso_query_contracts.models import (
@@ -49,9 +48,7 @@ def validate_spec(
 
     # Rule 2: Depth cost check
     if depth_total > max_join_depth:
-        violations.append(
-            f"Total join depth {depth_total} exceeds max {max_join_depth}"
-        )
+        violations.append(f"Total join depth {depth_total} exceeds max {max_join_depth}")
 
     # Rule 3: Classification metadata must be present
     if not spec.classification:
@@ -60,16 +57,12 @@ def validate_spec(
     # Rule 4: Financial data requires capabilities
     if spec.classification == FieldClassification.FINANCIAL_SENSITIVE:
         if not spec.required_capabilities:
-            violations.append(
-                "FINANCIAL_SENSITIVE query requires at least one required_capability"
-            )
+            violations.append("FINANCIAL_SENSITIVE query requires at least one required_capability")
 
     # Rule 5: relationship_expansion must declare depth explicitly
     if spec.query_class == QueryClass.RELATIONSHIP_EXPANSION:
         if not spec.join_paths:
-            violations.append(
-                "relationship_expansion query must declare join_paths"
-            )
+            violations.append("relationship_expansion query must declare join_paths")
 
     result = ValidationResult(
         passed=len(violations) == 0,

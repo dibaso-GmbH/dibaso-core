@@ -17,7 +17,7 @@ from __future__ import annotations
 import logging
 import os
 from collections import defaultdict
-from typing import Iterable
+from collections.abc import Iterable
 
 from dibaso_common.errors import AppError
 
@@ -59,9 +59,7 @@ def assert_no_route_collisions(app, *, prefix: str = "/v1/ui") -> None:
     for key in _iter_route_keys(app, prefix=prefix):
         counts[key] += 1
 
-    duplicates = sorted(
-        f"{method} {path}" for (method, path), n in counts.items() if n > 1
-    )
+    duplicates = sorted(f"{method} {path}" for (method, path), n in counts.items() if n > 1)
     if not duplicates:
         return
 

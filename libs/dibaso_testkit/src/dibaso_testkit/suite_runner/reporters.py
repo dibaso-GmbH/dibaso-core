@@ -1,11 +1,12 @@
 """Reporters for suite runner results — DB persistence and structured output."""
 
 from __future__ import annotations
-from dibaso_common.observability import log_call
 
 import json
 import uuid
 from typing import Any
+
+from dibaso_common.observability import log_call
 
 from .runner import SuiteResult
 
@@ -52,7 +53,13 @@ def format_suite_result_text(result: SuiteResult) -> str:
         "",
     ]
     for r in result.results:
-        marker = "✅" if r.status == "PASSED" else "❌" if r.status in ("FAILED", "ERROR", "TIMEOUT") else "⏭"
+        marker = (
+            "✅"
+            if r.status == "PASSED"
+            else "❌"
+            if r.status in ("FAILED", "ERROR", "TIMEOUT")
+            else "⏭"
+        )
         lines.append(f"  {marker} {r.test_id}: {r.name} [{r.status}] ({r.duration_seconds:.2f}s)")
         if r.error:
             for err_line in r.error.strip().splitlines()[:5]:

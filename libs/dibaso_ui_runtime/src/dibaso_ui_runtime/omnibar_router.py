@@ -1,13 +1,12 @@
 """Generic omnibar HTTP surface — plan 120 P6."""
 
 from __future__ import annotations
+
 from dibaso_common.observability import log_call
-
-from fastapi import APIRouter, Depends, Query
-from pydantic import BaseModel
-
 from dibaso_common.security.deps import get_security_context
 from dibaso_common.security.security_context import SecurityContext
+from fastapi import APIRouter, Depends, Query
+from pydantic import BaseModel
 
 from .omnibar import OmnibarService
 
@@ -19,7 +18,9 @@ class OmnibarRequest(BaseModel):
 
 
 def build_omnibar_router(service: OmnibarService) -> APIRouter:
-    router = APIRouter(prefix="/v1/ui", tags=["ui-omnibar"])  # allowed-prefix-dup: disjoint endpoints under shared base
+    router = APIRouter(
+        prefix="/v1/ui", tags=["ui-omnibar"]
+    )  # allowed-prefix-dup: disjoint endpoints under shared base
 
     @router.get("/omnibar/history")
     @log_call("omnibar_history")

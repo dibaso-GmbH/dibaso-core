@@ -2,37 +2,32 @@
 
 from __future__ import annotations
 
-from dibaso_common.observability import log_call
-
 import logging
 
 import httpx
-
+from dibaso_ai_runtime.circuit import CircuitBreakerRegistry
+from dibaso_ai_runtime.models import CircuitPolicy, RetryPolicy
 from dibaso_common.observability import (
     build_traceparent,
     current_request_id,
-    current_trace_id,
     current_span_id,
+    current_trace_id,
+    log_call,
     record_ec_degradation,
     record_ec_probe,
     start_named_span,
 )
-from dibaso_ai_runtime.circuit import CircuitBreakerRegistry
-from dibaso_ai_runtime.models import CircuitPolicy, RetryPolicy
-
 from dibaso_enterprise_core_contracts import (
     CapabilityProbeResponse,
     CapabilitySet,
     DocumentIngestRequest,
     DocumentIngestResponse,
-    ErrorEnvelope,
-    EvidenceRequest,
+    EnterpriseCoreTimeoutError,
     EvidenceResponse,
     HealthResponse,
     SearchRequest,
     SearchResponse,
     ServiceUnavailableError,
-    EnterpriseCoreTimeoutError,
 )
 
 from .config import EnterpriseCoreConfig
@@ -118,32 +113,44 @@ class EnterpriseCoreClient:
 
         except httpx.TimeoutException as exc:
             self._circuit.record_failure(
-                _PROVIDER, _MODEL, operation,
+                _PROVIDER,
+                _MODEL,
+                operation,
                 threshold=self._circuit_policy.failure_threshold,
                 open_seconds=self._circuit_policy.open_seconds,
             )
             log.warning(
                 "enterprise_core_timeout",
-                extra={"event": "enterprise_core_timeout", "payload": {"operation": operation, "path": path}},
+                extra={
+                    "event": "enterprise_core_timeout",
+                    "payload": {"operation": operation, "path": path},
+                },
             )
             raise EnterpriseCoreTimeoutError(f"Timeout on {operation}: {exc}") from exc
 
         except httpx.ConnectError as exc:
             self._circuit.record_failure(
-                _PROVIDER, _MODEL, operation,
+                _PROVIDER,
+                _MODEL,
+                operation,
                 threshold=self._circuit_policy.failure_threshold,
                 open_seconds=self._circuit_policy.open_seconds,
             )
             log.warning(
                 "enterprise_core_connection_error",
-                extra={"event": "enterprise_core_connection_error", "payload": {"operation": operation}},
+                extra={
+                    "event": "enterprise_core_connection_error",
+                    "payload": {"operation": operation},
+                },
             )
             raise EnterpriseCoreConnectionError(f"Connection failed on {operation}: {exc}") from exc
 
         except httpx.HTTPStatusError as exc:
             if exc.response.status_code >= 500:
                 self._circuit.record_failure(
-                    _PROVIDER, _MODEL, operation,
+                    _PROVIDER,
+                    _MODEL,
+                    operation,
                     threshold=self._circuit_policy.failure_threshold,
                     open_seconds=self._circuit_policy.open_seconds,
                 )
@@ -167,7 +174,8 @@ class EnterpriseCoreClient:
     async def search(self, request: SearchRequest) -> SearchResponse:
         """Execute a search query."""
         resp = await self._request(
-            "POST", "/v1/search",
+            "POST",
+            "/v1/search",
             operation="search",
             json_body=request.model_dump(),
         )
@@ -177,7 +185,8 @@ class EnterpriseCoreClient:
     async def ingest(self, request: DocumentIngestRequest) -> DocumentIngestResponse:
         """Ingest a document."""
         resp = await self._request(
-            "POST", "/v1/documents/ingest",
+            "POST",
+            "/v1/documents/ingest",
             operation="ingest",
             json_body=request.model_dump(),
         )
@@ -187,7 +196,8 @@ class EnterpriseCoreClient:
     async def evidence(self, document_id: str) -> EvidenceResponse:
         """Retrieve evidence for a document."""
         resp = await self._request(
-            "GET", f"/v1/evidence/{document_id}",
+            "GET",
+            f"/v1/evidence/{document_id}",
             operation="evidence",
         )
         return EvidenceResponse.model_validate(resp.json())
@@ -196,12 +206,15 @@ class EnterpriseCoreClient:
     async def probe(self) -> CapabilityProbeResponse:
         """Full capability probe with health + capabilities + latency."""
         import time
+
         start = time.monotonic()
         try:
             health = await self.health()
             caps = await self.capabilities()
             latency_ms = (time.monotonic() - start) * 1000
-            record_ec_probe(service="enterprise-core", status="ok", latency_seconds=latency_ms / 1000)
+            record_ec_probe(
+                service="enterprise-core", status="ok", latency_seconds=latency_ms / 1000
+            )
             return CapabilityProbeResponse(
                 service_id="enterprise_core",
                 healthy=health.status == "ok",
@@ -211,7 +224,9 @@ class EnterpriseCoreClient:
             )
         except Exception:
             latency_ms = (time.monotonic() - start) * 1000
-            record_ec_probe(service="enterprise-core", status="error", latency_seconds=latency_ms / 1000)
+            record_ec_probe(
+                service="enterprise-core", status="error", latency_seconds=latency_ms / 1000
+            )
             record_ec_degradation(service="enterprise-core", reason="service_unavailable")
             return CapabilityProbeResponse(
                 service_id="enterprise_core",

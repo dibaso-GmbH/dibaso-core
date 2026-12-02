@@ -2,16 +2,17 @@ from __future__ import annotations
 
 import uuid
 
+import core_api.main as core_main
 import httpx
 import pytest
-
-import core_api.main as core_main
 from dibaso_examples.master_data import set_pool as set_master_data_pool
 
 
 @pytest.mark.integration
 @pytest.mark.asyncio
-async def test_master_data_fastapi_endpoint_creates_contact(pg_pool, tenant_seed, dev_auth_headers, seed_place_aliases):
+async def test_master_data_fastapi_endpoint_creates_contact(
+    pg_pool, tenant_seed, dev_auth_headers, seed_place_aliases
+):
     tenant_id = uuid.uuid4()
     await tenant_seed(tenant_id)
 

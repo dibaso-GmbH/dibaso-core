@@ -42,6 +42,7 @@ def dev_auth(monkeypatch):
         monkeypatch.setenv("DIBASO_DEV_TENANT_ID", str(uuid.uuid4()))
         monkeypatch.setenv("DIBASO_DEV_PRINCIPAL_ID", str(uuid.uuid4()))
         monkeypatch.setenv("DIBASO_DEV_PRINCIPAL_TYPE", principal_type)
+
     return _set
 
 
@@ -57,6 +58,7 @@ def approval_flag(monkeypatch):
             monkeypatch.delenv(m.MCP_TASK_APPROVAL_SETTING, raising=False)
         else:
             monkeypatch.setenv(m.MCP_TASK_APPROVAL_SETTING, value)
+
     return _set
 
 
@@ -73,6 +75,7 @@ def spy_approve(monkeypatch):
 
 
 # ── Gate 1: operator opt-in (default OFF) ──────────────────────────────────
+
 
 @pytest.mark.parametrize("value", [None, "", "0", "false", "no", "off", "garbage"])
 async def test_approve_task_disabled_unless_explicitly_enabled(
@@ -103,6 +106,7 @@ async def test_approve_task_disabled_check_runs_before_auth(
 
 # ── Gate 2: human principals only ──────────────────────────────────────────
 
+
 @pytest.mark.parametrize("principal_type", ["AGENT", "VENDOR", "CUSTOMER", "SYSTEM"])
 async def test_approve_task_rejects_non_human_principals(
     principal_type, approval_flag, exploding_pool, spy_approve, dev_auth
@@ -118,6 +122,7 @@ async def test_approve_task_rejects_non_human_principals(
 
 
 # ── Gate 3: shared control plane ───────────────────────────────────────────
+
 
 @pytest.mark.parametrize("value", ["1", "true", "yes", "on", "TRUE"])
 async def test_approve_task_enabled_delegates_to_shared_control_with_mcp_channel(
@@ -180,9 +185,8 @@ async def test_approve_task_rejects_malformed_task_id(
 
 # ── Other workflow tools ───────────────────────────────────────────────────
 
-async def test_start_workflow_unknown_slug_maps_to_mcp_code(
-    exploding_pool, dev_auth, monkeypatch
-):
+
+async def test_start_workflow_unknown_slug_maps_to_mcp_code(exploding_pool, dev_auth, monkeypatch):
     dev_auth("HUMAN")
 
     async def _missing(*_a, **_k):
@@ -231,8 +235,13 @@ async def test_error_message_is_localised(approval_flag, exploding_pool, monkeyp
 
     async def _german_agent(*_a, **_k):
         return SecurityContext(
-            subject="bot", tenant_id=uuid.uuid4(), principal_id=None,
-            principal_type="AGENT", roles=frozenset(), claims={}, locale="de-DE",
+            subject="bot",
+            tenant_id=uuid.uuid4(),
+            principal_id=None,
+            principal_type="AGENT",
+            roles=frozenset(),
+            claims={},
+            locale="de-DE",
         )
 
     monkeypatch.setattr(m, "_ctx_security", _german_agent)
@@ -243,6 +252,7 @@ async def test_error_message_is_localised(approval_flag, exploding_pool, monkeyp
 
 
 # ── Source guards ──────────────────────────────────────────────────────────
+
 
 def test_no_tool_returns_raw_error_dict_without_error_code():
     """Every ``{'error': ...}`` literal in mcp_server.main must also carry

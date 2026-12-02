@@ -45,12 +45,13 @@ Rollout order (documented in libs/dibaso_ui_runtime/README.md):
   3. Restart core_api so registration-time
      ``ensure_deferrable_fks`` succeeds.
 """
+
 from __future__ import annotations
 
 from alembic import op
 
-revision = '0007'
-down_revision = '0006'
+revision = "0007"
+down_revision = "0006"
 branch_labels = None
 depends_on = None
 

@@ -4,6 +4,7 @@ If the base ``dibaso_common`` catalogs ever re-introduce a customer key
 or error code, this test fails and the offending key is named. The
 companion test asserts the extension catalog is the sole owner.
 """
+
 from __future__ import annotations
 
 import json
@@ -11,18 +12,10 @@ from pathlib import Path
 
 import pytest
 
-BASE_UI_DIR = Path(
-    "libs/dibaso_common/src/dibaso_common/ui_messages"
-).resolve()
-BASE_ERR_DIR = Path(
-    "libs/dibaso_common/src/dibaso_common/error_messages"
-).resolve()
-EXT_UI_DIR = Path(
-    "examples/customer_master_data_pack/customer_core/i18n"
-).resolve()
-EXT_ERR_DIR = Path(
-    "examples/customer_master_data_pack/customer_core/i18n"
-).resolve()
+BASE_UI_DIR = Path("libs/dibaso_common/src/dibaso_common/ui_messages").resolve()
+BASE_ERR_DIR = Path("libs/dibaso_common/src/dibaso_common/error_messages").resolve()
+EXT_UI_DIR = Path("examples/customer_master_data_pack/customer_core/i18n").resolve()
+EXT_ERR_DIR = Path("examples/customer_master_data_pack/customer_core/i18n").resolve()
 
 # Patterns that identify customer-owned namespace. The extension MUST own
 # every key matching one of these prefixes.
@@ -59,9 +52,7 @@ def test_extension_owns_customer_ui_keys(locale: str) -> None:
     """At least the canonical customer titles live in the capsule catalog."""
     ext = _load(EXT_UI_DIR / f"ui.{locale}.json")
     for key in ("customer.entity.title", "customer.entity.title_plural"):
-        assert key in ext, (
-            f"customer-core i18n/ui.{locale}.json must own {key!r}"
-        )
+        assert key in ext, f"customer-core i18n/ui.{locale}.json must own {key!r}"
 
 
 @pytest.mark.parametrize("locale", ["en", "de"])
@@ -72,14 +63,12 @@ def test_extension_owns_customer_error_codes(locale: str) -> None:
         "CUSTOMER_INVALID_POSTAL_CODE",
         "CUSTOMER_UPDATE_CONFLICT",
     ):
-        assert code in ext, (
-            f"customer-core i18n/errors.{locale}.json must own {code!r}"
-        )
+        assert code in ext, f"customer-core i18n/errors.{locale}.json must own {code!r}"
 
 
 def test_resolver_serves_customer_keys_from_extension() -> None:
     """End-to-end: capsule registration ⇒ resolver returns capsule value."""
-    from dibaso_common import ui_messages, error_messages
+    from dibaso_common import error_messages, ui_messages
     from dibaso_examples import register_customer_core_capsule
 
     ui_messages.clear_registered_catalogs()
@@ -88,9 +77,9 @@ def test_resolver_serves_customer_keys_from_extension() -> None:
 
     assert ui_messages.resolve("customer.entity.title", "en") == "Customer"
     assert ui_messages.resolve("customer.entity.title", "de") == "Kunde"
-    assert error_messages.resolve_message(
-        "CUSTOMER_INVALID_COUNTRY_CODE", "en"
-    ).startswith("Country code")
+    assert error_messages.resolve_message("CUSTOMER_INVALID_COUNTRY_CODE", "en").startswith(
+        "Country code"
+    )
 
     ui_messages.clear_registered_catalogs()
     error_messages.clear_registered_messages()
@@ -105,7 +94,7 @@ def test_no_extension_key_collides_with_base() -> None:
     catalogs do NOT trip that guard, by performing the registration in
     a clean state.
     """
-    from dibaso_common import ui_messages, error_messages
+    from dibaso_common import error_messages, ui_messages
     from dibaso_examples import register_customer_core_capsule
 
     ui_messages.clear_registered_catalogs()
@@ -115,4 +104,3 @@ def test_no_extension_key_collides_with_base() -> None:
     finally:
         ui_messages.clear_registered_catalogs()
         error_messages.clear_registered_messages()
-

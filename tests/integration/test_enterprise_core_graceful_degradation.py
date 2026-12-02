@@ -3,15 +3,12 @@
 from __future__ import annotations
 
 import pytest
-import httpx
-
 from dibaso_common.service_availability import (
     ServiceDescriptor,
     ServiceRegistry,
-    is_feature_available,
     build_degradation_response,
+    is_feature_available,
 )
-from dibaso_enterprise_core_contracts import CapabilityName
 
 
 @pytest.fixture(autouse=True)

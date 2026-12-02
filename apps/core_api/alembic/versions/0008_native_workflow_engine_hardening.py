@@ -24,6 +24,7 @@ The migration is additive and reversible. Existing rows default to
 ``runtime='native'`` and ``source_engine='native'`` so no behavioral change
 for in-flight runs.
 """
+
 from __future__ import annotations
 
 from alembic import op

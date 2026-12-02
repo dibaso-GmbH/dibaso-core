@@ -16,9 +16,8 @@ Usage in tests:
 """
 
 from __future__ import annotations
-from dibaso_common.observability import log_call
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pytest
 
@@ -33,6 +32,6 @@ def native_time_skipping() -> tuple[FrozenClock, FixedJitter]:
     ``WorkflowEnvironment.start_time_skipping()``: timer/retry tests advance
     the clock instantly instead of sleeping wall-clock time.
     """
-    clock = FrozenClock(datetime(2026, 1, 1, 0, 0, 0, tzinfo=timezone.utc))
+    clock = FrozenClock(datetime(2026, 1, 1, 0, 0, 0, tzinfo=UTC))
     jitter = FixedJitter(0.0)
     return clock, jitter

@@ -1,5 +1,4 @@
 from __future__ import annotations
-from dibaso_common.observability import log_call
 
 import json
 import re
@@ -7,18 +6,18 @@ import uuid
 from dataclasses import asdict, dataclass
 from typing import Any, Literal
 
-from fastapi import APIRouter, Depends
-from pydantic import BaseModel, Field
-
 from dibaso_common.db.rls import rls_connection
 from dibaso_common.errors import AppError
-from dibaso_common.observability import current_request_id, current_trace_id
+from dibaso_common.observability import current_request_id, current_trace_id, log_call
 from dibaso_common.security.deps import get_security_context
 from dibaso_common.security.security_context import SecurityContext
 from dibaso_examples.master_data import create_or_merge_contact, force_create_contact
+from fastapi import APIRouter, Depends
+from pydantic import BaseModel, Field
 
-
-router = APIRouter(prefix="/v1/examples/master-data", tags=["examples", "master-data", "chat"])  # allowed-prefix-dup: disjoint endpoints under shared base
+router = APIRouter(
+    prefix="/v1/examples/master-data", tags=["examples", "master-data", "chat"]
+)  # allowed-prefix-dup: disjoint endpoints under shared base
 
 _pool = None
 _HITL_KIND = "master_data_contact_review"
@@ -167,13 +166,15 @@ async def chat_create_contact(
 
     # Surface match scoring evidence when available
     if result.match_score is not None:
-        evidence.append({
-            "type": "match_scoring",
-            "match_score": result.match_score,
-            "match_routing": result.match_routing,
-            "name_score": result.name_score_detail,
-            "address_score": result.address_score_detail,
-        })
+        evidence.append(
+            {
+                "type": "match_scoring",
+                "match_score": result.match_score,
+                "match_routing": result.match_routing,
+                "name_score": result.name_score_detail,
+                "address_score": result.address_score_detail,
+            }
+        )
 
     if result.outcome == "POSSIBLE_DUPLICATE_REVIEW_REQUIRED":
         return ChatCreateResponse(
@@ -197,7 +198,8 @@ async def chat_create_contact(
         status="completed",
         response_id=response_id,
         answer=result.message,
-        evidence=evidence + [{"type": "result", "outcome": result.outcome, "party_id": result.party_id}],
+        evidence=evidence
+        + [{"type": "result", "outcome": result.outcome, "party_id": result.party_id}],
         request_id=current_request_id(),
         trace_id=current_trace_id(),
     )

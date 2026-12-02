@@ -18,7 +18,14 @@ class Deadline:
     def remaining_seconds(self) -> float:
         return max(0.0, self._deadline_at - time.perf_counter())
 
-    def ensure_remaining(self, *, provider_alias: str | None = None, model_alias: str | None = None, operation: str | None = None, minimum_seconds: float = 0.0) -> None:
+    def ensure_remaining(
+        self,
+        *,
+        provider_alias: str | None = None,
+        model_alias: str | None = None,
+        operation: str | None = None,
+        minimum_seconds: float = 0.0,
+    ) -> None:
         if self.remaining_seconds() <= minimum_seconds:
             raise ai_deadline_exceeded(provider_alias, model_alias, operation)
 

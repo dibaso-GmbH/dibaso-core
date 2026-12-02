@@ -9,7 +9,6 @@ import time
 from uuid import uuid4
 
 import pytest
-
 from dibaso_common.errors import AppError
 from dibaso_common.security.security_context import SecurityContext
 from dibaso_ui_runtime import (
@@ -232,12 +231,19 @@ def test_canonical_json_no_whitespace() -> None:
 _SCHEMA_WITH_RULES = {
     "entity": "demo",
     "fields": [
-        {"key": "code", "label": "Code", "editable": True, "validation": {"rules": [{"kind": "regex", "value": "^[A-Z]{2}$"}]}},
+        {
+            "key": "code",
+            "label": "Code",
+            "editable": True,
+            "validation": {"rules": [{"kind": "regex", "value": "^[A-Z]{2}$"}]},
+        },
         {
             "key": "qty",
             "label": "Qty",
             "editable": True,
-            "validation": {"rules": [{"kind": "min", "value": 0, "errorCode": "BUSINESS_KEY_INVALID"}]},
+            "validation": {
+                "rules": [{"kind": "min", "value": 0, "errorCode": "BUSINESS_KEY_INVALID"}]
+            },
         },
         {"key": "ro", "label": "RO", "editable": False},
     ],

@@ -35,14 +35,15 @@ Usage::
 Exits 0 on success, 1 on any probe failure, 2 if the stack is
 unreachable (so CI can distinguish "stack down" from "real regression").
 """
+
 from __future__ import annotations
 
 import argparse
 import sys
 import urllib.error
 import urllib.request
+from collections.abc import Iterable
 from html.parser import HTMLParser
-from typing import Iterable
 
 
 class TestIdCounter(HTMLParser):

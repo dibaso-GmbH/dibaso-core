@@ -7,7 +7,9 @@ def test_customer_notes_extension_order_is_deterministic() -> None:
     preview = build_customer_notes_example()
     plan = preview["execution_plan"]
     assert plan["extension_order"] == ["customer-notes", "customer-logistics-banner"]
-    anchor_orders = [a for a in plan["ui_anchor_orders"] if a["anchor_control"] == "delivery_instructions"]
+    anchor_orders = [
+        a for a in plan["ui_anchor_orders"] if a["anchor_control"] == "delivery_instructions"
+    ]
     assert anchor_orders
     assert [i["extension_id"] for i in anchor_orders[0]["order"]] == [
         "customer-notes",
@@ -22,14 +24,16 @@ def test_customer_notes_conflict_is_reported() -> None:
 
 
 def test_user_override_changes_order() -> None:
-    preview = build_customer_notes_example(user_overrides=[("customer-logistics-banner", "customer-notes")])
+    preview = build_customer_notes_example(
+        user_overrides=[("customer-logistics-banner", "customer-notes")]
+    )
     # Override introduces a cycle because banner already declares after customer-notes.
     codes = {c["code"] for c in preview["execution_plan"]["conflicts"]}
     assert "ORDERING_CYCLE" in codes
 
 
-from dibaso_examples.customer_linkedin_extension import build_customer_linkedin_example
 from dibaso_examples.customer_extension_bundle import build_customer_bundle_example
+from dibaso_examples.customer_linkedin_extension import build_customer_linkedin_example
 
 
 def test_customer_linkedin_extension_order_is_deterministic() -> None:

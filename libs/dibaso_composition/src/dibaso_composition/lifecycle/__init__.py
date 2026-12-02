@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 from .machine import (
-    HealthContract,
-    ExtensionLifecycle,
     ROLLBACK_LEAVE_DORMANT,
     ROLLBACK_MANUAL_REQUIRED,
     ROLLBACK_UNLOAD_IMMEDIATE,
+    ExtensionLifecycle,
+    HealthContract,
     rollback_plan,
 )
 from .states import (

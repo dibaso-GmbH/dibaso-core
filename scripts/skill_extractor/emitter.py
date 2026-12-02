@@ -11,7 +11,6 @@ from .models import (
     ExtractionReport,
     FindingKind,
     Parameter,
-    PolicyVerdict,
     ToolSchema,
 )
 
@@ -289,6 +288,7 @@ def _tool_name(cf: ClassifiedFinding, pattern: str) -> str:
     # "apps/core_api/src/core_api/main.py" -> "core_api__main"
     # "libs/dibaso_examples/src/dibaso_examples/master_data.py" -> "dibaso_examples__master_data"
     import posixpath
+
     src_file = cf.finding.source_file
     stem = posixpath.splitext(posixpath.basename(src_file))[0]
     # Walk up to find the package directory name
@@ -340,13 +340,15 @@ def emit_tool_schemas(
         else:
             params = _build_parameters_schema(f.parameters)
 
-        schemas.append(ToolSchema(
-            name=name,
-            description=description,
-            parameters=params.get("properties", {}),
-            required=params.get("required", []),
-            metadata=_metadata(cf),
-        ))
+        schemas.append(
+            ToolSchema(
+                name=name,
+                description=description,
+                parameters=params.get("properties", {}),
+                required=params.get("required", []),
+                metadata=_metadata(cf),
+            )
+        )
 
     return schemas
 
@@ -354,6 +356,7 @@ def emit_tool_schemas(
 # ---------------------------------------------------------------------------
 # Output formatters
 # ---------------------------------------------------------------------------
+
 
 def format_openai(schema: ToolSchema) -> dict[str, Any]:
     """Format a ToolSchema as an OpenAI function tool definition."""
@@ -415,8 +418,7 @@ def emit_formatted(
     formatter = _FORMATTERS.get(output_format)
     if not formatter:
         raise ValueError(
-            f"Unknown output format: {output_format!r}. "
-            f"Available: {', '.join(_FORMATTERS)}"
+            f"Unknown output format: {output_format!r}. Available: {', '.join(_FORMATTERS)}"
         )
     return [formatter(s) for s in schemas]
 
@@ -424,6 +426,7 @@ def emit_formatted(
 # ---------------------------------------------------------------------------
 # Report generation
 # ---------------------------------------------------------------------------
+
 
 def build_report_dict(report: ExtractionReport) -> dict[str, Any]:
     """Serialize an ExtractionReport to a JSON-compatible dict."""

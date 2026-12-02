@@ -27,7 +27,9 @@ class RequestContext:
     extras: dict[str, Any] = field(default_factory=dict)
 
 
-_request_context_var: contextvars.ContextVar[RequestContext | None] = contextvars.ContextVar("dibaso_request_context", default=None)
+_request_context_var: contextvars.ContextVar[RequestContext | None] = contextvars.ContextVar(
+    "dibaso_request_context", default=None
+)
 
 
 def new_request_id() -> str:

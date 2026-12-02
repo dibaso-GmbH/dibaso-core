@@ -12,9 +12,6 @@ from typing import Any
 from uuid import uuid4
 
 import pytest
-from fastapi import FastAPI
-from fastapi.testclient import TestClient
-
 from dibaso_common.errors import register_exception_handlers
 from dibaso_common.security.deps import get_security_context
 from dibaso_common.security.security_context import SecurityContext
@@ -29,6 +26,8 @@ from dibaso_ui_runtime import (
     build_router,
     compute_etag,
 )
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
 
 
 # Register the labels referenced by delete-preview / commit tests once for
@@ -146,9 +145,7 @@ class _Reader:
     entity = "demo"
 
     def __init__(self) -> None:
-        self._rows: dict[str, dict[str, Any]] = {
-            "1": {"id": "1", "name": "alpha", "code": "AA"}
-        }
+        self._rows: dict[str, dict[str, Any]] = {"1": {"id": "1", "name": "alpha", "code": "AA"}}
         self.list_requests: list[dict[str, Any]] = []
 
     async def list_records(self, ctx, request):
@@ -182,6 +179,7 @@ class _Writer:
         # Caller-supplied If-Match must match current etag.
         if if_match != compute_etag(existing):
             from dibaso_common.errors import AppError
+
             raise AppError("ETAG_MISMATCH")
         existing.update(patch)
         return dict(existing)
@@ -239,15 +237,16 @@ class _DeleteService:
                     "historyPreserved": 0,
                 },
                 "blocked": False,
-                "confirmationPrompt": {
-                    "requiredText": kwargs["confirmation_text"]
-                },
+                "confirmationPrompt": {"requiredText": kwargs["confirmation_text"]},
             }
         )
 
     async def commit(self, **kwargs):
         self.commit_calls.append(kwargs)
-        return {"deleted_count": len(kwargs["pk_values"]), "entity_key": kwargs["registration"].entity_key}
+        return {
+            "deleted_count": len(kwargs["pk_values"]),
+            "entity_key": kwargs["registration"].entity_key,
+        }
 
 
 def _registry_with_demo(
@@ -479,9 +478,9 @@ def test_patch_etag_mismatch_propagates_from_writer(app_factory) -> None:
 def test_prefs_endpoints_validate_entity(app_factory) -> None:
     client = app_factory(EntityRegistry())
     assert client.get("/v1/ui/preferences/nope/default").status_code == 404
-    assert client.put(
-        "/v1/ui/preferences/nope/default", json={"preferences": {}}
-    ).status_code == 404
+    assert (
+        client.put("/v1/ui/preferences/nope/default", json={"preferences": {}}).status_code == 404
+    )
     assert client.delete("/v1/ui/preferences/nope/default").status_code == 404
 
 
@@ -635,22 +634,16 @@ def _rename_pk_payload(captcha: CaptchaService, *, same_challenge: bool = False)
 
 def test_rename_pk_requires_enabled_flag(app_factory) -> None:
     captcha = CaptchaService()
-    reg, *_ = _registry_with_demo(
-        with_writer=True, with_rename=True, pk_rename_enabled=False
-    )
+    reg, *_ = _registry_with_demo(with_writer=True, with_rename=True, pk_rename_enabled=False)
     client = app_factory(reg, captcha=captcha)
-    r = client.post(
-        "/v1/ui/data/demo/1/rename-pk", json=_rename_pk_payload(captcha)
-    )
+    r = client.post("/v1/ui/data/demo/1/rename-pk", json=_rename_pk_payload(captcha))
     assert r.status_code == 400
     assert r.json()["error"]["code"] == "PK_RENAME_NOT_ENABLED"
 
 
 def test_rename_pk_requires_two_distinct_challenges(app_factory) -> None:
     captcha = CaptchaService()
-    reg, *_ = _registry_with_demo(
-        with_writer=True, with_rename=True, pk_rename_enabled=True
-    )
+    reg, *_ = _registry_with_demo(with_writer=True, with_rename=True, pk_rename_enabled=True)
     client = app_factory(reg, captcha=captcha)
     r = client.post(
         "/v1/ui/data/demo/1/rename-pk",
@@ -666,22 +659,16 @@ def test_rename_pk_happy_path(app_factory) -> None:
         with_writer=True, with_rename=True, pk_rename_enabled=True
     )
     client = app_factory(reg, captcha=captcha)
-    r = client.post(
-        "/v1/ui/data/demo/1/rename-pk", json=_rename_pk_payload(captcha)
-    )
+    r = client.post("/v1/ui/data/demo/1/rename-pk", json=_rename_pk_payload(captcha))
     assert r.status_code == 200, r.text
     assert rename.pk_calls == [("1", "2")]
 
 
 def test_rename_pk_without_capability(app_factory) -> None:
     captcha = CaptchaService()
-    reg, *_ = _registry_with_demo(
-        with_writer=True, with_rename=False, pk_rename_enabled=True
-    )
+    reg, *_ = _registry_with_demo(with_writer=True, with_rename=False, pk_rename_enabled=True)
     client = app_factory(reg, captcha=captcha)
-    r = client.post(
-        "/v1/ui/data/demo/1/rename-pk", json=_rename_pk_payload(captcha)
-    )
+    r = client.post("/v1/ui/data/demo/1/rename-pk", json=_rename_pk_payload(captcha))
     assert r.status_code == 400
     assert r.json()["error"]["code"] == "ENTITY_CAPABILITY_UNSUPPORTED"
 
@@ -722,9 +709,7 @@ def test_policy_blocks_patch(app_factory) -> None:
     reg, *_ = _registry_with_demo(with_writer=True, policy=_ReadOnlyPolicy())
     client = app_factory(reg)
     etag = client.get("/v1/ui/data/demo/1").json()["_etag"]
-    r = client.patch(
-        "/v1/ui/data/demo/1", json={"name": "x"}, headers={"If-Match": etag}
-    )
+    r = client.patch("/v1/ui/data/demo/1", json={"name": "x"}, headers={"If-Match": etag})
     assert r.status_code == 403
     assert r.json()["error"]["code"] == "ENTITY_FORBIDDEN"
 
@@ -778,7 +763,6 @@ def test_labels_endpoint_region_locale_falls_back_to_language(app_factory) -> No
     assert region_keys == lang_keys, "de-DE must resolve identically to de"
     # A framework key that differs between en and de proves real translation.
     assert region_keys["customer.entity.title"] == "Kunde"
-
 
 
 def test_labels_endpoint_scope_filters_keys(app_factory) -> None:
@@ -910,7 +894,11 @@ def test_labels_endpoint_include_ownership(app_factory) -> None:
     assert r.status_code == 200
     body = r.json()
     assert "ownership" in body
-    assert body["ownership"]["customer.entity.title"] in {"contract_tests", "customer-core", "framework"}
+    assert body["ownership"]["customer.entity.title"] in {
+        "contract_tests",
+        "customer-core",
+        "framework",
+    }
 
 
 def test_labels_endpoint_etag_304(app_factory) -> None:
@@ -925,5 +913,3 @@ def test_labels_endpoint_etag_304(app_factory) -> None:
     )
     assert second.status_code == 304
     assert second.headers["ETag"] == etag
-
-

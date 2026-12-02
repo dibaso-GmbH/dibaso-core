@@ -2,19 +2,14 @@
 
 from __future__ import annotations
 
-import asyncio
 from uuid import uuid4
 
 import pytest
-
+from dibaso_query_catalog.cache import QueryCache
 from dibaso_query_contracts.models import (
-    BundleMode,
-    FieldClassification,
     QueryClass,
     QueryContract,
 )
-from dibaso_query_catalog.cache import QueryCache
-
 
 SNAPSHOT_A = uuid4()
 SNAPSHOT_B = uuid4()
@@ -26,6 +21,7 @@ def _make_contract(
     sql: str = "SELECT 1",
 ) -> QueryContract:
     import hashlib
+
     snapshot_id = snapshot_id or SNAPSHOT_A
     return QueryContract(
         effective_snapshot_id=snapshot_id,
@@ -67,11 +63,13 @@ class TestQueryCache:
         assert await cache.get(SNAPSHOT_A, "q3") is not None
 
     async def test_invalidate_clears_snapshot(self, cache):
-        await cache.warmup([
-            _make_contract("q1", SNAPSHOT_A),
-            _make_contract("q2", SNAPSHOT_A),
-            _make_contract("q3", SNAPSHOT_B),
-        ])
+        await cache.warmup(
+            [
+                _make_contract("q1", SNAPSHOT_A),
+                _make_contract("q2", SNAPSHOT_A),
+                _make_contract("q3", SNAPSHOT_B),
+            ]
+        )
         assert cache.size == 3
 
         await cache.invalidate(SNAPSHOT_A)
@@ -80,10 +78,12 @@ class TestQueryCache:
         assert await cache.get(SNAPSHOT_B, "q3") is not None
 
     async def test_flush_clears_all(self, cache):
-        await cache.warmup([
-            _make_contract("q1", SNAPSHOT_A),
-            _make_contract("q2", SNAPSHOT_B),
-        ])
+        await cache.warmup(
+            [
+                _make_contract("q1", SNAPSHOT_A),
+                _make_contract("q2", SNAPSHOT_B),
+            ]
+        )
         await cache.flush()
         assert cache.size == 0
 

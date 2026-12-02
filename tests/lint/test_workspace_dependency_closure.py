@@ -32,14 +32,22 @@ REPO = Path(__file__).resolve().parents[2]
 
 # (importing file relative to repo, imported top-level module) -> reason
 _ALLOWED: dict[tuple[str, str], str] = {
-    ("libs/dibaso_workflows/src/dibaso_workflows/testing.py", "pytest"):
-        "pytest fixture module; only imported by test suites",
-    ("libs/dibaso_examples/src/dibaso_examples/__init__.py", "dibaso_composition"):
-        "function-level import; dibaso_composition depends on dibaso_examples (cycle)",
-    ("apps/agent_api/src/agent_api/ai_runtime_demo.py", "dibaso_testkit"):
-        "opt-in DIBASO_AI_DEMO_MOCK path; guarded, raises AI_DEMO_TESTKIT_MISSING",
-    ("libs/dibaso_composition/src/dibaso_composition/activator.py", "dibaso_query_introspection"):
-        "DIBASO_AUTO_COMPILE_CATALOG-gated and wrapped in try/except",
+    (
+        "libs/dibaso_workflows/src/dibaso_workflows/testing.py",
+        "pytest",
+    ): "pytest fixture module; only imported by test suites",
+    (
+        "libs/dibaso_examples/src/dibaso_examples/__init__.py",
+        "dibaso_composition",
+    ): "function-level import; dibaso_composition depends on dibaso_examples (cycle)",
+    (
+        "apps/agent_api/src/agent_api/ai_runtime_demo.py",
+        "dibaso_testkit",
+    ): "opt-in DIBASO_AI_DEMO_MOCK path; guarded, raises AI_DEMO_TESTKIT_MISSING",
+    (
+        "libs/dibaso_composition/src/dibaso_composition/activator.py",
+        "dibaso_query_introspection",
+    ): "DIBASO_AUTO_COMPILE_CATALOG-gated and wrapped in try/except",
 }
 
 
@@ -50,7 +58,9 @@ def _norm(name: str) -> str:
 def _load():
     lock = tomllib.loads((REPO / "uv.lock").read_text())
     packages = {_norm(p["name"]): p for p in lock["package"]}
-    members = tomllib.loads((REPO / "pyproject.toml").read_text())["tool"]["uv"]["workspace"]["members"]
+    members = tomllib.loads((REPO / "pyproject.toml").read_text())["tool"]["uv"]["workspace"][
+        "members"
+    ]
     member_dirs: dict[str, Path] = {}
     for m in members:
         pp = tomllib.loads((REPO / m / "pyproject.toml").read_text())
@@ -76,7 +86,11 @@ def _top_level_owner(member_dirs: dict[str, Path]) -> dict[str, str]:
         if not src.exists():
             continue
         for child in src.iterdir():
-            if child.is_dir() and child.name != "__pycache__" and not child.name.endswith(".egg-info"):
+            if (
+                child.is_dir()
+                and child.name != "__pycache__"
+                and not child.name.endswith(".egg-info")
+            ):
                 owner[child.name] = pkg
     return owner
 

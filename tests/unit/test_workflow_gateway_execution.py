@@ -1,8 +1,8 @@
 """A0 unit tests — gateway-aware branch materialization (FIT-GAP-01)."""
+
 from __future__ import annotations
 
 import yaml
-
 from dibaso_workflows.compiler import compile
 from dibaso_workflows.contracts.statuses import TaskStatus
 from dibaso_workflows.runtime import (
@@ -11,28 +11,73 @@ from dibaso_workflows.runtime import (
     select_gateway_branch,
 )
 
-
 # A diamond approval-shaped graph: task -> gateway -> (pass | quarantine).
-_APPROVAL_YAML = yaml.dump({
-    "nodes": [
-        {"node_type": "task", "node_key": "admission", "task_kind": "system_step", "actor_kind": "SYSTEM"},
-        {"node_type": "gateway", "node_key": "admission_gate", "gateway_type": "if",
-         "condition_cel": "admission.verdict == 'ALLOW'"},
-        {"node_type": "task", "node_key": "preview", "task_kind": "system_step", "actor_kind": "SYSTEM"},
-        {"node_type": "gateway", "node_key": "preview_gate", "gateway_type": "if",
-         "condition_cel": "preview.passed == true"},
-        {"node_type": "task", "node_key": "approve", "task_kind": "human_form", "actor_kind": "HUMAN"},
-        {"node_type": "task", "node_key": "quarantine", "task_kind": "system_step", "actor_kind": "SYSTEM"},
-    ],
-    "edges": [
-        {"from_node": "admission", "to_node": "admission_gate"},
-        {"from_node": "admission_gate", "to_node": "preview", "condition_cel": "admission.verdict == 'ALLOW'"},
-        {"from_node": "admission_gate", "to_node": "quarantine", "condition_cel": "admission.verdict != 'ALLOW'"},
-        {"from_node": "preview", "to_node": "preview_gate"},
-        {"from_node": "preview_gate", "to_node": "approve", "condition_cel": "preview.passed == true"},
-        {"from_node": "preview_gate", "to_node": "quarantine", "condition_cel": "preview.passed != true"},
-    ],
-})
+_APPROVAL_YAML = yaml.dump(
+    {
+        "nodes": [
+            {
+                "node_type": "task",
+                "node_key": "admission",
+                "task_kind": "system_step",
+                "actor_kind": "SYSTEM",
+            },
+            {
+                "node_type": "gateway",
+                "node_key": "admission_gate",
+                "gateway_type": "if",
+                "condition_cel": "admission.verdict == 'ALLOW'",
+            },
+            {
+                "node_type": "task",
+                "node_key": "preview",
+                "task_kind": "system_step",
+                "actor_kind": "SYSTEM",
+            },
+            {
+                "node_type": "gateway",
+                "node_key": "preview_gate",
+                "gateway_type": "if",
+                "condition_cel": "preview.passed == true",
+            },
+            {
+                "node_type": "task",
+                "node_key": "approve",
+                "task_kind": "human_form",
+                "actor_kind": "HUMAN",
+            },
+            {
+                "node_type": "task",
+                "node_key": "quarantine",
+                "task_kind": "system_step",
+                "actor_kind": "SYSTEM",
+            },
+        ],
+        "edges": [
+            {"from_node": "admission", "to_node": "admission_gate"},
+            {
+                "from_node": "admission_gate",
+                "to_node": "preview",
+                "condition_cel": "admission.verdict == 'ALLOW'",
+            },
+            {
+                "from_node": "admission_gate",
+                "to_node": "quarantine",
+                "condition_cel": "admission.verdict != 'ALLOW'",
+            },
+            {"from_node": "preview", "to_node": "preview_gate"},
+            {
+                "from_node": "preview_gate",
+                "to_node": "approve",
+                "condition_cel": "preview.passed == true",
+            },
+            {
+                "from_node": "preview_gate",
+                "to_node": "quarantine",
+                "condition_cel": "preview.passed != true",
+            },
+        ],
+    }
+)
 
 
 def _cw():

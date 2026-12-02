@@ -25,14 +25,15 @@ a generic ``search`` intent if nothing matches).
 """
 
 from __future__ import annotations
-from dibaso_common.observability import log_call
 
 import json
 import logging
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from typing import Any, Awaitable, Callable
+from typing import Any
 
 from dibaso_common.db.rls import rls_connection
+from dibaso_common.observability import log_call
 from dibaso_common.optional_deps import asyncpg
 from dibaso_common.security.security_context import SecurityContext
 
@@ -55,7 +56,7 @@ class _Registration:
 class OmnibarService:
     """Holds the asyncpg pool plus a per-entity resolver registry."""
 
-    def __init__(self, pool: "asyncpg.Pool") -> None:
+    def __init__(self, pool: asyncpg.Pool) -> None:
         self._pool = pool
         self._resolvers: list[_Registration] = []
 
@@ -73,7 +74,7 @@ class OmnibarService:
     @log_call("log_command")
     async def log_command(
         self,
-        conn: "asyncpg.Connection",
+        conn: asyncpg.Connection,
         ctx: SecurityContext,
         *,
         original_query: str,
@@ -92,9 +93,7 @@ class OmnibarService:
                     $2, $3, $4::jsonb, $5::jsonb)
             RETURNING log_id::text
             """,
-            ctx.claims.get("preferred_username")
-            or ctx.claims.get("name")
-            or str(ctx.principal_id),
+            ctx.claims.get("preferred_username") or ctx.claims.get("name") or str(ctx.principal_id),
             original_query,
             refined_query,
             json.dumps(query_parameters or {}),
@@ -104,9 +103,7 @@ class OmnibarService:
 
     # ── public service methods (called by router) ──────────────────
     @log_call("history")
-    async def history(
-        self, ctx: SecurityContext, *, limit: int, offset: int
-    ) -> dict[str, Any]:
+    async def history(self, ctx: SecurityContext, *, limit: int, offset: int) -> dict[str, Any]:
         async with rls_connection(self._pool, ctx) as conn:
             rows = await conn.fetch(
                 """
@@ -121,8 +118,7 @@ class OmnibarService:
                 offset,
             )
             total_row = await conn.fetchrow(
-                "SELECT count(*)::int AS cnt FROM ui.omnibar_command_log "
-                "WHERE visible_in_ui = true"
+                "SELECT count(*)::int AS cnt FROM ui.omnibar_command_log WHERE visible_in_ui = true"
             )
         return {
             "rows": [dict(r) for r in rows],
@@ -135,8 +131,7 @@ class OmnibarService:
     async def clear_history(self, ctx: SecurityContext) -> int:
         async with rls_connection(self._pool, ctx) as conn:
             result = await conn.execute(
-                "UPDATE ui.omnibar_command_log "
-                "SET visible_in_ui = false WHERE visible_in_ui = true"
+                "UPDATE ui.omnibar_command_log SET visible_in_ui = false WHERE visible_in_ui = true"
             )
         return int(result.split()[-1]) if result else 0
 
@@ -153,13 +148,15 @@ class OmnibarService:
                 except Exception:  # pragma: no cover - defensive
                     log.exception(
                         "omnibar resolver failed for entity=%s query=%r",
-                        reg.entity, q,
+                        reg.entity,
+                        q,
                     )
                     continue
                 if result is None:
                     continue
                 await self.log_command(
-                    conn, ctx,
+                    conn,
+                    ctx,
                     original_query=q,
                     query_parameters={
                         "mode": mode,
@@ -171,7 +168,8 @@ class OmnibarService:
                 return result
             # No resolver claimed the query — log + return generic search intent.
             await self.log_command(
-                conn, ctx,
+                conn,
+                ctx,
                 original_query=q,
                 query_parameters={"mode": mode, "intent": "search"},
             )
@@ -182,9 +180,8 @@ class OmnibarService:
     def _classify_mode(q_lower: str) -> str:
         create_verbs = ("create", " new ", "add ", "register", "insert ")
         edit_verbs = ("edit", "change", "modify", "update", "patch ", "rename")
-        if (
-            any(v in f" {q_lower} " for v in create_verbs)
-            or q_lower.startswith(("new ", "add ", "create "))
+        if any(v in f" {q_lower} " for v in create_verbs) or q_lower.startswith(
+            ("new ", "add ", "create ")
         ):
             return "create"
         if any(v in q_lower for v in edit_verbs):

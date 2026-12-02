@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from pathlib import Path
 import uuid
+from pathlib import Path
 
 import pytest
 
@@ -111,6 +111,7 @@ async def seed_place_aliases(pg_env):
     # Reset the module-level cache so that aliases are loaded fresh from THIS test DB.
     try:
         from dibaso_examples.master_data import _reset_place_alias_cache
+
         _reset_place_alias_cache()
     except ImportError:
         pass
@@ -126,6 +127,7 @@ async def seed_place_aliases(pg_env):
     # Reset again on teardown to avoid leaking into subsequent tests.
     try:
         from dibaso_examples.master_data import _reset_place_alias_cache
+
         _reset_place_alias_cache()
     except ImportError:
         pass
@@ -155,6 +157,7 @@ def dev_auth_headers(monkeypatch):
 @pytest.fixture
 async def tenant_seed(pg_env):
     """Return a helper that inserts a tenant row under the correct RLS context."""
+
     async def _seed(tenant_id: uuid.UUID, name: str = "Tenant A") -> None:
         conn = await pg_env.connect()
         try:
@@ -167,6 +170,7 @@ async def tenant_seed(pg_env):
             )
         finally:
             await conn.close()
+
     return _seed
 
 

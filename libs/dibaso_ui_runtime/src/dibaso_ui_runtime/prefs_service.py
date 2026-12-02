@@ -11,13 +11,12 @@ See _devel/010_execution_plan.yaml DR02.
 
 from __future__ import annotations
 
-from dibaso_common.observability import log_call
-
 import json
 from typing import Any
 
 from dibaso_common.db.rls import rls_connection
 from dibaso_common.errors import AppError
+from dibaso_common.observability import log_call
 from dibaso_common.optional_deps import asyncpg
 from dibaso_common.security.security_context import SecurityContext
 
@@ -28,9 +27,7 @@ __all__ = [
 ]
 
 
-def compute_sparse_diff(
-    payload: dict[str, Any], defaults: dict[str, Any]
-) -> dict[str, Any]:
+def compute_sparse_diff(payload: dict[str, Any], defaults: dict[str, Any]) -> dict[str, Any]:
     """Return the keys/values from *payload* that differ from *defaults*.
 
     Top-level comparison only. Containers (lists, dicts) are compared by
@@ -43,9 +40,7 @@ def compute_sparse_diff(
     return diff
 
 
-def merge_with_defaults(
-    diff: dict[str, Any], defaults: dict[str, Any]
-) -> dict[str, Any]:
+def merge_with_defaults(diff: dict[str, Any], defaults: dict[str, Any]) -> dict[str, Any]:
     merged = dict(defaults)
     merged.update(diff)
     return merged

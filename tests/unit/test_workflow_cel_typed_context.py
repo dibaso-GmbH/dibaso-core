@@ -1,8 +1,8 @@
 """A0 unit tests — typed CEL context (FIT-GAP-02). No eval/exec."""
+
 from __future__ import annotations
 
 import pytest
-
 from dibaso_common.errors import AppError
 from dibaso_workflows.runtime import _evaluate_cel, _truthy
 

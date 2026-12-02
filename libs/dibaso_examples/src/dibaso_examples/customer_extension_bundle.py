@@ -1,21 +1,26 @@
 from __future__ import annotations
 
-from dibaso_common.observability import log_call
-
 from copy import deepcopy
 from typing import Any
 
+from dibaso_common.observability import log_call
 from fastapi import APIRouter
 
-from .customer_notes_extension import _customer_notes_manifest, CHANGE_REQUEST as NOTES_CHANGE_REQUEST
-from .customer_linkedin_extension import _customer_linkedin_manifest, CHANGE_REQUEST as LINKEDIN_CHANGE_REQUEST
+from .customer_linkedin_extension import CHANGE_REQUEST as LINKEDIN_CHANGE_REQUEST
+from .customer_linkedin_extension import _customer_linkedin_manifest
+from .customer_notes_extension import CHANGE_REQUEST as NOTES_CHANGE_REQUEST
+from .customer_notes_extension import _customer_notes_manifest
 from .extension_pipeline import build_zero_downtime_delivery_pipeline
 from .extensions_model import build_execution_plan
 
-router = APIRouter(prefix="/v1/examples/extensions", tags=["examples", "extensions", "bundle"])  # allowed-prefix-dup: disjoint endpoints under shared base
+router = APIRouter(
+    prefix="/v1/examples/extensions", tags=["examples", "extensions", "bundle"]
+)  # allowed-prefix-dup: disjoint endpoints under shared base
 
 
-def build_customer_bundle_example(user_overrides: list[tuple[str, str]] | None = None) -> dict[str, Any]:
+def build_customer_bundle_example(
+    user_overrides: list[tuple[str, str]] | None = None,
+) -> dict[str, Any]:
     manifests = [_customer_notes_manifest(), _customer_linkedin_manifest()]
     plan = build_execution_plan(manifests, user_overrides=user_overrides)
     migration_files = [
@@ -28,8 +33,14 @@ def build_customer_bundle_example(user_overrides: list[tuple[str, str]] | None =
         sql_text="ALTER TABLE mdm.customer_profile_ext ADD COLUMN IF NOT EXISTS notes text NULL;\nALTER TABLE mdm.customer_profile_ext ADD COLUMN IF NOT EXISTS linkedin_profile_url text NULL;\n",
         generated_tests=[
             {"name": "standard_suite", "description": "Run framework standard regression suite."},
-            {"name": "customer_notes_example_suite", "description": "Run customer notes generated tests."},
-            {"name": "customer_linkedin_example_suite", "description": "Run customer LinkedIn Profile URL generated tests."},
+            {
+                "name": "customer_notes_example_suite",
+                "description": "Run customer notes generated tests.",
+            },
+            {
+                "name": "customer_linkedin_example_suite",
+                "description": "Run customer LinkedIn Profile URL generated tests.",
+            },
         ],
         execution_plan=plan.to_dict(),
     )

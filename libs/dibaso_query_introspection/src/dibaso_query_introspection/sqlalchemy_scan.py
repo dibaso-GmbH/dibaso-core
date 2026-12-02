@@ -2,10 +2,7 @@
 
 from __future__ import annotations
 
-
 from uuid import UUID
-
-from sqlalchemy import MetaData
 
 from dibaso_common.errors import AppError
 from dibaso_query_contracts.models import (
@@ -16,17 +13,20 @@ from dibaso_query_contracts.models import (
     RelationshipCatalogEntry,
     VisibilityScope,
 )
+from sqlalchemy import MetaData
 
-_REQUIRED_INFO_KEYS = frozenset({
-    "description",
-    "classification",
-    "visibility_scope",
-    "default_masking_policy",
-    "field_owner_kind",
-    "field_owner_id",
-    "queryable",
-    "writable",
-})
+_REQUIRED_INFO_KEYS = frozenset(
+    {
+        "description",
+        "classification",
+        "visibility_scope",
+        "default_masking_policy",
+        "field_owner_kind",
+        "field_owner_id",
+        "queryable",
+        "writable",
+    }
+)
 
 
 def scan_metadata(
@@ -51,21 +51,23 @@ def scan_metadata(
                 errors.append(f"{table_fqn}.{col.name}: missing info keys {missing}")
                 continue
 
-            columns.append(ColumnCatalogEntry(
-                effective_snapshot_id=effective_snapshot_id,
-                table_fqn=table_fqn,
-                column_name=col.name,
-                column_type=str(col.type),
-                nullable=col.nullable if col.nullable is not None else True,
-                description=info["description"],
-                classification=FieldClassification(info["classification"]),
-                visibility_scope=VisibilityScope(info["visibility_scope"]),
-                default_masking_policy=MaskingPolicy(info["default_masking_policy"]),
-                field_owner_kind=OwnerKind(info["field_owner_kind"]),
-                field_owner_id=info["field_owner_id"],
-                queryable=info["queryable"],
-                writable=info["writable"],
-            ))
+            columns.append(
+                ColumnCatalogEntry(
+                    effective_snapshot_id=effective_snapshot_id,
+                    table_fqn=table_fqn,
+                    column_name=col.name,
+                    column_type=str(col.type),
+                    nullable=col.nullable if col.nullable is not None else True,
+                    description=info["description"],
+                    classification=FieldClassification(info["classification"]),
+                    visibility_scope=VisibilityScope(info["visibility_scope"]),
+                    default_masking_policy=MaskingPolicy(info["default_masking_policy"]),
+                    field_owner_kind=OwnerKind(info["field_owner_kind"]),
+                    field_owner_id=info["field_owner_id"],
+                    queryable=info["queryable"],
+                    writable=info["writable"],
+                )
+            )
 
         # Discover FK relationships
         for fk_constraint in table.foreign_key_constraints:
@@ -76,17 +78,19 @@ def scan_metadata(
                 rel_id = f"{table_fqn}.{source_col}__{target_table_fqn}.{target_col}"
                 cardinality = "many_to_one" if fk.parent.nullable else "one_to_one"
 
-                relationships.append(RelationshipCatalogEntry(
-                    effective_snapshot_id=effective_snapshot_id,
-                    relationship_id=rel_id,
-                    source_table_fqn=table_fqn,
-                    source_column=source_col,
-                    target_table_fqn=target_table_fqn,
-                    target_column=target_col,
-                    cardinality=cardinality,
-                    depth_cost=1,
-                    description=f"FK {table_fqn}.{source_col} → {target_table_fqn}.{target_col}",
-                ))
+                relationships.append(
+                    RelationshipCatalogEntry(
+                        effective_snapshot_id=effective_snapshot_id,
+                        relationship_id=rel_id,
+                        source_table_fqn=table_fqn,
+                        source_column=source_col,
+                        target_table_fqn=target_table_fqn,
+                        target_column=target_col,
+                        cardinality=cardinality,
+                        depth_cost=1,
+                        description=f"FK {table_fqn}.{source_col} → {target_table_fqn}.{target_col}",
+                    )
+                )
 
     if errors:
         raise AppError(
@@ -100,8 +104,8 @@ def scan_metadata(
 def audit_report(meta: MetaData, label: str = "metadata") -> str:
     """Produce a human-readable audit report of metadata coverage."""
     lines = [f"# Column.info audit: {label}", ""]
-    lines.append(f"| Table | Column | Has info | Keys |")
-    lines.append(f"|-------|--------|----------|------|")
+    lines.append("| Table | Column | Has info | Keys |")
+    lines.append("|-------|--------|----------|------|")
 
     total = 0
     complete = 0
@@ -109,7 +113,7 @@ def audit_report(meta: MetaData, label: str = "metadata") -> str:
         for col in table.columns:
             total += 1
             info = col.info or {}
-            has_all = _REQUIRED_INFO_KEYS <= set(info.keys())
+            has_all = set(info.keys()) >= _REQUIRED_INFO_KEYS
             if has_all:
                 complete += 1
             status = "OK" if has_all else "MISSING"

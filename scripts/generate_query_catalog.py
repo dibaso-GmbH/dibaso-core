@@ -16,6 +16,7 @@ Steps executed:
     7. Validate join safety and classification rules.
     8. Write results to DB (or print report in --dry-run mode).
 """
+
 from __future__ import annotations
 
 import argparse
@@ -37,18 +38,17 @@ sys.path.insert(0, str(_PROJECT_ROOT / "libs" / "dibaso_query_introspection" / "
 sys.path.insert(0, str(_PROJECT_ROOT / "libs" / "dibaso_query_catalog" / "src"))
 
 import asyncpg
-
 from dibaso_common.db.sqlalchemy_core import metadata as framework_metadata
 from dibaso_examples.sqlalchemy_models import metadata as example_metadata
-from dibaso_query_introspection.sqlalchemy_scan import scan_metadata, audit_report
-from dibaso_query_introspection.compile_catalog import compile_catalog
-from dibaso_query_catalog.compiler import load_specs_from_directory, compile_all
+from dibaso_query_catalog.compiler import compile_all, load_specs_from_directory
 from dibaso_query_catalog.validation import validate_spec
-
+from dibaso_query_introspection.compile_catalog import compile_catalog
+from dibaso_query_introspection.sqlalchemy_scan import audit_report, scan_metadata
 
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
 
 def _spec_dir() -> Path:
     return _PROJECT_ROOT / "libs" / "dibaso_query_catalog" / "query_specs"
@@ -67,6 +67,7 @@ def _print_section(title: str) -> None:
 # ---------------------------------------------------------------------------
 # Main workflow
 # ---------------------------------------------------------------------------
+
 
 async def run(
     database_url: str,
@@ -101,13 +102,15 @@ async def run(
     fw_report = audit_report(framework_metadata, "framework")
     ex_report = audit_report(example_metadata, "example")
     all_report = fw_report + "\n" + ex_report
-    problem_lines = [l for l in all_report.splitlines() if "MISSING" in l.upper() or "incomplete" in l.lower()]
+    problem_lines = [
+        l for l in all_report.splitlines() if "MISSING" in l.upper() or "incomplete" in l.lower()
+    ]
     if problem_lines:
         _print_section("Audit warnings")
         for line in problem_lines:
             print(f"  {line}")
     else:
-        print(f"  Audit           : all columns have complete metadata.")
+        print("  Audit           : all columns have complete metadata.")
 
     # ------------------------------------------------------------------
     # 2. Load + compile query specs
@@ -124,7 +127,10 @@ async def run(
     # ------------------------------------------------------------------
     _print_section("Step 3: Validation (join safety + classification)")
     # Build relationship lookup from catalog entries
-    rel_lookup = {f"{r.source_table_fqn}.{r.source_column}->{r.target_table_fqn}.{r.target_column}": r for r in all_rels}
+    rel_lookup = {
+        f"{r.source_table_fqn}.{r.source_column}->{r.target_table_fqn}.{r.target_column}": r
+        for r in all_rels
+    }
 
     errors: list[str] = []
     for spec in specs:
@@ -163,7 +169,9 @@ async def run(
                     vr = validate_spec(spec, declared_relationships=rel_lookup)
                     approval = vr.approval_method
                     break
-            print(f"    {c.query_key} v{c.query_version_ordinal}  approval={approval}  hash={c.sha256[:12]}…")
+            print(
+                f"    {c.query_key} v{c.query_version_ordinal}  approval={approval}  hash={c.sha256[:12]}…"
+            )
         print("\n  (dry-run — nothing was written to the database)")
         return 0
 
@@ -178,7 +186,7 @@ async def run(
                 snapshot_id=sid,
                 examples_dir=str(_examples_dir()),
             )
-            print(f"  Column/relationship catalog compiled.")
+            print("  Column/relationship catalog compiled.")
 
             # Insert query contracts
             for c in contracts:
@@ -223,6 +231,7 @@ async def run(
 # CLI entry point
 # ---------------------------------------------------------------------------
 
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         description="Compile and load the Dibaso query catalog.",
@@ -257,25 +266,31 @@ def main() -> None:
     args = parser.parse_args()
 
     if not args.dry_run and not args.database_url:
-        parser.error("--database-url is required (or set DATABASE_URL / DIBASO_ALEMBIC_DATABASE_URL)")
+        parser.error(
+            "--database-url is required (or set DATABASE_URL / DIBASO_ALEMBIC_DATABASE_URL)"
+        )
 
     if args.dry_run and not args.database_url:
         # Allow dry-run without DB connection
-        rc = asyncio.run(run(
-            database_url="",
-            dry_run=True,
-            table_filter=args.table_filter,
-            force_review=args.force_review,
-            snapshot_id=args.snapshot_id,
-        ))
+        rc = asyncio.run(
+            run(
+                database_url="",
+                dry_run=True,
+                table_filter=args.table_filter,
+                force_review=args.force_review,
+                snapshot_id=args.snapshot_id,
+            )
+        )
     else:
-        rc = asyncio.run(run(
-            database_url=args.database_url,
-            dry_run=args.dry_run,
-            table_filter=args.table_filter,
-            force_review=args.force_review,
-            snapshot_id=args.snapshot_id,
-        ))
+        rc = asyncio.run(
+            run(
+                database_url=args.database_url,
+                dry_run=args.dry_run,
+                table_filter=args.table_filter,
+                force_review=args.force_review,
+                snapshot_id=args.snapshot_id,
+            )
+        )
 
     sys.exit(rc)
 

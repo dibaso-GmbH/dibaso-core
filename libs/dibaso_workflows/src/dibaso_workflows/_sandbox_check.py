@@ -18,20 +18,21 @@ import ast
 from dataclasses import dataclass
 from pathlib import Path
 
-
 # Modules whose import is forbidden inside the deterministic zone.
-FORBIDDEN_IMPORTS: frozenset[str] = frozenset({
-    "random",
-    "httpx",
-    "requests",
-    "socket",
-    "urllib",
-    "urllib.request",
-    "urllib.parse",
-    "asyncpg",
-    "psycopg",
-    "psycopg2",
-})
+FORBIDDEN_IMPORTS: frozenset[str] = frozenset(
+    {
+        "random",
+        "httpx",
+        "requests",
+        "socket",
+        "urllib",
+        "urllib.request",
+        "urllib.parse",
+        "asyncpg",
+        "psycopg",
+        "psycopg2",
+    }
+)
 
 # Attribute / call chains that are forbidden inside the deterministic zone.
 # Each entry is a dotted suffix that must not appear as an Attribute chain.
@@ -99,6 +100,7 @@ def scan_file(path: Path) -> list[SandboxViolation]:
     source = path.read_text(encoding="utf-8")
     try:
         import dibaso_rust  # type: ignore[import-not-found]
+
         raw = dibaso_rust.sandbox_scan_source(
             source,
             sorted(FORBIDDEN_IMPORTS),
@@ -129,39 +131,55 @@ def _scan_file_python(path: Path, source: str) -> list[SandboxViolation]:
         if isinstance(node, ast.Import):
             for alias in node.names:
                 if alias.name in FORBIDDEN_IMPORTS or _root(alias.name) in FORBIDDEN_IMPORTS:
-                    violations.append(SandboxViolation(
-                        path=path, line=node.lineno, col=node.col_offset,
-                        rule="forbidden-import",
-                        detail=f"import {alias.name}",
-                    ))
+                    violations.append(
+                        SandboxViolation(
+                            path=path,
+                            line=node.lineno,
+                            col=node.col_offset,
+                            rule="forbidden-import",
+                            detail=f"import {alias.name}",
+                        )
+                    )
         # from x import y
         elif isinstance(node, ast.ImportFrom):
             mod = node.module or ""
             if mod in FORBIDDEN_IMPORTS or _root(mod) in FORBIDDEN_IMPORTS:
-                violations.append(SandboxViolation(
-                    path=path, line=node.lineno, col=node.col_offset,
-                    rule="forbidden-import",
-                    detail=f"from {mod} import ...",
-                ))
+                violations.append(
+                    SandboxViolation(
+                        path=path,
+                        line=node.lineno,
+                        col=node.col_offset,
+                        rule="forbidden-import",
+                        detail=f"from {mod} import ...",
+                    )
+                )
         # Attribute call chains (datetime.now, time.time, uuid.uuid4, ...)
         elif isinstance(node, ast.Attribute):
             chain = _attr_chain(node)
             for suffix in FORBIDDEN_CALL_SUFFIXES:
-                if len(chain) >= len(suffix) and tuple(chain[-len(suffix):]) == suffix:
-                    violations.append(SandboxViolation(
-                        path=path, line=node.lineno, col=node.col_offset,
-                        rule="forbidden-call",
-                        detail=".".join(chain),
-                    ))
+                if len(chain) >= len(suffix) and tuple(chain[-len(suffix) :]) == suffix:
+                    violations.append(
+                        SandboxViolation(
+                            path=path,
+                            line=node.lineno,
+                            col=node.col_offset,
+                            rule="forbidden-call",
+                            detail=".".join(chain),
+                        )
+                    )
                     break
         # bare builtin calls: open(...), input(...)
         elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
             if node.func.id in FORBIDDEN_BUILTINS:
-                violations.append(SandboxViolation(
-                    path=path, line=node.lineno, col=node.col_offset,
-                    rule="forbidden-builtin",
-                    detail=f"{node.func.id}(...)",
-                ))
+                violations.append(
+                    SandboxViolation(
+                        path=path,
+                        line=node.lineno,
+                        col=node.col_offset,
+                        rule="forbidden-builtin",
+                        detail=f"{node.func.id}(...)",
+                    )
+                )
     return violations
 
 

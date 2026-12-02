@@ -2,13 +2,11 @@
 
 from __future__ import annotations
 
-from dibaso_common.observability import log_call
-
 from uuid import UUID
 
 import asyncpg
-
 from dibaso_common.errors import AppError
+from dibaso_common.observability import log_call
 from dibaso_query_contracts.models import (
     BundleMode,
     FieldClassification,
@@ -107,12 +105,21 @@ async def insert_compiled(
                VALUES ($1,$2,$3,$4,$5,$6::jsonb,$7,$8,$9,$10,$11,$12,$13,$14,$15::jsonb,$16)""",
             [
                 (
-                    c.effective_snapshot_id, c.query_key, c.query_version_ordinal,
-                    c.query_class.value, c.sql_text, c.param_spec,
-                    c.sha256, c.query_revision_hash,
-                    c.owner_kind.value, c.owner_id, c.projection_mode.value,
-                    c.bundle_mode.value, c.classification.value,
-                    c.visibility_scope.value, c.required_capabilities,
+                    c.effective_snapshot_id,
+                    c.query_key,
+                    c.query_version_ordinal,
+                    c.query_class.value,
+                    c.sql_text,
+                    c.param_spec,
+                    c.sha256,
+                    c.query_revision_hash,
+                    c.owner_kind.value,
+                    c.owner_id,
+                    c.projection_mode.value,
+                    c.bundle_mode.value,
+                    c.classification.value,
+                    c.visibility_scope.value,
+                    c.required_capabilities,
                     c.approval_status,
                 )
                 for c in contracts
@@ -130,27 +137,32 @@ async def update_status(
     reason: str | None = None,
 ) -> None:
     """Update approval status and write an audit row."""
-    async with pool.acquire() as conn:
-        async with conn.transaction():
-            row = await conn.fetchrow(
-                "SELECT approval_status FROM platform.query_catalog WHERE catalog_id = $1",
-                catalog_id,
-            )
-            if not row:
-                raise AppError("QC_ENTRY_NOT_FOUND", meta={"catalog_id": str(catalog_id)})
+    async with pool.acquire() as conn, conn.transaction():
+        row = await conn.fetchrow(
+            "SELECT approval_status FROM platform.query_catalog WHERE catalog_id = $1",
+            catalog_id,
+        )
+        if not row:
+            raise AppError("QC_ENTRY_NOT_FOUND", meta={"catalog_id": str(catalog_id)})
 
-            previous = row["approval_status"]
-            await conn.execute(
-                """UPDATE platform.query_catalog
+        previous = row["approval_status"]
+        await conn.execute(
+            """UPDATE platform.query_catalog
                    SET approval_status = $1, approved_by = $2,
                        approved_at = CASE WHEN $1 = 'APPROVED' THEN now() ELSE NULL END,
                        updated_at = now()
                    WHERE catalog_id = $3""",
-                new_status, changed_by, catalog_id,
-            )
-            await conn.execute(
-                """INSERT INTO platform.query_catalog_audit
+            new_status,
+            changed_by,
+            catalog_id,
+        )
+        await conn.execute(
+            """INSERT INTO platform.query_catalog_audit
                    (catalog_id, previous_status, new_status, changed_by, reason)
                    VALUES ($1, $2, $3, $4, $5)""",
-                catalog_id, previous, new_status, changed_by, reason,
-            )
+            catalog_id,
+            previous,
+            new_status,
+            changed_by,
+            reason,
+        )

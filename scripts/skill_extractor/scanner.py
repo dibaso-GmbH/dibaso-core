@@ -13,28 +13,54 @@ from .models import FindingKind, Parameter, RawFinding
 # ---------------------------------------------------------------------------
 
 # Decorator patterns that indicate extractable capabilities
-_ROUTE_DECORATORS = frozenset({
-    "get", "post", "put", "delete", "patch", "head", "options",
-    "api_route", "websocket",
-})
+_ROUTE_DECORATORS = frozenset(
+    {
+        "get",
+        "post",
+        "put",
+        "delete",
+        "patch",
+        "head",
+        "options",
+        "api_route",
+        "websocket",
+    }
+)
 
 _MCP_DECORATORS = frozenset({"tool", "resource", "prompt"})
 
-_PYDANTIC_BASES = frozenset({
-    "BaseModel", "BaseSettings",
-})
+_PYDANTIC_BASES = frozenset(
+    {
+        "BaseModel",
+        "BaseSettings",
+    }
+)
 
 # Boilerplate route names that are operational, not agent capabilities
-_BOILERPLATE_ROUTES = frozenset({
-    "health", "metrics", "healthcheck", "readiness", "liveness",
-})
+_BOILERPLATE_ROUTES = frozenset(
+    {
+        "health",
+        "metrics",
+        "healthcheck",
+        "readiness",
+        "liveness",
+    }
+)
 
 # Framework-injected parameters that the server runtime provides automatically.
 # These should never appear in LLM-facing tool schemas.
-_FRAMEWORK_INJECTED_PARAMS = frozenset({
-    "ctx", "context", "request", "req", "session", "access_token",
-    "background_tasks", "response",
-})
+_FRAMEWORK_INJECTED_PARAMS = frozenset(
+    {
+        "ctx",
+        "context",
+        "request",
+        "req",
+        "session",
+        "access_token",
+        "background_tasks",
+        "response",
+    }
+)
 
 
 def _get_decorator_name(dec: ast.expr) -> str:
@@ -53,7 +79,11 @@ def _get_decorator_full(dec: ast.expr) -> str:
     if isinstance(dec, ast.Name):
         return f"@{dec.id}"
     if isinstance(dec, ast.Attribute):
-        value_str = _get_decorator_full(dec.value) if isinstance(dec.value, (ast.Name, ast.Attribute)) else "?"
+        value_str = (
+            _get_decorator_full(dec.value)
+            if isinstance(dec.value, (ast.Name, ast.Attribute))
+            else "?"
+        )
         return f"{value_str.lstrip('@')}.{dec.attr}"
     if isinstance(dec, ast.Call):
         base = _get_decorator_full(dec.func)
@@ -128,11 +158,13 @@ def _extract_model_fields(node: ast.ClassDef) -> list[Parameter]:
         if isinstance(stmt, ast.AnnAssign) and isinstance(stmt.target, ast.Name):
             annotation = ast.unparse(stmt.annotation) if stmt.annotation else ""
             default = ast.unparse(stmt.value) if stmt.value else None
-            fields.append(Parameter(
-                name=stmt.target.id,
-                annotation=annotation,
-                default=default,
-            ))
+            fields.append(
+                Parameter(
+                    name=stmt.target.id,
+                    annotation=annotation,
+                    default=default,
+                )
+            )
     return fields
 
 
@@ -141,7 +173,7 @@ def scan_python_file(file_path: Path, repo_root: Path, role_id: str) -> list[Raw
     try:
         source = file_path.read_text(encoding="utf-8")
         tree = ast.parse(source, filename=str(file_path))
-    except (SyntaxError, UnicodeDecodeError):
+    except SyntaxError, UnicodeDecodeError:
         return []
 
     rel_path = str(file_path.relative_to(repo_root))
@@ -158,47 +190,53 @@ def scan_python_file(file_path: Path, repo_root: Path, role_id: str) -> list[Raw
                     # Skip boilerplate operational endpoints
                     if node.name in _BOILERPLATE_ROUTES:
                         break
-                    findings.append(RawFinding(
-                        kind=FindingKind.FASTAPI_ROUTE,
-                        name=node.name,
-                        source_file=rel_path,
-                        line_number=node.lineno,
-                        parameters=_extract_params(node),
-                        return_annotation=_extract_return(node),
-                        decorators=[_get_decorator_full(d) for d in node.decorator_list],
-                        docstring=_extract_docstring(node),
-                        http_method=dec_name.upper(),
-                        http_path=_get_route_path(dec),
-                        role_id=role_id,
-                    ))
+                    findings.append(
+                        RawFinding(
+                            kind=FindingKind.FASTAPI_ROUTE,
+                            name=node.name,
+                            source_file=rel_path,
+                            line_number=node.lineno,
+                            parameters=_extract_params(node),
+                            return_annotation=_extract_return(node),
+                            decorators=[_get_decorator_full(d) for d in node.decorator_list],
+                            docstring=_extract_docstring(node),
+                            http_method=dec_name.upper(),
+                            http_path=_get_route_path(dec),
+                            role_id=role_id,
+                        )
+                    )
                     break
 
                 # MCP tool
                 if dec_name in _MCP_DECORATORS:
-                    findings.append(RawFinding(
-                        kind=FindingKind.MCP_TOOL,
-                        name=node.name,
-                        source_file=rel_path,
-                        line_number=node.lineno,
-                        parameters=_extract_params(node),
-                        return_annotation=_extract_return(node),
-                        decorators=[_get_decorator_full(d) for d in node.decorator_list],
-                        docstring=_extract_docstring(node),
-                        role_id=role_id,
-                    ))
+                    findings.append(
+                        RawFinding(
+                            kind=FindingKind.MCP_TOOL,
+                            name=node.name,
+                            source_file=rel_path,
+                            line_number=node.lineno,
+                            parameters=_extract_params(node),
+                            return_annotation=_extract_return(node),
+                            decorators=[_get_decorator_full(d) for d in node.decorator_list],
+                            docstring=_extract_docstring(node),
+                            role_id=role_id,
+                        )
+                    )
                     break
 
         # --- Pydantic models ---
         if isinstance(node, ast.ClassDef) and _is_pydantic_model(node):
-            findings.append(RawFinding(
-                kind=FindingKind.PYDANTIC_MODEL,
-                name=node.name,
-                source_file=rel_path,
-                line_number=node.lineno,
-                docstring=_extract_docstring(node),
-                model_fields=_extract_model_fields(node),
-                role_id=role_id,
-            ))
+            findings.append(
+                RawFinding(
+                    kind=FindingKind.PYDANTIC_MODEL,
+                    name=node.name,
+                    source_file=rel_path,
+                    line_number=node.lineno,
+                    docstring=_extract_docstring(node),
+                    model_fields=_extract_model_fields(node),
+                    role_id=role_id,
+                )
+            )
 
     # --- Exported functions in __init__.py ---
     if file_path.name == "__init__.py":
@@ -208,16 +246,18 @@ def scan_python_file(file_path: Path, repo_root: Path, role_id: str) -> list[Raw
                     # Check not already captured as route/tool
                     already = {f.name for f in findings}
                     if node.name not in already:
-                        findings.append(RawFinding(
-                            kind=FindingKind.EXPORTED_FUNCTION,
-                            name=node.name,
-                            source_file=rel_path,
-                            line_number=node.lineno,
-                            parameters=_extract_params(node),
-                            return_annotation=_extract_return(node),
-                            docstring=_extract_docstring(node),
-                            role_id=role_id,
-                        ))
+                        findings.append(
+                            RawFinding(
+                                kind=FindingKind.EXPORTED_FUNCTION,
+                                name=node.name,
+                                source_file=rel_path,
+                                line_number=node.lineno,
+                                parameters=_extract_params(node),
+                                return_annotation=_extract_return(node),
+                                docstring=_extract_docstring(node),
+                                role_id=role_id,
+                            )
+                        )
 
     return findings
 
@@ -263,17 +303,19 @@ def scan_rust_file(file_path: Path, repo_root: Path, role_id: str) -> list[RawFi
 
     # #[pyfunction] standalone functions
     for m in _PYFUNCTION_PATTERN.finditer(source):
-        line_no = source[:m.start()].count("\n") + 1
-        findings.append(RawFinding(
-            kind=FindingKind.RUST_PYFUNCTION,
-            name=m.group(1),
-            source_file=rel_path,
-            line_number=line_no,
-            parameters=_parse_rust_params(m.group(2)),
-            return_annotation=(m.group(3) or "").strip(),
-            decorators=["#[pyfunction]"],
-            role_id=role_id,
-        ))
+        line_no = source[: m.start()].count("\n") + 1
+        findings.append(
+            RawFinding(
+                kind=FindingKind.RUST_PYFUNCTION,
+                name=m.group(1),
+                source_file=rel_path,
+                line_number=line_no,
+                parameters=_parse_rust_params(m.group(2)),
+                return_annotation=(m.group(3) or "").strip(),
+                decorators=["#[pyfunction]"],
+                role_id=role_id,
+            )
+        )
 
     # #[pymethods] impl blocks — extract public methods
     pymethods_blocks = re.finditer(
@@ -294,17 +336,19 @@ def scan_rust_file(file_path: Path, repo_root: Path, role_id: str) -> list[RawFi
         block_text = source[block_start:pos]
 
         for fn_m in _PYMETHODS_FN_PATTERN.finditer(block_text):
-            line_no = source[:block_start + fn_m.start()].count("\n") + 1
-            findings.append(RawFinding(
-                kind=FindingKind.RUST_PYMETHODS,
-                name=fn_m.group(1),
-                source_file=rel_path,
-                line_number=line_no,
-                parameters=_parse_rust_params(fn_m.group(2)),
-                return_annotation=(fn_m.group(3) or "").strip(),
-                decorators=[f"#[pymethods] impl {block_m.group(1)}"],
-                role_id=role_id,
-            ))
+            line_no = source[: block_start + fn_m.start()].count("\n") + 1
+            findings.append(
+                RawFinding(
+                    kind=FindingKind.RUST_PYMETHODS,
+                    name=fn_m.group(1),
+                    source_file=rel_path,
+                    line_number=line_no,
+                    parameters=_parse_rust_params(fn_m.group(2)),
+                    return_annotation=(fn_m.group(3) or "").strip(),
+                    decorators=[f"#[pymethods] impl {block_m.group(1)}"],
+                    role_id=role_id,
+                )
+            )
 
     return findings
 
@@ -312,6 +356,7 @@ def scan_rust_file(file_path: Path, repo_root: Path, role_id: str) -> list[RawFi
 # ---------------------------------------------------------------------------
 # Glob resolver
 # ---------------------------------------------------------------------------
+
 
 def resolve_target_files(
     target_globs: list[str],

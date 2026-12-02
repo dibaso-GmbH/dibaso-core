@@ -7,18 +7,16 @@ Three loops:
 """
 
 from __future__ import annotations
-from dibaso_common.observability import log_call
 
 import json
 import logging
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 from dibaso_common.db.rls import rls_connection
-from dibaso_common.observability import start_named_span
+from dibaso_common.observability import log_call, start_named_span
 from dibaso_common.security.security_context import SecurityContext
 from dibaso_common.settings import get_setting
-
 from dibaso_workflows.compiler import compile as compile_workflow
 from dibaso_workflows.contracts.statuses import (
     TERMINAL_RUN_STATUSES,
@@ -40,7 +38,6 @@ from dibaso_workflows.scheduler import (
     fail_task,
     materialize_next_tasks,
     start_task_attempt,
-    sweep_stuck_heartbeats,
     timeout_tasks,
 )
 
@@ -75,16 +72,22 @@ async def workflow_trigger_loop(pool: Any) -> None:
                 async with rls_connection(pool, _WORKER_CTX) as conn:
                     rows = await conn.fetch(sql)
 
-                now = datetime.now(timezone.utc)
+                now = datetime.now(UTC)
                 for row in rows:
-                    schedule = json.loads(row["schedule_json"]) if isinstance(row["schedule_json"], str) else row["schedule_json"]
+                    schedule = (
+                        json.loads(row["schedule_json"])
+                        if isinstance(row["schedule_json"], str)
+                        else row["schedule_json"]
+                    )
                     if not schedule:
                         continue
 
                     # Simple interval-based trigger
                     interval_secs = schedule.get("interval_seconds")
                     if interval_secs:
-                        idem_key = f"interval:{row['workflow_id']}:{int(now.timestamp()) // interval_secs}"
+                        idem_key = (
+                            f"interval:{row['workflow_id']}:{int(now.timestamp()) // interval_secs}"
+                        )
                         sql_check = """
                         SELECT 1 FROM workflow.biz_workflow_run
                         WHERE workflow_id = $1 AND idempotency_key = $2
@@ -113,8 +116,13 @@ async def workflow_trigger_loop(pool: Any) -> None:
                         """
                         async with rls_connection(pool, ctx) as conn:
                             run_row = await conn.fetchrow(
-                                sql_run, row["tenant_id"], row["workflow_id"],
-                                row["slug"], row["version"], now, idem_key,
+                                sql_run,
+                                row["tenant_id"],
+                                row["workflow_id"],
+                                row["slug"],
+                                row["version"],
+                                now,
+                                idem_key,
                             )
 
                         # Create root task
@@ -126,16 +134,21 @@ async def workflow_trigger_loop(pool: Any) -> None:
                         """
                         async with rls_connection(pool, ctx) as conn:
                             await conn.execute(
-                                sql_task, row["tenant_id"], run_row["run_id"],
+                                sql_task,
+                                row["tenant_id"],
+                                run_row["run_id"],
                                 compiled.start_node_key,
                                 getattr(root_node, "actor_kind", "SYSTEM"),
                             )
 
-                        log.info("wf_interval_trigger", extra={
-                            "event": "wf_interval_trigger",
-                            "workflow_id": str(row["workflow_id"]),
-                            "run_id": str(run_row["run_id"]),
-                        })
+                        log.info(
+                            "wf_interval_trigger",
+                            extra={
+                                "event": "wf_interval_trigger",
+                                "workflow_id": str(row["workflow_id"]),
+                                "run_id": str(run_row["run_id"]),
+                            },
+                        )
 
         except Exception:
             log.exception("wf_trigger_loop_failed", extra={"event": "wf_trigger_loop_failed"})
@@ -152,7 +165,9 @@ async def workflow_ready_task_loop(pool: Any) -> None:
 
     while True:
         try:
-            with start_named_span("worker.wf_ready_tasks", attributes={"service.name": "job-worker"}):
+            with start_named_span(
+                "worker.wf_ready_tasks", attributes={"service.name": "job-worker"}
+            ):
                 tasks = await claim_ready_tasks(pool, _WORKER_CTX, limit=10)
 
                 for task in tasks:
@@ -166,7 +181,8 @@ async def workflow_ready_task_loop(pool: Any) -> None:
                     )
 
                     attempt_info = await start_task_attempt(
-                        pool, ctx,
+                        pool,
+                        ctx,
                         task_id=task["task_id"],
                         tenant_id=task["tenant_id"],
                         executor_id="job-worker",
@@ -177,7 +193,11 @@ async def workflow_ready_task_loop(pool: Any) -> None:
                             _get_task_kind(task),
                         )
                         result = await executor.execute(
-                            task=task, run={}, context={}, pool=pool, ctx=ctx,
+                            task=task,
+                            run={},
+                            context={},
+                            pool=pool,
+                            ctx=ctx,
                         )
 
                         if result.waiting_status:
@@ -202,7 +222,8 @@ async def workflow_ready_task_loop(pool: Any) -> None:
                                 )
 
                             await emit_run_event(
-                                pool, ctx,
+                                pool,
+                                ctx,
                                 tenant_id=task["tenant_id"],
                                 run_id=task["run_id"],
                                 task_id=task["task_id"],
@@ -212,7 +233,8 @@ async def workflow_ready_task_loop(pool: Any) -> None:
                             )
 
                             await notify_task_waiting(
-                                pool, ctx,
+                                pool,
+                                ctx,
                                 tenant_id=task["tenant_id"],
                                 run_id=task["run_id"],
                                 task_id=task["task_id"],
@@ -224,7 +246,8 @@ async def workflow_ready_task_loop(pool: Any) -> None:
                             # Task completed
                             await complete_task(pool, ctx, task["task_id"], result.output_json)
                             await emit_run_event(
-                                pool, ctx,
+                                pool,
+                                ctx,
                                 tenant_id=task["tenant_id"],
                                 run_id=task["run_id"],
                                 task_id=task["task_id"],
@@ -237,17 +260,25 @@ async def workflow_ready_task_loop(pool: Any) -> None:
                             # N2 — progress the DAG by materializing downstream
                             # tasks now that this one is done.
                             await _materialize_downstream(
-                                pool, ctx,
+                                pool,
+                                ctx,
                                 run_id=task["run_id"],
                                 tenant_id=task["tenant_id"],
                             )
 
                     except NotImplementedError:
-                        await fail_task(pool, ctx, task["task_id"], "Not implemented", {"error": "stub_executor"})
+                        await fail_task(
+                            pool,
+                            ctx,
+                            task["task_id"],
+                            "Not implemented",
+                            {"error": "stub_executor"},
+                        )
                     except Exception as e:
                         new_status = await fail_task(pool, ctx, task["task_id"], str(e))
                         await emit_run_event(
-                            pool, ctx,
+                            pool,
+                            ctx,
                             tenant_id=task["tenant_id"],
                             run_id=task["run_id"],
                             task_id=task["task_id"],
@@ -296,7 +327,8 @@ async def workflow_timeout_sweeper_loop(pool: Any) -> None:
                             claims={},
                         )
                         await emit_run_event(
-                            pool, ctx,
+                            pool,
+                            ctx,
                             tenant_id=row["tenant_id"],
                             run_id=row["run_id"],
                             task_id=task_id,
@@ -304,7 +336,8 @@ async def workflow_timeout_sweeper_loop(pool: Any) -> None:
                             to_status="TIMED_OUT",
                         )
                         await notify_task_timed_out(
-                            pool, ctx,
+                            pool,
+                            ctx,
                             tenant_id=row["tenant_id"],
                             run_id=row["run_id"],
                             task_id=task_id,
@@ -313,10 +346,13 @@ async def workflow_timeout_sweeper_loop(pool: Any) -> None:
                         await _update_run_status(pool, ctx, row["run_id"], row["tenant_id"])
 
                 if timed_out:
-                    log.info("wf_timeout_sweep", extra={
-                        "event": "wf_timeout_sweep",
-                        "timed_out_count": len(timed_out),
-                    })
+                    log.info(
+                        "wf_timeout_sweep",
+                        extra={
+                            "event": "wf_timeout_sweep",
+                            "timed_out_count": len(timed_out),
+                        },
+                    )
 
         except Exception:
             log.exception("wf_timeout_loop_failed", extra={"event": "wf_timeout_loop_failed"})
@@ -356,7 +392,11 @@ async def _materialize_downstream(
         return []
     compiled = compile_workflow(row["definition_yaml"])
     return await materialize_next_tasks(
-        pool, ctx, run_id, tenant_id, compiled,
+        pool,
+        ctx,
+        run_id,
+        tenant_id,
+        compiled,
     )
 
 
@@ -380,7 +420,7 @@ async def _update_run_status(pool: Any, ctx: SecurityContext, run_id: Any, tenan
     new_status = transition_run_status(current_status, task_statuses)
 
     if new_status != current_status:
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         sql_update = """
         UPDATE workflow.biz_workflow_run SET status = $2, ended_at = $3 WHERE run_id = $1
         """
@@ -389,7 +429,8 @@ async def _update_run_status(pool: Any, ctx: SecurityContext, run_id: Any, tenan
             await conn.execute(sql_update, run_id, str(new_status), ended_at)
 
         await emit_run_event(
-            pool, ctx,
+            pool,
+            ctx,
             tenant_id=tenant_id,
             run_id=run_id,
             event_type="RUN_STATUS_CHANGED",
@@ -398,6 +439,10 @@ async def _update_run_status(pool: Any, ctx: SecurityContext, run_id: Any, tenan
         )
 
         if new_status == WorkflowRunStatus.COMPLETED:
-            await notify_run_completed(pool, ctx, tenant_id=tenant_id, run_id=run_id, slug=run_row["slug"])
+            await notify_run_completed(
+                pool, ctx, tenant_id=tenant_id, run_id=run_id, slug=run_row["slug"]
+            )
         elif new_status == WorkflowRunStatus.FAILED:
-            await notify_run_failed(pool, ctx, tenant_id=tenant_id, run_id=run_id, slug=run_row["slug"])
+            await notify_run_failed(
+                pool, ctx, tenant_id=tenant_id, run_id=run_id, slug=run_row["slug"]
+            )

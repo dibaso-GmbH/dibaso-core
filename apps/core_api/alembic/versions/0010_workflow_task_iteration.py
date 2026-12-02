@@ -66,9 +66,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    op.execute(
-        "DROP INDEX IF EXISTS workflow.uq_biz_task_instance_node_iteration;"
-    )
+    op.execute("DROP INDEX IF EXISTS workflow.uq_biz_task_instance_node_iteration;")
     # Restore the original (..., attempt) unique constraint.
     op.execute(
         """

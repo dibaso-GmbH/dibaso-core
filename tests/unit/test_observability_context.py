@@ -9,7 +9,9 @@ from dibaso_common.observability.context import (
 
 
 def test_request_context_roundtrip() -> None:
-    bind_request_context(request_id="req-1", trace_id="trace-1", span_id="span-1", service_name="svc")
+    bind_request_context(
+        request_id="req-1", trace_id="trace-1", span_id="span-1", service_name="svc"
+    )
     assert current_request_id() == "req-1"
     assert current_trace_id() == "trace-1"
     clear_request_context()

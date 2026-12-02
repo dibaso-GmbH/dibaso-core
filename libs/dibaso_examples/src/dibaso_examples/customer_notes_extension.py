@@ -1,17 +1,19 @@
 from __future__ import annotations
-from dibaso_common.observability import log_call
 
 from copy import deepcopy
 from pathlib import Path
 from typing import Any
 
+from dibaso_common.observability import log_call
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
 from .extension_pipeline import build_zero_downtime_delivery_pipeline
 from .extensions_model import ExtensionManifest, ExtensionPatch, build_execution_plan
 
-router = APIRouter(prefix="/v1/examples/extensions", tags=["examples", "extensions"])  # allowed-prefix-dup: disjoint endpoints under shared base
+router = APIRouter(
+    prefix="/v1/examples/extensions", tags=["examples", "extensions"]
+)  # allowed-prefix-dup: disjoint endpoints under shared base
 
 
 EXAMPLES_ROOT = Path(__file__).resolve().parents[4] / "examples" / "customer_notes_extension"
@@ -212,14 +214,23 @@ def _customer_notes_manifest() -> ExtensionManifest:
                 extension_id="customer-notes",
                 kind="field",
                 target={"entity_key": "customer", "field_key": "notes"},
-                payload={"data_type": "text", "storage_target": "mdm.customer_profile_ext", "nullable": True},
+                payload={
+                    "data_type": "text",
+                    "storage_target": "mdm.customer_profile_ext",
+                    "nullable": True,
+                },
             ),
             ExtensionPatch(
                 patch_id="customer-notes.ui.notes",
                 extension_id="customer-notes",
                 kind="ui",
                 target={"form_key": "customer_detail", "section_key": "delivery_logistics"},
-                payload={"control_key": "notes", "label": "Notes", "anchor_control": "delivery_instructions", "insert_mode": "after"},
+                payload={
+                    "control_key": "notes",
+                    "label": "Notes",
+                    "anchor_control": "delivery_instructions",
+                    "insert_mode": "after",
+                },
                 order_hint=20,
             ),
             ExtensionPatch(
@@ -246,7 +257,12 @@ def _customer_logistics_banner_manifest() -> ExtensionManifest:
                 extension_id="customer-logistics-banner",
                 kind="ui",
                 target={"form_key": "customer_detail", "section_key": "delivery_logistics"},
-                payload={"control_key": "shipping_ramp_hint", "label": "Shipping Ramp Hint", "anchor_control": "delivery_instructions", "insert_mode": "after"},
+                payload={
+                    "control_key": "shipping_ramp_hint",
+                    "label": "Shipping Ramp Hint",
+                    "anchor_control": "delivery_instructions",
+                    "insert_mode": "after",
+                },
                 order_hint=30,
             ),
         ],
@@ -265,13 +281,19 @@ def _customer_notes_conflict_manifest() -> ExtensionManifest:
                 extension_id="customer-notes-richtext-conflict",
                 kind="field",
                 target={"entity_key": "customer", "field_key": "notes"},
-                payload={"data_type": "richtext", "storage_target": "mdm.customer_profile_ext", "nullable": True},
+                payload={
+                    "data_type": "richtext",
+                    "storage_target": "mdm.customer_profile_ext",
+                    "nullable": True,
+                },
             )
         ],
     )
 
 
-def build_customer_notes_example(user_overrides: list[tuple[str, str]] | None = None, include_conflict_example: bool = False) -> dict[str, Any]:
+def build_customer_notes_example(
+    user_overrides: list[tuple[str, str]] | None = None, include_conflict_example: bool = False
+) -> dict[str, Any]:
     manifests = [_customer_notes_manifest(), _customer_logistics_banner_manifest()]
     if include_conflict_example:
         manifests.append(_customer_notes_conflict_manifest())

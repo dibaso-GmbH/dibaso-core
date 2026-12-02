@@ -2,16 +2,15 @@
 
 from __future__ import annotations
 
-import tempfile
 from pathlib import Path
 
 import pytest
 
 from scripts.skill_extractor.component_catalog import (
-    _read_readme_purpose,
     _determine_phase,
     _determine_scope,
     _determine_status,
+    _read_readme_purpose,
     _validation_command,
     generate_component_catalog,
 )

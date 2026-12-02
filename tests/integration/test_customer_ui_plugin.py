@@ -12,13 +12,12 @@ from __future__ import annotations
 import uuid
 
 import pytest
-
 from dibaso_common.security.security_context import SecurityContext
-from dibaso_examples.customer_ui_plugin import register_customer_ui_plugin
 from dibaso_examples._customer_sql import (
     _customer_entity_schema,
     _customer_field_flags,
 )
+from dibaso_examples.customer_ui_plugin import register_customer_ui_plugin
 from dibaso_ui_runtime import EntityRegistry
 
 
@@ -49,9 +48,7 @@ async def test_customer_plugin_registers_and_schema_matches_legacy(
     # Legacy parity: plugin must emit the same field set.
     conn = await pg_pool.acquire()
     try:
-        await conn.execute(
-            "SELECT set_config('app.tenant_id', $1, true)", str(tenant_id)
-        )
+        await conn.execute("SELECT set_config('app.tenant_id', $1, true)", str(tenant_id))
         flags = await _customer_field_flags(conn)
     finally:
         await pg_pool.release(conn)

@@ -4,12 +4,12 @@ Guards the packaged YAML: it compiles via compile_to_snapshot, the agent_tool
 node carries tool_budget + ai_budget + allowed_tools, and the mutating persist
 step sits AFTER the human approval gate (LLM proposes, human decides).
 """
+
 from __future__ import annotations
 
 from pathlib import Path
 
 import pytest
-
 from dibaso_workflows.compiler import compile as compile_workflow
 from dibaso_workflows.compiler import compile_to_snapshot
 from dibaso_workflows.contracts.dsl import GatewayNode, TaskNode

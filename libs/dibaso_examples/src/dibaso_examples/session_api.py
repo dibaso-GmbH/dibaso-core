@@ -1,10 +1,9 @@
 from __future__ import annotations
+
 from dibaso_common.observability import log_call
-
-from fastapi import APIRouter, Depends
-
 from dibaso_common.security.deps import get_security_context
 from dibaso_common.security.security_context import SecurityContext
+from fastapi import APIRouter, Depends
 
 router = APIRouter(prefix="/v1/session", tags=["session"])
 

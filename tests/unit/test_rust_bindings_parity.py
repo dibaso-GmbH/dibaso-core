@@ -1,11 +1,10 @@
 """Parity tests for the new Rust bindings (R01/R02/R03/R05/R06/R09)."""
+
 from __future__ import annotations
 
 import hashlib
 import json
 import random
-
-import pytest
 
 import dibaso_rust
 from dibaso_common.matching import (
@@ -82,7 +81,9 @@ class TestCanonical:
         record = {"x": [1, 2, 3], "y": {"z": "hello"}, "n": None, "t": True}
         rust_path = compute_etag(record)
         expected = hashlib.sha256(
-            json.dumps(record, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
+            json.dumps(record, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode(
+                "utf-8"
+            )
         ).hexdigest()
         assert rust_path == expected
 
@@ -122,8 +123,12 @@ class TestWorkflowProjection:
         rng = random.Random(42)
         node_keys = ["a", "b", "c", "d"]
         event_types = [
-            "TASK_QUEUED", "TASK_RUNNING", "TASK_COMPLETED",
-            "TASK_FAILED", "TASK_WAITING_INPUT", "TASK_RETRY_WAIT",
+            "TASK_QUEUED",
+            "TASK_RUNNING",
+            "TASK_COMPLETED",
+            "TASK_FAILED",
+            "TASK_WAITING_INPUT",
+            "TASK_RETRY_WAIT",
         ]
         for trial in range(50):
             n = rng.randint(1, 30)

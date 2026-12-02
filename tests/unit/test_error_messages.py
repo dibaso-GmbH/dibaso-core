@@ -1,4 +1,5 @@
 """Tests for error message resolution with locale fallback."""
+
 from __future__ import annotations
 
 from dibaso_common.error_messages import DEFAULT_LANGUAGE, list_codes, resolve_message
@@ -48,4 +49,6 @@ class TestListCodes:
     def test_de_has_same_codes_as_en(self) -> None:
         en_codes = set(list_codes("en"))
         de_codes = set(list_codes("de"))
-        assert en_codes == de_codes, f"Missing in de: {en_codes - de_codes}, Extra in de: {de_codes - en_codes}"
+        assert en_codes == de_codes, (
+            f"Missing in de: {en_codes - de_codes}, Extra in de: {de_codes - en_codes}"
+        )

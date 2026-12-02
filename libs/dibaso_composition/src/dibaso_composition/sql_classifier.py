@@ -89,7 +89,13 @@ class SqlClassifier:
         for stmt in statements:
             if isinstance(stmt, exp.Create):
                 this = stmt.this
-                table = this if isinstance(this, exp.Table) else this.this if hasattr(this, "this") else None
+                table = (
+                    this
+                    if isinstance(this, exp.Table)
+                    else this.this
+                    if hasattr(this, "this")
+                    else None
+                )
                 if isinstance(this, exp.Schema):
                     table = this.this
                 if isinstance(table, exp.Table):

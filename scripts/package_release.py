@@ -11,13 +11,13 @@ Exclusion logic uses **path-segment matching** (not glob patterns) so that
 banned directories like ``node_modules`` or ``.git`` are rejected at any
 nesting depth — not only at the repository root.
 """
+
 from __future__ import annotations
 
 import argparse
 import json
-import os
-from pathlib import Path
 import zipfile
+from pathlib import Path
 
 from _release_common import BANNED_SEGMENTS, is_banned
 

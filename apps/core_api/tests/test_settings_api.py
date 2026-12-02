@@ -1,13 +1,12 @@
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import httpx
 import pytest
-
-from core_api.main import app
 from core_api import settings_api
+from core_api.main import app
 
 
 class FakeConn:
@@ -38,11 +37,17 @@ class FakeAdmin:
         self.lookup_calls.append(email)
         return "00000000-0000-0000-0000-000000000010"
 
-    async def execute_actions_email(self, *, user_id, actions, lifespan_seconds=None, redirect_uri=None):  # type: ignore[no-untyped-def]
-        self.execute_calls.append({
-            "user_id": user_id, "actions": actions,
-            "lifespan_seconds": lifespan_seconds, "redirect_uri": redirect_uri,
-        })
+    async def execute_actions_email(
+        self, *, user_id, actions, lifespan_seconds=None, redirect_uri=None
+    ):  # type: ignore[no-untyped-def]
+        self.execute_calls.append(
+            {
+                "user_id": user_id,
+                "actions": actions,
+                "lifespan_seconds": lifespan_seconds,
+                "redirect_uri": redirect_uri,
+            }
+        )
         if self.fail_with is not None:
             raise self.fail_with
 
@@ -71,7 +76,9 @@ def _reset_settings_state() -> None:
 
 
 @pytest.mark.asyncio
-async def test_get_settings_returns_profile_and_preferences(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_get_settings_returns_profile_and_preferences(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     fake_conn = FakeConn()
     fake_conn.fetchrow_result = {
         "tenant_id": "00000000-0000-0000-0000-000000000001",
@@ -83,8 +90,8 @@ async def test_get_settings_returns_profile_and_preferences(monkeypatch: pytest.
         "pending_email": None,
         "email_change_requested_at": None,
         "password_reset_requested_at": None,
-        "created_at": datetime(2026, 3, 26, 12, 0, tzinfo=timezone.utc),
-        "updated_at": datetime(2026, 3, 26, 12, 0, tzinfo=timezone.utc),
+        "created_at": datetime(2026, 3, 26, 12, 0, tzinfo=UTC),
+        "updated_at": datetime(2026, 3, 26, 12, 0, tzinfo=UTC),
     }
 
     @asynccontextmanager
@@ -113,7 +120,7 @@ async def test_patch_preferences_updates_settings(monkeypatch: pytest.MonkeyPatc
         "timezone": "Europe/Berlin",
         "ui_density": "compact",
         "notification_prefs_json": {"push": True},
-        "updated_at": datetime(2026, 3, 26, 12, 0, tzinfo=timezone.utc),
+        "updated_at": datetime(2026, 3, 26, 12, 0, tzinfo=UTC),
     }
 
     @asynccontextmanager
@@ -198,7 +205,7 @@ async def test_email_change_and_verify_status(monkeypatch: pytest.MonkeyPatch) -
     fake_conn = FakeConn()
     fake_conn.fetchrow_result = {
         "pending_email": "new@example.com",
-        "email_change_requested_at": datetime(2026, 3, 26, 12, 0, tzinfo=timezone.utc),
+        "email_change_requested_at": datetime(2026, 3, 26, 12, 0, tzinfo=UTC),
     }
     admin = FakeAdmin()
     settings_api.set_admin_client(admin)
@@ -212,7 +219,9 @@ async def test_email_change_and_verify_status(monkeypatch: pytest.MonkeyPatch) -
 
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
-        response = await client.post("/v1/me/settings/email-change", json={"new_email": "new@example.com"})
+        response = await client.post(
+            "/v1/me/settings/email-change", json={"new_email": "new@example.com"}
+        )
         assert response.status_code == 200
         body = response.json()
         assert body["delivery"] == "email"
@@ -229,7 +238,9 @@ async def test_email_change_and_verify_status(monkeypatch: pytest.MonkeyPatch) -
 
 
 @pytest.mark.asyncio
-async def test_password_reset_keycloak_unavailable_maps_to_503(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_password_reset_keycloak_unavailable_maps_to_503(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     from dibaso_common.errors import AppError
 
     fake_conn = FakeConn()
@@ -300,6 +311,7 @@ async def test_email_change_invalid_email_is_rejected(monkeypatch: pytest.Monkey
 
 def test_mask_email_helper() -> None:
     from dibaso_common.security.keycloak_admin import mask_email
+
     assert mask_email("jane.doe@example.com") == "j***e@example.com"
     assert mask_email("ab@x.io") == "a*@x.io"
     assert mask_email("a@x.io") == "*@x.io"

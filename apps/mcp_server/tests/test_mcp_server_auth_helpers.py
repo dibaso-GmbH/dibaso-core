@@ -3,7 +3,6 @@ from __future__ import annotations
 import uuid
 
 import pytest
-
 from mcp_server.main import _ctx_security, _try_extract_bearer_from_ctx
 
 

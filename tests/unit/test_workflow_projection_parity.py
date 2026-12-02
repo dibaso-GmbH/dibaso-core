@@ -15,7 +15,6 @@ import random
 from typing import Any
 
 import pytest
-
 from dibaso_workflows.replayer import (
     _EVENT_TO_STATUS,
     _project_events_py,

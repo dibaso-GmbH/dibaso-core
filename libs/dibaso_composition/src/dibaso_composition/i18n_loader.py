@@ -42,12 +42,12 @@ _REQUIRED_LOCALES = ("en", "de")
 
 
 def _placeholders(template: str) -> frozenset[str]:
-    return frozenset(
-        name for _, name, _, _ in string.Formatter().parse(template) if name
-    )
+    return frozenset(name for _, name, _, _ in string.Formatter().parse(template) if name)
 
 
-def _load_locale_files(root: Path, owner: str, mapping: dict[str, str]) -> dict[str, dict[str, str]]:
+def _load_locale_files(
+    root: Path, owner: str, mapping: dict[str, str]
+) -> dict[str, dict[str, str]]:
     out: dict[str, dict[str, str]] = {}
     for locale, rel in mapping.items():
         path = (root / rel).resolve()
@@ -65,7 +65,11 @@ def _assert_locale_parity(owner: str, kind: str, by_locale: dict[str, dict[str, 
         if required not in by_locale:
             raise AppError(
                 "EXT_I18N_PARITY",
-                meta={"owner": owner, "locale": required, "detail": f"{kind} catalog missing locale {required}"},
+                meta={
+                    "owner": owner,
+                    "locale": required,
+                    "detail": f"{kind} catalog missing locale {required}",
+                },
             )
     key_sets = {loc: set(data) for loc, data in by_locale.items()}
     reference = key_sets["en"]
@@ -141,7 +145,9 @@ def load_extension_i18n(package: ExtensionPackage) -> dict[str, int]:
             try:
                 ui_messages.register_catalog(owner=owner, locale=locale, messages=messages)
             except ValueError as exc:
-                raise AppError("EXT_I18N_COLLISION", meta={"owner": owner, "detail": str(exc)}) from exc
+                raise AppError(
+                    "EXT_I18N_COLLISION", meta={"owner": owner, "detail": str(exc)}
+                ) from exc
         counts["ui"] = len(ui_by_locale["en"])
 
     err_map = i18n.get("errors") if isinstance(i18n, dict) else None
@@ -153,7 +159,9 @@ def load_extension_i18n(package: ExtensionPackage) -> dict[str, int]:
             try:
                 error_messages.register_messages(owner=owner, locale=locale, messages=messages)
             except ValueError as exc:
-                raise AppError("EXT_I18N_COLLISION", meta={"owner": owner, "detail": str(exc)}) from exc
+                raise AppError(
+                    "EXT_I18N_COLLISION", meta={"owner": owner, "detail": str(exc)}
+                ) from exc
         counts["errors"] = len(err_by_locale["en"])
 
     return counts

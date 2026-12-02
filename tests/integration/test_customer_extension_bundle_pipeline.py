@@ -1,10 +1,8 @@
-
 from __future__ import annotations
 
+import core_api.main as core_main
 import httpx
 import pytest
-
-import core_api.main as core_main
 from dibaso_examples.customer_extension_bundle import build_customer_bundle_example
 
 
@@ -26,4 +24,7 @@ async def test_customer_bundle_spec_endpoint_exposes_zero_downtime_plan() -> Non
     assert resp.status_code == 200, resp.text
     payload = resp.json()
     assert payload["summary"]["zero_downtime_eligible"] is True
-    assert payload["delivery_pipeline"]["promotion_policy"]["auto_promote_default_for_this_example"] is True
+    assert (
+        payload["delivery_pipeline"]["promotion_policy"]["auto_promote_default_for_this_example"]
+        is True
+    )

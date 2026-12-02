@@ -9,16 +9,16 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from dibaso_common.errors import AppError
+
 from .models import DependencyEdge, ExtensionPackage
 from .version_range import satisfies
-
-from dibaso_common.errors import AppError
 
 
 @dataclass(frozen=True)
 class ResolutionResult:
-    selected: tuple[str, ...]          # extension_id@version refs, resolution order
-    missing: tuple[str, ...]           # unresolved hard dependency targets
+    selected: tuple[str, ...]  # extension_id@version refs, resolution order
+    missing: tuple[str, ...]  # unresolved hard dependency targets
     advisory_skipped: tuple[str, ...]  # unresolved recommends/suggests/enhances
 
 
@@ -47,7 +47,7 @@ def resolve_dependencies(
     """
     pool = {(_ref(p)): p for p in (available or selected)}
     by_id: dict[str, list[ExtensionPackage]] = {}
-    for p in (available or selected):
+    for p in available or selected:
         by_id.setdefault(p.extension_id, []).append(p)
 
     selected_refs = {_ref(p) for p in selected}

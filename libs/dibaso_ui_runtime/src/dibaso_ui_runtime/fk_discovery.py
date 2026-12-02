@@ -7,13 +7,12 @@ if any are not deferrable, unless DIBASO_SKIP_FK_DEFERRABILITY_CHECK=1.
 
 from __future__ import annotations
 
-from dibaso_common.observability import log_call
-
 import logging
 import os
 from dataclasses import dataclass
 
 from dibaso_common.errors import AppError
+from dibaso_common.observability import log_call
 from dibaso_common.optional_deps import asyncpg
 
 __all__ = [
@@ -34,11 +33,13 @@ log = logging.getLogger("dibaso.fk_discovery")
 # of truth so plugin authors cannot accidentally omit a table from
 # their skip list. Extending this set requires a deliberate review and
 # an accompanying alias-resolution path.
-APPEND_ONLY_TABLES: frozenset[tuple[str, str]] = frozenset({
-    ("audit", "event_log"),
-    ("collab", "notification_event"),
-    ("platform", "extension_approval_event"),
-})
+APPEND_ONLY_TABLES: frozenset[tuple[str, str]] = frozenset(
+    {
+        ("audit", "event_log"),
+        ("collab", "notification_event"),
+        ("platform", "extension_approval_event"),
+    }
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -109,9 +110,7 @@ async def discover_fk_children_for_rewrite(
     ``ui.entity_identifier_alias`` instead.
     """
     children = await discover_fk_children(conn, parent_schema, parent_table)
-    return [
-        c for c in children if (c.child_schema, c.child_table) not in APPEND_ONLY_TABLES
-    ]
+    return [c for c in children if (c.child_schema, c.child_table) not in APPEND_ONLY_TABLES]
 
 
 @log_call("ensure_deferrable_fks")

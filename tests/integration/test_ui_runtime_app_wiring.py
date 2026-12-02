@@ -13,10 +13,9 @@ from __future__ import annotations
 
 import uuid
 
+import core_api.main as core_main
 import httpx
 import pytest
-
-import core_api.main as core_main
 from dibaso_examples import register_ui_entities
 from dibaso_examples.master_data import set_pool as set_master_data_pool
 from dibaso_ui_runtime import AliasService, bootstrap_ui_runtime
@@ -37,9 +36,7 @@ async def _wire_app(pg_pool, tenant_seed, tenant_id: uuid.UUID) -> None:
 
 @pytest.mark.integration
 @pytest.mark.asyncio
-async def test_runtime_captcha_endpoint_live(
-    pg_pool, tenant_seed, dev_auth_headers
-) -> None:
+async def test_runtime_captcha_endpoint_live(pg_pool, tenant_seed, dev_auth_headers) -> None:
     tenant_id = uuid.uuid4()
     await _wire_app(pg_pool, tenant_seed, tenant_id)
     transport = httpx.ASGITransport(app=core_main.app)
@@ -83,9 +80,7 @@ async def test_runtime_alias_endpoint_resolves_recorded_value(
 
     transport = httpx.ASGITransport(app=core_main.app)
     async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
-        resp = await client.get(
-            "/v1/ui/alias/customer/LEGACY-1", headers=headers
-        )
+        resp = await client.get("/v1/ui/alias/customer/LEGACY-1", headers=headers)
     assert resp.status_code == 200, resp.text
     body = resp.json()
     assert body["new_value"] == "C-2026-1"
@@ -94,9 +89,7 @@ async def test_runtime_alias_endpoint_resolves_recorded_value(
 
 @pytest.mark.integration
 @pytest.mark.asyncio
-async def test_runtime_alias_unknown_returns_404(
-    pg_pool, tenant_seed, dev_auth_headers
-) -> None:
+async def test_runtime_alias_unknown_returns_404(pg_pool, tenant_seed, dev_auth_headers) -> None:
     tenant_id = uuid.uuid4()
     await _wire_app(pg_pool, tenant_seed, tenant_id)
     transport = httpx.ASGITransport(app=core_main.app)

@@ -1,4 +1,5 @@
 from __future__ import annotations
+
 """Core workflow runtime logic — pure functions, no DB, no network.
 
 Computes next tasks, evaluates gateways via CEL, handles retry logic,
@@ -16,18 +17,17 @@ scheduler. See ``libs/dibaso_workflows/src/dibaso_workflows/_sandbox_check.py``
 ``temporal_ideas_imported_to_native``).
 """
 
-from datetime import timedelta
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 import celpy
 import celpy.celtypes
-
 from dibaso_common.errors import AppError
-from dibaso_workflows.clock import Clock, FixedJitter, JitterSource
+
+from dibaso_workflows.clock import FixedJitter, JitterSource
+from dibaso_workflows.compiler import CompiledWorkflow
 from dibaso_workflows.contracts.dsl import GatewayNode, RetryPolicy, TaskNode
 from dibaso_workflows.contracts.statuses import TaskStatus, WorkflowRunStatus
-from dibaso_workflows.compiler import CompiledWorkflow
 
 
 def compute_next_tasks(
@@ -265,13 +265,19 @@ def evaluate_gateway(
     """
     if gateway.gateway_type == "if":
         if not gateway.condition_cel:
-            raise AppError("WF_GATEWAY_MISSING_FIELD", meta={"node_key": gateway.node_key, "gw_type": "if", "field": "condition_cel"})
+            raise AppError(
+                "WF_GATEWAY_MISSING_FIELD",
+                meta={"node_key": gateway.node_key, "gw_type": "if", "field": "condition_cel"},
+            )
         result = _evaluate_cel(gateway.condition_cel, context_json)
         return str(result) if result else None
 
     elif gateway.gateway_type == "switch":
         if not gateway.cases:
-            raise AppError("WF_GATEWAY_MISSING_FIELD", meta={"node_key": gateway.node_key, "gw_type": "switch", "field": "cases"})
+            raise AppError(
+                "WF_GATEWAY_MISSING_FIELD",
+                meta={"node_key": gateway.node_key, "gw_type": "switch", "field": "cases"},
+            )
         for case_value, target_node in gateway.cases.items():
             if case_value == "default":
                 continue
@@ -283,7 +289,14 @@ def evaluate_gateway(
 
     elif gateway.gateway_type == "loop":
         if not gateway.loop_condition_cel:
-            raise AppError("WF_GATEWAY_MISSING_FIELD", meta={"node_key": gateway.node_key, "gw_type": "loop", "field": "loop_condition_cel"})
+            raise AppError(
+                "WF_GATEWAY_MISSING_FIELD",
+                meta={
+                    "node_key": gateway.node_key,
+                    "gw_type": "loop",
+                    "field": "loop_condition_cel",
+                },
+            )
         result = _evaluate_cel(gateway.loop_condition_cel, context_json)
         return "continue" if result else "exit"
 
@@ -369,7 +382,8 @@ def compute_retry_at(
     if jitter is None:
         jitter = FixedJitter(0.0)
     interval = min(
-        retry_policy.initial_interval_seconds * (retry_policy.backoff_coefficient ** (attempt_no - 1)),
+        retry_policy.initial_interval_seconds
+        * (retry_policy.backoff_coefficient ** (attempt_no - 1)),
         retry_policy.max_interval_seconds,
     )
     return now + timedelta(seconds=interval + jitter.jitter(interval))

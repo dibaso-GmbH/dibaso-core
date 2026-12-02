@@ -3,17 +3,18 @@
 from __future__ import annotations
 
 import pytest
-
 from dibaso_common.errors import AppError
 from dibaso_composition.lifecycle import (
-    ExtensionLifecycle,
-    ExtensionLifecycleState as State,
-    HealthContract,
     ROLLBACK_LEAVE_DORMANT,
     ROLLBACK_MANUAL_REQUIRED,
     ROLLBACK_UNLOAD_IMMEDIATE,
+    ExtensionLifecycle,
+    HealthContract,
     is_transition_allowed,
     rollback_plan,
+)
+from dibaso_composition.lifecycle import (
+    ExtensionLifecycleState as State,
 )
 
 

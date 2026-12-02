@@ -1,10 +1,9 @@
 """H2 — agent tool registry: register/resolve/clear; capability + approval flags."""
+
 from __future__ import annotations
 
 import pytest
-
 from dibaso_common.errors import AppError
-
 from dibaso_workflows.executors.tool_registry import (
     ToolSpec,
     clear_agent_tools,
@@ -42,7 +41,12 @@ def test_unknown_tool_raises():
 
 def test_capability_and_approval_surface():
     register_agent_tool(
-        ToolSpec(name="post", input_schema={"type": "object"}, capability="mutating", requires_human_approval=True),
+        ToolSpec(
+            name="post",
+            input_schema={"type": "object"},
+            capability="mutating",
+            requires_human_approval=True,
+        ),
         _ok_handler,
     )
     spec = get_agent_tool("post").spec

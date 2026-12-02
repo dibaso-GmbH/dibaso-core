@@ -23,6 +23,7 @@ Exit codes:
   1 — at least one suspect string detected
   2 — script self-error (e.g. directory missing)
 """
+
 from __future__ import annotations
 
 import re
@@ -64,9 +65,25 @@ SUSPECT_PATTERNS = [
 
 # Words that are not translatable (proper nouns, abbreviations, etc.).
 ALLOWED_WORDS = {
-    "AG", "ID", "PK", "FK", "UI", "API", "URL", "JSON", "HTTP", "HTTPS",
-    "OK", "GET", "POST", "PUT", "DELETE", "PATCH",
-    "AppError", "EntityRegistration", "AliasService",  # type names
+    "AG",
+    "ID",
+    "PK",
+    "FK",
+    "UI",
+    "API",
+    "URL",
+    "JSON",
+    "HTTP",
+    "HTTPS",
+    "OK",
+    "GET",
+    "POST",
+    "PUT",
+    "DELETE",
+    "PATCH",
+    "AppError",
+    "EntityRegistration",
+    "AliasService",  # type names
 }
 
 

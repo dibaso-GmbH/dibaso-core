@@ -5,12 +5,12 @@ compile, every task_kind must be engine-supported, every gateway must carry a
 condition, the human approval node must be in ``approval`` mode, and the
 human-approval node must be reachable ONLY after all deterministic gates.
 """
+
 from __future__ import annotations
 
 from pathlib import Path
 
 import pytest
-
 from dibaso_workflows.compiler import compile as compile_workflow
 from dibaso_workflows.contracts.dsl import GatewayNode, TaskNode
 

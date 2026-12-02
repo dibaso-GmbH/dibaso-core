@@ -6,7 +6,6 @@ for future use when external service contracts are added.
 
 from __future__ import annotations
 
-
 from uuid import UUID
 
 from dibaso_query_contracts.models import ColumnCatalogEntry, RelationshipCatalogEntry

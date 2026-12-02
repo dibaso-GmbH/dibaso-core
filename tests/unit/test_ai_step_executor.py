@@ -3,6 +3,7 @@
 These tests do not touch the network. They wire AIStepExecutor against
 ``dibaso_testkit.vllm_openai_mock`` via ``provider_from_asgi_app``.
 """
+
 from __future__ import annotations
 
 import sys
@@ -20,7 +21,6 @@ from dibaso_ai_runtime import AIRuntimeService
 from dibaso_ai_runtime.testing import provider_from_asgi_app
 from dibaso_common.errors import AppError
 from dibaso_testkit.vllm_openai_mock import create_vllm_openai_mock_app
-
 from dibaso_workflows.executors.ai_step import AIStepExecutor
 
 

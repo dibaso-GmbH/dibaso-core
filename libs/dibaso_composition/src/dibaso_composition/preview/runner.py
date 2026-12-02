@@ -23,7 +23,7 @@ if TYPE_CHECKING:  # pragma: no cover
 class HermeticPreviewRunner:
     """Provision/teardown a disposable preview environment and emit evidence."""
 
-    def __init__(self, conn: "asyncpg.Connection", *, run_id: str | None = None) -> None:
+    def __init__(self, conn: asyncpg.Connection, *, run_id: str | None = None) -> None:
         self.conn = conn
         self.run_id = run_id or uuid.uuid4().hex[:12]
         self.schema_name = f"preview_{self.run_id}"
@@ -37,9 +37,7 @@ class HermeticPreviewRunner:
         """Create the disposable schema and tenant for this preview."""
 
         await self.conn.execute(f'CREATE SCHEMA IF NOT EXISTS "{self.schema_name}"')
-        await self.conn.execute(
-            "SELECT set_config('app.tenant_id', $1, false)", self.tenant_id
-        )
+        await self.conn.execute("SELECT set_config('app.tenant_id', $1, false)", self.tenant_id)
         await self.conn.execute(
             "INSERT INTO platform.tenant(tenant_id, tenant_group_id, name) "
             "VALUES($1::uuid, $2::uuid, $3)",
@@ -58,9 +56,7 @@ class HermeticPreviewRunner:
         if not self._provisioned:
             return
         await self.conn.execute(f'DROP SCHEMA IF EXISTS "{self.schema_name}" CASCADE')
-        await self.conn.execute(
-            "SELECT set_config('app.tenant_id', $1, false)", self.tenant_id
-        )
+        await self.conn.execute("SELECT set_config('app.tenant_id', $1, false)", self.tenant_id)
         await self.conn.execute(
             "DELETE FROM platform.tenant WHERE tenant_id = $1::uuid", self.tenant_id
         )
@@ -72,9 +68,7 @@ class HermeticPreviewRunner:
     async def seed_synthetic_parties(self, count: int) -> int:
         """Seed ``count`` synthetic ``mdm.party`` rows for the preview tenant."""
 
-        await self.conn.execute(
-            "SELECT set_config('app.tenant_id', $1, false)", self.tenant_id
-        )
+        await self.conn.execute("SELECT set_config('app.tenant_id', $1, false)", self.tenant_id)
         for _ in range(count):
             await self.conn.execute(
                 "INSERT INTO mdm.party(tenant_id, party_id, party_type) "

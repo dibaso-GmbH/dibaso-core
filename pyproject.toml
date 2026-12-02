@@ -44,8 +44,11 @@ select = ["E", "F", "I", "UP", "B", "SIM"]
 ignore = ["E501"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101", "S105", "S106"]
-"**/tests/**" = ["S101", "S105", "S106"]
+"tests/**" = ["E402", "S101", "S105", "S106"]
+"**/tests/**" = ["E402", "S101", "S105", "S106"]
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["fastapi.Body", "fastapi.Depends", "fastapi.Query"]
 
 [tool.pytest.ini_options]
 addopts = "-ra --import-mode=importlib"

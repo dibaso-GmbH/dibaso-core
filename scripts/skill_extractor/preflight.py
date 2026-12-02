@@ -37,7 +37,7 @@ def _git_head(repo_root: Path) -> str:
             check=True,
         )
         return result.stdout.strip()
-    except (subprocess.CalledProcessError, FileNotFoundError):
+    except subprocess.CalledProcessError, FileNotFoundError:
         return "unknown"
 
 
@@ -47,7 +47,7 @@ def _read_cache(repo_root: Path) -> dict | None:
         try:
             with open(cache_path) as fh:
                 return json.load(fh)
-        except (json.JSONDecodeError, OSError):
+        except json.JSONDecodeError, OSError:
             pass
     return None
 
@@ -78,15 +78,17 @@ def _discover_components(repo_root: Path) -> list[ComponentInfo]:
                         source_files.extend(
                             str(f.relative_to(repo_root)) for f in src_dir.rglob(ext)
                         )
-                components.append(ComponentInfo(
-                    name=child.name,
-                    path=str(child.relative_to(repo_root)),
-                    kind="app",
-                    has_readme=(child / "README.md").exists(),
-                    has_agent_checklist=(child / "AGENT_CHECKLIST.md").exists(),
-                    has_source=bool(source_files),
-                    source_files=source_files,
-                ))
+                components.append(
+                    ComponentInfo(
+                        name=child.name,
+                        path=str(child.relative_to(repo_root)),
+                        kind="app",
+                        has_readme=(child / "README.md").exists(),
+                        has_agent_checklist=(child / "AGENT_CHECKLIST.md").exists(),
+                        has_source=bool(source_files),
+                        source_files=source_files,
+                    )
+                )
 
     # Libs
     libs_dir = repo_root / _LIB_DIR
@@ -101,15 +103,17 @@ def _discover_components(repo_root: Path) -> list[ComponentInfo]:
                     if src_dir.is_dir()
                     else []
                 )
-                components.append(ComponentInfo(
-                    name=child.name,
-                    path=str(child.relative_to(repo_root)),
-                    kind="lib",
-                    has_readme=(child / "README.md").exists(),
-                    has_agent_checklist=(child / "AGENT_CHECKLIST.md").exists(),
-                    has_source=bool(source_files),
-                    source_files=source_files,
-                ))
+                components.append(
+                    ComponentInfo(
+                        name=child.name,
+                        path=str(child.relative_to(repo_root)),
+                        kind="lib",
+                        has_readme=(child / "README.md").exists(),
+                        has_agent_checklist=(child / "AGENT_CHECKLIST.md").exists(),
+                        has_source=bool(source_files),
+                        source_files=source_files,
+                    )
+                )
 
     # Packages (JS/TS)
     pkgs_dir = repo_root / _PKG_DIR
@@ -123,15 +127,17 @@ def _discover_components(repo_root: Path) -> list[ComponentInfo]:
                         source_files.extend(
                             str(f.relative_to(repo_root)) for f in src_dir.rglob(ext)
                         )
-                components.append(ComponentInfo(
-                    name=child.name,
-                    path=str(child.relative_to(repo_root)),
-                    kind="package",
-                    has_readme=(child / "README.md").exists(),
-                    has_agent_checklist=(child / "AGENT_CHECKLIST.md").exists(),
-                    has_source=bool(source_files),
-                    source_files=source_files,
-                ))
+                components.append(
+                    ComponentInfo(
+                        name=child.name,
+                        path=str(child.relative_to(repo_root)),
+                        kind="package",
+                        has_readme=(child / "README.md").exists(),
+                        has_agent_checklist=(child / "AGENT_CHECKLIST.md").exists(),
+                        has_source=bool(source_files),
+                        source_files=source_files,
+                    )
+                )
 
     # Crates (Rust)
     crates_dir = repo_root / _CRATE_DIR
@@ -144,15 +150,17 @@ def _discover_components(repo_root: Path) -> list[ComponentInfo]:
                     if src_dir.is_dir()
                     else []
                 )
-                components.append(ComponentInfo(
-                    name=child.name,
-                    path=str(child.relative_to(repo_root)),
-                    kind="crate",
-                    has_readme=(child / "README.md").exists(),
-                    has_agent_checklist=False,
-                    has_source=bool(source_files),
-                    source_files=source_files,
-                ))
+                components.append(
+                    ComponentInfo(
+                        name=child.name,
+                        path=str(child.relative_to(repo_root)),
+                        kind="crate",
+                        has_readme=(child / "README.md").exists(),
+                        has_agent_checklist=False,
+                        has_source=bool(source_files),
+                        source_files=source_files,
+                    )
+                )
 
     # Examples
     examples_dir = repo_root / _EXAMPLE_DIR
@@ -164,15 +172,17 @@ def _discover_components(repo_root: Path) -> list[ComponentInfo]:
                     for f in child.rglob("*")
                     if f.is_file() and f.suffix in (".json", ".yaml", ".yml", ".sql", ".py")
                 ]
-                components.append(ComponentInfo(
-                    name=child.name,
-                    path=str(child.relative_to(repo_root)),
-                    kind="example",
-                    has_readme=(child / "README.md").exists(),
-                    has_agent_checklist=False,
-                    has_source=bool(source_files),
-                    source_files=source_files,
-                ))
+                components.append(
+                    ComponentInfo(
+                        name=child.name,
+                        path=str(child.relative_to(repo_root)),
+                        kind="example",
+                        has_readme=(child / "README.md").exists(),
+                        has_agent_checklist=False,
+                        has_source=bool(source_files),
+                        source_files=source_files,
+                    )
+                )
 
     # Infra
     infra_dir = repo_root / _INFRA_DIR
@@ -180,19 +190,19 @@ def _discover_components(repo_root: Path) -> list[ComponentInfo]:
         for child in sorted(infra_dir.iterdir()):
             if child.is_dir() and not child.name.startswith("."):
                 source_files = [
-                    str(f.relative_to(repo_root))
-                    for f in child.rglob("*")
-                    if f.is_file()
+                    str(f.relative_to(repo_root)) for f in child.rglob("*") if f.is_file()
                 ]
-                components.append(ComponentInfo(
-                    name=child.name,
-                    path=str(child.relative_to(repo_root)),
-                    kind="infra",
-                    has_readme=(child / "README.md").exists(),
-                    has_agent_checklist=False,
-                    has_source=bool(source_files),
-                    source_files=source_files,
-                ))
+                components.append(
+                    ComponentInfo(
+                        name=child.name,
+                        path=str(child.relative_to(repo_root)),
+                        kind="infra",
+                        has_readme=(child / "README.md").exists(),
+                        has_agent_checklist=False,
+                        has_source=bool(source_files),
+                        source_files=source_files,
+                    )
+                )
 
     return components
 
@@ -238,14 +248,10 @@ def _find_source_docs(repo_root: Path) -> list[str]:
             docs.append(name)
     # Component READMEs
     for pattern in ("apps/*/README.md", "libs/*/README.md", "examples/*/README.md"):
-        docs.extend(
-            str(p.relative_to(repo_root)) for p in repo_root.glob(pattern)
-        )
+        docs.extend(str(p.relative_to(repo_root)) for p in repo_root.glob(pattern))
     # AGENT_CHECKLISTs
     for pattern in ("apps/*/AGENT_CHECKLIST.md", "libs/*/AGENT_CHECKLIST.md"):
-        docs.extend(
-            str(p.relative_to(repo_root)) for p in repo_root.glob(pattern)
-        )
+        docs.extend(str(p.relative_to(repo_root)) for p in repo_root.glob(pattern))
     # README index
     idx = repo_root / "docs" / "maintenance" / "README_INDEX.md"
     if idx.exists():

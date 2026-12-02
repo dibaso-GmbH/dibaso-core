@@ -17,7 +17,7 @@ load time to avoid an import cycle (errors -> error_messages -> ownership).
 
 from __future__ import annotations
 
-from typing import Iterable
+from collections.abc import Iterable
 
 # Framework-reserved UI label prefixes. Extension catalogs may not register
 # keys beginning with any of these. Source of truth for plan 152

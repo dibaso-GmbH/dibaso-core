@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import pytest
-
 from dibaso_composition.version_range import VersionConstraint, satisfies
 
 

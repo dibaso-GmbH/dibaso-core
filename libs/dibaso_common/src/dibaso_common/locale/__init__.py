@@ -16,8 +16,8 @@ Usage::
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Sequence
 
 __all__ = [
     "LocaleConfig",
@@ -33,6 +33,7 @@ DEFAULT_LOCALE_CODE = "en-US"
 # ---------------------------------------------------------------------------
 # Locale configuration dataclass
 # ---------------------------------------------------------------------------
+
 
 @dataclass(frozen=True, slots=True)
 class LocaleConfig:
@@ -105,6 +106,7 @@ def register_locale(config: LocaleConfig) -> None:
 # ---------------------------------------------------------------------------
 # Lookup helpers
 # ---------------------------------------------------------------------------
+
 
 def language_for_locale(locale_code: str) -> str:
     """Extract the language subtag from a locale code.

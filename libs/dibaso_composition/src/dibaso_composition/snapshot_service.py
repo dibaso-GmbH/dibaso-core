@@ -55,7 +55,7 @@ class SnapshotService:
 
     async def resolve(
         self,
-        conn: "asyncpg.Connection",
+        conn: asyncpg.Connection,
         tenant_id: str,
         *,
         refresh: bool = False,

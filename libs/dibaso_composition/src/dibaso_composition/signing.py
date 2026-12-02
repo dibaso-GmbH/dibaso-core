@@ -15,8 +15,8 @@ import base64
 import hashlib
 import json
 import os
+from collections.abc import Mapping
 from pathlib import Path
-from typing import Mapping
 
 
 def file_checksum(path: Path) -> str:
@@ -30,7 +30,9 @@ def text_checksum(text: str) -> str:
     return f"sha256:{digest}"
 
 
-def canonical_payload(extension_id: str, version: str, artifact_checksums: Mapping[str, str]) -> bytes:
+def canonical_payload(
+    extension_id: str, version: str, artifact_checksums: Mapping[str, str]
+) -> bytes:
     """Canonical JSON (sorted keys, compact) of the signed manifest core."""
     payload = {
         "extension_id": extension_id,
@@ -44,7 +46,9 @@ def signatures_required() -> bool:
     return os.environ.get("DIBASO_REQUIRE_PACKAGE_SIGNATURES", "").strip() in {"1", "true", "TRUE"}
 
 
-def sign(private_key_b64: str, extension_id: str, version: str, artifact_checksums: Mapping[str, str]) -> str:
+def sign(
+    private_key_b64: str, extension_id: str, version: str, artifact_checksums: Mapping[str, str]
+) -> str:
     """Sign the canonical payload, returning a base64 signature."""
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
@@ -53,16 +57,25 @@ def sign(private_key_b64: str, extension_id: str, version: str, artifact_checksu
     return base64.b64encode(sig).decode("ascii")
 
 
-def verify(public_key_b64: str, signature_b64: str, extension_id: str, version: str, artifact_checksums: Mapping[str, str]) -> bool:
+def verify(
+    public_key_b64: str,
+    signature_b64: str,
+    extension_id: str,
+    version: str,
+    artifact_checksums: Mapping[str, str],
+) -> bool:
     """Verify a base64 ed25519 signature against the canonical payload."""
     from cryptography.exceptions import InvalidSignature
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
     try:
         key = Ed25519PublicKey.from_public_bytes(base64.b64decode(public_key_b64))
-        key.verify(base64.b64decode(signature_b64), canonical_payload(extension_id, version, artifact_checksums))
+        key.verify(
+            base64.b64decode(signature_b64),
+            canonical_payload(extension_id, version, artifact_checksums),
+        )
         return True
-    except (InvalidSignature, ValueError):
+    except InvalidSignature, ValueError:
         return False
 
 

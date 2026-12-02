@@ -12,15 +12,16 @@ network access. They exercise:
 * N9 \u2014 ``NativeReplayer`` + ``patched()`` deterministic helper.
 * N10 \u2014 deterministic-zone sandbox lint passes on current main.
 """
+
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pytest
 import yaml
-
 from dibaso_common.errors import AppError
-from dibaso_workflows.clock import FixedJitter, FrozenClock, SystemClock
+from dibaso_workflows._sandbox_check import scan_deterministic_zone
+from dibaso_workflows.clock import FixedJitter, FrozenClock
 from dibaso_workflows.compiler import (
     NATIVE_SUPPORTED_TASK_KINDS,
     compile,
@@ -29,8 +30,8 @@ from dibaso_workflows.compiler import (
 from dibaso_workflows.contracts.dsl import RetryPolicy
 from dibaso_workflows.contracts.engine import (
     DEFAULT_INLINE_PAYLOAD_LIMIT_BYTES,
-    EventProjection,
     SUPPORTED_RUNTIMES,
+    EventProjection,
     assert_no_secrets,
     assert_payload_size,
     compute_definition_hash,
@@ -46,47 +47,62 @@ from dibaso_workflows.replayer import (
     patched,
 )
 from dibaso_workflows.runtime import check_timeout, compute_retry_at
-from dibaso_workflows._sandbox_check import scan_deterministic_zone
 
-
-_LINEAR_YAML = yaml.dump({
-    "nodes": [
-        {"node_type": "task", "node_key": "step_1",
-         "task_kind": "system_step", "actor_kind": "SYSTEM"},
-        {"node_type": "task", "node_key": "step_2",
-         "task_kind": "system_step", "actor_kind": "SYSTEM"},
-        {"node_type": "task", "node_key": "step_3",
-         "task_kind": "system_step", "actor_kind": "SYSTEM"},
-    ],
-    "edges": [
-        {"from_node": "step_1", "to_node": "step_2"},
-        {"from_node": "step_2", "to_node": "step_3"},
-    ],
-})
+_LINEAR_YAML = yaml.dump(
+    {
+        "nodes": [
+            {
+                "node_type": "task",
+                "node_key": "step_1",
+                "task_kind": "system_step",
+                "actor_kind": "SYSTEM",
+            },
+            {
+                "node_type": "task",
+                "node_key": "step_2",
+                "task_kind": "system_step",
+                "actor_kind": "SYSTEM",
+            },
+            {
+                "node_type": "task",
+                "node_key": "step_3",
+                "task_kind": "system_step",
+                "actor_kind": "SYSTEM",
+            },
+        ],
+        "edges": [
+            {"from_node": "step_1", "to_node": "step_2"},
+            {"from_node": "step_2", "to_node": "step_3"},
+        ],
+    }
+)
 
 
 # ---------------------------------------------------------------------------
 # N0 \u2014 engine-neutral contracts
 # ---------------------------------------------------------------------------
 
+
 class TestN0EngineContracts:
     def test_format_event_key_canonical(self):
         key = format_event_key(
             "11111111-1111-1111-1111-111111111111",
-            "step_1", 0, "TASK_QUEUED",
+            "step_1",
+            0,
+            "TASK_QUEUED",
         )
-        assert key == "wf:11111111-1111-1111-1111-111111111111:node:step_1:attempt:0:event:TASK_QUEUED"
+        assert (
+            key == "wf:11111111-1111-1111-1111-111111111111:node:step_1:attempt:0:event:TASK_QUEUED"
+        )
         assert is_valid_event_key(key)
 
     def test_format_event_key_rejects_lowercase_event_type(self):
         with pytest.raises(ValueError):
-            format_event_key("11111111-1111-1111-1111-111111111111",
-                             "n", 0, "task_queued")
+            format_event_key("11111111-1111-1111-1111-111111111111", "n", 0, "task_queued")
 
     def test_format_event_key_rejects_negative_attempt(self):
         with pytest.raises(ValueError):
-            format_event_key("11111111-1111-1111-1111-111111111111",
-                             "n", -1, "TASK_QUEUED")
+            format_event_key("11111111-1111-1111-1111-111111111111", "n", -1, "TASK_QUEUED")
 
     def test_is_valid_event_key_rejects_garbage(self):
         assert not is_valid_event_key("not a key")
@@ -122,12 +138,15 @@ class TestN0EngineContracts:
         assert len(h1) == 64
 
     def test_supported_runtimes(self):
-        assert SUPPORTED_RUNTIMES == {"native", "temporal"}
+        assert {"native", "temporal"} == SUPPORTED_RUNTIMES
 
     def test_event_projection_event_key_derived(self):
         evt = EventProjection(
-            tenant_id="t", run_id="11111111-1111-1111-1111-111111111111",
-            node_key="n", event_type="TASK_COMPLETED", attempt_no=1,
+            tenant_id="t",
+            run_id="11111111-1111-1111-1111-111111111111",
+            node_key="n",
+            event_type="TASK_COMPLETED",
+            attempt_no=1,
             source_engine="native",
         )
         assert is_valid_event_key(evt.assigned_event_key())
@@ -148,19 +167,28 @@ class TestN0EngineContracts:
 # N3 \u2014 deterministic clock + jitter
 # ---------------------------------------------------------------------------
 
+
 class TestN3DeterministicClock:
     def test_compute_retry_at_pure(self):
-        policy = RetryPolicy(initial_interval_seconds=10, max_interval_seconds=300,
-                             backoff_coefficient=2.0, max_attempts=3)
-        now = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        policy = RetryPolicy(
+            initial_interval_seconds=10,
+            max_interval_seconds=300,
+            backoff_coefficient=2.0,
+            max_attempts=3,
+        )
+        now = datetime(2026, 1, 1, tzinfo=UTC)
         a = compute_retry_at(policy, 1, now=now, jitter=FixedJitter(0.0))
         b = compute_retry_at(policy, 1, now=now, jitter=FixedJitter(0.0))
         assert a == b  # byte-identical for identical inputs
 
     def test_compute_retry_at_backoff_grows(self):
-        policy = RetryPolicy(initial_interval_seconds=10, max_interval_seconds=300,
-                             backoff_coefficient=2.0, max_attempts=5)
-        now = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        policy = RetryPolicy(
+            initial_interval_seconds=10,
+            max_interval_seconds=300,
+            backoff_coefficient=2.0,
+            max_attempts=5,
+        )
+        now = datetime(2026, 1, 1, tzinfo=UTC)
         jitter = FixedJitter(0.0)
         intervals = [
             (compute_retry_at(policy, n, now=now, jitter=jitter) - now).total_seconds()
@@ -172,14 +200,18 @@ class TestN3DeterministicClock:
         assert intervals[2] == 40
 
     def test_compute_retry_at_caps_at_max(self):
-        policy = RetryPolicy(initial_interval_seconds=10, max_interval_seconds=30,
-                             backoff_coefficient=2.0, max_attempts=10)
-        now = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        policy = RetryPolicy(
+            initial_interval_seconds=10,
+            max_interval_seconds=30,
+            backoff_coefficient=2.0,
+            max_attempts=10,
+        )
+        now = datetime(2026, 1, 1, tzinfo=UTC)
         v = compute_retry_at(policy, 8, now=now, jitter=FixedJitter(0.0))
         assert (v - now).total_seconds() == 30  # capped
 
     def test_frozen_clock_advance(self):
-        clk = FrozenClock(datetime(2026, 1, 1, tzinfo=timezone.utc))
+        clk = FrozenClock(datetime(2026, 1, 1, tzinfo=UTC))
         t0 = clk.now()
         clk.advance(60)
         t1 = clk.now()
@@ -190,8 +222,9 @@ class TestN3DeterministicClock:
             FrozenClock(datetime(2026, 1, 1))
 
     def test_check_timeout_uses_injected_now(self):
-        now = datetime(2026, 1, 1, 12, 0, 0, tzinfo=timezone.utc)
+        now = datetime(2026, 1, 1, 12, 0, 0, tzinfo=UTC)
         from datetime import timedelta
+
         assert check_timeout(now + timedelta(seconds=1), now=now) is False
         assert check_timeout(now - timedelta(seconds=1), now=now) is True
         assert check_timeout(None, now=now) is False
@@ -201,24 +234,43 @@ class TestN3DeterministicClock:
 # N4 \u2014 task kind reality check
 # ---------------------------------------------------------------------------
 
+
 class TestN4TaskKindRejection:
     @pytest.mark.parametrize("kind", ["external_call"])
     def test_compile_rejects_unsupported_kind(self, kind):
-        bad = yaml.dump({
-            "nodes": [{"node_type": "task", "node_key": "x",
-                       "task_kind": kind, "actor_kind": "SYSTEM"}],
-            "edges": [],
-        })
+        bad = yaml.dump(
+            {
+                "nodes": [
+                    {
+                        "node_type": "task",
+                        "node_key": "x",
+                        "task_kind": kind,
+                        "actor_kind": "SYSTEM",
+                    }
+                ],
+                "edges": [],
+            }
+        )
         with pytest.raises(AppError, match="WF_TASK_KIND_UNSUPPORTED"):
             compile(bad)
 
-    @pytest.mark.parametrize("kind", ["human_form", "ai_step", "system_step", "robot_call", "agent_tool"])
+    @pytest.mark.parametrize(
+        "kind", ["human_form", "ai_step", "system_step", "robot_call", "agent_tool"]
+    )
     def test_compile_accepts_supported_kind(self, kind):
-        good = yaml.dump({
-            "nodes": [{"node_type": "task", "node_key": "x",
-                       "task_kind": kind, "actor_kind": "SYSTEM"}],
-            "edges": [],
-        })
+        good = yaml.dump(
+            {
+                "nodes": [
+                    {
+                        "node_type": "task",
+                        "node_key": "x",
+                        "task_kind": kind,
+                        "actor_kind": "SYSTEM",
+                    }
+                ],
+                "edges": [],
+            }
+        )
         cw = compile(good)
         assert cw.start_node_key == "x"
 
@@ -238,30 +290,49 @@ class TestN4TaskKindRejection:
 # N5 \u2014 DSL compensation_task_key + cancel semantics
 # ---------------------------------------------------------------------------
 
+
 class TestN5CompensationAndCancel:
     def test_compensation_task_key_round_trip(self):
-        cw = compile(yaml.dump({
-            "nodes": [
-                {"node_type": "task", "node_key": "main",
-                 "task_kind": "system_step", "actor_kind": "SYSTEM",
-                 "compensation_task_key": "comp"},
-                {"node_type": "task", "node_key": "comp",
-                 "task_kind": "system_step", "actor_kind": "SYSTEM"},
-            ],
-            "edges": [{"from_node": "main", "to_node": "comp"}],
-        }))
+        cw = compile(
+            yaml.dump(
+                {
+                    "nodes": [
+                        {
+                            "node_type": "task",
+                            "node_key": "main",
+                            "task_kind": "system_step",
+                            "actor_kind": "SYSTEM",
+                            "compensation_task_key": "comp",
+                        },
+                        {
+                            "node_type": "task",
+                            "node_key": "comp",
+                            "task_kind": "system_step",
+                            "actor_kind": "SYSTEM",
+                        },
+                    ],
+                    "edges": [{"from_node": "main", "to_node": "comp"}],
+                }
+            )
+        )
         node = cw.nodes["main"]
         assert getattr(node, "compensation_task_key", None) == "comp"
 
     def test_compile_rejects_dangling_compensation(self):
-        bad = yaml.dump({
-            "nodes": [
-                {"node_type": "task", "node_key": "main",
-                 "task_kind": "system_step", "actor_kind": "SYSTEM",
-                 "compensation_task_key": "nope"},
-            ],
-            "edges": [],
-        })
+        bad = yaml.dump(
+            {
+                "nodes": [
+                    {
+                        "node_type": "task",
+                        "node_key": "main",
+                        "task_kind": "system_step",
+                        "actor_kind": "SYSTEM",
+                        "compensation_task_key": "nope",
+                    },
+                ],
+                "edges": [],
+            }
+        )
         with pytest.raises(AppError, match="WF_INVALID_EDGE_TARGET"):
             compile(bad)
 
@@ -269,6 +340,7 @@ class TestN5CompensationAndCancel:
 # ---------------------------------------------------------------------------
 # N9 \u2014 NativeReplayer + patched()
 # ---------------------------------------------------------------------------
+
 
 class TestN9ReplayerAndPatched:
     def test_patched_returns_false_for_unknown(self):
@@ -326,6 +398,7 @@ class TestN9ReplayerAndPatched:
 # N10 \u2014 sandbox lint enforcement
 # ---------------------------------------------------------------------------
 
+
 class TestN10SandboxLint:
     def test_deterministic_zone_clean_on_current_main(self):
         violations = scan_deterministic_zone()
@@ -338,6 +411,7 @@ class TestN10SandboxLint:
 
     def test_lint_catches_injected_random_import(self, tmp_path):
         from dibaso_workflows._sandbox_check import scan_file
+
         f = tmp_path / "bad.py"
         f.write_text("import random\nrandom.random()\n")
         violations = scan_file(f)
@@ -345,6 +419,7 @@ class TestN10SandboxLint:
 
     def test_lint_catches_datetime_now(self, tmp_path):
         from dibaso_workflows._sandbox_check import scan_file
+
         f = tmp_path / "bad.py"
         f.write_text("from datetime import datetime\nx = datetime.now()\n")
         violations = scan_file(f)
@@ -352,6 +427,7 @@ class TestN10SandboxLint:
 
     def test_lint_catches_open(self, tmp_path):
         from dibaso_workflows._sandbox_check import scan_file
+
         f = tmp_path / "bad.py"
         f.write_text("open('/tmp/x')\n")
         violations = scan_file(f)

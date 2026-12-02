@@ -6,6 +6,7 @@ guard (out-of-order/stale callbacks 409) and the authorized operator override.
 
 Requires Docker (``pg_env``) + Alembic.
 """
+
 from __future__ import annotations
 
 import json
@@ -17,41 +18,51 @@ import pytest
 alembic = pytest.importorskip("alembic")
 asyncpg = pytest.importorskip("asyncpg")
 
+import yaml
 from alembic import command
 from alembic.config import Config
-
-import yaml
-
+from core_api.workflow_api import robot_callback, set_pool
 from dibaso_common.db.rls import rls_connection
 from dibaso_common.errors import AppError
 from dibaso_common.security.security_context import SecurityContext
 from dibaso_workflows.compiler import compile as compile_workflow
+from dibaso_workflows.contracts.api import TaskCallbackRequest
 from dibaso_workflows.executors import get_executor
 from dibaso_workflows.executors.robot_call import reset_robot_dispatcher
 from dibaso_workflows.scheduler import materialize_next_tasks, start_task_attempt
 
-from core_api.workflow_api import robot_callback, set_pool
-from dibaso_workflows.contracts.api import TaskCallbackRequest
-
-
-_ROBOT_YAML = yaml.dump({
-    "nodes": [
-        {"node_type": "task", "node_key": "pick", "task_kind": "robot_call",
-         "actor_kind": "ROBOT",
-         "input_mapping": {"target": "arm1", "action": "pick"}},
-        {"node_type": "task", "node_key": "finish",
-         "task_kind": "system_step", "actor_kind": "SYSTEM"},
-    ],
-    "edges": [
-        {"from_node": "pick", "to_node": "finish"},
-    ],
-})
+_ROBOT_YAML = yaml.dump(
+    {
+        "nodes": [
+            {
+                "node_type": "task",
+                "node_key": "pick",
+                "task_kind": "robot_call",
+                "actor_kind": "ROBOT",
+                "input_mapping": {"target": "arm1", "action": "pick"},
+            },
+            {
+                "node_type": "task",
+                "node_key": "finish",
+                "task_kind": "system_step",
+                "actor_kind": "SYSTEM",
+            },
+        ],
+        "edges": [
+            {"from_node": "pick", "to_node": "finish"},
+        ],
+    }
+)
 
 
 def _ctx(tenant_id: uuid.UUID, *, roles=("agent_identity",)) -> SecurityContext:
     return SecurityContext(
-        subject="test", tenant_id=tenant_id, principal_id=None,
-        principal_type="AGENT", roles=frozenset(roles), claims={},
+        subject="test",
+        tenant_id=tenant_id,
+        principal_id=None,
+        principal_type="AGENT",
+        roles=frozenset(roles),
+        claims={},
     )
 
 
@@ -79,21 +90,27 @@ async def _seed_run(pool, tenant_id: uuid.UUID) -> uuid.UUID:
         await conn.execute(
             "INSERT INTO platform.tenant(tenant_id, tenant_group_id, name) "
             "VALUES($1, $2, $3) ON CONFLICT DO NOTHING",
-            tenant_id, uuid.uuid4(), "T",
+            tenant_id,
+            uuid.uuid4(),
+            "T",
         )
         await conn.execute(
             "INSERT INTO workflow.biz_workflow_definition "
             "(tenant_id, workflow_id, slug, version, version_ordinal, "
             " enabled, definition_yaml, definition_hash, source_kind, created_by) "
             "VALUES ($1, $2, 'robot', '1', 1, true, $3, 'h', 'CORE', 't')",
-            tenant_id, workflow_id, _ROBOT_YAML,
+            tenant_id,
+            workflow_id,
+            _ROBOT_YAML,
         )
         await conn.execute(
             "INSERT INTO workflow.biz_workflow_run "
             "(tenant_id, run_id, workflow_id, slug, version, status, "
             " trigger_kind, input_json, created_by) "
             "VALUES ($1, $2, $3, 'robot', '1', 'RUNNING', 'MANUAL', $4, 't')",
-            tenant_id, run_id, workflow_id,
+            tenant_id,
+            run_id,
+            workflow_id,
             json.dumps({"robot_proxy_url": "http://proxy.local"}),
         )
     return run_id
@@ -119,7 +136,8 @@ async def _drive_to_waiting_callback(pool, ctx, run_id, tenant_id, compiled):
         await conn.execute(
             "UPDATE workflow.biz_task_instance SET status='WAITING_CALLBACK', "
             "output_json=$2 WHERE task_id=$1",
-            task["task_id"], json.dumps(result.output_json),
+            task["task_id"],
+            json.dumps(result.output_json),
         )
     return task["task_id"], result.output_json["sequence_token"]
 
@@ -138,17 +156,20 @@ async def test_valid_callback_completes_and_resumes(migrated_pg):
     res = await robot_callback(
         task_id,
         TaskCallbackRequest(sequence_token=token, kind="result", output_json={"placed": True}),
-        ctx=ctx, pool=pool,
+        ctx=ctx,
+        pool=pool,
     )
     assert res["status"] == "COMPLETED"
 
     async with rls_connection(pool, ctx) as conn:
         pick_status = await conn.fetchval(
-            "SELECT status FROM workflow.biz_task_instance "
-            "WHERE run_id=$1 AND node_key='pick'", run_id)
+            "SELECT status FROM workflow.biz_task_instance WHERE run_id=$1 AND node_key='pick'",
+            run_id,
+        )
         finish = await conn.fetchrow(
-            "SELECT status FROM workflow.biz_task_instance "
-            "WHERE run_id=$1 AND node_key='finish'", run_id)
+            "SELECT status FROM workflow.biz_task_instance WHERE run_id=$1 AND node_key='finish'",
+            run_id,
+        )
     assert pick_status == "COMPLETED"
     # The downstream task was materialized when the callback resumed the DAG.
     assert finish is not None
@@ -169,12 +190,14 @@ async def test_stale_sequence_token_is_rejected(migrated_pg):
         await robot_callback(
             task_id,
             TaskCallbackRequest(sequence_token="stale-token", kind="result"),
-            ctx=ctx, pool=pool,
+            ctx=ctx,
+            pool=pool,
         )
     # Task remains waiting (no stale resume).
     async with rls_connection(pool, ctx) as conn:
         status = await conn.fetchval(
-            "SELECT status FROM workflow.biz_task_instance WHERE task_id=$1", task_id)
+            "SELECT status FROM workflow.biz_task_instance WHERE task_id=$1", task_id
+        )
     assert status == "WAITING_CALLBACK"
 
 
@@ -194,9 +217,11 @@ async def test_operator_override_forces_completion(migrated_pg):
     op_ctx = _ctx(tenant_id, roles=("robot_operator",))
     res = await robot_callback(
         task_id,
-        TaskCallbackRequest(sequence_token="wrong", kind="result", override=True,
-                            actor="operator-1"),
-        ctx=op_ctx, pool=pool,
+        TaskCallbackRequest(
+            sequence_token="wrong", kind="result", override=True, actor="operator-1"
+        ),
+        ctx=op_ctx,
+        pool=pool,
     )
     assert res["status"] == "COMPLETED"
 
@@ -214,12 +239,13 @@ async def test_progress_callback_leaves_task_waiting(migrated_pg):
 
     res = await robot_callback(
         task_id,
-        TaskCallbackRequest(sequence_token=token, kind="progress",
-                            output_json={"pct": 50}),
-        ctx=ctx, pool=pool,
+        TaskCallbackRequest(sequence_token=token, kind="progress", output_json={"pct": 50}),
+        ctx=ctx,
+        pool=pool,
     )
     assert res["status"] == "WAITING_CALLBACK"
     async with rls_connection(pool, ctx) as conn:
         status = await conn.fetchval(
-            "SELECT status FROM workflow.biz_task_instance WHERE task_id=$1", task_id)
+            "SELECT status FROM workflow.biz_task_instance WHERE task_id=$1", task_id
+        )
     assert status == "WAITING_CALLBACK"

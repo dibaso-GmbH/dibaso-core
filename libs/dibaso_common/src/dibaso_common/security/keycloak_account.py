@@ -14,8 +14,8 @@ class KeycloakAccountLinks:
 
 def keycloak_account_links() -> KeycloakAccountLinks:
     """Build user-facing Keycloak account URLs for the configured realm."""
-    base = get_setting('KEYCLOAK_URL', 'http://keycloak:8080').rstrip('/')
-    realm = get_setting('KEYCLOAK_REALM', 'dibaso')
+    base = get_setting("KEYCLOAK_URL", "http://keycloak:8080").rstrip("/")
+    realm = get_setting("KEYCLOAK_REALM", "dibaso")
     account = f"{base}/realms/{realm}/account"
     return KeycloakAccountLinks(
         account_console_url=account,

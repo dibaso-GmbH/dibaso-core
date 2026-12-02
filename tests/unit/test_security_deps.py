@@ -3,12 +3,15 @@ from __future__ import annotations
 import uuid
 
 import pytest
-
 from dibaso_common.errors import AppError
-from starlette.requests import Request
-
-from dibaso_common.security.deps import _roles_from_claims, _scopes_from_claims, get_security_context, require_any_role
+from dibaso_common.security.deps import (
+    _roles_from_claims,
+    _scopes_from_claims,
+    get_security_context,
+    require_any_role,
+)
 from dibaso_common.security.security_context import SecurityContext
+from starlette.requests import Request
 
 
 @pytest.mark.asyncio
@@ -52,7 +55,9 @@ def test_roles_and_scopes_are_extracted_from_claims() -> None:
         },
     }
 
-    assert _scopes_from_claims(claims) == frozenset({"openid", "profile", "dibaso:read", "dibaso:write"})
+    assert _scopes_from_claims(claims) == frozenset(
+        {"openid", "profile", "dibaso:read", "dibaso:write"}
+    )
     assert _roles_from_claims(claims, client_id="dibaso-local") == frozenset(
         {"tenant_user", "extension_admin", "dibaso-local:extension_admin", "other-client:viewer"}
     )

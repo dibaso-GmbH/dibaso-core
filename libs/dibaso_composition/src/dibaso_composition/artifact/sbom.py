@@ -86,7 +86,7 @@ def generate_sbom(source_dir: str | Path, *, extension_id: str) -> dict[str, Any
                 {"name": "dibaso:sbom_source", "value": "syft"}
             )
             return doc
-        except (subprocess.CalledProcessError, subprocess.TimeoutExpired, json.JSONDecodeError):
+        except subprocess.CalledProcessError, subprocess.TimeoutExpired, json.JSONDecodeError:
             # Fall through to the deterministic fallback on any syft failure.
             pass
 

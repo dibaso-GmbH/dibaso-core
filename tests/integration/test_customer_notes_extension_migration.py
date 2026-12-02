@@ -5,7 +5,14 @@ from pathlib import Path
 
 def test_customer_notes_example_includes_real_alembic_revision():
     repo_root = Path(__file__).resolve().parents[2]
-    rev = repo_root / 'apps' / 'core_api' / 'alembic' / 'versions' / '20260226_0001_add_notes_to_customer_profile_ext.py'
+    rev = (
+        repo_root
+        / "apps"
+        / "core_api"
+        / "alembic"
+        / "versions"
+        / "20260226_0001_add_notes_to_customer_profile_ext.py"
+    )
     assert rev.exists()
-    text = rev.read_text(encoding='utf-8')
+    text = rev.read_text(encoding="utf-8")
     assert "op.add_column('customer_profile_ext'" in text

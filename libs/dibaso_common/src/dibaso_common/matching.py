@@ -4,6 +4,7 @@ from __future__ import annotations
 
 try:
     import dibaso_rust  # type: ignore[import-not-found]
+
     _RUST = True
 except ImportError:  # pragma: no cover
     _RUST = False
@@ -30,14 +31,18 @@ def levenshtein_similarity(a: str, b: str) -> float:
     return 1.0 - d / max(len(a), len(b), 1)
 
 
-def score_candidates(query: str, candidates: list[str], algo: str = "jaro_winkler") -> list[tuple[int, float]]:
+def score_candidates(
+    query: str, candidates: list[str], algo: str = "jaro_winkler"
+) -> list[tuple[int, float]]:
     if _RUST:
         return dibaso_rust.score_candidates(query, list(candidates), algo)
     f = jaro_winkler if algo == "jaro_winkler" else levenshtein_similarity
     return [(i, f(query, c)) for i, c in enumerate(candidates)]
 
 
-def top_k_candidates(query: str, candidates: list[str], k: int, algo: str = "jaro_winkler") -> list[tuple[int, float]]:
+def top_k_candidates(
+    query: str, candidates: list[str], k: int, algo: str = "jaro_winkler"
+) -> list[tuple[int, float]]:
     if _RUST:
         return dibaso_rust.top_k_candidates(query, list(candidates), algo, k)
     scored = score_candidates(query, candidates, algo)

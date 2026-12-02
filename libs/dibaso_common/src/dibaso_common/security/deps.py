@@ -1,12 +1,13 @@
 from __future__ import annotations
-from dibaso_common.observability import log_call
 
-import os
-from typing import Any, Iterable, Mapping
+from collections.abc import Iterable, Mapping
+from typing import Any
 from uuid import UUID
 
 from fastapi import Depends, Header, Request
 from fastapi.security.utils import get_authorization_scheme_param
+
+from dibaso_common.observability import log_call
 
 from ..errors import AppError
 from ..locale import DEFAULT_LOCALE_CODE, get_locale_config, parse_accept_language
@@ -15,9 +16,9 @@ from ..settings import get_setting
 from .keycloak import KeycloakConfig, decode_and_verify_jwt
 from .security_context import SecurityContext
 
-_DEV_DEFAULT_TENANT_ID = '00000000-0000-0000-0000-000000000001'
-_DEV_DEFAULT_PRINCIPAL_ID = '00000000-0000-0000-0000-000000000010'
-_ALLOWED_ACTIVATION_ROLES = ('platform_admin', 'tenant_admin', 'extension_admin')
+_DEV_DEFAULT_TENANT_ID = "00000000-0000-0000-0000-000000000001"
+_DEV_DEFAULT_PRINCIPAL_ID = "00000000-0000-0000-0000-000000000010"
+_ALLOWED_ACTIVATION_ROLES = ("platform_admin", "tenant_admin", "extension_admin")
 
 
 def _parse_uuid(value: str | None) -> UUID | None:
@@ -32,9 +33,9 @@ def _parse_uuid(value: str | None) -> UUID | None:
 def _split_tokens(value: str | None) -> list[str]:
     if not value:
         return []
-    parts = value.replace(';', ',').split(',')
+    parts = value.replace(";", ",").split(",")
     out = [part.strip() for part in parts if part.strip()]
-    if len(out) == 1 and ' ' in out[0]:
+    if len(out) == 1 and " " in out[0]:
         out = [part.strip() for part in out[0].split() if part.strip()]
     return out
 
@@ -58,10 +59,10 @@ def _parse_uuid_list(raw: Any) -> tuple[UUID, ...]:
 
 def _scopes_from_claims(claims: Mapping[str, Any]) -> frozenset[str]:
     scopes: set[str] = set()
-    scope = claims.get('scope')
+    scope = claims.get("scope")
     if isinstance(scope, str):
         scopes.update(token for token in scope.split() if token)
-    scp = claims.get('scp')
+    scp = claims.get("scp")
     if isinstance(scp, list):
         scopes.update(str(token) for token in scp if str(token))
     return frozenset(scopes)
@@ -69,24 +70,24 @@ def _scopes_from_claims(claims: Mapping[str, Any]) -> frozenset[str]:
 
 def _roles_from_claims(claims: Mapping[str, Any], client_id: str | None = None) -> frozenset[str]:
     roles: set[str] = set()
-    realm_access = claims.get('realm_access') or {}
+    realm_access = claims.get("realm_access") or {}
     if isinstance(realm_access, Mapping):
-        realm_roles = realm_access.get('roles') or []
+        realm_roles = realm_access.get("roles") or []
         if isinstance(realm_roles, list):
             roles.update(str(role) for role in realm_roles if str(role))
-    resource_access = claims.get('resource_access') or {}
+    resource_access = claims.get("resource_access") or {}
     if isinstance(resource_access, Mapping):
         for resource_name, resource in resource_access.items():
             if not isinstance(resource, Mapping):
                 continue
-            resource_roles = resource.get('roles') or []
+            resource_roles = resource.get("roles") or []
             if not isinstance(resource_roles, list):
                 continue
             for role in resource_roles:
                 role_name = str(role)
                 if not role_name:
                     continue
-                roles.add(f'{resource_name}:{role_name}')
+                roles.add(f"{resource_name}:{role_name}")
                 if client_id and resource_name == client_id:
                     roles.add(role_name)
     return frozenset(roles)
@@ -106,15 +107,15 @@ def _resolve_locale(request: Request) -> str:
 
     Priority: ``X-Locale`` header → ``Accept-Language`` → default.
     """
-    explicit = request.headers.get('x-locale')
+    explicit = request.headers.get("x-locale")
     if explicit:
         cfg = get_locale_config(explicit)
         return cfg.code
-    accept = request.headers.get('accept-language')
+    accept = request.headers.get("accept-language")
     if accept:
         for tag in parse_accept_language(accept):
             cfg = get_locale_config(tag)
-            if cfg.code != DEFAULT_LOCALE_CODE or tag.split('-')[0].lower() == cfg.language:
+            if cfg.code != DEFAULT_LOCALE_CODE or tag.split("-")[0].lower() == cfg.language:
                 return cfg.code
     return DEFAULT_LOCALE_CODE
 
@@ -131,44 +132,78 @@ async def get_security_context(
     x_dibaso_tenant_group_id: str | None = Header(default=None),
     x_dibaso_tenant_ids: str | None = Header(default=None),
 ) -> SecurityContext:
-    mode = get_setting('DIBASO_AUTH_MODE', 'keycloak').strip().lower()
+    mode = get_setting("DIBASO_AUTH_MODE", "keycloak").strip().lower()
     locale = _resolve_locale(request)
 
-    if mode == 'dev':
-        tenant_id = _parse_uuid(_dev_value(x_dibaso_tenant_id, 'DIBASO_DEV_TENANT_ID', _DEV_DEFAULT_TENANT_ID))
-        principal_id = _parse_uuid(_dev_value(x_dibaso_principal_id, 'DIBASO_DEV_PRINCIPAL_ID', _DEV_DEFAULT_PRINCIPAL_ID))
-        principal_type = (_dev_value(x_dibaso_principal_type, 'DIBASO_DEV_PRINCIPAL_TYPE', 'HUMAN') or 'HUMAN').strip().upper()
-        tenant_group_id = _parse_uuid(_dev_value(x_dibaso_tenant_group_id, 'DIBASO_DEV_TENANT_GROUP_ID'))
-        tenant_ids = _parse_uuid_list(_dev_value(x_dibaso_tenant_ids, 'DIBASO_DEV_TENANT_IDS', str(tenant_id) if tenant_id else ''))
-        roles = frozenset(_split_tokens(_dev_value(x_dibaso_roles, 'DIBASO_DEV_ROLES', 'tenant_user')))
-        scopes = frozenset(_split_tokens(_dev_value(x_dibaso_scopes, 'DIBASO_DEV_SCOPES', 'openid profile email')))
-        ctx = SecurityContext(subject='dev', tenant_id=tenant_id, principal_id=principal_id, principal_type=principal_type, roles=roles, claims={}, tenant_group_id=tenant_group_id, tenant_ids=tenant_ids or ((tenant_id,) if tenant_id else ()), scopes=scopes, locale=locale)
-        update_request_context(principal_type=ctx.principal_type, tenant_id=ctx.tenant_id, principal_id=ctx.principal_id, tenant_group_id=ctx.tenant_group_id)
+    if mode == "dev":
+        tenant_id = _parse_uuid(
+            _dev_value(x_dibaso_tenant_id, "DIBASO_DEV_TENANT_ID", _DEV_DEFAULT_TENANT_ID)
+        )
+        principal_id = _parse_uuid(
+            _dev_value(x_dibaso_principal_id, "DIBASO_DEV_PRINCIPAL_ID", _DEV_DEFAULT_PRINCIPAL_ID)
+        )
+        principal_type = (
+            (_dev_value(x_dibaso_principal_type, "DIBASO_DEV_PRINCIPAL_TYPE", "HUMAN") or "HUMAN")
+            .strip()
+            .upper()
+        )
+        tenant_group_id = _parse_uuid(
+            _dev_value(x_dibaso_tenant_group_id, "DIBASO_DEV_TENANT_GROUP_ID")
+        )
+        tenant_ids = _parse_uuid_list(
+            _dev_value(
+                x_dibaso_tenant_ids, "DIBASO_DEV_TENANT_IDS", str(tenant_id) if tenant_id else ""
+            )
+        )
+        roles = frozenset(
+            _split_tokens(_dev_value(x_dibaso_roles, "DIBASO_DEV_ROLES", "tenant_user"))
+        )
+        scopes = frozenset(
+            _split_tokens(_dev_value(x_dibaso_scopes, "DIBASO_DEV_SCOPES", "openid profile email"))
+        )
+        ctx = SecurityContext(
+            subject="dev",
+            tenant_id=tenant_id,
+            principal_id=principal_id,
+            principal_type=principal_type,
+            roles=roles,
+            claims={},
+            tenant_group_id=tenant_group_id,
+            tenant_ids=tenant_ids or ((tenant_id,) if tenant_id else ()),
+            scopes=scopes,
+            locale=locale,
+        )
+        update_request_context(
+            principal_type=ctx.principal_type,
+            tenant_id=ctx.tenant_id,
+            principal_id=ctx.principal_id,
+            tenant_group_id=ctx.tenant_group_id,
+        )
         return ctx
 
     if not authorization:
         raise AppError("AUTH_MISSING_HEADER")
 
     scheme, token = get_authorization_scheme_param(authorization)
-    if scheme.lower() != 'bearer' or not token:
+    if scheme.lower() != "bearer" or not token:
         raise AppError("AUTH_INVALID_HEADER")
 
     cfg = KeycloakConfig(
-        base_url=get_setting('KEYCLOAK_URL', 'http://keycloak:8080'),
-        realm=get_setting('KEYCLOAK_REALM', 'dibaso'),
-        client_id=get_setting('KEYCLOAK_CLIENT_ID', 'dibaso-local'),
-        verify_audience=get_setting('KEYCLOAK_VERIFY_AUDIENCE', 'true').lower() == 'true',
+        base_url=get_setting("KEYCLOAK_URL", "http://keycloak:8080"),
+        realm=get_setting("KEYCLOAK_REALM", "dibaso"),
+        client_id=get_setting("KEYCLOAK_CLIENT_ID", "dibaso-local"),
+        verify_audience=get_setting("KEYCLOAK_VERIFY_AUDIENCE", "true").lower() == "true",
     )
 
     claims = await decode_and_verify_jwt(token, cfg)
-    tenant_id = _parse_uuid(str(claims.get('tenant_id') or ''))
-    principal_id = _parse_uuid(str(claims.get('principal_id') or ''))
-    principal_type = str(claims.get('principal_type') or 'HUMAN').upper()
-    tenant_group_id = _parse_uuid(str(claims.get('tenant_group_id') or ''))
-    tenant_ids = _parse_uuid_list(claims.get('tenant_ids'))
+    tenant_id = _parse_uuid(str(claims.get("tenant_id") or ""))
+    principal_id = _parse_uuid(str(claims.get("principal_id") or ""))
+    principal_type = str(claims.get("principal_type") or "HUMAN").upper()
+    tenant_group_id = _parse_uuid(str(claims.get("tenant_group_id") or ""))
+    tenant_ids = _parse_uuid_list(claims.get("tenant_ids"))
 
     ctx = SecurityContext(
-        subject=str(claims.get('sub') or ''),
+        subject=str(claims.get("sub") or ""),
         tenant_id=tenant_id,
         principal_id=principal_id,
         principal_type=principal_type,
@@ -179,7 +214,12 @@ async def get_security_context(
         scopes=_scopes_from_claims(claims),
         locale=locale,
     )
-    update_request_context(principal_type=ctx.principal_type, tenant_id=ctx.tenant_id, principal_id=ctx.principal_id, tenant_group_id=ctx.tenant_group_id)
+    update_request_context(
+        principal_type=ctx.principal_type,
+        tenant_id=ctx.tenant_id,
+        principal_id=ctx.principal_id,
+        tenant_group_id=ctx.tenant_group_id,
+    )
     return ctx
 
 

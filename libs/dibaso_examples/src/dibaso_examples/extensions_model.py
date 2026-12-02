@@ -1,10 +1,9 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from dataclasses import dataclass, field, asdict
+from dataclasses import asdict, dataclass, field
 from heapq import heappop, heappush
 from typing import Any, Literal
-
 
 PatchKind = Literal["field", "ui", "tool", "security", "tests"]
 ConflictSeverity = Literal["ERROR", "WARNING"]
@@ -132,17 +131,21 @@ def detect_extension_conflicts(manifests: list[ExtensionManifest]) -> list[Exten
             else:
                 seen_controls[k] = manifest.extension_id
 
-            shared_anchors[(
-                patch.target.get("form_key", ""),
-                patch.target.get("section_key", ""),
-                patch.payload.get("anchor_control", ""),
-                patch.payload.get("insert_mode", "after"),
-            )].append({
-                "extension_id": manifest.extension_id,
-                "control_key": control_key,
-                "order_hint": patch.order_hint,
-                "priority": manifest.priority,
-            })
+            shared_anchors[
+                (
+                    patch.target.get("form_key", ""),
+                    patch.target.get("section_key", ""),
+                    patch.payload.get("anchor_control", ""),
+                    patch.payload.get("insert_mode", "after"),
+                )
+            ].append(
+                {
+                    "extension_id": manifest.extension_id,
+                    "control_key": control_key,
+                    "order_hint": patch.order_hint,
+                    "priority": manifest.priority,
+                }
+            )
 
     for anchor, items in shared_anchors.items():
         if len(items) > 1:
@@ -189,7 +192,9 @@ def detect_extension_conflicts(manifests: list[ExtensionManifest]) -> list[Exten
     return conflicts
 
 
-def _toposort(manifests: list[ExtensionManifest], user_overrides: list[tuple[str, str]] | None = None) -> tuple[list[str], list[ExtensionConflict]]:
+def _toposort(
+    manifests: list[ExtensionManifest], user_overrides: list[tuple[str, str]] | None = None
+) -> tuple[list[str], list[ExtensionConflict]]:
     manifest_by_id = {m.extension_id: m for m in manifests}
     indegree: dict[str, int] = {m.extension_id: 0 for m in manifests}
     edges: defaultdict[str, set[str]] = defaultdict(set)
@@ -218,7 +223,7 @@ def _toposort(manifests: list[ExtensionManifest], user_overrides: list[tuple[str
         for before in m.before:
             add_edge(m.extension_id, before, "UNKNOWN_BEFORE_REFERENCE")
 
-    for src, dst in (user_overrides or []):
+    for src, dst in user_overrides or []:
         add_edge(src, dst, "UNKNOWN_OVERRIDE_REFERENCE")
 
     heap: list[tuple[int, str]] = []
@@ -268,18 +273,29 @@ def build_execution_plan(
                 patch.payload.get("anchor_control", ""),
                 patch.payload.get("insert_mode", "after"),
             )
-            ui_anchors[anchor].append({
-                "extension_id": manifest.extension_id,
-                "control_key": patch.payload.get("control_key"),
-                "label": patch.payload.get("label"),
-                "order_hint": patch.order_hint,
-                "topo_rank": topo_index.get(manifest.extension_id, 1_000_000),
-                "priority": manifest.priority,
-            })
+            ui_anchors[anchor].append(
+                {
+                    "extension_id": manifest.extension_id,
+                    "control_key": patch.payload.get("control_key"),
+                    "label": patch.payload.get("label"),
+                    "order_hint": patch.order_hint,
+                    "topo_rank": topo_index.get(manifest.extension_id, 1_000_000),
+                    "priority": manifest.priority,
+                }
+            )
 
     ui_anchor_orders: list[dict[str, Any]] = []
     for anchor, items in sorted(ui_anchors.items()):
-        ordered = sorted(items, key=lambda x: (x["topo_rank"], x["priority"], x["order_hint"], x["extension_id"], x["control_key"]))
+        ordered = sorted(
+            items,
+            key=lambda x: (
+                x["topo_rank"],
+                x["priority"],
+                x["order_hint"],
+                x["extension_id"],
+                x["control_key"],
+            ),
+        )
         ui_anchor_orders.append(
             {
                 "form_key": anchor[0],
@@ -290,4 +306,6 @@ def build_execution_plan(
             }
         )
 
-    return ExtensionExecutionPlan(extension_order=order, ui_anchor_orders=ui_anchor_orders, conflicts=conflicts)
+    return ExtensionExecutionPlan(
+        extension_order=order, ui_anchor_orders=ui_anchor_orders, conflicts=conflicts
+    )

@@ -9,16 +9,41 @@ from .models import ResourceCatalogEntry
 
 # Static root-level resources with known priority ranks.
 _ROOT_RESOURCES: list[dict[str, str | int]] = [
-    {"path": "ROADMAP.md", "type": "doc", "rank": 1,
-     "purpose": "Phase status and signed-off capabilities", "audience": "both"},
-    {"path": "README.md", "type": "doc", "rank": 2,
-     "purpose": "Product identity and architecture overview", "audience": "both"},
-    {"path": "TECHNICAL_README.md", "type": "doc", "rank": 3,
-     "purpose": "Detailed technical architecture", "audience": "both"},
-    {"path": "README_INDEX.md", "type": "index", "rank": 2,
-     "purpose": "Navigation index for all README files", "audience": "both"},
-    {"path": "AGENT_CHECKLIST_INDEX.md", "type": "index", "rank": 2,
-     "purpose": "Navigation index for all agent checklists", "audience": "both"},
+    {
+        "path": "ROADMAP.md",
+        "type": "doc",
+        "rank": 1,
+        "purpose": "Phase status and signed-off capabilities",
+        "audience": "both",
+    },
+    {
+        "path": "README.md",
+        "type": "doc",
+        "rank": 2,
+        "purpose": "Product identity and architecture overview",
+        "audience": "both",
+    },
+    {
+        "path": "TECHNICAL_README.md",
+        "type": "doc",
+        "rank": 3,
+        "purpose": "Detailed technical architecture",
+        "audience": "both",
+    },
+    {
+        "path": "README_INDEX.md",
+        "type": "index",
+        "rank": 2,
+        "purpose": "Navigation index for all README files",
+        "audience": "both",
+    },
+    {
+        "path": "AGENT_CHECKLIST_INDEX.md",
+        "type": "index",
+        "rank": 2,
+        "purpose": "Navigation index for all agent checklists",
+        "audience": "both",
+    },
 ]
 
 # Stale paths — never include in resource catalog.
@@ -58,8 +83,14 @@ def generate_resource_catalog(
     entries: list[ResourceCatalogEntry] = []
     seen: set[str] = set()
 
-    def _add(resource_id: str, resource_type: str, path: str,
-             purpose: str, rank: int, audience: str = "both") -> None:
+    def _add(
+        resource_id: str,
+        resource_type: str,
+        path: str,
+        purpose: str,
+        rank: int,
+        audience: str = "both",
+    ) -> None:
         if path in seen:
             return
         # Skip stale paths
@@ -67,14 +98,16 @@ def generate_resource_catalog(
             if path.startswith(prefix):
                 return
         seen.add(path)
-        entries.append(ResourceCatalogEntry(
-            resource_id=resource_id,
-            resource_type=resource_type,
-            path=path,
-            purpose=purpose,
-            source_priority_rank=rank,
-            audience=audience,
-        ))
+        entries.append(
+            ResourceCatalogEntry(
+                resource_id=resource_id,
+                resource_type=resource_type,
+                path=path,
+                purpose=purpose,
+                source_priority_rank=rank,
+                audience=audience,
+            )
+        )
 
     # Root-level resources
     for res in _ROOT_RESOURCES:

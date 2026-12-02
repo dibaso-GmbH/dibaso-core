@@ -1,9 +1,10 @@
 from __future__ import annotations
 
-from pydantic import BaseModel, Field
 from typing import Literal
 
-AiOperation = Literal['chat.completions', 'chat.stream', 'embeddings']
+from pydantic import BaseModel, Field
+
+AiOperation = Literal["chat.completions", "chat.stream", "embeddings"]
 
 
 class AIChatMessage(BaseModel):
@@ -19,7 +20,7 @@ class AIToolSpec(BaseModel):
     """JSON-schema-described tool advertised to the model (OpenAI-compatible)."""
 
     name: str
-    description: str = ''
+    description: str = ""
     title: str | None = None
     input_schema: dict = Field(default_factory=dict)
     output_schema: dict | None = None
@@ -32,7 +33,7 @@ class AIToolCall(BaseModel):
 
     id: str
     name: str
-    arguments_json: str = '{}'
+    arguments_json: str = "{}"
 
 
 class DeadlineBudget(BaseModel):
@@ -54,7 +55,7 @@ class CircuitPolicy(BaseModel):
 
 class ConcurrencyPolicy(BaseModel):
     limit: int = Field(default=8, ge=1)
-    mode: Literal['queue', 'reject'] = 'queue'
+    mode: Literal["queue", "reject"] = "queue"
 
 
 class FallbackTarget(BaseModel):
@@ -69,7 +70,7 @@ class FallbackChain(BaseModel):
 class AIChatRequest(BaseModel):
     provider_alias: str
     model_alias: str
-    operation: AiOperation = 'chat.completions'
+    operation: AiOperation = "chat.completions"
     messages: list[AIChatMessage]
     max_tokens: int | None = None
     temperature: float | None = None
@@ -77,7 +78,7 @@ class AIChatRequest(BaseModel):
     # Tool calling (H0). When ``tools`` is None the serialised payload is
     # byte-identical to the pre-tool-calling shape (back-compat for ai_step).
     tools: list[AIToolSpec] | None = None
-    tool_choice: Literal['auto', 'none', 'required'] | dict | None = None
+    tool_choice: Literal["auto", "none", "required"] | dict | None = None
 
 
 class AIUsage(BaseModel):
@@ -89,7 +90,7 @@ class AIUsage(BaseModel):
 class AIChatResponse(BaseModel):
     provider_alias: str
     model_alias: str
-    operation: AiOperation = 'chat.completions'
+    operation: AiOperation = "chat.completions"
     content: str
     usage: AIUsage = Field(default_factory=AIUsage)
     raw_response_hash: str | None = None
@@ -100,6 +101,6 @@ class AIChatResponse(BaseModel):
 
 
 class AIStreamChunk(BaseModel):
-    content: str = ''
+    content: str = ""
     done: bool = False
     first_token: bool = False

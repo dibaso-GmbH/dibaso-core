@@ -2,13 +2,11 @@
 
 from __future__ import annotations
 
-from dibaso_common.observability import log_call
-
 import functools
 from collections.abc import Callable
 from typing import Any
 
-from fastapi import HTTPException
+from dibaso_common.observability import log_call
 
 from ..errors import AppError
 from .registry import ServiceRegistry

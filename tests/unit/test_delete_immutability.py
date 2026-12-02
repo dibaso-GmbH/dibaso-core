@@ -11,20 +11,19 @@ These tests pin the contract that the generic delete service:
 We stub asyncpg, write_audit_event, create_notification_event, and the
 cascade discovery so the test runs without a live database.
 """
+
 from __future__ import annotations
 
 import contextlib
 from typing import Any
 
 import pytest
-
 from dibaso_ui_runtime import (
     DeleteEntityRegistration,
     DeleteService,
 )
-from dibaso_ui_runtime.preview_tokens import PreviewTokenStore
 from dibaso_ui_runtime import etag as etag_mod
-
+from dibaso_ui_runtime.preview_tokens import PreviewTokenStore
 
 # ---------------------------------------------------------------------------
 # Test doubles
@@ -63,10 +62,7 @@ class _Ctx:
 
 
 async def _read_records(*, conn: Any, pk_values: list[str]) -> dict[str, dict[str, Any]]:
-    return {
-        pk: {"id": pk, "label": f"row-{pk}", "_etag": "ignored"}
-        for pk in pk_values
-    }
+    return {pk: {"id": pk, "label": f"row-{pk}", "_etag": "ignored"} for pk in pk_values}
 
 
 # ---------------------------------------------------------------------------
@@ -203,10 +199,7 @@ async def test_soft_delete_updates_principal_and_still_audits(patched_delete) ->
     )
 
     # No DELETE FROM mdm."party" — only UPDATE setting deleted_at.
-    principal_writes = [
-        sql for sql, _ in conn.executed
-        if 'mdm."party"' in sql
-    ]
+    principal_writes = [sql for sql, _ in conn.executed if 'mdm."party"' in sql]
     assert len(principal_writes) == 1
     assert principal_writes[0].lstrip().upper().startswith("UPDATE")
     assert "deleted_at" in principal_writes[0]

@@ -16,7 +16,6 @@ See ``_devel/020_delete_cascade_plan.yaml`` decision record DR11.
 
 from __future__ import annotations
 
-
 import json
 import logging
 from collections import defaultdict
@@ -89,13 +88,9 @@ def register_catalog(
         assert_extension_ui_key(key, owner=owner)
         existing = catalog.get(key)
         if existing is not None and existing[1] != value:
-            raise ValueError(
-                f"UI label key {key!r} already registered by {existing[0]!r}"
-            )
+            raise ValueError(f"UI label key {key!r} already registered by {existing[0]!r}")
         if key in base and base[key] != value:
-            raise ValueError(
-                f"UI label key {key!r} conflicts with framework base catalog"
-            )
+            raise ValueError(f"UI label key {key!r} conflicts with framework base catalog")
         catalog[key] = (owner, value)
 
 
@@ -159,9 +154,7 @@ def merged_catalog(locale: str) -> dict[str, str]:
     # Apply from least- to most-specific so the requested locale wins.
     for loc in reversed(chain):
         merged.update(load_catalog(loc))
-        merged.update(
-            {k: v for k, (_, v) in _EXTENSION_CATALOGS.get(loc, {}).items()}
-        )
+        merged.update({k: v for k, (_, v) in _EXTENSION_CATALOGS.get(loc, {}).items()})
     return merged
 
 
@@ -193,15 +186,13 @@ def resolve(key: str, locale: str | None = None, **meta: Any) -> str:
             matched_locale,
         )
     if template is None:
-        _LOG.warning(
-            "ui_label_missing locale=%s key=%s fallback=raw_key", requested, key
-        )
+        _LOG.warning("ui_label_missing locale=%s key=%s fallback=raw_key", requested, key)
         return key
     if not meta:
         return template
     try:
         return template.format(**meta)
-    except (KeyError, IndexError):
+    except KeyError, IndexError:
         # Missing placeholder values should not crash UI rendering;
         # return the template unformatted and log.
         _LOG.warning("ui_label_format_failed key=%s meta_keys=%s", key, list(meta))

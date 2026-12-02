@@ -4,14 +4,13 @@ from __future__ import annotations
 
 from uuid import uuid4
 
-from dibaso_common.errors import AppError
 import sqlalchemy as sa
-from sqlalchemy import Column, DateTime, MetaData, Table, Text, func
-from sqlalchemy.dialects.postgresql import JSONB, UUID
-
+from dibaso_common.errors import AppError
 from dibaso_query_contracts.models import FieldClassification, OwnerKind
-from dibaso_query_introspection.sqlalchemy_scan import audit_report, scan_metadata
 from dibaso_query_introspection.extension_scan import scan_extension_snapshot
+from dibaso_query_introspection.sqlalchemy_scan import audit_report, scan_metadata
+from sqlalchemy import Column, MetaData, Table, Text
+from sqlalchemy.dialects.postgresql import UUID
 
 
 def _info(desc: str, **overrides) -> dict:
@@ -32,14 +31,16 @@ def _info(desc: str, **overrides) -> dict:
 def _build_test_metadata() -> MetaData:
     meta = MetaData()
     Table(
-        "widget", meta,
+        "widget",
+        meta,
         Column("widget_id", UUID(as_uuid=True), primary_key=True, info=_info("PK")),
         Column("name", Text, nullable=False, info=_info("Widget name")),
         Column("tenant_id", UUID(as_uuid=True), nullable=False, info=_info("Tenant")),
         schema="test",
     )
     Table(
-        "widget_part", meta,
+        "widget_part",
+        meta,
         Column("part_id", UUID(as_uuid=True), primary_key=True, info=_info("PK")),
         Column(
             "widget_id",
@@ -82,7 +83,8 @@ class TestSqlalchemyScan:
     def test_missing_info_raises_error(self):
         meta = MetaData()
         Table(
-            "bad", meta,
+            "bad",
+            meta,
             Column("id", UUID(as_uuid=True), primary_key=True),  # no info
             schema="test",
         )

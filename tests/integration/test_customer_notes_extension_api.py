@@ -1,9 +1,8 @@
 from __future__ import annotations
 
+import core_api.main as core_main
 import httpx
 import pytest
-
-import core_api.main as core_main
 
 
 @pytest.mark.integration

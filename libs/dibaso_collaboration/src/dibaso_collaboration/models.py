@@ -49,7 +49,9 @@ class PrincipalBoundary(StrEnum):
 
 
 # Scopes that are restricted to internal principals only
-INTERNAL_ONLY_SCOPES = frozenset({
-    VisibilityScope.TENANT_INTERNAL,
-    VisibilityScope.PROJECT_INTERNAL,
-})
+INTERNAL_ONLY_SCOPES = frozenset(
+    {
+        VisibilityScope.TENANT_INTERNAL,
+        VisibilityScope.PROJECT_INTERNAL,
+    }
+)

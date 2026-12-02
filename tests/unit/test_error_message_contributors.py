@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import pytest
-
 from dibaso_common.error_messages import (
     clear_registered_messages,
     list_codes,

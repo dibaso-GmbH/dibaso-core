@@ -15,12 +15,12 @@ See ``_devel/020_delete_cascade_plan.yaml`` sections 7 + 8.
 
 from __future__ import annotations
 
-from dibaso_common.observability import log_call
-
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
-from typing import Any, Awaitable, Callable, Literal
+from typing import Any, Literal
 
 from dibaso_common.errors import AppError
+from dibaso_common.observability import log_call
 
 __all__ = [
     "CascadeKind",
@@ -33,11 +33,11 @@ CascadeKind = Literal["cascade", "detach", "blocker", "history_preserved"]
 
 # pg_constraint.confdeltype mapping
 _CONFDELTYPE_TO_KIND: dict[str, CascadeKind] = {
-    "c": "cascade",         # ON DELETE CASCADE
-    "n": "detach",          # ON DELETE SET NULL
-    "d": "detach",          # ON DELETE SET DEFAULT (treated as detach for v1)
-    "a": "blocker",         # ON DELETE NO ACTION
-    "r": "blocker",         # ON DELETE RESTRICT
+    "c": "cascade",  # ON DELETE CASCADE
+    "n": "detach",  # ON DELETE SET NULL
+    "d": "detach",  # ON DELETE SET DEFAULT (treated as detach for v1)
+    "a": "blocker",  # ON DELETE NO ACTION
+    "r": "blocker",  # ON DELETE RESTRICT
 }
 
 
@@ -59,7 +59,7 @@ class CascadeNode:
     label_key: str
     kind: CascadeKind
     row_count: int
-    children: list["CascadeNode"] = field(default_factory=list)
+    children: list[CascadeNode] = field(default_factory=list)
     sample: list[dict[str, Any]] | None = None
 
 
@@ -69,7 +69,10 @@ async def _fk_children(conn: Any, principal_table: str) -> list[dict[str, Any]]:
     if not parent_name:
         raise AppError(
             "ENTITY_DELETE_NOT_SUPPORTED",
-            meta={"reason": "principal_table must be schema.table", "principal_table": principal_table},
+            meta={
+                "reason": "principal_table must be schema.table",
+                "principal_table": principal_table,
+            },
         )
 
     rows = await conn.fetch(
@@ -99,7 +102,8 @@ async def _fk_children(conn: Any, principal_table: str) -> list[dict[str, Any]]:
           AND rel_p.relname = $2
         ORDER BY ns_c.nspname, rel_c.relname, con.conname
         """,
-        parent_schema, parent_name,
+        parent_schema,
+        parent_name,
     )
     return [dict(r) for r in rows]
 
@@ -206,7 +210,7 @@ async def discover_cascade(
             if h_name == "event_log":
                 row = await conn.fetchrow(
                     f'SELECT count(*) AS n FROM {h_schema}."{h_name}" '
-                    f'WHERE object_id = ANY($1::text[])',
+                    f"WHERE object_id = ANY($1::text[])",
                     pk_values,
                 )
             elif h_name == "notification_event":

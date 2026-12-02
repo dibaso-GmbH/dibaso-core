@@ -4,8 +4,6 @@ from __future__ import annotations
 
 from typing import Any
 
-from pydantic import ValidationError as PydanticValidationError
-
 from dibaso_collaboration.models import SelectorType
 
 
@@ -13,7 +11,9 @@ class SelectorValidationError(ValueError):
     """Raised when a selector payload is invalid for its declared type."""
 
 
-def validate_selector(selector_type: SelectorType | str, target_selector_json: dict[str, Any]) -> dict[str, Any]:
+def validate_selector(
+    selector_type: SelectorType | str, target_selector_json: dict[str, Any]
+) -> dict[str, Any]:
     """Validate *target_selector_json* against the rules for *selector_type*.
 
     Returns the validated (possibly normalised) dict on success.
@@ -27,6 +27,7 @@ def validate_selector(selector_type: SelectorType | str, target_selector_json: d
 
 
 # ── Per-type validators ──────────────────────────────────────────────────────
+
 
 def _validate_whole_resource(data: dict) -> dict:
     # WHOLE_RESOURCE selectors carry no positional data
@@ -86,7 +87,9 @@ def _validate_image_region(data: dict) -> dict:
         if not isinstance(val, (int, float)):
             raise SelectorValidationError(f"IMAGE_REGION '{key}' must be numeric")
         if not (0 <= val <= 1):
-            raise SelectorValidationError(f"IMAGE_REGION '{key}' must be between 0 and 1 (fractional)")
+            raise SelectorValidationError(
+                f"IMAGE_REGION '{key}' must be between 0 and 1 (fractional)"
+            )
     return {k: data[k] for k in required}
 
 

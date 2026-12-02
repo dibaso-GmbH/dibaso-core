@@ -6,7 +6,6 @@ because each plugin defines its own field set via its SchemaProvider.
 
 from __future__ import annotations
 
-
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field

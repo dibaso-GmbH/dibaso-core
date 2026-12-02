@@ -1,5 +1,4 @@
 from __future__ import annotations
-from dibaso_common.observability import log_call
 
 import json
 import logging
@@ -10,17 +9,24 @@ from pathlib import Path
 from typing import Any
 
 from dibaso_common.errors import AppError
+from dibaso_common.observability import log_call
 from dibaso_common.optional_deps import asyncpg
 from dibaso_examples.extension_pipeline import STANDARD_TEST_SUITE
 
-from .conflict_detector import detect_conflicts
 from .admission import ExtensionAdmissionInput, evaluate_admission
 from .admission.contract import (
     ArtifactFacts as AdmissionArtifactFacts,
+)
+from .admission.contract import (
     LifecycleFacts as AdmissionLifecycleFacts,
+)
+from .admission.contract import (
     SqlFacts as AdmissionSqlFacts,
+)
+from .admission.contract import (
     TestFacts as AdmissionTestFacts,
 )
+from .conflict_detector import detect_conflicts
 from .framework_objects import FRAMEWORK_OWNED_OBJECTS, is_schema_placement_allowed
 from .merger import merge_effective_snapshot
 from .migration_capsule import load_migration_capsules
@@ -39,9 +45,15 @@ from .observability import (
     suite_run_span,
 )
 from .ownership_ledger import OwnershipLedger
-from .planner import resolve_order
 from .package_resolver import resolve_dependencies
-from .registry import discover_bundles, discover_packages, default_examples_dir, find_bundle, find_package
+from .planner import resolve_order
+from .registry import (
+    default_examples_dir,
+    discover_bundles,
+    discover_packages,
+    find_bundle,
+    find_package,
+)
 from .snapshot import publish_snapshot
 from .sql_classifier import SqlClassifier
 from .validator import validate_bundle, validate_package
@@ -61,12 +73,16 @@ class ActivationStatus(str, Enum):
     FAILED = "FAILED"
 
 
-def build_plan(bundle_id: str, bundle_version: str | None = None, *, examples_dir: str | None = None) -> ActivationPlan:
+def build_plan(
+    bundle_id: str, bundle_version: str | None = None, *, examples_dir: str | None = None
+) -> ActivationPlan:
     with plan_creation_span(bundle_id):
         return _build_plan_impl(bundle_id, bundle_version, examples_dir=examples_dir)
 
 
-def _build_plan_impl(bundle_id: str, bundle_version: str | None = None, *, examples_dir: str | None = None) -> ActivationPlan:
+def _build_plan_impl(
+    bundle_id: str, bundle_version: str | None = None, *, examples_dir: str | None = None
+) -> ActivationPlan:
     base = Path(examples_dir) if examples_dir else default_examples_dir()
     packages = discover_packages(base)
     bundles = discover_bundles(base)
@@ -75,11 +91,13 @@ def _build_plan_impl(bundle_id: str, bundle_version: str | None = None, *, examp
     validation_issues = validate_bundle(bundle, packages)
     blocking_issues = [issue for issue in validation_issues if issue.severity == "ERROR"]
     if blocking_issues:
-        raise AppError("COMP_ACTIVATION_ERROR", meta={"detail": "; ".join(issue.message for issue in blocking_issues)})
+        raise AppError(
+            "COMP_ACTIVATION_ERROR",
+            meta={"detail": "; ".join(issue.message for issue in blocking_issues)},
+        )
 
     selected: list[ExtensionPackage] = [
-        find_package(packages, ref["extension_id"], ref.get("version"))
-        for ref in bundle.extensions
+        find_package(packages, ref["extension_id"], ref.get("version")) for ref in bundle.extensions
     ]
 
     for pkg in selected:
@@ -92,7 +110,11 @@ def _build_plan_impl(bundle_id: str, bundle_version: str | None = None, *, examp
     hard.extend(order_conflicts)
 
     selected_ids = {pkg.extension_id for pkg in selected}
-    ordered_pkgs = [next(pkg for pkg in selected if pkg.extension_id == eid) for eid in order if eid in selected_ids]
+    ordered_pkgs = [
+        next(pkg for pkg in selected if pkg.extension_id == eid)
+        for eid in order
+        if eid in selected_ids
+    ]
     snapshot = merge_effective_snapshot(ordered_pkgs)
 
     # --- Phase B: package-model dependency resolution ---------------------
@@ -173,7 +195,9 @@ def _build_plan_impl(bundle_id: str, bundle_version: str | None = None, *, examp
             )
             migration_classes.append(node.classification)
 
-    additive_only = all(cls == "ADDITIVE_SAFE" for cls in migration_classes) if migration_classes else True
+    additive_only = (
+        all(cls == "ADDITIVE_SAFE" for cls in migration_classes) if migration_classes else True
+    )
 
     # --- Phase F1: zero-in-process-execution enforcement ------------------
     # Extension capsules describe data + declarative artifacts only. Arbitrary
@@ -226,8 +250,7 @@ def _build_plan_impl(bundle_id: str, bundle_version: str | None = None, *, examp
             )
 
     selected_extension_refs = [
-        {"extension_id": pkg.extension_id, "version": pkg.version}
-        for pkg in ordered_pkgs
+        {"extension_id": pkg.extension_id, "version": pkg.version} for pkg in ordered_pkgs
     ]
 
     # --- Phase G1: policy-as-code admission decision ----------------------
@@ -260,9 +283,7 @@ def _build_plan_impl(bundle_id: str, bundle_version: str | None = None, *, examp
         ),
         tests=AdmissionTestFacts(
             count=len(extension_tests),
-            e2e_count=sum(
-                1 for pkg in ordered_pkgs if pkg.artifacts.get("e2e_scenarios")
-            ),
+            e2e_count=sum(1 for pkg in ordered_pkgs if pkg.artifacts.get("e2e_scenarios")),
         ),
         lifecycle=AdmissionLifecycleFacts(has_uninstall_path=True),
     )
@@ -319,11 +340,15 @@ async def _insert_test_runs(conn: asyncpg.Connection, plan: ActivationPlan) -> l
             str(test_case.get("name") or "framework_standard_suite"),
             json.dumps(payload),
         )
-        test_runs.append({"test_run_id": test_run_id, "suite_name": payload["case"]["name"], "status": "QUEUED"})
+        test_runs.append(
+            {"test_run_id": test_run_id, "suite_name": payload["case"]["name"], "status": "QUEUED"}
+        )
 
     for extension_test in plan.test_plan.get("extension_tests", []):
         test_run_id = str(uuid.uuid4())
-        suite_name = f"extension:{extension_test['extension_id']}@{extension_test['extension_version']}"
+        suite_name = (
+            f"extension:{extension_test['extension_id']}@{extension_test['extension_version']}"
+        )
         payload = {
             "kind": "extension_suite",
             "suite": extension_test,
@@ -502,7 +527,9 @@ async def execute_activation(
                 )
                 if not migration_result["success"]:
                     await _update_activation_status(conn, activation_id, ActivationStatus.FAILED)
-                    log_activation_transition(activation_id, plan.bundle_id, ActivationStatus.FAILED.value)
+                    log_activation_transition(
+                        activation_id, plan.bundle_id, ActivationStatus.FAILED.value
+                    )
                     record_activation_failure(plan.bundle_id, "migration")
                     record_activation_duration(plan.bundle_id, _time.monotonic() - _start)
                     return {
@@ -552,7 +579,9 @@ async def execute_activation(
 
             if not tests_passed:
                 await _update_activation_status(conn, activation_id, ActivationStatus.FAILED)
-                log_activation_transition(activation_id, plan.bundle_id, ActivationStatus.FAILED.value)
+                log_activation_transition(
+                    activation_id, plan.bundle_id, ActivationStatus.FAILED.value
+                )
                 record_activation_failure(plan.bundle_id, "suite_run")
                 record_activation_duration(plan.bundle_id, _time.monotonic() - _start)
                 return {
@@ -605,15 +634,28 @@ async def execute_activation(
         record_activation_duration(plan.bundle_id, _time.monotonic() - _start)
 
         # --- Step 4: Recompile query catalog for the new snapshot ---
-        if os.environ.get('DIBASO_AUTO_COMPILE_CATALOG', '').lower() in ('1', 'true', 'yes'):
+        if os.environ.get("DIBASO_AUTO_COMPILE_CATALOG", "").lower() in ("1", "true", "yes"):
             try:
-                from dibaso_query_introspection.compile_catalog import compile_catalog as _cc
                 from dibaso_common.db.sqlalchemy_core import metadata as _fw_meta
                 from dibaso_examples.sqlalchemy_models import metadata as _ex_meta
-                await _cc(conn, framework_metadata=_fw_meta, example_metadata=_ex_meta, snapshot_id=snapshot_id)
-                logger.info("catalog_recompiled_after_activation", extra={"snapshot_id": snapshot_id, "bundle_id": plan.bundle_id})
+                from dibaso_query_introspection.compile_catalog import compile_catalog as _cc
+
+                await _cc(
+                    conn,
+                    framework_metadata=_fw_meta,
+                    example_metadata=_ex_meta,
+                    snapshot_id=snapshot_id,
+                )
+                logger.info(
+                    "catalog_recompiled_after_activation",
+                    extra={"snapshot_id": snapshot_id, "bundle_id": plan.bundle_id},
+                )
             except Exception:
-                logger.warning("catalog_recompile_failed_after_activation", exc_info=True, extra={"snapshot_id": snapshot_id})
+                logger.warning(
+                    "catalog_recompile_failed_after_activation",
+                    exc_info=True,
+                    extra={"snapshot_id": snapshot_id},
+                )
 
         return {
             "activation_id": activation_id,

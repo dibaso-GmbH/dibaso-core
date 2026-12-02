@@ -100,7 +100,7 @@ def get_int(env_name: str, default: int = 0) -> int:
     val = get_setting(env_name, str(default))
     try:
         return int(val)
-    except (ValueError, TypeError):
+    except ValueError, TypeError:
         return default
 
 
@@ -109,7 +109,7 @@ def get_float(env_name: str, default: float = 0.0) -> float:
     val = get_setting(env_name, str(default))
     try:
         return float(val)
-    except (ValueError, TypeError):
+    except ValueError, TypeError:
         return default
 
 

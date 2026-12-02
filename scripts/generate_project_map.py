@@ -12,6 +12,7 @@ Run from the repo root::
 
 Idempotent: rewrites PROJECT_MAP.md from scratch each run.
 """
+
 from __future__ import annotations
 
 import ast
@@ -28,7 +29,7 @@ SKIP_DIR_SEGMENTS = {".venv", ".git", "__pycache__", "node_modules", "target", "
 def _describe(path: Path) -> str:
     try:
         tree = ast.parse(path.read_text(encoding="utf-8"))
-    except (SyntaxError, UnicodeDecodeError):
+    except SyntaxError, UnicodeDecodeError:
         return "_(could not parse)_"
     docstring = ast.get_docstring(tree)
     if docstring:

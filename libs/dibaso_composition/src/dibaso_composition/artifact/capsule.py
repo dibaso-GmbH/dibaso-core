@@ -19,13 +19,12 @@ from __future__ import annotations
 
 import hashlib
 import json
-import shutil
 import tarfile
 import tempfile
 from pathlib import Path
 from typing import Any
 
-from .contract import CapsuleArtifact, Provenance
+from .contract import CapsuleArtifact
 from .provenance import build_provenance
 from .sbom import generate_sbom
 

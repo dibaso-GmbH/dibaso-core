@@ -1,16 +1,14 @@
 from __future__ import annotations
-from dibaso_common.observability import log_call
 
 import logging
-from typing import Any, Mapping
+from collections.abc import Mapping
+from typing import Any
 from uuid import UUID
-
-from fastapi import APIRouter, Depends
-from pydantic import BaseModel, Field
 
 from dibaso_common.db.rls import rls_connection
 from dibaso_common.errors import AppError
 from dibaso_common.locale import SUPPORTED_LOCALES
+from dibaso_common.observability import log_call
 from dibaso_common.observability.audit import write_audit_event
 from dibaso_common.security.deps import get_security_context
 from dibaso_common.security.keycloak_account import keycloak_account_links
@@ -22,6 +20,8 @@ from dibaso_common.security.keycloak_admin import (
 )
 from dibaso_common.security.rate_limit import RateLimiter, RateLimitExceeded
 from dibaso_common.security.security_context import SecurityContext
+from fastapi import APIRouter, Depends
+from pydantic import BaseModel, Field
 
 log = logging.getLogger("dibaso.settings_api")
 
@@ -90,7 +90,11 @@ def _email_claims(ctx: SecurityContext) -> tuple[str | None, bool]:
     email_raw = claims.get("email")
     verified_raw = claims.get("email_verified")
     email = str(email_raw).strip() if email_raw else None
-    verified = bool(verified_raw) if isinstance(verified_raw, bool) else str(verified_raw).lower() == "true"
+    verified = (
+        bool(verified_raw)
+        if isinstance(verified_raw, bool)
+        else str(verified_raw).lower() == "true"
+    )
     return (email or None), verified
 
 
@@ -198,11 +202,15 @@ async def get_settings(
         },
         "email_change": {
             "pending_email": row["pending_email"],
-            "requested_at": row["email_change_requested_at"].isoformat() if row["email_change_requested_at"] else None,
+            "requested_at": row["email_change_requested_at"].isoformat()
+            if row["email_change_requested_at"]
+            else None,
             "status": "pending" if row["pending_email"] else "none",
         },
         "password_reset": {
-            "requested_at": row["password_reset_requested_at"].isoformat() if row["password_reset_requested_at"] else None,
+            "requested_at": row["password_reset_requested_at"].isoformat()
+            if row["password_reset_requested_at"]
+            else None,
         },
         "updated_at": row["updated_at"].isoformat() if row["updated_at"] else None,
     }
@@ -296,9 +304,7 @@ async def request_password_reset(
         )
 
         try:
-            await admin.execute_actions_email(
-                user_id=sub, actions=["UPDATE_PASSWORD"]
-            )
+            await admin.execute_actions_email(user_id=sub, actions=["UPDATE_PASSWORD"])
         except AppError as exc:
             await _emit_audit_safe(
                 conn,
@@ -366,9 +372,7 @@ async def request_email_change(
 
         try:
             await admin.update_user_email(user_id=sub, new_email=new_email)
-            await admin.execute_actions_email(
-                user_id=sub, actions=["VERIFY_EMAIL"]
-            )
+            await admin.execute_actions_email(user_id=sub, actions=["VERIFY_EMAIL"])
         except AppError as exc:
             await _emit_audit_safe(
                 conn,

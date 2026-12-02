@@ -16,6 +16,7 @@ Exit codes:
   1 — at least one duplicate prefix detected
   2 — script self-error
 """
+
 from __future__ import annotations
 
 import re
@@ -41,7 +42,7 @@ def main() -> int:
                 continue
             try:
                 text = path.read_text(encoding="utf-8")
-            except (OSError, UnicodeDecodeError):
+            except OSError, UnicodeDecodeError:
                 continue
             for lineno, line in enumerate(text.splitlines(), 1):
                 m = PREFIX_RE.search(line)
@@ -53,7 +54,9 @@ def main() -> int:
 
     failures = {k: v for k, v in seen.items() if len(v) > 1}
     if not failures:
-        print(f"[check-router-prefixes] clean ({sum(len(v) for v in seen.values())} routers across {len(seen)} prefixes)")
+        print(
+            f"[check-router-prefixes] clean ({sum(len(v) for v in seen.values())} routers across {len(seen)} prefixes)"
+        )
         return 0
 
     print("[check-router-prefixes] duplicate APIRouter(prefix=...) declarations:")

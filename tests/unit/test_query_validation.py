@@ -4,15 +4,13 @@ from __future__ import annotations
 
 from uuid import uuid4
 
+from dibaso_query_catalog.validation import validate_spec
 from dibaso_query_contracts.models import (
     FieldClassification,
     QueryClass,
     RelationshipCatalogEntry,
 )
 from dibaso_query_contracts.specs import QuerySpecV1
-
-from dibaso_query_catalog.validation import validate_spec
-
 
 SNAPSHOT = uuid4()
 

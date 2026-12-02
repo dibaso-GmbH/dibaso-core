@@ -40,9 +40,7 @@ from dibaso_workflows.notifications import add_task_comment, create_run_thread
 from dibaso_workflows.runtime import transition_run_status
 from dibaso_workflows.scheduler import emit_run_event, materialize_next_tasks
 
-_ALREADY_TERMINATED_TASK_STATUSES_SQL = sql_status_list(
-    {TaskStatus.CANCELED, TaskStatus.ABORTED}
-)
+_ALREADY_TERMINATED_TASK_STATUSES_SQL = sql_status_list({TaskStatus.CANCELED, TaskStatus.ABORTED})
 
 
 def actor_of(ctx: SecurityContext) -> str:
@@ -51,6 +49,7 @@ def actor_of(ctx: SecurityContext) -> str:
 
 
 # ── Run status / resume ─────────────────────────────────────────────────────
+
 
 async def recompute_run_status(
     pool: Any,
@@ -77,7 +76,8 @@ async def recompute_run_status(
     async with rls_connection(pool, ctx) as conn:
         await conn.execute(sql_update, run_id, str(new_status), ended_at)
     await emit_run_event(
-        pool, ctx,
+        pool,
+        ctx,
         tenant_id=tenant_id,
         run_id=run_id,
         event_type="RUN_STATUS_CHANGED",
@@ -112,6 +112,7 @@ async def resume_run(
 
 # ── Start ───────────────────────────────────────────────────────────────────
 
+
 async def start_run(
     pool: Any,
     ctx: SecurityContext,
@@ -130,7 +131,8 @@ async def start_run(
     Raises ``WF_DEFINITION_NOT_FOUND`` when no enabled definition exists.
     """
     started = await start_workflow_run(
-        pool, ctx,
+        pool,
+        ctx,
         slug=slug,
         input_json=input_json,
         trigger_kind=trigger_kind,
@@ -148,7 +150,8 @@ async def start_run(
     thread_id: uuid.UUID | None = None
     try:
         thread_id = await create_run_thread(
-            pool, ctx,
+            pool,
+            ctx,
             tenant_id=ctx.tenant_id,
             run_id=started.run_id,
             slug=slug,
@@ -157,7 +160,8 @@ async def start_run(
         async with rls_connection(pool, ctx) as conn:
             await conn.execute(
                 "UPDATE workflow.biz_workflow_run SET collab_thread_id = $2 WHERE run_id = $1",
-                started.run_id, thread_id,
+                started.run_id,
+                thread_id,
             )
     except Exception:
         thread_id = None  # Non-fatal: run proceeds without collab thread
@@ -165,6 +169,7 @@ async def start_run(
 
 
 # ── Approve ─────────────────────────────────────────────────────────────────
+
 
 async def enforce_distinct_approver(
     pool: Any,
@@ -251,7 +256,8 @@ async def approve_task(
         raise AppError("WF_TASK_NOT_FOUND", meta={"state": TaskStatus.WAITING_APPROVAL.value})
 
     await emit_run_event(
-        pool, ctx,
+        pool,
+        ctx,
         tenant_id=row["tenant_id"],
         run_id=row["run_id"],
         task_id=task_id,
@@ -265,7 +271,8 @@ async def approve_task(
     if row["collab_thread_id"]:
         with contextlib.suppress(Exception):  # thread comment is best-effort
             await add_task_comment(
-                pool, ctx,
+                pool,
+                ctx,
                 thread_id=row["collab_thread_id"],
                 task_id=task_id,
                 node_key=row["node_key"],
@@ -279,6 +286,7 @@ async def approve_task(
 
 
 # ── Rewind ──────────────────────────────────────────────────────────────────
+
 
 async def rewind_run(
     pool: Any,
@@ -333,7 +341,8 @@ async def rewind_run(
         await conn.execute(sql_requeue, ctx.tenant_id, run_id, from_node_key, actor)
 
     await emit_run_event(
-        pool, ctx,
+        pool,
+        ctx,
         tenant_id=ctx.tenant_id,
         run_id=run_id,
         event_type="RUN_REWOUND",

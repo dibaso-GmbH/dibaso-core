@@ -1,11 +1,11 @@
 """A3 contract tests — generic approval payload shapes are stable and
 JSON-serialisable for a future Temporal adapter."""
+
 from __future__ import annotations
 
 import json
 
 import pytest
-
 from dibaso_workflows.contracts.approval import (
     ApprovalDecision,
     ApprovalPolicySnapshot,
@@ -28,15 +28,19 @@ def test_subject_round_trips_through_json():
 
 def test_decision_round_trips_and_classifies():
     approved = ApprovalDecision(
-        decision="approved", decided_by="bob",
-        decided_at="2026-05-29T10:00:00+00:00", reason="ok", evidence_ref="ref-1",
+        decision="approved",
+        decided_by="bob",
+        decided_at="2026-05-29T10:00:00+00:00",
+        reason="ok",
+        evidence_ref="ref-1",
     )
     restored = ApprovalDecision.from_dict(json.loads(json.dumps(approved.to_dict())))
     assert restored == approved
     assert restored.is_approved is True
 
     rejected = ApprovalDecision(
-        decision="rejected", decided_by="carol",
+        decision="rejected",
+        decided_by="carol",
         decided_at="2026-05-29T11:00:00+00:00",
     )
     assert rejected.is_approved is False
@@ -46,9 +50,7 @@ def test_decision_round_trips_and_classifies():
 
 def test_decision_rejects_invalid_verdict():
     with pytest.raises(ValueError):
-        ApprovalDecision.from_dict(
-            {"decision": "maybe", "decided_by": "x", "decided_at": "t"}
-        )
+        ApprovalDecision.from_dict({"decision": "maybe", "decided_by": "x", "decided_at": "t"})
 
 
 def test_policy_snapshot_round_trips():

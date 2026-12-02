@@ -10,6 +10,7 @@ If this test fails, an extension dependency has leaked into framework
 code and must be removed (typically by injecting via the registry/
 composition root instead of importing directly).
 """
+
 from __future__ import annotations
 
 import re

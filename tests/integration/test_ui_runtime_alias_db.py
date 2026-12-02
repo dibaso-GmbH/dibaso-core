@@ -11,7 +11,6 @@ from __future__ import annotations
 import uuid
 
 import pytest
-
 from dibaso_common.security.security_context import SecurityContext
 from dibaso_ui_runtime import AliasService
 
@@ -29,9 +28,7 @@ def _ctx(tenant_id: uuid.UUID, principal_id: uuid.UUID) -> SecurityContext:
 
 @pytest.mark.integration
 @pytest.mark.asyncio
-async def test_alias_record_and_resolve_round_trip(
-    pg_pool, tenant_seed
-) -> None:
+async def test_alias_record_and_resolve_round_trip(pg_pool, tenant_seed) -> None:
     tenant_id = uuid.uuid4()
     principal_id = uuid.uuid4()
     await tenant_seed(tenant_id)
@@ -53,9 +50,7 @@ async def test_alias_record_and_resolve_round_trip(
 
 @pytest.mark.integration
 @pytest.mark.asyncio
-async def test_alias_resolve_missing_returns_none(
-    pg_pool, tenant_seed
-) -> None:
+async def test_alias_resolve_missing_returns_none(pg_pool, tenant_seed) -> None:
     tenant_id = uuid.uuid4()
     await tenant_seed(tenant_id)
     ctx = _ctx(tenant_id, uuid.uuid4())
@@ -65,9 +60,7 @@ async def test_alias_resolve_missing_returns_none(
 
 @pytest.mark.integration
 @pytest.mark.asyncio
-async def test_alias_upsert_replaces_new_value(
-    pg_pool, tenant_seed
-) -> None:
+async def test_alias_upsert_replaces_new_value(pg_pool, tenant_seed) -> None:
     tenant_id = uuid.uuid4()
     await tenant_seed(tenant_id)
     ctx = _ctx(tenant_id, uuid.uuid4())
@@ -93,9 +86,7 @@ async def test_alias_upsert_replaces_new_value(
 
 @pytest.mark.integration
 @pytest.mark.asyncio
-async def test_alias_rls_isolates_tenants(
-    pg_pool, tenant_seed
-) -> None:
+async def test_alias_rls_isolates_tenants(pg_pool, tenant_seed) -> None:
     tenant_a = uuid.uuid4()
     tenant_b = uuid.uuid4()
     await tenant_seed(tenant_a)

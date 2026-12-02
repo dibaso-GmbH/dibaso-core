@@ -5,15 +5,13 @@ job_worker delivery. This module NEVER sends push/email directly.
 """
 
 from __future__ import annotations
-from dibaso_common.observability import log_call
 
 import uuid
 from typing import Any
 
-from dibaso_common.eventing import EventCategory, build_envelope
+from dibaso_collaboration.repository import create_notification_event
+from dibaso_common.observability import log_call
 from dibaso_common.security.security_context import SecurityContext
-
-from dibaso_collaboration.repository import create_notification_event, fan_out_inbox
 
 
 @log_call("notify_task_waiting")
@@ -32,7 +30,8 @@ async def notify_task_waiting(
     """Emit a notification when a task enters WAITING_APPROVAL or WAITING_INPUT."""
     event_type = f"workflow.task.{status.lower()}"
     await create_notification_event(
-        pool, ctx,
+        pool,
+        ctx,
         type=event_type,
         source="dibaso_workflows",
         tenant_id=tenant_id,
@@ -61,7 +60,8 @@ async def notify_run_completed(
 ) -> None:
     """Emit a notification when a run completes successfully."""
     await create_notification_event(
-        pool, ctx,
+        pool,
+        ctx,
         type="workflow.run.completed",
         source="dibaso_workflows",
         tenant_id=tenant_id,
@@ -84,7 +84,8 @@ async def notify_run_failed(
 ) -> None:
     """Emit a notification when a run fails."""
     await create_notification_event(
-        pool, ctx,
+        pool,
+        ctx,
         type="workflow.run.failed",
         source="dibaso_workflows",
         tenant_id=tenant_id,
@@ -108,7 +109,8 @@ async def notify_task_timed_out(
 ) -> None:
     """Emit a notification when a task times out."""
     await create_notification_event(
-        pool, ctx,
+        pool,
+        ctx,
         type="workflow.task.timed_out",
         source="dibaso_workflows",
         tenant_id=tenant_id,

@@ -16,8 +16,9 @@ structured output before returning it to the agent_tool executor (H1).
 from __future__ import annotations
 
 import logging
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
-from typing import Any, Awaitable, Callable, Literal
+from typing import Any, Literal
 
 from dibaso_common.errors import AppError
 from dibaso_common.security.security_context import SecurityContext

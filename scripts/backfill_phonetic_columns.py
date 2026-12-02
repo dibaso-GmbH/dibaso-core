@@ -15,12 +15,12 @@ Usage:
 Environment:
     DIBASO_DATABASE_URL  PostgreSQL connection string (fallback from settings.toml)
 """
+
 from __future__ import annotations
 
 import argparse
 import json
 import logging
-import sys
 
 import psycopg
 
@@ -32,6 +32,7 @@ def _get_database_url(cli_url: str | None) -> str:
     if cli_url:
         return cli_url
     from dibaso_common.db.pool import load_database_dsn
+
     return load_database_dsn().to_url()
 
 
@@ -125,7 +126,9 @@ def backfill(database_url: str, batch_size: int) -> None:
                 processed += 1
 
             conn.commit()
-            log.info("Committed batch: processed=%d, skipped=%d (of %d total)", processed, skipped, total)
+            log.info(
+                "Committed batch: processed=%d, skipped=%d (of %d total)", processed, skipped, total
+            )
 
         log.info("Backfill complete: total=%d, processed=%d, skipped=%d", total, processed, skipped)
 
@@ -136,13 +139,18 @@ def backfill(database_url: str, batch_size: int) -> None:
         if remaining == 0:
             log.info("Verification passed: no NULL surname_norm rows remain.")
         else:
-            log.warning("Verification: %d rows still have NULL surname_norm (may have unparseable full_name_key).", remaining)
+            log.warning(
+                "Verification: %d rows still have NULL surname_norm (may have unparseable full_name_key).",
+                remaining,
+            )
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Backfill phonetic columns on mdm.person")
     parser.add_argument("--database-url", default=None, help="PostgreSQL connection string")
-    parser.add_argument("--batch-size", type=int, default=500, help="Rows per commit batch (default: 500)")
+    parser.add_argument(
+        "--batch-size", type=int, default=500, help="Rows per commit batch (default: 500)"
+    )
     args = parser.parse_args()
 
     database_url = _get_database_url(args.database_url)

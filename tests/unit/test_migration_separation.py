@@ -2,14 +2,10 @@
 
 from __future__ import annotations
 
-import importlib
-import os
 from pathlib import Path
 
 import pytest
-
-from dibaso_composition.migrator import classify_sql_migration, _checksum
-
+from dibaso_composition.migrator import _checksum, classify_sql_migration
 
 ALEMBIC_VERSIONS = Path("apps/core_api/alembic/versions")
 EXTENSION_KEYWORDS = {"customer_profile_ext", "bank_account", "party_bank_account"}
@@ -33,6 +29,7 @@ class TestAlembicSeparation:
         new entry to that set requires an architecture review.
         """
         import re
+
         ext_files = []
         docstring_re = re.compile(r'^\s*""".*?"""', re.DOTALL)
         for f in ALEMBIC_VERSIONS.glob("*.py"):
@@ -44,6 +41,7 @@ class TestAlembicSeparation:
                 if kw in stripped:
                     ext_files.append(f"{f.name} contains '{kw}'")
         assert not ext_files, f"Extension refs in Alembic: {ext_files}"
+
     def test_single_alembic_head(self):
         """The chain should be linear with exactly one head."""
         revisions = {}
@@ -335,9 +333,7 @@ class TestActivatorComputeIsolation:
                     "bundle_id": "test-bundle",
                     "version": "1.0.0",
                     "description": "test bundle",
-                    "extensions": [
-                        {"extension_id": e, "version": "1.0.0"} for e in extension_ids
-                    ],
+                    "extensions": [{"extension_id": e, "version": "1.0.0"} for e in extension_ids],
                 }
             )
         )

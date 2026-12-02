@@ -7,7 +7,6 @@ talk to vLLM directly to keep the mock self-contained.
 """
 
 from __future__ import annotations
-from dibaso_common.observability import log_call
 
 import json
 import logging
@@ -15,6 +14,7 @@ import os
 from dataclasses import dataclass
 
 import httpx
+from dibaso_common.observability import log_call
 
 log = logging.getLogger("enterprise_core_mock.vllm_rag_client")
 
@@ -35,7 +35,9 @@ class VllmRagClient:
         model: str | None = None,
         timeout_seconds: float = 60.0,
     ) -> None:
-        self.base_url = (base_url or os.getenv("DIBASO_AI_BASE_URL", "http://10.2.12.21:8000/v1")).rstrip("/")
+        self.base_url = (
+            base_url or os.getenv("DIBASO_AI_BASE_URL", "http://10.2.12.21:8000/v1")
+        ).rstrip("/")
         self.api_key = api_key or os.getenv("DIBASO_AI_API_KEY", "EMPTY")
         self.model = model or os.getenv("DIBASO_AI_MODEL_ALIAS", "default")
         self._timeout = timeout_seconds
@@ -78,7 +80,7 @@ class VllmRagClient:
                 snippet = snippet[4:].lstrip()
         # Find the first '{' .. last '}'
         if "{" in snippet and "}" in snippet:
-            inner = snippet[snippet.index("{"): snippet.rindex("}") + 1]
+            inner = snippet[snippet.index("{") : snippet.rindex("}") + 1]
             try:
                 parsed = json.loads(inner)
             except json.JSONDecodeError:

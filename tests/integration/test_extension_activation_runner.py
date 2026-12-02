@@ -9,29 +9,31 @@ These tests verify the full activation lifecycle:
 Requires: a running PostgreSQL instance with the platform schema.
 Uses: dibaso_testkit disposable Postgres environments when available.
 """
+
 from __future__ import annotations
 
-import json
 import uuid
 
 import pytest
 
 try:
     from dibaso_testkit.postgres_env import PostgresEnvFactory
+
     HAS_TESTKIT = True
 except Exception:
     HAS_TESTKIT = False
 
 try:
     import asyncpg
+
     HAS_ASYNCPG = True
 except Exception:
     HAS_ASYNCPG = False
 
 from dibaso_composition.activator import (
     ActivationStatus,
-    build_plan,
     activate_bundle,
+    build_plan,
     execute_activation,
 )
 from dibaso_composition.models import ActivationPlan, EffectiveSnapshot
@@ -45,6 +47,7 @@ pytestmark = [
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
 
 def _make_test_plan() -> ActivationPlan:
     """Create a minimal ActivationPlan for testing."""
@@ -136,12 +139,14 @@ _EXT_A_SQL = "CREATE TABLE IF NOT EXISTS ext_a_data (id SERIAL PRIMARY KEY, name
 
 class _PassingSuiteResult:
     passed = True
+
     def to_dict(self):
         return {"passed": True, "total": 1, "passed_count": 1}
 
 
 class _FailingSuiteResult:
     passed = False
+
     def to_dict(self):
         return {"passed": False, "total": 1, "failed_count": 1}
 
@@ -149,6 +154,7 @@ class _FailingSuiteResult:
 # ---------------------------------------------------------------------------
 # Tests
 # ---------------------------------------------------------------------------
+
 
 @pytest.mark.skipif(not HAS_TESTKIT, reason="dibaso_testkit not installed")
 class TestActivationRunnerWithDB:
@@ -247,6 +253,7 @@ class TestActivationRunnerWithDB:
 # ---------------------------------------------------------------------------
 # Unit-style tests (no DB required)
 # ---------------------------------------------------------------------------
+
 
 class TestActivationPlanConstruction:
     """Verify that build_plan creates valid activation plans."""

@@ -1,11 +1,12 @@
 from __future__ import annotations
-from dibaso_common.observability import log_call
 
 import os
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+
+from dibaso_common.observability import log_call
 
 from ..optional_deps import asyncpg
 

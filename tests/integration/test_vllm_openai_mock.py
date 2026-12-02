@@ -4,9 +4,8 @@ import httpx
 import pytest
 
 pytest.importorskip("openai")
-from openai import AsyncOpenAI
-
 from dibaso_testkit import create_vllm_openai_mock_app
+from openai import AsyncOpenAI
 
 
 @pytest.mark.integration

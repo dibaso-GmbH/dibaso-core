@@ -1,7 +1,8 @@
 import re
+
 import yaml
 
-content = open('_devel/170_extension_approval_via_workflow_engine.yaml').read()
+content = open("_devel/170_extension_approval_via_workflow_engine.yaml").read()
 
 # Safety check
 try:
@@ -13,9 +14,12 @@ except Exception as e:
 # WE WILL DO STRING MANIPULATION to preserve comments.
 
 # 1. Title change
-content = re.sub(r'title: >-\n  170 — Detailed execution plan:.*?status: "OPEN"',
-                 'title: >-\n  170 — Detailed execution plan: Workflow Engine Expansion (Agentic/Robotics)\n  and Extension Approval via Workflow\nstatus: "OPEN"',
-                 content, flags=re.DOTALL)
+content = re.sub(
+    r'title: >-\n  170 — Detailed execution plan:.*?status: "OPEN"',
+    'title: >-\n  170 — Detailed execution plan: Workflow Engine Expansion (Agentic/Robotics)\n  and Extension Approval via Workflow\nstatus: "OPEN"',
+    content,
+    flags=re.DOTALL,
+)
 
 
 # 2. Add robot review after agentic review
@@ -42,9 +46,12 @@ robot_pick_capability_review:
        `loop_accumulator` array into the canonical TaskInput envelope so CEL can evaluate
        e.g., `sum(robot_pick.accumulated.picked_qty) < required_qty`."
 """
-content = re.sub(r'(target_architecture:.*?|# ───────────────*\n# TARGET ARCHITECTURE)',
-                 robot_review + "\n# " + "─"*77 + "\n# TARGET ARCHITECTURE",
-                 content, flags=re.DOTALL)
+content = re.sub(
+    r"(target_architecture:.*?|# ───────────────*\n# TARGET ARCHITECTURE)",
+    robot_review + "\n# " + "─" * 77 + "\n# TARGET ARCHITECTURE",
+    content,
+    flags=re.DOTALL,
+)
 
-open('rewrite_tmp1.yaml', 'w').write(content)
+open("rewrite_tmp1.yaml", "w").write(content)
 print("Step 1 done")

@@ -1,4 +1,5 @@
 """A0 unit tests — canonical task-input envelope (FIT-GAP-03)."""
+
 from __future__ import annotations
 
 from dibaso_workflows.contracts.engine import (

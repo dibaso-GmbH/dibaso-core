@@ -87,12 +87,14 @@ def generate_prompt_catalog(
         deps = _find_tool_dependencies(full_text, known_tool_names)
         scope = _derive_workflow_scope(prompt_id)
 
-        entries.append(PromptCatalogEntry(
-            prompt_id=prompt_id,
-            path=str(p.relative_to(repo_root)),
-            purpose=purpose,
-            depends_on_tools=deps,
-            workflow_scope=scope,
-        ))
+        entries.append(
+            PromptCatalogEntry(
+                prompt_id=prompt_id,
+                path=str(p.relative_to(repo_root)),
+                purpose=purpose,
+                depends_on_tools=deps,
+                workflow_scope=scope,
+            )
+        )
 
     return sorted(entries, key=lambda e: e.prompt_id)

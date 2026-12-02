@@ -1,16 +1,14 @@
 """SSE helper for streaming collaboration events."""
 
 from __future__ import annotations
-from dibaso_common.observability import log_call
 
 import asyncio
-import json
-import uuid
 from collections.abc import AsyncIterator
 from typing import Any
 
 from dibaso_common.db.rls import rls_connection
 from dibaso_common.eventing import serialize_envelope
+from dibaso_common.observability import log_call
 from dibaso_common.security.security_context import SecurityContext
 
 from dibaso_collaboration.events import build_collab_event

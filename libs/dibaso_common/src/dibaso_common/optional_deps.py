@@ -24,6 +24,7 @@ async def _missing_create_pool(*args: Any, **kwargs: Any) -> Any:
 try:  # pragma: no cover - exercised implicitly when asyncpg is installed
     import asyncpg as _asyncpg  # type: ignore[import-not-found]
 except ModuleNotFoundError:  # pragma: no cover - exercised in lightweight test environments
+
     class _AsyncpgModule:
         Pool = _MissingAsyncpgPool
         Connection = _MissingAsyncpgConnection
@@ -49,12 +50,14 @@ try:  # pragma: no cover - exercised implicitly when pywebpush is installed
     from pywebpush import WebPushException as _WebPushException
     from pywebpush import webpush as _webpush
 except ModuleNotFoundError:  # pragma: no cover - exercised in lightweight test environments
+
     class _PyWebPushModule:
         WebPushException = _MissingWebPushException
         webpush = staticmethod(_missing_webpush)
 
     pywebpush = _PyWebPushModule()
 else:  # pragma: no cover - exercised implicitly when pywebpush is installed
+
     class _PyWebPushModule:
         WebPushException = _WebPushException
         webpush = staticmethod(_webpush)

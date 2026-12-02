@@ -5,7 +5,6 @@ from __future__ import annotations
 import uuid
 
 import pytest
-
 from dibaso_composition.snapshot_service import SnapshotService
 
 pytestmark = pytest.mark.integration

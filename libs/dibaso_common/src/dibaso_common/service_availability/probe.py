@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from dibaso_common.observability import log_call
-
 import logging
 import time
 
 import httpx
+
+from dibaso_common.observability import log_call
 
 from .models import CapabilityProbeResult, ServiceDescriptor
 

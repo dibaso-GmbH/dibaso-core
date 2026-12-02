@@ -11,26 +11,25 @@ argument.
 """
 
 from __future__ import annotations
-from dibaso_common.observability import log_call
 
 import json
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 from dibaso_common.db.rls import rls_connection
+from dibaso_common.observability import log_call
 from dibaso_common.security.security_context import SecurityContext
 
 from dibaso_workflows.clock import Clock, JitterSource, RandomJitter, SystemClock
+from dibaso_workflows.contracts.dsl import RetryPolicy
+from dibaso_workflows.contracts.engine import build_task_input_envelope
 from dibaso_workflows.contracts.statuses import (
     TERMINAL_RUN_STATUSES,
     TaskStatus,
-    WorkflowRunStatus,
     sql_status_list,
 )
 from dibaso_workflows.runtime import compute_retry_at
-from dibaso_workflows.contracts.dsl import RetryPolicy
-from dibaso_workflows.contracts.engine import build_task_input_envelope
 
 # Pre-rendered once at import time — the enum set is closed.
 _TERMINAL_RUN_STATUSES_SQL = sql_status_list(TERMINAL_RUN_STATUSES)
@@ -77,7 +76,7 @@ async def start_task_attempt(
     trace_id: str | None = None,
 ) -> dict:
     """Increment attempt count and create a biz_task_attempt row."""
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
 
     # Update task to RUNNING
     sql_update = """
@@ -103,7 +102,13 @@ async def start_task_attempt(
         row = await conn.fetchrow(sql_update, task_id, now)
         attempt_no = row["attempt"]
         attempt_row = await conn.fetchrow(
-            sql_insert, tenant_id, task_id, attempt_no, now, executor_id, trace_id,
+            sql_insert,
+            tenant_id,
+            task_id,
+            attempt_no,
+            now,
+            executor_id,
+            trace_id,
         )
     return {"attempt_id": attempt_row["attempt_id"], "attempt_no": attempt_no}
 
@@ -116,7 +121,7 @@ async def complete_task(
     output_json: dict | None = None,
 ) -> None:
     """Mark a task as COMPLETED."""
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     sql = """
     UPDATE workflow.biz_task_instance
     SET status = 'COMPLETED', ended_at = $2, output_json = $3
@@ -124,7 +129,9 @@ async def complete_task(
     """
     async with rls_connection(pool, ctx) as conn:
         await conn.execute(
-            sql, task_id, now,
+            sql,
+            task_id,
+            now,
             json.dumps(output_json) if output_json is not None else None,
         )
 
@@ -187,7 +194,10 @@ async def fail_task(
         """
         async with rls_connection(pool, ctx) as conn:
             await conn.execute(
-                sql_update, task_id, retry_at, error,
+                sql_update,
+                task_id,
+                retry_at,
+                error,
                 json.dumps(error_json) if error_json is not None else None,
             )
     else:
@@ -199,7 +209,10 @@ async def fail_task(
         """
         async with rls_connection(pool, ctx) as conn:
             await conn.execute(
-                sql_update, task_id, now, error,
+                sql_update,
+                task_id,
+                now,
+                error,
                 json.dumps(error_json) if error_json is not None else None,
             )
 
@@ -221,7 +234,7 @@ async def timeout_tasks(
     ctx: SecurityContext,
 ) -> list[uuid.UUID]:
     """Find and mark RUNNING tasks with timeout_at <= now() as TIMED_OUT."""
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     sql = """
     UPDATE workflow.biz_task_instance
     SET status = 'TIMED_OUT', ended_at = $1
@@ -275,11 +288,20 @@ async def emit_run_event(
     """
     async with rls_connection(pool, ctx) as conn:
         row = await conn.fetchrow(
-            sql, tenant_id, run_id, task_id, event_type,
-            from_status, to_status, actor,
+            sql,
+            tenant_id,
+            run_id,
+            task_id,
+            event_type,
+            from_status,
+            to_status,
+            actor,
             json.dumps(data_json) if data_json is not None else None,
-            trace_id, event_key, source_engine,
-            node_key, attempt_no,
+            trace_id,
+            event_key,
+            source_engine,
+            node_key,
+            attempt_no,
         )
     return row["event_id"] if row else None
 
@@ -500,7 +522,6 @@ async def materialize_next_tasks(
         if r["node_key"] is not None and r["attempt_no"] is not None:
             decided_loop_iters.add((r["node_key"], int(r["attempt_no"])))
 
-
     # Resolve any newly-reachable, undecided gateways to a fixpoint, recording
     # each decision as an append-only event.
     from dibaso_workflows.contracts.engine import format_event_key
@@ -523,7 +544,8 @@ async def materialize_next_tasks(
             gateway_decisions[nk] = target
             event_key = format_event_key(run_id, nk, 0, "GATEWAY_DECISION")
             await emit_run_event(
-                pool, ctx,
+                pool,
+                ctx,
                 tenant_id=tenant_id,
                 run_id=run_id,
                 event_type="GATEWAY_DECISION",
@@ -591,15 +613,24 @@ async def materialize_next_tasks(
                 async with rls_connection(pool, ctx) as conn:
                     row = await conn.fetchrow(
                         sql_loop_insert,
-                        tenant_id, run_id, b, new_iter, b_node.actor_kind,
-                        b_node.assignee_kind, b_node.assignee_ref, max_attempts,
+                        tenant_id,
+                        run_id,
+                        b,
+                        new_iter,
+                        b_node.actor_kind,
+                        b_node.assignee_kind,
+                        b_node.assignee_ref,
+                        max_attempts,
                         json.dumps(retry_policy_json) if retry_policy_json is not None else None,
-                        timeout_seconds, json.dumps(body_input), actor,
+                        timeout_seconds,
+                        json.dumps(body_input),
+                        actor,
                     )
                 if row is not None:
                     inserted.append(b)
                     await emit_run_event(
-                        pool, ctx,
+                        pool,
+                        ctx,
                         tenant_id=tenant_id,
                         run_id=run_id,
                         task_id=row["task_id"],
@@ -611,7 +642,8 @@ async def materialize_next_tasks(
                         event_key=format_event_key(run_id, b, new_iter, "TASK_QUEUED"),
                     )
             await emit_run_event(
-                pool, ctx,
+                pool,
+                ctx,
                 tenant_id=tenant_id,
                 run_id=run_id,
                 event_type="LOOP_CONTINUE",
@@ -626,7 +658,8 @@ async def materialize_next_tasks(
             if exit_target is not None:
                 gateway_decisions[nk] = exit_target
                 await emit_run_event(
-                    pool, ctx,
+                    pool,
+                    ctx,
                     tenant_id=tenant_id,
                     run_id=run_id,
                     event_type="GATEWAY_DECISION",
@@ -636,7 +669,8 @@ async def materialize_next_tasks(
                     event_key=format_event_key(run_id, nk, cur_iter, "GATEWAY_DECISION"),
                 )
             await emit_run_event(
-                pool, ctx,
+                pool,
+                ctx,
                 tenant_id=tenant_id,
                 run_id=run_id,
                 event_type="LOOP_EXIT",
@@ -651,7 +685,6 @@ async def materialize_next_tasks(
     ready = compute_ready_tasks(task_statuses, compiled, gateway_decisions)
     if not ready:
         return inserted
-
 
     sql_insert = """
     INSERT INTO workflow.biz_task_instance
@@ -674,15 +707,9 @@ async def materialize_next_tasks(
         node = compiled.nodes[node_key]
         if not isinstance(node, TaskNode):
             continue
-        retry_policy_json = (
-            node.retry_policy.model_dump() if node.retry_policy else None
-        )
-        timeout_seconds = (
-            node.timeout_policy.timeout_seconds if node.timeout_policy else None
-        )
-        max_attempts = (
-            node.retry_policy.max_attempts if node.retry_policy else 3
-        )
+        retry_policy_json = node.retry_policy.model_dump() if node.retry_policy else None
+        timeout_seconds = node.timeout_policy.timeout_seconds if node.timeout_policy else None
+        max_attempts = node.retry_policy.max_attempts if node.retry_policy else 3
         # Canonical task-input envelope (FIT-GAP-03): identical shape for root
         # and downstream tasks so handlers do not special-case position.
         input_json = build_task_input_envelope(
@@ -695,19 +722,31 @@ async def materialize_next_tasks(
         async with rls_connection(pool, ctx) as conn:
             row = await conn.fetchrow(
                 sql_insert,
-                tenant_id, run_id, node_key, 0, "QUEUED", node.actor_kind,
-                node.assignee_kind, node.assignee_ref,
+                tenant_id,
+                run_id,
+                node_key,
+                0,
+                "QUEUED",
+                node.actor_kind,
+                node.assignee_kind,
+                node.assignee_ref,
                 max_attempts,
                 json.dumps(retry_policy_json) if retry_policy_json is not None else None,
                 timeout_seconds,
-                json.dumps(input_json), actor,
+                json.dumps(input_json),
+                actor,
             )
             if row is None:
                 continue
             event_key = format_event_key(run_id, node_key, 0, "TASK_QUEUED")
             await conn.execute(
-                sql_event_task, tenant_id, run_id, row["task_id"],
-                actor, event_key, node_key,
+                sql_event_task,
+                tenant_id,
+                run_id,
+                row["task_id"],
+                actor,
+                event_key,
+                node_key,
             )
             inserted.append(node_key)
 

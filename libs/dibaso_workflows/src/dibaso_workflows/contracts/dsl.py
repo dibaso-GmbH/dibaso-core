@@ -1,14 +1,14 @@
 from __future__ import annotations
+
 """Pydantic models for the workflow definition DSL."""
 
-from typing import Annotated, Any, Literal, Union
-
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from typing import Annotated, Any, Literal
 
 from dibaso_common.errors import AppError
-
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 # ── Policies ─────────────────────────────────────────────────────────────────
+
 
 class RetryPolicy(BaseModel):
     model_config = ConfigDict(frozen=True)
@@ -28,6 +28,7 @@ class TimeoutPolicy(BaseModel):
 
 class AITaskBudget(BaseModel):
     """Per-task budget for AI calls (deterministic, audit-friendly)."""
+
     model_config = ConfigDict(frozen=True)
 
     max_tokens: int = 512
@@ -39,6 +40,7 @@ class AITaskBudget(BaseModel):
 
 class OutputSchemaRef(BaseModel):
     """JSON-schema contract enforced on AI structured outputs."""
+
     model_config = ConfigDict(frozen=True)
 
     name: str
@@ -51,6 +53,7 @@ class ToolBudget(BaseModel):
     The loop fails closed (WF_AGENT_TOOL_BUDGET_EXCEEDED) once any bound is
     hit, so an agent can never run unbounded.
     """
+
     model_config = ConfigDict(frozen=True)
 
     max_tool_calls: int = 8
@@ -62,12 +65,15 @@ class ToolBudget(BaseModel):
 
 # ── Node types ───────────────────────────────────────────────────────────────
 
+
 class TaskNode(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     node_type: Literal["task"] = "task"
     node_key: str
-    task_kind: Literal["human_form", "agent_tool", "system_step", "robot_call", "external_call", "ai_step"]
+    task_kind: Literal[
+        "human_form", "agent_tool", "system_step", "robot_call", "external_call", "ai_step"
+    ]
     actor_kind: str
     assignee_kind: str | None = None
     assignee_ref: str | None = None
@@ -119,12 +125,13 @@ class SubworkflowNode(BaseModel):
 
 
 NodeUnion = Annotated[
-    Union[TaskNode, GatewayNode, TimerNode, SubworkflowNode],
+    TaskNode | GatewayNode | TimerNode | SubworkflowNode,
     Field(discriminator="node_type"),
 ]
 
 
 # ── Edges ────────────────────────────────────────────────────────────────────
+
 
 class Edge(BaseModel):
     model_config = ConfigDict(frozen=True)
@@ -136,6 +143,7 @@ class Edge(BaseModel):
 
 # ── Schedule ─────────────────────────────────────────────────────────────────
 
+
 class ScheduleConfig(BaseModel):
     model_config = ConfigDict(frozen=True)
 
@@ -145,6 +153,7 @@ class ScheduleConfig(BaseModel):
 
 
 # ── Top-level definition ────────────────────────────────────────────────────
+
 
 class WorkflowDefinitionDSL(BaseModel):
     """Root model for a workflow definition YAML document."""
@@ -158,7 +167,7 @@ class WorkflowDefinitionDSL(BaseModel):
     edges: list[Edge]
 
     @model_validator(mode="after")
-    def _validate_graph(self) -> "WorkflowDefinitionDSL":
+    def _validate_graph(self) -> WorkflowDefinitionDSL:
         node_keys = {n.node_key for n in self.nodes}
 
         # Check unique node keys

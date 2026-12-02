@@ -1,4 +1,5 @@
 from __future__ import annotations
+
 """Engine-neutral approval substrate (plan 170 A3).
 
 These dataclasses are the reusable vocabulary for *any* approval workflow —
@@ -13,9 +14,9 @@ Discipline (same as ``contracts/engine.py``):
     etag, never by a mutable blob path.
 """
 
-from dataclasses import dataclass, field
-from typing import Any, Literal, Mapping
-
+from collections.abc import Mapping
+from dataclasses import dataclass
+from typing import Any, Literal
 
 ApprovalVerdict = Literal["approved", "rejected"]
 
@@ -29,8 +30,8 @@ class ApprovalSubject:
     """
 
     subject_urn: str
-    subject_kind: str            # e.g. "extension", "invoice", "rag_document"
-    subject_digest: str          # content digest / version / etag — immutable ref
+    subject_kind: str  # e.g. "extension", "invoice", "rag_document"
+    subject_digest: str  # content digest / version / etag — immutable ref
     tenant_id: str
     requested_by: str
 
@@ -44,7 +45,7 @@ class ApprovalSubject:
         }
 
     @classmethod
-    def from_dict(cls, data: Mapping[str, Any]) -> "ApprovalSubject":
+    def from_dict(cls, data: Mapping[str, Any]) -> ApprovalSubject:
         return cls(
             subject_urn=str(data["subject_urn"]),
             subject_kind=str(data["subject_kind"]),
@@ -64,7 +65,7 @@ class ApprovalDecision:
 
     decision: ApprovalVerdict
     decided_by: str
-    decided_at: str              # ISO-8601 timestamp (string for portability)
+    decided_at: str  # ISO-8601 timestamp (string for portability)
     reason: str | None = None
     evidence_ref: str | None = None
 
@@ -78,7 +79,7 @@ class ApprovalDecision:
         }
 
     @classmethod
-    def from_dict(cls, data: Mapping[str, Any]) -> "ApprovalDecision":
+    def from_dict(cls, data: Mapping[str, Any]) -> ApprovalDecision:
         decision = str(data["decision"])
         if decision not in ("approved", "rejected"):
             raise ValueError(f"invalid approval decision: {decision!r}")
@@ -87,9 +88,7 @@ class ApprovalDecision:
             decided_by=str(data["decided_by"]),
             decided_at=str(data["decided_at"]),
             reason=(None if data.get("reason") is None else str(data["reason"])),
-            evidence_ref=(
-                None if data.get("evidence_ref") is None else str(data["evidence_ref"])
-            ),
+            evidence_ref=(None if data.get("evidence_ref") is None else str(data["evidence_ref"])),
         )
 
     @property
@@ -121,15 +120,13 @@ class ApprovalPolicySnapshot:
         }
 
     @classmethod
-    def from_dict(cls, data: Mapping[str, Any]) -> "ApprovalPolicySnapshot":
+    def from_dict(cls, data: Mapping[str, Any]) -> ApprovalPolicySnapshot:
         return cls(
             policy_id=str(data["policy_id"]),
             policy_version=str(data["policy_version"]),
             approver_role=str(data["approver_role"]),
             require_distinct_approver=bool(data.get("require_distinct_approver", False)),
-            due_seconds=(
-                None if data.get("due_seconds") is None else int(data["due_seconds"])
-            ),
+            due_seconds=(None if data.get("due_seconds") is None else int(data["due_seconds"])),
         )
 
 

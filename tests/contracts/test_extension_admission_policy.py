@@ -6,10 +6,10 @@ the verdict + reason codes MUST match the mirror (parity). When ``opa`` is
 absent the live conformance is skipped (mirrors ``DIBASO_AI_LIVE`` gating),
 but the mirror is always exercised.
 """
+
 from __future__ import annotations
 
 import pytest
-
 from dibaso_composition.admission import (
     ExtensionAdmissionInput,
     evaluate_admission,
@@ -51,9 +51,7 @@ def test_clean_capsule_allows() -> None:
 
 
 def test_duplicate_namespace_is_deny() -> None:
-    d = evaluate_admission_python(
-        _clean_input(i18n=I18nFacts(namespace_collisions=["customer."]))
-    )
+    d = evaluate_admission_python(_clean_input(i18n=I18nFacts(namespace_collisions=["customer."])))
     assert d.verdict == "DENY"
     assert "EXT_NAMESPACE_COLLISION" in d.reason_codes()
 
@@ -75,9 +73,7 @@ def test_framework_object_mutation_is_deny() -> None:
 
 
 def test_inprocess_python_is_deny() -> None:
-    d = evaluate_admission_python(
-        _clean_input(artifacts=ArtifactFacts(has_inprocess_python=True))
-    )
+    d = evaluate_admission_python(_clean_input(artifacts=ArtifactFacts(has_inprocess_python=True)))
     assert d.verdict == "DENY"
     assert "EXT_INPROCESS_CODE_FORBIDDEN" in d.reason_codes()
 
@@ -125,9 +121,7 @@ def test_production_requires_signature_and_sbom() -> None:
 
 
 def test_missing_uninstall_path_is_deny() -> None:
-    d = evaluate_admission_python(
-        _clean_input(lifecycle=LifecycleFacts(has_uninstall_path=False))
-    )
+    d = evaluate_admission_python(_clean_input(lifecycle=LifecycleFacts(has_uninstall_path=False)))
     assert d.verdict == "DENY"
     assert "EXT_UNINSTALL_PATH_REQUIRED" in d.reason_codes()
 
@@ -140,9 +134,7 @@ def test_backfill_is_warn_not_deny() -> None:
 
 def test_deny_wins_over_warn() -> None:
     d = evaluate_admission_python(
-        _clean_input(
-            sql=SqlFacts(has_backfill=True, out_of_schema_objects=["public.x"])
-        )
+        _clean_input(sql=SqlFacts(has_backfill=True, out_of_schema_objects=["public.x"]))
     )
     assert d.verdict == "DENY"
 
@@ -162,7 +154,9 @@ _OPA_FIXTURES = [
 ]
 
 
-@pytest.mark.skipif(not opa_available(), reason="opa binary not installed; skipping live Rego parity")
+@pytest.mark.skipif(
+    not opa_available(), reason="opa binary not installed; skipping live Rego parity"
+)
 @pytest.mark.parametrize("inp", _OPA_FIXTURES)
 def test_opa_matches_python_mirror(inp: ExtensionAdmissionInput) -> None:
     opa_decision = evaluate_admission(inp, prefer_opa=True)

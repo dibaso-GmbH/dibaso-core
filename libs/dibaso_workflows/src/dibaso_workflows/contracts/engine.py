@@ -1,4 +1,5 @@
 from __future__ import annotations
+
 """Engine-neutral contracts shared by the native runtime and any future adapter.
 
 These types are the ONLY legal coupling between the native and any adapter
@@ -15,9 +16,8 @@ import json
 import re
 import uuid
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime
 from typing import Any, Literal
-
 
 # ---------------------------------------------------------------------------
 # Idempotency
@@ -63,6 +63,7 @@ SUPPORTED_RUNTIMES: frozenset[str] = frozenset({"native", "temporal"})
 # ---------------------------------------------------------------------------
 # Task input / result contracts (engine-neutral)
 # ---------------------------------------------------------------------------
+
 
 @dataclass(frozen=True, slots=True)
 class TaskInput:
@@ -125,6 +126,7 @@ class TaskResult:
 # Event projection contract
 # ---------------------------------------------------------------------------
 
+
 @dataclass(frozen=True, slots=True)
 class EventProjection:
     """The append-only event row, engine-agnostic."""
@@ -144,14 +146,13 @@ class EventProjection:
             return self.event_key
         if self.node_key is None:
             raise ValueError("event_key requires node_key")
-        return format_event_key(
-            self.run_id, self.node_key, self.attempt_no, self.event_type
-        )
+        return format_event_key(self.run_id, self.node_key, self.attempt_no, self.event_type)
 
 
 # ---------------------------------------------------------------------------
 # Compiled snapshot — engine-neutral view of CompiledWorkflow
 # ---------------------------------------------------------------------------
+
 
 @dataclass(frozen=True, slots=True)
 class CompiledSnapshot:
@@ -198,11 +199,23 @@ def compute_definition_hash(definition_yaml: str) -> str:
 
 # Field names that may never appear inside a workflow snapshot, task input,
 # or event payload. Matching is exact key match, case-insensitive.
-FORBIDDEN_SECRET_FIELDS: frozenset[str] = frozenset({
-    "password", "passwd", "secret", "api_key", "apikey", "access_token",
-    "refresh_token", "private_key", "client_secret", "bearer_token",
-    "authorization", "auth_token", "session_token",
-})
+FORBIDDEN_SECRET_FIELDS: frozenset[str] = frozenset(
+    {
+        "password",
+        "passwd",
+        "secret",
+        "api_key",
+        "apikey",
+        "access_token",
+        "refresh_token",
+        "private_key",
+        "client_secret",
+        "bearer_token",
+        "authorization",
+        "auth_token",
+        "session_token",
+    }
+)
 
 DEFAULT_INLINE_PAYLOAD_LIMIT_BYTES = 256 * 1024  # 256 KiB
 
@@ -248,6 +261,7 @@ def assert_payload_size(
 # ---------------------------------------------------------------------------
 # Signal / submit / state envelope shapes
 # ---------------------------------------------------------------------------
+
 
 @dataclass(frozen=True, slots=True)
 class SignalEnvelope:

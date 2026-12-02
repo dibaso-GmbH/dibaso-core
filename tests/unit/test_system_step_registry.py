@@ -1,8 +1,8 @@
 """A1 unit tests — pluggable system_step handler registry."""
+
 from __future__ import annotations
 
 import pytest
-
 from dibaso_common.errors import AppError
 from dibaso_workflows.contracts.engine import build_task_input_envelope
 from dibaso_workflows.executors.system_step import (
@@ -43,7 +43,10 @@ async def test_dispatch_by_purpose_returns_handler_dict():
 
     result = await SystemStepExecutor().execute(
         _task("extension.static_admission", run_input={"capsule": "x"}),
-        {}, {}, None, None,
+        {},
+        {},
+        None,
+        None,
     )
     assert result.output_json == {"verdict": "ALLOW", "echo": {"capsule": "x"}}
     assert result.waiting_status is None

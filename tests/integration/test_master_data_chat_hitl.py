@@ -2,13 +2,11 @@ from __future__ import annotations
 
 import uuid
 
+import agent_api.main as agent_main
 import httpx
 import pytest
-
-from dibaso_examples.rust_hooks import _cologne_phonetic as _cologne
-
-import agent_api.main as agent_main
 from agent_api.master_data_chat import set_pool as set_chat_pool
+from dibaso_examples.rust_hooks import _cologne_phonetic as _cologne
 
 
 @pytest.mark.integration
@@ -62,11 +60,16 @@ async def test_master_data_chat_hitl_duplicate_review_flow(pg_pool, tenant_seed,
         payload = first.json()
         assert payload["status"] == "awaiting_user_confirmation"
         response_id = payload["response_id"]
-        assert payload["confirmation_required"]["options"] == ["create_new_at_new_location", "cancel"]
+        assert payload["confirmation_required"]["options"] == [
+            "create_new_at_new_location",
+            "cancel",
+        ]
 
         # R4-T3: verify match scoring evidence is present in HITL response
         evidence_types = {e["type"] for e in payload.get("evidence", [])}
-        assert "match_scoring" in evidence_types, "HITL response must include match_scoring evidence"
+        assert "match_scoring" in evidence_types, (
+            "HITL response must include match_scoring evidence"
+        )
         scoring_evidence = next(e for e in payload["evidence"] if e["type"] == "match_scoring")
         assert "match_score" in scoring_evidence
         assert "match_routing" in scoring_evidence
@@ -75,7 +78,9 @@ async def test_master_data_chat_hitl_duplicate_review_flow(pg_pool, tenant_seed,
         assert "address_score" in scoring_evidence
 
         async with pg_pool.acquire() as verify_conn:
-            await verify_conn.execute("SELECT set_config('app.tenant_id', $1, true)", str(tenant_id))
+            await verify_conn.execute(
+                "SELECT set_config('app.tenant_id', $1, true)", str(tenant_id)
+            )
             hitl_row = await verify_conn.fetchrow(
                 "SELECT status, payload FROM workflow.hitl_request WHERE tenant_id = $1 AND response_id = $2::uuid",
                 tenant_id,

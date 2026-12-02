@@ -3,20 +3,18 @@
 Exercises the deterministic create → ambiguity detection → HITL review → commit
 flow through core_api and agent_api REST endpoints.
 """
+
 from __future__ import annotations
 
 import uuid
 
+import agent_api.main as agent_main
+import core_api.main as core_main
 import httpx
 import pytest
-
-from dibaso_examples.rust_hooks import _cologne_phonetic as _cologne
-
-import core_api.main as core_main
-import agent_api.main as agent_main
 from agent_api.master_data_chat import set_pool as set_chat_pool
 from dibaso_examples.master_data import set_pool as set_master_data_pool
-
+from dibaso_examples.rust_hooks import _cologne_phonetic as _cologne
 
 # ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -232,9 +230,7 @@ async def test_stewardship_hitl_chat_flow(pg_pool, tenant_seed, dev_auth_headers
 
     # Verify hitl_request is APPROVED
     async with pg_pool.acquire() as verify_conn:
-        await verify_conn.execute(
-            "SELECT set_config('app.tenant_id', $1, true)", str(tenant_id)
-        )
+        await verify_conn.execute("SELECT set_config('app.tenant_id', $1, true)", str(tenant_id))
         hitl_row = await verify_conn.fetchrow(
             "SELECT status FROM workflow.hitl_request "
             "WHERE tenant_id = $1 AND response_id = $2::uuid",
@@ -249,7 +245,9 @@ async def test_stewardship_hitl_chat_flow(pg_pool, tenant_seed, dev_auth_headers
 
 @pytest.mark.integration
 @pytest.mark.asyncio
-async def test_stewardship_address_collision_links_existing_location(pg_pool, tenant_seed, dev_auth_headers):
+async def test_stewardship_address_collision_links_existing_location(
+    pg_pool, tenant_seed, dev_auth_headers
+):
     """Different person at the same normalized address links to the existing location."""
     tenant_id = uuid.uuid4()
     await tenant_seed(tenant_id)

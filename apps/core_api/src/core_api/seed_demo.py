@@ -34,7 +34,7 @@ def _discover_seed_files() -> list[Path]:
     for manifest_path in sorted(_EXAMPLES_ROOT.glob("*/extension.manifest.json")):
         try:
             manifest = json.loads(manifest_path.read_text())
-        except (OSError, json.JSONDecodeError):
+        except OSError, json.JSONDecodeError:
             continue
         rel = (manifest.get("artifacts") or {}).get("demo_seed")
         if not rel:

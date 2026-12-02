@@ -1,11 +1,13 @@
 from __future__ import annotations
-from dibaso_common.observability import log_call
 
 import time
+from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Any, Mapping
+from typing import Any
 
 import httpx
+
+from dibaso_common.observability import log_call
 
 from ..errors import AppError
 

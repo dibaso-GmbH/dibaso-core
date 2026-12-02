@@ -3,12 +3,12 @@
 Asserts the canonical set exists, contains the two append-only tables,
 and that the rewrite-safe wrapper actually filters them out.
 """
+
 from __future__ import annotations
 
 from unittest.mock import AsyncMock
 
 import pytest
-
 from dibaso_ui_runtime.fk_discovery import (
     APPEND_ONLY_TABLES,
     FkChild,
@@ -44,9 +44,7 @@ async def test_rewrite_wrapper_filters_append_only_tables(monkeypatch) -> None:
     async def fake_discover(conn, schema, table):  # noqa: ARG001
         return rows
 
-    monkeypatch.setattr(
-        "dibaso_ui_runtime.fk_discovery.discover_fk_children", fake_discover
-    )
+    monkeypatch.setattr("dibaso_ui_runtime.fk_discovery.discover_fk_children", fake_discover)
     result = await discover_fk_children_for_rewrite(AsyncMock(), "mdm", "party")
     names = {(c.child_schema, c.child_table) for c in result}
     assert names == {("mdm", "customer_profile_ext"), ("mdm", "address")}

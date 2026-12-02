@@ -14,11 +14,11 @@ control it without a database. The default resolver reads
 from __future__ import annotations
 
 import os
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 from urllib.parse import urlparse
 
 from dibaso_common.errors import AppError
-
 from dibaso_workflows.executors.tool_registry import ToolSpec, register_agent_tool
 
 # Resolver: tenant_id -> set of allowed hostnames. Injectable for tests.
@@ -97,7 +97,11 @@ WEB_SEARCH_SPEC = ToolSpec(
     name="web.search",
     title="Search the web",
     description="Search the web through an allowlisted search provider (read-only).",
-    input_schema={"type": "object", "properties": {"query": {"type": "string"}, "provider_url": {"type": "string"}}, "required": ["query"]},
+    input_schema={
+        "type": "object",
+        "properties": {"query": {"type": "string"}, "provider_url": {"type": "string"}},
+        "required": ["query"],
+    },
     output_schema={"type": "object"},
     capability="read_only",
     requires_human_approval=False,

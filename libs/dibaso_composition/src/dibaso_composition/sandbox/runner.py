@@ -68,8 +68,7 @@ class SandboxRunner(Protocol):
         """True iff the gVisor (``runsc``) runtime is registered with Docker."""
         ...
 
-    async def run(self, spec: SandboxRunSpec) -> SandboxResult:
-        ...
+    async def run(self, spec: SandboxRunSpec) -> SandboxResult: ...
 
 
 _MAX_TAIL_BYTES = 64 * 1024
@@ -103,7 +102,9 @@ class DockerSandboxRunner:
             self._client = docker.from_env()
             return self._client
         except Exception as exc:  # pragma: no cover - requires Docker
-            raise AppError("WF_AGENT_SHELL_SANDBOX_FAILED", meta={"reason": "docker_unreachable"}) from exc
+            raise AppError(
+                "WF_AGENT_SHELL_SANDBOX_FAILED", meta={"reason": "docker_unreachable"}
+            ) from exc
 
     def runtime_available(self) -> bool:
         try:
@@ -116,7 +117,9 @@ class DockerSandboxRunner:
         except Exception:  # pragma: no cover - requires Docker
             return False
 
-    async def run(self, spec: SandboxRunSpec) -> SandboxResult:  # pragma: no cover - requires Docker + runsc
+    async def run(
+        self, spec: SandboxRunSpec
+    ) -> SandboxResult:  # pragma: no cover - requires Docker + runsc
         import time
 
         if not self.runtime_available():
@@ -173,9 +176,17 @@ class FakeSandboxRunner:
     Records the run-spec it was given so tests can assert the lockdown config.
     """
 
-    def __init__(self, *, runsc_available: bool = True, result: SandboxResult | None = None, raise_timeout: bool = False) -> None:
+    def __init__(
+        self,
+        *,
+        runsc_available: bool = True,
+        result: SandboxResult | None = None,
+        raise_timeout: bool = False,
+    ) -> None:
         self._runsc_available = runsc_available
-        self._result = result or SandboxResult(exit_code=0, stdout_tail="ok", stderr_tail="", duration_ms=5, truncated=False)
+        self._result = result or SandboxResult(
+            exit_code=0, stdout_tail="ok", stderr_tail="", duration_ms=5, truncated=False
+        )
         self._raise_timeout = raise_timeout
         self.last_spec: SandboxRunSpec | None = None
         self.removed = False

@@ -27,36 +27,48 @@ manager::
     with logged_block("db.bulk_import", payload={"rows": len(rows)}):
         bulk_import(rows)
 """
+
 from __future__ import annotations
 
 import functools
 import inspect
 import logging
 import time
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from typing import Any, Awaitable, Callable, Iterator, TypeVar
+from typing import Any, TypeVar
 
 from ..settings import get_setting
 
 T = TypeVar("T")
 
 _log = logging.getLogger("dibaso.calls")
-_global_call_log_level = logging.getLevelNamesMapping().get(get_setting("DIBASO_CALL_LOG_LEVEL", "INFO").upper(), logging.INFO)
+_global_call_log_level = logging.getLevelNamesMapping().get(
+    get_setting("DIBASO_CALL_LOG_LEVEL", "INFO").upper(), logging.INFO
+)
 
 
 def _app_error_cls() -> type:
     """Lazy import to avoid a circular dependency with :mod:`dibaso_common.errors`."""
     from ..errors import AppError
+
     return AppError
 
 
-def _emit(level: int, event: str, message: str, *, payload: dict[str, Any] | None = None,
-          duration_ms: float | None = None, exc_info: bool = False) -> None:
+def _emit(
+    level: int,
+    event: str,
+    message: str,
+    *,
+    payload: dict[str, Any] | None = None,
+    duration_ms: float | None = None,
+    exc_info: bool = False,
+) -> None:
     if level < _global_call_log_level:
         return
     if not _log.isEnabledFor(level):
         return
-        
+
     extra: dict[str, Any] = {"event": event}
     if payload is not None:
         extra["payload"] = payload
@@ -65,9 +77,13 @@ def _emit(level: int, event: str, message: str, *, payload: dict[str, Any] | Non
     _log.log(level, message, extra=extra, exc_info=exc_info)
 
 
-def log_call(event: str, *, level_start: int = logging.INFO,
-             level_end: int = logging.INFO,
-             level_error: int = logging.ERROR) -> Callable[[Callable[..., T]], Callable[..., T]]:
+def log_call(
+    event: str,
+    *,
+    level_start: int = logging.INFO,
+    level_end: int = logging.INFO,
+    level_error: int = logging.ERROR,
+) -> Callable[[Callable[..., T]], Callable[..., T]]:
     """Decorator that emits structured start/end/error log records.
 
     Works on both ``def`` and ``async def`` callables. The emitted log
@@ -75,10 +91,12 @@ def log_call(event: str, *, level_start: int = logging.INFO,
     ``<event>.error``), enabling agents to reconstruct call timelines
     from the JSON log stream.
     """
+
     def decorator(func: Callable[..., Any]) -> Callable[..., Any]:
         is_coro = inspect.iscoroutinefunction(func)
 
         if is_coro:
+
             @functools.wraps(func)
             async def async_wrapper(*args: Any, **kwargs: Any) -> Any:
                 _emit(level_start, f"{event}.start", f"{event} start")
@@ -87,15 +105,25 @@ def log_call(event: str, *, level_start: int = logging.INFO,
                     result = await func(*args, **kwargs)
                 except _app_error_cls() as exc:
                     dur = (time.perf_counter() - t0) * 1000
-                    _emit(level_error, f"{event}.error", f"{event} failed",
-                          payload={"error_code": exc.code, "meta": dict(exc.meta or {})},
-                          duration_ms=dur, exc_info=False)
+                    _emit(
+                        level_error,
+                        f"{event}.error",
+                        f"{event} failed",
+                        payload={"error_code": exc.code, "meta": dict(exc.meta or {})},
+                        duration_ms=dur,
+                        exc_info=False,
+                    )
                     raise
                 except Exception:
                     dur = (time.perf_counter() - t0) * 1000
-                    _emit(level_error, f"{event}.error", f"{event} failed",
-                          payload={"error_code": "UNHANDLED"}, duration_ms=dur,
-                          exc_info=True)
+                    _emit(
+                        level_error,
+                        f"{event}.error",
+                        f"{event} failed",
+                        payload={"error_code": "UNHANDLED"},
+                        duration_ms=dur,
+                        exc_info=True,
+                    )
                     raise
                 dur = (time.perf_counter() - t0) * 1000
                 _emit(level_end, f"{event}.end", f"{event} ok", duration_ms=dur)
@@ -111,15 +139,25 @@ def log_call(event: str, *, level_start: int = logging.INFO,
                 result = func(*args, **kwargs)
             except _app_error_cls() as exc:
                 dur = (time.perf_counter() - t0) * 1000
-                _emit(level_error, f"{event}.error", f"{event} failed",
-                      payload={"error_code": exc.code, "meta": dict(exc.meta or {})},
-                      duration_ms=dur, exc_info=False)
+                _emit(
+                    level_error,
+                    f"{event}.error",
+                    f"{event} failed",
+                    payload={"error_code": exc.code, "meta": dict(exc.meta or {})},
+                    duration_ms=dur,
+                    exc_info=False,
+                )
                 raise
             except Exception:
                 dur = (time.perf_counter() - t0) * 1000
-                _emit(level_error, f"{event}.error", f"{event} failed",
-                      payload={"error_code": "UNHANDLED"}, duration_ms=dur,
-                      exc_info=True)
+                _emit(
+                    level_error,
+                    f"{event}.error",
+                    f"{event} failed",
+                    payload={"error_code": "UNHANDLED"},
+                    duration_ms=dur,
+                    exc_info=True,
+                )
                 raise
             dur = (time.perf_counter() - t0) * 1000
             _emit(level_end, f"{event}.end", f"{event} ok", duration_ms=dur)
@@ -139,14 +177,24 @@ def logged_block(event: str, *, payload: dict[str, Any] | None = None) -> Iterat
         yield
     except _app_error_cls() as exc:
         dur = (time.perf_counter() - t0) * 1000
-        _emit(logging.ERROR, f"{event}.error", f"{event} failed",
-              payload={"error_code": exc.code, "meta": dict(exc.meta or {})},
-              duration_ms=dur)
+        _emit(
+            logging.ERROR,
+            f"{event}.error",
+            f"{event} failed",
+            payload={"error_code": exc.code, "meta": dict(exc.meta or {})},
+            duration_ms=dur,
+        )
         raise
     except Exception:
         dur = (time.perf_counter() - t0) * 1000
-        _emit(logging.ERROR, f"{event}.error", f"{event} failed",
-              payload={"error_code": "UNHANDLED"}, duration_ms=dur, exc_info=True)
+        _emit(
+            logging.ERROR,
+            f"{event}.error",
+            f"{event} failed",
+            payload={"error_code": "UNHANDLED"},
+            duration_ms=dur,
+            exc_info=True,
+        )
         raise
     dur = (time.perf_counter() - t0) * 1000
     _emit(logging.INFO, f"{event}.end", f"{event} ok", duration_ms=dur)

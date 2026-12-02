@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-
 from unittest.mock import AsyncMock
 
 from dibaso_enterprise_core_contracts import (

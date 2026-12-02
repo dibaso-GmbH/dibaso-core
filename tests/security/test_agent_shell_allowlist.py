@@ -1,8 +1,8 @@
 """H3 — shell.run argv allowlist + injection inertness."""
+
 from __future__ import annotations
 
 import pytest
-
 from dibaso_common.errors import AppError
 from dibaso_composition.sandbox import FakeSandboxRunner, SandboxResult
 from dibaso_composition.sandbox.shell_tool import (
@@ -30,7 +30,13 @@ def runner():
 @pytest.mark.asyncio
 async def test_command_not_on_allowlist_is_rejected(runner):
     with pytest.raises(AppError, match="WF_AGENT_SHELL_COMMAND_NOT_ALLOWED"):
-        await invoke_agent_tool("shell.run", arguments={"command": "rm", "args": ["-rf", "/"]}, tenant_id="t1", ctx=None, pool=None)
+        await invoke_agent_tool(
+            "shell.run",
+            arguments={"command": "rm", "args": ["-rf", "/"]},
+            tenant_id="t1",
+            ctx=None,
+            pool=None,
+        )
     # Nothing ran.
     assert runner.last_spec is None
 

@@ -2,14 +2,11 @@
 
 from __future__ import annotations
 
-from dibaso_common.observability import log_call
-
 import hashlib
 from uuid import UUID
 
 import asyncpg
-
-from dibaso_query_contracts.models import QueryContract
+from dibaso_common.observability import log_call
 
 from .cache import QueryCache
 from .repository import load_approved_queries, load_query
@@ -50,16 +47,14 @@ class RuntimeLoader:
         contract = await load_query(self._pool, snapshot_id, query_key)
         if not contract:
             raise KeyError(
-                f"No approved query contract found for "
-                f"snapshot={snapshot_id}, key={query_key}"
+                f"No approved query contract found for snapshot={snapshot_id}, key={query_key}"
             )
 
         # 3. Verify integrity
         computed = hashlib.sha256(contract.sql_text.encode()).hexdigest()
         if computed != contract.sha256:
             raise IntegrityError(
-                f"SHA-256 mismatch for {query_key}: "
-                f"expected {contract.sha256}, got {computed}"
+                f"SHA-256 mismatch for {query_key}: expected {contract.sha256}, got {computed}"
             )
 
         # 4. Cache and return

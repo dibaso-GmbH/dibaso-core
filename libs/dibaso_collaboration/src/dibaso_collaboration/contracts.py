@@ -15,15 +15,17 @@ from dibaso_collaboration.models import (
     VisibilityScope,
 )
 
-
 # ── Threads ──────────────────────────────────────────────────────────────────
+
 
 class ThreadCreateRequest(BaseModel):
     resource_urn: str
     thread_kind: ThreadKind = ThreadKind.DISCUSSION
     visibility_scope: VisibilityScope = VisibilityScope.TENANT_INTERNAL
     group_id: uuid.UUID | None = None
-    initial_comment: str | None = Field(default=None, description="Optional first comment body (Markdown)")
+    initial_comment: str | None = Field(
+        default=None, description="Optional first comment body (Markdown)"
+    )
 
 
 class ThreadResponse(BaseModel):
@@ -40,6 +42,7 @@ class ThreadResponse(BaseModel):
 
 
 # ── Comments ─────────────────────────────────────────────────────────────────
+
 
 class CommentCreateRequest(BaseModel):
     thread_id: uuid.UUID
@@ -62,6 +65,7 @@ class CommentResponse(BaseModel):
 
 
 # ── Annotations ──────────────────────────────────────────────────────────────
+
 
 class AnnotationCreateRequest(BaseModel):
     resource_urn: str
@@ -88,6 +92,7 @@ class AnnotationResponse(BaseModel):
 
 # ── Inbox ────────────────────────────────────────────────────────────────────
 
+
 class InboxItemResponse(BaseModel):
     inbox_id: uuid.UUID
     tenant_id: uuid.UUID
@@ -110,6 +115,7 @@ class InboxMarkReadRequest(BaseModel):
 
 
 # ── Groups ───────────────────────────────────────────────────────────────────
+
 
 class GroupCreateRequest(BaseModel):
     group_type: str
@@ -134,6 +140,7 @@ class GroupResponse(BaseModel):
 
 
 # ── Resource Links ───────────────────────────────────────────────────────────
+
 
 class ResourceLinkCreateRequest(BaseModel):
     resource_urn: str
@@ -161,6 +168,7 @@ class ResourceLinkResponse(BaseModel):
 
 
 # ── Notification Events ──────────────────────────────────────────────────────
+
 
 class NotificationEventResponse(BaseModel):
     event_id: uuid.UUID

@@ -12,7 +12,7 @@ from .context import bind_request_context, clear_request_context, new_request_id
 from .metrics import record_http_request
 from .tracing import build_traceparent, extract_or_create_trace_context
 
-_REQUEST_ID_RE = re.compile(r'^[A-Za-z0-9._:-]{8,128}$')
+_REQUEST_ID_RE = re.compile(r"^[A-Za-z0-9._:-]{8,128}$")
 
 
 class RequestContextMiddleware(BaseHTTPMiddleware):
@@ -29,10 +29,14 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
 
     async def dispatch(self, request: Request, call_next):
         started = time.perf_counter()
-        incoming_request_id = self._safe_request_id(request.headers.get(self._cfg.request_id_header))
-        trace = extract_or_create_trace_context(incoming_request_id, request.headers.get('traceparent'))
-        route_obj = request.scope.get('route')
-        path_template = getattr(route_obj, 'path', request.url.path)
+        incoming_request_id = self._safe_request_id(
+            request.headers.get(self._cfg.request_id_header)
+        )
+        trace = extract_or_create_trace_context(
+            incoming_request_id, request.headers.get("traceparent")
+        )
+        route_obj = request.scope.get("route")
+        path_template = getattr(route_obj, "path", request.url.path)
         bind_request_context(
             request_id=trace.request_id,
             trace_id=trace.trace_id,
@@ -48,13 +52,27 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
         status = 500
         try:
             response = await call_next(request)
-            status = getattr(response, 'status_code', 200)
+            status = getattr(response, "status_code", 200)
             response.headers[self._cfg.request_id_header] = trace.request_id
             if self._cfg.trace_response_header:
-                response.headers['traceparent'] = request.state.traceparent
+                response.headers["traceparent"] = request.state.traceparent
             return response
         finally:
             duration = time.perf_counter() - started
-            record_http_request(service=self._service_name, method=request.method, path=path_template, status_code=status, duration_seconds=duration)
-            self._log.info('request_complete', extra={'event': 'request_complete', 'status_code': status, 'duration_ms': round(duration * 1000.0, 3), 'payload': {'path': path_template, 'method': request.method}})
+            record_http_request(
+                service=self._service_name,
+                method=request.method,
+                path=path_template,
+                status_code=status,
+                duration_seconds=duration,
+            )
+            self._log.info(
+                "request_complete",
+                extra={
+                    "event": "request_complete",
+                    "status_code": status,
+                    "duration_ms": round(duration * 1000.0, 3),
+                    "payload": {"path": path_template, "method": request.method},
+                },
+            )
             clear_request_context()

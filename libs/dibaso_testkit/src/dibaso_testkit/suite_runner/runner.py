@@ -1,7 +1,6 @@
 """Suite runner — executes test cases from a parsed SuiteManifest."""
 
 from __future__ import annotations
-from dibaso_common.observability import log_call
 
 import asyncio
 import shlex
@@ -10,8 +9,9 @@ import time
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
-from .manifest import SuiteManifest, TestCase
+from dibaso_common.observability import log_call
 
+from .manifest import SuiteManifest, TestCase
 
 TestStatus = Literal["PASSED", "FAILED", "SKIPPED", "ERROR", "TIMEOUT"]
 

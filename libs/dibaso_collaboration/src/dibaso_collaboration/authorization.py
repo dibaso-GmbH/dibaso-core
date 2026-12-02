@@ -17,7 +17,6 @@ from dibaso_collaboration.models import (
     VisibilityScope,
 )
 
-
 # ── Visibility ordering (most permissive → most restrictive) ─────────────────
 
 _SCOPE_ORDER = {
@@ -60,7 +59,9 @@ def can_access_with_scope(ctx: SecurityContext, scope: VisibilityScope | str) ->
     return True
 
 
-def check_visibility_inheritance(requested_scope: VisibilityScope | str, resource_scope: VisibilityScope | str) -> bool:
+def check_visibility_inheritance(
+    requested_scope: VisibilityScope | str, resource_scope: VisibilityScope | str
+) -> bool:
     """Check that *requested_scope* is equal to or stricter than *resource_scope*.
 
     COLLAB-SEC-001: a thread or comment cannot be more permissive than
@@ -83,6 +84,4 @@ def assert_mention_visibility(
     """
     thread_scope = VisibilityScope(thread_scope)
     if thread_scope in INTERNAL_ONLY_SCOPES and mentioned_principal_type in ("VENDOR", "CUSTOMER"):
-        raise PermissionError(
-            f"Cannot mention an external principal in a {thread_scope} thread"
-        )
+        raise PermissionError(f"Cannot mention an external principal in a {thread_scope} thread")
