@@ -3,7 +3,7 @@
 # Source: CI run 46891383114, job ci-python / integration-docker, read 2026-12-02 via
 # `gh run view --log-failed`. Investigation read-only; nothing run locally.
 
-status: PROPOSED
+status: IN_PROGRESS
 created: 2026-12-02
 parent_plan: "_devel/182_first_ci_run_triage.yaml"
 decision: "User 2026-12-02 (plan 182 Q6): fix in a separate plan, not in PR #25."
@@ -28,6 +28,7 @@ failures:
 
 open_questions:
   Q1: "F2: option a (alembic upgrade in the test, recommended) or b?"
+  answer: "User 2026-12-02: a. Implemented on branch fix/183-integration-test-drift (stacked on PR #25)."
 
 done_when:
   - "ci-python / integration-docker green on main."
