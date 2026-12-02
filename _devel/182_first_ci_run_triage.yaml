@@ -119,6 +119,7 @@ phase_D_third_run:  # CI run 46911836876 (head f8a66b8); approved 2026-12-02: D1
     Q7: "runsc test in CI: (a) install gVisor runsc on the runner in lint-and-tests (official binaries, pinned + sha256; keeps live sandbox coverage in CI), or (b) deselect it in that job and keep it as a required local/staging gate?"
     Q8: "svelte-check errors: (a) fix in this PR, or (b) separate plan with the check step advisory until then?"
     Q9: "Baseline capture (Q3) now: download the security-reports artifact of run 46911837039 and run security_gate.py --update-baseline locally, commit .github/security/baseline.json?"
+  baseline: "Done 2026-12-02: gate replayed with .venv Python 3.14 in a detached worktree at f8a66b8 on the run 46911837039 reports (runner path prefix rewritten to the worktree): 539 findings, 412 fingerprints in .github/security/baseline.json."
 
 follow_ups_separate_plans:  # real findings, not part of making CI green
   - "Dependency vulnerabilities: uv.lock 111 distinct OSV vulns, pnpm 55, Cargo 6 (Dependabot is now on and will open PRs too)."
