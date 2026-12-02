@@ -1,0 +1,23 @@
+# 185 — Free-threaded core-api image cannot install psycopg-binary (plan 182 E2, Q11)
+#
+# Source: CI runs 46920240616 / 46920399621, job free-threaded-smoke, read 2026-12-02 via
+# `gh run view --log-failed`. Nothing run locally.
+
+status: PROPOSED
+created: 2026-12-02
+parent_plan: "_devel/182_first_ci_run_triage.yaml"
+decision: "User 2026-12-02 (plan 182 Q11 a): separate plan; free-threaded-smoke stays advisory."
+
+facts:
+  - "The free-threaded base image (docker/python/Dockerfile.free-threaded) builds and passes its own checks since plan 182 C2/D5."
+  - "core-api-runtime-ft fails at `uv sync --frozen --package dibaso-core-api`: psycopg-binary 3.3.3 has no wheel for the free-threaded ABI cp314t and no source distribution."
+
+options:
+  a: "Install psycopg without the binary wheel in the ft image only: libpq-dev + build-essential in the build stage, compile psycopg[c] (or pure-Python psycopg with libpq5 at runtime); keep psycopg-binary for the default image."
+  b: "Wait for upstream cp314t wheels of psycopg-binary; keep the job advisory and re-check on each psycopg release."
+
+open_questions:
+  Q1: "Option a or b? Option a needs a packaging decision for how the ft image selects psycopg (dependency marker or a separate uv group)."
+
+done_when:
+  - "free-threaded-smoke green; then decide whether it becomes a required check."

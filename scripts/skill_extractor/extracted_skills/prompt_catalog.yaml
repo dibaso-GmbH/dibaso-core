@@ -1,0 +1,47 @@
+- prompt_id: add_customer_linkedin
+  path: docs/agents/examples/add_customer_linkedin_prompt.md
+  purpose: Add a new field to customer contacts called **LinkedIn Profile URL**. It
+    should store a single URL to the person's LinkedIn profile. Show it on the contact
+    information section of the customer detail page. Validate that it is a URL and
+    prefer LinkedIn URLs. Hide it from customer and vendor portals. G
+  depends_on_tools: []
+  workflow_scope: extension_authoring
+- prompt_id: add_customer_list_column
+  path: docs/agents/examples/add_customer_list_column_prompt.md
+  purpose: 'Add the `linkedin_profile_url` field to the **extended customer list**
+    view. Keep it hidden from the default/basic list. Make it visible only to internal
+    users. Add tests for: - metadata appearance in the extended list schema - UI rendering
+    - partner portals still not seeing the field'
+  depends_on_tools: []
+  workflow_scope: extension_authoring
+- prompt_id: add_customer_notes
+  path: docs/agents/examples/add_customer_notes_prompt.md
+  purpose: 'Add a new internal field called **Notes** to Customers. It should be a
+    free-text field for operational comments such as: "Remember to ask them about
+    the shipping ramp before delivery." Show it on the customer detail page under
+    Delivery / Logistics. Internal users can edit it. Hide it from customer a'
+  depends_on_tools: []
+  workflow_scope: extension_authoring
+- prompt_id: add_party_bank_accounts
+  path: docs/agents/examples/add_party_bank_accounts_prompt.md
+  purpose: Add a new master-data extension for customer and vendor bank accounts.
+  depends_on_tools: []
+  workflow_scope: extension_authoring
+- prompt_id: create_customer_master_data_bundle
+  path: docs/agents/examples/create_customer_master_data_bundle_prompt.md
+  purpose: 'Create a bundle called `customer-master-data-pack` that includes: - `customer-notes`
+    - `customer-linkedin-profile` - `party-bank-accounts`'
+  depends_on_tools: []
+  workflow_scope: bundle_authoring
+- prompt_id: customer_master_data_stewardship
+  path: docs/agents/examples/customer_master_data_stewardship_prompt.md
+  purpose: '> **Audience:** AI agents, contributors | **Last reviewed:** 2026-03-19'
+  depends_on_tools:
+  - prompt_guardrails__agent_api__main__chat
+  - prompt_guardrails__enterprise_core_gateway__main__evidence
+  - prompt_guardrails__enterprise_core_gateway__main__search
+  - prompt_guardrails__mcp_server__main__customer_commit_create
+  - prompt_guardrails__mcp_server__main__customer_preview_create
+  - prompt_guardrails__mcp_server__main__customer_resolve_duplicate
+  - prompt_guardrails__mcp_server__main__customer_search
+  workflow_scope: customer_stewardship
