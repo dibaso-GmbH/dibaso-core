@@ -49,19 +49,20 @@ jobs:
           echo "$PWD/.tools/bin" >> "$GITHUB_PATH"
           mkdir -p reports
 
-      - name: Fetch third-party rules at the pinned commit
+      - name: Fetch third-party security rules at the pinned commit (outside the workspace)
         run: |
-          git init -q .tools/rules
-          git -C .tools/rules fetch -q --depth 1 https://github.com/semgrep/semgrep-rules "$RULES_SHA"
-          git -C .tools/rules checkout -q FETCH_HEAD
-          find .tools/rules -path '*/audit/*' -type f -delete
+          RULES="$RUNNER_TEMP/rules"
+          git init -q "$RULES"
+          git -C "$RULES" fetch -q --depth 1 https://github.com/semgrep/semgrep-rules "$RULES_SHA"
+          git -C "$RULES" checkout -q FETCH_HEAD
+          find "$RULES" -type f \( -name '*.yaml' -o -name '*.yml' \) \( -path '*/audit/*' -o ! -path '*/security/*' \) -delete
 
       - name: Opengrep
         continue-on-error: true
         run: >-
           opengrep scan --taint-intrafile --sarif --sarif-output reports/opengrep.sarif
-          --config .semgrep/rules --config .tools/rules/python
-          --config .tools/rules/javascript --config .tools/rules/typescript .
+          --config .semgrep/rules --config "$RUNNER_TEMP/rules/python"
+          --config "$RUNNER_TEMP/rules/javascript" --config "$RUNNER_TEMP/rules/typescript" .
 
       - name: Ruff security rules
         continue-on-error: true

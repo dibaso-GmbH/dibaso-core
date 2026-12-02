@@ -4,6 +4,7 @@ from __future__ import annotations
 from dibaso_common.observability import log_call
 
 import asyncio
+import shlex
 import subprocess
 import time
 from dataclasses import dataclass, field
@@ -68,8 +69,7 @@ def _run_test_case(tc: TestCase) -> TestResult:
     start = time.monotonic()
     try:
         proc = subprocess.run(
-            tc.command,
-            shell=True,
+            shlex.split(tc.command),
             capture_output=True,
             text=True,
             timeout=tc.timeout_seconds,

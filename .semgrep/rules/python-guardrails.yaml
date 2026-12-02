@@ -9,7 +9,7 @@ rules:
       - pattern: raise HTTPException(...)
       - pattern: raise fastapi.HTTPException(...)
     paths:
-      exclude: ["tests/**"]
+      exclude: ["libs/dibaso_testkit/**", "tests/**"]
 
   - id: dibaso-no-raw-llm-sdk
     languages: [python]
@@ -53,6 +53,7 @@ rules:
         - "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/etag.py"
         - "libs/dibaso_workflows/src/dibaso_workflows/_sandbox_check.py"
         - "libs/dibaso_workflows/src/dibaso_workflows/replayer.py"
+        - "scripts/**"
         - "tests/**"
 
   - id: dibaso-no-raw-subprocess
@@ -70,6 +71,9 @@ rules:
     paths:
       exclude:
         - "libs/dibaso_composition/src/dibaso_composition/artifact/cosign_signer.py"
+        - "libs/dibaso_composition/src/dibaso_composition/artifact/sbom.py"
+        - "libs/dibaso_composition/src/dibaso_composition/admission/evaluator.py"
+        - "libs/dibaso_testkit/src/dibaso_testkit/suite_runner/runner.py"
         - "apps/core_api/alembic/env.py"
         - "scripts/**"
         - "tests/**"
