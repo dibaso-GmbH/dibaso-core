@@ -39,12 +39,14 @@ Keep pure Rust logic independent of Python packaging concerns where possible. Bi
 
 ## Building
 
+The crates belong to the single Cargo workspace in the repository root (`Cargo.toml`, `Cargo.lock`), together with the Python bindings.
+
 ```bash
-# Build the Rust workspace
-cargo build --manifest-path crates/Cargo.toml
+# Build the Rust workspace (from the repository root)
+cargo build
 
 # Run Rust tests
-cargo test --manifest-path crates/Cargo.toml
+cargo test -p dibaso_rust_core
 ```
 
 ## Related docs

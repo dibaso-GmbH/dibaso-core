@@ -14,7 +14,7 @@
       "observability_ai_runtime",
       "ux_ui_performance"
     ],
-    "files_scanned_count": 663,
+    "files_scanned_count": 662,
     "tools_extracted_count": 272,
     "tools_rejected_count": 3,
     "tools_flagged_count": 6,
@@ -174,7 +174,6 @@
     "compose/docker-compose.dev-overlay.yml",
     "compose/docker-compose.dev-secure.yml",
     "compose/docker-compose.yml",
-    "crates/Cargo.toml",
     "crates/dibaso_rust_core/src/canonical.rs",
     "crates/dibaso_rust_core/src/lib.rs",
     "crates/dibaso_rust_core/src/logging.rs",

@@ -399,7 +399,6 @@ agent_system:
         - "libs/dibaso_rust_bindings/src/**/*.py"
         - "libs/dibaso_examples/src/dibaso_examples/rust_hooks.py"
         - "Cargo.toml"
-        - "crates/Cargo.toml"
       tool_extraction_focus:
         - "Rust functions exposed via #[pyfunction] or #[pymethods]"
         - "Tools that offload heavy computations (phonetic hashing, normalization) to Rust"
