@@ -2,7 +2,7 @@
 #
 # Source: zizmor report of security run 46911837039, read 2026-12-02. Nothing run locally.
 
-status: OPEN
+status: IN_PROGRESS
 decisions: "User 2026-12-02: approved (second in order). Q1 yes: keep ./ reusable-workflow calls unless GitHub documents the self-repository syntax."
 created: 2026-12-02
 parent_plan: "_devel/182_first_ci_run_triage.yaml"
@@ -32,6 +32,15 @@ steps:
     do: "Apply W1-W5 workflow by workflow (one commit per workflow file)."
   - id: "S2"
     do: "Re-capture the security baseline; zizmor findings drop out."
+
+results:
+  W1: "persist-credentials: false on all 12 checkouts (no workflow pushes, tags or commits)."
+  W2: "e2e-scenarios.yml pinned to the SHAs the other workflows use (checkout v4.3.1, setup-python v5.6.0, setup-uv v5.4.1 instead of v3, setup-node v4.4.0, upload-artifact v4.6.2). Not a zizmor finding but noted: `corepack prepare pnpm@latest` there is unpinned."
+  W3: "release.yml: ref type, version and paths come from env (GITHUB_REF_TYPE, VERSION), no inline ${{ }} in run scripts."
+  W4: "release.yml: workflow level contents: read; build job id-token/attestations write; publish job contents: write."
+  W5: "softprops/action-gh-release replaced by `gh release create` (notes generated, prerelease for tags with '-')."
+  W6: "kept ./ reusable-workflow calls (Q1)."
+  commits: "Three commits (W2, W3-W5, W1) instead of one per workflow file."
 
 open_questions:
   Q1: "W6: adopt only if GitHub documents the syntax, otherwise keep `./` (recommended)?"
