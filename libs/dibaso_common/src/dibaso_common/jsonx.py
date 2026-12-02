@@ -22,10 +22,7 @@ def dumps(obj: Any) -> bytes:
 
 def loads(data: bytes | str) -> Any:
     """Deserialize JSON using orjson when available, else stdlib json."""
-    if isinstance(data, bytes):
-        text = data.decode("utf-8")
-    else:
-        text = data
+    text = data.decode("utf-8") if isinstance(data, bytes) else data
     if orjson is not None:
         return orjson.loads(text)
     return json.loads(text)

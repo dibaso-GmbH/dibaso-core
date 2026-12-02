@@ -83,7 +83,7 @@ async def probe_all_services(
         return_exceptions=True,
     )
     out: dict[str, CapabilityProbeResult] = {}
-    for descriptor, result in zip(descriptors, results):
+    for descriptor, result in zip(descriptors, results, strict=True):
         if isinstance(result, CapabilityProbeResult):
             out[descriptor.service_id] = result
         else:

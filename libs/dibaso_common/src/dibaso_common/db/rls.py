@@ -19,37 +19,32 @@ async def rls_connection(
 
     This uses SET LOCAL so values are scoped to the current transaction.
     """
-    async with pool.acquire() as conn:
-        async with conn.transaction():
-            with start_named_span(
-                "db.rls.bind",
-                attributes={
-                    "db.tenant_hash": str(ctx.tenant_id)[:8] + "…" if ctx.tenant_id else None
-                },
-            ):
-                await conn.execute(
-                    "SELECT set_config('app.tenant_id', $1, true)", str(ctx.tenant_id or "")
-                )
+    async with pool.acquire() as conn, conn.transaction():
+        with start_named_span(
+            "db.rls.bind",
+            attributes={"db.tenant_hash": str(ctx.tenant_id)[:8] + "…" if ctx.tenant_id else None},
+        ):
             await conn.execute(
-                "SELECT set_config('app.principal_id', $1, true)", str(ctx.principal_id or "")
+                "SELECT set_config('app.tenant_id', $1, true)", str(ctx.tenant_id or "")
             )
-            await conn.execute(
-                "SELECT set_config('app.principal_type', $1, true)", ctx.principal_type
-            )
-            await conn.execute(
-                "SELECT set_config('app.tenant_group_id', $1, true)",
-                str(ctx.tenant_group_id or ""),
-            )
-            await conn.execute(
-                "SELECT set_config('app.tenant_ids', $1, true)",
-                ",".join(str(tid) for tid in ctx.tenant_ids),
-            )
-            await conn.execute(
-                "SELECT set_config('app.roles', $1, true)",
-                ",".join(sorted(ctx.roles)),
-            )
-            await conn.execute(
-                "SELECT set_config('app.scopes', $1, true)",
-                ",".join(sorted(ctx.scopes)),
-            )
-            yield conn
+        await conn.execute(
+            "SELECT set_config('app.principal_id', $1, true)", str(ctx.principal_id or "")
+        )
+        await conn.execute("SELECT set_config('app.principal_type', $1, true)", ctx.principal_type)
+        await conn.execute(
+            "SELECT set_config('app.tenant_group_id', $1, true)",
+            str(ctx.tenant_group_id or ""),
+        )
+        await conn.execute(
+            "SELECT set_config('app.tenant_ids', $1, true)",
+            ",".join(str(tid) for tid in ctx.tenant_ids),
+        )
+        await conn.execute(
+            "SELECT set_config('app.roles', $1, true)",
+            ",".join(sorted(ctx.roles)),
+        )
+        await conn.execute(
+            "SELECT set_config('app.scopes', $1, true)",
+            ",".join(sorted(ctx.scopes)),
+        )
+        yield conn

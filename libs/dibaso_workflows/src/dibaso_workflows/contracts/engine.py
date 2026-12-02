@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 """Engine-neutral contracts shared by the native runtime and any future adapter.
 
 These types are the ONLY legal coupling between the native and any adapter
@@ -10,6 +8,8 @@ They are intentionally:
   * Frozen / hashable where it does not break the consumer.
   * Free of secret-bearing fields. See :func:`assert_no_secrets`.
 """
+
+from __future__ import annotations
 
 import hashlib
 import json

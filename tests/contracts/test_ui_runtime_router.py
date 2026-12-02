@@ -8,6 +8,7 @@ against stub plugins, CAPTCHA flows, and alias resolution behaviour.
 
 from __future__ import annotations
 
+import contextlib
 from typing import Any
 from uuid import uuid4
 
@@ -36,7 +37,7 @@ from fastapi.testclient import TestClient
 # so we register them here to keep the contract test self-contained.
 def _register_test_labels() -> None:
     for locale, value in (("en", "Customer"), ("de", "Kunde")):
-        try:
+        with contextlib.suppress(ValueError):
             register_catalog(
                 owner="contract_tests",
                 locale=locale,
@@ -45,9 +46,6 @@ def _register_test_labels() -> None:
                     "customer.entity.title_plural": value + ("s" if locale == "en" else "n"),
                 },
             )
-        except ValueError:
-            # Already registered (test re-import) — safe to ignore.
-            pass
 
 
 _register_test_labels()

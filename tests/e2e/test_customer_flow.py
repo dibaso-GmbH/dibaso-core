@@ -64,7 +64,9 @@ def _json_or_die(status: int, body: bytes, where: str) -> dict | list:
     try:
         return json.loads(body)
     except Exception as e:
-        raise AssertionError(f"{where}: status={status}; expected JSON, got {body[:200]!r} ({e})")
+        raise AssertionError(
+            f"{where}: status={status}; expected JSON, got {body[:200]!r} ({e})"
+        ) from e
 
 
 # ── Steps ──────────────────────────────────────────────────────────

@@ -209,7 +209,7 @@ async def chat(
     try:
         req = ChatRequest.model_validate(body)
     except ValidationError as e:
-        raise AppError("VALIDATION_INVALID_REQUEST", meta={"detail": str(e)})
+        raise AppError("VALIDATION_INVALID_REQUEST", meta={"detail": str(e)}) from e
 
     msg = req.message.strip()
     msg_l = msg.lower()

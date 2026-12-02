@@ -91,7 +91,7 @@ class TestSqlalchemyScan:
         snapshot_id = uuid4()
         try:
             scan_metadata(meta, snapshot_id)
-            assert False, "Should have raised AppError"
+            raise AssertionError("Should have raised AppError")
         except AppError as e:
             assert e.code == "QC_MISSING_COLUMN_INFO"
 

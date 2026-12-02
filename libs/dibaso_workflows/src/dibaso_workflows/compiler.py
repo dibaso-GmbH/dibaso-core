@@ -83,12 +83,15 @@ def compile(definition_yaml: str) -> CompiledWorkflow:
                 },
             )
         # N5 — validate compensation_task_key references an existing node.
-        if isinstance(n, TaskNode) and n.compensation_task_key is not None:
-            if n.compensation_task_key not in {x.node_key for x in dsl.nodes}:
-                raise AppError(
-                    "WF_INVALID_EDGE_TARGET",
-                    meta={"node": n.compensation_task_key},
-                )
+        if (
+            isinstance(n, TaskNode)
+            and n.compensation_task_key is not None
+            and n.compensation_task_key not in {x.node_key for x in dsl.nodes}
+        ):
+            raise AppError(
+                "WF_INVALID_EDGE_TARGET",
+                meta={"node": n.compensation_task_key},
+            )
     adjacency: dict[str, list[str]] = {k: [] for k in nodes}
     reverse_adjacency: dict[str, list[str]] = {k: [] for k in nodes}
 

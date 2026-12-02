@@ -4,7 +4,8 @@ import os
 from dataclasses import dataclass
 
 import sqlalchemy as sa
-from sqlalchemy import MetaData
+from sqlalchemy import Column, DateTime, MetaData, Table, Text, func
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 
 NAMING_CONVENTION = {
     "ix": "ix_%(column_0_label)s",
@@ -46,11 +47,24 @@ def _info(
 
 
 # ── Convenience aliases for common classification profiles ───────────────────
-_TENANT_ID = lambda desc="Tenant isolation key": _info(desc)
-_PK_UUID = lambda desc: _info(desc)
-_CREATED_AT = lambda: _info("Row creation timestamp")
-_UPDATED_AT = lambda: _info("Row last-modified timestamp")
-_STATUS = lambda desc="Lifecycle status": _info(desc)
+def _TENANT_ID(desc="Tenant isolation key"):
+    return _info(desc)
+
+
+def _PK_UUID(desc):
+    return _info(desc)
+
+
+def _CREATED_AT():
+    return _info("Row creation timestamp")
+
+
+def _UPDATED_AT():
+    return _info("Row last-modified timestamp")
+
+
+def _STATUS(desc="Lifecycle status"):
+    return _info(desc)
 
 
 @dataclass(frozen=True, slots=True)
@@ -85,8 +99,6 @@ def database_urls_from_env(prefix: str = "DIBASO") -> AlembicUrlPair:
 
 
 # Shared UI preference tables owned by the public framework.
-from sqlalchemy import Column, DateTime, Table, Text, func
-from sqlalchemy.dialects.postgresql import JSONB, UUID
 
 ui_role_profile = Table(
     "role_profile",

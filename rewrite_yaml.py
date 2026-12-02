@@ -1,8 +1,9 @@
 import re
+from pathlib import Path
 
 import yaml
 
-content = open("_devel/170_extension_approval_via_workflow_engine.yaml").read()
+content = Path("_devel/170_extension_approval_via_workflow_engine.yaml").read_text()
 
 # Safety check
 try:
@@ -53,5 +54,5 @@ content = re.sub(
     flags=re.DOTALL,
 )
 
-open("rewrite_tmp1.yaml", "w").write(content)
+Path("rewrite_tmp1.yaml").write_text(content)
 print("Step 1 done")

@@ -169,17 +169,20 @@ def _scan_file_python(path: Path, source: str) -> list[SandboxViolation]:
                     )
                     break
         # bare builtin calls: open(...), input(...)
-        elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
-            if node.func.id in FORBIDDEN_BUILTINS:
-                violations.append(
-                    SandboxViolation(
-                        path=path,
-                        line=node.lineno,
-                        col=node.col_offset,
-                        rule="forbidden-builtin",
-                        detail=f"{node.func.id}(...)",
-                    )
+        elif (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id in FORBIDDEN_BUILTINS
+        ):
+            violations.append(
+                SandboxViolation(
+                    path=path,
+                    line=node.lineno,
+                    col=node.col_offset,
+                    rule="forbidden-builtin",
+                    detail=f"{node.func.id}(...)",
                 )
+            )
     return violations
 
 

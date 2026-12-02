@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
-from typing import TypeVar
 
 from dibaso_common.errors import AppError
 
@@ -41,10 +40,7 @@ def _semver_key(version: str) -> tuple[int, ...]:
     return tuple(parts)
 
 
-T = TypeVar("T")
-
-
-def _register_unique(result: dict[str, T], key: str, item: T, path: Path, kind: str) -> None:
+def _register_unique[T](result: dict[str, T], key: str, item: T, path: Path, kind: str) -> None:
     if key in result:
         raise AppError(
             "COMP_DUPLICATE_MANIFEST", meta={"kind": kind, "key": key, "path": str(path)}

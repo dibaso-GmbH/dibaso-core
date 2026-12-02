@@ -23,18 +23,36 @@ from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 
 metadata = MetaData(naming_convention=NAMING_CONVENTION)
 
+
 # ── Shorthand aliases ────────────────────────────────────────────────────────
-_TENANT_ID = lambda desc="Tenant isolation key": _info(desc)
-_PK_UUID = lambda desc: _info(desc)
-_CREATED_AT = lambda: _info("Row creation timestamp")
-_UPDATED_AT = lambda: _info("Row last-modified timestamp")
-_STATUS = lambda desc="Lifecycle status": _info(desc)
+def _TENANT_ID(desc="Tenant isolation key"):
+    return _info(desc)
+
+
+def _PK_UUID(desc):
+    return _info(desc)
+
+
+def _CREATED_AT():
+    return _info("Row creation timestamp")
+
+
+def _UPDATED_AT():
+    return _info("Row last-modified timestamp")
+
+
+def _STATUS(desc="Lifecycle status"):
+    return _info(desc)
+
 
 # ── PII helper ───────────────────────────────────────────────────────────────
-_PII = lambda desc, **kw: _info(desc, classification="CONFIDENTIAL", **kw)
-_FIN = lambda desc, masking="MASK_LAST4", **kw: _info(
-    desc, classification="FINANCIAL_SENSITIVE", masking=masking, **kw
-)
+def _PII(desc, **kw):
+    return _info(desc, classification="CONFIDENTIAL", **kw)
+
+
+def _FIN(desc, masking="MASK_LAST4", **kw):
+    return _info(desc, classification="FINANCIAL_SENSITIVE", masking=masking, **kw)
+
 
 # Framework/base examples
 platform_tenant = Table(

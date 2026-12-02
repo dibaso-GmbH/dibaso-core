@@ -74,7 +74,7 @@ class TestAlembicSeparation:
                 val = line.split("=")[1].strip().strip("'\"")
                 assert val in ("None", ""), f"baseline down_revision should be None, got {val}"
                 return
-        assert False, "down_revision not found in 0001_baseline"
+        raise AssertionError("down_revision not found in 0001_baseline")
 
 
 class TestMigratorChecksum:

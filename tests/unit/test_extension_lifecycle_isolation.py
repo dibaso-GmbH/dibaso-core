@@ -100,7 +100,6 @@ def test_tenant_isolation_only_active_set_sees_labels() -> None:
     """Simulate two tenants: only the one that activated the extension
     sees its labels in the merged catalog."""
     # Tenant B: no extension activated.
-    runtime_b = ExtensionI18nRuntime()
     assert ui_messages.resolve("customer_notes.field.notes.label", "en") == (
         "customer_notes.field.notes.label"
     )

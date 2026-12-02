@@ -1,6 +1,6 @@
-from __future__ import annotations
-
 """Pydantic request/response DTOs for the workflow API surface."""
+
+from __future__ import annotations
 
 import uuid
 from datetime import datetime

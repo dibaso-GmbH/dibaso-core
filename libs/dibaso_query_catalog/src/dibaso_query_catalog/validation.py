@@ -55,14 +55,15 @@ def validate_spec(
         violations.append("Missing classification on query spec")
 
     # Rule 4: Financial data requires capabilities
-    if spec.classification == FieldClassification.FINANCIAL_SENSITIVE:
-        if not spec.required_capabilities:
-            violations.append("FINANCIAL_SENSITIVE query requires at least one required_capability")
+    if (
+        spec.classification == FieldClassification.FINANCIAL_SENSITIVE
+        and not spec.required_capabilities
+    ):
+        violations.append("FINANCIAL_SENSITIVE query requires at least one required_capability")
 
     # Rule 5: relationship_expansion must declare depth explicitly
-    if spec.query_class == QueryClass.RELATIONSHIP_EXPANSION:
-        if not spec.join_paths:
-            violations.append("relationship_expansion query must declare join_paths")
+    if spec.query_class == QueryClass.RELATIONSHIP_EXPANSION and not spec.join_paths:
+        violations.append("relationship_expansion query must declare join_paths")
 
     result = ValidationResult(
         passed=len(violations) == 0,

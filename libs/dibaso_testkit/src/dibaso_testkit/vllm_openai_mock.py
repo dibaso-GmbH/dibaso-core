@@ -203,10 +203,7 @@ def create_vllm_openai_mock_app(
         _check_auth(authorization)
         model = body.get("model", "mock-embedding-model")
         input_ = body.get("input", "")
-        if isinstance(input_, list):
-            inputs = [str(x) for x in input_]
-        else:
-            inputs = [str(input_)]
+        inputs = [str(x) for x in input_] if isinstance(input_, list) else [str(input_)]
         data = [
             {
                 "object": "embedding",

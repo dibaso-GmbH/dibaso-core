@@ -58,6 +58,4 @@ def is_banned(rel_path: str) -> bool:
     if filename in BANNED_FILES:
         return True
     # Check banned extensions
-    if any(filename.endswith(ext) for ext in BANNED_EXTENSIONS):
-        return True
-    return False
+    return any(filename.endswith(ext) for ext in BANNED_EXTENSIONS)

@@ -267,7 +267,7 @@ def _summary(results: list[tuple]) -> int:
     fails = [r for r in results if not r[1]]
     print()
     print(f"== {len(results) - len(fails)}/{len(results)} checks passed ==")
-    for name, ok, detail in fails:
+    for name, _ok, detail in fails:
         print(f"   FAIL: {name} — {detail}")
     return 0 if not fails else 1
 

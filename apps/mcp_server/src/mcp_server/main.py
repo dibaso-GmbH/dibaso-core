@@ -32,6 +32,8 @@ from dibaso_workflows.contracts.statuses import TaskStatus
 from mcp.server.fastmcp import Context, FastMCP
 from starlette.applications import Starlette
 from starlette.middleware import Middleware
+from starlette.middleware.httpsredirect import HTTPSRedirectMiddleware
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.requests import Request as StarletteRequest
 from starlette.responses import JSONResponse
 from starlette.routing import Mount, Route
@@ -766,8 +768,6 @@ asgi_app = Starlette(
 
 # Apply shared HTTP security (HTTPS redirect, trusted hosts, HSTS)
 # mcp_server uses Starlette directly — wrap via a temporary FastAPI-compatible shim
-from starlette.middleware.httpsredirect import HTTPSRedirectMiddleware
-from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 if get_setting("DIBASO_ENFORCE_HTTPS_REDIRECT", "false").lower() == "true":
     asgi_app.add_middleware(HTTPSRedirectMiddleware)

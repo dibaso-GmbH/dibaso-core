@@ -122,9 +122,10 @@ def _validate_resource_catalog(catalog: list[dict]) -> list[str]:
             errors.append(f"  Duplicate resource_id: {rid}")
         seen_ids.add(rid)
         path = entry.get("path", "")
-        if path.startswith("docs/_archive/") or path.startswith("_devel/archive/"):
-            if entry.get("implementation_status") == "implemented":
-                errors.append(f"  Archive resource marked as implemented: {rid}")
+        if (path.startswith("docs/_archive/") or path.startswith("_devel/archive/")) and entry.get(
+            "implementation_status"
+        ) == "implemented":
+            errors.append(f"  Archive resource marked as implemented: {rid}")
     return errors
 
 

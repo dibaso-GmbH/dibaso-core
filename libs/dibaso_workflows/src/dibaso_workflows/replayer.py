@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 """Native replay & versioning — Temporal-philosophy ideas
 ``replayer_regression_harness``, ``patched_marker_versioning``, and
 ``append_only_event_history`` ported into pure dibaso code.
@@ -12,6 +10,8 @@ This module is part of the deterministic interpreter zone — it MUST NOT
 read wall clock or random sources. Replay verification consumes events
 already persisted in ``biz_run_event``.
 """
+
+from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field

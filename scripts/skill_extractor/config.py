@@ -101,7 +101,6 @@ def load_config(config_path: Path) -> SwarmConfig:
         raw = yaml.safe_load(fh)
 
     system = raw["agent_system"]
-    ctx = system.get("context", {})
 
     # Specialist roles
     roles = [_parse_role(r) for r in system.get("specialist_roles", [])]

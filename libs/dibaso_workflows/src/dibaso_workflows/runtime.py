@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 """Core workflow runtime logic — pure functions, no DB, no network.
 
 Computes next tasks, evaluates gateways via CEL, handles retry logic,
@@ -16,6 +14,8 @@ scheduler. See ``libs/dibaso_workflows/src/dibaso_workflows/_sandbox_check.py``
 (idea ``sandbox_determinism_rules`` /
 ``temporal_ideas_imported_to_native``).
 """
+
+from __future__ import annotations
 
 from datetime import datetime, timedelta
 from typing import Any

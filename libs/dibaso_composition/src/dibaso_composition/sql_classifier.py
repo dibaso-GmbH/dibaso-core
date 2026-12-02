@@ -72,7 +72,6 @@ class SqlClassifier:
         return "UNKNOWN"
 
     def _table_fqn(self, table: exp.Table) -> str:
-        parts = [p.name for p in (table.args.get("db"), table.args.get("catalog")) if p]
         schema = table.args.get("db")
         name = table.name
         if schema:

@@ -176,11 +176,10 @@ def _given_name_factor(
         return 1.0
 
     # Subset match: all of input tokens are in candidate (or vice versa)
-    if input_set and cand_set:
-        if input_set <= cand_set or cand_set <= input_set:
-            # Token count ratio penalizes large gaps
-            ratio = min(len(input_set), len(cand_set)) / max(len(input_set), len(cand_set))
-            return 0.7 * ratio + 0.3 * 0.7  # blend toward 0.7
+    if input_set and cand_set and (input_set <= cand_set or cand_set <= input_set):
+        # Token count ratio penalizes large gaps
+        ratio = min(len(input_set), len(cand_set)) / max(len(input_set), len(cand_set))
+        return 0.7 * ratio + 0.3 * 0.7  # blend toward 0.7
 
     # Partial match: first given name matches
     if input_tokens and candidate_tokens:
@@ -310,10 +309,7 @@ def route_match(
         routing = "NO_MERGE"
     elif address_score.score < config.address_min:
         # Name matches but address is too far
-        if name_score.score >= config.name_review:
-            routing = "HITL_REVIEW"
-        else:
-            routing = "NO_MERGE"
+        routing = "HITL_REVIEW" if name_score.score >= config.name_review else "NO_MERGE"
     elif combined >= min(config.name_auto_merge, config.address_auto_merge):
         routing = "AUTO_MERGE"
     elif combined >= min(config.name_review, config.address_review):

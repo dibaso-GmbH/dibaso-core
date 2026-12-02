@@ -103,7 +103,9 @@ async def run(
     ex_report = audit_report(example_metadata, "example")
     all_report = fw_report + "\n" + ex_report
     problem_lines = [
-        l for l in all_report.splitlines() if "MISSING" in l.upper() or "incomplete" in l.lower()
+        line
+        for line in all_report.splitlines()
+        if "MISSING" in line.upper() or "incomplete" in line.lower()
     ]
     if problem_lines:
         _print_section("Audit warnings")

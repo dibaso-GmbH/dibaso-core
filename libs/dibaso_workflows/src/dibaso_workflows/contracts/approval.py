@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 """Engine-neutral approval substrate (plan 170 A3).
 
 These dataclasses are the reusable vocabulary for *any* approval workflow —
@@ -13,6 +11,8 @@ Discipline (same as ``contracts/engine.py``):
   * Approvable subjects MUST be immutable: referenced by digest / version /
     etag, never by a mutable blob path.
 """
+
+from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass

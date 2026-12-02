@@ -35,7 +35,7 @@ async def test_ai_demo_stream_endpoint_returns_ndjson(monkeypatch):
     assert "application/x-ndjson" in resp.headers.get("content-type", "")
     import json
 
-    lines = [l for l in resp.text.strip().split("\n") if l.strip()]
+    lines = [line for line in resp.text.strip().split("\n") if line.strip()]
     assert len(lines) >= 1
     first = json.loads(lines[0])
     assert "content" in first

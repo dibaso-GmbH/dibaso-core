@@ -79,7 +79,7 @@ def _py_jaro_winkler(a: str, b: str) -> float:
     a_match = [False] * la
     b_match = [False] * lb
     matches = 0
-    for i, ca in enumerate(a):
+    for i in range(la):
         start = max(0, i - match_dist)
         end = min(i + match_dist + 1, lb)
         for j in range(start, end):
@@ -104,7 +104,7 @@ def _py_jaro_winkler(a: str, b: str) -> float:
     transpositions //= 2
     jaro = (matches / la + matches / lb + (matches - transpositions) / matches) / 3
     prefix = 0
-    for ca, cb in zip(a, b):
+    for ca, cb in zip(a, b, strict=False):
         if ca == cb:
             prefix += 1
             if prefix == 4:

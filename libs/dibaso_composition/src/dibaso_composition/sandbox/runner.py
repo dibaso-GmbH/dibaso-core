@@ -20,6 +20,7 @@ tests run WITHOUT Docker via :class:`FakeSandboxRunner`.
 
 from __future__ import annotations
 
+import contextlib
 from dataclasses import dataclass, field
 from typing import Protocol, runtime_checkable
 
@@ -164,10 +165,8 @@ class DockerSandboxRunner:
             )
         finally:
             if container is not None:
-                try:
+                with contextlib.suppress(Exception):
                     container.remove(force=True)
-                except Exception:
-                    pass
 
 
 class FakeSandboxRunner:

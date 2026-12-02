@@ -85,7 +85,7 @@ async def get_bundle(
     try:
         bundle = find_bundle(bundles, bundle_id, version)
     except KeyError:
-        raise AppError("COMP_UNKNOWN_BUNDLE")
+        raise AppError("COMP_UNKNOWN_BUNDLE") from None
     return {
         "bundle_id": bundle.bundle_id,
         "version": bundle.version,
@@ -104,7 +104,7 @@ async def plan_bundle(
     try:
         plan = build_plan(body.bundle_id, body.bundle_version)
     except KeyError:
-        raise AppError("COMP_UNKNOWN_BUNDLE")
+        raise AppError("COMP_UNKNOWN_BUNDLE") from None
     except (ValueError, AppError) as e:
         raise AppError("COMP_BUNDLE_ERROR", meta={"detail": str(e)}) from e
     return plan.to_dict()
@@ -121,7 +121,7 @@ async def activate(
     try:
         plan = build_plan(body.bundle_id, body.bundle_version)
     except KeyError:
-        raise AppError("COMP_UNKNOWN_BUNDLE")
+        raise AppError("COMP_UNKNOWN_BUNDLE") from None
     except (ValueError, AppError) as e:
         raise AppError("COMP_BUNDLE_ERROR", meta={"detail": str(e)}) from e
 

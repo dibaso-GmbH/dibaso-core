@@ -129,7 +129,7 @@ def main() -> int:
         prefix = _detect_prefix(raw_names)
         names = [_strip_prefix(n, prefix) for n in raw_names]
         # Build a lookup from normalized name → raw name for reading entries
-        norm_to_raw: dict[str, str] = dict(zip(names, raw_names))
+        norm_to_raw: dict[str, str] = dict(zip(names, raw_names, strict=True))
 
         missing = [r for r in REQUIRED if r not in names]
         bad = [n for n in names if is_banned(n)]

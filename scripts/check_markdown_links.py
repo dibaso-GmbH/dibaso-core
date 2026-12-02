@@ -39,9 +39,7 @@ def is_local(target: str) -> bool:
     """Return True if the link target is a local relative path."""
     if target.startswith(("http://", "https://", "mailto:", "tel:")):
         return False
-    if target.startswith("#"):
-        return False
-    return True
+    return not target.startswith("#")
 
 
 def strip_anchor(target: str) -> str:

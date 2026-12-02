@@ -54,9 +54,7 @@ def can_access_with_scope(ctx: SecurityContext, scope: VisibilityScope | str) ->
     or PROJECT_INTERNAL scope content.
     """
     scope = VisibilityScope(scope)
-    if scope in INTERNAL_ONLY_SCOPES and not is_internal_principal(ctx):
-        return False
-    return True
+    return not (scope in INTERNAL_ONLY_SCOPES and not is_internal_principal(ctx))
 
 
 def check_visibility_inheritance(

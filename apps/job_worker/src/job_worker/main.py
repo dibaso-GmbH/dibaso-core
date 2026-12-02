@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 from contextlib import asynccontextmanager
 from datetime import date
@@ -246,8 +247,6 @@ async def lifespan(app: FastAPI):
             await _pool.close()
             _pool = None
 
-
-import contextlib
 
 app = FastAPI(
     default_response_class=DEFAULT_JSON_RESPONSE_CLASS, title="dibaso Job Worker", lifespan=lifespan

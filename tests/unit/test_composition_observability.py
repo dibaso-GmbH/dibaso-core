@@ -70,11 +70,6 @@ class TestActivationMetrics:
 
     @pytest.mark.skipif(ACTIVATION_ATTEMPTS_TOTAL is None, reason="prometheus_client not installed")
     def test_activation_attempts_counter(self):
-        before = (
-            ACTIVATION_ATTEMPTS_TOTAL._metrics.copy()
-            if hasattr(ACTIVATION_ATTEMPTS_TOTAL, "_metrics")
-            else {}
-        )
         record_activation_attempt("test-bundle", "APPLYING")
         # Should not raise — metric label was accepted
 

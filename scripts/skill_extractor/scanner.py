@@ -97,9 +97,13 @@ def _get_decorator_full(dec: ast.expr) -> str:
 
 def _get_route_path(dec: ast.expr) -> str:
     """Extract the HTTP route path from a decorator like @app.get('/path')."""
-    if isinstance(dec, ast.Call) and dec.args:
-        if isinstance(dec.args[0], ast.Constant) and isinstance(dec.args[0].value, str):
-            return dec.args[0].value
+    if (
+        isinstance(dec, ast.Call)
+        and dec.args
+        and isinstance(dec.args[0], ast.Constant)
+        and isinstance(dec.args[0].value, str)
+    ):
+        return dec.args[0].value
     return ""
 
 
@@ -241,23 +245,24 @@ def scan_python_file(file_path: Path, repo_root: Path, role_id: str) -> list[Raw
     # --- Exported functions in __init__.py ---
     if file_path.name == "__init__.py":
         for node in ast.iter_child_nodes(tree):
-            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                if not node.name.startswith("_"):
-                    # Check not already captured as route/tool
-                    already = {f.name for f in findings}
-                    if node.name not in already:
-                        findings.append(
-                            RawFinding(
-                                kind=FindingKind.EXPORTED_FUNCTION,
-                                name=node.name,
-                                source_file=rel_path,
-                                line_number=node.lineno,
-                                parameters=_extract_params(node),
-                                return_annotation=_extract_return(node),
-                                docstring=_extract_docstring(node),
-                                role_id=role_id,
-                            )
+            if isinstance(
+                node, (ast.FunctionDef, ast.AsyncFunctionDef)
+            ) and not node.name.startswith("_"):
+                # Check not already captured as route/tool
+                already = {f.name for f in findings}
+                if node.name not in already:
+                    findings.append(
+                        RawFinding(
+                            kind=FindingKind.EXPORTED_FUNCTION,
+                            name=node.name,
+                            source_file=rel_path,
+                            line_number=node.lineno,
+                            parameters=_extract_params(node),
+                            return_annotation=_extract_return(node),
+                            docstring=_extract_docstring(node),
+                            role_id=role_id,
                         )
+                    )
 
     return findings
 

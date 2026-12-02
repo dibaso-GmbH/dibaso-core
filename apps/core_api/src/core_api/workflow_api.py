@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import uuid
@@ -34,14 +35,14 @@ from dibaso_workflows.contracts.statuses import (
     TaskStatus,
     sql_status_list,
 )
+from dibaso_workflows.notifications import add_task_comment, create_run_thread
+from dibaso_workflows.scheduler import emit_run_event
 from fastapi import APIRouter, Depends, Query
 
 # Pre-rendered SQL fragments — single source of truth in statuses.py.
 _ACTIVE_TASK_STATUSES_SQL = sql_status_list(ACTIVE_TASK_STATUSES)
 _ALREADY_TERMINATED_TASK_STATUSES_SQL = sql_status_list({TaskStatus.CANCELED, TaskStatus.ABORTED})
 _RETRIABLE_TASK_STATUSES_SQL = sql_status_list({TaskStatus.FAILED, TaskStatus.TIMED_OUT})
-from dibaso_workflows.notifications import add_task_comment, create_run_thread
-from dibaso_workflows.scheduler import emit_run_event
 
 router = APIRouter(
     prefix="/v1", tags=["workflows"]
@@ -504,7 +505,7 @@ async def reject_task(
         )
 
         if row["collab_thread_id"]:
-            try:
+            with contextlib.suppress(Exception):
                 await add_task_comment(
                     pool,
                     ctx,
@@ -513,8 +514,6 @@ async def reject_task(
                     node_key=row["node_key"],
                     status=TaskStatus.REJECTED.value,
                 )
-            except Exception:
-                pass
 
         # Resume the DAG so any downstream quarantine/compensation branch runs.
         await _resume_run(pool, ctx, row["run_id"], row["tenant_id"])

@@ -54,7 +54,7 @@ class TestCompileSpec:
         )
         try:
             compile_spec(spec, SNAPSHOT_ID)
-            assert False, "Should have raised AppError"
+            raise AssertionError("Should have raised AppError")
         except AppError as e:
             assert e.code == "QC_FORBIDDEN_WRITE"
 
@@ -66,7 +66,7 @@ class TestCompileSpec:
         )
         try:
             compile_spec(spec, SNAPSHOT_ID)
-            assert False, "Should have raised AppError"
+            raise AssertionError("Should have raised AppError")
         except AppError as e:
             assert e.code == "QC_FORBIDDEN_WRITE"
 

@@ -141,7 +141,7 @@ def load_ai_runtime_config() -> AIRuntimeConfig:
             return registry_val
         return default
 
-    return AIRuntimeConfig(
+    cfg = AIRuntimeConfig(
         base_url=base_url,
         api_key=os.getenv("DIBASO_AI_API_KEY", toml.get("api_key", "test-key")),
         provider_alias=default_provider,

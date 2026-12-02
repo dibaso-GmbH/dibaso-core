@@ -16,7 +16,6 @@ from __future__ import annotations
 import math
 from datetime import date, datetime, time
 from decimal import Decimal
-from typing import Union
 
 from . import get_locale_config
 
@@ -28,7 +27,7 @@ __all__ = [
     "format_currency",
 ]
 
-Numeric = Union[int, float, Decimal]
+Numeric = int | float | Decimal
 
 
 # ---------------------------------------------------------------------------
@@ -109,10 +108,7 @@ def format_number(
 
     int_part = _split_integer_groups(int_part, cfg.thousands_sep)
 
-    if frac_part:
-        result = f"{int_part}{cfg.decimal_sep}{frac_part}"
-    else:
-        result = int_part
+    result = f"{int_part}{cfg.decimal_sep}{frac_part}" if frac_part else int_part
 
     return f"-{result}" if negative else result
 

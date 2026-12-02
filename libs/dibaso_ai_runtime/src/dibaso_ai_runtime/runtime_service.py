@@ -45,20 +45,22 @@ class AIRuntimeService:
 
         async def _inner() -> AIChatResponse:
             provider = self.provider_factory(request)
-            async with self._concurrency.acquire(
-                request.provider_alias,
-                request.model_alias,
-                request.operation,
-                limit=self.policy.concurrency_policy.limit,
-                mode=self.policy.concurrency_policy.mode,
-            ):
-                async with measure_ai_request(
+            async with (
+                self._concurrency.acquire(
+                    request.provider_alias,
+                    request.model_alias,
+                    request.operation,
+                    limit=self.policy.concurrency_policy.limit,
+                    mode=self.policy.concurrency_policy.mode,
+                ),
+                measure_ai_request(
                     service=self.service_name,
                     provider_alias=request.provider_alias,
                     model_alias=request.model_alias,
                     operation=request.operation,
-                ):
-                    return await provider.chat(request)
+                ),
+            ):
+                return await provider.chat(request)
 
         try:
             result = await retry_async(
@@ -143,52 +145,54 @@ class AIRuntimeService:
         ):
             raise ai_circuit_open(request.provider_alias, request.model_alias, "chat.stream")
         provider = self.provider_factory(request)
-        async with self._concurrency.acquire(
-            request.provider_alias,
-            request.model_alias,
-            "chat.stream",
-            limit=self.policy.concurrency_policy.limit,
-            mode=self.policy.concurrency_policy.mode,
-        ):
-            async with measure_ai_request(
+        async with (
+            self._concurrency.acquire(
+                request.provider_alias,
+                request.model_alias,
+                "chat.stream",
+                limit=self.policy.concurrency_policy.limit,
+                mode=self.policy.concurrency_policy.mode,
+            ),
+            measure_ai_request(
                 service=self.service_name,
                 provider_alias=request.provider_alias,
                 model_alias=request.model_alias,
                 operation="chat.stream",
-            ):
-                try:
-                    stream = provider.stream_chat(request)
-                    async for chunk in monitored_stream(
-                        service=self.service_name,
-                        provider_alias=request.provider_alias,
-                        model_alias=request.model_alias,
-                        operation="chat.stream",
-                        chunks=stream,
-                    ):
-                        yield chunk
-                    self._circuits.record_success(
-                        request.provider_alias, request.model_alias, "chat.stream"
-                    )
-                except asyncio.CancelledError:
-                    self._circuits.record_failure(
-                        request.provider_alias,
-                        request.model_alias,
-                        "chat.stream",
-                        threshold=self.policy.circuit_policy.failure_threshold,
-                        open_seconds=self.policy.circuit_policy.open_seconds,
-                    )
-                    raise ai_stream_aborted(
-                        request.provider_alias, request.model_alias, "chat.stream"
-                    )
-                except AIRuntimeError:
-                    self._circuits.record_failure(
-                        request.provider_alias,
-                        request.model_alias,
-                        "chat.stream",
-                        threshold=self.policy.circuit_policy.failure_threshold,
-                        open_seconds=self.policy.circuit_policy.open_seconds,
-                    )
-                    raise
+            ),
+        ):
+            try:
+                stream = provider.stream_chat(request)
+                async for chunk in monitored_stream(
+                    service=self.service_name,
+                    provider_alias=request.provider_alias,
+                    model_alias=request.model_alias,
+                    operation="chat.stream",
+                    chunks=stream,
+                ):
+                    yield chunk
+                self._circuits.record_success(
+                    request.provider_alias, request.model_alias, "chat.stream"
+                )
+            except asyncio.CancelledError as exc:
+                self._circuits.record_failure(
+                    request.provider_alias,
+                    request.model_alias,
+                    "chat.stream",
+                    threshold=self.policy.circuit_policy.failure_threshold,
+                    open_seconds=self.policy.circuit_policy.open_seconds,
+                )
+                raise ai_stream_aborted(
+                    request.provider_alias, request.model_alias, "chat.stream"
+                ) from exc
+            except AIRuntimeError:
+                self._circuits.record_failure(
+                    request.provider_alias,
+                    request.model_alias,
+                    "chat.stream",
+                    threshold=self.policy.circuit_policy.failure_threshold,
+                    open_seconds=self.policy.circuit_policy.open_seconds,
+                )
+                raise
 
 
 def build_default_runtime_service(

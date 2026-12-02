@@ -1,6 +1,7 @@
 import re
+from pathlib import Path
 
-content = open("rewrite_tmp1.yaml").read()
+content = Path("rewrite_tmp1.yaml").read_text()
 
 # We need to restructure the architecture/phases outline so it flows as requested:
 # 1. Expand and correct current workflow engine (A phases, H phases, I phases)
@@ -23,4 +24,4 @@ content = content.replace(
 )
 
 # Move H phases right after A phases
-open("rewrite_tmp2.yaml", "w").write(content)
+Path("rewrite_tmp2.yaml").write_text(content)
