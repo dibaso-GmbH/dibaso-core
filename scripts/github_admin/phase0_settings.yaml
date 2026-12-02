@@ -65,4 +65,5 @@ ruleset:
 
 # Steps the script cannot do (no documented API, or outside the agent grant). Printed as a reminder.
 manual_steps:
+  - "Org -> Settings -> Actions -> General: the org allows Actions only for selected repositories; this repo must be in that list (add: gh api -X PUT orgs/dibaso-GmbH/actions/permissions/repositories/1211491106 — never PUT the list endpoint without an id, it replaces the list)."
   - "Org -> Settings -> Billing: set the GitHub Actions spending limit / budget to $0 beyond included usage."

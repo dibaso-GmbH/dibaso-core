@@ -77,7 +77,7 @@ class Runner:
             return
         status, data = self.gh_api(method, path, body)
         if status != 200:
-            self.fail(section, f"{method} {path} failed: HTTP {status} {data}")
+            self.fail(section, f"{method} {path} failed: {data}")
 
     def fail(self, section: str, message: str) -> None:
         print(f"  [{section}] ERROR {message}")
@@ -88,7 +88,7 @@ class Runner:
         base = f"/repos/{self.repo}/actions/permissions"
         status, cur = self.gh_api("GET", base)
         if status != 200:
-            return self.fail("actions", f"cannot read {base}: HTTP {status} {cur}")
+            return self.fail("actions", f"cannot read {base}: {cur}")
         want = {"enabled": bool(cfg["enabled"])}
         if want["enabled"]:
             want["allowed_actions"] = cfg["allowed_actions"]
@@ -126,7 +126,7 @@ class Runner:
             elif status == 404:
                 self.change("security", "enable Dependabot alerts", "PUT", va, None)
             else:
-                self.fail("security", f"cannot read {va}: HTTP {status} {data}")
+                self.fail("security", f"cannot read {va}: {data}")
         asf = f"/repos/{self.repo}/automated-security-fixes"
         if cfg.get("automated_security_fixes"):
             status, data = self.gh_api("GET", asf)
@@ -136,7 +136,7 @@ class Runner:
             elif status in (200, 404):
                 self.change("security", "enable Dependabot security updates", "PUT", asf, None)
             else:
-                self.fail("security", f"cannot read {asf}: HTTP {status} {data}")
+                self.fail("security", f"cannot read {asf}: {data}")
 
     # ── Variables (create/update only) ──────────────────────────────────────
     def variables(self, cfg: dict) -> None:
@@ -152,13 +152,13 @@ class Runner:
             elif status == 200:
                 print(f"  [variables] ok {name}={value}")
             else:
-                self.fail("variables", f"cannot read {name}: HTTP {status} {cur}")
+                self.fail("variables", f"cannot read {name}: {cur}")
 
     # ── 3. Ruleset (create-only, CI-gated) ──────────────────────────────────
     def ruleset(self, cfg: dict) -> None:
         status, existing = self.gh_api("GET", f"/repos/{self.repo}/rulesets?per_page=100")
         if status != 200:
-            return self.fail("ruleset", f"cannot list rulesets: HTTP {status} {existing}")
+            return self.fail("ruleset", f"cannot list rulesets: {existing}")
         for rs in existing or []:
             if rs.get("name") == cfg["name"]:
                 print(f"  [ruleset] exists: '{cfg['name']}' (id {rs.get('id')}). Not modified: "
@@ -167,7 +167,7 @@ class Runner:
 
         status, repo = self.gh_api("GET", f"/repos/{self.repo}")
         if status != 200:
-            return self.fail("ruleset", f"cannot read repository: HTTP {status} {repo}")
+            return self.fail("ruleset", f"cannot read repository: {repo}")
         branch = repo["default_branch"]
         runs_path = (f"/repos/{self.repo}/actions/workflows/{CI_WORKFLOW_FILE}/runs"
                      f"?branch={branch}&per_page=1")
