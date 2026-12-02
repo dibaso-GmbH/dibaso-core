@@ -15,4 +15,4 @@ def test_customer_notes_example_includes_real_alembic_revision():
     )
     assert rev.exists()
     text = rev.read_text(encoding="utf-8")
-    assert "op.add_column('customer_profile_ext'" in text
+    assert 'op.add_column("customer_profile_ext"' in "".join(text.split())

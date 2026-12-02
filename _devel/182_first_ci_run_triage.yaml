@@ -88,6 +88,38 @@ phase_C_second_run:  # CI run 46891383114 (head 140dc8d); approved 2026-12-02: C
     Q5: "Ruff debt: (a) in this PR, one mechanical commit `ruff check --fix` + `ruff format` plus config for B008 (flake8-bugbear extend-immutable-calls for FastAPI) and a per-file review of the rest, or (b) a separate PR/plan with the Ruff step advisory until then?"
     Q6: "Integration failures: investigate and fix in this PR, or a separate plan (they are real existing defects, not CI wiring)?"
 
+phase_D_third_run:  # CI run 46911836876 (head f8a66b8); approved 2026-12-02: D1, D2, D5 yes; Q7 b; Q8 b; Q9 yes
+  result: "Green: devel-taxonomy, lint-imports, rust-bindings, security scan; Ruff step passes, so lint-and-tests reached the test suite for the first time (1066 passed, 4 failed)."
+  items:
+    - id: "D1"
+      job: "ci-python / lint-and-tests"
+      cause: "REGRESSION from B (Q2): tests/integration/test_standard_suite_runner.py uses the shell builtin `exit 1` as command; without a shell it is ERROR, not FAILED. All real suite manifests use plain argv (pytest ...)."
+      fix: "Use `false` instead of `exit 1` in the two tests (lines 46, 77)."
+    - id: "D2"
+      job: "ci-python / lint-and-tests"
+      cause: "REGRESSION from C3 (ruff format): test_customer_notes/linkedin_extension_migration assert the literal source text op.add_column('customer_profile_ext' with single quotes; the formatter switched the example revisions to double quotes."
+      fix: "Assert on the whitespace-stripped text (the formatter also wraps the call), double-quoted."
+    - id: "D3"
+      job: "ci-python / lint-and-tests"
+      cause: "tests/security/test_agent_shell_live_docker.py fails by design without gVisor runsc (fail-closed, COMMANDS.md); GitHub runners have no runsc."
+      fix: "Q7 (b): reusable-python-ci deselects this one test; COMMANDS.md states it stays a required local/staging gate."
+    - id: "D4"
+      job: "ci-frontend / frontend"
+      cause: "svelte-check now runs: 24 existing type errors, 21 warnings in 18 files (jsdom/DOM lib typings in tests, PageData shapes in route tests)."
+      fix: "Q8 (b): svelte-check step advisory (continue-on-error), unit tests stay blocking; fixes in _devel/184_svelte_check_type_errors.yaml. The lint script is identical to check, so CI runs it once."
+    - id: "D5"
+      job: "free-threaded-smoke (advisory)"
+      cause: "Base image builds now; core-api-runtime-ft fails at rustup: curl (77) no /etc/ssl/certs/ca-certificates.crt, the stage lacks ca-certificates."
+      fix: "Dockerfile.free-threaded final stage installs ca-certificates plus libssl3, libffi8, libsqlite3-0 (runtime libs of the modules compiled in the build stage; python:3.14-slim ships them)."
+    - id: "D6"
+      job: "ci-python / integration-docker"
+      cause: "Same 4 failures as C4."
+      fix: "Plan 183."
+  open_questions:
+    Q7: "runsc test in CI: (a) install gVisor runsc on the runner in lint-and-tests (official binaries, pinned + sha256; keeps live sandbox coverage in CI), or (b) deselect it in that job and keep it as a required local/staging gate?"
+    Q8: "svelte-check errors: (a) fix in this PR, or (b) separate plan with the check step advisory until then?"
+    Q9: "Baseline capture (Q3) now: download the security-reports artifact of run 46911837039 and run security_gate.py --update-baseline locally, commit .github/security/baseline.json?"
+
 follow_ups_separate_plans:  # real findings, not part of making CI green
   - "Dependency vulnerabilities: uv.lock 111 distinct OSV vulns, pnpm 55, Cargo 6 (Dependabot is now on and will open PRs too)."
   - "CI workflow hardening (zizmor 28): artipacked 12, unpinned-uses 6 (e2e-scenarios uses @v4 tags), template-injection 3, excessive-permissions 3, self-repository 3."

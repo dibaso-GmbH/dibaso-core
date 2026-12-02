@@ -43,7 +43,7 @@ def test_run_suite_with_failing_required_test() -> None:
                 {
                     "test_id": "will-fail",
                     "name": "Will fail",
-                    "command": "exit 1",
+                    "command": "false",
                     "timeout_seconds": 10,
                     "required": True,
                 },
@@ -74,7 +74,7 @@ def test_run_suite_with_failing_optional_test() -> None:
                 {
                     "test_id": "soft-fail",
                     "name": "Soft fail",
-                    "command": "exit 1",
+                    "command": "false",
                     "timeout_seconds": 10,
                     "required": False,
                 },

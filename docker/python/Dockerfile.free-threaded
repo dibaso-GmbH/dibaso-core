@@ -39,6 +39,13 @@ RUN ./configure --prefix=/opt/python --enable-optimizations --disable-gil \
 
 FROM debian:bookworm-slim
 
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates \
+    libffi8 \
+    libsqlite3-0 \
+    libssl3 \
+  && rm -rf /var/lib/apt/lists/*
+
 COPY --from=build /opt/python /opt/python
 ENV PATH="/opt/python/bin:${PATH}"
 

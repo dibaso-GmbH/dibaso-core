@@ -41,7 +41,7 @@ CI runs these once GitHub Actions is enabled (`_devel/181_contract_graph_ci_gate
 
 ## Test gating
 - `DIBASO_AI_LIVE=1` enables live tests against the on-prem vLLM endpoint; otherwise they skip.
-- `tests/security/test_agent_shell_live_docker.py` **fails, not skips**, when gVisor `runsc` is not a registered Docker runtime (deliberate fail-closed; `docs/operations/gvisor_runsc_provisioning.md`).
+- `tests/security/test_agent_shell_live_docker.py` **fails, not skips**, when gVisor `runsc` is not a registered Docker runtime (deliberate fail-closed; `docs/operations/gvisor_runsc_provisioning.md`). GitHub runners have no runsc, so CI deselects it: it is a required local/staging gate.
 - Live OPA, cosign (2.x only) and syft tests run when the binaries are installed (`scripts/install_supply_chain_tools.sh`); otherwise they fall back to the Python mirrors.
 
 Container images vs. host venv: `.github/instructions/packaging-containers.instructions.md`.
