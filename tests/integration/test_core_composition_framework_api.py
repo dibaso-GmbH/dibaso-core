@@ -94,7 +94,7 @@ async def test_extensions_activate_endpoint_persists_plan_snapshot_and_activatio
                 assert resp.status_code == 200, resp.text
                 payload = resp.json()
                 assert payload["activation"]["requires_hitl"] is True
-                assert payload["activation"]["status"] == "PENDING_REVIEW"
+                assert payload["activation"]["status"] == "IN_APPROVAL"
                 assert payload["activation"]["activation_recorded"] is True
                 assert payload["activation"]["applied_to_runtime"] is False
                 assert payload["activation"]["migrations_executed"] is False
@@ -118,7 +118,7 @@ async def test_extensions_activate_endpoint_persists_plan_snapshot_and_activatio
                 assert snap_count == 1
                 assert act_count == 1
                 assert test_run_count >= 4
-                assert activation_status == "PENDING_REVIEW"
+                assert activation_status == "IN_APPROVAL"
             finally:
                 await pool.close()
     finally:

@@ -25,6 +25,12 @@ failures:
     fix_options:
       a: "Recommended: after factory.isolated_db(), run `alembic upgrade head` against env.dsn, as tests/integration/test_robot_call_callback.py already does (same pattern, test-only change)."
       b: "Add the workflow schema to infra/postgres/initdb: duplicates the migration and drifts again."
+  - id: "F3"
+    tests:
+      - "tests/integration/test_core_composition_framework_api.py::test_extensions_activate_endpoint_persists_plan_snapshot_and_activation"
+    error: "assert 'IN_APPROVAL' == 'PENDING_REVIEW' (found once F2 let the test reach the database; CI run 46920399621)"
+    cause: "Same plan-170 drift: dibaso_composition/api.py sets status IN_APPROVAL once the approval workflow starts; test_extension_activate_starts_workflow already asserts IN_APPROVAL."
+    fix: "Assert IN_APPROVAL in the response and in platform.extension_activation (user approved 2026-12-02)."
 
 open_questions:
   Q1: "F2: option a (alembic upgrade in the test, recommended) or b?"
