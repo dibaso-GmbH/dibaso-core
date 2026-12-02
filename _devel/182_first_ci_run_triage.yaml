@@ -139,6 +139,17 @@ phase_E_fourth_run:  # CI run 46920240616 (head db86746); approved 2026-12-02: Q
     Q10: "Skill catalogs: (a) remove the .gitignore entry and commit the 8 generated files (regenerated with `python -m scripts.skill_extractor --catalogs all`), so CI, agents and the freshness gate agree (recommended), or (b) drop the freshness step from CI and keep the catalogs local-only (then AGENTS.md must not point to them)?"
     Q11: "Free-threaded image: (a) separate follow-up plan (psycopg without the binary wheel on ft: libpq + compiled psycopg[c], or wait for a cp314t wheel), job stays advisory (recommended), or (b) fix in this PR?"
 
+phase_F_fifth_run:  # CI runs 46926346780 (PR #25) / 46927506553 (PR #26); approved 2026-12-02: Q12 yes
+  result: "PR #26: integration-docker green (plan 183 done). Both PRs: lint-and-tests passes unit + contracts, fails at the skill registry freshness check."
+  items:
+    - id: "F1"
+      job: "ci-python / lint-and-tests (Verify skill registry freshness)"
+      cause: "REGRESSION from E1 (my local regeneration): scripts/skill_extractor/preflight.py counts every directory under crates/ as a crate, so the local, gitignored Rust build output crates/target became a 44th component (CI: 43). crates/target exists because crates/Cargo.toml is a second workspace (follow-up below)."
+      fix: "preflight.py: treat a crates/ child as a crate only if it has a Cargo.toml (`if (child / \"Cargo.toml\").is_file():`), then regenerate the catalogs and commit."
+  open_questions:
+    Q12: "Approve F1 (one-line condition in preflight.py + regenerated catalogs)?"
+  done: "preflight.py counts crates/ children only with a Cargo.toml; catalogs regenerated (43 components, as in CI)."
+
 follow_ups_separate_plans:  # real findings, not part of making CI green
   - "Dependency vulnerabilities: uv.lock 111 distinct OSV vulns, pnpm 55, Cargo 6 (Dependabot is now on and will open PRs too)."
   - "CI workflow hardening (zizmor 28): artipacked 12, unpinned-uses 6 (e2e-scenarios uses @v4 tags), template-injection 3, excessive-permissions 3, self-repository 3."
