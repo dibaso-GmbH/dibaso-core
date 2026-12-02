@@ -143,7 +143,7 @@ def _discover_components(repo_root: Path) -> list[ComponentInfo]:
     crates_dir = repo_root / _CRATE_DIR
     if crates_dir.is_dir():
         for child in sorted(crates_dir.iterdir()):
-            if child.is_dir() and not child.name.startswith("."):
+            if (child / "Cargo.toml").is_file():
                 src_dir = child / "src"
                 source_files = (
                     [str(f.relative_to(repo_root)) for f in src_dir.rglob("*.rs")]

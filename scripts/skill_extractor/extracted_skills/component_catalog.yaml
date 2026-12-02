@@ -112,18 +112,6 @@
   stable_surfaces: []
   validation_command: cargo test -p dibaso_rust_core
   source_file: crates/dibaso_rust_core/README.md
-- component_id: crates/target
-  component_type: crate
-  path: crates/target
-  purpose: ''
-  implementation_scope: public_framework
-  implementation_status: missing
-  phase: phase_1
-  has_readme: false
-  has_agent_checklist: false
-  stable_surfaces: []
-  validation_command: cargo test -p target
-  source_file: ''
 - component_id: examples/customer_bundle_extension
   component_type: example
   path: examples/customer_bundle_extension
