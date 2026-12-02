@@ -6,15 +6,11 @@ from dataclasses import dataclass
 from typing import Any
 
 import httpx
+import jwt
 
 from dibaso_common.observability import log_call
 
 from ..errors import AppError
-
-try:  # pragma: no cover - depends on optional runtime dependency
-    from jose import jwt  # type: ignore[import-not-found]
-except ModuleNotFoundError:  # pragma: no cover - exercised in lightweight test environments
-    jwt = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -60,13 +56,7 @@ class _OidcCache:
 _OIDC_CACHE = _OidcCache()
 
 
-def _require_jose() -> None:
-    if jwt is None:
-        raise AppError(code="AUTH_DEPENDENCY_MISSING")
-
-
 def _select_jwk(token: str, jwks: Mapping[str, Any]) -> Mapping[str, Any]:
-    _require_jose()
     headers = jwt.get_unverified_header(token)
     kid = headers.get("kid")
     if not kid:
@@ -85,7 +75,6 @@ def _select_jwk(token: str, jwks: Mapping[str, Any]) -> Mapping[str, Any]:
 @log_call("decode_and_verify_jwt")
 async def decode_and_verify_jwt(token: str, cfg: KeycloakConfig) -> Mapping[str, Any]:
     """Decode and verify a Keycloak-issued JWT (RS256)."""
-    _require_jose()
     issuer, jwks = await _OIDC_CACHE.get(cfg)
     jwk = _select_jwk(token, jwks)
 
@@ -94,7 +83,7 @@ async def decode_and_verify_jwt(token: str, cfg: KeycloakConfig) -> Mapping[str,
     try:
         return jwt.decode(
             token,
-            jwk,
+            jwt.PyJWK(jwk).key,
             algorithms=["RS256"],
             audience=cfg.client_id if cfg.verify_audience else None,
             issuer=issuer,

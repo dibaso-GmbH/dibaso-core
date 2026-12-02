@@ -34,7 +34,6 @@
   "DB_NOT_READY": "Database connection pool is not ready.",
   "DB_URL_NOT_CONFIGURED": "DATABASE_URL is not configured.",
 
-  "AUTH_DEPENDENCY_MISSING": "python-jose is required when DIBASO_AUTH_MODE=keycloak.",
   "AUTH_INVALID_TOKEN": "Authentication token is invalid or expired.",
   "AUTH_FORBIDDEN": "Missing required role.",
   "AUTH_MISSING_HEADER": "Missing Authorization header.",
