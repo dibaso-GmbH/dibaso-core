@@ -34,7 +34,8 @@ WORKDIR /tmp/Python-${PYTHON_VERSION}
 # --disable-gil builds a free-threaded Python (PEP 703).
 RUN ./configure --prefix=/opt/python --enable-optimizations --disable-gil \
   && make -j"$(nproc)" \
-  && make install
+  && make install \
+  && ln -s python3 /opt/python/bin/python
 
 FROM debian:bookworm-slim
 

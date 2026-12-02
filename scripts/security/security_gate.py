@@ -2,7 +2,8 @@
 """Security gate for .github/workflows/security.yml (plan 181 P0-S5), advisory phase.
 
 Reads `<tool>.sarif` (or `<tool>.json` for actionlint) per expected tool from --reports,
-fingerprints findings on the normalised source line (lockfile tools on rule + file),
+fingerprints findings on the normalised source line (lockfile tools on rule + file; rule
+ids lose their checkout-path prefix up to the first `rules.` segment),
 compares them with --baseline, lists suppressions lacking a rule id or reason, counts
 suppressions per rule, and writes the GitHub job summary. Findings never fail the job;
 a missing or unreadable expected report does. --update-baseline stores the current set.
@@ -23,6 +24,7 @@ from pathlib import Path
 LOCKFILE_TOOLS = {"osv"}
 SUPPRESSION = re.compile(r"(?:#|//)\s*(nosemgrep|noqa)(?::\s*([\w.,\- ]+?))?(\s+(?:--|#)\s*\S.*)?\s*$")
 CODE_GLOBS = ["*.py", "*.ts", "*.js", "*.svelte", "*.rs"]
+RULE_PATH_PREFIX = re.compile(r"^(?:.*?\.)?rules\.")
 
 
 def relative(uri: str, root: Path) -> str:
@@ -53,7 +55,7 @@ def read_report(path: Path, tool: str, root: Path) -> list[dict]:
     for run in data["runs"]:
         for res in run.get("results", []):
             loc = (res.get("locations") or [{}])[0].get("physicalLocation", {})
-            found.append(finding(tool, res.get("ruleId", "unknown"),
+            found.append(finding(tool, RULE_PATH_PREFIX.sub("", res.get("ruleId", "unknown")),
                                  relative(loc.get("artifactLocation", {}).get("uri", ""), root),
                                  int(loc.get("region", {}).get("startLine", 0)),
                                  (res.get("message") or {}).get("text", ""), root))
