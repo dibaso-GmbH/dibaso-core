@@ -52,7 +52,6 @@ secrets/tls/**
 
 # Skill extractor outputs
 .skill_extractor_cache.json
-scripts/skill_extractor/extracted_skills/
 
 # Local settings overrides (tracked example: settings.toml.example)
 settings.toml

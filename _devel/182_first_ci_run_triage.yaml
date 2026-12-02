@@ -121,6 +121,24 @@ phase_D_third_run:  # CI run 46911836876 (head f8a66b8); approved 2026-12-02: D1
     Q9: "Baseline capture (Q3) now: download the security-reports artifact of run 46911837039 and run security_gate.py --update-baseline locally, commit .github/security/baseline.json?"
   baseline: "Done 2026-12-02: gate replayed with .venv Python 3.14 in a detached worktree at f8a66b8 on the run 46911837039 reports (runner path prefix rewritten to the worktree): 539 findings, 412 fingerprints in .github/security/baseline.json."
 
+phase_E_fourth_run:  # CI run 46920240616 (head db86746); approved 2026-12-02: Q10 a, Q11 a (plan 185), F3 yes
+  result: "Green now: ci-frontend (svelte-check advisory), devel-taxonomy, lint-imports, rust-bindings, security (0 findings outside the baseline). lint-and-tests: unit 1069 passed, contracts 89 passed; stops at the next step."
+  items:
+    - id: "E1"
+      job: "ci-python / lint-and-tests (Verify skill registry freshness)"
+      cause: "scripts/skill_extractor/extracted_skills/ has been in .gitignore since the initial commit, but verify_skill_registry.py compares against the checked-in copy, AGENTS.md points agents to its component_catalog.yaml, and COMMANDS.md treats it as a regenerated artifact. The step can never pass in CI."
+      fix: "Q10 (a): .gitignore entry removed; the 8 catalogs regenerated with `python -m scripts.skill_extractor --catalogs all` and committed (no local paths; timestamps are normalised by the freshness check)."
+    - id: "E2"
+      job: "free-threaded-smoke (advisory)"
+      cause: "The ft image builds now; uv sync fails: psycopg-binary 3.3.3 has no wheel for free-threaded cp314t and no sdist."
+      fix: "Q11 (a): _devel/185_free_threaded_image_psycopg.yaml; job stays advisory."
+    - id: "E3"
+      job: "ci-python / integration-docker"
+      fix: "Plan 183 (PR #26): F1 fixed and F2 past the database; one stale assertion left (F3 in plan 183)."
+  open_questions:
+    Q10: "Skill catalogs: (a) remove the .gitignore entry and commit the 8 generated files (regenerated with `python -m scripts.skill_extractor --catalogs all`), so CI, agents and the freshness gate agree (recommended), or (b) drop the freshness step from CI and keep the catalogs local-only (then AGENTS.md must not point to them)?"
+    Q11: "Free-threaded image: (a) separate follow-up plan (psycopg without the binary wheel on ft: libpq + compiled psycopg[c], or wait for a cp314t wheel), job stays advisory (recommended), or (b) fix in this PR?"
+
 follow_ups_separate_plans:  # real findings, not part of making CI green
   - "Dependency vulnerabilities: uv.lock 111 distinct OSV vulns, pnpm 55, Cargo 6 (Dependabot is now on and will open PRs too)."
   - "CI workflow hardening (zizmor 28): artipacked 12, unpinned-uses 6 (e2e-scenarios uses @v4 tags), template-injection 3, excessive-permissions 3, self-repository 3."

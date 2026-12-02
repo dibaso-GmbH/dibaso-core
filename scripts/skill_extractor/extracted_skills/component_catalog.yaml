@@ -1,0 +1,555 @@
+- component_id: apps/agent_api
+  component_type: app
+  path: apps/agent_api
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  implementation_scope: public_framework
+  implementation_status: implemented
+  phase: phase_1
+  has_readme: true
+  has_agent_checklist: true
+  stable_surfaces:
+  - apps/agent_api/src/agent_api/main.py
+  validation_command: uv run pytest tests/ -k agent_api
+  source_file: apps/agent_api/README.md
+- component_id: apps/core_api
+  component_type: app
+  path: apps/core_api
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  implementation_scope: public_framework
+  implementation_status: implemented
+  phase: phase_1
+  has_readme: true
+  has_agent_checklist: true
+  stable_surfaces:
+  - apps/core_api/src/core_api/main.py
+  validation_command: uv run pytest tests/ -k core_api
+  source_file: apps/core_api/README.md
+- component_id: apps/edge_gateway
+  component_type: app
+  path: apps/edge_gateway
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  implementation_scope: public_contract
+  implementation_status: planned
+  phase: phase_3.5
+  has_readme: true
+  has_agent_checklist: true
+  stable_surfaces:
+  - apps/edge_gateway/src/edge_gateway/main.py
+  validation_command: uv run pytest tests/ -k edge_gateway
+  source_file: apps/edge_gateway/README.md
+- component_id: apps/enterprise_core_gateway
+  component_type: app
+  path: apps/enterprise_core_gateway
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  implementation_scope: public_contract
+  implementation_status: planned
+  phase: phase_3
+  has_readme: true
+  has_agent_checklist: true
+  stable_surfaces:
+  - apps/enterprise_core_gateway/src/enterprise_core_gateway/main.py
+  validation_command: uv run pytest tests/ -k enterprise_core_gateway
+  source_file: apps/enterprise_core_gateway/README.md
+- component_id: apps/job_worker
+  component_type: app
+  path: apps/job_worker
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  implementation_scope: public_framework
+  implementation_status: implemented
+  phase: phase_3.5
+  has_readme: true
+  has_agent_checklist: true
+  stable_surfaces:
+  - apps/job_worker/src/job_worker/main.py
+  validation_command: uv run pytest tests/ -k job_worker
+  source_file: apps/job_worker/README.md
+- component_id: apps/mcp_server
+  component_type: app
+  path: apps/mcp_server
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-11-23'
+  implementation_scope: public_framework
+  implementation_status: implemented
+  phase: phase_1
+  has_readme: true
+  has_agent_checklist: true
+  stable_surfaces:
+  - apps/mcp_server/src/mcp_server/main.py
+  validation_command: uv run pytest tests/ -k mcp_server
+  source_file: apps/mcp_server/README.md
+- component_id: apps/mocks
+  component_type: app
+  path: apps/mocks
+  purpose: ''
+  implementation_scope: public_framework
+  implementation_status: missing
+  phase: phase_2
+  has_readme: false
+  has_agent_checklist: false
+  stable_surfaces: []
+  validation_command: uv run pytest tests/ -k mocks
+  source_file: ''
+- component_id: apps/ui_shell
+  component_type: app
+  path: apps/ui_shell
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  implementation_scope: public_framework
+  implementation_status: implemented
+  phase: phase_2
+  has_readme: true
+  has_agent_checklist: true
+  stable_surfaces: []
+  validation_command: uv run pytest tests/ -k ui_shell
+  source_file: apps/ui_shell/README.md
+- component_id: crates/dibaso_rust_core
+  component_type: crate
+  path: crates/dibaso_rust_core
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  implementation_scope: public_framework
+  implementation_status: implemented
+  phase: phase_1
+  has_readme: true
+  has_agent_checklist: false
+  stable_surfaces: []
+  validation_command: cargo test -p dibaso_rust_core
+  source_file: crates/dibaso_rust_core/README.md
+- component_id: crates/target
+  component_type: crate
+  path: crates/target
+  purpose: ''
+  implementation_scope: public_framework
+  implementation_status: missing
+  phase: phase_1
+  has_readme: false
+  has_agent_checklist: false
+  stable_surfaces: []
+  validation_command: cargo test -p target
+  source_file: ''
+- component_id: examples/customer_bundle_extension
+  component_type: example
+  path: examples/customer_bundle_extension
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  implementation_scope: public_example
+  implementation_status: implemented
+  phase: phase_2
+  has_readme: true
+  has_agent_checklist: false
+  stable_surfaces: []
+  validation_command: ''
+  source_file: examples/customer_bundle_extension/README.md
+- component_id: examples/customer_linkedin_extension
+  component_type: example
+  path: examples/customer_linkedin_extension
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  implementation_scope: public_example
+  implementation_status: implemented
+  phase: phase_2
+  has_readme: true
+  has_agent_checklist: false
+  stable_surfaces: []
+  validation_command: ''
+  source_file: examples/customer_linkedin_extension/README.md
+- component_id: examples/customer_master_data_pack
+  component_type: example
+  path: examples/customer_master_data_pack
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  implementation_scope: public_example
+  implementation_status: implemented
+  phase: phase_2
+  has_readme: true
+  has_agent_checklist: false
+  stable_surfaces: []
+  validation_command: ''
+  source_file: examples/customer_master_data_pack/README.md
+- component_id: examples/customer_master_data_stewardship
+  component_type: example
+  path: examples/customer_master_data_stewardship
+  purpose: '> **Audience:** Contributors, integrators, AI agents | **Last reviewed:**
+    2026-05-28'
+  implementation_scope: public_example
+  implementation_status: implemented
+  phase: phase_2
+  has_readme: true
+  has_agent_checklist: false
+  stable_surfaces: []
+  validation_command: ''
+  source_file: examples/customer_master_data_stewardship/README.md
+- component_id: examples/customer_notes_extension
+  component_type: example
+  path: examples/customer_notes_extension
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  implementation_scope: public_example
+  implementation_status: implemented
+  phase: phase_2
+  has_readme: true
+  has_agent_checklist: false
+  stable_surfaces: []
+  validation_command: ''
+  source_file: examples/customer_notes_extension/README.md
+- component_id: examples/customer_vendor_bank_accounts_extension
+  component_type: example
+  path: examples/customer_vendor_bank_accounts_extension
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  implementation_scope: public_example
+  implementation_status: implemented
+  phase: phase_2
+  has_readme: true
+  has_agent_checklist: false
+  stable_surfaces: []
+  validation_command: ''
+  source_file: examples/customer_vendor_bank_accounts_extension/README.md
+- component_id: examples/workflows
+  component_type: example
+  path: examples/workflows
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  implementation_scope: public_example
+  implementation_status: implemented
+  phase: phase_2
+  has_readme: true
+  has_agent_checklist: false
+  stable_surfaces: []
+  validation_command: ''
+  source_file: examples/workflows/README.md
+- component_id: infra/ai
+  component_type: infra
+  path: infra/ai
+  purpose: '**Audience:** operators, developers, and AI agents **Last reviewed:**
+    2026-05-28'
+  implementation_scope: public_framework
+  implementation_status: implemented
+  phase: phase_0
+  has_readme: true
+  has_agent_checklist: false
+  stable_surfaces: []
+  validation_command: ''
+  source_file: infra/ai/README.md
+- component_id: infra/caddy
+  component_type: infra
+  path: infra/caddy
+  purpose: '**Audience:** operators, developers, and AI agents **Last reviewed:**
+    2026-05-28'
+  implementation_scope: public_framework
+  implementation_status: implemented
+  phase: phase_0
+  has_readme: true
+  has_agent_checklist: false
+  stable_surfaces: []
+  validation_command: ''
+  source_file: infra/caddy/README.md
+- component_id: infra/garage
+  component_type: infra
+  path: infra/garage
+  purpose: '**Audience:** operators, developers, and AI agents **Last reviewed:**
+    2026-05-28'
+  implementation_scope: public_framework
+  implementation_status: implemented
+  phase: phase_0
+  has_readme: true
+  has_agent_checklist: false
+  stable_surfaces: []
+  validation_command: ''
+  source_file: infra/garage/README.md
+- component_id: infra/grafana
+  component_type: infra
+  path: infra/grafana
+  purpose: '**Audience:** operators, developers, and AI agents **Last reviewed:**
+    2026-05-28'
+  implementation_scope: public_framework
+  implementation_status: implemented
+  phase: phase_0
+  has_readme: true
+  has_agent_checklist: false
+  stable_surfaces: []
+  validation_command: ''
+  source_file: infra/grafana/README.md
+- component_id: infra/keycloak
+  component_type: infra
+  path: infra/keycloak
+  purpose: '**Audience:** operators, developers, and AI agents **Last reviewed:**
+    2026-05-28'
+  implementation_scope: public_framework
+  implementation_status: implemented
+  phase: phase_0
+  has_readme: true
+  has_agent_checklist: false
+  stable_surfaces: []
+  validation_command: ''
+  source_file: infra/keycloak/README.md
+- component_id: infra/otel
+  component_type: infra
+  path: infra/otel
+  purpose: '**Audience:** operators, developers, and AI agents **Last reviewed:**
+    2026-05-28'
+  implementation_scope: public_framework
+  implementation_status: implemented
+  phase: phase_0
+  has_readme: true
+  has_agent_checklist: false
+  stable_surfaces: []
+  validation_command: ''
+  source_file: infra/otel/README.md
+- component_id: infra/postgres
+  component_type: infra
+  path: infra/postgres
+  purpose: '**Audience:** operators, developers, and AI agents **Last reviewed:**
+    2026-05-28'
+  implementation_scope: public_framework
+  implementation_status: implemented
+  phase: phase_0
+  has_readme: true
+  has_agent_checklist: false
+  stable_surfaces: []
+  validation_command: ''
+  source_file: infra/postgres/README.md
+- component_id: infra/prometheus
+  component_type: infra
+  path: infra/prometheus
+  purpose: '**Audience:** operators, developers, and AI agents **Last reviewed:**
+    2026-05-28'
+  implementation_scope: public_framework
+  implementation_status: implemented
+  phase: phase_0
+  has_readme: true
+  has_agent_checklist: false
+  stable_surfaces: []
+  validation_command: ''
+  source_file: infra/prometheus/README.md
+- component_id: libs/dibaso_ai_runtime
+  component_type: lib
+  path: libs/dibaso_ai_runtime
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  implementation_scope: public_framework
+  implementation_status: implemented
+  phase: phase_1
+  has_readme: true
+  has_agent_checklist: true
+  stable_surfaces:
+  - libs/dibaso_ai_runtime/src/dibaso_ai_runtime/__init__.py
+  validation_command: uv run pytest tests/ -k dibaso_ai_runtime
+  source_file: libs/dibaso_ai_runtime/README.md
+- component_id: libs/dibaso_collaboration
+  component_type: lib
+  path: libs/dibaso_collaboration
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  implementation_scope: public_framework
+  implementation_status: implemented
+  phase: phase_2
+  has_readme: true
+  has_agent_checklist: true
+  stable_surfaces: []
+  validation_command: uv run pytest tests/ -k dibaso_collaboration
+  source_file: libs/dibaso_collaboration/README.md
+- component_id: libs/dibaso_common
+  component_type: lib
+  path: libs/dibaso_common
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  implementation_scope: public_framework
+  implementation_status: implemented
+  phase: phase_1
+  has_readme: true
+  has_agent_checklist: true
+  stable_surfaces:
+  - libs/dibaso_common/src/dibaso_common/__init__.py
+  validation_command: uv run pytest tests/ -k dibaso_common
+  source_file: libs/dibaso_common/README.md
+- component_id: libs/dibaso_composition
+  component_type: lib
+  path: libs/dibaso_composition
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  implementation_scope: public_framework
+  implementation_status: implemented
+  phase: phase_2
+  has_readme: true
+  has_agent_checklist: true
+  stable_surfaces:
+  - libs/dibaso_composition/src/dibaso_composition/__init__.py
+  validation_command: uv run pytest tests/ -k dibaso_composition
+  source_file: libs/dibaso_composition/README.md
+- component_id: libs/dibaso_enterprise_core_client
+  component_type: lib
+  path: libs/dibaso_enterprise_core_client
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  implementation_scope: public_framework
+  implementation_status: implemented
+  phase: phase_2
+  has_readme: true
+  has_agent_checklist: true
+  stable_surfaces:
+  - libs/dibaso_enterprise_core_client/src/dibaso_enterprise_core_client/__init__.py
+  validation_command: uv run pytest tests/ -k dibaso_enterprise_core_client
+  source_file: libs/dibaso_enterprise_core_client/README.md
+- component_id: libs/dibaso_enterprise_core_contracts
+  component_type: lib
+  path: libs/dibaso_enterprise_core_contracts
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  implementation_scope: public_framework
+  implementation_status: implemented
+  phase: phase_2
+  has_readme: true
+  has_agent_checklist: true
+  stable_surfaces:
+  - libs/dibaso_enterprise_core_contracts/src/dibaso_enterprise_core_contracts/__init__.py
+  validation_command: uv run pytest tests/ -k dibaso_enterprise_core_contracts
+  source_file: libs/dibaso_enterprise_core_contracts/README.md
+- component_id: libs/dibaso_examples
+  component_type: lib
+  path: libs/dibaso_examples
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  implementation_scope: public_framework
+  implementation_status: implemented
+  phase: phase_1
+  has_readme: true
+  has_agent_checklist: true
+  stable_surfaces:
+  - libs/dibaso_examples/src/dibaso_examples/__init__.py
+  validation_command: uv run pytest tests/ -k dibaso_examples
+  source_file: libs/dibaso_examples/README.md
+- component_id: libs/dibaso_query_catalog
+  component_type: lib
+  path: libs/dibaso_query_catalog
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  implementation_scope: public_framework
+  implementation_status: implemented
+  phase: phase_2
+  has_readme: true
+  has_agent_checklist: true
+  stable_surfaces: []
+  validation_command: uv run pytest tests/ -k dibaso_query_catalog
+  source_file: libs/dibaso_query_catalog/README.md
+- component_id: libs/dibaso_query_contracts
+  component_type: lib
+  path: libs/dibaso_query_contracts
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  implementation_scope: public_framework
+  implementation_status: implemented
+  phase: phase_2
+  has_readme: true
+  has_agent_checklist: true
+  stable_surfaces:
+  - libs/dibaso_query_contracts/src/dibaso_query_contracts/__init__.py
+  validation_command: uv run pytest tests/ -k dibaso_query_contracts
+  source_file: libs/dibaso_query_contracts/README.md
+- component_id: libs/dibaso_query_introspection
+  component_type: lib
+  path: libs/dibaso_query_introspection
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  implementation_scope: public_framework
+  implementation_status: implemented
+  phase: phase_2
+  has_readme: true
+  has_agent_checklist: true
+  stable_surfaces: []
+  validation_command: uv run pytest tests/ -k dibaso_query_introspection
+  source_file: libs/dibaso_query_introspection/README.md
+- component_id: libs/dibaso_rust_bindings
+  component_type: lib
+  path: libs/dibaso_rust_bindings
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  implementation_scope: public_framework
+  implementation_status: planned
+  phase: phase_1
+  has_readme: true
+  has_agent_checklist: true
+  stable_surfaces: []
+  validation_command: uv run pytest tests/ -k dibaso_rust_bindings
+  source_file: libs/dibaso_rust_bindings/README.md
+- component_id: libs/dibaso_testkit
+  component_type: lib
+  path: libs/dibaso_testkit
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  implementation_scope: public_mock
+  implementation_status: implemented
+  phase: phase_1
+  has_readme: true
+  has_agent_checklist: true
+  stable_surfaces:
+  - libs/dibaso_testkit/src/dibaso_testkit/__init__.py
+  validation_command: uv run pytest tests/ -k dibaso_testkit
+  source_file: libs/dibaso_testkit/README.md
+- component_id: libs/dibaso_ui_runtime
+  component_type: lib
+  path: libs/dibaso_ui_runtime
+  purpose: Framework-level generic entity UI runtime for the dibaso platform.
+  implementation_scope: public_framework
+  implementation_status: implemented
+  phase: phase_2
+  has_readme: true
+  has_agent_checklist: true
+  stable_surfaces:
+  - libs/dibaso_ui_runtime/src/dibaso_ui_runtime/__init__.py
+  validation_command: uv run pytest tests/ -k dibaso_ui_runtime
+  source_file: libs/dibaso_ui_runtime/README.md
+- component_id: libs/dibaso_workflows
+  component_type: lib
+  path: libs/dibaso_workflows
+  purpose: '> A small, deterministic, replay-safe, **Temporal-compatible-by-contract**
+    native workflow engine for Python — built to ship inside a monorepo without an
+    external orchestrator, and to be promoted to Temporal later without rewriting
+    your workflow definitions.'
+  implementation_scope: public_framework
+  implementation_status: implemented
+  phase: phase_2
+  has_readme: true
+  has_agent_checklist: true
+  stable_surfaces: []
+  validation_command: uv run pytest tests/ -k dibaso_workflows
+  source_file: libs/dibaso_workflows/README.md
+- component_id: packages/dibaso-chat
+  component_type: package
+  path: packages/dibaso-chat
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  implementation_scope: public_framework
+  implementation_status: implemented
+  phase: phase_2
+  has_readme: true
+  has_agent_checklist: true
+  stable_surfaces: []
+  validation_command: corepack pnpm --filter @dibaso/dibaso-chat test
+  source_file: packages/dibaso-chat/README.md
+- component_id: packages/dibaso-formatting
+  component_type: package
+  path: packages/dibaso-formatting
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  implementation_scope: public_framework
+  implementation_status: implemented
+  phase: phase_2
+  has_readme: true
+  has_agent_checklist: true
+  stable_surfaces: []
+  validation_command: corepack pnpm --filter @dibaso/dibaso-formatting test
+  source_file: packages/dibaso-formatting/README.md
+- component_id: packages/dibaso-grid
+  component_type: package
+  path: packages/dibaso-grid
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  implementation_scope: public_framework
+  implementation_status: implemented
+  phase: phase_2
+  has_readme: true
+  has_agent_checklist: true
+  stable_surfaces: []
+  validation_command: corepack pnpm --filter @dibaso/dibaso-grid test
+  source_file: packages/dibaso-grid/README.md
+- component_id: packages/dibaso-ui-contracts
+  component_type: package
+  path: packages/dibaso-ui-contracts
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  implementation_scope: public_framework
+  implementation_status: implemented
+  phase: phase_2
+  has_readme: true
+  has_agent_checklist: true
+  stable_surfaces: []
+  validation_command: corepack pnpm --filter @dibaso/dibaso-ui-contracts test
+  source_file: packages/dibaso-ui-contracts/README.md
+- component_id: packages/dibaso-ui-renderer
+  component_type: package
+  path: packages/dibaso-ui-renderer
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  implementation_scope: public_framework
+  implementation_status: implemented
+  phase: phase_2
+  has_readme: true
+  has_agent_checklist: true
+  stable_surfaces: []
+  validation_command: corepack pnpm --filter @dibaso/dibaso-ui-renderer test
+  source_file: packages/dibaso-ui-renderer/README.md
