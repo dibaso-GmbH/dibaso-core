@@ -160,7 +160,7 @@ async def test_hard_delete_emits_audit_and_notification_only(patched_delete) -> 
         assert "COLLAB.NOTIFICATION_EVENT" not in upper.replace(" ", "")
         # No UPDATE/DELETE statements other than the principal-table op.
         if upper.lstrip().startswith(("UPDATE", "DELETE")):
-            assert 'mdm."party"' in sql
+            assert '"mdm"."party"' in sql
 
 
 @pytest.mark.asyncio
@@ -198,8 +198,8 @@ async def test_soft_delete_updates_principal_and_still_audits(patched_delete) ->
         expected_confirmation_text="Customer",
     )
 
-    # No DELETE FROM mdm."party" — only UPDATE setting deleted_at.
-    principal_writes = [sql for sql, _ in conn.executed if 'mdm."party"' in sql]
+    # No DELETE FROM "mdm"."party" — only UPDATE setting deleted_at.
+    principal_writes = [sql for sql, _ in conn.executed if '"mdm"."party"' in sql]
     assert len(principal_writes) == 1
     assert principal_writes[0].lstrip().upper().startswith("UPDATE")
     assert "deleted_at" in principal_writes[0]

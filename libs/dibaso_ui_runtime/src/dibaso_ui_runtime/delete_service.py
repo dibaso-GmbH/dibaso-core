@@ -26,6 +26,7 @@ from typing import Any
 
 from dibaso_collaboration.repository import create_notification_event
 from dibaso_common.db.rls import rls_connection
+from dibaso_common.db.sql import quote_ident
 from dibaso_common.errors import AppError
 from dibaso_common.observability import log_call
 from dibaso_common.observability.audit import write_audit_event
@@ -285,23 +286,24 @@ class DeleteService:
                         "SELECT pg_advisory_xact_lock(hashtext($1))",
                         f"{registration.entity_key}:{pk}",
                     )
-                schema, _, table = registration.principal_table.partition(".")
+                table = quote_ident(*registration.principal_table.split("."))
+                pk_col = quote_ident(registration.pk_column)
                 if registration.delete_mode == "soft":
                     # Soft-delete: set deleted_at = NOW() on rows not yet
                     # soft-deleted. Append-only audit/notification still
                     # fire so history is preserved exactly as for hard.
-                    col = registration.soft_deleted_at_column
+                    col = quote_ident(registration.soft_deleted_at_column)
                     deleted = await conn.execute(
-                        f'UPDATE {schema}."{table}" '
-                        f'SET "{col}" = now() '
-                        f'WHERE "{registration.pk_column}" = ANY($1::uuid[]) '
-                        f'  AND "{col}" IS NULL',
+                        f"UPDATE {table} "
+                        f"SET {col} = now() "
+                        f"WHERE {pk_col} = ANY($1::uuid[]) "
+                        f"  AND {col} IS NULL",  # noqa: S608 -- identifiers from the code-side DeleteEntityRegistration, quoted via quote_ident; values are bind parameters
                         pk_values,
                     )
                 else:
                     deleted = await conn.execute(
-                        f'DELETE FROM {schema}."{table}" '
-                        f'WHERE "{registration.pk_column}" = ANY($1::uuid[])',
+                        f"DELETE FROM {table} "
+                        f"WHERE {pk_col} = ANY($1::uuid[])",  # noqa: S608 -- identifiers from the code-side DeleteEntityRegistration, quoted via quote_ident; values are bind parameters
                         pk_values,
                     )
                 # asyncpg returns "DELETE N" or "UPDATE N"

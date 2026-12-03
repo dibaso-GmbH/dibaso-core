@@ -19,6 +19,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
+from dibaso_common.db.sql import quote_ident
 from dibaso_common.errors import AppError
 from dibaso_common.observability import log_call
 
@@ -151,8 +152,8 @@ async def discover_cascade(
         child_col = fk["child_cols"][idx]
         child_table = f"{fk['child_schema']}.{fk['child_table']}"
         count_row = await conn.fetchrow(
-            f'SELECT count(*) AS n FROM {fk["child_schema"]}."{fk["child_table"]}" '
-            f'WHERE "{child_col}" = ANY($1::uuid[])',
+            f"SELECT count(*) AS n FROM {quote_ident(fk['child_schema'], fk['child_table'])} "
+            f"WHERE {quote_ident(child_col)} = ANY($1::uuid[])",  # noqa: S608 -- identifiers from pg_catalog or code constants, quoted via quote_ident; values are bind parameters
             pk_values,
         )
         n = int(count_row["n"]) if count_row else 0
@@ -209,14 +210,14 @@ async def discover_cascade(
         try:
             if h_name == "event_log":
                 row = await conn.fetchrow(
-                    f'SELECT count(*) AS n FROM {h_schema}."{h_name}" '
-                    f"WHERE object_id = ANY($1::text[])",
+                    f"SELECT count(*) AS n FROM {quote_ident(h_schema, h_name)} "
+                    f"WHERE object_id = ANY($1::text[])",  # noqa: S608 -- identifiers from pg_catalog or code constants, quoted via quote_ident; values are bind parameters
                     pk_values,
                 )
             elif h_name == "notification_event":
                 row = await conn.fetchrow(
-                    f'SELECT count(*) AS n FROM {h_schema}."{h_name}" '
-                    f"WHERE resource_urn = ANY(SELECT 'urn:dibaso:entity:' || x FROM unnest($1::text[]) AS x)",
+                    f"SELECT count(*) AS n FROM {quote_ident(h_schema, h_name)} "
+                    f"WHERE resource_urn = ANY(SELECT 'urn:dibaso:entity:' || x FROM unnest($1::text[]) AS x)",  # noqa: S608 -- identifiers from pg_catalog or code constants, quoted via quote_ident; values are bind parameters
                     pk_values,
                 )
             else:
