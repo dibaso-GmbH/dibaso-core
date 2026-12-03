@@ -60,7 +60,7 @@ async def claim_ready_tasks(
     ORDER BY priority DESC, created_at ASC
     LIMIT $1
     FOR UPDATE SKIP LOCKED
-    """
+    """  # noqa: S608 -- only TaskStatus/WorkflowRunStatus enum constants are inlined; values are bind parameters
     async with rls_connection(pool, ctx) as conn:
         rows = await conn.fetch(sql, limit)
     return [dict(r) for r in rows]
@@ -379,7 +379,7 @@ async def request_run_cancellation(
       AND cancellation_requested_at IS NULL
       AND status NOT IN {_TERMINAL_RUN_STATUSES_SQL}
     RETURNING run_id
-    """
+    """  # noqa: S608 -- only TaskStatus/WorkflowRunStatus enum constants are inlined; values are bind parameters
     async with rls_connection(pool, ctx) as conn:
         row = await conn.fetchrow(sql, run_id, now, actor)
     return row is not None

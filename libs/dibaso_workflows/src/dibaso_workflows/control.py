@@ -249,7 +249,7 @@ async def approve_task(
     SET status = '{TaskStatus.APPROVED.value}', ended_at = $2, output_json = $3
     WHERE task_id = $1 AND status = '{TaskStatus.WAITING_APPROVAL.value}'
     RETURNING run_id, node_key, tenant_id, collab_thread_id
-    """
+    """  # noqa: S608 -- only TaskStatus/WorkflowRunStatus enum constants are inlined; values are bind parameters
     async with rls_connection(pool, ctx) as conn:
         row = await conn.fetchrow(sql, task_id, now, json.dumps(decision_output))
     if not row:
@@ -318,13 +318,13 @@ async def rewind_run(
     SET run_revision = run_revision + 1, status = '{WorkflowRunStatus.RUNNING.value}'
     WHERE run_id = $1
     RETURNING run_revision, workflow_id, slug, version
-    """
+    """  # noqa: S608 -- only TaskStatus/WorkflowRunStatus enum constants are inlined; values are bind parameters
     sql_reset = f"""
     UPDATE workflow.biz_task_instance
     SET status = '{TaskStatus.CANCELED.value}', ended_at = $3
     WHERE run_id = $1 AND node_key = $2
       AND status NOT IN {_ALREADY_TERMINATED_TASK_STATUSES_SQL}
-    """
+    """  # noqa: S608 -- only TaskStatus/WorkflowRunStatus enum constants are inlined; values are bind parameters
     sql_requeue = f"""
     INSERT INTO workflow.biz_task_instance
         (tenant_id, run_id, node_key, iteration, status, actor_kind, created_by)
@@ -332,13 +332,13 @@ async def rewind_run(
            '{TaskStatus.QUEUED.value}', 'SYSTEM', $4
     FROM workflow.biz_task_instance
     WHERE run_id = $2 AND node_key = $3
-    """
+    """  # noqa: S608 -- only TaskStatus/WorkflowRunStatus enum constants are inlined; values are bind parameters
     async with rls_connection(pool, ctx) as conn:
         run_row = await conn.fetchrow(sql_bump, run_id)
         if not run_row:
             raise AppError("WF_RUN_NOT_FOUND")
-        await conn.execute(sql_reset, run_id, from_node_key, now)
-        await conn.execute(sql_requeue, ctx.tenant_id, run_id, from_node_key, actor)
+        await conn.execute(sql_reset, run_id, from_node_key, now)  # nosemgrep: python.sqlalchemy.security.sqlalchemy-execute-raw-query -- SQL built from enum constants only; values are bind parameters
+        await conn.execute(sql_requeue, ctx.tenant_id, run_id, from_node_key, actor)  # nosemgrep: python.sqlalchemy.security.sqlalchemy-execute-raw-query -- SQL built from enum constants only; values are bind parameters
 
     await emit_run_event(
         pool,
