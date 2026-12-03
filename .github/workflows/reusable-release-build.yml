@@ -33,6 +33,9 @@ jobs:
       - name: Verify release zip
         run: uv run --no-project --with pyyaml==6.0.3 python scripts/verify_artifact.py dist/dibaso-core-ci.zip
 
+      - name: Provide .env from .env.example
+        run: cp .env.example .env
+
       - name: Validate docker compose (base)
         run: docker compose -f compose/docker-compose.yml config --quiet
 
