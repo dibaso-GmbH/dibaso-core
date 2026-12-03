@@ -15,6 +15,7 @@ import uuid
 from typing import Any
 
 from dibaso_common.db.rls import rls_connection
+from dibaso_common.db.sql import quote_ident
 from dibaso_common.errors import AppError
 from dibaso_common.observability import log_call
 from dibaso_common.optional_deps import asyncpg
@@ -179,7 +180,7 @@ class _CustomerReader:
               LIMIT 1
             ) loc ON TRUE
             WHERE p.tenant_id = auth.current_tenant_id() AND p.party_id = $1::uuid
-            """
+            """  # noqa: S608 -- column names are code literals; values are bind parameters
             row = await conn.fetchrow(sql, pk)
         return dict(row) if row else None
 
@@ -472,7 +473,7 @@ class _CustomerWriter:
             person_fields = {k: updates[k] for k in ("first_name", "last_name") if k in updates}
             if person_fields:
                 set_clause = ", ".join(f"{col} = ${i + 2}" for i, col in enumerate(person_fields))
-                await conn.execute(
+                await conn.execute(  # nosemgrep: python.sqlalchemy.security.sqlalchemy-execute-raw-query -- column names from a fixed tuple; values are bind parameters
                     f"""
                     UPDATE mdm.person SET {set_clause}
                     WHERE tenant_id = auth.current_tenant_id() AND party_id = $1::uuid
@@ -481,7 +482,7 @@ class _CustomerWriter:
                     *person_fields.values(),
                 )
                 await conn.execute(
-                    """
+                    """  # noqa: S608 -- column names are code literals; values are bind parameters
                     UPDATE mdm.person
                     SET full_name_key = upper(first_name) || '|' || upper(last_name)
                     WHERE tenant_id = auth.current_tenant_id() AND party_id = $1::uuid
@@ -612,9 +613,9 @@ class _CustomerRename:
                     if "party_id" not in ch.child_columns:
                         continue
                     await conn.execute(
-                        f'UPDATE "{ch.child_schema}"."{ch.child_table}" '
+                        f"UPDATE {quote_ident(ch.child_schema, ch.child_table)} "
                         f"SET party_id = $1::uuid "
-                        f"WHERE tenant_id = auth.current_tenant_id() AND party_id = $2::uuid",
+                        f"WHERE tenant_id = auth.current_tenant_id() AND party_id = $2::uuid",  # noqa: S608 -- identifiers from pg_catalog, quoted via quote_ident; values are bind parameters
                         new_pk_clean,
                         old_pk,
                     )
