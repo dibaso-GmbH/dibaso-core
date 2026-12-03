@@ -40,6 +40,7 @@ results:
   W4: "release.yml: workflow level contents: read; build job id-token/attestations write; publish job contents: write."
   W5: "softprops/action-gh-release replaced by `gh release create` (notes generated, prerelease for tags with '-')."
   W6: "kept ./ reusable-workflow calls (Q1)."
+  S2: "Baseline re-captured 2026-12-03 (see plan 186 S5). zizmor 4 left: 3 self-repository (W6, accepted) and 1 cache-poisoning at release.yml setup-uv, a regression from plan 182 G1 (fix proposed as G3: enable-cache: false)."
   commits: "Three commits (W2, W3-W5, W1) instead of one per workflow file."
 
 open_questions:

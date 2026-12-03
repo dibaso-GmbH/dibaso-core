@@ -3,7 +3,7 @@
 # Source: cargo-deny report of security run 46911837039 and the repo layout, read 2026-12-02.
 # Nothing run locally.
 
-status: IN_PROGRESS
+status: DONE
 decisions: "User 2026-12-02: approved (third in order). Q1 Apache-2.0. Q2 keep the unused deny.toml allow-list entries."
 created: 2026-12-02
 parent_plan: "_devel/182_first_ci_run_triage.yaml"

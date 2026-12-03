@@ -4,7 +4,7 @@
 # ci/phase0-security-stack, read 2026-12-02 via `gh run view --log-failed` and
 # the security-reports artifact. Nothing was changed or run locally.
 
-status: IN_PROGRESS
+status: DONE
 created: 2026-12-02
 decisions: "User 2026-12-02: Q1 yes (remove active 170 duplicate, repoint docs), Q2 fix shell=True to argv, Q3 baseline capture allowed, Q4 fix on the PR #25 branch."
 parent_plan: "_devel/181_contract_graph_ci_gates.yaml"
@@ -161,7 +161,7 @@ phase_G_sixth_run:  # CI on PR #26-#29 heads 0ed3902, d328fe9, 8c32f33, 07d52f6;
       job: "ci-release-build / release-verify (Validate docker compose; also release.yml build)"
       cause: "With G1, verify_artifact.py passes; the next step `docker compose config` fails with `env file .env not found`: six services use `env_file: ../.env`, which is not committed (secrets)."
       fix: "Add a `cp .env.example .env` step before the compose validation, as e2e-scenarios.yml already does; it runs after the release zip is built, so .env is never packaged. Approved 2026-12-03 (G2 first, then merge the stack)."
-  done: "G1 and G2 implemented on the PR #25 branch and merged up the stack."
+  done: "G1 and G2 implemented on the PR #25 branch and merged up the stack. PRs #25-#29 merged into main 2026-12-03 (merge commits, in order); main CI green; ruleset `main` (id 28639957) created per grant (c): 8 required checks (lint-and-tests, integration-docker, frontend, release-verify, devel-taxonomy, lint-imports, rust-bindings, scan), no deletion, no force push, no bypass."
 
 follow_ups_separate_plans:  # real findings, not part of making CI green
   - "Dependency vulnerabilities: uv.lock 111 distinct OSV vulns, pnpm 55, Cargo 6 (Dependabot is now on and will open PRs too)."
