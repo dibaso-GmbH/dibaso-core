@@ -4,7 +4,7 @@
 # main: 9 critical, 67 high, 79 moderate, 25 low) and the 20 open Dependabot PRs, read
 # 2026-12-02. Nothing run locally.
 
-status: IN_PROGRESS
+status: DONE
 decisions: "User 2026-12-02: approved; order 186 > 187 > 189 > 190 > 188, before plan 181. Q1 yes (pyjwt replaces python-jose). Q2 majors: review Dependabot PRs, no own PRs."
 created: 2026-12-02
 parent_plan: "_devel/182_first_ci_run_triage.yaml"
@@ -37,6 +37,7 @@ results:
   S1_cargo: "cargo update: pyo3 0.28.3, crossbeam-epoch 0.9.21, chrono 0.4.45 (root Cargo.lock; crates/Cargo.lock goes away in plan 189)."
   S2: "keycloak.py uses pyjwt (jwt.PyJWK(jwk).key for decode); dibaso_common depends on pyjwt[crypto]; python-jose, ecdsa, rsa, pyasn1 left uv.lock; the dead optional-import guard and AUTH_DEPENDENCY_MISSING (en/de) removed."
   S3: "checkov 3.4.14 is already the latest; asteval and ecdsa stay pinned by checkov (scanner-only venv, never shipped)."
+  S5: "Baseline re-captured 2026-12-03 from the main security run 47064688523 (head 7470ff2): 254 fingerprints (was 412). Left: @sveltejs/kit GHSA-6cf5-gc4q-fm3x (published 2026-11-16, fixed only in 3.1.1, a major: Dependabot path; not exploitable here, the app uses no remote functions or query.batch)."
   local_env: "node_modules relinked with corepack pnpm 10.0.0 (was linked from the old snap VS Code store)."
 
 open_questions:

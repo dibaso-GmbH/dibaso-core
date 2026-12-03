@@ -3,7 +3,7 @@
 # Source: CI run 46891383114, job ci-python / integration-docker, read 2026-12-02 via
 # `gh run view --log-failed`. Investigation read-only; nothing run locally.
 
-status: IN_PROGRESS
+status: DONE
 created: 2026-12-02
 parent_plan: "_devel/182_first_ci_run_triage.yaml"
 decision: "User 2026-12-02 (plan 182 Q6): fix in a separate plan, not in PR #25."
