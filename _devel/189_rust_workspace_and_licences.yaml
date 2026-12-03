@@ -31,7 +31,7 @@ results:
 open_questions:
   Q1: "Crate licence Apache-2.0, matching LICENSE (recommended)?"
   Q2: "deny.toml: keep the unused allow-list entries for future dependencies (recommended) or trim them?"
-  note: "Dependabot's /crates PRs (#1, #2, #10, #13) become obsolete after S1; closing them is your call."
+  note: "Dependabot's /crates PRs (#1, #2, #10, #13) become obsolete after S1; closed 2026-12-03 at the user's request (no branches deleted)."
 
 done_when:
   - "One Cargo workspace and one Cargo.lock; cargo-deny licences clean; rust-bindings CI green."
