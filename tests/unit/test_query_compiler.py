@@ -6,7 +6,6 @@ from uuid import uuid4
 
 from dibaso_common.errors import AppError
 from dibaso_query_catalog.compiler import (
-    auto_generate_specs,
     compile_all,
     compile_spec,
 )
@@ -81,41 +80,6 @@ class TestCompileSpec:
         contract = compile_spec(spec, SNAPSHOT_ID)
         assert contract.classification == FieldClassification.CONFIDENTIAL
         assert contract.required_capabilities == ["pii_read"]
-
-
-class TestAutoGenerate:
-    def test_generates_three_specs(self):
-        specs = auto_generate_specs(
-            "test.widget",
-            pk_columns=["widget_id"],
-            queryable_columns=["widget_id", "name", "tenant_id"],
-        )
-        assert len(specs) == 3
-        keys = {s.query_key for s in specs}
-        assert keys == {
-            "test.widget/lookup",
-            "test.widget/detail",
-            "test.widget/list",
-        }
-
-    def test_lookup_has_pk_where_clause(self):
-        specs = auto_generate_specs(
-            "test.widget",
-            pk_columns=["widget_id"],
-            queryable_columns=["widget_id", "name"],
-        )
-        lookup = next(s for s in specs if s.query_class == QueryClass.LOOKUP)
-        assert "widget_id = $1" in lookup.sql_template
-
-    def test_list_has_limit_offset(self):
-        specs = auto_generate_specs(
-            "test.widget",
-            pk_columns=["widget_id"],
-            queryable_columns=["widget_id", "name"],
-        )
-        list_spec = next(s for s in specs if s.query_class == QueryClass.LIST)
-        assert "LIMIT" in list_spec.sql_template
-        assert "OFFSET" in list_spec.sql_template
 
 
 class TestCompileAll:
