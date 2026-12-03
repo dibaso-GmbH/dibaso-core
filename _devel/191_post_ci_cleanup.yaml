@@ -27,8 +27,8 @@ principles:
 
 phases:
   A_close_out:
-    - "User merges #46."
-    - "Move 182-190 to _devel/archive/ (status DONE or SUPERSEDED by 191)."
+    - "#46 merged 2026-12-03 (cfbf122)."
+    - "182-190 moved to _devel/archive/; 184, 185, 188, 190 marked SUPERSEDED by 191. Done 2026-12-03."
     - "Close #47 without merging (Q1); its branch stays. Done 2026-12-03."
   B_sql:
     branch: "fix/191-sql from main"

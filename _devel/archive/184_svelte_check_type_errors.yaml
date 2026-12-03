@@ -3,7 +3,8 @@
 # Source: CI run 46911836876, job ci-frontend / frontend, read 2026-12-02 via
 # `gh run view --log-failed`. Nothing run locally.
 
-status: PROPOSED
+status: SUPERSEDED
+superseded_by: "_devel/191_post_ci_cleanup.yaml"
 created: 2026-12-02
 parent_plan: "_devel/182_first_ci_run_triage.yaml"
 decision: "User 2026-12-02 (plan 182 Q8 b): separate plan; the svelte-check step in reusable-frontend-ci.yml is advisory (continue-on-error) until this plan is done."
