@@ -294,10 +294,10 @@ class DeleteService:
                     # fire so history is preserved exactly as for hard.
                     col = quote_ident(registration.soft_deleted_at_column)
                     deleted = await conn.execute(
-                        f"UPDATE {table} "
+                        f"UPDATE {table} "  # noqa: S608 -- identifiers from the code-side DeleteEntityRegistration, quoted via quote_ident; values are bind parameters
                         f"SET {col} = now() "
                         f"WHERE {pk_col} = ANY($1::uuid[]) "
-                        f"  AND {col} IS NULL",  # noqa: S608 -- identifiers from the code-side DeleteEntityRegistration, quoted via quote_ident; values are bind parameters
+                        f"  AND {col} IS NULL",
                         pk_values,
                     )
                 else:

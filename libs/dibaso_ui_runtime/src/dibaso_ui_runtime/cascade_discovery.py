@@ -152,8 +152,8 @@ async def discover_cascade(
         child_col = fk["child_cols"][idx]
         child_table = f"{fk['child_schema']}.{fk['child_table']}"
         count_row = await conn.fetchrow(
-            f"SELECT count(*) AS n FROM {quote_ident(fk['child_schema'], fk['child_table'])} "
-            f"WHERE {quote_ident(child_col)} = ANY($1::uuid[])",  # noqa: S608 -- identifiers from pg_catalog or code constants, quoted via quote_ident; values are bind parameters
+            f"SELECT count(*) AS n FROM {quote_ident(fk['child_schema'], fk['child_table'])} "  # noqa: S608 -- identifiers from pg_catalog or code constants, quoted via quote_ident; values are bind parameters
+            f"WHERE {quote_ident(child_col)} = ANY($1::uuid[])",
             pk_values,
         )
         n = int(count_row["n"]) if count_row else 0
@@ -210,14 +210,14 @@ async def discover_cascade(
         try:
             if h_name == "event_log":
                 row = await conn.fetchrow(
-                    f"SELECT count(*) AS n FROM {quote_ident(h_schema, h_name)} "
-                    f"WHERE object_id = ANY($1::text[])",  # noqa: S608 -- identifiers from pg_catalog or code constants, quoted via quote_ident; values are bind parameters
+                    f"SELECT count(*) AS n FROM {quote_ident(h_schema, h_name)} "  # noqa: S608 -- identifiers from pg_catalog or code constants, quoted via quote_ident; values are bind parameters
+                    f"WHERE object_id = ANY($1::text[])",
                     pk_values,
                 )
             elif h_name == "notification_event":
                 row = await conn.fetchrow(
-                    f"SELECT count(*) AS n FROM {quote_ident(h_schema, h_name)} "
-                    f"WHERE resource_urn = ANY(SELECT 'urn:dibaso:entity:' || x FROM unnest($1::text[]) AS x)",  # noqa: S608 -- identifiers from pg_catalog or code constants, quoted via quote_ident; values are bind parameters
+                    f"SELECT count(*) AS n FROM {quote_ident(h_schema, h_name)} "  # noqa: S608 -- identifiers from pg_catalog or code constants, quoted via quote_ident; values are bind parameters
+                    f"WHERE resource_urn = ANY(SELECT 'urn:dibaso:entity:' || x FROM unnest($1::text[]) AS x)",
                     pk_values,
                 )
             else:

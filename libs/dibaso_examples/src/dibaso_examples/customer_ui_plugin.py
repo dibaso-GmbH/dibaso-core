@@ -613,9 +613,9 @@ class _CustomerRename:
                     if "party_id" not in ch.child_columns:
                         continue
                     await conn.execute(
-                        f"UPDATE {quote_ident(ch.child_schema, ch.child_table)} "
+                        f"UPDATE {quote_ident(ch.child_schema, ch.child_table)} "  # noqa: S608 -- identifiers from pg_catalog, quoted via quote_ident; values are bind parameters
                         f"SET party_id = $1::uuid "
-                        f"WHERE tenant_id = auth.current_tenant_id() AND party_id = $2::uuid",  # noqa: S608 -- identifiers from pg_catalog, quoted via quote_ident; values are bind parameters
+                        f"WHERE tenant_id = auth.current_tenant_id() AND party_id = $2::uuid",
                         new_pk_clean,
                         old_pk,
                     )
