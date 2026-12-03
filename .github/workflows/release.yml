@@ -54,8 +54,11 @@ jobs:
         with:
           python-version: "3.14"
 
+      - name: Set up uv
+        uses: astral-sh/setup-uv@0c5e2b8115b80b4c7c5ddf6ffdd634974642d182  # v5.4.1
+
       - name: Validate lockfiles
-        run: python scripts/check_lockfiles.py
+        run: uv run --no-project --with pyyaml==6.0.3 python scripts/check_lockfiles.py
 
       - name: Build release zip
         env:
@@ -67,7 +70,7 @@ jobs:
       - name: Verify release zip
         env:
           VERSION: ${{ steps.meta.outputs.version }}
-        run: python scripts/verify_artifact.py "dist/dibaso-core-$VERSION.zip"
+        run: uv run --no-project --with pyyaml==6.0.3 python scripts/verify_artifact.py "dist/dibaso-core-$VERSION.zip"
 
       - name: Validate docker compose configs
         run: |
