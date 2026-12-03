@@ -4,7 +4,7 @@
 # Nothing run locally.
 
 status: OPEN
-decisions: "User 2026-12-02: approved (fourth in order). Q1: a location-only match gets its own outcome."
+decisions: "User 2026-12-02: approved (fourth in order). Q1: a location-only match gets its own outcome. 2026-12-03: outcome name `existing_address` (updates public_catalog.json, docs/mcp/tool_catalog.md, docs/architecture/mcp_tool_schemas.md)."
 created: 2026-12-02
 parent_plan: "_devel/182_first_ci_run_triage.yaml"
 
