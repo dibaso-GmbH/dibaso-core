@@ -1,13 +1,14 @@
-from __future__ import annotations
 """Pydantic request/response DTOs for the workflow API surface."""
+
+from __future__ import annotations
 
 import uuid
 from datetime import datetime
 
 from pydantic import BaseModel, Field
 
-
 # ── Definitions ──────────────────────────────────────────────────────────────
+
 
 class WorkflowDefinitionCreateRequest(BaseModel):
     slug: str
@@ -34,6 +35,7 @@ class WorkflowDefinitionResponse(BaseModel):
 
 # ── Runs ─────────────────────────────────────────────────────────────────────
 
+
 class WorkflowRunStartRequest(BaseModel):
     input_json: dict | None = None
     trigger_kind: str = "MANUAL"
@@ -56,6 +58,7 @@ class WorkflowRunResponse(BaseModel):
 
 
 # ── Tasks ────────────────────────────────────────────────────────────────────
+
 
 class TaskInstanceResponse(BaseModel):
     task_id: uuid.UUID

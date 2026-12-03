@@ -1,0 +1,599 @@
+- resource_id: ROADMAP.md
+  resource_type: doc
+  path: ROADMAP.md
+  purpose: Phase status and signed-off capabilities
+  source_priority_rank: 1
+  audience: both
+- resource_id: AGENT_CHECKLIST_INDEX.md
+  resource_type: index
+  path: AGENT_CHECKLIST_INDEX.md
+  purpose: Navigation index for all agent checklists
+  source_priority_rank: 2
+  audience: both
+- resource_id: README.md
+  resource_type: doc
+  path: README.md
+  purpose: Product identity and architecture overview
+  source_priority_rank: 2
+  audience: both
+- resource_id: README_INDEX.md
+  resource_type: index
+  path: README_INDEX.md
+  purpose: Navigation index for all README files
+  source_priority_rank: 2
+  audience: both
+- resource_id: TECHNICAL_README.md
+  resource_type: doc
+  path: TECHNICAL_README.md
+  purpose: Detailed technical architecture
+  source_priority_rank: 3
+  audience: both
+- resource_id: apps/agent_api/README.md
+  resource_type: doc
+  path: apps/agent_api/README.md
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  source_priority_rank: 4
+  audience: both
+- resource_id: apps/core_api/README.md
+  resource_type: doc
+  path: apps/core_api/README.md
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  source_priority_rank: 4
+  audience: both
+- resource_id: apps/edge_gateway/README.md
+  resource_type: doc
+  path: apps/edge_gateway/README.md
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  source_priority_rank: 4
+  audience: both
+- resource_id: apps/enterprise_core_gateway/README.md
+  resource_type: doc
+  path: apps/enterprise_core_gateway/README.md
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  source_priority_rank: 4
+  audience: both
+- resource_id: apps/job_worker/README.md
+  resource_type: doc
+  path: apps/job_worker/README.md
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  source_priority_rank: 4
+  audience: both
+- resource_id: apps/mcp_server/README.md
+  resource_type: doc
+  path: apps/mcp_server/README.md
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-11-23'
+  source_priority_rank: 4
+  audience: both
+- resource_id: apps/ui_shell/README.md
+  resource_type: doc
+  path: apps/ui_shell/README.md
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  source_priority_rank: 4
+  audience: both
+- resource_id: examples/customer_bundle_extension/README.md
+  resource_type: doc
+  path: examples/customer_bundle_extension/README.md
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  source_priority_rank: 4
+  audience: both
+- resource_id: examples/customer_linkedin_extension/README.md
+  resource_type: doc
+  path: examples/customer_linkedin_extension/README.md
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  source_priority_rank: 4
+  audience: both
+- resource_id: examples/customer_master_data_pack/README.md
+  resource_type: doc
+  path: examples/customer_master_data_pack/README.md
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  source_priority_rank: 4
+  audience: both
+- resource_id: examples/customer_master_data_stewardship/README.md
+  resource_type: doc
+  path: examples/customer_master_data_stewardship/README.md
+  purpose: '> **Audience:** Contributors, integrators, AI agents | **Last reviewed:**
+    2026-05-28'
+  source_priority_rank: 4
+  audience: both
+- resource_id: examples/customer_notes_extension/README.md
+  resource_type: doc
+  path: examples/customer_notes_extension/README.md
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  source_priority_rank: 4
+  audience: both
+- resource_id: examples/customer_vendor_bank_accounts_extension/README.md
+  resource_type: doc
+  path: examples/customer_vendor_bank_accounts_extension/README.md
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  source_priority_rank: 4
+  audience: both
+- resource_id: examples/workflows/README.md
+  resource_type: doc
+  path: examples/workflows/README.md
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  source_priority_rank: 4
+  audience: both
+- resource_id: libs/dibaso_ai_runtime/README.md
+  resource_type: doc
+  path: libs/dibaso_ai_runtime/README.md
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  source_priority_rank: 4
+  audience: both
+- resource_id: libs/dibaso_collaboration/README.md
+  resource_type: doc
+  path: libs/dibaso_collaboration/README.md
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  source_priority_rank: 4
+  audience: both
+- resource_id: libs/dibaso_common/README.md
+  resource_type: doc
+  path: libs/dibaso_common/README.md
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  source_priority_rank: 4
+  audience: both
+- resource_id: libs/dibaso_composition/README.md
+  resource_type: doc
+  path: libs/dibaso_composition/README.md
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  source_priority_rank: 4
+  audience: both
+- resource_id: libs/dibaso_enterprise_core_client/README.md
+  resource_type: doc
+  path: libs/dibaso_enterprise_core_client/README.md
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  source_priority_rank: 4
+  audience: both
+- resource_id: libs/dibaso_enterprise_core_contracts/README.md
+  resource_type: doc
+  path: libs/dibaso_enterprise_core_contracts/README.md
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  source_priority_rank: 4
+  audience: both
+- resource_id: libs/dibaso_examples/README.md
+  resource_type: doc
+  path: libs/dibaso_examples/README.md
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  source_priority_rank: 4
+  audience: both
+- resource_id: libs/dibaso_query_catalog/README.md
+  resource_type: doc
+  path: libs/dibaso_query_catalog/README.md
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  source_priority_rank: 4
+  audience: both
+- resource_id: libs/dibaso_query_contracts/README.md
+  resource_type: doc
+  path: libs/dibaso_query_contracts/README.md
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  source_priority_rank: 4
+  audience: both
+- resource_id: libs/dibaso_query_introspection/README.md
+  resource_type: doc
+  path: libs/dibaso_query_introspection/README.md
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  source_priority_rank: 4
+  audience: both
+- resource_id: libs/dibaso_rust_bindings/README.md
+  resource_type: doc
+  path: libs/dibaso_rust_bindings/README.md
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  source_priority_rank: 4
+  audience: both
+- resource_id: libs/dibaso_testkit/README.md
+  resource_type: doc
+  path: libs/dibaso_testkit/README.md
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  source_priority_rank: 4
+  audience: both
+- resource_id: libs/dibaso_ui_runtime/README.md
+  resource_type: doc
+  path: libs/dibaso_ui_runtime/README.md
+  purpose: Framework-level generic entity UI runtime for the dibaso platform.
+  source_priority_rank: 4
+  audience: both
+- resource_id: libs/dibaso_workflows/README.md
+  resource_type: doc
+  path: libs/dibaso_workflows/README.md
+  purpose: '> A small, deterministic, replay-safe, **Temporal-compatible-by-contract**
+    native workflow engine for Python — built to ship inside a monorepo without an
+    external orchestrator, and to be promoted to Temporal later without rewriting
+    your workflow definitions.'
+  source_priority_rank: 4
+  audience: both
+- resource_id: apps/agent_api/AGENT_CHECKLIST.md
+  resource_type: checklist
+  path: apps/agent_api/AGENT_CHECKLIST.md
+  purpose: Agent-specific guardrails and stop conditions
+  source_priority_rank: 5
+  audience: both
+- resource_id: apps/core_api/AGENT_CHECKLIST.md
+  resource_type: checklist
+  path: apps/core_api/AGENT_CHECKLIST.md
+  purpose: Agent-specific guardrails and stop conditions
+  source_priority_rank: 5
+  audience: both
+- resource_id: apps/edge_gateway/AGENT_CHECKLIST.md
+  resource_type: checklist
+  path: apps/edge_gateway/AGENT_CHECKLIST.md
+  purpose: Agent-specific guardrails and stop conditions
+  source_priority_rank: 5
+  audience: both
+- resource_id: apps/enterprise_core_gateway/AGENT_CHECKLIST.md
+  resource_type: checklist
+  path: apps/enterprise_core_gateway/AGENT_CHECKLIST.md
+  purpose: Agent-specific guardrails and stop conditions
+  source_priority_rank: 5
+  audience: both
+- resource_id: apps/job_worker/AGENT_CHECKLIST.md
+  resource_type: checklist
+  path: apps/job_worker/AGENT_CHECKLIST.md
+  purpose: Agent-specific guardrails and stop conditions
+  source_priority_rank: 5
+  audience: both
+- resource_id: apps/mcp_server/AGENT_CHECKLIST.md
+  resource_type: checklist
+  path: apps/mcp_server/AGENT_CHECKLIST.md
+  purpose: Agent-specific guardrails and stop conditions
+  source_priority_rank: 5
+  audience: both
+- resource_id: apps/ui_shell/AGENT_CHECKLIST.md
+  resource_type: checklist
+  path: apps/ui_shell/AGENT_CHECKLIST.md
+  purpose: Agent-specific guardrails and stop conditions
+  source_priority_rank: 5
+  audience: both
+- resource_id: docs/agents/checklists/add_action_workflow.yaml
+  resource_type: checklist
+  path: docs/agents/checklists/add_action_workflow.yaml
+  purpose: Agent workflow checklist
+  source_priority_rank: 5
+  audience: agents
+- resource_id: docs/agents/checklists/add_bank_account_extension.yaml
+  resource_type: checklist
+  path: docs/agents/checklists/add_bank_account_extension.yaml
+  purpose: Agent workflow checklist
+  source_priority_rank: 5
+  audience: agents
+- resource_id: docs/agents/checklists/add_field.yaml
+  resource_type: checklist
+  path: docs/agents/checklists/add_field.yaml
+  purpose: Agent workflow checklist
+  source_priority_rank: 5
+  audience: agents
+- resource_id: docs/agents/checklists/add_view_component.yaml
+  resource_type: checklist
+  path: docs/agents/checklists/add_view_component.yaml
+  purpose: Agent workflow checklist
+  source_priority_rank: 5
+  audience: agents
+- resource_id: docs/agents/checklists/collaboration_foundation.yaml
+  resource_type: checklist
+  path: docs/agents/checklists/collaboration_foundation.yaml
+  purpose: Agent workflow checklist
+  source_priority_rank: 5
+  audience: agents
+- resource_id: docs/agents/checklists/compose_bundle.yaml
+  resource_type: checklist
+  path: docs/agents/checklists/compose_bundle.yaml
+  purpose: Agent workflow checklist
+  source_priority_rank: 5
+  audience: agents
+- resource_id: docs/agents/checklists/skill_registry_generation.yaml
+  resource_type: checklist
+  path: docs/agents/checklists/skill_registry_generation.yaml
+  purpose: Agent workflow checklist
+  source_priority_rank: 5
+  audience: agents
+- resource_id: libs/dibaso_ai_runtime/AGENT_CHECKLIST.md
+  resource_type: checklist
+  path: libs/dibaso_ai_runtime/AGENT_CHECKLIST.md
+  purpose: Agent-specific guardrails and stop conditions
+  source_priority_rank: 5
+  audience: both
+- resource_id: libs/dibaso_collaboration/AGENT_CHECKLIST.md
+  resource_type: checklist
+  path: libs/dibaso_collaboration/AGENT_CHECKLIST.md
+  purpose: Agent-specific guardrails and stop conditions
+  source_priority_rank: 5
+  audience: both
+- resource_id: libs/dibaso_common/AGENT_CHECKLIST.md
+  resource_type: checklist
+  path: libs/dibaso_common/AGENT_CHECKLIST.md
+  purpose: Agent-specific guardrails and stop conditions
+  source_priority_rank: 5
+  audience: both
+- resource_id: libs/dibaso_composition/AGENT_CHECKLIST.md
+  resource_type: checklist
+  path: libs/dibaso_composition/AGENT_CHECKLIST.md
+  purpose: Agent-specific guardrails and stop conditions
+  source_priority_rank: 5
+  audience: both
+- resource_id: libs/dibaso_enterprise_core_client/AGENT_CHECKLIST.md
+  resource_type: checklist
+  path: libs/dibaso_enterprise_core_client/AGENT_CHECKLIST.md
+  purpose: Agent-specific guardrails and stop conditions
+  source_priority_rank: 5
+  audience: both
+- resource_id: libs/dibaso_enterprise_core_contracts/AGENT_CHECKLIST.md
+  resource_type: checklist
+  path: libs/dibaso_enterprise_core_contracts/AGENT_CHECKLIST.md
+  purpose: Agent-specific guardrails and stop conditions
+  source_priority_rank: 5
+  audience: both
+- resource_id: libs/dibaso_examples/AGENT_CHECKLIST.md
+  resource_type: checklist
+  path: libs/dibaso_examples/AGENT_CHECKLIST.md
+  purpose: Agent-specific guardrails and stop conditions
+  source_priority_rank: 5
+  audience: both
+- resource_id: libs/dibaso_query_catalog/AGENT_CHECKLIST.md
+  resource_type: checklist
+  path: libs/dibaso_query_catalog/AGENT_CHECKLIST.md
+  purpose: Agent-specific guardrails and stop conditions
+  source_priority_rank: 5
+  audience: both
+- resource_id: libs/dibaso_query_contracts/AGENT_CHECKLIST.md
+  resource_type: checklist
+  path: libs/dibaso_query_contracts/AGENT_CHECKLIST.md
+  purpose: Agent-specific guardrails and stop conditions
+  source_priority_rank: 5
+  audience: both
+- resource_id: libs/dibaso_query_introspection/AGENT_CHECKLIST.md
+  resource_type: checklist
+  path: libs/dibaso_query_introspection/AGENT_CHECKLIST.md
+  purpose: Agent-specific guardrails and stop conditions
+  source_priority_rank: 5
+  audience: both
+- resource_id: libs/dibaso_rust_bindings/AGENT_CHECKLIST.md
+  resource_type: checklist
+  path: libs/dibaso_rust_bindings/AGENT_CHECKLIST.md
+  purpose: Agent-specific guardrails and stop conditions
+  source_priority_rank: 5
+  audience: both
+- resource_id: libs/dibaso_testkit/AGENT_CHECKLIST.md
+  resource_type: checklist
+  path: libs/dibaso_testkit/AGENT_CHECKLIST.md
+  purpose: Agent-specific guardrails and stop conditions
+  source_priority_rank: 5
+  audience: both
+- resource_id: libs/dibaso_ui_runtime/AGENT_CHECKLIST.md
+  resource_type: checklist
+  path: libs/dibaso_ui_runtime/AGENT_CHECKLIST.md
+  purpose: Agent-specific guardrails and stop conditions
+  source_priority_rank: 5
+  audience: both
+- resource_id: libs/dibaso_workflows/AGENT_CHECKLIST.md
+  resource_type: checklist
+  path: libs/dibaso_workflows/AGENT_CHECKLIST.md
+  purpose: Agent-specific guardrails and stop conditions
+  source_priority_rank: 5
+  audience: both
+- resource_id: examples/customer_linkedin_extension/extension.manifest.json
+  resource_type: manifest
+  path: examples/customer_linkedin_extension/extension.manifest.json
+  purpose: Extension manifest
+  source_priority_rank: 7
+  audience: both
+- resource_id: examples/customer_notes_extension/extension.manifest.json
+  resource_type: manifest
+  path: examples/customer_notes_extension/extension.manifest.json
+  purpose: Extension manifest
+  source_priority_rank: 7
+  audience: both
+- resource_id: examples/customer_vendor_bank_accounts_extension/extension.manifest.json
+  resource_type: manifest
+  path: examples/customer_vendor_bank_accounts_extension/extension.manifest.json
+  purpose: Extension manifest
+  source_priority_rank: 7
+  audience: both
+- resource_id: libs/dibaso_query_catalog/query_specs/core_inventory.yaml
+  resource_type: schema
+  path: libs/dibaso_query_catalog/query_specs/core_inventory.yaml
+  purpose: Query catalog specification
+  source_priority_rank: 7
+  audience: agents
+- resource_id: libs/dibaso_query_catalog/query_specs/mdm_location.yaml
+  resource_type: schema
+  path: libs/dibaso_query_catalog/query_specs/mdm_location.yaml
+  purpose: Query catalog specification
+  source_priority_rank: 7
+  audience: agents
+- resource_id: libs/dibaso_query_catalog/query_specs/mdm_party.yaml
+  resource_type: schema
+  path: libs/dibaso_query_catalog/query_specs/mdm_party.yaml
+  purpose: Query catalog specification
+  source_priority_rank: 7
+  audience: agents
+- resource_id: libs/dibaso_query_catalog/query_specs/mdm_person.yaml
+  resource_type: schema
+  path: libs/dibaso_query_catalog/query_specs/mdm_person.yaml
+  purpose: Query catalog specification
+  source_priority_rank: 7
+  audience: agents
+- resource_id: libs/dibaso_query_catalog/query_specs/workflow_hitl.yaml
+  resource_type: schema
+  path: libs/dibaso_query_catalog/query_specs/workflow_hitl.yaml
+  purpose: Query catalog specification
+  source_priority_rank: 7
+  audience: agents
+- resource_id: docs/agents/agent_extension_contract.json
+  resource_type: contract
+  path: docs/agents/agent_extension_contract.json
+  purpose: Agent extension contract schema
+  source_priority_rank: 8
+  audience: agents
+- resource_id: docs/agents/extension_playbook.md
+  resource_type: doc
+  path: docs/agents/extension_playbook.md
+  purpose: This document tells future AI agents **exactly** how to extend dibaso-framework
+    safely.
+  source_priority_rank: 8
+  audience: agents
+- resource_id: docs/architecture/business_workflows.md
+  resource_type: doc
+  path: docs/architecture/business_workflows.md
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-03-26'
+  source_priority_rank: 8
+  audience: both
+- resource_id: docs/architecture/ccf_extension_migrations.md
+  resource_type: doc
+  path: docs/architecture/ccf_extension_migrations.md
+  purpose: '| Concern | Mechanism | Tracks state in | |---------|-----------|-----------------|
+    | Core schema (framework tables) | Alembic migrations | `alembic_version` | |
+    Extension schema (extension-added tables/columns) | CCF SQL artifacts | `platform.extension_migration_state`
+    |'
+  source_priority_rank: 8
+  audience: both
+- resource_id: docs/architecture/collaboration_foundation.md
+  resource_type: doc
+  path: docs/architecture/collaboration_foundation.md
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-03-26'
+  source_priority_rank: 8
+  audience: both
+- resource_id: docs/architecture/collaboration_foundation_validation.md
+  resource_type: doc
+  path: docs/architecture/collaboration_foundation_validation.md
+  purpose: '**Audience:** humans and AI agents **Date:** 2026-03-26'
+  source_priority_rank: 8
+  audience: both
+- resource_id: docs/architecture/core_composition_framework.md
+  resource_type: doc
+  path: docs/architecture/core_composition_framework.md
+  purpose: The Core Composition Framework lets dibaso include selected extensions
+    in the effective application model without copying them into the base code.
+  source_priority_rank: 8
+  audience: both
+- resource_id: docs/architecture/ddl_parity_report.md
+  resource_type: doc
+  path: docs/architecture/ddl_parity_report.md
+  purpose: '**Generated:** 2026-03-24 21:35 UTC **Framework tables:** 11 (92 columns)
+    **Example tables:** 15 (146 columns)'
+  source_priority_rank: 8
+  audience: both
+- resource_id: docs/architecture/enterprise_core_integration.md
+  resource_type: doc
+  path: docs/architecture/enterprise_core_integration.md
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-03-25'
+  source_priority_rank: 8
+  audience: both
+- resource_id: docs/architecture/extension_activation_runtime.md
+  resource_type: doc
+  path: docs/architecture/extension_activation_runtime.md
+  purpose: '> **Audience:** Contributors, integrators, AI agents | **Last reviewed:**
+    2026-03-24'
+  source_priority_rank: 8
+  audience: both
+- resource_id: docs/architecture/extension_composition_performance.md
+  resource_type: doc
+  path: docs/architecture/extension_composition_performance.md
+  purpose: 'As more extensions are layered onto the same logical entity, several performance
+    risks appear:'
+  source_priority_rank: 8
+  audience: both
+- resource_id: docs/architecture/extension_delivery_pipeline.md
+  resource_type: doc
+  path: docs/architecture/extension_delivery_pipeline.md
+  purpose: dibaso-core treats every prompt-driven redesign as an **extension delivery
+    pipeline**, not a direct production mutation.
+  source_priority_rank: 8
+  audience: both
+- resource_id: docs/architecture/extensions_model.md
+  resource_type: doc
+  path: docs/architecture/extensions_model.md
+  purpose: '`dibaso-core` adopts the same **non-overwriting extension philosophy**:'
+  source_priority_rank: 8
+  audience: both
+- resource_id: docs/architecture/external_services.md
+  resource_type: doc
+  path: docs/architecture/external_services.md
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-03-25'
+  source_priority_rank: 8
+  audience: both
+- resource_id: docs/architecture/github_devops_policy.md
+  resource_type: doc
+  path: docs/architecture/github_devops_policy.md
+  purpose: This document captures the CI/CD and repository governance policies for
+    the dibaso-core repository. It is the authoritative reference for decisions that
+    shape our GitHub Actions setup.
+  source_priority_rank: 8
+  audience: both
+- resource_id: docs/architecture/mcp_task_approval_gate.md
+  resource_type: doc
+  path: docs/architecture/mcp_task_approval_gate.md
+  purpose: '> **Audience:** operators, contributors, AI agents | **Last reviewed:**
+    2026-11-23 > **Status:** Accepted (2026-11-23) | **Setting:** `DIBASO_MCP_ALLOW_TASK_APPROVAL`
+    (default **off**)'
+  source_priority_rank: 8
+  audience: both
+- resource_id: docs/architecture/mcp_tool_schemas.md
+  resource_type: doc
+  path: docs/architecture/mcp_tool_schemas.md
+  purpose: '> Phase 1 MCP tool contract for the flagship customer master-data stewardship
+    workflow.'
+  source_priority_rank: 8
+  audience: both
+- resource_id: docs/architecture/modular_migrations.md
+  resource_type: doc
+  path: docs/architecture/modular_migrations.md
+  purpose: '`dibaso-framework` uses **service-owned migration streams**.'
+  source_priority_rank: 8
+  audience: both
+- resource_id: docs/architecture/observability_ai_runtime.md
+  resource_type: doc
+  path: docs/architecture/observability_ai_runtime.md
+  purpose: This document describes the shared observability substrate and AI runtime
+    resilience layer used across all dibaso backend services.
+  source_priority_rank: 8
+  audience: both
+- resource_id: docs/architecture/phase0_hardening.md
+  resource_type: doc
+  path: docs/architecture/phase0_hardening.md
+  purpose: '> **Status:** Phase 0 has been signed off as of `v0.1.0`. The criteria
+    below were met and verified. For the current roadmap, see [ROADMAP.md](../../ROADMAP.md).'
+  source_priority_rank: 8
+  audience: both
+- resource_id: docs/architecture/phase0_signoff_blockers.md
+  resource_type: doc
+  path: docs/architecture/phase0_signoff_blockers.md
+  purpose: '> **Historical record only.** Phase 0 has been signed off as of `v0.1.0`.
+    This file is no longer current source of truth. > For the current roadmap and
+    phase status, see [ROADMAP.md](../../ROADMAP.md) and [RELEASE_NOTES.md](../../RELEASE_NOTES.md).'
+  source_priority_rank: 8
+  audience: both
+- resource_id: docs/architecture/query_catalog.md
+  resource_type: doc
+  path: docs/architecture/query_catalog.md
+  purpose: The query catalog is a snapshot-aware, compiled registry of read-only SQL
+    contracts. Every SELECT that leaves the application boundary is described by a
+    `QueryContract` entry in `platform.query_catalog`, tied to an immutable `extension_snapshot`.
+  source_priority_rank: 8
+  audience: both
+- resource_id: docs/architecture/query_generation_policy.md
+  resource_type: doc
+  path: docs/architecture/query_generation_policy.md
+  purpose: '| Class | Description | Auto-generation | Approval | |-------|-------------|-----------------|----------|
+    | `lookup` | Single-row PK lookup | Yes (standard tables) | AUTO_RULE | | `detail`
+    | All queryable columns for a PK | Yes (standard tables) | AUTO_RULE | | `list`
+    | Paginated column listing | Ye'
+  source_priority_rank: 8
+  audience: both
+- resource_id: docs/architecture/sql_inventory.md
+  resource_type: doc
+  path: docs/architecture/sql_inventory.md
+  purpose: Generated as part of W7b-pre (vNext execution plan).
+  source_priority_rank: 8
+  audience: both
+- resource_id: docs/architecture/ui_flow_spec.md
+  resource_type: doc
+  path: docs/architecture/ui_flow_spec.md
+  purpose: This document defines the exact request/response flows between the **SvelteKit
+    UI shell** and the **dibaso backend services**.
+  source_priority_rank: 8
+  audience: both
+- resource_id: docs/architecture/ui_shell_spec.md
+  resource_type: doc
+  path: docs/architecture/ui_shell_spec.md
+  purpose: This document defines the public framework frontend architecture introduced
+    in v9.
+  source_priority_rank: 8
+  audience: both

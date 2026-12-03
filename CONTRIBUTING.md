@@ -72,17 +72,17 @@ The portable design spec is [libs/dibaso_workflows/README.md](libs/dibaso_workfl
 ## Development setup
 
 - Python 3.14
+- Rust toolchain (`dibaso-common` requires the PyO3 `dibaso-rust-bindings`)
 - Docker (for integration tests)
 
 ```bash
 cp .env.example .env
 pip install -U uv
-uv sync --all-packages --no-install-package dibaso-rust-bindings
+uv sync --all-packages
 ```
 
-This installs all workspace members (libs + apps) plus dev dependencies
-(pytest, pytest-cov, ruff, etc.) in a single step. The Rust bindings
-package is excluded because it requires a working Rust toolchain.
+This installs all workspace members (libs + apps), the Rust bindings, and
+dev dependencies (pytest, pytest-cov, ruff, etc.) in a single step.
 
 ## Running tests
 

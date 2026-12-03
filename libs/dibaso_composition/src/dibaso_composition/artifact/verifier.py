@@ -78,8 +78,7 @@ def verify_capsule(
             result.add_failure("unsigned capsule rejected in production")
         elif artifact.signature_scheme != "cosign":
             result.add_failure(
-                "non-cosign signature rejected in production: "
-                f"{artifact.signature_scheme}"
+                f"non-cosign signature rejected in production: {artifact.signature_scheme}"
             )
         elif cosign_pub_key is None:
             result.add_failure("cosign public key required to verify in production")

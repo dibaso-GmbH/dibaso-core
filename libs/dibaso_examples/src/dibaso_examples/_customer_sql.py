@@ -10,7 +10,6 @@ Extraction from the legacy ``ui_customer_views`` module (plan 120 P2).
 
 from __future__ import annotations
 
-
 from typing import Any
 
 from dibaso_common.optional_deps import asyncpg
@@ -80,16 +79,119 @@ async def _customer_field_flags(conn: asyncpg.Connection) -> dict[str, bool]:
 
 def _customer_entity_schema(flags: dict[str, bool]) -> dict[str, Any]:
     fields = [
-        {"key": "party_id", "label": "Party ID", "type": "string", "nullable": False, "editable": False, "visibleByDefault": False, "searchable": False, "sortable": False, "filterable": False},
-        {"key": "customer_no", "label": "Customer No", "type": "string", "nullable": False, "editable": False, "visibleByDefault": True, "searchable": True, "sortable": True, "filterable": True, "importance": "primary"},
-        {"key": "first_name", "label": "First Name", "type": "string", "nullable": False, "editable": True, "visibleByDefault": False, "searchable": True, "sortable": True, "filterable": True},
-        {"key": "last_name", "label": "Last Name", "type": "string", "nullable": False, "editable": True, "visibleByDefault": False, "searchable": True, "sortable": True, "filterable": True},
-        {"key": "full_name", "label": "Name", "type": "string", "nullable": False, "editable": False, "visibleByDefault": True, "searchable": True, "sortable": True, "filterable": True, "importance": "primary"},
-        {"key": "street_line", "label": "Street", "type": "string", "nullable": True, "editable": False, "visibleByDefault": True, "searchable": True, "sortable": True, "filterable": True},
-        {"key": "postal_code", "label": "Postal Code", "type": "string", "nullable": True, "editable": False, "visibleByDefault": True, "searchable": True, "sortable": True, "filterable": True},
-        {"key": "city", "label": "City", "type": "string", "nullable": True, "editable": False, "visibleByDefault": True, "searchable": True, "sortable": True, "filterable": True},
-        {"key": "country_code", "label": "Country", "type": "string", "nullable": True, "editable": False, "visibleByDefault": True, "searchable": True, "sortable": True, "filterable": True},
-        {"key": "delivery_instructions", "label": "Delivery Instructions", "type": "text", "nullable": True, "editable": True, "visibleByDefault": True, "searchable": False, "sortable": False, "filterable": False, "importance": "secondary"},
+        {
+            "key": "party_id",
+            "label": "Party ID",
+            "type": "string",
+            "nullable": False,
+            "editable": False,
+            "visibleByDefault": False,
+            "searchable": False,
+            "sortable": False,
+            "filterable": False,
+        },
+        {
+            "key": "customer_no",
+            "label": "Customer No",
+            "type": "string",
+            "nullable": False,
+            "editable": False,
+            "visibleByDefault": True,
+            "searchable": True,
+            "sortable": True,
+            "filterable": True,
+            "importance": "primary",
+        },
+        {
+            "key": "first_name",
+            "label": "First Name",
+            "type": "string",
+            "nullable": False,
+            "editable": True,
+            "visibleByDefault": False,
+            "searchable": True,
+            "sortable": True,
+            "filterable": True,
+        },
+        {
+            "key": "last_name",
+            "label": "Last Name",
+            "type": "string",
+            "nullable": False,
+            "editable": True,
+            "visibleByDefault": False,
+            "searchable": True,
+            "sortable": True,
+            "filterable": True,
+        },
+        {
+            "key": "full_name",
+            "label": "Name",
+            "type": "string",
+            "nullable": False,
+            "editable": False,
+            "visibleByDefault": True,
+            "searchable": True,
+            "sortable": True,
+            "filterable": True,
+            "importance": "primary",
+        },
+        {
+            "key": "street_line",
+            "label": "Street",
+            "type": "string",
+            "nullable": True,
+            "editable": False,
+            "visibleByDefault": True,
+            "searchable": True,
+            "sortable": True,
+            "filterable": True,
+        },
+        {
+            "key": "postal_code",
+            "label": "Postal Code",
+            "type": "string",
+            "nullable": True,
+            "editable": False,
+            "visibleByDefault": True,
+            "searchable": True,
+            "sortable": True,
+            "filterable": True,
+        },
+        {
+            "key": "city",
+            "label": "City",
+            "type": "string",
+            "nullable": True,
+            "editable": False,
+            "visibleByDefault": True,
+            "searchable": True,
+            "sortable": True,
+            "filterable": True,
+        },
+        {
+            "key": "country_code",
+            "label": "Country",
+            "type": "string",
+            "nullable": True,
+            "editable": False,
+            "visibleByDefault": True,
+            "searchable": True,
+            "sortable": True,
+            "filterable": True,
+        },
+        {
+            "key": "delivery_instructions",
+            "label": "Delivery Instructions",
+            "type": "text",
+            "nullable": True,
+            "editable": True,
+            "visibleByDefault": True,
+            "searchable": False,
+            "sortable": False,
+            "filterable": False,
+            "importance": "secondary",
+        },
     ]
     if flags.get("notes"):
         fields.append(
@@ -178,8 +280,20 @@ def _customer_card_view_schema(flags: dict[str, bool]) -> dict[str, Any]:
                 "key": "general",
                 "title": "General",
                 "sections": [
-                    {"key": "contact_information", "title": "Contact Information", "kind": "section", "importance": "primary", "fields": contact_fields},
-                    {"key": "delivery_logistics", "title": "Delivery / Logistics", "kind": "section", "importance": "secondary", "fields": logistics_fields},
+                    {
+                        "key": "contact_information",
+                        "title": "Contact Information",
+                        "kind": "section",
+                        "importance": "primary",
+                        "fields": contact_fields,
+                    },
+                    {
+                        "key": "delivery_logistics",
+                        "title": "Delivery / Logistics",
+                        "kind": "section",
+                        "importance": "secondary",
+                        "fields": logistics_fields,
+                    },
                 ],
             }
         ],
@@ -240,7 +354,9 @@ def _normalized_filter_conditions(filters: Any) -> tuple[str, list[dict[str, Any
         return "and", []
     if isinstance(filters, dict) and isinstance(filters.get("conditions"), list):
         logic = str(filters.get("logic") or "and").lower()
-        return logic, [condition for condition in filters["conditions"] if isinstance(condition, dict)]
+        return logic, [
+            condition for condition in filters["conditions"] if isinstance(condition, dict)
+        ]
 
     conditions: list[dict[str, Any]] = []
     if isinstance(filters, dict):
@@ -253,7 +369,9 @@ def _normalized_filter_conditions(filters: Any) -> tuple[str, list[dict[str, Any
                         conditions.append(
                             {
                                 "field": field,
-                                "op": nested.get("type") or nested.get("op") or spec.get("operator"),
+                                "op": nested.get("type")
+                                or nested.get("op")
+                                or spec.get("operator"),
                                 "value": nested.get("filter", nested.get("value")),
                             }
                         )
@@ -268,7 +386,9 @@ def _normalized_filter_conditions(filters: Any) -> tuple[str, list[dict[str, Any
     return "and", conditions
 
 
-def _append_filter_clause(clauses: list[str], params: list[Any], field: str, op: str | None, value: Any) -> None:
+def _append_filter_clause(
+    clauses: list[str], params: list[Any], field: str, op: str | None, value: Any
+) -> None:
     expr = _CUSTOMER_FILTER_FIELDS.get(field)
     if not expr or value is None or value == "":
         return
@@ -327,7 +447,11 @@ def _build_customer_list_queries(
     if quick_filter:
         params.append(f"%{quick_filter}%")
         placeholder = f"${len(params)}"
-        clauses.append("(" + " OR ".join(f"{expr} ILIKE {placeholder}" for expr in _QUICK_FILTER_EXPRESSIONS) + ")")
+        clauses.append(
+            "("
+            + " OR ".join(f"{expr} ILIKE {placeholder}" for expr in _QUICK_FILTER_EXPRESSIONS)
+            + ")"
+        )
 
     logic, conditions = _normalized_filter_conditions(body.filters)
     for condition in conditions:
@@ -358,7 +482,7 @@ def _build_customer_list_queries(
     offset_placeholder = f"${len(row_params)}"
     # catalog: mdm.party/list_customers
     rows_sql = f"""
-    SELECT {', '.join(_customer_list_columns(flags))}
+    SELECT {", ".join(_customer_list_columns(flags))}
     {base_from_sql}
     ORDER BY {order_clause}
     LIMIT {limit_placeholder}
@@ -368,9 +492,7 @@ def _build_customer_list_queries(
     return rows_sql, row_params, count_sql, params
 
 
-async def _read_customer_records(
-    *, conn: Any, pk_values: list[str]
-) -> dict[str, dict[str, Any]]:
+async def _read_customer_records(*, conn: Any, pk_values: list[str]) -> dict[str, dict[str, Any]]:
     """Read minimal canonical records for the given party_ids.
 
     Returned dict is keyed by party_id; values are dicts used for both

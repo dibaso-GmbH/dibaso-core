@@ -6,8 +6,6 @@ import json
 import uuid
 
 import pytest
-from pydantic import ValidationError
-
 from dibaso_common.eventing import (
     EventCategory,
     EventEnvelope,
@@ -15,6 +13,7 @@ from dibaso_common.eventing import (
     deserialize_envelope,
     serialize_envelope,
 )
+from pydantic import ValidationError
 
 _TENANT = uuid.uuid4()
 _ACTOR = uuid.uuid4()
@@ -22,10 +21,17 @@ _ACTOR = uuid.uuid4()
 
 # --- EventCategory ---------------------------------------------------------
 
+
 def test_event_category_values():
     expected = {
-        "collaboration", "approval", "extension",
-        "worker", "gateway", "security", "system", "workflow",
+        "collaboration",
+        "approval",
+        "extension",
+        "worker",
+        "gateway",
+        "security",
+        "system",
+        "workflow",
     }
     assert {str(c) for c in EventCategory} == expected
 
@@ -36,6 +42,7 @@ def test_event_category_is_str():
 
 
 # --- EventEnvelope required fields -----------------------------------------
+
 
 def test_envelope_required_fields():
     env = EventEnvelope(
@@ -87,6 +94,7 @@ def test_envelope_all_fields():
 
 # --- missing required fields -----------------------------------------------
 
+
 @pytest.mark.parametrize("missing_field", ["type", "source", "category", "tenant_id"])
 def test_envelope_missing_required_field_raises(missing_field: str):
     kwargs: dict = {
@@ -102,6 +110,7 @@ def test_envelope_missing_required_field_raises(missing_field: str):
 
 # --- frozen immutability ---------------------------------------------------
 
+
 def test_envelope_is_frozen():
     env = EventEnvelope(
         type="test",
@@ -114,6 +123,7 @@ def test_envelope_is_frozen():
 
 
 # --- serialization round-trip -----------------------------------------------
+
 
 def test_serialization_roundtrip():
     original = EventEnvelope(
@@ -156,6 +166,7 @@ def test_serialize_envelope_json_format():
 
 # --- build_envelope helper --------------------------------------------------
 
+
 def test_build_envelope_helper():
     env = build_envelope(
         type="security.login",
@@ -188,6 +199,7 @@ def test_build_envelope_defaults():
 
 
 # --- invalid category -------------------------------------------------------
+
 
 def test_category_not_arbitrary_string():
     with pytest.raises(ValidationError):

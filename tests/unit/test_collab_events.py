@@ -1,9 +1,8 @@
 """Unit tests for dibaso_collaboration.events."""
+
 from __future__ import annotations
 
 import uuid
-
-from dibaso_common.eventing import EventCategory, EventEnvelope
 
 from dibaso_collaboration.events import (
     annotation_created_event,
@@ -13,6 +12,7 @@ from dibaso_collaboration.events import (
     mention_event,
     thread_created_event,
 )
+from dibaso_common.eventing import EventCategory, EventEnvelope
 
 _TENANT = uuid.uuid4()
 _ACTOR = uuid.uuid4()
@@ -61,8 +61,12 @@ def test_comment_created_event_with_mentions():
     cid = uuid.uuid4()
     m1, m2 = uuid.uuid4(), uuid.uuid4()
     env = comment_created_event(
-        tenant_id=_TENANT, thread_id=tid, comment_id=cid,
-        resource_urn=_URN, actor=_ACTOR, mentions=[m1, m2],
+        tenant_id=_TENANT,
+        thread_id=tid,
+        comment_id=cid,
+        resource_urn=_URN,
+        actor=_ACTOR,
+        mentions=[m1, m2],
     )
     assert env.type == "collab.comment.created"
     assert env.data["comment_id"] == str(cid)
@@ -73,7 +77,10 @@ def test_comment_created_event_no_mentions():
     tid = uuid.uuid4()
     cid = uuid.uuid4()
     env = comment_created_event(
-        tenant_id=_TENANT, thread_id=tid, comment_id=cid, resource_urn=_URN,
+        tenant_id=_TENANT,
+        thread_id=tid,
+        comment_id=cid,
+        resource_urn=_URN,
     )
     assert env.data["mentions"] == []
 
@@ -100,8 +107,12 @@ def test_mention_event():
     tid = uuid.uuid4()
     cid = uuid.uuid4()
     env = mention_event(
-        tenant_id=_TENANT, mentioned_principal_id=mentioned,
-        thread_id=tid, comment_id=cid, resource_urn=_URN, actor=_ACTOR,
+        tenant_id=_TENANT,
+        mentioned_principal_id=mentioned,
+        thread_id=tid,
+        comment_id=cid,
+        resource_urn=_URN,
+        actor=_ACTOR,
     )
     assert env.type == "collab.mention"
     assert env.data["mentioned_principal_id"] == str(mentioned)

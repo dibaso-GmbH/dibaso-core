@@ -9,7 +9,6 @@ See _devel/010_execution_plan.yaml DR04.
 
 from __future__ import annotations
 
-
 from typing import Any
 
 from dibaso_common.errors import AppError
@@ -37,18 +36,14 @@ class EntityPolicy:
     def authorize_create(self, ctx: SecurityContext) -> None:
         self._deny()
 
-    def authorize_patch(
-        self, ctx: SecurityContext, pk: str, patch: dict[str, Any]
-    ) -> None:
+    def authorize_patch(self, ctx: SecurityContext, pk: str, patch: dict[str, Any]) -> None:
         self._deny()
 
     def authorize_delete(self, ctx: SecurityContext, pk: str) -> None:
         self._deny()
 
     # -- rename ------------------------------------------------------
-    def authorize_rename_business_key(
-        self, ctx: SecurityContext, pk: str
-    ) -> None:
+    def authorize_rename_business_key(self, ctx: SecurityContext, pk: str) -> None:
         self._deny()
 
     def authorize_rename_pk(self, ctx: SecurityContext, pk: str) -> None:
@@ -81,17 +76,13 @@ class AllowAllPolicy(EntityPolicy):
     def authorize_create(self, ctx: SecurityContext) -> None:
         return None
 
-    def authorize_patch(
-        self, ctx: SecurityContext, pk: str, patch: dict[str, Any]
-    ) -> None:
+    def authorize_patch(self, ctx: SecurityContext, pk: str, patch: dict[str, Any]) -> None:
         return None
 
     def authorize_delete(self, ctx: SecurityContext, pk: str) -> None:
         return None
 
-    def authorize_rename_business_key(
-        self, ctx: SecurityContext, pk: str
-    ) -> None:
+    def authorize_rename_business_key(self, ctx: SecurityContext, pk: str) -> None:
         return None
 
     def authorize_rename_pk(self, ctx: SecurityContext, pk: str) -> None:

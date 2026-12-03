@@ -1,0 +1,104 @@
+# Paved-road guardrails: repo invariants from AGENTS.md enforced as Opengrep rules (plan 181 P0-S5).
+# Test fixture: python-guardrails.py (run with `opengrep scan --test .semgrep/rules`).
+rules:
+  - id: dibaso-no-httpexception
+    languages: [python]
+    severity: ERROR
+    message: Raise AppError("ERROR_CODE") from dibaso_common.errors, never HTTPException (AGENTS.md).
+    pattern-either:
+      - pattern: raise HTTPException(...)
+      - pattern: raise fastapi.HTTPException(...)
+    paths:
+      exclude: ["libs/dibaso_testkit/**", "tests/**"]
+
+  - id: dibaso-no-raw-llm-sdk
+    languages: [python]
+    severity: ERROR
+    message: LLM calls go only through dibaso_ai_runtime.AIRuntimeService; no provider SDKs (AGENTS.md).
+    pattern-either:
+      - pattern: import openai
+      - pattern: import anthropic
+      - pattern: import litellm
+      - pattern: from openai import $X
+      - pattern: from anthropic import $X
+      - pattern: from litellm import $X
+    paths:
+      exclude: ["libs/dibaso_ai_runtime/**", "tests/**"]
+
+  - id: dibaso-no-eval-exec
+    languages: [python]
+    severity: ERROR
+    message: Never eval()/exec(); use cel-python for expression evaluation (AGENTS.md).
+    pattern-either:
+      - pattern: eval(...)
+      - pattern: exec(...)
+    paths:
+      exclude: ["tests/**"]
+
+  - id: dibaso-no-direct-dibaso-rust
+    languages: [python]
+    severity: ERROR
+    message: Import Rust hot paths only through the Python facades, never dibaso_rust directly (rust-bindings rules).
+    pattern-either:
+      - pattern: import dibaso_rust
+      - pattern: from dibaso_rust import $X
+    paths:
+      exclude:
+        - "libs/dibaso_rust_bindings/**"
+        - "libs/dibaso_common/src/dibaso_common/matching.py"
+        - "libs/dibaso_common/src/dibaso_common/phonetic.py"
+        - "libs/dibaso_common/src/dibaso_common/observability/logging.py"
+        - "libs/dibaso_common/src/dibaso_common/observability/redaction.py"
+        - "libs/dibaso_examples/src/dibaso_examples/rust_hooks.py"
+        - "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/etag.py"
+        - "libs/dibaso_workflows/src/dibaso_workflows/_sandbox_check.py"
+        - "libs/dibaso_workflows/src/dibaso_workflows/replayer.py"
+        - "scripts/**"
+        - "tests/**"
+
+  - id: dibaso-no-raw-subprocess
+    languages: [python]
+    severity: ERROR
+    message: No subprocess/os.system outside the allowlisted modules; agent commands go through the gVisor shell.run sandbox (AGENTS.md).
+    pattern-either:
+      - patterns:
+          - pattern: subprocess.$FUNC(...)
+          - metavariable-regex:
+              metavariable: $FUNC
+              regex: ^(run|call|check_call|check_output|Popen|getoutput|getstatusoutput)$
+      - pattern: os.system(...)
+      - pattern: os.popen(...)
+    paths:
+      exclude:
+        - "libs/dibaso_composition/src/dibaso_composition/artifact/cosign_signer.py"
+        - "libs/dibaso_composition/src/dibaso_composition/artifact/sbom.py"
+        - "libs/dibaso_composition/src/dibaso_composition/admission/evaluator.py"
+        - "libs/dibaso_testkit/src/dibaso_testkit/suite_runner/runner.py"
+        - "apps/core_api/alembic/env.py"
+        - "scripts/**"
+        - "tests/**"
+
+  - id: dibaso-no-shell-true
+    languages: [python]
+    severity: ERROR
+    message: Never shell=True; pass an argv list.
+    pattern: $F(..., shell=True, ...)
+
+  - id: dibaso-no-unsafe-yaml
+    languages: [python]
+    severity: ERROR
+    message: Use yaml.safe_load (or Loader=yaml.SafeLoader); other loaders can construct arbitrary objects.
+    pattern-either:
+      - pattern: yaml.load($X)
+      - pattern: yaml.unsafe_load(...)
+      - pattern: yaml.load($X, Loader=yaml.Loader)
+      - pattern: yaml.load($X, Loader=yaml.UnsafeLoader)
+      - pattern: yaml.load($X, Loader=yaml.FullLoader)
+
+  - id: dibaso-no-pickle-load
+    languages: [python]
+    severity: ERROR
+    message: Never unpickle data; use JSON or msgspec.
+    pattern-either:
+      - pattern: pickle.load(...)
+      - pattern: pickle.loads(...)

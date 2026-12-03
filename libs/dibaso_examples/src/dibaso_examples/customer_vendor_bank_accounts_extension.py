@@ -1,20 +1,24 @@
 from __future__ import annotations
-from dibaso_common.observability import log_call
 
 from copy import deepcopy
 from pathlib import Path
 from typing import Any
 
+from dibaso_common.observability import log_call
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
-from .extensions_model import ExtensionManifest, ExtensionPatch, build_execution_plan
-from .customer_notes_extension import _customer_notes_manifest
 from .customer_linkedin_extension import _customer_linkedin_manifest
+from .customer_notes_extension import _customer_notes_manifest
+from .extensions_model import ExtensionManifest, ExtensionPatch, build_execution_plan
 
-router = APIRouter(prefix="/v1/examples/extensions", tags=["examples", "extensions"])  # allowed-prefix-dup: disjoint endpoints under shared base
+router = APIRouter(
+    prefix="/v1/examples/extensions", tags=["examples", "extensions"]
+)  # allowed-prefix-dup: disjoint endpoints under shared base
 
-EXAMPLES_ROOT = Path(__file__).resolve().parents[4] / "examples" / "customer_vendor_bank_accounts_extension"
+EXAMPLES_ROOT = (
+    Path(__file__).resolve().parents[4] / "examples" / "customer_vendor_bank_accounts_extension"
+)
 
 CHANGE_REQUEST = {
     "change_type": "add_submodel_extension",
@@ -60,14 +64,23 @@ def _bank_manifest() -> ExtensionManifest:
                 extension_id="party-bank-accounts",
                 kind="field",
                 target={"entity_key": "bank_account", "field_key": "_aggregate_root"},
-                payload={"data_type": "aggregate", "storage_target": "mdm.bank_account", "nullable": False},
+                payload={
+                    "data_type": "aggregate",
+                    "storage_target": "mdm.bank_account",
+                    "nullable": False,
+                },
             ),
             ExtensionPatch(
                 patch_id="party-bank-accounts.ui.customer_tab",
                 extension_id="party-bank-accounts",
                 kind="ui",
                 target={"form_key": "customer_detail", "section_key": "bank_accounts_tab"},
-                payload={"control_key": "bank_accounts_tab", "label": "Bank Accounts", "anchor_control": "general", "insert_mode": "after"},
+                payload={
+                    "control_key": "bank_accounts_tab",
+                    "label": "Bank Accounts",
+                    "anchor_control": "general",
+                    "insert_mode": "after",
+                },
                 order_hint=30,
             ),
             ExtensionPatch(
@@ -75,7 +88,12 @@ def _bank_manifest() -> ExtensionManifest:
                 extension_id="party-bank-accounts",
                 kind="ui",
                 target={"form_key": "vendor_detail", "section_key": "bank_accounts_tab"},
-                payload={"control_key": "bank_accounts_tab", "label": "Bank Accounts", "anchor_control": "general", "insert_mode": "after"},
+                payload={
+                    "control_key": "bank_accounts_tab",
+                    "label": "Bank Accounts",
+                    "anchor_control": "general",
+                    "insert_mode": "after",
+                },
                 order_hint=30,
             ),
             ExtensionPatch(
@@ -91,10 +109,13 @@ def _bank_manifest() -> ExtensionManifest:
 
 def _load_json(path: Path) -> Any:
     import json
+
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def build_customer_vendor_bank_accounts_example(user_overrides: list[tuple[str, str]] | None = None) -> dict[str, Any]:
+def build_customer_vendor_bank_accounts_example(
+    user_overrides: list[tuple[str, str]] | None = None,
+) -> dict[str, Any]:
     manifests = [_customer_notes_manifest(), _customer_linkedin_manifest(), _bank_manifest()]
     plan = build_execution_plan(manifests, user_overrides=user_overrides)
 
@@ -110,10 +131,14 @@ def build_customer_vendor_bank_accounts_example(user_overrides: list[tuple[str, 
         "change_request": deepcopy(CHANGE_REQUEST),
         "extension_manifest": manifest_json,
         "execution_plan": plan.to_dict(),
-        "metadata_patches": [{"file": f"metadata/{p.name}", "content": _load_json(p)} for p in metadata_files],
+        "metadata_patches": [
+            {"file": f"metadata/{p.name}", "content": _load_json(p)} for p in metadata_files
+        ],
         "sql_migration": {
             "file": "sql/20260226_0003_create_party_bank_accounts_tables.sql",
-            "content": (EXAMPLES_ROOT / "sql" / "20260226_0003_create_party_bank_accounts_tables.sql").read_text(encoding="utf-8"),
+            "content": (
+                EXAMPLES_ROOT / "sql" / "20260226_0003_create_party_bank_accounts_tables.sql"
+            ).read_text(encoding="utf-8"),
         },
         "ui_schema_diffs": [{"file": f"ui/{p.name}", "content": _load_json(p)} for p in ui_files],
         "mcp_tool_diffs": [{"file": f"mcp/{p.name}", "content": _load_json(p)} for p in mcp_files],
@@ -122,7 +147,9 @@ def build_customer_vendor_bank_accounts_example(user_overrides: list[tuple[str, 
         "summary": {
             "message": "The bank-accounts extension is additive and zero-downtime eligible, but defaults to HITL promotion because it introduces sensitive financial master data and new validation integrations.",
             "zero_downtime_eligible": delivery_pipeline["migration"]["zero_downtime_eligible"],
-            "auto_promote": delivery_pipeline["promotion_policy"]["auto_promote_default_for_this_example"],
+            "auto_promote": delivery_pipeline["promotion_policy"][
+                "auto_promote_default_for_this_example"
+            ],
         },
     }
 

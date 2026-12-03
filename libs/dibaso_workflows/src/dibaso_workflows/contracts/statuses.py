@@ -1,4 +1,3 @@
-from __future__ import annotations
 """Status enums and actor kinds for the workflow module.
 
 This module is the single source of truth for workflow / task status
@@ -12,14 +11,16 @@ and the user requirement that status be enum-driven, i18n-aware, and
 classifiable into *successful / unsuccessful / pending*.
 """
 
+from __future__ import annotations
+
+from collections.abc import Iterable
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import Iterable
-
 
 # ---------------------------------------------------------------------------
 # Enums
 # ---------------------------------------------------------------------------
+
 
 class WorkflowRunStatus(StrEnum):
     """Lifecycle status of a workflow run."""
@@ -93,6 +94,7 @@ class SourceKind(StrEnum):
 # Outcome classification
 # ---------------------------------------------------------------------------
 
+
 class StatusOutcome(StrEnum):
     """Coarse classification of a run/task status for reporting and UI.
 
@@ -119,8 +121,8 @@ class StatusMeta:
 
     outcome: StatusOutcome
     is_terminal: bool
-    color: str            # Hex color suitable for a UI badge.
-    i18n_key: str         # Look up via ``dibaso_common.locale.formatters``.
+    color: str  # Hex color suitable for a UI badge.
+    i18n_key: str  # Look up via ``dibaso_common.locale.formatters``.
 
 
 # Shared i18n namespace \u2014 run and task statuses share the same labels
@@ -138,31 +140,69 @@ def _meta(outcome: StatusOutcome, *, terminal: bool, color: str, key: str) -> St
 
 
 WORKFLOW_RUN_STATUS_META: dict[WorkflowRunStatus, StatusMeta] = {
-    WorkflowRunStatus.QUEUED:           _meta(StatusOutcome.PENDING,  terminal=False, color="#6b7280", key="QUEUED"),
-    WorkflowRunStatus.RUNNING:          _meta(StatusOutcome.RUNNING,  terminal=False, color="#2563eb", key="RUNNING"),
-    WorkflowRunStatus.WAITING_APPROVAL: _meta(StatusOutcome.PENDING,  terminal=False, color="#d97706", key="WAITING_APPROVAL"),
-    WorkflowRunStatus.WAITING_INPUT:    _meta(StatusOutcome.PENDING,  terminal=False, color="#d97706", key="WAITING_INPUT"),
-    WorkflowRunStatus.COMPLETED:        _meta(StatusOutcome.SUCCESS,  terminal=True,  color="#16a34a", key="COMPLETED"),
-    WorkflowRunStatus.FAILED:           _meta(StatusOutcome.FAILURE,  terminal=True,  color="#dc2626", key="FAILED"),
-    WorkflowRunStatus.TIMED_OUT:        _meta(StatusOutcome.FAILURE,  terminal=True,  color="#dc2626", key="TIMED_OUT"),
-    WorkflowRunStatus.CANCELED:         _meta(StatusOutcome.FAILURE,  terminal=True,  color="#6b7280", key="CANCELED"),
-    WorkflowRunStatus.ABORTED:          _meta(StatusOutcome.FAILURE,  terminal=True,  color="#7f1d1d", key="ABORTED"),
+    WorkflowRunStatus.QUEUED: _meta(
+        StatusOutcome.PENDING, terminal=False, color="#6b7280", key="QUEUED"
+    ),
+    WorkflowRunStatus.RUNNING: _meta(
+        StatusOutcome.RUNNING, terminal=False, color="#2563eb", key="RUNNING"
+    ),
+    WorkflowRunStatus.WAITING_APPROVAL: _meta(
+        StatusOutcome.PENDING, terminal=False, color="#d97706", key="WAITING_APPROVAL"
+    ),
+    WorkflowRunStatus.WAITING_INPUT: _meta(
+        StatusOutcome.PENDING, terminal=False, color="#d97706", key="WAITING_INPUT"
+    ),
+    WorkflowRunStatus.COMPLETED: _meta(
+        StatusOutcome.SUCCESS, terminal=True, color="#16a34a", key="COMPLETED"
+    ),
+    WorkflowRunStatus.FAILED: _meta(
+        StatusOutcome.FAILURE, terminal=True, color="#dc2626", key="FAILED"
+    ),
+    WorkflowRunStatus.TIMED_OUT: _meta(
+        StatusOutcome.FAILURE, terminal=True, color="#dc2626", key="TIMED_OUT"
+    ),
+    WorkflowRunStatus.CANCELED: _meta(
+        StatusOutcome.FAILURE, terminal=True, color="#6b7280", key="CANCELED"
+    ),
+    WorkflowRunStatus.ABORTED: _meta(
+        StatusOutcome.FAILURE, terminal=True, color="#7f1d1d", key="ABORTED"
+    ),
 }
 
 TASK_STATUS_META: dict[TaskStatus, StatusMeta] = {
-    TaskStatus.QUEUED:           _meta(StatusOutcome.PENDING,  terminal=False, color="#6b7280", key="QUEUED"),
-    TaskStatus.RUNNING:          _meta(StatusOutcome.RUNNING,  terminal=False, color="#2563eb", key="RUNNING"),
-    TaskStatus.WAITING_APPROVAL: _meta(StatusOutcome.PENDING,  terminal=False, color="#d97706", key="WAITING_APPROVAL"),
-    TaskStatus.WAITING_INPUT:    _meta(StatusOutcome.PENDING,  terminal=False, color="#d97706", key="WAITING_INPUT"),
-    TaskStatus.WAITING_CALLBACK: _meta(StatusOutcome.PENDING,  terminal=False, color="#0ea5e9", key="WAITING_CALLBACK"),
-    TaskStatus.RETRY_WAIT:       _meta(StatusOutcome.PENDING,  terminal=False, color="#f59e0b", key="RETRY_WAIT"),
-    TaskStatus.COMPLETED:        _meta(StatusOutcome.SUCCESS,  terminal=True,  color="#16a34a", key="COMPLETED"),
-    TaskStatus.APPROVED:         _meta(StatusOutcome.SUCCESS,  terminal=True,  color="#16a34a", key="APPROVED"),
-    TaskStatus.REJECTED:         _meta(StatusOutcome.FAILURE,  terminal=True,  color="#dc2626", key="REJECTED"),
-    TaskStatus.FAILED:           _meta(StatusOutcome.FAILURE,  terminal=True,  color="#dc2626", key="FAILED"),
-    TaskStatus.TIMED_OUT:        _meta(StatusOutcome.FAILURE,  terminal=True,  color="#dc2626", key="TIMED_OUT"),
-    TaskStatus.CANCELED:         _meta(StatusOutcome.FAILURE,  terminal=True,  color="#6b7280", key="CANCELED"),
-    TaskStatus.ABORTED:          _meta(StatusOutcome.FAILURE,  terminal=True,  color="#7f1d1d", key="ABORTED"),
+    TaskStatus.QUEUED: _meta(StatusOutcome.PENDING, terminal=False, color="#6b7280", key="QUEUED"),
+    TaskStatus.RUNNING: _meta(
+        StatusOutcome.RUNNING, terminal=False, color="#2563eb", key="RUNNING"
+    ),
+    TaskStatus.WAITING_APPROVAL: _meta(
+        StatusOutcome.PENDING, terminal=False, color="#d97706", key="WAITING_APPROVAL"
+    ),
+    TaskStatus.WAITING_INPUT: _meta(
+        StatusOutcome.PENDING, terminal=False, color="#d97706", key="WAITING_INPUT"
+    ),
+    TaskStatus.WAITING_CALLBACK: _meta(
+        StatusOutcome.PENDING, terminal=False, color="#0ea5e9", key="WAITING_CALLBACK"
+    ),
+    TaskStatus.RETRY_WAIT: _meta(
+        StatusOutcome.PENDING, terminal=False, color="#f59e0b", key="RETRY_WAIT"
+    ),
+    TaskStatus.COMPLETED: _meta(
+        StatusOutcome.SUCCESS, terminal=True, color="#16a34a", key="COMPLETED"
+    ),
+    TaskStatus.APPROVED: _meta(
+        StatusOutcome.SUCCESS, terminal=True, color="#16a34a", key="APPROVED"
+    ),
+    TaskStatus.REJECTED: _meta(
+        StatusOutcome.FAILURE, terminal=True, color="#dc2626", key="REJECTED"
+    ),
+    TaskStatus.FAILED: _meta(StatusOutcome.FAILURE, terminal=True, color="#dc2626", key="FAILED"),
+    TaskStatus.TIMED_OUT: _meta(
+        StatusOutcome.FAILURE, terminal=True, color="#dc2626", key="TIMED_OUT"
+    ),
+    TaskStatus.CANCELED: _meta(
+        StatusOutcome.FAILURE, terminal=True, color="#6b7280", key="CANCELED"
+    ),
+    TaskStatus.ABORTED: _meta(StatusOutcome.FAILURE, terminal=True, color="#7f1d1d", key="ABORTED"),
 }
 
 
@@ -199,6 +239,7 @@ FAILED_TASK_STATUSES: frozenset[TaskStatus] = frozenset(
 # SQL helper
 # ---------------------------------------------------------------------------
 
+
 def sql_status_list(statuses: Iterable[StrEnum]) -> str:
     """Render an enum set as a SQL IN-list literal: ``('A','B','C')``.
 
@@ -218,6 +259,7 @@ def sql_status_list(statuses: Iterable[StrEnum]) -> str:
 # ---------------------------------------------------------------------------
 # Outcome derivation
 # ---------------------------------------------------------------------------
+
 
 def derive_task_outcome(
     status: TaskStatus | str,
@@ -246,9 +288,5 @@ def derive_task_outcome(
 
 def derive_run_outcome(status: WorkflowRunStatus | str) -> StatusOutcome:
     """Outcome of a workflow run, derived from its status meta."""
-    status_enum = (
-        WorkflowRunStatus(status)
-        if not isinstance(status, WorkflowRunStatus)
-        else status
-    )
+    status_enum = WorkflowRunStatus(status) if not isinstance(status, WorkflowRunStatus) else status
     return WORKFLOW_RUN_STATUS_META[status_enum].outcome

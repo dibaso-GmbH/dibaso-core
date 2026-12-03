@@ -15,7 +15,6 @@ endpoint. An ambiguous or unresolved target FAILS CLOSED with
 """
 
 from __future__ import annotations
-from dibaso_common.observability import log_call
 
 import json
 import os
@@ -23,10 +22,11 @@ from dataclasses import dataclass
 from typing import Any, Protocol
 
 from dibaso_common.errors import AppError
+from dibaso_common.observability import log_call
 from dibaso_common.security.security_context import SecurityContext
 
-from dibaso_workflows.executors.base import ExecutorResult, TaskExecutor
 from dibaso_workflows.contracts.statuses import TaskStatus
+from dibaso_workflows.executors.base import ExecutorResult, TaskExecutor
 
 
 @dataclass(frozen=True, slots=True)

@@ -1,0 +1,5 @@
+# Python security tools for .github/workflows/security.yml (plan 181 P0-S5).
+# Compile to the hash-pinned requirements.txt:
+#   uv pip compile --generate-hashes --python-version 3.14 scripts/security/requirements.in -o scripts/security/requirements.txt
+checkov==3.4.14
+ruff==0.15.7

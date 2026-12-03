@@ -2,13 +2,12 @@
 
 from __future__ import annotations
 
-from dibaso_common.observability import log_call
-
 from contextlib import asynccontextmanager
 
+from dibaso_common.errors import register_exception_handlers
+from dibaso_common.observability import log_call
 from fastapi import FastAPI
 
-from dibaso_common.errors import register_exception_handlers
 from .context_builder import close_pool
 from .routes import router
 

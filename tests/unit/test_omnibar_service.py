@@ -7,13 +7,13 @@ Stubs the asyncpg pool/conn so the tests run without a live DB. Verifies:
   * resolve() logs every command (logged via fetchrow on log INSERT).
   * verb classifier covers create / edit / view + wants_list hints.
 """
+
 from __future__ import annotations
 
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
-
 from dibaso_ui_runtime.omnibar import OmnibarService
 
 
@@ -57,8 +57,13 @@ def svc_and_conn(monkeypatch: pytest.MonkeyPatch) -> tuple[OmnibarService, _Fake
 
 def test_register_idempotent() -> None:
     svc = OmnibarService(MagicMock())
-    async def r1(*_a: Any) -> None: return None  # noqa: E306
-    async def r2(*_a: Any) -> None: return None  # noqa: E306
+
+    async def r1(*_a: Any) -> None:
+        return None  # noqa: E306
+
+    async def r2(*_a: Any) -> None:
+        return None  # noqa: E306
+
     svc.register("customer", r1)
     svc.register("customer", r2)
     assert svc.registered_entities == ("customer",)

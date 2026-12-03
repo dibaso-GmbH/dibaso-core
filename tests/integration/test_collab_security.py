@@ -2,12 +2,12 @@
 
 Tests COLLAB-SEC-001 through SEC-004 enforcement.
 """
+
 from __future__ import annotations
 
 import uuid
 
 import pytest
-
 from dibaso_collaboration.authorization import (
     assert_mention_visibility,
     can_access_with_scope,
@@ -19,7 +19,9 @@ from dibaso_collaboration.models import PrincipalBoundary, VisibilityScope
 from dibaso_common.security.security_context import SecurityContext
 
 
-def _ctx(principal_type: str = "HUMAN", *, principal_boundary: str | None = None) -> SecurityContext:
+def _ctx(
+    principal_type: str = "HUMAN", *, principal_boundary: str | None = None
+) -> SecurityContext:
     return SecurityContext(
         subject="test-sub",
         tenant_id=uuid.uuid4(),
@@ -33,21 +35,44 @@ def _ctx(principal_type: str = "HUMAN", *, principal_boundary: str | None = None
 
 # ── COLLAB-SEC-001: Visibility inheritance ───────────────────────────────────
 
+
 def test_visibility_inheritance_from_resource():
     """A thread can only be equal to or stricter than the resource."""
     # A TENANT_INTERNAL resource cannot host a GROUP_SHARED thread (looser)
-    assert check_visibility_inheritance(VisibilityScope.TENANT_INTERNAL, VisibilityScope.TENANT_INTERNAL) is True
-    assert check_visibility_inheritance(VisibilityScope.OWNER_CONFIDENTIAL, VisibilityScope.TENANT_INTERNAL) is True
-    assert check_visibility_inheritance(VisibilityScope.TENANT_INTERNAL, VisibilityScope.EXPLICIT_ACL) is False
+    assert (
+        check_visibility_inheritance(
+            VisibilityScope.TENANT_INTERNAL, VisibilityScope.TENANT_INTERNAL
+        )
+        is True
+    )
+    assert (
+        check_visibility_inheritance(
+            VisibilityScope.OWNER_CONFIDENTIAL, VisibilityScope.TENANT_INTERNAL
+        )
+        is True
+    )
+    assert (
+        check_visibility_inheritance(VisibilityScope.TENANT_INTERNAL, VisibilityScope.EXPLICIT_ACL)
+        is False
+    )
 
 
 def test_stricter_subset_visibility_allowed():
     """A thread whose scope is stricter than the resource is fine."""
-    assert check_visibility_inheritance(VisibilityScope.EXPLICIT_ACL, VisibilityScope.PROJECT_MEMBERS) is True
-    assert check_visibility_inheritance(VisibilityScope.OWNER_CONFIDENTIAL, VisibilityScope.GROUP_SHARED) is True
+    assert (
+        check_visibility_inheritance(VisibilityScope.EXPLICIT_ACL, VisibilityScope.PROJECT_MEMBERS)
+        is True
+    )
+    assert (
+        check_visibility_inheritance(
+            VisibilityScope.OWNER_CONFIDENTIAL, VisibilityScope.GROUP_SHARED
+        )
+        is True
+    )
 
 
 # ── COLLAB-SEC-002: External blocked from internal ───────────────────────────
+
 
 def test_external_principal_denied_on_internal_content():
     """EXTERNAL principals cannot read TENANT_INTERNAL or PROJECT_INTERNAL."""
@@ -81,6 +106,7 @@ def test_principal_boundary_field_override():
 
 # ── COLLAB-SEC-003: Mentions don't override visibility ───────────────────────
 
+
 def test_mention_does_not_bypass_visibility():
     """Mentioning an external principal in an internal thread should fail."""
     ctx = _ctx("HUMAN")
@@ -99,6 +125,7 @@ def test_mention_allowed_in_non_internal_scope():
 
 
 # ── COLLAB-SEC-004: Tenant isolation via RLS ─────────────────────────────────
+
 
 def test_cross_tenant_isolation():
     """SecurityContext always carries tenant_id; RLS enforces isolation in DB.

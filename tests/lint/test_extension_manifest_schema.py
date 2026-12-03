@@ -14,7 +14,6 @@ import json
 from pathlib import Path
 
 import pytest
-
 from dibaso_composition.validator import validate_manifest_dict
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -52,6 +51,4 @@ def test_migration_checksums_match_sql_files(manifest_path: Path) -> None:
         sql_path = manifest_path.parent / mig["path"]
         assert sql_path.is_file(), f"{manifest_path}: missing {mig['path']}"
         actual = f"sha256:{hashlib.sha256(sql_path.read_bytes()).hexdigest()}"
-        assert mig["checksum"] == actual, (
-            f"{manifest_path}: checksum drift for {mig['id']}"
-        )
+        assert mig["checksum"] == actual, f"{manifest_path}: checksum drift for {mig['id']}"

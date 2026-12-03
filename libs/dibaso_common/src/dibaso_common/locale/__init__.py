@@ -16,8 +16,8 @@ Usage::
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Sequence
 
 __all__ = [
     "LocaleConfig",
@@ -33,6 +33,7 @@ DEFAULT_LOCALE_CODE = "en-US"
 # ---------------------------------------------------------------------------
 # Locale configuration dataclass
 # ---------------------------------------------------------------------------
+
 
 @dataclass(frozen=True, slots=True)
 class LocaleConfig:
@@ -106,6 +107,7 @@ def register_locale(config: LocaleConfig) -> None:
 # Lookup helpers
 # ---------------------------------------------------------------------------
 
+
 def language_for_locale(locale_code: str) -> str:
     """Extract the language subtag from a locale code.
 
@@ -125,10 +127,7 @@ def get_locale_config(locale_code: str | None = None) -> LocaleConfig:
     # Normalise common variants: "en_US" → "en-US", "DE-de" → "de-DE"
     normalised = locale_code.replace("_", "-")
     parts = normalised.split("-")
-    if len(parts) == 2:
-        normalised = f"{parts[0].lower()}-{parts[1].upper()}"
-    else:
-        normalised = parts[0].lower()
+    normalised = f"{parts[0].lower()}-{parts[1].upper()}" if len(parts) == 2 else parts[0].lower()
 
     # Exact match
     if normalised in _REGISTRY:
@@ -136,7 +135,7 @@ def get_locale_config(locale_code: str | None = None) -> LocaleConfig:
 
     # Language-only fallback (e.g. "de" → first "de-*" in registry)
     lang = normalised.split("-")[0].lower()
-    for code, cfg in _REGISTRY.items():
+    for _code, cfg in _REGISTRY.items():
         if cfg.language == lang:
             return cfg
 

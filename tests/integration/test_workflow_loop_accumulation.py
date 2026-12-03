@@ -7,6 +7,7 @@ each iteration's output is accumulated into a list addressable in CEL as
 
 Requires Docker (``pg_env``) + Alembic.
 """
+
 from __future__ import annotations
 
 import json
@@ -18,45 +19,62 @@ import pytest
 alembic = pytest.importorskip("alembic")
 asyncpg = pytest.importorskip("asyncpg")
 
+import yaml
 from alembic import command
 from alembic.config import Config
-
-import yaml
-
 from dibaso_common.db.rls import rls_connection
 from dibaso_common.security.security_context import SecurityContext
 from dibaso_workflows.compiler import compile as compile_workflow
 from dibaso_workflows.scheduler import materialize_next_tasks
 
-
 # Single-node loop: robot_pick repeats while the accumulated picked qty is below
 # the required quantity, then exits to ``done``. An explicit ``entry`` node is
 # the unique start (the loop body is targeted by the back-edge).
-_LOOP_YAML = yaml.dump({
-    "nodes": [
-        {"node_type": "task", "node_key": "entry",
-         "task_kind": "system_step", "actor_kind": "SYSTEM"},
-        {"node_type": "task", "node_key": "robot_pick",
-         "task_kind": "system_step", "actor_kind": "SYSTEM"},
-        {"node_type": "gateway", "node_key": "loop_gw", "gateway_type": "loop",
-         "loop_condition_cel":
-             "sum(robot_pick.accumulated.map(o, o.picked_qty)) < inputs.required_qty"},
-        {"node_type": "task", "node_key": "done",
-         "task_kind": "system_step", "actor_kind": "SYSTEM"},
-    ],
-    "edges": [
-        {"from_node": "entry", "to_node": "robot_pick"},
-        {"from_node": "robot_pick", "to_node": "loop_gw"},
-        {"from_node": "loop_gw", "to_node": "robot_pick"},   # continue (back-edge)
-        {"from_node": "loop_gw", "to_node": "done"},          # exit
-    ],
-})
+_LOOP_YAML = yaml.dump(
+    {
+        "nodes": [
+            {
+                "node_type": "task",
+                "node_key": "entry",
+                "task_kind": "system_step",
+                "actor_kind": "SYSTEM",
+            },
+            {
+                "node_type": "task",
+                "node_key": "robot_pick",
+                "task_kind": "system_step",
+                "actor_kind": "SYSTEM",
+            },
+            {
+                "node_type": "gateway",
+                "node_key": "loop_gw",
+                "gateway_type": "loop",
+                "loop_condition_cel": "sum(robot_pick.accumulated.map(o, o.picked_qty)) < inputs.required_qty",
+            },
+            {
+                "node_type": "task",
+                "node_key": "done",
+                "task_kind": "system_step",
+                "actor_kind": "SYSTEM",
+            },
+        ],
+        "edges": [
+            {"from_node": "entry", "to_node": "robot_pick"},
+            {"from_node": "robot_pick", "to_node": "loop_gw"},
+            {"from_node": "loop_gw", "to_node": "robot_pick"},  # continue (back-edge)
+            {"from_node": "loop_gw", "to_node": "done"},  # exit
+        ],
+    }
+)
 
 
 def _ctx(tenant_id: uuid.UUID) -> SecurityContext:
     return SecurityContext(
-        subject="test", tenant_id=tenant_id, principal_id=None,
-        principal_type="AGENT", roles=frozenset({"agent_identity"}),
+        subject="test",
+        tenant_id=tenant_id,
+        principal_id=None,
+        principal_type="AGENT",
+        roles=frozenset({"agent_identity"}),
         claims={},
     )
 
@@ -83,21 +101,28 @@ async def _seed_run(pool, tenant_id: uuid.UUID, *, input_json: dict) -> uuid.UUI
         await conn.execute(
             "INSERT INTO platform.tenant(tenant_id, tenant_group_id, name) "
             "VALUES($1, $2, $3) ON CONFLICT DO NOTHING",
-            tenant_id, uuid.uuid4(), "T",
+            tenant_id,
+            uuid.uuid4(),
+            "T",
         )
         await conn.execute(
             "INSERT INTO workflow.biz_workflow_definition "
             "(tenant_id, workflow_id, slug, version, version_ordinal, "
             " enabled, definition_yaml, definition_hash, source_kind, created_by) "
             "VALUES ($1, $2, 'loop', '1', 1, true, $3, 'h', 'CORE', 't')",
-            tenant_id, workflow_id, _LOOP_YAML,
+            tenant_id,
+            workflow_id,
+            _LOOP_YAML,
         )
         await conn.execute(
             "INSERT INTO workflow.biz_workflow_run "
             "(tenant_id, run_id, workflow_id, slug, version, status, "
             " trigger_kind, input_json, created_by) "
             "VALUES ($1, $2, $3, 'loop', '1', 'RUNNING', 'MANUAL', $4, 't')",
-            tenant_id, run_id, workflow_id, json.dumps(input_json),
+            tenant_id,
+            run_id,
+            workflow_id,
+            json.dumps(input_json),
         )
     return run_id
 
@@ -108,13 +133,15 @@ async def _complete_latest_queued(pool, ctx, run_id, node_key, output: dict) -> 
             "SELECT task_id, iteration FROM workflow.biz_task_instance "
             "WHERE run_id=$1 AND node_key=$2 AND status='QUEUED' "
             "ORDER BY iteration DESC LIMIT 1",
-            run_id, node_key,
+            run_id,
+            node_key,
         )
         assert row is not None, f"no QUEUED {node_key} to complete"
         await conn.execute(
             "UPDATE workflow.biz_task_instance SET status='COMPLETED', "
             "output_json=$2 WHERE task_id=$1",
-            row["task_id"], json.dumps(output),
+            row["task_id"],
+            json.dumps(output),
         )
     return row["iteration"]
 
@@ -145,8 +172,7 @@ async def test_loop_accumulates_until_cel_sum_breaks_out(migrated_pg):
                 run_id,
             )
             done_row = await conn.fetchrow(
-                "SELECT status FROM workflow.biz_task_instance "
-                "WHERE run_id=$1 AND node_key='done'",
+                "SELECT status FROM workflow.biz_task_instance WHERE run_id=$1 AND node_key='done'",
                 run_id,
             )
         if done_row is not None:
@@ -176,8 +202,7 @@ async def test_loop_accumulates_until_cel_sum_breaks_out(migrated_pg):
             run_id,
         )
         done_status = await conn.fetchval(
-            "SELECT status FROM workflow.biz_task_instance "
-            "WHERE run_id=$1 AND node_key='done'",
+            "SELECT status FROM workflow.biz_task_instance WHERE run_id=$1 AND node_key='done'",
             run_id,
         )
 

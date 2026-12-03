@@ -11,12 +11,12 @@ Run:
     DIBASO_AI_LIVE=1 .venv/bin/python -m pytest \\
         tests/integration/test_ai_step_executor_onprem.py -v -s
 """
+
 from __future__ import annotations
 
 import os
 
 import pytest
-
 from dibaso_workflows.executors.ai_step import AIStepExecutor
 
 pytestmark = pytest.mark.skipif(

@@ -5,14 +5,14 @@ Uses ``JobType.COLLAB_FAN_OUT``, ``COLLAB_INBOX_DELIVER``,
 """
 
 from __future__ import annotations
-from dibaso_common.observability import log_call
 
 import logging
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from dibaso_common.db.rls import rls_connection
+from dibaso_common.observability import log_call
 from dibaso_common.security.security_context import SecurityContext
 
 log = logging.getLogger(__name__)
@@ -110,7 +110,7 @@ async def deliver_push_notifications(pool: Any, tenant_id: uuid.UUID, limit: int
     VALUES ($1, 'push', $2, $3)
     """
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     count = 0
     async with rls_connection(pool, ctx) as conn:
         rows = await conn.fetch(sql_pending, tenant_id, limit)
@@ -126,7 +126,11 @@ async def deliver_push_notifications(pool: Any, tenant_id: uuid.UUID, limit: int
 
     log.info(
         "collab_push_delivery_complete",
-        extra={"event": "collab_push_delivery_complete", "tenant_id": str(tenant_id), "count": count},
+        extra={
+            "event": "collab_push_delivery_complete",
+            "tenant_id": str(tenant_id),
+            "count": count,
+        },
     )
     return count
 
@@ -143,7 +147,7 @@ async def expire_broken_subscriptions(pool: Any, max_age_days: int = 30) -> int:
         claims={},
     )
 
-    cutoff = datetime.now(timezone.utc) - timedelta(days=max_age_days)
+    cutoff = datetime.now(UTC) - timedelta(days=max_age_days)
     sql = """
     DELETE FROM collab.notification_delivery_attempt
     WHERE attempted_at < $1

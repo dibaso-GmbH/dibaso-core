@@ -11,6 +11,7 @@ Enforces the rules defined in `_devel/110_repo_quality_governance_plan.yaml` P1:
 
 Exit code 0 on success, 1 on any violation. Intended to run in CI.
 """
+
 from __future__ import annotations
 
 import re
@@ -28,10 +29,21 @@ DEVEL = REPO_ROOT / "_devel"
 ARCHIVE = DEVEL / "archive"
 
 ALLOWED_STATUS = {
-    "PROPOSED", "OPEN", "IN_PROGRESS", "DONE", "SUPERSEDED",
+    "PROPOSED",
+    "OPEN",
+    "IN_PROGRESS",
+    "DONE",
+    "SUPERSEDED",
     # legacy / informational values tolerated for older plans
-    "proposed", "open", "in_progress", "done", "superseded",
-    "NOT_STARTED", "implemented", "complete", "COMPLETE",
+    "proposed",
+    "open",
+    "in_progress",
+    "done",
+    "superseded",
+    "NOT_STARTED",
+    "implemented",
+    "complete",
+    "COMPLETE",
 }
 PREFIX_RE = re.compile(r"^(\d{3,4})_")
 
@@ -129,8 +141,7 @@ def _violations() -> list[str]:
                 target = (REPO_ROOT / p).resolve()
                 if not target.exists():
                     out.append(
-                        f"DANGLING_REF: {child.relative_to(REPO_ROOT)} "
-                        f"{key}={p!r} does not exist"
+                        f"DANGLING_REF: {child.relative_to(REPO_ROOT)} {key}={p!r} does not exist"
                     )
     return out
 

@@ -2,14 +2,13 @@
 
 from __future__ import annotations
 
-
 from enum import StrEnum
 from uuid import UUID
 
 from pydantic import BaseModel, Field
 
-
 # ── Enumerations ─────────────────────────────────────────────────────────────
+
 
 class QueryClass(StrEnum):
     LOOKUP = "lookup"
@@ -70,6 +69,7 @@ class MaskingPolicy(StrEnum):
 
 # ── Catalog entry models ────────────────────────────────────────────────────
 
+
 class ColumnCatalogEntry(BaseModel):
     """A single column's metadata in the compiled catalog."""
 
@@ -104,6 +104,7 @@ class RelationshipCatalogEntry(BaseModel):
 
 # ── Query spec and contract models ──────────────────────────────────────────
 
+
 class QuerySpec(BaseModel):
     """Source-controlled query specification (input to the compiler)."""
 
@@ -112,7 +113,9 @@ class QuerySpec(BaseModel):
     table_fqn: str = Field(..., description="Primary table fully qualified name")
     sql_template: str = Field(..., description="SQL template with $N placeholders")
     param_spec: list[dict] = Field(default_factory=list)
-    join_paths: list[str] = Field(default_factory=list, description="Declared relationship_ids used in JOINs")
+    join_paths: list[str] = Field(
+        default_factory=list, description="Declared relationship_ids used in JOINs"
+    )
     classification: FieldClassification = FieldClassification.INTERNAL
     visibility_scope: VisibilityScope = VisibilityScope.TENANT_PUBLIC
     required_capabilities: list[str] = Field(default_factory=list)

@@ -13,7 +13,7 @@ The pipeline reads extension-scoped thresholds from match_config.
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any
 
 logger = logging.getLogger(__name__)
@@ -60,12 +60,26 @@ class MatchConfig:
         addr = raw.get("address", {})
         weights = raw.get("weights", {})
         return cls(
-            name_auto_merge=float(name.get("auto_merge_threshold", FRAMEWORK_DEFAULTS["name"]["auto_merge_threshold"])),
-            name_review=float(name.get("review_threshold", FRAMEWORK_DEFAULTS["name"]["review_threshold"])),
-            name_min=float(name.get("min_similarity", FRAMEWORK_DEFAULTS["name"]["min_similarity"])),
-            address_auto_merge=float(addr.get("auto_merge_threshold", FRAMEWORK_DEFAULTS["address"]["auto_merge_threshold"])),
-            address_review=float(addr.get("review_threshold", FRAMEWORK_DEFAULTS["address"]["review_threshold"])),
-            address_min=float(addr.get("min_similarity", FRAMEWORK_DEFAULTS["address"]["min_similarity"])),
+            name_auto_merge=float(
+                name.get("auto_merge_threshold", FRAMEWORK_DEFAULTS["name"]["auto_merge_threshold"])
+            ),
+            name_review=float(
+                name.get("review_threshold", FRAMEWORK_DEFAULTS["name"]["review_threshold"])
+            ),
+            name_min=float(
+                name.get("min_similarity", FRAMEWORK_DEFAULTS["name"]["min_similarity"])
+            ),
+            address_auto_merge=float(
+                addr.get(
+                    "auto_merge_threshold", FRAMEWORK_DEFAULTS["address"]["auto_merge_threshold"]
+                )
+            ),
+            address_review=float(
+                addr.get("review_threshold", FRAMEWORK_DEFAULTS["address"]["review_threshold"])
+            ),
+            address_min=float(
+                addr.get("min_similarity", FRAMEWORK_DEFAULTS["address"]["min_similarity"])
+            ),
             weight_name=float(weights.get("name", FRAMEWORK_DEFAULTS["weights"]["name"])),
             weight_address=float(weights.get("address", FRAMEWORK_DEFAULTS["weights"]["address"])),
         )
@@ -80,17 +94,28 @@ class MatchConfig:
         if self.name_min >= self.name_review:
             errors.append("name.min_similarity must be < name.review_threshold")
         if self.address_auto_merge < 0.70:
-            errors.append(f"address.auto_merge_threshold ({self.address_auto_merge}) must be >= 0.70")
+            errors.append(
+                f"address.auto_merge_threshold ({self.address_auto_merge}) must be >= 0.70"
+            )
         if self.address_review >= self.address_auto_merge:
             errors.append("address.review_threshold must be < address.auto_merge_threshold")
         if self.address_min >= self.address_review:
             errors.append("address.min_similarity must be < address.review_threshold")
-        for val in (self.name_auto_merge, self.name_review, self.name_min,
-                     self.address_auto_merge, self.address_review, self.address_min):
+        for val in (
+            self.name_auto_merge,
+            self.name_review,
+            self.name_min,
+            self.address_auto_merge,
+            self.address_review,
+            self.address_min,
+        ):
             if not (0.0 <= val <= 1.0):
                 errors.append(f"threshold {val} must be in [0.0, 1.0]")
         if self.name_auto_merge < 0.85:
-            logger.warning("name.auto_merge_threshold (%.2f) is below 0.85 — risk of false merges", self.name_auto_merge)
+            logger.warning(
+                "name.auto_merge_threshold (%.2f) is below 0.85 — risk of false merges",
+                self.name_auto_merge,
+            )
         return errors
 
 
@@ -98,11 +123,12 @@ class MatchConfig:
 # Scoring data structures
 # ---------------------------------------------------------------------------
 
+
 @dataclass(frozen=True, slots=True)
 class NameScore:
-    surname_score: float       # 0.0–1.0
-    given_name_factor: float   # 0.0–1.0 multiplier
-    combined: float            # surname_score × given_name_factor
+    surname_score: float  # 0.0–1.0
+    given_name_factor: float  # 0.0–1.0 multiplier
+    combined: float  # surname_score × given_name_factor
 
     @property
     def score(self) -> float:
@@ -111,7 +137,7 @@ class NameScore:
 
 @dataclass(frozen=True, slots=True)
 class AddressScore:
-    score: float               # 0.0–1.0
+    score: float  # 0.0–1.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -125,6 +151,7 @@ class MatchResult:
 # ---------------------------------------------------------------------------
 # Given name token-level scoring (L7-T4)
 # ---------------------------------------------------------------------------
+
 
 def _given_name_factor(
     input_tokens: list[dict[str, Any]],
@@ -149,11 +176,10 @@ def _given_name_factor(
         return 1.0
 
     # Subset match: all of input tokens are in candidate (or vice versa)
-    if input_set and cand_set:
-        if input_set <= cand_set or cand_set <= input_set:
-            # Token count ratio penalizes large gaps
-            ratio = min(len(input_set), len(cand_set)) / max(len(input_set), len(cand_set))
-            return 0.7 * ratio + 0.3 * 0.7  # blend toward 0.7
+    if input_set and cand_set and (input_set <= cand_set or cand_set <= input_set):
+        # Token count ratio penalizes large gaps
+        ratio = min(len(input_set), len(cand_set)) / max(len(input_set), len(cand_set))
+        return 0.7 * ratio + 0.3 * 0.7  # blend toward 0.7
 
     # Partial match: first given name matches
     if input_tokens and candidate_tokens:
@@ -178,6 +204,7 @@ def _given_name_factor(
 # ---------------------------------------------------------------------------
 # Address scoring (L7-T5)
 # ---------------------------------------------------------------------------
+
 
 def score_address(
     input_address_hash: str,
@@ -204,6 +231,7 @@ def score_address(
 # ---------------------------------------------------------------------------
 # Name scoring — combines surname phonetic + given name tokens
 # ---------------------------------------------------------------------------
+
 
 def score_name(
     input_surname_cologne: str,
@@ -232,6 +260,7 @@ def score_name(
         # didn't supply a pg_trgm similarity from Postgres.
         if input_surname_norm and candidate_surname_norm:
             from dibaso_common.matching import jaro_winkler as _jw
+
             surname_score = _jw(input_surname_norm, candidate_surname_norm)
         else:
             surname_score = 0.0
@@ -250,6 +279,7 @@ def score_name(
 # Threshold routing (L7-T5, Tier 5)
 # ---------------------------------------------------------------------------
 
+
 def route_match(
     name_score: NameScore,
     address_score: AddressScore,
@@ -262,7 +292,11 @@ def route_match(
     # even if the weighted combined doesn't reach the threshold individually.
     # Rationale: same person at the same address with phonetically identical surname
     # and matching given names is almost certainly the same person.
-    if address_score.score >= 1.0 and name_score.surname_score >= 0.85 and name_score.given_name_factor >= 0.7:
+    if (
+        address_score.score >= 1.0
+        and name_score.surname_score >= 0.85
+        and name_score.given_name_factor >= 0.7
+    ):
         return MatchResult(
             name_score=name_score,
             address_score=address_score,
@@ -275,10 +309,7 @@ def route_match(
         routing = "NO_MERGE"
     elif address_score.score < config.address_min:
         # Name matches but address is too far
-        if name_score.score >= config.name_review:
-            routing = "HITL_REVIEW"
-        else:
-            routing = "NO_MERGE"
+        routing = "HITL_REVIEW" if name_score.score >= config.name_review else "NO_MERGE"
     elif combined >= min(config.name_auto_merge, config.address_auto_merge):
         routing = "AUTO_MERGE"
     elif combined >= min(config.name_review, config.address_review):

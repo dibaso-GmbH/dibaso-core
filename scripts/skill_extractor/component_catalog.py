@@ -2,10 +2,7 @@
 
 from __future__ import annotations
 
-import ast
-import re
 from pathlib import Path
-from typing import Any
 
 from .config import SwarmConfig
 from .models import (
@@ -159,19 +156,21 @@ def generate_component_catalog(
         purpose = _read_readme_purpose(readme_path)
         stable = _detect_stable_surfaces(comp, repo_root)
 
-        entries.append(ComponentCatalogEntry(
-            component_id=comp.path,
-            component_type=comp.kind,
-            path=comp.path,
-            purpose=purpose,
-            implementation_scope=_determine_scope(comp),
-            implementation_status=_determine_status(comp),
-            phase=_determine_phase(comp),
-            has_readme=comp.has_readme,
-            has_agent_checklist=comp.has_agent_checklist,
-            stable_surfaces=stable,
-            validation_command=_validation_command(comp),
-            source_file=str(readme_path.relative_to(repo_root)) if readme_path.exists() else "",
-        ))
+        entries.append(
+            ComponentCatalogEntry(
+                component_id=comp.path,
+                component_type=comp.kind,
+                path=comp.path,
+                purpose=purpose,
+                implementation_scope=_determine_scope(comp),
+                implementation_status=_determine_status(comp),
+                phase=_determine_phase(comp),
+                has_readme=comp.has_readme,
+                has_agent_checklist=comp.has_agent_checklist,
+                stable_surfaces=stable,
+                validation_command=_validation_command(comp),
+                source_file=str(readme_path.relative_to(repo_root)) if readme_path.exists() else "",
+            )
+        )
 
     return sorted(entries, key=lambda e: e.component_id)

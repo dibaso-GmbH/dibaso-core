@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import pytest
-
 from dibaso_composition.sql_classifier import SqlClassifier
 
 

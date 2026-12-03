@@ -85,7 +85,7 @@ Untrusted AI-generated commands **never** run as raw host shell access and
 - executes **argv only** — never a shell string, no `shell=True`, no string
   interpolation, so `; rm -rf` / `$(...)` are inert;
 - runs inside an **ephemeral gVisor-gated Docker container** (see the H3
-  architecture in `_devel/170_extension_approval_via_workflow_engine.yaml` and
+  architecture in `_devel/archive/170_extension_approval_via_workflow_engine.yaml` and
   the runsc provisioning note in `docs/operations`).
 
 The container is locked down: `runtime='runsc'`, `network_disabled=True`,

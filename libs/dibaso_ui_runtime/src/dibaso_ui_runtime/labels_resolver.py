@@ -9,7 +9,6 @@ See ``_devel/020_delete_cascade_plan.yaml`` decision record DR11.
 
 from __future__ import annotations
 
-
 from typing import Any
 
 from dibaso_common.ui_messages import available_locales as _available_locales

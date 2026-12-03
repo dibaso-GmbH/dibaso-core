@@ -1,4 +1,5 @@
 """H1 — agent_tool budget cut-off (fail closed)."""
+
 from __future__ import annotations
 
 import sys
@@ -14,7 +15,6 @@ from dibaso_ai_runtime import AIRuntimeService
 from dibaso_ai_runtime.testing import provider_from_asgi_app
 from dibaso_common.errors import AppError
 from dibaso_testkit.vllm_openai_mock import create_vllm_openai_mock_app
-
 from dibaso_workflows.executors.agent_tool import AgentToolExecutor
 from dibaso_workflows.executors.tool_registry import (
     ToolSpec,
@@ -42,7 +42,11 @@ def _registry():
         ToolSpec(
             name="echo",
             input_schema={"type": "object", "properties": {"value": {"type": "string"}}},
-            output_schema={"type": "object", "properties": {"echoed": {"type": "string"}}, "required": ["echoed"]},
+            output_schema={
+                "type": "object",
+                "properties": {"echoed": {"type": "string"}},
+                "required": ["echoed"],
+            },
             capability="read_only",
         ),
         _echo_handler,

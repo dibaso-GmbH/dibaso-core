@@ -16,20 +16,20 @@ Run:
 
 Statuses: PASS | FAIL | SKIP | XFAIL
 """
+
 from __future__ import annotations
 
 import json
 import os
 import re
-import socket
 import subprocess
 import sys
 import time
 import urllib.error
 import urllib.request
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any, Callable
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 RESULT_FILE = REPO_ROOT / "tests" / "e2e" / "last_run.json"
@@ -41,6 +41,7 @@ UI_SHELL = "http://localhost:4173"
 KEYCLOAK = "http://localhost:8081"  # remapped from 8080
 ENTERPRISE_MOCK = "http://localhost:8055"
 VLLM_BASE = os.getenv("DIBASO_AI_BASE_URL", "http://10.2.12.21:8000/v1")
+
 
 @dataclass
 class ScenarioResult:
@@ -56,6 +57,7 @@ class ScenarioResult:
 
 
 # ── http helpers ────────────────────────────────────────────────────────
+
 
 def http_request(
     url: str,
@@ -73,7 +75,7 @@ def http_request(
     except urllib.error.HTTPError as e:
         body_b = e.read() if hasattr(e, "read") else b""
         return e.code, dict(e.headers or {}), body_b
-    except (urllib.error.URLError, socket.timeout) as e:
+    except (TimeoutError, urllib.error.URLError) as e:
         return -1, {}, str(e).encode()
 
 
@@ -118,6 +120,7 @@ def wait_for_backend_health(*, budget_s: float = 60.0) -> list[str]:
 
 # ── scenarios ──────────────────────────────────────────────────────────
 
+
 def scen_boot_01() -> ScenarioResult:
     services = {
         "core_api": (f"{CORE_API}/health", 30.0),
@@ -131,34 +134,65 @@ def scen_boot_01() -> ScenarioResult:
         if not wait_for_http(url, timeout_s=timeout_s):
             failures.append(f"{name} ({url}) not responding within {timeout_s:.0f}s")
     if failures:
-        return ScenarioResult("SCEN-BOOT-01", "stack starts and reports healthy",
-                              "FAIL", "; ".join(failures))
+        return ScenarioResult(
+            "SCEN-BOOT-01", "stack starts and reports healthy", "FAIL", "; ".join(failures)
+        )
     return ScenarioResult("SCEN-BOOT-01", "stack starts and reports healthy", "PASS")
 
 
 def scen_boot_02() -> ScenarioResult:
     out = subprocess.run(
-        ["docker", "inspect", "dibaso-core-api-migrator-1",
-         "--format", "{{.State.Status}}|{{.State.ExitCode}}"],
-        capture_output=True, text=True,
+        [
+            "docker",
+            "inspect",
+            "dibaso-core-api-migrator-1",
+            "--format",
+            "{{.State.Status}}|{{.State.ExitCode}}",
+        ],
+        capture_output=True,
+        text=True,
     )
     state = out.stdout.strip().lower()
     if not state or out.returncode != 0:
-        return ScenarioResult("SCEN-BOOT-02", "alembic migrator exited cleanly",
-                              "FAIL", f"inspect failed: {out.stderr.strip()[:120]}")
+        return ScenarioResult(
+            "SCEN-BOOT-02",
+            "alembic migrator exited cleanly",
+            "FAIL",
+            f"inspect failed: {out.stderr.strip()[:120]}",
+        )
     if not state.startswith("exited|0"):
-        return ScenarioResult("SCEN-BOOT-02", "alembic migrator exited cleanly",
-                              "FAIL", f"unexpected state: {state!r}")
+        return ScenarioResult(
+            "SCEN-BOOT-02",
+            "alembic migrator exited cleanly",
+            "FAIL",
+            f"unexpected state: {state!r}",
+        )
     psql = subprocess.run(
-        ["docker", "exec", "dibaso-postgres-1", "psql", "-U", "dibaso",
-         "-d", "dibaso", "-tAc", "SELECT count(*) FROM public.alembic_version_core"],
-        capture_output=True, text=True,
+        [
+            "docker",
+            "exec",
+            "dibaso-postgres-1",
+            "psql",
+            "-U",
+            "dibaso",
+            "-d",
+            "dibaso",
+            "-tAc",
+            "SELECT count(*) FROM public.alembic_version_core",
+        ],
+        capture_output=True,
+        text=True,
     )
     if psql.returncode != 0:
-        return ScenarioResult("SCEN-BOOT-02", "alembic_version present",
-                              "FAIL", psql.stderr.strip())
-    return ScenarioResult("SCEN-BOOT-02", "alembic migrations applied", "PASS",
-                          f"alembic_version rows={psql.stdout.strip()}")
+        return ScenarioResult(
+            "SCEN-BOOT-02", "alembic_version present", "FAIL", psql.stderr.strip()
+        )
+    return ScenarioResult(
+        "SCEN-BOOT-02",
+        "alembic migrations applied",
+        "PASS",
+        f"alembic_version rows={psql.stdout.strip()}",
+    )
 
 
 def scen_obs_01() -> ScenarioResult:
@@ -168,8 +202,7 @@ def scen_obs_01() -> ScenarioResult:
         if st != 200:
             fails.append(f"{name}={st}")
     if fails:
-        return ScenarioResult("SCEN-OBS-01", "/health on every backend",
-                              "FAIL", ", ".join(fails))
+        return ScenarioResult("SCEN-OBS-01", "/health on every backend", "FAIL", ", ".join(fails))
     return ScenarioResult("SCEN-OBS-01", "/health on every backend", "PASS")
 
 
@@ -181,8 +214,9 @@ def scen_obs_02() -> ScenarioResult:
         if st != 200 or "# HELP" not in text:
             fails.append(f"{name} status={st} hashelp={'# HELP' in text}")
     if fails:
-        return ScenarioResult("SCEN-OBS-02", "/metrics is Prometheus exposition",
-                              "FAIL", "; ".join(fails))
+        return ScenarioResult(
+            "SCEN-OBS-02", "/metrics is Prometheus exposition", "FAIL", "; ".join(fails)
+        )
     return ScenarioResult("SCEN-OBS-02", "/metrics is Prometheus exposition", "PASS")
 
 
@@ -191,18 +225,19 @@ def scen_obs_03() -> ScenarioResult:
     st, h, _ = http_request(f"{CORE_API}/health", headers={"x-request-id": rid})
     echoed = h.get("x-request-id") or h.get("X-Request-Id")
     if st != 200:
-        return ScenarioResult("SCEN-OBS-03", "x-request-id propagation",
-                              "FAIL", f"status={st}")
+        return ScenarioResult("SCEN-OBS-03", "x-request-id propagation", "FAIL", f"status={st}")
     if echoed != rid:
-        return ScenarioResult("SCEN-OBS-03", "x-request-id propagation",
-                              "FAIL", f"echoed={echoed!r}")
+        return ScenarioResult(
+            "SCEN-OBS-03", "x-request-id propagation", "FAIL", f"echoed={echoed!r}"
+        )
     return ScenarioResult("SCEN-OBS-03", "x-request-id propagation", "PASS")
 
 
 def scen_obs_04() -> ScenarioResult:
     out = subprocess.run(
         ["docker", "logs", "--tail=200", "dibaso-core-api-1"],
-        capture_output=True, text=True,
+        capture_output=True,
+        text=True,
     )
     log_text = out.stdout + out.stderr
     found = None
@@ -219,25 +254,36 @@ def scen_obs_04() -> ScenarioResult:
             found = obj
             break
     if found is None:
-        return ScenarioResult("SCEN-OBS-04", "structured JSON log line",
-                              "FAIL", "no JSON line with request_id found in last 200 lines")
-    return ScenarioResult("SCEN-OBS-04", "structured JSON log line", "PASS",
-                          f"sample keys: {sorted(found)[:8]}")
+        return ScenarioResult(
+            "SCEN-OBS-04",
+            "structured JSON log line",
+            "FAIL",
+            "no JSON line with request_id found in last 200 lines",
+        )
+    return ScenarioResult(
+        "SCEN-OBS-04", "structured JSON log line", "PASS", f"sample keys: {sorted(found)[:8]}"
+    )
 
 
 def scen_obs_05() -> ScenarioResult:
     secret = "SECRET-PROBE-7c4d-1234"
-    http_request(f"{CORE_API}/health",
-                 headers={"Authorization": f"Bearer {secret}",
-                          "x-request-id": "scen-obs-05"})
+    http_request(
+        f"{CORE_API}/health",
+        headers={"Authorization": f"Bearer {secret}", "x-request-id": "scen-obs-05"},
+    )
     time.sleep(0.5)
     out = subprocess.run(
         ["docker", "logs", "--tail=400", "dibaso-core-api-1"],
-        capture_output=True, text=True,
+        capture_output=True,
+        text=True,
     )
     if secret in out.stdout or secret in out.stderr:
-        return ScenarioResult("SCEN-OBS-05", "Authorization redacted in logs",
-                              "FAIL", "secret literal leaked into logs")
+        return ScenarioResult(
+            "SCEN-OBS-05",
+            "Authorization redacted in logs",
+            "FAIL",
+            "secret literal leaked into logs",
+        )
     return ScenarioResult("SCEN-OBS-05", "Authorization redacted in logs", "PASS")
 
 
@@ -249,38 +295,53 @@ def scen_sec_01() -> ScenarioResult:
     st, _, body = http_request(f"{CORE_API}/v1/workflows", timeout=5)
     text = body.decode("utf-8", "replace")
     if st != 200:
-        return ScenarioResult("SCEN-SEC-01", "dev-mode workflow listing",
-                              "FAIL", f"status={st} body[:120]={text[:120]!r}")
+        return ScenarioResult(
+            "SCEN-SEC-01",
+            "dev-mode workflow listing",
+            "FAIL",
+            f"status={st} body[:120]={text[:120]!r}",
+        )
     try:
         payload = json.loads(text)
     except Exception:
-        return ScenarioResult("SCEN-SEC-01", "dev-mode workflow listing",
-                              "FAIL", f"non-JSON: {text[:120]!r}")
+        return ScenarioResult(
+            "SCEN-SEC-01", "dev-mode workflow listing", "FAIL", f"non-JSON: {text[:120]!r}"
+        )
     if not isinstance(payload, list):
-        return ScenarioResult("SCEN-SEC-01", "dev-mode workflow listing",
-                              "FAIL", f"expected list, got {type(payload).__name__}")
-    return ScenarioResult("SCEN-SEC-01", "dev-mode workflow listing",
-                          "PASS", f"status=200 list len={len(payload)}")
+        return ScenarioResult(
+            "SCEN-SEC-01",
+            "dev-mode workflow listing",
+            "FAIL",
+            f"expected list, got {type(payload).__name__}",
+        )
+    return ScenarioResult(
+        "SCEN-SEC-01", "dev-mode workflow listing", "PASS", f"status=200 list len={len(payload)}"
+    )
 
 
 def scen_sec_02() -> ScenarioResult:
     st, _, body = http_request(f"{CORE_API}/v1/this-route-does-not-exist", timeout=5)
     text = body.decode("utf-8", "replace")
     if st != 404:
-        return ScenarioResult("SCEN-SEC-02", "404 returns AppError envelope",
-                              "FAIL", f"status={st}")
+        return ScenarioResult(
+            "SCEN-SEC-02", "404 returns AppError envelope", "FAIL", f"status={st}"
+        )
     try:
         env = json.loads(text)
     except Exception:
-        return ScenarioResult("SCEN-SEC-02", "404 returns AppError envelope",
-                              "FAIL", f"non-JSON: {text[:120]!r}")
+        return ScenarioResult(
+            "SCEN-SEC-02", "404 returns AppError envelope", "FAIL", f"non-JSON: {text[:120]!r}"
+        )
     err = env.get("error") or {}
     code = err.get("code")
     if code != "NOT_FOUND":
-        return ScenarioResult("SCEN-SEC-02", "404 returns AppError envelope",
-                              "FAIL", f"expected code=NOT_FOUND, got {code!r}; body={env}")
-    return ScenarioResult("SCEN-SEC-02", "404 returns AppError envelope", "PASS",
-                          f"code={code}")
+        return ScenarioResult(
+            "SCEN-SEC-02",
+            "404 returns AppError envelope",
+            "FAIL",
+            f"expected code=NOT_FOUND, got {code!r}; body={env}",
+        )
+    return ScenarioResult("SCEN-SEC-02", "404 returns AppError envelope", "PASS", f"code={code}")
 
 
 def scen_ai_01() -> ScenarioResult:
@@ -298,19 +359,21 @@ def scen_ai_01() -> ScenarioResult:
         timeout=120,
     )
     if st != 200:
-        return ScenarioResult("SCEN-AI-01", "agent_api /v1/ai/demo/chat",
-                              "FAIL", f"status={st} body={body[:200]!r}")
+        return ScenarioResult(
+            "SCEN-AI-01", "agent_api /v1/ai/demo/chat", "FAIL", f"status={st} body={body[:200]!r}"
+        )
     obj = json.loads(body)
     content = obj.get("content", "")
     if not content:
-        return ScenarioResult("SCEN-AI-01", "agent_api /v1/ai/demo/chat",
-                              "FAIL", "empty content")
-    return ScenarioResult("SCEN-AI-01", "agent_api /v1/ai/demo/chat",
-                          "PASS", f"content[:60]={content[:60]!r}")
+        return ScenarioResult("SCEN-AI-01", "agent_api /v1/ai/demo/chat", "FAIL", "empty content")
+    return ScenarioResult(
+        "SCEN-AI-01", "agent_api /v1/ai/demo/chat", "PASS", f"content[:60]={content[:60]!r}"
+    )
 
 
 def scen_ai_03() -> ScenarioResult:
     """Counter delta on dibaso_ai_requests_total."""
+
     def snapshot() -> dict[str, float]:
         st, _, body = http_request(f"{AGENT_API}/metrics", timeout=5)
         if st != 200:
@@ -322,6 +385,7 @@ def scen_ai_03() -> ScenarioResult:
                 if m:
                     out[m.group(1)] = float(m.group(2))
         return out
+
     before = snapshot()
     # Make 2 calls
     for _ in range(2):
@@ -329,69 +393,74 @@ def scen_ai_03() -> ScenarioResult:
     after = snapshot()
     diff_total = sum(after.values()) - sum(before.values())
     if diff_total < 2:
-        return ScenarioResult("SCEN-AI-03", "ai metrics increment",
-                              "FAIL", f"delta={diff_total} (before={sum(before.values())} after={sum(after.values())})")
-    return ScenarioResult("SCEN-AI-03", "ai metrics increment",
-                          "PASS", f"delta={diff_total}")
+        return ScenarioResult(
+            "SCEN-AI-03",
+            "ai metrics increment",
+            "FAIL",
+            f"delta={diff_total} (before={sum(before.values())} after={sum(after.values())})",
+        )
+    return ScenarioResult("SCEN-AI-03", "ai metrics increment", "PASS", f"delta={diff_total}")
 
 
 def scen_ai_04() -> ScenarioResult:
     st, _, body = http_request(f"{VLLM_BASE}/models", timeout=10)
     if st != 200:
-        return ScenarioResult("SCEN-AI-04", "vLLM /models",
-                              "SKIP", f"endpoint unreachable status={st}")
+        return ScenarioResult(
+            "SCEN-AI-04", "vLLM /models", "SKIP", f"endpoint unreachable status={st}"
+        )
     text = body.decode()
     target = os.getenv("DIBASO_AI_MODEL_ALIAS", "")
     if target and target not in text:
-        return ScenarioResult("SCEN-AI-04", "vLLM /models",
-                              "FAIL", f"model {target!r} not listed")
+        return ScenarioResult("SCEN-AI-04", "vLLM /models", "FAIL", f"model {target!r} not listed")
     return ScenarioResult("SCEN-AI-04", "vLLM /models", "PASS")
 
 
 def scen_ui_01() -> ScenarioResult:
     st, h, body = http_request(f"{UI_SHELL}/", timeout=15)
     if st not in (200, 302, 307):
-        return ScenarioResult("SCEN-UI-01", "UI shell SSR",
-                              "FAIL", f"status={st}")
-    return ScenarioResult("SCEN-UI-01", "UI shell SSR", "PASS",
-                          f"status={st} ctype={h.get('content-type','')}")
+        return ScenarioResult("SCEN-UI-01", "UI shell SSR", "FAIL", f"status={st}")
+    return ScenarioResult(
+        "SCEN-UI-01", "UI shell SSR", "PASS", f"status={st} ctype={h.get('content-type', '')}"
+    )
 
 
 def scen_ui_02() -> ScenarioResult:
     st, _, body = http_request(f"{UI_SHELL}/login", timeout=15)
     text = body.decode("utf-8", "replace")
     if st != 200:
-        return ScenarioResult("SCEN-UI-02", "/login renders",
-                              "FAIL", f"status={st}")
+        return ScenarioResult("SCEN-UI-02", "/login renders", "FAIL", f"status={st}")
     if len(text) < 200:
-        return ScenarioResult("SCEN-UI-02", "/login renders",
-                              "FAIL", f"body too short: {len(text)} bytes")
-    return ScenarioResult("SCEN-UI-02", "/login renders", "PASS",
-                          f"{len(text)} bytes")
+        return ScenarioResult(
+            "SCEN-UI-02", "/login renders", "FAIL", f"body too short: {len(text)} bytes"
+        )
+    return ScenarioResult("SCEN-UI-02", "/login renders", "PASS", f"{len(text)} bytes")
 
 
 def scen_ui_03() -> ScenarioResult:
     st, _, body = http_request(f"{UI_SHELL}/api/backend/health", timeout=10)
     if st != 200:
-        return ScenarioResult("SCEN-UI-03", "UI /api/backend proxy",
-                              "FAIL", f"status={st} body={body[:120]!r}")
+        return ScenarioResult(
+            "SCEN-UI-03", "UI /api/backend proxy", "FAIL", f"status={st} body={body[:120]!r}"
+        )
     return ScenarioResult("SCEN-UI-03", "UI /api/backend proxy", "PASS")
 
 
 def scen_ui_04() -> ScenarioResult:
     st, _, body = http_request(f"{UI_SHELL}/workflows", timeout=15)
     if st not in (200, 302, 307):
-        return ScenarioResult("SCEN-UI-04", "/workflows route",
-                              "FAIL", f"status={st}")
-    return ScenarioResult("SCEN-UI-04", "/workflows route", "PASS",
-                          f"status={st}")
+        return ScenarioResult("SCEN-UI-04", "/workflows route", "FAIL", f"status={st}")
+    return ScenarioResult("SCEN-UI-04", "/workflows route", "PASS", f"status={st}")
 
 
 def scen_ext_01() -> ScenarioResult:
     st, _, _ = http_request(f"{ENTERPRISE_MOCK}/health", timeout=5)
     if st != 200:
-        return ScenarioResult("SCEN-EXT-01", "enterprise-core-mock /health",
-                              "SKIP", f"not running (status={st}) — only in --profile full")
+        return ScenarioResult(
+            "SCEN-EXT-01",
+            "enterprise-core-mock /health",
+            "SKIP",
+            f"not running (status={st}) — only in --profile full",
+        )
     return ScenarioResult("SCEN-EXT-01", "enterprise-core-mock /health", "PASS")
 
 
@@ -403,45 +472,65 @@ def scen_loc_01() -> ScenarioResult:
     only_en = sorted(en_keys - de_keys)
     only_de = sorted(de_keys - en_keys)
     if only_en or only_de:
-        return ScenarioResult("SCEN-LOC-01", "en/de error code parity",
-                              "FAIL", f"only_en={only_en[:5]} only_de={only_de[:5]} (counts {len(only_en)}/{len(only_de)})")
-    return ScenarioResult("SCEN-LOC-01", "en/de error code parity",
-                          "PASS", f"{len(en_keys)} codes")
+        return ScenarioResult(
+            "SCEN-LOC-01",
+            "en/de error code parity",
+            "FAIL",
+            f"only_en={only_en[:5]} only_de={only_de[:5]} (counts {len(only_en)}/{len(only_de)})",
+        )
+    return ScenarioResult("SCEN-LOC-01", "en/de error code parity", "PASS", f"{len(en_keys)} codes")
 
 
 def scen_pkg_01() -> ScenarioResult:
     out = subprocess.run(
         [".venv/bin/python", "scripts/check_lockfiles.py"],
-        cwd=REPO_ROOT, capture_output=True, text=True,
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
     )
     if out.returncode != 0:
-        return ScenarioResult("SCEN-PKG-01", "check_lockfiles.py",
-                              "FAIL", out.stdout.strip()[-300:] + " | " + out.stderr.strip()[-300:])
+        return ScenarioResult(
+            "SCEN-PKG-01",
+            "check_lockfiles.py",
+            "FAIL",
+            out.stdout.strip()[-300:] + " | " + out.stderr.strip()[-300:],
+        )
     return ScenarioResult("SCEN-PKG-01", "check_lockfiles.py", "PASS")
 
 
 def scen_reg_01() -> ScenarioResult:
     out = subprocess.run(
-        [".venv/bin/python", "-m", "pytest",
-         "tests/unit/test_ai_step_executor.py", "-q"],
-        cwd=REPO_ROOT, capture_output=True, text=True,
+        [".venv/bin/python", "-m", "pytest", "tests/unit/test_ai_step_executor.py", "-q"],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
     )
     if out.returncode != 0:
-        return ScenarioResult("SCEN-REG-01", "ai_step unit tests",
-                              "FAIL", out.stdout.strip()[-400:])
+        return ScenarioResult(
+            "SCEN-REG-01", "ai_step unit tests", "FAIL", out.stdout.strip()[-400:]
+        )
     return ScenarioResult("SCEN-REG-01", "ai_step unit tests", "PASS")
 
 
 def scen_reg_02() -> ScenarioResult:
     env = {**os.environ, "DIBASO_AI_LIVE": "1"}
     out = subprocess.run(
-        [".venv/bin/python", "-m", "pytest",
-         "tests/integration/test_ai_step_executor_onprem.py", "-q"],
-        cwd=REPO_ROOT, capture_output=True, text=True, env=env,
+        [
+            ".venv/bin/python",
+            "-m",
+            "pytest",
+            "tests/integration/test_ai_step_executor_onprem.py",
+            "-q",
+        ],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        env=env,
     )
     if out.returncode != 0:
-        return ScenarioResult("SCEN-REG-02", "ai_step live tests",
-                              "FAIL", out.stdout.strip()[-400:])
+        return ScenarioResult(
+            "SCEN-REG-02", "ai_step live tests", "FAIL", out.stdout.strip()[-400:]
+        )
     return ScenarioResult("SCEN-REG-02", "ai_step live tests", "PASS")
 
 
@@ -457,51 +546,81 @@ nodes:
   - {node_type: task, node_key: b, task_kind: system_step, actor_kind: SYSTEM}
 edges: []
 """
-    payload = {"slug": "bad-multi-start", "version": "0.1.0",
-               "definition_yaml": bad_yaml, "source_kind": "CORE"}
+    payload = {
+        "slug": "bad-multi-start",
+        "version": "0.1.0",
+        "definition_yaml": bad_yaml,
+        "source_kind": "CORE",
+    }
     st, _, body = http_request(
-        f"{CORE_API}/v1/workflows", method="POST",
+        f"{CORE_API}/v1/workflows",
+        method="POST",
         headers={"Content-Type": "application/json"},
-        body=json.dumps(payload).encode(), timeout=10,
+        body=json.dumps(payload).encode(),
+        timeout=10,
     )
     text = body.decode("utf-8", "replace")
     if st in (401, 403):
-        return ScenarioResult("SCEN-WF-04", "compiler rejects multi-start",
-                              "SKIP", f"endpoint requires auth (status={st})")
+        return ScenarioResult(
+            "SCEN-WF-04",
+            "compiler rejects multi-start",
+            "SKIP",
+            f"endpoint requires auth (status={st})",
+        )
     if st < 400:
-        return ScenarioResult("SCEN-WF-04", "compiler rejects multi-start",
-                              "FAIL", f"unexpected status={st}")
-    if "WF_MULTIPLE_START_NODES" not in text and "WF_NO_START" not in text and "MULTIPLE_START" not in text and "VALIDATION_FAILED" not in text:
-        return ScenarioResult("SCEN-WF-04", "compiler rejects multi-start",
-                              "FAIL", f"wrong error code; body[:200]={text[:200]!r}")
-    return ScenarioResult("SCEN-WF-04", "compiler rejects multi-start",
-                          "PASS", f"status={st}")
+        return ScenarioResult(
+            "SCEN-WF-04", "compiler rejects multi-start", "FAIL", f"unexpected status={st}"
+        )
+    if (
+        "WF_MULTIPLE_START_NODES" not in text
+        and "WF_NO_START" not in text
+        and "MULTIPLE_START" not in text
+        and "VALIDATION_FAILED" not in text
+    ):
+        return ScenarioResult(
+            "SCEN-WF-04",
+            "compiler rejects multi-start",
+            "FAIL",
+            f"wrong error code; body[:200]={text[:200]!r}",
+        )
+    return ScenarioResult("SCEN-WF-04", "compiler rejects multi-start", "PASS", f"status={st}")
 
 
 def scen_wf_01() -> ScenarioResult:
     """Register the ai_extract_company_facts workflow."""
     yaml_path = REPO_ROOT / "examples/workflows/ai_extract_company_facts.yaml"
     yaml_text = yaml_path.read_text()
-    payload = {"slug": "ai-extract-company-facts", "version": "0.1.0",
-               "definition_yaml": yaml_text, "source_kind": "CORE"}
+    payload = {
+        "slug": "ai-extract-company-facts",
+        "version": "0.1.0",
+        "definition_yaml": yaml_text,
+        "source_kind": "CORE",
+    }
     st, _, body = http_request(
-        f"{CORE_API}/v1/workflows", method="POST",
+        f"{CORE_API}/v1/workflows",
+        method="POST",
         headers={"Content-Type": "application/json"},
-        body=json.dumps(payload).encode(), timeout=15,
+        body=json.dumps(payload).encode(),
+        timeout=15,
     )
     text = body.decode("utf-8", "replace")
     if st in (401, 403):
-        return ScenarioResult("SCEN-WF-01", "register workflow",
-                              "SKIP", f"requires auth (status={st})")
+        return ScenarioResult(
+            "SCEN-WF-01", "register workflow", "SKIP", f"requires auth (status={st})"
+        )
     if st == 409:
         # Already registered from a prior run — idempotency contract holds.
-        return ScenarioResult("SCEN-WF-01", "register workflow",
-                              "PASS", "already-registered (409 WF_DEFINITION_CONFLICT)")
+        return ScenarioResult(
+            "SCEN-WF-01",
+            "register workflow",
+            "PASS",
+            "already-registered (409 WF_DEFINITION_CONFLICT)",
+        )
     if st not in (200, 201):
-        return ScenarioResult("SCEN-WF-01", "register workflow",
-                              "FAIL", f"status={st} body[:200]={text[:200]!r}")
-    return ScenarioResult("SCEN-WF-01", "register workflow", "PASS",
-                          f"status={st}")
+        return ScenarioResult(
+            "SCEN-WF-01", "register workflow", "FAIL", f"status={st} body[:200]={text[:200]!r}"
+        )
+    return ScenarioResult("SCEN-WF-01", "register workflow", "PASS", f"status={st}")
 
 
 # ── plan 110 P3 additions ──────────────────────────────────────────────
@@ -512,17 +631,20 @@ def scen_wf_01() -> ScenarioResult:
 # defensive: it SKIPs (not FAILs) when its precondition is absent so
 # that ungated bring-up issues do not mask real regressions.
 
+
 def scen_sec_03() -> ScenarioResult:
     """RLS smoke: /metrics shows a non-anonymous principal counter."""
     st, _, body = http_request(f"{CORE_API}/metrics", timeout=5)
     if st != 200:
-        return ScenarioResult("SCEN-SEC-03", "RLS principal observable",
-                              "SKIP", f"metrics status={st}")
+        return ScenarioResult(
+            "SCEN-SEC-03", "RLS principal observable", "SKIP", f"metrics status={st}"
+        )
     text = body.decode("utf-8", errors="replace")
     if "dibaso_rls_" in text or "dibaso_security_context" in text:
         return ScenarioResult("SCEN-SEC-03", "RLS principal observable", "PASS")
-    return ScenarioResult("SCEN-SEC-03", "RLS principal observable",
-                          "SKIP", "no rls metric exported yet")
+    return ScenarioResult(
+        "SCEN-SEC-03", "RLS principal observable", "SKIP", "no rls metric exported yet"
+    )
 
 
 def scen_mcp_01() -> ScenarioResult:
@@ -536,47 +658,64 @@ def scen_mcp_01() -> ScenarioResult:
         timeout=10,
     )
     if st == -1:
-        return ScenarioResult("SCEN-MCP-01", "MCP tools/list",
-                              "SKIP", "MCP transport unreachable")
+        return ScenarioResult("SCEN-MCP-01", "MCP tools/list", "SKIP", "MCP transport unreachable")
     if st >= 500:
         return ScenarioResult("SCEN-MCP-01", "MCP tools/list", "FAIL", f"status={st}")
     try:
         doc = json.loads(resp)
     except Exception as e:
-        return ScenarioResult("SCEN-MCP-01", "MCP tools/list",
-                              "SKIP", f"non-JSON response: {e}")
+        return ScenarioResult("SCEN-MCP-01", "MCP tools/list", "SKIP", f"non-JSON response: {e}")
     tools = (doc.get("result") or {}).get("tools") or []
     if not isinstance(tools, list) or not tools:
-        return ScenarioResult("SCEN-MCP-01", "MCP tools/list",
-                              "SKIP", "no tools advertised")
-    return ScenarioResult("SCEN-MCP-01", "MCP tools/list", "PASS",
-                          f"{len(tools)} tools")
+        return ScenarioResult("SCEN-MCP-01", "MCP tools/list", "SKIP", "no tools advertised")
+    return ScenarioResult("SCEN-MCP-01", "MCP tools/list", "PASS", f"{len(tools)} tools")
 
 
 def scen_md_01() -> ScenarioResult:
     """Master-data: customer list endpoint returns a JSON envelope."""
     st, _, body = http_request(f"{CORE_API}/v1/ui/data/customer/list", timeout=10)
     if st in (401, 403):
-        return ScenarioResult("SCEN-MD-01", "customer list reachable",
-                              "PASS", f"auth-gated as expected status={st}",
-                              claim_id="MD-LIST-REACHABLE")
+        return ScenarioResult(
+            "SCEN-MD-01",
+            "customer list reachable",
+            "PASS",
+            f"auth-gated as expected status={st}",
+            claim_id="MD-LIST-REACHABLE",
+        )
     if st != 200:
-        return ScenarioResult("SCEN-MD-01", "customer list reachable",
-                              "FAIL", f"status={st}",
-                              claim_id="MD-LIST-REACHABLE")
+        return ScenarioResult(
+            "SCEN-MD-01",
+            "customer list reachable",
+            "FAIL",
+            f"status={st}",
+            claim_id="MD-LIST-REACHABLE",
+        )
     try:
         doc = json.loads(body)
     except Exception as e:
-        return ScenarioResult("SCEN-MD-01", "customer list reachable",
-                              "FAIL", f"non-JSON: {e}",
-                              claim_id="MD-LIST-REACHABLE")
+        return ScenarioResult(
+            "SCEN-MD-01",
+            "customer list reachable",
+            "FAIL",
+            f"non-JSON: {e}",
+            claim_id="MD-LIST-REACHABLE",
+        )
     rows = doc.get("rows") if isinstance(doc, dict) else None
     if rows is None:
-        return ScenarioResult("SCEN-MD-01", "customer list reachable",
-                              "FAIL", "no `rows` key",
-                              claim_id="MD-LIST-REACHABLE")
-    return ScenarioResult("SCEN-MD-01", "customer list reachable", "PASS",
-                          f"rows={len(rows)}", claim_id="MD-LIST-REACHABLE")
+        return ScenarioResult(
+            "SCEN-MD-01",
+            "customer list reachable",
+            "FAIL",
+            "no `rows` key",
+            claim_id="MD-LIST-REACHABLE",
+        )
+    return ScenarioResult(
+        "SCEN-MD-01",
+        "customer list reachable",
+        "PASS",
+        f"rows={len(rows)}",
+        claim_id="MD-LIST-REACHABLE",
+    )
 
 
 def scen_md_02() -> ScenarioResult:
@@ -586,19 +725,30 @@ def scen_md_02() -> ScenarioResult:
     url = f"{CORE_API}/v1/ui/rename/customer/00000000-0000-0000-0000-000000000000/business-key"
     body = b'{"new_value":"NEVER-COMMITTED-PROBE"}'
     st, _, _ = http_request(
-        url, method="POST", body=body,
-        headers={"content-type": "application/json"}, timeout=10,
+        url,
+        method="POST",
+        body=body,
+        headers={"content-type": "application/json"},
+        timeout=10,
     )
     # 401/403/404 are all acceptable boundary outcomes — they prove the
     # route exists and rejects unauthenticated rename. A 500 or -1 means
     # the route handler crashed before policy could reject.
     if st in (401, 403, 404, 422):
-        return ScenarioResult("SCEN-MD-02", "business-key rename surface gated",
-                              "PASS", f"status={st}",
-                              claim_id="MD-RENAME-BK-GATED")
-    return ScenarioResult("SCEN-MD-02", "business-key rename surface gated",
-                          "FAIL", f"unexpected status={st}",
-                          claim_id="MD-RENAME-BK-GATED")
+        return ScenarioResult(
+            "SCEN-MD-02",
+            "business-key rename surface gated",
+            "PASS",
+            f"status={st}",
+            claim_id="MD-RENAME-BK-GATED",
+        )
+    return ScenarioResult(
+        "SCEN-MD-02",
+        "business-key rename surface gated",
+        "FAIL",
+        f"unexpected status={st}",
+        claim_id="MD-RENAME-BK-GATED",
+    )
 
 
 def scen_md_03() -> ScenarioResult:
@@ -606,44 +756,58 @@ def scen_md_03() -> ScenarioResult:
     is exported (i.e. Alembic 0007 has been applied per
     docs/operations/migration_0007_rollout.md)."""
     if os.environ.get("DIBASO_FK_DEFERRABLE") != "1":
-        return ScenarioResult("SCEN-MD-03", "pk rename surface (deferrable FK)",
-                              "SKIP", "DIBASO_FK_DEFERRABLE!=1; migration 0007 not applied",
-                              claim_id="MD-RENAME-PK-GATED")
+        return ScenarioResult(
+            "SCEN-MD-03",
+            "pk rename surface (deferrable FK)",
+            "SKIP",
+            "DIBASO_FK_DEFERRABLE!=1; migration 0007 not applied",
+            claim_id="MD-RENAME-PK-GATED",
+        )
     url = f"{CORE_API}/v1/ui/rename/customer/00000000-0000-0000-0000-000000000000/pk"
     body = b'{"new_pk":"00000000-0000-0000-0000-000000000999"}'
     st, _, _ = http_request(
-        url, method="POST", body=body,
-        headers={"content-type": "application/json"}, timeout=10,
+        url,
+        method="POST",
+        body=body,
+        headers={"content-type": "application/json"},
+        timeout=10,
     )
     if st in (401, 403, 404, 422):
-        return ScenarioResult("SCEN-MD-03", "pk rename surface (deferrable FK)",
-                              "PASS", f"status={st}",
-                              claim_id="MD-RENAME-PK-GATED")
-    return ScenarioResult("SCEN-MD-03", "pk rename surface (deferrable FK)",
-                          "FAIL", f"unexpected status={st}",
-                          claim_id="MD-RENAME-PK-GATED")
+        return ScenarioResult(
+            "SCEN-MD-03",
+            "pk rename surface (deferrable FK)",
+            "PASS",
+            f"status={st}",
+            claim_id="MD-RENAME-PK-GATED",
+        )
+    return ScenarioResult(
+        "SCEN-MD-03",
+        "pk rename surface (deferrable FK)",
+        "FAIL",
+        f"unexpected status={st}",
+        claim_id="MD-RENAME-PK-GATED",
+    )
 
 
 def scen_qc_01() -> ScenarioResult:
     """Query catalog: at least one catalog hash is exposed via /catalog/health."""
     st, _, body = http_request(f"{CORE_API}/v1/catalog/health", timeout=5)
     if st in (404,):
-        return ScenarioResult("SCEN-QC-01", "query catalog hash",
-                              "SKIP", "endpoint not mounted in this build")
+        return ScenarioResult(
+            "SCEN-QC-01", "query catalog hash", "SKIP", "endpoint not mounted in this build"
+        )
     if st != 200:
-        return ScenarioResult("SCEN-QC-01", "query catalog hash",
-                              "FAIL", f"status={st}")
+        return ScenarioResult("SCEN-QC-01", "query catalog hash", "FAIL", f"status={st}")
     try:
         doc = json.loads(body)
     except Exception as e:
-        return ScenarioResult("SCEN-QC-01", "query catalog hash",
-                              "FAIL", f"non-JSON: {e}")
+        return ScenarioResult("SCEN-QC-01", "query catalog hash", "FAIL", f"non-JSON: {e}")
     hashes = doc.get("hashes") if isinstance(doc, dict) else None
     if not hashes:
-        return ScenarioResult("SCEN-QC-01", "query catalog hash",
-                              "SKIP", "no catalog hashes published yet")
-    return ScenarioResult("SCEN-QC-01", "query catalog hash", "PASS",
-                          f"{len(hashes)} catalogs")
+        return ScenarioResult(
+            "SCEN-QC-01", "query catalog hash", "SKIP", "no catalog hashes published yet"
+        )
+    return ScenarioResult("SCEN-QC-01", "query catalog hash", "PASS", f"{len(hashes)} catalogs")
 
 
 # ── runner ─────────────────────────────────────────────────────────────
@@ -698,7 +862,9 @@ def run_one(fn: Callable[[], ScenarioResult]) -> ScenarioResult:
 
 def main() -> int:
     print(f"== Running {len(SCENARIOS)} scenarios against dev-fast stack ==")
-    print(f"   AI provider: {os.getenv('DIBASO_AI_PROVIDER_ALIAS','?')} model={os.getenv('DIBASO_AI_MODEL_ALIAS','?')}")
+    print(
+        f"   AI provider: {os.getenv('DIBASO_AI_PROVIDER_ALIAS', '?')} model={os.getenv('DIBASO_AI_MODEL_ALIAS', '?')}"
+    )
     print()
     print("-- Pre-flight: waiting up to 60s for backend health --")
     not_ready = wait_for_backend_health(budget_s=60.0)
@@ -717,13 +883,20 @@ def main() -> int:
         print(f"  [{marker}] {r.id:<14} {r.status:<5} {r.name}")
         if r.detail:
             print(f"        └─ {r.detail[:200]}")
-    counts = {s: sum(1 for r in results if r.status == s) for s in ("PASS","FAIL","SKIP","XFAIL")}
+    counts = {
+        s: sum(1 for r in results if r.status == s) for s in ("PASS", "FAIL", "SKIP", "XFAIL")
+    }
     print()
-    print(f"== {counts['PASS']}/{len(results)} PASS · {counts['FAIL']} FAIL · {counts['SKIP']} SKIP · {counts['XFAIL']} XFAIL ==")
+    print(
+        f"== {counts['PASS']}/{len(results)} PASS · {counts['FAIL']} FAIL · {counts['SKIP']} SKIP · {counts['XFAIL']} XFAIL =="
+    )
     RESULT_FILE.parent.mkdir(parents=True, exist_ok=True)
-    RESULT_FILE.write_text(json.dumps(
-        {"timestamp": time.time(), "counts": counts,
-         "results": [asdict(r) for r in results]}, indent=2))
+    RESULT_FILE.write_text(
+        json.dumps(
+            {"timestamp": time.time(), "counts": counts, "results": [asdict(r) for r in results]},
+            indent=2,
+        )
+    )
     print(f"   wrote {RESULT_FILE.relative_to(REPO_ROOT)}")
     return 0 if counts["FAIL"] == 0 else 1
 

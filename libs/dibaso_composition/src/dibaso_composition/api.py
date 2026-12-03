@@ -1,15 +1,13 @@
 from __future__ import annotations
-from dibaso_common.observability import log_call
-
-from fastapi import APIRouter, Depends, Query
-from pydantic import BaseModel
 
 from dibaso_common.errors import AppError
+from dibaso_common.observability import log_call
 from dibaso_common.optional_deps import asyncpg
 from dibaso_common.security.deps import get_security_context, require_any_role
 from dibaso_common.security.security_context import SecurityContext
-
 from dibaso_workflows.launcher import start_workflow_run
+from fastapi import APIRouter, Depends, Query
+from pydantic import BaseModel
 
 from .activator import activate_bundle, build_plan
 from .registry import discover_bundles, discover_packages, find_bundle
@@ -87,7 +85,7 @@ async def get_bundle(
     try:
         bundle = find_bundle(bundles, bundle_id, version)
     except KeyError:
-        raise AppError("COMP_UNKNOWN_BUNDLE")
+        raise AppError("COMP_UNKNOWN_BUNDLE") from None
     return {
         "bundle_id": bundle.bundle_id,
         "version": bundle.version,
@@ -100,11 +98,13 @@ async def get_bundle(
 
 @router.post("/plan")
 @log_call("plan_bundle")
-async def plan_bundle(body: PlanRequest, _ctx: SecurityContext = Depends(get_security_context)) -> dict:
+async def plan_bundle(
+    body: PlanRequest, _ctx: SecurityContext = Depends(get_security_context)
+) -> dict:
     try:
         plan = build_plan(body.bundle_id, body.bundle_version)
     except KeyError:
-        raise AppError("COMP_UNKNOWN_BUNDLE")
+        raise AppError("COMP_UNKNOWN_BUNDLE") from None
     except (ValueError, AppError) as e:
         raise AppError("COMP_BUNDLE_ERROR", meta={"detail": str(e)}) from e
     return plan.to_dict()
@@ -121,7 +121,7 @@ async def activate(
     try:
         plan = build_plan(body.bundle_id, body.bundle_version)
     except KeyError:
-        raise AppError("COMP_UNKNOWN_BUNDLE")
+        raise AppError("COMP_UNKNOWN_BUNDLE") from None
     except (ValueError, AppError) as e:
         raise AppError("COMP_BUNDLE_ERROR", meta={"detail": str(e)}) from e
 

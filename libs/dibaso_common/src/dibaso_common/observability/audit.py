@@ -11,10 +11,10 @@ def make_audit_payload(*, payload: dict[str, Any] | None = None) -> dict[str, An
     ctx = current_request_context()
     data = dict(payload or {})
     if ctx:
-        data.setdefault('request_id', ctx.request_id)
-        data.setdefault('trace_id', ctx.trace_id)
-        data.setdefault('route', ctx.route)
-        data.setdefault('method', ctx.method)
+        data.setdefault("request_id", ctx.request_id)
+        data.setdefault("trace_id", ctx.trace_id)
+        data.setdefault("route", ctx.route)
+        data.setdefault("method", ctx.method)
     return data
 
 
@@ -43,5 +43,5 @@ async def write_audit_event(
         object_type,
         object_id,
         json.dumps(data),
-        data.get('trace_id'),
+        data.get("trace_id"),
     )

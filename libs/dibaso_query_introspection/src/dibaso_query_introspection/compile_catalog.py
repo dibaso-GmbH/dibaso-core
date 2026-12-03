@@ -2,15 +2,13 @@
 
 from __future__ import annotations
 
-from dibaso_common.observability import log_call
-
 from uuid import UUID
 
 import asyncpg
-from sqlalchemy import MetaData
-
 from dibaso_common.errors import AppError
+from dibaso_common.observability import log_call
 from dibaso_query_contracts.models import ColumnCatalogEntry, RelationshipCatalogEntry
+from sqlalchemy import MetaData
 
 from .extension_scan import scan_extension_snapshot
 from .gateway_scan import scan_gateway_contracts
@@ -71,7 +69,11 @@ async def compile_catalog(
             if existing.field_owner_kind != col.field_owner_kind:
                 raise AppError(
                     "QC_COLUMN_CONFLICT",
-                    meta={"key": str(key), "owner_a": existing.field_owner_kind, "owner_b": col.field_owner_kind},
+                    meta={
+                        "key": str(key),
+                        "owner_a": existing.field_owner_kind,
+                        "owner_b": col.field_owner_kind,
+                    },
                 )
             # Same owner → keep first (core wins)
             continue
@@ -88,7 +90,8 @@ async def compile_catalog(
     if table_filter:
         all_columns = [c for c in all_columns if c.table_fqn == table_filter]
         all_relationships = [
-            r for r in all_relationships
+            r
+            for r in all_relationships
             if r.source_table_fqn == table_filter or r.target_table_fqn == table_filter
         ]
 
@@ -118,11 +121,19 @@ async def compile_catalog(
                    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)""",
                 [
                     (
-                        c.effective_snapshot_id, c.table_fqn, c.column_name,
-                        c.column_type, c.nullable, c.description,
-                        c.classification.value, c.visibility_scope.value,
-                        c.default_masking_policy.value, c.field_owner_kind.value,
-                        c.field_owner_id, c.queryable, c.writable,
+                        c.effective_snapshot_id,
+                        c.table_fqn,
+                        c.column_name,
+                        c.column_type,
+                        c.nullable,
+                        c.description,
+                        c.classification.value,
+                        c.visibility_scope.value,
+                        c.default_masking_policy.value,
+                        c.field_owner_kind.value,
+                        c.field_owner_id,
+                        c.queryable,
+                        c.writable,
                     )
                     for c in all_columns
                 ],
@@ -138,10 +149,15 @@ async def compile_catalog(
                    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)""",
                 [
                     (
-                        r.effective_snapshot_id, r.relationship_id,
-                        r.source_table_fqn, r.source_column,
-                        r.target_table_fqn, r.target_column,
-                        r.cardinality, r.depth_cost, r.description,
+                        r.effective_snapshot_id,
+                        r.relationship_id,
+                        r.source_table_fqn,
+                        r.source_column,
+                        r.target_table_fqn,
+                        r.target_column,
+                        r.cardinality,
+                        r.depth_cost,
+                        r.description,
                     )
                     for r in all_relationships
                 ],

@@ -1,10 +1,8 @@
-
 from __future__ import annotations
 
+import agent_api.main as agent_main
 import httpx
 import pytest
-
-import agent_api.main as agent_main
 
 
 @pytest.mark.integration

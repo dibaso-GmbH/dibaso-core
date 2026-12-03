@@ -10,7 +10,6 @@ Implementation status: contract types — consumed by core_api and collaboration
 
 from __future__ import annotations
 
-
 import enum
 from datetime import datetime
 from typing import Any
@@ -18,10 +17,10 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
-
 # ---------------------------------------------------------------------------
 # Job lifecycle
 # ---------------------------------------------------------------------------
+
 
 class JobStatus(str, enum.Enum):
     """Lifecycle states for a dispatched job."""
@@ -37,6 +36,7 @@ class JobStatus(str, enum.Enum):
 # ---------------------------------------------------------------------------
 # Job type registry
 # ---------------------------------------------------------------------------
+
 
 class JobType(str, enum.Enum):
     """Known job types the worker can process.
@@ -61,6 +61,7 @@ class JobType(str, enum.Enum):
 # ---------------------------------------------------------------------------
 # Job envelope
 # ---------------------------------------------------------------------------
+
 
 class JobRequest(BaseModel):
     """Envelope for dispatching a job to the worker.

@@ -9,10 +9,10 @@ import enum
 from dataclasses import dataclass, field
 from typing import Any
 
-
 # ---------------------------------------------------------------------------
 # Enums
 # ---------------------------------------------------------------------------
+
 
 class ImplementationStatus(str, enum.Enum):
     IMPLEMENTED = "implemented"
@@ -65,6 +65,7 @@ class FindingKind(str, enum.Enum):
 # Core data models
 # ---------------------------------------------------------------------------
 
+
 @dataclass
 class Parameter:
     name: str
@@ -76,6 +77,7 @@ class Parameter:
 @dataclass
 class RawFinding:
     """A single extracted capability before policy or classification."""
+
     kind: FindingKind
     name: str
     source_file: str
@@ -96,6 +98,7 @@ class RawFinding:
 @dataclass
 class PolicyResult:
     """Finding after extraction policy evaluation."""
+
     finding: RawFinding
     verdict: PolicyVerdict
     reject_reason: str = ""
@@ -104,6 +107,7 @@ class PolicyResult:
 @dataclass
 class ClassifiedFinding:
     """Finding after full classification pipeline."""
+
     finding: RawFinding
     implementation_status: ImplementationStatus = ImplementationStatus.IMPLEMENTED
     phase_status: PhaseStatus = PhaseStatus.IMPLEMENTED
@@ -116,6 +120,7 @@ class ClassifiedFinding:
 @dataclass
 class ToolSchema:
     """Final emitted tool schema."""
+
     name: str
     description: str
     parameters: dict[str, Any] = field(default_factory=dict)
@@ -127,9 +132,11 @@ class ToolSchema:
 # Preflight / Repo map
 # ---------------------------------------------------------------------------
 
+
 @dataclass
 class ComponentInfo:
     """A discovered repo component."""
+
     name: str
     path: str
     kind: str  # app, lib, package, crate, example, infra
@@ -142,6 +149,7 @@ class ComponentInfo:
 @dataclass
 class RepoMap:
     """Preflight output: the active repo state."""
+
     git_head: str
     components: list[ComponentInfo] = field(default_factory=list)
     phase_status: dict[str, str] = field(default_factory=dict)
@@ -157,9 +165,11 @@ class RepoMap:
 # Catalog data models
 # ---------------------------------------------------------------------------
 
+
 @dataclass
 class ComponentCatalogEntry:
     """A component in the component catalog."""
+
     component_id: str
     component_type: str  # app | lib | package | crate | example | infra
     path: str
@@ -177,6 +187,7 @@ class ComponentCatalogEntry:
 @dataclass
 class ResourceCatalogEntry:
     """A resource in the resource catalog."""
+
     resource_id: str
     resource_type: str  # doc | contract | index | manifest | checklist | schema
     path: str
@@ -188,6 +199,7 @@ class ResourceCatalogEntry:
 @dataclass
 class PromptCatalogEntry:
     """A prompt in the prompt catalog."""
+
     prompt_id: str
     path: str
     purpose: str
@@ -198,6 +210,7 @@ class PromptCatalogEntry:
 @dataclass
 class SourceMapEntry:
     """A source provenance entry."""
+
     catalog: str  # "tools" | "components" | "resources" | "prompts"
     entry_id: str
     source_file: str
@@ -210,9 +223,11 @@ class SourceMapEntry:
 # Extraction report
 # ---------------------------------------------------------------------------
 
+
 @dataclass
 class ExtractionReport:
     """Final report for an extraction run."""
+
     roles_used: list[str] = field(default_factory=list)
     files_scanned: list[str] = field(default_factory=list)
     tools_extracted: list[ClassifiedFinding] = field(default_factory=list)

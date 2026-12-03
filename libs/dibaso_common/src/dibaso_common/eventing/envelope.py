@@ -8,9 +8,8 @@ wrappers defined by the consuming library (e.g. ``dibaso_collaboration``).
 
 from __future__ import annotations
 
-
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -33,7 +32,7 @@ class EventEnvelope(BaseModel):
     actor_principal_id: uuid.UUID | None = None
     data: dict = Field(default_factory=dict)
     occurred_at: datetime = Field(
-        default_factory=lambda: datetime.now(timezone.utc),
+        default_factory=lambda: datetime.now(UTC),
     )
     trace_id: str | None = None
     request_id: str | None = None

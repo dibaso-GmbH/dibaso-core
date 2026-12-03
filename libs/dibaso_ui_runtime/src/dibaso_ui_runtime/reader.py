@@ -2,10 +2,9 @@
 
 from __future__ import annotations
 
-from dibaso_common.observability import log_call
-
 from typing import Any, Protocol
 
+from dibaso_common.observability import log_call
 from dibaso_common.security.security_context import SecurityContext
 
 __all__ = ["EntityReader", "ListRequest", "ListResponse", "ReadResponse"]
@@ -33,6 +32,4 @@ class EntityReader(Protocol):
     ) -> dict[str, Any]: ...
 
     @log_call("read_record")
-    async def read_record(
-        self, ctx: SecurityContext, pk: str
-    ) -> dict[str, Any] | None: ...
+    async def read_record(self, ctx: SecurityContext, pk: str) -> dict[str, Any] | None: ...

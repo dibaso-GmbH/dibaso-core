@@ -14,11 +14,9 @@ See ``_devel/020_delete_cascade_plan.yaml`` decision record DR07.
 
 from __future__ import annotations
 
-
 import secrets
 import time
 from dataclasses import dataclass
-from typing import Any
 
 __all__ = ["PreviewTokenStore", "PreviewSnapshot"]
 
@@ -31,8 +29,8 @@ class PreviewSnapshot:
 
     entity_key: str
     pk_values: tuple[str, ...]
-    impact_signature: str   # stable hash of the cascade tree shape + counts
-    expires_at: float       # monotonic clock seconds
+    impact_signature: str  # stable hash of the cascade tree shape + counts
+    expires_at: float  # monotonic clock seconds
 
 
 class PreviewTokenStore:

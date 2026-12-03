@@ -71,5 +71,5 @@ in `errors._EXPLICIT`; never name a meta key `code`.
 ## Reference
 
 - Doc: [docs/development/agentic-workflows.md](../../development/agentic-workflows.md)
-- Plan: `_devel/170_extension_approval_via_workflow_engine.yaml` (phases H0–H4)
+- Plan: `_devel/archive/170_extension_approval_via_workflow_engine.yaml` (phases H0–H4)
 - Example: `examples/workflows/agentic_research.yaml`

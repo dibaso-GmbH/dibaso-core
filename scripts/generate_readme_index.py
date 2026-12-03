@@ -2,11 +2,11 @@
 from __future__ import annotations
 
 import argparse
-from collections import defaultdict
-from datetime import datetime, timezone
-from pathlib import Path
 import re
 import sys
+from collections import defaultdict
+from datetime import UTC, datetime
+from pathlib import Path
 
 EXCLUDED_DIRS = {
     ".git",
@@ -194,7 +194,9 @@ def use_case_for(path: str) -> str:
     if path.startswith("infra/"):
         return "infrastructure/operator guide for local stack components and runtime support"
     if path.startswith("docs/"):
-        return "documentation index or thematic guide for architecture, testing, examples, or agents"
+        return (
+            "documentation index or thematic guide for architecture, testing, examples, or agents"
+        )
     if path.startswith("tests/"):
         return "test-scope guide describing what this test area covers"
     if path.startswith("crates/"):
@@ -238,12 +240,16 @@ def _format_entry(rel: Path, meta: dict, root: Path) -> list[str]:
 
 
 def _format_collapsed_subfolders(
-    example_name: str, subfolders: list[Path], root: Path,
+    example_name: str,
+    subfolders: list[Path],
+    root: Path,
 ) -> list[str]:
     """Format example subfolders as a collapsed summary."""
     out: list[str] = []
     subfolder_names = sorted({p.parts[2] for p in subfolders if len(p.parts) > 2})
-    out.append(f"\n  <details><summary>{len(subfolders)} subfolder README(s): {', '.join(subfolder_names)}</summary>\n\n")
+    out.append(
+        f"\n  <details><summary>{len(subfolders)} subfolder README(s): {', '.join(subfolder_names)}</summary>\n\n"
+    )
     for rel in subfolders:
         link_path = rel.as_posix()
         out.append(f"  - [{link_path}]({link_path})\n")
@@ -259,26 +265,31 @@ def generate_index(
 ) -> tuple[str, list[dict]]:
     """Generate the index content and return (content, compliance_issues)."""
     targets = [
-        p for p in sorted(root.rglob(target_filename))
-        if not is_excluded(p.relative_to(root))
+        p for p in sorted(root.rglob(target_filename)) if not is_excluded(p.relative_to(root))
     ]
     grouped: dict[str, list[Path]] = defaultdict(list)
     for p in targets:
         grouped[classify(p.relative_to(root))].append(p.relative_to(root))
 
     compliance_issues: list[dict] = []
-    now_utc = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    now_utc = datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC")
 
     out: list[str] = []
     out.append(f"# {title}\n\n")
     out.append(f"{description}\n\n")
     out.append(f"**Generated:** {now_utc}\n\n")
     out.append("## Maintenance contract\n\n")
-    out.append(f"- Treat this file as a **generated artifact**.\n")
-    out.append(f"- Regenerate it whenever a `{target_filename}` is added, removed, renamed, or materially changed.\n")
-    out.append("- Recommended repo implementation: run this generator in a pre-commit hook and in CI, and fail the build if the generated file differs from the checked-in copy.\n")
+    out.append("- Treat this file as a **generated artifact**.\n")
+    out.append(
+        f"- Regenerate it whenever a `{target_filename}` is added, removed, renamed, or materially changed.\n"
+    )
+    out.append(
+        "- Recommended repo implementation: run this generator in a pre-commit hook and in CI, and fail the build if the generated file differs from the checked-in copy.\n"
+    )
     if target_filename == "README.md":
-        out.append("- Prefer a small, consistent metadata block in every README: `Audience`, `Last reviewed`, `Purpose`, `Responsibilities / What lives here`, `Related docs`, and `Phase relevance` where applicable.\n")
+        out.append(
+            "- Prefer a small, consistent metadata block in every README: `Audience`, `Last reviewed`, `Purpose`, `Responsibilities / What lives here`, `Related docs`, and `Phase relevance` where applicable.\n"
+        )
     out.append(f"\n**Indexed {target_filename} count:** {len(targets)}\n")
 
     for group in ORDER:
@@ -308,7 +319,9 @@ def generate_index(
                 if example_name in example_subs:
                     out.extend(
                         _format_collapsed_subfolders(
-                            example_name, example_subs[example_name], root,
+                            example_name,
+                            example_subs[example_name],
+                            root,
                         )
                     )
         else:
@@ -324,7 +337,9 @@ def generate_index(
         out.append(f"All {len(targets)} files have the required metadata fields. ✅\n")
     else:
         affected_files = sorted({i["file"] for i in compliance_issues})
-        out.append(f"**{len(affected_files)} file(s)** are missing one or more recommended metadata fields:\n\n")
+        out.append(
+            f"**{len(affected_files)} file(s)** are missing one or more recommended metadata fields:\n\n"
+        )
         out.append("| File | Missing |\n")
         out.append("|------|--------|\n")
         by_file: dict[str, list[str]] = defaultdict(list)
@@ -340,8 +355,12 @@ def generate_index(
     out.append("1. Add this script as `scripts/generate_readme_index.py`.\n")
     out.append("2. Check the generated output into the repository root as `README_INDEX.md`.\n")
     out.append("3. Run it from a `pre-commit` hook so changes are caught before review.\n")
-    out.append("4. Run it again in CI and fail if `git diff --exit-code` shows the index is stale.\n")
-    out.append("5. If you later publish docs with MkDocs, add the generated index to your navigation so it is discoverable from the docs homepage.\n")
+    out.append(
+        "4. Run it again in CI and fail if `git diff --exit-code` shows the index is stale.\n"
+    )
+    out.append(
+        "5. If you later publish docs with MkDocs, add the generated index to your navigation so it is discoverable from the docs homepage.\n"
+    )
 
     return "".join(out), compliance_issues
 
@@ -353,11 +372,21 @@ def _check_compliance(rel: Path, meta: dict) -> list[dict]:
     if not meta["audience"]:
         issues.append({"file": path_str, "field": "audience", "label": REQUIRED_LABELS["audience"]})
     if not meta["last_reviewed"]:
-        issues.append({"file": path_str, "field": "last_reviewed", "label": REQUIRED_LABELS["last_reviewed"]})
+        issues.append(
+            {"file": path_str, "field": "last_reviewed", "label": REQUIRED_LABELS["last_reviewed"]}
+        )
     if not meta["has_purpose"]:
-        issues.append({"file": path_str, "field": "has_purpose", "label": REQUIRED_LABELS["has_purpose"]})
+        issues.append(
+            {"file": path_str, "field": "has_purpose", "label": REQUIRED_LABELS["has_purpose"]}
+        )
     if not meta["has_related_docs"]:
-        issues.append({"file": path_str, "field": "has_related_docs", "label": REQUIRED_LABELS["has_related_docs"]})
+        issues.append(
+            {
+                "file": path_str,
+                "field": "has_related_docs",
+                "label": REQUIRED_LABELS["has_related_docs"],
+            }
+        )
     return issues
 
 
@@ -397,6 +426,7 @@ def main():
     if args.check:
         if args.output.exists():
             existing = args.output.read_text(encoding="utf-8")
+
             # Strip the Generated: timestamp line for comparison since it changes every run
             def _strip_timestamp(text: str) -> str:
                 return re.sub(r"\*\*Generated:\*\* .+\n", "", text)
@@ -418,7 +448,9 @@ def main():
     print(f"Wrote {args.output} ({len(content)} bytes)")
     if issues:
         affected = len({i["file"] for i in issues})
-        print(f"⚠ {affected} file(s) have metadata compliance gaps — see the Metadata compliance section.")
+        print(
+            f"⚠ {affected} file(s) have metadata compliance gaps — see the Metadata compliance section."
+        )
 
 
 if __name__ == "__main__":

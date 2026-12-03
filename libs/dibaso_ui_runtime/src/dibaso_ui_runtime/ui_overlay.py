@@ -171,9 +171,7 @@ def _normalize_tab(raw: dict[str, Any]) -> dict[str, Any]:
     tab.setdefault("sections", [])
     components = tab.get("components")
     if isinstance(components, list):
-        tab["components"] = [
-            _normalize_component(c) for c in components if isinstance(c, dict)
-        ]
+        tab["components"] = [_normalize_component(c) for c in components if isinstance(c, dict)]
     return tab
 
 

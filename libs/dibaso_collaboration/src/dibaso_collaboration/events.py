@@ -37,9 +37,14 @@ def build_collab_event(
 
 # ── Typed event builders ─────────────────────────────────────────────────────
 
+
 def thread_created_event(
-    *, tenant_id: uuid.UUID, thread_id: uuid.UUID, resource_urn: str,
-    actor: uuid.UUID | None = None, trace_id: str | None = None,
+    *,
+    tenant_id: uuid.UUID,
+    thread_id: uuid.UUID,
+    resource_urn: str,
+    actor: uuid.UUID | None = None,
+    trace_id: str | None = None,
 ) -> EventEnvelope:
     return build_collab_event(
         type="collab.thread.created",
@@ -53,9 +58,14 @@ def thread_created_event(
 
 
 def comment_created_event(
-    *, tenant_id: uuid.UUID, thread_id: uuid.UUID, comment_id: uuid.UUID,
-    resource_urn: str, actor: uuid.UUID | None = None,
-    mentions: list[uuid.UUID] | None = None, trace_id: str | None = None,
+    *,
+    tenant_id: uuid.UUID,
+    thread_id: uuid.UUID,
+    comment_id: uuid.UUID,
+    resource_urn: str,
+    actor: uuid.UUID | None = None,
+    mentions: list[uuid.UUID] | None = None,
+    trace_id: str | None = None,
 ) -> EventEnvelope:
     return build_collab_event(
         type="collab.comment.created",
@@ -73,8 +83,12 @@ def comment_created_event(
 
 
 def annotation_created_event(
-    *, tenant_id: uuid.UUID, annotation_id: uuid.UUID, resource_urn: str,
-    actor: uuid.UUID | None = None, trace_id: str | None = None,
+    *,
+    tenant_id: uuid.UUID,
+    annotation_id: uuid.UUID,
+    resource_urn: str,
+    actor: uuid.UUID | None = None,
+    trace_id: str | None = None,
 ) -> EventEnvelope:
     return build_collab_event(
         type="collab.annotation.created",
@@ -88,8 +102,12 @@ def annotation_created_event(
 
 
 def inbox_delivered_event(
-    *, tenant_id: uuid.UUID, inbox_id: uuid.UUID, principal_id: uuid.UUID,
-    event_id: uuid.UUID, trace_id: str | None = None,
+    *,
+    tenant_id: uuid.UUID,
+    inbox_id: uuid.UUID,
+    principal_id: uuid.UUID,
+    event_id: uuid.UUID,
+    trace_id: str | None = None,
 ) -> EventEnvelope:
     return build_collab_event(
         type="collab.inbox.delivered",
@@ -105,9 +123,14 @@ def inbox_delivered_event(
 
 
 def mention_event(
-    *, tenant_id: uuid.UUID, mentioned_principal_id: uuid.UUID,
-    thread_id: uuid.UUID, comment_id: uuid.UUID, resource_urn: str,
-    actor: uuid.UUID | None = None, trace_id: str | None = None,
+    *,
+    tenant_id: uuid.UUID,
+    mentioned_principal_id: uuid.UUID,
+    thread_id: uuid.UUID,
+    comment_id: uuid.UUID,
+    resource_urn: str,
+    actor: uuid.UUID | None = None,
+    trace_id: str | None = None,
 ) -> EventEnvelope:
     return build_collab_event(
         type="collab.mention",

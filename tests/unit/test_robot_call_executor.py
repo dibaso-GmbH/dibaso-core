@@ -4,10 +4,10 @@ No DB / no network: the executor dispatches via an injectable dispatcher and
 parks the task in WAITING_CALLBACK. Target resolution fails closed when no
 approved endpoint can be resolved.
 """
+
 from __future__ import annotations
 
 import pytest
-
 from dibaso_common.errors import AppError
 from dibaso_workflows.contracts.engine import build_task_input_envelope
 from dibaso_workflows.executors.robot_call import (
@@ -50,9 +50,7 @@ async def test_dispatch_resolves_from_targets_map_and_waits():
         result = await executor.execute(task, {}, {}, None, None)
         assert result.waiting_status == "WAITING_CALLBACK"
         assert result.output_json["endpoint"] == "http://arm1.local/pick"
-        assert result.output_json["sequence_token"] == (
-            "22222222-2222-2222-2222-222222222222:0"
-        )
+        assert result.output_json["sequence_token"] == ("22222222-2222-2222-2222-222222222222:0")
         assert len(dispatcher.calls) == 1
         assert dispatcher.calls[0].parameters == {"bin": "A"}
     finally:

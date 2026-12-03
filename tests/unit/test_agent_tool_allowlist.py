@@ -4,13 +4,12 @@ A model that requests a tool which is NOT in ``allowed_tools`` must raise
 WF_AGENT_TOOL_NOT_ALLOWED before any handler runs. Uses a tiny fake runtime
 service so the disallowed tool name is fully under test control.
 """
+
 from __future__ import annotations
 
 import pytest
-
 from dibaso_ai_runtime import AIChatResponse, AIToolCall, AIUsage
 from dibaso_common.errors import AppError
-
 from dibaso_workflows.executors.agent_tool import AgentToolExecutor
 from dibaso_workflows.executors.tool_registry import (
     ToolSpec,

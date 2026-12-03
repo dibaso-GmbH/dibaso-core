@@ -1,19 +1,23 @@
 from __future__ import annotations
-from dibaso_common.observability import log_call
 
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
-
-from fastapi import APIRouter, Depends, Query, Request
-from pydantic import BaseModel, ConfigDict, Field
 
 from dibaso_common.db.rls import rls_connection
 from dibaso_common.errors import AppError
-from dibaso_common.notifications import WebPushConfig, build_web_push_payload, normalize_push_subscription, send_web_push_message
+from dibaso_common.notifications import (
+    WebPushConfig,
+    build_web_push_payload,
+    normalize_push_subscription,
+    send_web_push_message,
+)
+from dibaso_common.observability import log_call
 from dibaso_common.optional_deps import asyncpg
 from dibaso_common.security.deps import get_security_context
 from dibaso_common.security.security_context import SecurityContext
+from fastapi import APIRouter, Depends, Query, Request
+from pydantic import BaseModel, ConfigDict, Field
 
 router = APIRouter(prefix="/v1/notifications/push", tags=["notifications"])
 
@@ -66,7 +70,7 @@ class PushTestNotificationRequest(BaseModel):
 def _expiration_datetime(expiration_time_ms: int | None) -> datetime | None:
     if expiration_time_ms is None:
         return None
-    return datetime.fromtimestamp(expiration_time_ms / 1000, tz=timezone.utc)
+    return datetime.fromtimestamp(expiration_time_ms / 1000, tz=UTC)
 
 
 @router.get("/public-key")
@@ -241,7 +245,11 @@ async def send_test_push_notification(
                         "subscriptionId": str(row["subscription_id"]),
                         "endpoint": row["endpoint"],
                         "status": "failed",
-                        "error": {"code": exc.code, "message": exc.message, "meta": dict(exc.meta or {})},
+                        "error": {
+                            "code": exc.code,
+                            "message": exc.message,
+                            "meta": dict(exc.meta or {}),
+                        },
                     }
                 )
                 continue

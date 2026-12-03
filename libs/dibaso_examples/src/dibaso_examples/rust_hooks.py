@@ -1,11 +1,12 @@
 from __future__ import annotations
-from dibaso_common.observability import log_call
 
-from dataclasses import dataclass, field
-from typing import Protocol
 import hashlib
 import re
 import unicodedata
+from dataclasses import dataclass
+from typing import Protocol
+
+from dibaso_common.observability import log_call
 
 
 @dataclass(frozen=True, slots=True)
@@ -132,23 +133,34 @@ class PythonFallbackNormalizer:
 
     # Title prefixes sorted longest-first for greedy matching.
     _TITLE_PREFIXES: tuple[str, ...] = (
-        "PROF. DR. MED.", "PROF. DR.", "DIPL.-ING.",
-        "PROF.", "DR. MED.", "DR.",
-        "MR.", "MRS.", "MS.", "MISS", "MR", "MRS", "MS",
-        "HERR", "FRAU",
+        "PROF. DR. MED.",
+        "PROF. DR.",
+        "DIPL.-ING.",
+        "PROF.",
+        "DR. MED.",
+        "DR.",
+        "MR.",
+        "MRS.",
+        "MS.",
+        "MISS",
+        "MR",
+        "MRS",
+        "MS",
+        "HERR",
+        "FRAU",
     )
 
     @staticmethod
     def _strip_title(canonical_name: str) -> tuple[str, str]:
         for prefix in PythonFallbackNormalizer._TITLE_PREFIXES:
             if canonical_name.startswith(prefix):
-                rest = canonical_name[len(prefix):]
+                rest = canonical_name[len(prefix) :]
                 # Must be followed by whitespace or end-of-string (word boundary)
                 if not rest or rest[0] == " ":
                     return rest.strip(), prefix.rstrip(".")
             no_dot = prefix.rstrip(".")
             if no_dot and canonical_name.startswith(no_dot):
-                rest = canonical_name[len(no_dot):]
+                rest = canonical_name[len(no_dot) :]
                 if not rest or rest[0] in ". ":
                     return rest.lstrip(".").strip(), no_dot
         return canonical_name, ""
@@ -302,6 +314,7 @@ def get_contact_normalizer() -> ContactNormalizer:
 # Python PlaceAliasResolver — mirrors Rust HashMapPlaceResolver (L4-T5)
 # ---------------------------------------------------------------------------
 
+
 class PlaceAliasResolverPy:
     """In-memory place alias resolver backed by a dict.
 
@@ -340,4 +353,3 @@ class PlaceAliasResolverPy:
         )
         for row in rows:
             self.insert(row["alias"], row["country_code"], row["canonical_name"])
-

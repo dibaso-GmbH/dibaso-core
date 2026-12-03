@@ -6,11 +6,10 @@ history tables (audit.event_log / collab.notification_event).
 
 from __future__ import annotations
 
-from dibaso_common.observability import log_call
-
 from typing import Literal
 
 from dibaso_common.db.rls import rls_connection
+from dibaso_common.observability import log_call
 from dibaso_common.optional_deps import asyncpg
 from dibaso_common.security.security_context import SecurityContext
 

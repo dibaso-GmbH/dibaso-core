@@ -1,7 +1,6 @@
 import uuid
 
 import pytest
-
 from core_api.master_data_example import create_or_merge_contact
 
 
@@ -30,7 +29,9 @@ async def test_master_data_clean_slate_creates_party_and_location(pg_env):
         )
         assert result.outcome == "CREATED_NEW_PARTY_NEW_LOCATION"
         assert result.party_id and result.location_id
-        count = await conn.fetchval("SELECT count(*) FROM mdm.party WHERE tenant_id = $1", tenant_id)
+        count = await conn.fetchval(
+            "SELECT count(*) FROM mdm.party WHERE tenant_id = $1", tenant_id
+        )
         assert count == 1
     finally:
         await conn.close()

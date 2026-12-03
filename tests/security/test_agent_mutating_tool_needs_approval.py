@@ -4,13 +4,12 @@ A capability='mutating' / requires_human_approval tool requested by the model
 must NOT run inline; the executor fails closed (the LLM proposes, a human
 decides). The handler is never invoked.
 """
+
 from __future__ import annotations
 
 import pytest
-
 from dibaso_ai_runtime import AIChatResponse, AIToolCall, AIUsage
 from dibaso_common.errors import AppError
-
 from dibaso_workflows.executors.agent_tool import AgentToolExecutor
 from dibaso_workflows.executors.tool_registry import (
     ToolSpec,
@@ -63,7 +62,11 @@ async def test_mutating_tool_cannot_run_inline():
         "tenant_id": "t1",
         "input_json": {"user": "post it", "provider_alias": "mock", "model_alias": "mock-model"},
         "ai_budget": {"max_tokens": 16, "deadline_ms": 5000},
-        "tool_budget": {"max_tool_calls": 8, "max_wall_ms": 60000, "allowed_tools": ["post_message"]},
+        "tool_budget": {
+            "max_tool_calls": 8,
+            "max_wall_ms": 60000,
+            "allowed_tools": ["post_message"],
+        },
     }
     with pytest.raises(AppError, match="WF_AGENT_TOOL_NOT_ALLOWED"):
         await executor.execute(task=task, run={}, context={}, pool=None, ctx=None)

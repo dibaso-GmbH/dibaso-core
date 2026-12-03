@@ -1,4 +1,3 @@
-from __future__ import annotations
 """Native replay & versioning — Temporal-philosophy ideas
 ``replayer_regression_harness``, ``patched_marker_versioning``, and
 ``append_only_event_history`` ported into pure dibaso code.
@@ -12,8 +11,11 @@ read wall clock or random sources. Replay verification consumes events
 already persisted in ``biz_run_event``.
 """
 
+from __future__ import annotations
+
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
-from typing import Any, Iterable, Mapping
+from typing import Any
 
 from dibaso_common.errors import AppError
 
@@ -23,7 +25,6 @@ from dibaso_workflows.runtime import (
     compute_ready_tasks,
     transition_run_status,
 )
-
 
 # ---------------------------------------------------------------------------
 # Interpreter versioning
@@ -60,11 +61,20 @@ def patched(run_interpreter_version: str, change_id: str) -> bool:
 # ---------------------------------------------------------------------------
 
 # Event types that carry task-status transitions and are therefore replay-relevant.
-_TASK_STATUS_EVENT_TYPES: frozenset[str] = frozenset({
-    "TASK_QUEUED", "TASK_RUNNING", "TASK_COMPLETED", "TASK_FAILED",
-    "TASK_TIMED_OUT", "TASK_CANCELED", "TASK_APPROVED",
-    "TASK_WAITING_INPUT", "TASK_WAITING_APPROVAL", "TASK_RETRY_WAIT",
-})
+_TASK_STATUS_EVENT_TYPES: frozenset[str] = frozenset(
+    {
+        "TASK_QUEUED",
+        "TASK_RUNNING",
+        "TASK_COMPLETED",
+        "TASK_FAILED",
+        "TASK_TIMED_OUT",
+        "TASK_CANCELED",
+        "TASK_APPROVED",
+        "TASK_WAITING_INPUT",
+        "TASK_WAITING_APPROVAL",
+        "TASK_RETRY_WAIT",
+    }
+)
 
 
 # Map event_type -> resulting TaskStatus when the event applies. Only the
@@ -177,13 +187,15 @@ class NativeReplayer:
                     compute_ready_tasks(task_statuses, compiled, gateway_decisions)
                 )
                 if evt.node_key not in expected_ready:
-                    divergences.append(ReplayDivergence(
-                        at_step=step,
-                        node_key=evt.node_key,
-                        expected=tuple(sorted(expected_ready)),
-                        actual=(evt.node_key,),
-                        reason="TASK_QUEUED for node not in current ready set",
-                    ))
+                    divergences.append(
+                        ReplayDivergence(
+                            at_step=step,
+                            node_key=evt.node_key,
+                            expected=tuple(sorted(expected_ready)),
+                            actual=(evt.node_key,),
+                            reason="TASK_QUEUED for node not in current ready set",
+                        )
+                    )
 
             task_statuses[evt.node_key] = _EVENT_TO_STATUS[evt.event_type]
             run_status = transition_run_status(run_status, task_statuses)
@@ -203,9 +215,10 @@ def _coerce(raw: Mapping[str, Any] | CapturedEvent) -> CapturedEvent:
     data = raw.get("data") or raw.get("data_json")
     if isinstance(data, str):
         import json as _json
+
         try:
             data = _json.loads(data)
-        except (ValueError, TypeError):
+        except ValueError, TypeError:
             data = None
     return CapturedEvent(
         node_key=raw.get("node_key"),
@@ -218,6 +231,7 @@ def _coerce(raw: Mapping[str, Any] | CapturedEvent) -> CapturedEvent:
 # ──────────────────────────────────────────────────────────────────────────
 # R09 — native Rust event projection (REJECTED — see _devel/archive/151_R09_*.yaml).
 # ──────────────────────────────────────────────────────────────────────────
+
 
 def project_events(events: Iterable[Mapping[str, Any] | CapturedEvent]) -> dict:
     """Fold an ordered event stream into a final state projection.
@@ -238,21 +252,25 @@ def project_events(events: Iterable[Mapping[str, Any] | CapturedEvent]) -> dict:
     rows: list[dict[str, Any]] = []
     for idx, raw in enumerate(events):
         if isinstance(raw, CapturedEvent):
-            rows.append({
-                "event_seq": idx + 1,
-                "event_type": raw.event_type,
-                "node_key": raw.node_key,
-                "attempt_no": raw.attempt_no,
-                "error_code": None,
-            })
+            rows.append(
+                {
+                    "event_seq": idx + 1,
+                    "event_type": raw.event_type,
+                    "node_key": raw.node_key,
+                    "attempt_no": raw.attempt_no,
+                    "error_code": None,
+                }
+            )
         else:
-            rows.append({
-                "event_seq": int(raw.get("event_seq", idx + 1)),
-                "event_type": str(raw["event_type"]),
-                "node_key": raw.get("node_key"),
-                "attempt_no": int(raw.get("attempt_no", 0) or 0),
-                "error_code": raw.get("error_code"),
-            })
+            rows.append(
+                {
+                    "event_seq": int(raw.get("event_seq", idx + 1)),
+                    "event_type": str(raw["event_type"]),
+                    "node_key": raw.get("node_key"),
+                    "attempt_no": int(raw.get("attempt_no", 0) or 0),
+                    "error_code": raw.get("error_code"),
+                }
+            )
 
     # R09 verdict (2026-05-28): the JSON-over-FFI boundary makes the Rust path
     # ~17x SLOWER than the Python dict fold at 100k events (bench:
@@ -266,9 +284,10 @@ def project_events(events: Iterable[Mapping[str, Any] | CapturedEvent]) -> dict:
         return _project_events_py(rows)
     try:
         import dibaso_rust  # type: ignore[import-not-found]
+
         out_json = dibaso_rust.project_workflow_events(_json.dumps(rows))
         return _json.loads(out_json)
-    except (ImportError, ValueError):
+    except ImportError, ValueError:
         return _project_events_py(rows)
 
 

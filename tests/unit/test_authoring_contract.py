@@ -1,10 +1,10 @@
 """Plan 165 G0 — agent authoring contract + narrow tool boundary."""
+
 from __future__ import annotations
 
 import json
 
 import pytest
-
 from dibaso_composition.authoring import (
     AuthoringIdentity,
     DraftWorkspace,

@@ -7,12 +7,13 @@ Create Date: 2026-03-26 00:00:00
 Creates platform.user_settings for per-user application preferences and
 account-management request state.
 """
+
 from __future__ import annotations
 
 from alembic import op
 
-revision = '0005'
-down_revision = '0004'
+revision = "0005"
+down_revision = "0004"
 branch_labels = None
 depends_on = None
 

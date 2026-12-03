@@ -15,19 +15,18 @@ Environment:
 
 One-time setup documentation: docs/development/geonames_setup.md
 """
+
 from __future__ import annotations
 
 import argparse
 import csv
 import io
 import os
-import sys
 import zipfile
 from pathlib import Path
 from urllib.request import urlretrieve
 
 import psycopg
-
 from dibaso_common.db.pool import load_database_dsn
 
 GEONAMES_DUMP_BASE = "https://download.geonames.org/export/dump"
@@ -65,34 +64,33 @@ def load_places(conn: psycopg.Connection, countries: list[str]) -> set[int]:
 
     for cc in countries:
         zip_path = download_country_file(cc)
-        with zipfile.ZipFile(zip_path) as zf:
-            with zf.open(f"{cc}.txt") as f:
-                reader = csv.reader(io.TextIOWrapper(f, encoding="utf-8"), delimiter="\t")
-                batch: list[tuple] = []
-                for row in reader:
-                    if len(row) < 9:
-                        continue
-                    geoname_id = int(row[0])
-                    name = row[1]
-                    feature_class = row[6] if len(row) > 6 else None
-                    feature_code = row[7] if len(row) > 7 else None
-                    lat = float(row[4]) if row[4] else None
-                    lon = float(row[5]) if row[5] else None
-                    country = row[8] if len(row) > 8 else cc
+        with zipfile.ZipFile(zip_path) as zf, zf.open(f"{cc}.txt") as f:
+            reader = csv.reader(io.TextIOWrapper(f, encoding="utf-8"), delimiter="\t")
+            batch: list[tuple] = []
+            for row in reader:
+                if len(row) < 9:
+                    continue
+                geoname_id = int(row[0])
+                name = row[1]
+                feature_class = row[6] if len(row) > 6 else None
+                feature_code = row[7] if len(row) > 7 else None
+                lat = float(row[4]) if row[4] else None
+                lon = float(row[5]) if row[5] else None
+                country = row[8] if len(row) > 8 else cc
 
-                    # Only populated places
-                    if feature_class != "P":
-                        continue
+                # Only populated places
+                if feature_class != "P":
+                    continue
 
-                    place_ids.add(geoname_id)
-                    batch.append((geoname_id, name, country, feature_class, feature_code, lat, lon))
+                place_ids.add(geoname_id)
+                batch.append((geoname_id, name, country, feature_class, feature_code, lat, lon))
 
-                    if len(batch) >= 5000:
-                        _upsert_places(conn, batch)
-                        batch.clear()
-
-                if batch:
+                if len(batch) >= 5000:
                     _upsert_places(conn, batch)
+                    batch.clear()
+
+            if batch:
+                _upsert_places(conn, batch)
 
         print(f"  {cc}: loaded places, total so far: {len(place_ids)}")
 
@@ -120,37 +118,36 @@ def load_alternate_names(conn: psycopg.Connection, place_ids: set[int]) -> int:
     zip_path = download_alternate_names()
     count = 0
 
-    with zipfile.ZipFile(zip_path) as zf:
-        with zf.open("alternateNamesV2.txt") as f:
-            reader = csv.reader(io.TextIOWrapper(f, encoding="utf-8"), delimiter="\t")
-            batch: list[tuple] = []
-            for row in reader:
-                if len(row) < 4:
-                    continue
-                geoname_id = int(row[1])
-                if geoname_id not in place_ids:
-                    continue
+    with zipfile.ZipFile(zip_path) as zf, zf.open("alternateNamesV2.txt") as f:
+        reader = csv.reader(io.TextIOWrapper(f, encoding="utf-8"), delimiter="\t")
+        batch: list[tuple] = []
+        for row in reader:
+            if len(row) < 4:
+                continue
+            geoname_id = int(row[1])
+            if geoname_id not in place_ids:
+                continue
 
-                lang = row[2] if len(row) > 2 else None
-                alias = row[3]
-                is_preferred = row[4] == "1" if len(row) > 4 else False
-                # row[5] = isShortName, row[6] = isColloquial, row[7] = isHistoric
-                is_colloquial = row[6] == "1" if len(row) > 6 else False
-                is_historic = row[7] == "1" if len(row) > 7 else False
+            lang = row[2] if len(row) > 2 else None
+            alias = row[3]
+            is_preferred = row[4] == "1" if len(row) > 4 else False
+            # row[5] = isShortName, row[6] = isColloquial, row[7] = isHistoric
+            is_colloquial = row[6] == "1" if len(row) > 6 else False
+            is_historic = row[7] == "1" if len(row) > 7 else False
 
-                # Skip IATA/ICAO codes, postal codes, links
-                if lang in ("iata", "icao", "post", "link", "faac", "wkdt", "unlc"):
-                    continue
+            # Skip IATA/ICAO codes, postal codes, links
+            if lang in ("iata", "icao", "post", "link", "faac", "wkdt", "unlc"):
+                continue
 
-                batch.append((geoname_id, alias, lang, is_preferred, is_colloquial, is_historic))
-                count += 1
+            batch.append((geoname_id, alias, lang, is_preferred, is_colloquial, is_historic))
+            count += 1
 
-                if len(batch) >= 5000:
-                    _insert_aliases(conn, batch)
-                    batch.clear()
-
-            if batch:
+            if len(batch) >= 5000:
                 _insert_aliases(conn, batch)
+                batch.clear()
+
+        if batch:
+            _insert_aliases(conn, batch)
 
     print(f"  Loaded {count} alternate names")
     return count

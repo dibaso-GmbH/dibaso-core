@@ -1,5 +1,6 @@
-# CodeQL code scanning for Python and JavaScript/TypeScript.
-# Rust is NOT supported by CodeQL; consider cargo-audit or other Rust-specific tools.
+# CodeQL code scanning — REPLACED by .github/workflows/security.yml (plan 181).
+# Runs only when repository variable CODE_SECURITY_ENABLED is "true"
+# (requires a GitHub Code Security licence on private repos).
 name: codeql
 
 on:
@@ -16,6 +17,7 @@ permissions:
 
 jobs:
   analyze:
+    if: vars.CODE_SECURITY_ENABLED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:

@@ -13,8 +13,9 @@ table is the durable projection written during activation.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-from typing import Iterable, Literal
+from collections.abc import Iterable
+from dataclasses import dataclass
+from typing import Literal
 
 ArtifactKind = Literal[
     "migration",
@@ -74,7 +75,9 @@ class OwnershipLedger:
             from dibaso_common.errors import AppError
 
             raise AppError(
-                "EXT_I18N_COLLISION" if artifact_kind in {"ui_label", "error_code"} else "EXT_CONFLICT",
+                "EXT_I18N_COLLISION"
+                if artifact_kind in {"ui_label", "error_code"}
+                else "EXT_CONFLICT",
                 meta={
                     "owner": owner_ref,
                     "artifact_kind": artifact_kind,
@@ -115,7 +118,9 @@ class OwnershipLedger:
                 tenant_scope=tenant_scope,
             )
 
-    def owner_of(self, artifact_kind: ArtifactKind, artifact_key: str, tenant_scope: str | None = None) -> str | None:
+    def owner_of(
+        self, artifact_kind: ArtifactKind, artifact_key: str, tenant_scope: str | None = None
+    ) -> str | None:
         return self._active_owner.get((artifact_kind, artifact_key, tenant_scope))
 
     def rows(self) -> list[OwnershipRow]:
@@ -139,7 +144,10 @@ class OwnershipLedger:
                     superseded_by=new_ref,
                 )
                 scope_key = (row.artifact_kind, row.artifact_key, row.tenant_scope)
-                if self._active_owner.get(scope_key) == f"{row.extension_id}@{row.extension_version}":
+                if (
+                    self._active_owner.get(scope_key)
+                    == f"{row.extension_id}@{row.extension_version}"
+                ):
                     self._active_owner[scope_key] = new_ref
                 count += 1
         return count
@@ -151,7 +159,10 @@ class OwnershipLedger:
             if row.extension_id == extension_id:
                 del self._rows[pk]
                 scope_key = (row.artifact_kind, row.artifact_key, row.tenant_scope)
-                if self._active_owner.get(scope_key) == f"{row.extension_id}@{row.extension_version}":
+                if (
+                    self._active_owner.get(scope_key)
+                    == f"{row.extension_id}@{row.extension_version}"
+                ):
                     del self._active_owner[scope_key]
                 removed += 1
         return removed

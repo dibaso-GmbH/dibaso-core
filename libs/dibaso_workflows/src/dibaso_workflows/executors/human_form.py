@@ -18,11 +18,11 @@ path while skipping the human prompt where policy allows it.
 """
 
 from __future__ import annotations
-from dibaso_common.observability import log_call
 
 import json
 from typing import Any
 
+from dibaso_common.observability import log_call
 from dibaso_common.security.security_context import SecurityContext
 
 from dibaso_workflows.contracts.statuses import TaskStatus

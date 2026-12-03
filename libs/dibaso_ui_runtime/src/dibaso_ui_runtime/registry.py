@@ -7,7 +7,6 @@ will accept.
 
 from __future__ import annotations
 
-
 from dataclasses import dataclass
 from typing import Any
 
@@ -44,9 +43,7 @@ class EntityRegistry:
 
     def register(self, registration: EntityRegistration) -> None:
         if registration.entity in self._items:
-            raise ValueError(
-                f"Entity '{registration.entity}' is already registered"
-            )
+            raise ValueError(f"Entity '{registration.entity}' is already registered")
         self._items[registration.entity] = registration
 
     def get(self, entity: str) -> EntityRegistration:

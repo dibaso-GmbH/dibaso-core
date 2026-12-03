@@ -14,7 +14,7 @@ from __future__ import annotations
 import json
 import uuid
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 from dibaso_common.db.rls import rls_connection
@@ -77,9 +77,7 @@ async def start_workflow_run(
         WHERE workflow_id = $1 AND idempotency_key = $2
         """
         async with rls_connection(pool, ctx) as conn:
-            existing = await conn.fetchrow(
-                sql_existing, def_row["workflow_id"], idempotency_key
-            )
+            existing = await conn.fetchrow(sql_existing, def_row["workflow_id"], idempotency_key)
         if existing:
             return StartedRun(
                 run_id=existing["run_id"],
@@ -91,7 +89,7 @@ async def start_workflow_run(
             )
 
     compiled = compile_workflow(def_row["definition_yaml"])
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
 
     sql_run = """
     INSERT INTO workflow.biz_workflow_run

@@ -12,13 +12,12 @@ from __future__ import annotations
 from typing import Any
 
 from dibaso_common.errors import AppError
+from dibaso_workflows.executors.tool_registry import ToolSpec, register_agent_tool
 
 from dibaso_composition.sandbox import (
-    FakeSandboxRunner,
     SandboxRunner,
     SandboxRunSpec,
 )
-from dibaso_workflows.executors.tool_registry import ToolSpec, register_agent_tool
 
 # Fixed argv allowlist. Each entry maps the allowlisted command name to the
 # absolute binary path inside the sandbox image. Anything not here fails closed.
@@ -58,7 +57,10 @@ async def _shell_run_handler(*, arguments: dict, tenant_id: str, ctx: Any, pool:
     if command not in SHELL_COMMAND_ALLOWLIST:
         raise AppError("WF_AGENT_SHELL_COMMAND_NOT_ALLOWED", meta={"command": str(command)})
     if not isinstance(args, list) or not all(isinstance(a, str) for a in args):
-        raise AppError("WF_AGENT_SHELL_COMMAND_NOT_ALLOWED", meta={"command": str(command), "reason": "non_string_args"})
+        raise AppError(
+            "WF_AGENT_SHELL_COMMAND_NOT_ALLOWED",
+            meta={"command": str(command), "reason": "non_string_args"},
+        )
 
     binary = SHELL_COMMAND_ALLOWLIST[command]
     argv = [binary, *args]  # argv list — never a shell string.
@@ -68,7 +70,9 @@ async def _shell_run_handler(*, arguments: dict, tenant_id: str, ctx: Any, pool:
         # Fail closed — NEVER fall back to the host runc runtime.
         raise AppError("WF_AGENT_SHELL_SANDBOX_FAILED", meta={"reason": "runsc_not_registered"})
 
-    spec = SandboxRunSpec(image=SANDBOX_IMAGE, argv=argv, stdin=stdin if isinstance(stdin, str) else None)
+    spec = SandboxRunSpec(
+        image=SANDBOX_IMAGE, argv=argv, stdin=stdin if isinstance(stdin, str) else None
+    )
     result = await runner.run(spec)
     return {
         "exit_code": result.exit_code,

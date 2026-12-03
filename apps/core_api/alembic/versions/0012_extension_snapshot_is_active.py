@@ -40,6 +40,4 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     op.execute("DROP INDEX IF EXISTS platform.ix_extension_snapshot_active;")
-    op.execute(
-        "ALTER TABLE platform.extension_snapshot DROP COLUMN IF EXISTS is_active;"
-    )
+    op.execute("ALTER TABLE platform.extension_snapshot DROP COLUMN IF EXISTS is_active;")

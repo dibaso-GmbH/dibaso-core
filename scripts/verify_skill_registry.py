@@ -6,7 +6,6 @@ Exit 0 if registry is up to date, exit 1 if drift or validation errors detected.
 
 from __future__ import annotations
 
-import json
 import sys
 import tempfile
 from pathlib import Path
@@ -34,11 +33,19 @@ _CATALOG_FILES = [
 
 # Valid enum values for validation.
 _VALID_SCOPES = {
-    "public_framework", "public_example", "public_contract",
-    "public_mock", "external_proprietary", "planned_only",
+    "public_framework",
+    "public_example",
+    "public_contract",
+    "public_mock",
+    "external_proprietary",
+    "planned_only",
 }
 _VALID_STATUSES = {
-    "implemented", "partially_implemented", "planned", "missing", "deprecated",
+    "implemented",
+    "partially_implemented",
+    "planned",
+    "missing",
+    "deprecated",
 }
 
 
@@ -54,10 +61,7 @@ def _normalize_for_comparison(data: list | dict | None, filename: str) -> list |
     if data is None:
         return None
     if filename == "source_map.yaml" and isinstance(data, list):
-        return [
-            {k: v for k, v in entry.items() if k != "extraction_timestamp"}
-            for entry in data
-        ]
+        return [{k: v for k, v in entry.items() if k != "extraction_timestamp"} for entry in data]
     return data
 
 
@@ -80,7 +84,9 @@ def _compare_catalogs(checked_in_dir: Path, fresh_dir: Path) -> list[str]:
             if isinstance(checked_in, list) and isinstance(fresh, list):
                 n_checked = len(checked_in)
                 n_fresh = len(fresh)
-                diffs.append(f"  {name}: content differs ({n_checked} checked-in vs {n_fresh} fresh entries)")
+                diffs.append(
+                    f"  {name}: content differs ({n_checked} checked-in vs {n_fresh} fresh entries)"
+                )
             else:
                 diffs.append(f"  {name}: content differs")
     return diffs
@@ -116,9 +122,10 @@ def _validate_resource_catalog(catalog: list[dict]) -> list[str]:
             errors.append(f"  Duplicate resource_id: {rid}")
         seen_ids.add(rid)
         path = entry.get("path", "")
-        if path.startswith("docs/_archive/") or path.startswith("_devel/archive/"):
-            if entry.get("implementation_status") == "implemented":
-                errors.append(f"  Archive resource marked as implemented: {rid}")
+        if (path.startswith("docs/_archive/") or path.startswith("_devel/archive/")) and entry.get(
+            "implementation_status"
+        ) == "implemented":
+            errors.append(f"  Archive resource marked as implemented: {rid}")
     return errors
 
 
@@ -146,11 +153,16 @@ def main() -> int:
     print("Regenerating catalogs to temp directory...")
     with tempfile.TemporaryDirectory() as tmp:
         import subprocess
+
         result = subprocess.run(
             [
-                sys.executable, "-m", "scripts.skill_extractor",
-                "--catalogs", "all",
-                "--output-dir", tmp,
+                sys.executable,
+                "-m",
+                "scripts.skill_extractor",
+                "--catalogs",
+                "all",
+                "--output-dir",
+                tmp,
             ],
             cwd=repo_root,
             capture_output=True,

@@ -8,13 +8,15 @@ import httpx
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.extend([
-    str(ROOT / "apps" / "agent_api" / "src"),
-    str(ROOT / "libs" / "dibaso_common" / "src"),
-    str(ROOT / "libs" / "dibaso_examples" / "src"),
-    str(ROOT / "libs" / "dibaso_ai_runtime" / "src"),
-    str(ROOT / "libs" / "dibaso_testkit" / "src"),
-])
+sys.path.extend(
+    [
+        str(ROOT / "apps" / "agent_api" / "src"),
+        str(ROOT / "libs" / "dibaso_common" / "src"),
+        str(ROOT / "libs" / "dibaso_examples" / "src"),
+        str(ROOT / "libs" / "dibaso_ai_runtime" / "src"),
+        str(ROOT / "libs" / "dibaso_testkit" / "src"),
+    ]
+)
 
 os.environ.setdefault("DIBASO_AUTH_MODE", "dev")
 os.environ.setdefault("DIBASO_AI_DEMO_MOCK", "1")

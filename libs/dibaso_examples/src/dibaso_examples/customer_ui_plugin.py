@@ -10,14 +10,13 @@ Pure SQL/schema helpers live in ``_customer_sql`` (plan 120 P2).
 
 from __future__ import annotations
 
-from dibaso_common.observability import log_call
-
 import json
 import uuid
 from typing import Any
 
 from dibaso_common.db.rls import rls_connection
 from dibaso_common.errors import AppError
+from dibaso_common.observability import log_call
 from dibaso_common.optional_deps import asyncpg
 from dibaso_common.security.security_context import SecurityContext
 from dibaso_ui_runtime import (
@@ -63,9 +62,7 @@ class CustomerPolicy(EntityPolicy):
         if not ctx.has_any_role("tenant_admin", "master_data_steward"):
             raise AppError("ENTITY_FORBIDDEN", meta={"entity": "customer"})
 
-    def authorize_patch(
-        self, ctx: SecurityContext, pk: str, patch: dict[str, Any]
-    ) -> None:
+    def authorize_patch(self, ctx: SecurityContext, pk: str, patch: dict[str, Any]) -> None:
         if not ctx.has_any_role("tenant_admin", "master_data_steward"):
             raise AppError("ENTITY_FORBIDDEN", meta={"entity": "customer"})
 
@@ -73,9 +70,7 @@ class CustomerPolicy(EntityPolicy):
         if not ctx.has_any_role("tenant_admin"):
             raise AppError("ENTITY_FORBIDDEN", meta={"entity": "customer"})
 
-    def authorize_rename_business_key(
-        self, ctx: SecurityContext, pk: str
-    ) -> None:
+    def authorize_rename_business_key(self, ctx: SecurityContext, pk: str) -> None:
         if not ctx.has_any_role("tenant_admin", "master_data_steward"):
             raise AppError("ENTITY_FORBIDDEN", meta={"entity": "customer"})
 
@@ -104,21 +99,15 @@ class _CustomerSchemaProvider:
         return schema
 
     @log_call("list_view")
-    async def list_view(
-        self, ctx: SecurityContext, view_key: str
-    ) -> dict[str, Any]:
+    async def list_view(self, ctx: SecurityContext, view_key: str) -> dict[str, Any]:
         return _customer_list_view_schema(await self._flags(ctx))
 
     @log_call("card_view")
-    async def card_view(
-        self, ctx: SecurityContext, view_key: str
-    ) -> dict[str, Any]:
+    async def card_view(self, ctx: SecurityContext, view_key: str) -> dict[str, Any]:
         return _customer_card_view_schema(await self._flags(ctx))
 
     @log_call("role_profile")
-    async def role_profile(
-        self, ctx: SecurityContext, view_key: str
-    ) -> dict[str, Any]:
+    async def role_profile(self, ctx: SecurityContext, view_key: str) -> dict[str, Any]:
         return {
             "roleKey": "tenant_user",
             "entity": "customer",
@@ -144,23 +133,19 @@ class _CustomerReader:
         self._pool = pool
 
     @log_call("list_records")
-    async def list_records(
-        self, ctx: SecurityContext, request: dict[str, Any]
-    ) -> dict[str, Any]:
+    async def list_records(self, ctx: SecurityContext, request: dict[str, Any]) -> dict[str, Any]:
         body = ListRequest(**(request or {}))
         async with rls_connection(self._pool, ctx) as conn:
             flags = await _customer_field_flags(conn)
-            rows_sql, row_params, count_sql, count_params = (
-                _build_customer_list_queries(flags, body)
+            rows_sql, row_params, count_sql, count_params = _build_customer_list_queries(
+                flags, body
             )
             rows = await conn.fetch(rows_sql, *row_params)
             total = int(await conn.fetchval(count_sql, *count_params) or 0)
         return {"rows": [dict(r) for r in rows], "total": total}
 
     @log_call("read_record")
-    async def read_record(
-        self, ctx: SecurityContext, pk: str
-    ) -> dict[str, Any] | None:
+    async def read_record(self, ctx: SecurityContext, pk: str) -> dict[str, Any] | None:
         async with rls_connection(self._pool, ctx) as conn:
             flags = await _customer_field_flags(conn)
             cols = [
@@ -180,7 +165,7 @@ class _CustomerReader:
             if flags.get("linkedin_profile_url"):
                 cols.append("cp.linkedin_profile_url")
             sql = f"""
-            SELECT {', '.join(cols)}
+            SELECT {", ".join(cols)}
             FROM mdm.party p
             JOIN mdm.party_role pr ON pr.tenant_id = p.tenant_id AND pr.party_id = p.party_id AND pr.role_code = 'CUSTOMER' AND pr.valid_to IS NULL
             JOIN mdm.person per ON per.tenant_id = p.tenant_id AND per.party_id = p.party_id
@@ -199,9 +184,7 @@ class _CustomerReader:
         return dict(row) if row else None
 
     @log_call("read_relations")
-    async def read_relations(
-        self, ctx: SecurityContext, pk: str
-    ) -> dict[str, Any]:
+    async def read_relations(self, ctx: SecurityContext, pk: str) -> dict[str, Any]:
         """Return extension-contributed related records for a customer.
 
         Lifecycle-isolated: each related set is guarded by table existence
@@ -268,7 +251,7 @@ def register_customer_ui_plugin(
 
 
 async def _customer_omnibar_resolver(
-    conn: "asyncpg.Connection",
+    conn: asyncpg.Connection,
     ctx: SecurityContext,
     query: str,
     mode: str,
@@ -317,8 +300,7 @@ async def _customer_omnibar_resolver(
     if not rows:
         return None
     refs = [
-        {"entity": "customer", "targetId": r["party_id"], "label": r["full_name"]}
-        for r in rows
+        {"entity": "customer", "targetId": r["party_id"], "label": r["full_name"]} for r in rows
     ]
     return {
         "intent": "navigate_card",
@@ -344,14 +326,12 @@ class _CustomerWriter:
 
     entity = "customer"
 
-    def __init__(self, pool: asyncpg.Pool, reader: "_CustomerReader") -> None:
+    def __init__(self, pool: asyncpg.Pool, reader: _CustomerReader) -> None:
         self._pool = pool
         self._reader = reader
 
     @log_call("create_record")
-    async def create_record(
-        self, ctx: SecurityContext, payload: dict[str, Any]
-    ) -> dict[str, Any]:
+    async def create_record(self, ctx: SecurityContext, payload: dict[str, Any]) -> dict[str, Any]:
         first_name = (payload.get("first_name") or "").strip()
         last_name = (payload.get("last_name") or "").strip()
         customer_no = (payload.get("customer_no") or "").strip()
@@ -394,7 +374,9 @@ class _CustomerWriter:
                 VALUES (auth.current_tenant_id(), $1::uuid, $2, $3,
                         upper($2) || '|' || upper($3), ARRAY[]::text[])
                 """,
-                party_id, first_name, last_name,
+                party_id,
+                first_name,
+                last_name,
             )
             await conn.execute(
                 "INSERT INTO mdm.party_role(tenant_id, party_id, role_code) "
@@ -407,7 +389,9 @@ class _CustomerWriter:
                     (tenant_id, party_id, customer_no, delivery_instructions)
                 VALUES (auth.current_tenant_id(), $1::uuid, $2, $3)
                 """,
-                party_id, customer_no, delivery_instructions,
+                party_id,
+                customer_no,
+                delivery_instructions,
             )
             if street_line and postal_code and city and country_code:
                 location_id = uuid.uuid4()
@@ -419,19 +403,26 @@ class _CustomerWriter:
                     VALUES (auth.current_tenant_id(), $1::uuid, $2, $3, $4, $5,
                             $6::jsonb, $7)
                     """,
-                    location_id, country_code.upper(), postal_code, city, street_line,
-                    json.dumps({
-                        "country_code": country_code.upper(),
-                        "postal_code": postal_code,
-                        "city": city,
-                        "street_line": street_line,
-                    }),
+                    location_id,
+                    country_code.upper(),
+                    postal_code,
+                    city,
+                    street_line,
+                    json.dumps(
+                        {
+                            "country_code": country_code.upper(),
+                            "postal_code": postal_code,
+                            "city": city,
+                            "street_line": street_line,
+                        }
+                    ),
                     f"adhoc:{party_id}",
                 )
                 await conn.execute(
                     "INSERT INTO mdm.party_location(tenant_id, party_id, location_id) "
                     "VALUES (auth.current_tenant_id(), $1::uuid, $2::uuid)",
-                    party_id, location_id,
+                    party_id,
+                    location_id,
                 )
 
         record = await self._reader.read_record(ctx, str(party_id))
@@ -480,15 +471,14 @@ class _CustomerWriter:
 
             person_fields = {k: updates[k] for k in ("first_name", "last_name") if k in updates}
             if person_fields:
-                set_clause = ", ".join(
-                    f"{col} = ${i + 2}" for i, col in enumerate(person_fields)
-                )
+                set_clause = ", ".join(f"{col} = ${i + 2}" for i, col in enumerate(person_fields))
                 await conn.execute(
                     f"""
                     UPDATE mdm.person SET {set_clause}
                     WHERE tenant_id = auth.current_tenant_id() AND party_id = $1::uuid
                     """,
-                    pk, *person_fields.values(),
+                    pk,
+                    *person_fields.values(),
                 )
                 await conn.execute(
                     """
@@ -505,7 +495,8 @@ class _CustomerWriter:
                     SET delivery_instructions = $2, updated_at = now()
                     WHERE tenant_id = auth.current_tenant_id() AND party_id = $1::uuid
                     """,
-                    pk, updates["delivery_instructions"],
+                    pk,
+                    updates["delivery_instructions"],
                 )
 
         record = await self._reader.read_record(ctx, pk)
@@ -529,7 +520,7 @@ class _CustomerRename:
 
     entity = "customer"
 
-    def __init__(self, pool: asyncpg.Pool, reader: "_CustomerReader") -> None:
+    def __init__(self, pool: asyncpg.Pool, reader: _CustomerReader) -> None:
         self._pool = pool
         self._reader = reader
         self._alias = AliasService(pool)
@@ -549,7 +540,8 @@ class _CustomerRename:
                   AND customer_no = $1
                   AND party_id <> $2::uuid
                 """,
-                new_value, pk,
+                new_value,
+                pk,
             )
             if collision:
                 raise AppError(
@@ -562,7 +554,8 @@ class _CustomerRename:
                 SET customer_no = $2, updated_at = now()
                 WHERE tenant_id = auth.current_tenant_id() AND party_id = $1::uuid
                 """,
-                pk, new_value,
+                pk,
+                new_value,
             )
             if updated.endswith(" 0"):
                 raise AppError("MASTER_DATA_NOT_FOUND")
@@ -572,9 +565,7 @@ class _CustomerRename:
         return record
 
     @log_call("rename_pk")
-    async def rename_pk(
-        self, ctx: SecurityContext, old_pk: str, new_pk: str
-    ) -> dict[str, Any]:
+    async def rename_pk(self, ctx: SecurityContext, old_pk: str, new_pk: str) -> dict[str, Any]:
         """Rewrite ``mdm.party.party_id`` and all FK children atomically.
 
         Performs the rename inside a single transaction with
@@ -622,15 +613,17 @@ class _CustomerRename:
                         continue
                     await conn.execute(
                         f'UPDATE "{ch.child_schema}"."{ch.child_table}" '
-                        f'SET party_id = $1::uuid '
+                        f"SET party_id = $1::uuid "
                         f"WHERE tenant_id = auth.current_tenant_id() AND party_id = $2::uuid",
-                        new_pk_clean, old_pk,
+                        new_pk_clean,
+                        old_pk,
                     )
                 # Then the parent.
                 updated = await conn.execute(
                     "UPDATE mdm.party SET party_id = $1::uuid "
                     "WHERE tenant_id = auth.current_tenant_id() AND party_id = $2::uuid",
-                    new_pk_clean, old_pk,
+                    new_pk_clean,
+                    old_pk,
                 )
                 if updated.endswith(" 0"):
                     raise AppError("MASTER_DATA_NOT_FOUND")

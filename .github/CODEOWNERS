@@ -2,41 +2,45 @@
 # Rulesets/branch protection should require code-owner review for owned paths.
 #
 # Ownership rationale:
-#   - @dibaso/core-team owns all application and library code.
-#   - @dibaso/infra-team owns infrastructure and deployment config.
-#   - @dibaso/core-team owns CI/CD workflows — changes here affect all contributors.
+#   - @dibaso-GmbH/core-team owns all application and library code.
+#   - @dibaso-GmbH/infra-team owns infrastructure and deployment config.
+#   - @dibaso-GmbH/core-team owns CI/CD workflows — changes here affect all contributors.
 #
 # Update this file when new top-level directories are added.
 # See: docs/development/GITHUB_ACTIONS_DEVOPS_HOWTO.md
 
 # Default — catch-all
-*                                   @dibaso/core-team
+*                                   @dibaso-GmbH/core-team
 
 # Applications
-/apps/                              @dibaso/core-team
+/apps/                              @dibaso-GmbH/core-team
 
 # Libraries
-/libs/                              @dibaso/core-team
+/libs/                              @dibaso-GmbH/core-team
 
 # Frontend packages
-/packages/                          @dibaso/core-team
+/packages/                          @dibaso-GmbH/core-team
 
 # Infrastructure and deployment
-/infra/                             @dibaso/infra-team
-/compose/                           @dibaso/infra-team
-/docker/                            @dibaso/infra-team
+/infra/                             @dibaso-GmbH/infra-team
+/compose/                           @dibaso-GmbH/infra-team
+/docker/                            @dibaso-GmbH/infra-team
 
 # CI/CD workflows and config
-/.github/                           @dibaso/core-team
+/.github/                           @dibaso-GmbH/core-team
 
 # Scripts and tooling
-/scripts/                           @dibaso/core-team
+/scripts/                           @dibaso-GmbH/core-team
 
 # Documentation
-/docs/                              @dibaso/core-team
+/docs/                              @dibaso-GmbH/core-team
 
 # Examples and extensions
-/examples/                          @dibaso/core-team
+/examples/                          @dibaso-GmbH/core-team
 
 # Rust crates
-/crates/                            @dibaso/core-team
+/crates/                            @dibaso-GmbH/core-team
+
+# Security rules and baselines (plan 181)
+/.semgrep/                          @dibaso-GmbH/core-team
+/.github/security/                  @dibaso-GmbH/core-team

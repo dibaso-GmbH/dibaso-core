@@ -8,7 +8,6 @@ DR06 precedence (010_execution_plan):
 
 from __future__ import annotations
 
-
 import re
 from typing import Any
 
@@ -35,14 +34,12 @@ def _check_rule(value: Any, rule: dict[str, Any]) -> bool:
             return float(value) <= float(rv)
         if kind == "enum":
             return value in (rv or [])
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return False
     return True  # unknown rule kinds are non-blocking
 
 
-def validate_patch(
-    schema: dict[str, Any], patch: dict[str, Any]
-) -> None:
+def validate_patch(schema: dict[str, Any], patch: dict[str, Any]) -> None:
     """Enforce per-field validation rules from EntitySchema."""
     fields_by_key = {f["key"]: f for f in schema.get("fields", [])}
     for fkey, value in patch.items():
@@ -57,9 +54,7 @@ def validate_patch(
                 continue
             code = rule.get("errorCode")
             if code:
-                raise AppError(
-                    code, meta={"field": fkey, "value": str(value)}
-                )
+                raise AppError(code, meta={"field": fkey, "value": str(value)})
             raise AppError(
                 "VALIDATION_FAILED",
                 meta={"field": fkey, "rule": str(rule.get("kind", ""))},

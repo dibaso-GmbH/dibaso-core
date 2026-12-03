@@ -12,13 +12,12 @@ Extension data migrations (customer_notes, customer_linkedin,
 customer_vendor_bank_accounts) are managed by the CCF migrator
 in examples/*/sql/ and are NOT part of this Alembic stream.
 """
+
 from __future__ import annotations
 
 from alembic import op
-import sqlalchemy as sa
-from sqlalchemy.dialects import postgresql
 
-revision = '0001'
+revision = "0001"
 down_revision = None
 branch_labels = None
 depends_on = None
@@ -122,9 +121,15 @@ def upgrade() -> None:
     op.execute("ALTER TABLE mdm.person ADD COLUMN IF NOT EXISTS surname_dmetaphone_alt text")
     op.execute("ALTER TABLE mdm.person ADD COLUMN IF NOT EXISTS title text")
 
-    op.execute("CREATE INDEX IF NOT EXISTS idx_person_surname_cologne ON mdm.person (surname_cologne)")
-    op.execute("CREATE INDEX IF NOT EXISTS idx_person_surname_dm ON mdm.person USING GIN (surname_dm)")
-    op.execute("CREATE INDEX IF NOT EXISTS idx_person_surname_trgm ON mdm.person USING GIN (surname_norm gin_trgm_ops)")
+    op.execute(
+        "CREATE INDEX IF NOT EXISTS idx_person_surname_cologne ON mdm.person (surname_cologne)"
+    )
+    op.execute(
+        "CREATE INDEX IF NOT EXISTS idx_person_surname_dm ON mdm.person USING GIN (surname_dm)"
+    )
+    op.execute(
+        "CREATE INDEX IF NOT EXISTS idx_person_surname_trgm ON mdm.person USING GIN (surname_norm gin_trgm_ops)"
+    )
 
     op.execute(_TRIGGER_FN)
     op.execute(_TRIGGER)
@@ -141,7 +146,9 @@ def upgrade() -> None:
             longitude      DOUBLE PRECISION
         )
     """)
-    op.execute("CREATE INDEX IF NOT EXISTS idx_semantic_place_cc ON mdm.semantic_place (country_code)")
+    op.execute(
+        "CREATE INDEX IF NOT EXISTS idx_semantic_place_cc ON mdm.semantic_place (country_code)"
+    )
 
     op.execute("""
         CREATE TABLE IF NOT EXISTS mdm.semantic_place_alias (
@@ -155,8 +162,12 @@ def upgrade() -> None:
             source         VARCHAR(20) DEFAULT 'geonames'
         )
     """)
-    op.execute("CREATE INDEX IF NOT EXISTS idx_place_alias_upper ON mdm.semantic_place_alias (UPPER(alias))")
-    op.execute("CREATE INDEX IF NOT EXISTS idx_place_alias_place ON mdm.semantic_place_alias (place_id)")
+    op.execute(
+        "CREATE INDEX IF NOT EXISTS idx_place_alias_upper ON mdm.semantic_place_alias (UPPER(alias))"
+    )
+    op.execute(
+        "CREATE INDEX IF NOT EXISTS idx_place_alias_place ON mdm.semantic_place_alias (place_id)"
+    )
 
     # ── Norm version on location ─────────────────────────────────────────
     op.execute("ALTER TABLE mdm.location ADD COLUMN IF NOT EXISTS norm_version integer DEFAULT 1")
@@ -192,6 +203,8 @@ def downgrade() -> None:
     op.execute("ALTER TABLE workflow.report_job DROP COLUMN IF EXISTS request_id")
 
     # ── Push subscription ────────────────────────────────────────────────
-    op.execute("DROP POLICY IF EXISTS platform_push_subscription_self_access ON platform.push_subscription")
+    op.execute(
+        "DROP POLICY IF EXISTS platform_push_subscription_self_access ON platform.push_subscription"
+    )
     op.execute("DROP INDEX IF EXISTS platform.idx_platform_push_subscription_principal")
     op.execute("DROP TABLE IF EXISTS platform.push_subscription")

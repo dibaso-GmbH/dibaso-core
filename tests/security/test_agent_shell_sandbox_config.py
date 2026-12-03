@@ -1,8 +1,8 @@
 """H3 — DockerSandboxRunner lockdown config + fail-closed without runsc."""
+
 from __future__ import annotations
 
 import pytest
-
 from dibaso_common.errors import AppError
 from dibaso_composition.sandbox import FakeSandboxRunner, SandboxResult
 from dibaso_composition.sandbox.shell_tool import register_shell_tool, set_sandbox_runner
@@ -21,7 +21,13 @@ def _clean():
 async def test_run_spec_is_fully_locked_down():
     runner = FakeSandboxRunner(runsc_available=True, result=SandboxResult(0, "ok", "", 2, False))
     register_shell_tool(runner)
-    await invoke_agent_tool("shell.run", arguments={"command": "echo", "args": ["hi"]}, tenant_id="t1", ctx=None, pool=None)
+    await invoke_agent_tool(
+        "shell.run",
+        arguments={"command": "echo", "args": ["hi"]},
+        tenant_id="t1",
+        ctx=None,
+        pool=None,
+    )
 
     spec = runner.last_spec
     assert spec is not None
@@ -41,4 +47,10 @@ async def test_missing_runsc_fails_closed():
     runner = FakeSandboxRunner(runsc_available=False)
     register_shell_tool(runner)
     with pytest.raises(AppError, match="WF_AGENT_SHELL_SANDBOX_FAILED"):
-        await invoke_agent_tool("shell.run", arguments={"command": "echo", "args": ["hi"]}, tenant_id="t1", ctx=None, pool=None)
+        await invoke_agent_tool(
+            "shell.run",
+            arguments={"command": "echo", "args": ["hi"]},
+            tenant_id="t1",
+            ctx=None,
+            pool=None,
+        )

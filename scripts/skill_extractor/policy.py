@@ -30,32 +30,34 @@ _BLOCKLIST_PATH_PATTERNS: list[str] = [
     "**/conftest.py",
     "**/testing.py",
     "tests/*",
-    "scripts/*",           # scripts/ admin utilities blocked by default
+    "scripts/*",  # scripts/ admin utilities blocked by default
     "libs/dibaso_testkit/*",
 ]
 
 _BLOCKLIST_NAME_PATTERNS: list[re.Pattern[str]] = [
-    re.compile(r"^_"),     # private functions
+    re.compile(r"^_"),  # private functions
 ]
 
 # Scaffold-only apps — do not extract as fully implemented
-_SCAFFOLD_APPS = frozenset({
-    "enterprise_core_gateway",
-    "edge_gateway",
-})
+_SCAFFOLD_APPS = frozenset(
+    {
+        "enterprise_core_gateway",
+        "edge_gateway",
+    }
+)
 
 # Future-phase keywords — finding names/files containing these are phase_future
-_FUTURE_KEYWORDS = frozenset({
-    "semantic_core",
-    "collaboration_core",
-    "wasm_skill",
-    "langgraph",
-})
+_FUTURE_KEYWORDS = frozenset(
+    {
+        "semantic_core",
+        "collaboration_core",
+        "wasm_skill",
+        "langgraph",
+    }
+)
 
 # Patterns that require human review
-_HUMAN_REVIEW_SQL = re.compile(
-    r"\b(INSERT|UPDATE|DELETE)\b", re.IGNORECASE
-)
+_HUMAN_REVIEW_SQL = re.compile(r"\b(INSERT|UPDATE|DELETE)\b", re.IGNORECASE)
 
 
 def _matches_blocklist_path(rel_path: str) -> str | None:
@@ -95,65 +97,90 @@ def apply_policy(
             # Exception: if the role explicitly targets a scripts/ file, allow it
             # (the scanner already filtered via target_files, so we trust it)
             # But still block alembic versions, archives, tests, testkit
-            elif any(kw in blocked_pattern for kw in ("alembic", "_archive", "_devel", "testkit", "conftest", "testing.py", "tests")):
-                results.append(PolicyResult(
-                    finding=finding,
-                    verdict=PolicyVerdict.REJECT,
-                    reject_reason=f"Blocked by path pattern: {blocked_pattern}",
-                ))
+            elif any(
+                kw in blocked_pattern
+                for kw in (
+                    "alembic",
+                    "_archive",
+                    "_devel",
+                    "testkit",
+                    "conftest",
+                    "testing.py",
+                    "tests",
+                )
+            ):
+                results.append(
+                    PolicyResult(
+                        finding=finding,
+                        verdict=PolicyVerdict.REJECT,
+                        reject_reason=f"Blocked by path pattern: {blocked_pattern}",
+                    )
+                )
                 continue
             # scripts/* — allow if scanner already selected it
             # (role target_files explicitly included it)
 
         # 2. Name-based blocklist (private functions)
         if any(p.match(finding.name) for p in _BLOCKLIST_NAME_PATTERNS):
-            results.append(PolicyResult(
-                finding=finding,
-                verdict=PolicyVerdict.REJECT,
-                reject_reason=f"Private function (starts with _): {finding.name}",
-            ))
+            results.append(
+                PolicyResult(
+                    finding=finding,
+                    verdict=PolicyVerdict.REJECT,
+                    reject_reason=f"Private function (starts with _): {finding.name}",
+                )
+            )
             continue
 
         # 3. Future-phase keywords
         if _matches_future_keyword(finding):
             if not include_planned:
-                results.append(PolicyResult(
-                    finding=finding,
-                    verdict=PolicyVerdict.REJECT,
-                    reject_reason="Contains future-phase keyword",
-                ))
+                results.append(
+                    PolicyResult(
+                        finding=finding,
+                        verdict=PolicyVerdict.REJECT,
+                        reject_reason="Contains future-phase keyword",
+                    )
+                )
                 continue
-            results.append(PolicyResult(
-                finding=finding,
-                verdict=PolicyVerdict.FLAG_HUMAN_REVIEW,
-                reject_reason="Contains future-phase keyword — flagged for review",
-            ))
+            results.append(
+                PolicyResult(
+                    finding=finding,
+                    verdict=PolicyVerdict.FLAG_HUMAN_REVIEW,
+                    reject_reason="Contains future-phase keyword — flagged for review",
+                )
+            )
             continue
 
         # 4. Scaffold-only apps
         for scaffold in _SCAFFOLD_APPS:
             if scaffold in finding.source_file:
-                results.append(PolicyResult(
-                    finding=finding,
-                    verdict=PolicyVerdict.FLAG_HUMAN_REVIEW,
-                    reject_reason=f"From scaffold-only app: {scaffold}",
-                ))
+                results.append(
+                    PolicyResult(
+                        finding=finding,
+                        verdict=PolicyVerdict.FLAG_HUMAN_REVIEW,
+                        reject_reason=f"From scaffold-only app: {scaffold}",
+                    )
+                )
                 break
         else:
             # 5. SQL mutation detection — flag for human review
             if finding.docstring and _HUMAN_REVIEW_SQL.search(finding.docstring):
-                results.append(PolicyResult(
-                    finding=finding,
-                    verdict=PolicyVerdict.FLAG_HUMAN_REVIEW,
-                    reject_reason="Docstring references SQL mutation (INSERT/UPDATE/DELETE)",
-                ))
+                results.append(
+                    PolicyResult(
+                        finding=finding,
+                        verdict=PolicyVerdict.FLAG_HUMAN_REVIEW,
+                        reject_reason="Docstring references SQL mutation (INSERT/UPDATE/DELETE)",
+                    )
+                )
                 continue
 
             # 6. Default: allow
-            results.append(PolicyResult(
-                finding=finding,
-                verdict=PolicyVerdict.ALLOW,
-            ))
+            results.append(
+                PolicyResult(
+                    finding=finding,
+                    verdict=PolicyVerdict.ALLOW,
+                )
+            )
 
     return results
 
@@ -161,6 +188,7 @@ def apply_policy(
 # ---------------------------------------------------------------------------
 # Classification / Labeling
 # ---------------------------------------------------------------------------
+
 
 def _determine_scope(finding: RawFinding) -> ScopeClassification:
     """Determine scope classification from source path."""
@@ -242,14 +270,16 @@ def classify_findings(
             continue
 
         finding = pr.finding
-        classified.append(ClassifiedFinding(
-            finding=finding,
-            implementation_status=ImplementationStatus.IMPLEMENTED,
-            phase_status=_determine_phase(finding, repo_map),
-            scope=_determine_scope(finding),
-            confidence=_determine_confidence(finding),
-            policy_verdict=pr.verdict,
-            reject_reason=pr.reject_reason,
-        ))
+        classified.append(
+            ClassifiedFinding(
+                finding=finding,
+                implementation_status=ImplementationStatus.IMPLEMENTED,
+                phase_status=_determine_phase(finding, repo_map),
+                scope=_determine_scope(finding),
+                confidence=_determine_confidence(finding),
+                policy_verdict=pr.verdict,
+                reject_reason=pr.reject_reason,
+            )
+        )
 
     return classified, rejected

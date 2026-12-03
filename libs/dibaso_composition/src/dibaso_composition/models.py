@@ -1,8 +1,8 @@
 from __future__ import annotations
 
-from dataclasses import dataclass, field, asdict
-from typing import Any, Literal, Mapping
-
+from collections.abc import Mapping
+from dataclasses import asdict, dataclass, field
+from typing import Any, Literal
 
 ConflictSeverity = Literal["ERROR", "WARNING"]
 MigrationClass = Literal[

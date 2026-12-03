@@ -8,10 +8,10 @@ from typing import Any
 
 import yaml
 
-
 # ---------------------------------------------------------------------------
 # Config data models
 # ---------------------------------------------------------------------------
+
 
 @dataclass
 class SpecialistRole:
@@ -43,6 +43,7 @@ class ExtractionPolicy:
 @dataclass
 class CliScriptEntry:
     """A manually declared CLI script from the static manifest."""
+
     name: str
     path: str
     description: str
@@ -59,6 +60,7 @@ class NamingRule:
 @dataclass
 class SwarmConfig:
     """Parsed swarm configuration."""
+
     name: str
     version: str
     description: str
@@ -99,7 +101,6 @@ def load_config(config_path: Path) -> SwarmConfig:
         raw = yaml.safe_load(fh)
 
     system = raw["agent_system"]
-    ctx = system.get("context", {})
 
     # Specialist roles
     roles = [_parse_role(r) for r in system.get("specialist_roles", [])]
@@ -114,10 +115,7 @@ def load_config(config_path: Path) -> SwarmConfig:
 
     # Naming taxonomy
     nt_raw = system.get("naming_taxonomy", {})
-    naming_rules = [
-        NamingRule(term=r["term"], usage=r["usage"])
-        for r in nt_raw.get("rules", [])
-    ]
+    naming_rules = [NamingRule(term=r["term"], usage=r["usage"]) for r in nt_raw.get("rules", [])]
 
     # Source priority
     sp_raw = system.get("source_priority", {})

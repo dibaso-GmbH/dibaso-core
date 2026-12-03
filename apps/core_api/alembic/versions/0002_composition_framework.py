@@ -14,12 +14,13 @@ to run on databases bootstrapped by infra/postgres/initdb/01_base.sql.
 Extension DATA migrations (examples/*/sql/) are managed by the CCF
 migrator and are NOT part of this Alembic stream.
 """
+
 from __future__ import annotations
 
 from alembic import op
 
-revision = '0002'
-down_revision = '0001'
+revision = "0002"
+down_revision = "0001"
 branch_labels = None
 depends_on = None
 

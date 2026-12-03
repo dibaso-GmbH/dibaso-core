@@ -1,5 +1,4 @@
 from __future__ import annotations
-from dibaso_common.observability import log_call
 
 import contextlib
 import os
@@ -12,6 +11,7 @@ from urllib.parse import urlparse, urlunparse
 
 import asyncpg
 import orjson
+from dibaso_common.observability import log_call
 from tenacity import retry, stop_after_attempt, wait_exponential
 from testcontainers.postgres import PostgresContainer
 

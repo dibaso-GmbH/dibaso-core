@@ -24,11 +24,11 @@ Validates (core framework — NOT an extension):
 
 Run: .venv/bin/python tests/e2e/test_omnibar_command_log.py
 """
+
 from __future__ import annotations
 
 import json
 import sys
-import time
 import urllib.error
 import urllib.request
 
@@ -37,8 +37,9 @@ UI_PROXY = "http://127.0.0.1:4173/api/backend"  # browser path
 CORE_API = "http://127.0.0.1:8010"
 
 
-def _http(url: str, *, method: str = "GET", body: dict | None = None,
-          timeout: float = 15.0) -> tuple[int, bytes]:
+def _http(
+    url: str, *, method: str = "GET", body: dict | None = None, timeout: float = 15.0
+) -> tuple[int, bytes]:
     data = json.dumps(body).encode() if body is not None else None
     headers = {"Content-Type": "application/json"} if data is not None else {}
     req = urllib.request.Request(url, data=data, method=method, headers=headers)
@@ -75,9 +76,9 @@ def main() -> int:
     print("\n[1] Resolve queries → each must be logged")
     queries = [
         ("show me a list of all customers", "navigate_list", "view"),
-        ("edit customer Sophie",            "navigate_card",  "edit"),
-        ("create a new customer",           "navigate_create", "create"),
-        ("show me customer CUST-1000",      "navigate_card",  "view"),
+        ("edit customer Sophie", "navigate_card", "edit"),
+        ("create a new customer", "navigate_create", "create"),
+        ("show me customer CUST-1000", "navigate_card", "view"),
     ]
     for q, _, _ in queries:
         st, _ = _json(f"{CORE_API}/v1/ui/omnibar/resolve", method="POST", body={"query": q})
@@ -92,9 +93,13 @@ def main() -> int:
     R.append(_ok("total field present", "total" in hist, f"total={hist.get('total')}"))
 
     if len(rows) >= 2:
-        R.append(_ok("newest-first order",
-                      rows[0].get("created_at", "") >= rows[1].get("created_at", ""),
-                      f"{rows[0].get('created_at','')} >= {rows[1].get('created_at','')}"))
+        R.append(
+            _ok(
+                "newest-first order",
+                rows[0].get("created_at", "") >= rows[1].get("created_at", ""),
+                f"{rows[0].get('created_at', '')} >= {rows[1].get('created_at', '')}",
+            )
+        )
 
     # All 4 queries appear
     logged = {r.get("original_query") for r in rows}
@@ -103,8 +108,13 @@ def main() -> int:
 
     # ── 3. Field completeness ─────────────────────────────────────────
     print("\n[3] Field completeness on history entries")
-    required_fields = ("log_id", "created_at", "original_query",
-                       "query_parameters", "query_response_references")
+    required_fields = (
+        "log_id",
+        "created_at",
+        "original_query",
+        "query_parameters",
+        "query_response_references",
+    )
     if rows:
         for f in required_fields:
             R.append(_ok(f"field: {f}", f in rows[0], ""))
@@ -119,12 +129,20 @@ def main() -> int:
         qp = entry.get("query_parameters", {})
         if isinstance(qp, str):
             qp = json.loads(qp)
-        R.append(_ok(f"qp({q!r}) intent={exp_intent}",
-                      qp.get("intent") == exp_intent,
-                      f"got intent={qp.get('intent')}"))
-        R.append(_ok(f"qp({q!r}) mode={exp_mode}",
-                      qp.get("mode") == exp_mode,
-                      f"got mode={qp.get('mode')}"))
+        R.append(
+            _ok(
+                f"qp({q!r}) intent={exp_intent}",
+                qp.get("intent") == exp_intent,
+                f"got intent={qp.get('intent')}",
+            )
+        )
+        R.append(
+            _ok(
+                f"qp({q!r}) mode={exp_mode}",
+                qp.get("mode") == exp_mode,
+                f"got mode={qp.get('mode')}",
+            )
+        )
 
     # ── 5. query_response_references for card resolves ────────────────
     print("\n[5] query_response_references populated on card matches")
@@ -133,13 +151,21 @@ def main() -> int:
         refs = card_entry.get("query_response_references", [])
         if isinstance(refs, str):
             refs = json.loads(refs)
-        R.append(_ok("card refs is list with entries",
-                      isinstance(refs, list) and len(refs) > 0,
-                      f"{len(refs)} refs"))
+        R.append(
+            _ok(
+                "card refs is list with entries",
+                isinstance(refs, list) and len(refs) > 0,
+                f"{len(refs)} refs",
+            )
+        )
         if refs:
-            R.append(_ok("ref has entity+targetId+label",
-                          all(k in refs[0] for k in ("entity", "targetId", "label")),
-                          str(list(refs[0].keys()))))
+            R.append(
+                _ok(
+                    "ref has entity+targetId+label",
+                    all(k in refs[0] for k in ("entity", "targetId", "label")),
+                    str(list(refs[0].keys())),
+                )
+            )
     else:
         R.append(_ok("card entry found", False, ""))
 
@@ -153,40 +179,70 @@ def main() -> int:
     # ── 6. Pagination ─────────────────────────────────────────────────
     print("\n[6] Pagination")
     st, page1 = _json(f"{CORE_API}/v1/ui/omnibar/history?limit=2&offset=0")
-    R.append(_ok("limit=2 returns 2 rows", len(page1.get("rows", [])) == 2, f"got {len(page1.get('rows',[]))}"))
+    R.append(
+        _ok(
+            "limit=2 returns 2 rows",
+            len(page1.get("rows", [])) == 2,
+            f"got {len(page1.get('rows', []))}",
+        )
+    )
     st, page2 = _json(f"{CORE_API}/v1/ui/omnibar/history?limit=2&offset=2")
-    R.append(_ok("offset=2 returns 2 rows", len(page2.get("rows", [])) == 2, f"got {len(page2.get('rows',[]))}"))
+    R.append(
+        _ok(
+            "offset=2 returns 2 rows",
+            len(page2.get("rows", [])) == 2,
+            f"got {len(page2.get('rows', []))}",
+        )
+    )
     # No overlap
     ids1 = {r["log_id"] for r in page1.get("rows", [])}
     ids2 = {r["log_id"] for r in page2.get("rows", [])}
-    R.append(_ok("pages don't overlap", ids1.isdisjoint(ids2),
-                  f"page1={ids1} page2={ids2}"))
+    R.append(_ok("pages don't overlap", ids1.isdisjoint(ids2), f"page1={ids1} page2={ids2}"))
 
     # ── 7. Clear (soft-delete) ────────────────────────────────────────
     print("\n[7] Clear history (soft-delete)")
     st, cleared = _json(f"{CORE_API}/v1/ui/omnibar/history/clear", method="POST", body={})
     R.append(_ok("clear status=200", st == 200, f"status={st}"))
-    R.append(_ok("cleared ≥4", (cleared.get("cleared", 0)) >= 4,
-                  f"cleared={cleared.get('cleared')}"))
+    R.append(
+        _ok("cleared ≥4", (cleared.get("cleared", 0)) >= 4, f"cleared={cleared.get('cleared')}")
+    )
 
     st, empty = _json(f"{CORE_API}/v1/ui/omnibar/history?limit=50")
-    R.append(_ok("history empty after clear", len(empty.get("rows", [])) == 0,
-                  f"got {len(empty.get('rows',[]))}"))
+    R.append(
+        _ok(
+            "history empty after clear",
+            len(empty.get("rows", [])) == 0,
+            f"got {len(empty.get('rows', []))}",
+        )
+    )
 
     # ── 8. History grows again after clear ────────────────────────────
     print("\n[8] New entry after clear")
-    _json(f"{CORE_API}/v1/ui/omnibar/resolve", method="POST",
-          body={"query": "show me customer Sophie"})
+    _json(
+        f"{CORE_API}/v1/ui/omnibar/resolve",
+        method="POST",
+        body={"query": "show me customer Sophie"},
+    )
     st, after = _json(f"{CORE_API}/v1/ui/omnibar/history?limit=50")
-    R.append(_ok("1 new entry visible", len(after.get("rows", [])) == 1,
-                  f"got {len(after.get('rows',[]))}"))
+    R.append(
+        _ok(
+            "1 new entry visible",
+            len(after.get("rows", [])) == 1,
+            f"got {len(after.get('rows', []))}",
+        )
+    )
 
     # ── 9. UI shell proxy: history endpoint ───────────────────────────
     print("\n[9] UI shell proxy → history")
     st, proxy_hist = _json(f"{UI_PROXY}/v1/ui/omnibar/history?limit=5")
     R.append(_ok("proxy history status=200", st == 200, f"status={st}"))
-    R.append(_ok("proxy returns rows", len(proxy_hist.get("rows", [])) >= 1,
-                  f"got {len(proxy_hist.get('rows',[]))}"))
+    R.append(
+        _ok(
+            "proxy returns rows",
+            len(proxy_hist.get("rows", [])) >= 1,
+            f"got {len(proxy_hist.get('rows', []))}",
+        )
+    )
 
     # ── 10. UI SSR: omnibar test-ids present ──────────────────────────
     print("\n[10] UI SSR: omnibar elements present")
@@ -197,40 +253,52 @@ def main() -> int:
     for url, label in pages:
         st, raw = _http(url)
         text = raw.decode("utf-8", "replace") if st == 200 else ""
-        R.append(_ok(f"{label}: omnibar-input",
-                      'data-testid="omnibar-input"' in text,
-                      f"status={st} len={len(text)}"))
-        R.append(_ok(f"{label}: omnibar-history-toggle",
-                      'data-testid="omnibar-history-toggle"' in text, ""))
-        R.append(_ok(f"{label}: omnibar-go",
-                      'data-testid="omnibar-go"' in text, ""))
+        R.append(
+            _ok(
+                f"{label}: omnibar-input",
+                'data-testid="omnibar-input"' in text,
+                f"status={st} len={len(text)}",
+            )
+        )
+        R.append(
+            _ok(
+                f"{label}: omnibar-history-toggle",
+                'data-testid="omnibar-history-toggle"' in text,
+                "",
+            )
+        )
+        R.append(_ok(f"{label}: omnibar-go", 'data-testid="omnibar-go"' in text, ""))
 
     # ── 11. UI shell proxy: resolve also logs ─────────────────────────
     print("\n[11] Proxy resolve also logs")
     _json(f"{CORE_API}/v1/ui/omnibar/history/clear", method="POST", body={})
-    st, _ = _json(f"{UI_PROXY}/v1/ui/omnibar/resolve", method="POST",
-                  body={"query": "edit the customer list"})
+    st, _ = _json(
+        f"{UI_PROXY}/v1/ui/omnibar/resolve", method="POST", body={"query": "edit the customer list"}
+    )
     R.append(_ok("proxy resolve status=200", st == 200, f"status={st}"))
     st, proxy_after = _json(f"{CORE_API}/v1/ui/omnibar/history?limit=5")
-    R.append(_ok("proxy resolve created log entry",
-                  len(proxy_after.get("rows", [])) >= 1,
-                  f"got {len(proxy_after.get('rows',[]))}"))
+    R.append(
+        _ok(
+            "proxy resolve created log entry",
+            len(proxy_after.get("rows", [])) >= 1,
+            f"got {len(proxy_after.get('rows', []))}",
+        )
+    )
 
     # ── 12. Regression: verb classification ───────────────────────────
     print("\n[12] Regression: verb classification")
     verb_cases = [
         ("show me a list of all customers", "navigate_list", "view"),
-        ("edit the customer list",          "navigate_list", "edit"),
-        ("show me customer Sophie",         "navigate_card",  "view"),
-        ("edit customer Sophie",            "navigate_card",  "edit"),
-        ("create a new customer",           "navigate_create", "create"),
+        ("edit the customer list", "navigate_list", "edit"),
+        ("show me customer Sophie", "navigate_card", "view"),
+        ("edit customer Sophie", "navigate_card", "edit"),
+        ("create a new customer", "navigate_create", "create"),
     ]
     for q, exp_intent, exp_mode in verb_cases:
         st, obj = _json(f"{CORE_API}/v1/ui/omnibar/resolve", method="POST", body={"query": q})
         if st == 200:
             ok = obj.get("intent") == exp_intent and obj.get("mode") == exp_mode
-            R.append(_ok(f"verb({q!r})", ok,
-                          f"intent={obj.get('intent')} mode={obj.get('mode')}"))
+            R.append(_ok(f"verb({q!r})", ok, f"intent={obj.get('intent')} mode={obj.get('mode')}"))
         else:
             R.append(_ok(f"verb({q!r})", False, f"status={st}"))
 

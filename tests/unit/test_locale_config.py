@@ -1,12 +1,11 @@
 """Tests for the locale configuration registry."""
-from __future__ import annotations
 
-import pytest
+from __future__ import annotations
 
 from dibaso_common.locale import (
     DEFAULT_LOCALE_CODE,
-    LocaleConfig,
     SUPPORTED_LOCALES,
+    LocaleConfig,
     get_locale_config,
     language_for_locale,
     parse_accept_language,

@@ -5,7 +5,6 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-
 from dibaso_common.errors import AppError
 from dibaso_composition.migration_capsule import load_migration_capsules
 from dibaso_composition.migration_graph import (
@@ -36,7 +35,9 @@ def _package(tmp_path: Path, migrations: list[dict]) -> ExtensionPackage:
 
 
 def test_capsule_classifies_additive_migration(tmp_path: Path) -> None:
-    rel = _write(tmp_path, "0001_add.sql", "ALTER TABLE mdm.customer_profile_ext ADD COLUMN notes text;")
+    rel = _write(
+        tmp_path, "0001_add.sql", "ALTER TABLE mdm.customer_profile_ext ADD COLUMN notes text;"
+    )
     pkg = _package(tmp_path, [{"id": "0001", "path": rel, "phase": "expand"}])
     nodes = load_migration_capsules(pkg, framework_objects={"mdm.customer"})
     assert len(nodes) == 1

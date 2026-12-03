@@ -1,11 +1,10 @@
 from __future__ import annotations
 
-import asyncio
 from types import SimpleNamespace
 
 import pytest
-
 from dibaso_common.errors import AppError
+from dibaso_common.notifications import web_push as web_push_module
 from dibaso_common.notifications.web_push import (
     WebPushConfig,
     build_web_push_payload,
@@ -13,7 +12,6 @@ from dibaso_common.notifications.web_push import (
     normalize_push_subscription,
     send_web_push_message,
 )
-from dibaso_common.notifications import web_push as web_push_module
 
 
 def test_generate_vapid_keypair_returns_browser_and_server_material() -> None:
@@ -27,7 +25,9 @@ def test_generate_vapid_keypair_returns_browser_and_server_material() -> None:
 
 def test_normalize_push_subscription_rejects_missing_keys() -> None:
     with pytest.raises(AppError) as exc_info:
-        normalize_push_subscription({"endpoint": "https://push.example.test/subscriptions/abc", "keys": {}})
+        normalize_push_subscription(
+            {"endpoint": "https://push.example.test/subscriptions/abc", "keys": {}}
+        )
 
     assert exc_info.value.code == "WEB_PUSH_INVALID_SUBSCRIPTION"
 
@@ -73,7 +73,9 @@ async def test_send_web_push_message_marks_410_as_expired(monkeypatch: pytest.Mo
 
 
 @pytest.mark.asyncio
-async def test_send_web_push_message_raises_when_pywebpush_is_missing(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_send_web_push_message_raises_when_pywebpush_is_missing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     def missing_webpush(**kwargs):
         raise ModuleNotFoundError("pywebpush missing")
 

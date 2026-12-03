@@ -57,9 +57,7 @@ class DraftWorkspace:
         try:
             candidate.relative_to(self._root)
         except ValueError as exc:
-            raise DraftWorkspaceViolation(
-                f"write escapes draft workspace: {rel}"
-            ) from exc
+            raise DraftWorkspaceViolation(f"write escapes draft workspace: {rel}") from exc
         return candidate
 
     # -- confined I/O ----------------------------------------------------

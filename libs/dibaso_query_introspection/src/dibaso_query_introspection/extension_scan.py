@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-
 from uuid import UUID
 
 from dibaso_query_contracts.models import (
@@ -33,33 +32,41 @@ def scan_extension_snapshot(
         patch_type = patch.get("type")
 
         if patch_type == "add_column":
-            columns.append(ColumnCatalogEntry(
-                effective_snapshot_id=effective_snapshot_id,
-                table_fqn=patch["table_fqn"],
-                column_name=patch["column_name"],
-                column_type=patch.get("column_type", "TEXT"),
-                nullable=patch.get("nullable", True),
-                description=patch.get("description", ""),
-                classification=FieldClassification(patch.get("classification", "INTERNAL")),
-                visibility_scope=VisibilityScope(patch.get("visibility_scope", "TENANT_PUBLIC")),
-                default_masking_policy=MaskingPolicy(patch.get("default_masking_policy", "NONE")),
-                field_owner_kind=OwnerKind.EXTENSION,
-                field_owner_id=extension_id,
-                queryable=patch.get("queryable", True),
-                writable=patch.get("writable", False),
-            ))
+            columns.append(
+                ColumnCatalogEntry(
+                    effective_snapshot_id=effective_snapshot_id,
+                    table_fqn=patch["table_fqn"],
+                    column_name=patch["column_name"],
+                    column_type=patch.get("column_type", "TEXT"),
+                    nullable=patch.get("nullable", True),
+                    description=patch.get("description", ""),
+                    classification=FieldClassification(patch.get("classification", "INTERNAL")),
+                    visibility_scope=VisibilityScope(
+                        patch.get("visibility_scope", "TENANT_PUBLIC")
+                    ),
+                    default_masking_policy=MaskingPolicy(
+                        patch.get("default_masking_policy", "NONE")
+                    ),
+                    field_owner_kind=OwnerKind.EXTENSION,
+                    field_owner_id=extension_id,
+                    queryable=patch.get("queryable", True),
+                    writable=patch.get("writable", False),
+                )
+            )
 
         elif patch_type == "add_relationship":
-            relationships.append(RelationshipCatalogEntry(
-                effective_snapshot_id=effective_snapshot_id,
-                relationship_id=patch["relationship_id"],
-                source_table_fqn=patch["source_table_fqn"],
-                source_column=patch["source_column"],
-                target_table_fqn=patch["target_table_fqn"],
-                target_column=patch["target_column"],
-                cardinality=patch.get("cardinality", "many_to_one"),
-                depth_cost=patch.get("depth_cost", 1),
-                description=patch.get("description", ""),
-            ))
+            relationships.append(
+                RelationshipCatalogEntry(
+                    effective_snapshot_id=effective_snapshot_id,
+                    relationship_id=patch["relationship_id"],
+                    source_table_fqn=patch["source_table_fqn"],
+                    source_column=patch["source_column"],
+                    target_table_fqn=patch["target_table_fqn"],
+                    target_column=patch["target_column"],
+                    cardinality=patch.get("cardinality", "many_to_one"),
+                    depth_cost=patch.get("depth_cost", 1),
+                    description=patch.get("description", ""),
+                )
+            )
 
     return columns, relationships

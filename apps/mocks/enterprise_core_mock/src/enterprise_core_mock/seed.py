@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-
 from dibaso_enterprise_core_contracts import (
     DocumentIngestResponse,
     EvidenceItem,
@@ -96,7 +95,9 @@ def search_documents(query: str, max_results: int = 10) -> SearchResponse:
     )
 
 
-def ingest_document(title: str, content: str, content_type: str, metadata: dict) -> DocumentIngestResponse:
+def ingest_document(
+    title: str, content: str, content_type: str, metadata: dict
+) -> DocumentIngestResponse:
     """Accept a document for ingestion (seed store, no persistence)."""
     global _next_doc_id
     doc_id = f"doc-{_next_doc_id:03d}"

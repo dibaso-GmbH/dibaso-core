@@ -8,6 +8,7 @@ files.  Prints broken links and exits non-zero if any are found.
 Usage:
     .venv/bin/python3 scripts/check_markdown_links.py [--root <dir>]
 """
+
 from __future__ import annotations
 
 import argparse
@@ -29,8 +30,8 @@ EXCLUDE_DIRS = {
 # Match markdown links: [text](target)
 # Ignore external URLs (http/https/mailto), anchors-only (#...), and images
 LINK_RE = re.compile(
-    r"\[(?P<text>[^\]]*)\]"     # [text]
-    r"\((?P<target>[^)]+)\)",   # (target)
+    r"\[(?P<text>[^\]]*)\]"  # [text]
+    r"\((?P<target>[^)]+)\)",  # (target)
 )
 
 
@@ -38,9 +39,7 @@ def is_local(target: str) -> bool:
     """Return True if the link target is a local relative path."""
     if target.startswith(("http://", "https://", "mailto:", "tel:")):
         return False
-    if target.startswith("#"):
-        return False
-    return True
+    return not target.startswith("#")
 
 
 def strip_anchor(target: str) -> str:
@@ -81,9 +80,7 @@ def check_links(root: Path) -> list[tuple[Path, int, str, str]]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Check local markdown links")
-    parser.add_argument(
-        "--root", type=Path, default=Path("."), help="Repository root"
-    )
+    parser.add_argument("--root", type=Path, default=Path("."), help="Repository root")
     args = parser.parse_args()
     root = args.root.resolve()
 

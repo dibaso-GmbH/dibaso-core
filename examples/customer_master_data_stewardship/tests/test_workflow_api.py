@@ -11,33 +11,19 @@ Note: The primary integration tests live at tests/integration/
 Requires: running PostgreSQL with mdm/workflow schemas, or dibaso_testkit
 disposable environments.
 """
+
 from __future__ import annotations
 
 import json
-import uuid
+from importlib.util import find_spec
 from pathlib import Path
 
 import pytest
 
-try:
-    import httpx
-    HAS_HTTPX = True
-except ImportError:
-    HAS_HTTPX = False
-
-try:
-    import core_api.main as core_main
-    from dibaso_examples.master_data import set_pool as set_master_data_pool
-    HAS_CORE = True
-except ImportError:
-    HAS_CORE = False
-
-try:
-    import agent_api.main as agent_main
-    from agent_api.master_data_chat import set_pool as set_chat_pool
-    HAS_AGENT = True
-except ImportError:
-    HAS_AGENT = False
+HAS_HTTPX = find_spec("httpx") is not None
+HAS_CORE = (
+    find_spec("core_api.main") is not None and find_spec("dibaso_examples.master_data") is not None
+)
 
 pytestmark = [
     pytest.mark.integration,
@@ -57,6 +43,7 @@ def _load_seed_contacts() -> list[dict]:
 # Fixtures
 # ---------------------------------------------------------------------------
 
+
 @pytest.fixture
 def seed_contacts():
     return _load_seed_contacts()
@@ -65,6 +52,7 @@ def seed_contacts():
 # ---------------------------------------------------------------------------
 # API path tests
 # ---------------------------------------------------------------------------
+
 
 @pytest.mark.skipif(not HAS_CORE, reason="core_api not importable")
 class TestWorkflowAPI:
@@ -82,7 +70,9 @@ class TestWorkflowAPI:
     def test_seed_data_has_expected_outcomes(self, seed_contacts):
         """Verify each contact has an expected outcome annotation."""
         for contact in seed_contacts:
-            assert "expected_outcome_first_insert" in contact or "expected_outcome_after_a" in contact
+            assert (
+                "expected_outcome_first_insert" in contact or "expected_outcome_after_a" in contact
+            )
 
     def test_seed_data_has_normalization_expectations(self, seed_contacts):
         """B4-T2: verify seed contacts include normalization expectations."""
@@ -111,6 +101,7 @@ class TestWorkflowAPI:
 # ---------------------------------------------------------------------------
 # Evidence bundle tests
 # ---------------------------------------------------------------------------
+
 
 class TestEvidenceBundle:
     """Tests for the evidence bundle example."""

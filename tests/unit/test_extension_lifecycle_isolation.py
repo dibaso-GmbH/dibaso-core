@@ -12,15 +12,12 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-
 from dibaso_common import error_messages, ui_messages
 from dibaso_common.errors import AppError
 from dibaso_composition import ExtensionI18nRuntime
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
-_NOTES_MANIFEST = (
-    _REPO_ROOT / "examples" / "customer_notes_extension" / "extension.manifest.json"
-)
+_NOTES_MANIFEST = _REPO_ROOT / "examples" / "customer_notes_extension" / "extension.manifest.json"
 _CORE_MANIFEST = (
     _REPO_ROOT
     / "examples"
@@ -66,12 +63,8 @@ def test_runtime_with_extension_resolves_text_in_en_and_de() -> None:
         "customer_notes.field.notes.label"
     )
     # AppError code is now resolvable in both locales.
-    assert error_messages.resolve_message(
-        "CUSTOMER_NOTES_TOO_LONG", locale="en", max_length=10
-    )
-    assert error_messages.resolve_message(
-        "CUSTOMER_NOTES_TOO_LONG", locale="de", max_length=10
-    )
+    assert error_messages.resolve_message("CUSTOMER_NOTES_TOO_LONG", locale="en", max_length=10)
+    assert error_messages.resolve_message("CUSTOMER_NOTES_TOO_LONG", locale="de", max_length=10)
 
 
 def test_deactivation_removes_extension_text() -> None:
@@ -107,7 +100,6 @@ def test_tenant_isolation_only_active_set_sees_labels() -> None:
     """Simulate two tenants: only the one that activated the extension
     sees its labels in the merged catalog."""
     # Tenant B: no extension activated.
-    runtime_b = ExtensionI18nRuntime()
     assert ui_messages.resolve("customer_notes.field.notes.label", "en") == (
         "customer_notes.field.notes.label"
     )

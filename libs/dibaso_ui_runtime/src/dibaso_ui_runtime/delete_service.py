@@ -18,18 +18,17 @@ Caller-supplied artefacts (so the service stays plugin-agnostic):
 
 from __future__ import annotations
 
-from dibaso_common.observability import log_call
-
 import logging
 import time
-import uuid
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
-from typing import Any, Awaitable, Callable
+from typing import Any
 
+from dibaso_collaboration.repository import create_notification_event
 from dibaso_common.db.rls import rls_connection
 from dibaso_common.errors import AppError
+from dibaso_common.observability import log_call
 from dibaso_common.observability.audit import write_audit_event
-from dibaso_collaboration.repository import create_notification_event
 
 from .cascade_discovery import CascadeNode, discover_cascade
 from .etag import compute_etag
@@ -48,13 +47,13 @@ log = logging.getLogger("dibaso.ui_runtime.delete")
 class DeleteEntityRegistration:
     """Per-entity wiring the generic delete service needs."""
 
-    entity_key: str                                          # e.g. "customer"
-    principal_table: str                                     # e.g. "mdm.party"
+    entity_key: str  # e.g. "customer"
+    principal_table: str  # e.g. "mdm.party"
     pk_column: str = "party_id"
-    title_key: str = ""                                      # ui_messages key, e.g. "customer.entity.title"
-    title_plural_key: str = ""                               # ui_messages key, e.g. "customer.entity.title_plural"
-    delete_mode: str = "hard"                                # "hard" | "soft"
-    soft_deleted_at_column: str = "deleted_at"               # only used when delete_mode == "soft"
+    title_key: str = ""  # ui_messages key, e.g. "customer.entity.title"
+    title_plural_key: str = ""  # ui_messages key, e.g. "customer.entity.title_plural"
+    delete_mode: str = "hard"  # "hard" | "soft"
+    soft_deleted_at_column: str = "deleted_at"  # only used when delete_mode == "soft"
     read_records: Callable[..., Awaitable[dict[str, dict[str, Any]]]] = field(
         default=None  # type: ignore[assignment]
     )
@@ -228,7 +227,10 @@ class DeleteService:
         if tuple(sorted(snap.pk_values)) != tuple(sorted(pk_values)):
             raise AppError(
                 "ENTITY_DELETE_PREVIEW_DIVERGED",
-                meta={"reason": "pk_values changed since preview", "entity_key": registration.entity_key},
+                meta={
+                    "reason": "pk_values changed since preview",
+                    "entity_key": registration.entity_key,
+                },
             )
         if len(if_match_etags) != len(pk_values):
             raise AppError(
@@ -264,7 +266,10 @@ class DeleteService:
             if totals["blockers"] > 0:
                 raise AppError(
                     "ENTITY_DELETE_BLOCKED_BY_FK",
-                    meta={"entity_key": registration.entity_key, "blocker_total": totals["blockers"]},
+                    meta={
+                        "entity_key": registration.entity_key,
+                        "blocker_total": totals["blockers"],
+                    },
                 )
             if _impact_signature(pk_values, totals) != snap.impact_signature:
                 raise AppError(
@@ -329,7 +334,8 @@ class DeleteService:
         for pk in pk_values:
             try:
                 await create_notification_event(
-                    self._pool, ctx,
+                    self._pool,
+                    ctx,
                     type="entity.deleted",
                     source=f"ui_runtime/delete/{registration.entity_key}",
                     tenant_id=ctx.tenant_id,
@@ -344,8 +350,12 @@ class DeleteService:
                     },
                 )
             except Exception as exc:  # noqa: BLE001 — best-effort
-                log.warning("notification_emit_failed entity=%s pk=%s err=%s",
-                            registration.entity_key, pk, exc)
+                log.warning(
+                    "notification_emit_failed entity=%s pk=%s err=%s",
+                    registration.entity_key,
+                    pk,
+                    exc,
+                )
 
         return {
             "deleted_count": deleted_n,

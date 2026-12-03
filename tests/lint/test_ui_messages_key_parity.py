@@ -26,12 +26,8 @@ def test_en_de_ui_message_catalogs_have_identical_keys() -> None:
     missing_in_de = sorted(en_keys - de_keys)
     missing_in_en = sorted(de_keys - en_keys)
 
-    assert not missing_in_de, (
-        "Keys present in en.json but missing from de.json: " f"{missing_in_de}"
-    )
-    assert not missing_in_en, (
-        "Keys present in de.json but missing from en.json: " f"{missing_in_en}"
-    )
+    assert not missing_in_de, f"Keys present in en.json but missing from de.json: {missing_in_de}"
+    assert not missing_in_en, f"Keys present in de.json but missing from en.json: {missing_in_en}"
 
 
 def test_ui_message_values_are_non_empty_strings() -> None:
@@ -39,7 +35,6 @@ def test_ui_message_values_are_non_empty_strings() -> None:
         catalog = load_catalog(locale)
         for key, value in catalog.items():
             assert isinstance(value, str), (
-                f"{locale}.json key {key!r} must map to a string, "
-                f"got {type(value).__name__}"
+                f"{locale}.json key {key!r} must map to a string, got {type(value).__name__}"
             )
             assert value.strip(), f"{locale}.json key {key!r} must not be empty"

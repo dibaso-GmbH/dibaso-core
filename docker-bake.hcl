@@ -37,6 +37,7 @@ target "core-api-migrator" {
 target "core-api-runtime-ft" {
   inherits = ["core-api-runtime"]
   args = { PYTHON_BASE = "dibaso/python:3.14-free-threaded" }
+  contexts = { "dibaso/python:3.14-free-threaded" = "target:python-free-threaded" }
   tags = ["dibaso/core-api:ft-local"]
 }
 

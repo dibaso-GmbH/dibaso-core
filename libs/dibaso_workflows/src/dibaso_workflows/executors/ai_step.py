@@ -26,7 +26,6 @@ Output_json shape:
 """
 
 from __future__ import annotations
-from dibaso_common.observability import log_call
 
 import json
 import logging
@@ -41,6 +40,7 @@ from dibaso_ai_runtime import (
 )
 from dibaso_ai_runtime.errors import AIRuntimeError
 from dibaso_common.errors import AppError
+from dibaso_common.observability import log_call
 from dibaso_common.security.security_context import SecurityContext
 
 from dibaso_workflows.executors.base import ExecutorResult, TaskExecutor
@@ -56,14 +56,14 @@ _REPAIR_SYSTEM_SUFFIX = (
 def _coerce_int(value: Any, default: int) -> int:
     try:
         return int(value)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return default
 
 
 def _coerce_float(value: Any, default: float) -> float:
     try:
         return float(value)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return default
 
 
@@ -76,7 +76,7 @@ def _extract_json(text: str) -> Any:
         if first_nl != -1:
             s = s[first_nl + 1 :]
         if s.rstrip().endswith("```"):
-            s = s.rstrip()[: -3]
+            s = s.rstrip()[:-3]
     s = s.strip()
     # try direct parse first
     try:
@@ -147,9 +147,7 @@ class AIStepExecutor(TaskExecutor):
         provider_alias = input_json.get("provider_alias") or os.getenv(
             "DIBASO_AI_PROVIDER_ALIAS", "openai_compat"
         )
-        model_alias = input_json.get("model_alias") or os.getenv(
-            "DIBASO_AI_MODEL_ALIAS", "default"
-        )
+        model_alias = input_json.get("model_alias") or os.getenv("DIBASO_AI_MODEL_ALIAS", "default")
         output_schema = input_json.get("output_schema")
 
         budget = task.get("ai_budget") or {}
@@ -257,5 +255,9 @@ class AIStepExecutor(TaskExecutor):
 
         raise AppError(
             "WF_AI_OUTPUT_INVALID",
-            meta={"node": node_key, "attempts": attempts, "last_error": last_validation_error or ""},
+            meta={
+                "node": node_key,
+                "attempts": attempts,
+                "last_error": last_validation_error or "",
+            },
         )

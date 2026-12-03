@@ -9,6 +9,7 @@ Checks:
  - release notes reference v0.1.0 and don't present v13/v14 as current
  - component docs are present
 """
+
 from __future__ import annotations
 
 import argparse
@@ -19,7 +20,6 @@ import zipfile
 from pathlib import Path
 
 import yaml
-
 from _release_common import is_banned
 
 REQUIRED = [
@@ -61,7 +61,7 @@ def _detect_prefix(names: list[str]) -> str:
 
 def _strip_prefix(name: str, prefix: str) -> str:
     if prefix and name.startswith(prefix):
-        return name[len(prefix):]
+        return name[len(prefix) :]
     return name
 
 
@@ -97,7 +97,11 @@ def validate_compose(text: str) -> list[str]:
     except Exception as exc:
         errs.append(f"compose/docker-compose.yml is invalid YAML: {exc}")
         return errs
-    if not isinstance(data, dict) or "services" not in data or not isinstance(data["services"], dict):
+    if (
+        not isinstance(data, dict)
+        or "services" not in data
+        or not isinstance(data["services"], dict)
+    ):
         errs.append("compose/docker-compose.yml missing top-level services mapping")
     return errs
 
@@ -125,7 +129,7 @@ def main() -> int:
         prefix = _detect_prefix(raw_names)
         names = [_strip_prefix(n, prefix) for n in raw_names]
         # Build a lookup from normalized name → raw name for reading entries
-        norm_to_raw: dict[str, str] = dict(zip(names, raw_names))
+        norm_to_raw: dict[str, str] = dict(zip(names, raw_names, strict=True))
 
         missing = [r for r in REQUIRED if r not in names]
         bad = [n for n in names if is_banned(n)]
@@ -139,12 +143,18 @@ def main() -> int:
         manifest = json.loads(zf.read(norm_to_raw["artifact-manifest.json"]).decode("utf-8"))
         manifest_count = manifest.get("included_files")
         if manifest_count is not None and manifest_count != len(names):
-            errors.append(f"artifact-manifest.json included_files={manifest_count} but zip contains {len(names)} files")
+            errors.append(
+                f"artifact-manifest.json included_files={manifest_count} but zip contains {len(names)} files"
+            )
 
         errors.extend(validate_uv_lock(zf.read(norm_to_raw["uv.lock"]).decode("utf-8")))
         errors.extend(validate_pnpm_lock(zf.read(norm_to_raw["pnpm-lock.yaml"]).decode("utf-8")))
-        errors.extend(validate_compose(zf.read(norm_to_raw["compose/docker-compose.yml"]).decode("utf-8")))
-        errors.extend(validate_release_notes(zf.read(norm_to_raw["RELEASE_NOTES.md"]).decode("utf-8")))
+        errors.extend(
+            validate_compose(zf.read(norm_to_raw["compose/docker-compose.yml"]).decode("utf-8"))
+        )
+        errors.extend(
+            validate_release_notes(zf.read(norm_to_raw["RELEASE_NOTES.md"]).decode("utf-8"))
+        )
 
         for required in REQUIRED_COMPONENT_DOCS:
             if required not in names:

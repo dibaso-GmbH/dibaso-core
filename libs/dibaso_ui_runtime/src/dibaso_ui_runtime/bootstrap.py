@@ -12,14 +12,11 @@ Usage in core_api.main::
 
 from __future__ import annotations
 
-
 import logging
 import os
-from typing import Any
-
-from fastapi import APIRouter
 
 from dibaso_common.optional_deps import asyncpg
+from fastapi import APIRouter
 
 from .captcha_service import CaptchaService
 from .registry import EntityRegistry
@@ -48,7 +45,5 @@ def bootstrap_ui_runtime(
             "verification to fail across workers. Move to Redis for prod.",
             workers,
         )
-    router = build_router(
-        pool=pool, registry=registry, captcha=captcha, ui_overlay=ui_overlay
-    )
+    router = build_router(pool=pool, registry=registry, captcha=captcha, ui_overlay=ui_overlay)
     return router, registry, ui_overlay

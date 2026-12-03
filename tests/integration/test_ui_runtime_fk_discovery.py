@@ -13,7 +13,6 @@ from __future__ import annotations
 import logging
 
 import pytest
-
 from dibaso_common.errors import AppError
 from dibaso_ui_runtime import discover_fk_children, ensure_deferrable_fks
 

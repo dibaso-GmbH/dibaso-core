@@ -17,9 +17,7 @@ from typing import Any
 
 from .contract import AdmissionDecision, AdmissionReason, ExtensionAdmissionInput
 
-OPA_POLICY_DIR = (
-    Path(__file__).resolve().parents[5] / "policy" / "extension_admission"
-)
+OPA_POLICY_DIR = Path(__file__).resolve().parents[5] / "policy" / "extension_admission"
 
 
 def opa_available() -> bool:
@@ -118,9 +116,7 @@ def evaluate_admission_python(inp: ExtensionAdmissionInput) -> AdmissionDecision
         )
     if inp.context.production and not inp.provenance.has_sbom:
         denies.append(
-            AdmissionReason(
-                "EXT_SBOM_REQUIRED", "production activation requires an SBOM"
-            )
+            AdmissionReason("EXT_SBOM_REQUIRED", "production activation requires an SBOM")
         )
     if not inp.lifecycle.has_uninstall_path:
         denies.append(

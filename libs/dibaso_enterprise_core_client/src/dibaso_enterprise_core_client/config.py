@@ -2,10 +2,8 @@
 
 from __future__ import annotations
 
-
-from pydantic import BaseModel, Field
-
 from dibaso_common.settings import get_bool, get_float, get_int, get_setting
+from pydantic import BaseModel, Field
 
 
 class EnterpriseCoreConfig(BaseModel):

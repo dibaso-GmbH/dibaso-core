@@ -20,6 +20,7 @@ If any of these tests start touching the database (because someone
 moved the validation later in the function), the test will fail loudly
 on missing pool/connection — that is a deliberate canary.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -27,16 +28,13 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
-
 from dibaso_common.errors import AppError
 from dibaso_examples.customer_ui_plugin import _CustomerRename, _CustomerWriter
 
 
 class _StubReader:  # pragma: no cover — never actually invoked in these tests
     async def read_record(self, ctx: Any, pk: str) -> dict[str, Any] | None:
-        raise AssertionError(
-            "validation must reject before reaching reader (test guard)"
-        )
+        raise AssertionError("validation must reject before reaching reader (test guard)")
 
 
 def _ctx() -> SimpleNamespace:
@@ -57,6 +55,7 @@ def _rename() -> _CustomerRename:
 
 
 # ── create ────────────────────────────────────────────────────────────
+
 
 def test_create_record_rejects_empty_payload() -> None:
     with pytest.raises(AppError) as exc:
@@ -80,6 +79,7 @@ def test_create_record_rejects_missing_required(payload: dict[str, Any]) -> None
 
 
 # ── rename (argument validation only) ────────────────────────────────
+
 
 def test_rename_business_key_rejects_empty_new_value() -> None:
     with pytest.raises(AppError) as exc:

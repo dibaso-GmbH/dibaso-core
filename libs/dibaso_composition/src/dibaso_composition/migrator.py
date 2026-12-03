@@ -1,11 +1,11 @@
 from __future__ import annotations
-from dibaso_common.observability import log_call
 
 import hashlib
 import logging
 from typing import Any
 
 from dibaso_common.errors import AppError
+from dibaso_common.observability import log_call
 from dibaso_common.optional_deps import asyncpg
 
 logger = logging.getLogger(__name__)
@@ -13,7 +13,18 @@ logger = logging.getLogger(__name__)
 
 def classify_sql_migration(sql_text: str) -> str:
     s = sql_text.upper()
-    if any(tok in s for tok in [" DROP ", "DROP COLUMN", "DROP TABLE", "ALTER COLUMN", "RENAME COLUMN", "DELETE FROM", "TRUNCATE "]):
+    if any(
+        tok in s
+        for tok in [
+            " DROP ",
+            "DROP COLUMN",
+            "DROP TABLE",
+            "ALTER COLUMN",
+            "RENAME COLUMN",
+            "DELETE FROM",
+            "TRUNCATE ",
+        ]
+    ):
         return "DESTRUCTIVE"
     if "ADD COLUMN" in s or "CREATE TABLE" in s or "CREATE INDEX" in s:
         return "ADDITIVE_SAFE"
@@ -48,7 +59,9 @@ async def _check_migration_state(
     row = await conn.fetchrow(
         """SELECT checksum FROM platform.extension_migration_state
            WHERE extension_id = $1 AND extension_version = $2 AND migration_id = $3""",
-        ext_id, ext_ver, migration_id,
+        ext_id,
+        ext_ver,
+        migration_id,
     )
     if row is None:
         return None
@@ -79,7 +92,11 @@ async def _record_migration(
         """INSERT INTO platform.extension_migration_state
            (extension_id, extension_version, migration_id, checksum, applied_by_plan_id, status)
            VALUES ($1, $2, $3, $4, $5, 'APPLIED')""",
-        ext_id, ext_ver, migration_id, checksum, plan_id,
+        ext_id,
+        ext_ver,
+        migration_id,
+        checksum,
+        plan_id,
     )
 
 
@@ -121,12 +138,14 @@ async def execute_migration_plan(
                 "migration_skip_no_sql",
                 extra={"extension_id": ext_id, "file": file_path},
             )
-            results.append({
-                "extension_id": ext_id,
-                "file": file_path,
-                "status": "SKIPPED",
-                "reason": "no_sql_source",
-            })
+            results.append(
+                {
+                    "extension_id": ext_id,
+                    "file": file_path,
+                    "status": "SKIPPED",
+                    "reason": "no_sql_source",
+                }
+            )
             continue
 
         # Idempotency check via extension_migration_state
@@ -137,12 +156,14 @@ async def execute_migration_plan(
                 "migration_skip_already_applied",
                 extra={"extension_id": ext_id, "migration_id": migration_id},
             )
-            results.append({
-                "extension_id": ext_id,
-                "file": file_path,
-                "status": "SKIPPED",
-                "reason": "already_applied",
-            })
+            results.append(
+                {
+                    "extension_id": ext_id,
+                    "file": file_path,
+                    "status": "SKIPPED",
+                    "reason": "already_applied",
+                }
+            )
             continue
 
         logger.info(
@@ -156,12 +177,14 @@ async def execute_migration_plan(
         )
         await conn.execute(sql_text)
         await _record_migration(conn, ext_id, ext_ver, migration_id, cs, plan_id)
-        results.append({
-            "extension_id": ext_id,
-            "file": file_path,
-            "status": "APPLIED",
-            "classification": classification,
-        })
+        results.append(
+            {
+                "extension_id": ext_id,
+                "file": file_path,
+                "status": "APPLIED",
+                "classification": classification,
+            }
+        )
 
     return {
         "executed": sum(1 for r in results if r["status"] == "APPLIED"),

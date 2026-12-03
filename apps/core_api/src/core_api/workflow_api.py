@@ -1,31 +1,26 @@
 """Workflow control plane API routes."""
 
 from __future__ import annotations
-from dibaso_common.observability import log_call
 
+import contextlib
 import hashlib
 import json
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 import yaml
-from fastapi import APIRouter, Depends, Query, Response
-
 from dibaso_common.db.rls import rls_connection
 from dibaso_common.errors import AppError
-from dibaso_common.observability import start_named_span
+from dibaso_common.observability import log_call, start_named_span
 from dibaso_common.security.deps import get_security_context
 from dibaso_common.security.security_context import SecurityContext
-
-from dibaso_workflows.compiler import compile as compile_workflow
 from dibaso_workflows import control as workflow_control
-from dibaso_workflows.contracts.engine import build_task_input_envelope
+from dibaso_workflows.compiler import compile as compile_workflow
 from dibaso_workflows.contracts.api import (
     RunRewindRequest,
     TaskApproveRequest,
     TaskCallbackRequest,
-    TaskInstanceResponse,
     TaskRejectRequest,
     TaskRetryRequest,
     TaskSubmitRequest,
@@ -34,24 +29,24 @@ from dibaso_workflows.contracts.api import (
     WorkflowRunResponse,
     WorkflowRunStartRequest,
 )
+from dibaso_workflows.contracts.engine import build_task_input_envelope
 from dibaso_workflows.contracts.statuses import (
     ACTIVE_TASK_STATUSES,
     TaskStatus,
     sql_status_list,
 )
+from dibaso_workflows.notifications import add_task_comment, create_run_thread
+from dibaso_workflows.scheduler import emit_run_event
+from fastapi import APIRouter, Depends, Query
 
 # Pre-rendered SQL fragments — single source of truth in statuses.py.
 _ACTIVE_TASK_STATUSES_SQL = sql_status_list(ACTIVE_TASK_STATUSES)
-_ALREADY_TERMINATED_TASK_STATUSES_SQL = sql_status_list(
-    {TaskStatus.CANCELED, TaskStatus.ABORTED}
-)
-_RETRIABLE_TASK_STATUSES_SQL = sql_status_list(
-    {TaskStatus.FAILED, TaskStatus.TIMED_OUT}
-)
-from dibaso_workflows.notifications import add_task_comment, create_run_thread
-from dibaso_workflows.scheduler import complete_task, emit_run_event
+_ALREADY_TERMINATED_TASK_STATUSES_SQL = sql_status_list({TaskStatus.CANCELED, TaskStatus.ABORTED})
+_RETRIABLE_TASK_STATUSES_SQL = sql_status_list({TaskStatus.FAILED, TaskStatus.TIMED_OUT})
 
-router = APIRouter(prefix="/v1", tags=["workflows"])  # allowed-prefix-dup: disjoint endpoints under shared base
+router = APIRouter(
+    prefix="/v1", tags=["workflows"]
+)  # allowed-prefix-dup: disjoint endpoints under shared base
 
 _pool: Any = None
 
@@ -77,6 +72,7 @@ _enforce_distinct_approver = workflow_control.enforce_distinct_approver
 
 # ── Definitions ──────────────────────────────────────────────────────────────
 
+
 @router.get("/workflows", response_model=list[WorkflowDefinitionResponse])
 @log_call("list_workflows")
 async def list_workflows(
@@ -86,7 +82,9 @@ async def list_workflows(
     ctx: SecurityContext = Depends(get_security_context),
     pool: Any = Depends(_require_pool),
 ) -> list[WorkflowDefinitionResponse]:
-    with start_named_span("workflow.list_definitions", attributes={"dibaso.entity": "workflow_definition"}):
+    with start_named_span(
+        "workflow.list_definitions", attributes={"dibaso.entity": "workflow_definition"}
+    ):
         offset = (page - 1) * page_size
         if slug:
             sql = """
@@ -135,7 +133,9 @@ async def create_workflow(
     ctx: SecurityContext = Depends(get_security_context),
     pool: Any = Depends(_require_pool),
 ) -> WorkflowDefinitionResponse:
-    with start_named_span("workflow.create_definition", attributes={"dibaso.entity": "workflow_definition"}):
+    with start_named_span(
+        "workflow.create_definition", attributes={"dibaso.entity": "workflow_definition"}
+    ):
         # Validate YAML via compiler
         try:
             compile_workflow(request.definition_yaml)
@@ -197,6 +197,7 @@ async def create_workflow(
 
 # ── Runs ─────────────────────────────────────────────────────────────────────
 
+
 @router.post("/workflows/{slug}/runs", response_model=WorkflowRunResponse, status_code=201)
 @log_call("start_run")
 async def start_run(
@@ -227,13 +228,15 @@ async def start_run(
             WHERE workflow_id = $1 AND idempotency_key = $2
             """
             async with rls_connection(pool, ctx) as conn:
-                existing = await conn.fetchrow(sql_existing, def_row["workflow_id"], request.idempotency_key)
+                existing = await conn.fetchrow(
+                    sql_existing, def_row["workflow_id"], request.idempotency_key
+                )
             if existing:
                 return WorkflowRunResponse(**dict(existing))
 
         # Compile to get root nodes
         compiled = compile_workflow(def_row["definition_yaml"])
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         created_by = str(ctx.principal_id or ctx.subject)
 
         # Create run
@@ -300,14 +303,17 @@ async def start_run(
         thread_id = None
         try:
             thread_id = await create_run_thread(
-                pool, ctx,
+                pool,
+                ctx,
                 tenant_id=ctx.tenant_id,
                 run_id=run_id,
                 slug=slug,
                 resource_urn=request.primary_resource_urn,
             )
             # Update run with thread_id
-            sql_thread = "UPDATE workflow.biz_workflow_run SET collab_thread_id = $2 WHERE run_id = $1"
+            sql_thread = (
+                "UPDATE workflow.biz_workflow_run SET collab_thread_id = $2 WHERE run_id = $1"
+            )
             async with rls_connection(pool, ctx) as conn:
                 await conn.execute(sql_thread, run_id, thread_id)
         except Exception:
@@ -315,7 +321,8 @@ async def start_run(
 
         # Emit run event
         await emit_run_event(
-            pool, ctx,
+            pool,
+            ctx,
             tenant_id=ctx.tenant_id,
             run_id=run_id,
             event_type="RUN_STARTED",
@@ -383,7 +390,7 @@ async def cancel_run(
     pool: Any = Depends(_require_pool),
 ) -> dict:
     with start_named_span("workflow.cancel_run", attributes={"dibaso.entity": "workflow_run"}):
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         actor = str(ctx.principal_id or ctx.subject)
 
         sql_cancel_tasks = f"""
@@ -402,7 +409,8 @@ async def cancel_run(
             await conn.execute(sql_cancel_run, run_id, now)
 
         await emit_run_event(
-            pool, ctx,
+            pool,
+            ctx,
             tenant_id=ctx.tenant_id,
             run_id=run_id,
             event_type="RUN_CANCELED",
@@ -423,7 +431,9 @@ async def rewind_run(
 ) -> dict:
     with start_named_span("workflow.rewind_run", attributes={"dibaso.entity": "workflow_run"}):
         return await workflow_control.rewind_run(
-            pool, ctx, run_id,
+            pool,
+            ctx,
+            run_id,
             from_node_key=request.from_node_key,
             mode=request.mode,
             reason=request.reason,
@@ -431,6 +441,7 @@ async def rewind_run(
 
 
 # ── Task actions ─────────────────────────────────────────────────────────────
+
 
 @router.post("/workflow-tasks/{task_id}/approve", status_code=200)
 @log_call("approve_task")
@@ -442,7 +453,9 @@ async def approve_task(
 ) -> dict:
     with start_named_span("workflow.approve_task", attributes={"dibaso.entity": "workflow_task"}):
         return await workflow_control.approve_task(
-            pool, ctx, task_id,
+            pool,
+            ctx,
+            task_id,
             reason=request.reason,
             evidence_ref=request.evidence_ref,
         )
@@ -457,7 +470,7 @@ async def reject_task(
     pool: Any = Depends(_require_pool),
 ) -> dict:
     with start_named_span("workflow.reject_task", attributes={"dibaso.entity": "workflow_task"}):
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         actor = str(ctx.principal_id or ctx.subject)
 
         decision_output = {
@@ -479,7 +492,8 @@ async def reject_task(
             raise AppError("WF_TASK_NOT_FOUND", meta={"state": "WAITING_APPROVAL"})
 
         await emit_run_event(
-            pool, ctx,
+            pool,
+            ctx,
             tenant_id=row["tenant_id"],
             run_id=row["run_id"],
             task_id=task_id,
@@ -491,16 +505,15 @@ async def reject_task(
         )
 
         if row["collab_thread_id"]:
-            try:
+            with contextlib.suppress(Exception):
                 await add_task_comment(
-                    pool, ctx,
+                    pool,
+                    ctx,
                     thread_id=row["collab_thread_id"],
                     task_id=task_id,
                     node_key=row["node_key"],
                     status=TaskStatus.REJECTED.value,
                 )
-            except Exception:
-                pass
 
         # Resume the DAG so any downstream quarantine/compensation branch runs.
         await _resume_run(pool, ctx, row["run_id"], row["tenant_id"])
@@ -517,7 +530,7 @@ async def submit_task(
     pool: Any = Depends(_require_pool),
 ) -> dict:
     with start_named_span("workflow.submit_task", attributes={"dibaso.entity": "workflow_task"}):
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
 
         sql = """
         UPDATE workflow.biz_task_instance
@@ -531,7 +544,8 @@ async def submit_task(
             raise AppError("WF_TASK_NOT_FOUND", meta={"state": "WAITING_INPUT"})
 
         await emit_run_event(
-            pool, ctx,
+            pool,
+            ctx,
             tenant_id=row["tenant_id"],
             run_id=row["run_id"],
             task_id=task_id,
@@ -568,7 +582,8 @@ async def retry_task(
             raise AppError("WF_TASK_NOT_FOUND", meta={"state": "retriable"})
 
         await emit_run_event(
-            pool, ctx,
+            pool,
+            ctx,
             tenant_id=row["tenant_id"],
             run_id=row["run_id"],
             task_id=task_id,
@@ -617,9 +632,11 @@ async def robot_callback(
     physically degraded, bypassing the sequence-token check.
     """
     with start_named_span("workflow.robot_callback", attributes={"dibaso.entity": "workflow_task"}):
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         actor = request.actor or str(ctx.principal_id or ctx.subject)
-        is_override = bool(request.override) and ctx.has_any_role("platform_admin", "robot_operator")
+        is_override = bool(request.override) and ctx.has_any_role(
+            "platform_admin", "robot_operator"
+        )
 
         if not is_override:
             _verify_callback_signature(request)
@@ -642,7 +659,11 @@ async def robot_callback(
 
         # Sequence-token guard: reject out-of-order / stale resumes. An operator
         # override deliberately bypasses this (hardware emergency).
-        if not is_override and expected_token is not None and request.sequence_token != expected_token:
+        if (
+            not is_override
+            and expected_token is not None
+            and request.sequence_token != expected_token
+        ):
             raise AppError(
                 "WF_ROBOT_CALLBACK_CONFLICT",
                 meta={"expected": str(expected_token), "received": request.sequence_token},
@@ -651,7 +672,8 @@ async def robot_callback(
         # Progress feedback: record and leave the task waiting.
         if request.kind == "progress":
             await emit_run_event(
-                pool, ctx,
+                pool,
+                ctx,
                 tenant_id=row["tenant_id"],
                 run_id=row["run_id"],
                 task_id=task_id,
@@ -693,7 +715,8 @@ async def robot_callback(
             raise AppError("WF_TASK_NOT_FOUND", meta={"state": TaskStatus.WAITING_CALLBACK.value})
 
         await emit_run_event(
-            pool, ctx,
+            pool,
+            ctx,
             tenant_id=row["tenant_id"],
             run_id=row["run_id"],
             task_id=task_id,
@@ -708,6 +731,8 @@ async def robot_callback(
         await _resume_run(pool, ctx, row["run_id"], row["tenant_id"])
 
     return {"task_id": str(task_id), "status": new_status}
+
+
 @log_call("add_run_comment")
 async def add_run_comment(
     run_id: uuid.UUID,

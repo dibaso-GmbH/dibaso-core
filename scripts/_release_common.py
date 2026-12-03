@@ -3,37 +3,44 @@
 Both package_release.py and verify_artifact.py import from here so the
 banned-segment list and matching logic stay in one place.
 """
+
 from __future__ import annotations
 
 # Path segments that must never appear in a release artifact.
 # Matching is done per-segment (split on '/'), so 'node_modules' rejects
 # both top-level node_modules/ and nested apps/ui_shell/node_modules/.
-BANNED_SEGMENTS: frozenset[str] = frozenset({
-    "node_modules",
-    "__pycache__",
-    ".pytest_cache",
-    ".mypy_cache",
-    ".ruff_cache",
-    ".venv",
-    ".svelte-kit",
-    "dist",
-    "build",
-    "coverage",
-    ".git",
-    "_devel",
-    ".tmp_garage_data",
-    "target",
-})
+BANNED_SEGMENTS: frozenset[str] = frozenset(
+    {
+        "node_modules",
+        "__pycache__",
+        ".pytest_cache",
+        ".mypy_cache",
+        ".ruff_cache",
+        ".venv",
+        ".svelte-kit",
+        "dist",
+        "build",
+        "coverage",
+        ".git",
+        "_devel",
+        ".tmp_garage_data",
+        "target",
+    }
+)
 
 # Individual file names/extensions that are always excluded.
-BANNED_FILES: frozenset[str] = frozenset({
-    ".coverage",
-    ".DS_Store",
-})
+BANNED_FILES: frozenset[str] = frozenset(
+    {
+        ".coverage",
+        ".DS_Store",
+    }
+)
 
-BANNED_EXTENSIONS: frozenset[str] = frozenset({
-    ".pyc",
-})
+BANNED_EXTENSIONS: frozenset[str] = frozenset(
+    {
+        ".pyc",
+    }
+)
 
 
 def is_banned(rel_path: str) -> bool:
@@ -51,6 +58,4 @@ def is_banned(rel_path: str) -> bool:
     if filename in BANNED_FILES:
         return True
     # Check banned extensions
-    if any(filename.endswith(ext) for ext in BANNED_EXTENSIONS):
-        return True
-    return False
+    return any(filename.endswith(ext) for ext in BANNED_EXTENSIONS)

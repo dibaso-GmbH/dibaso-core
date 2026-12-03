@@ -7,11 +7,11 @@ fabricating success.
 """
 
 from __future__ import annotations
-from dibaso_common.observability import log_call
 
 from typing import Any
 
 from dibaso_common.errors import AppError
+from dibaso_common.observability import log_call
 from dibaso_common.security.security_context import SecurityContext
 
 from dibaso_workflows.executors.base import ExecutorResult, TaskExecutor

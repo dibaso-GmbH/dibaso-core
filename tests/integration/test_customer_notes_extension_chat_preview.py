@@ -1,9 +1,8 @@
 from __future__ import annotations
 
+import agent_api.main as agent_main
 import httpx
 import pytest
-
-import agent_api.main as agent_main
 
 
 @pytest.mark.integration
@@ -28,4 +27,7 @@ async def test_customer_notes_from_prompt_returns_preview() -> None:
     assert preview["change_request"]["target_entity"] == "customer"
     assert preview["change_request"]["physical_target"] == "mdm.customer_profile_ext"
 
-    assert preview["delivery_pipeline"]["promotion_policy"]["auto_promote_default_for_this_example"] is True
+    assert (
+        preview["delivery_pipeline"]["promotion_policy"]["auto_promote_default_for_this_example"]
+        is True
+    )

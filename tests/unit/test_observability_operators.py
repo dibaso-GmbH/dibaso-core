@@ -1,11 +1,11 @@
 """Tests for the structured-call logging operator."""
+
 from __future__ import annotations
 
 import asyncio
 import logging
 
 import pytest
-
 from dibaso_common.errors import AppError
 from dibaso_common.observability.operators import log_call, logged_block
 
@@ -21,12 +21,14 @@ def _events(caplog) -> list[tuple[str, int, float | None, dict | None]]:
     for r in caplog.records:
         if r.name != "dibaso.calls":
             continue
-        out.append((
-            getattr(r, "event", None),
-            r.levelno,
-            getattr(r, "duration_ms", None),
-            getattr(r, "payload", None),
-        ))
+        out.append(
+            (
+                getattr(r, "event", None),
+                r.levelno,
+                getattr(r, "duration_ms", None),
+                getattr(r, "payload", None),
+            )
+        )
     return out
 
 
@@ -98,8 +100,7 @@ class TestLoggedBlock:
         assert [e[0] for e in events] == ["svc.block.start", "svc.block.end"]
 
     def test_block_apperror(self, caplog_calls) -> None:
-        with pytest.raises(AppError):
-            with logged_block("svc.block"):
-                raise AppError("DB_NOT_READY")
+        with pytest.raises(AppError), logged_block("svc.block"):
+            raise AppError("DB_NOT_READY")
         err = next(e for e in _events(caplog_calls) if e[0] == "svc.block.error")
         assert err[3]["error_code"] == "DB_NOT_READY"

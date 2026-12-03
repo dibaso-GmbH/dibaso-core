@@ -62,7 +62,5 @@ ALLOWED_TRANSITIONS: dict[ExtensionLifecycleState, frozenset[ExtensionLifecycleS
 RUNTIME_LIVE_STATES = frozenset({S.STAGED, S.ACTIVE})
 
 
-def is_transition_allowed(
-    src: ExtensionLifecycleState, dst: ExtensionLifecycleState
-) -> bool:
+def is_transition_allowed(src: ExtensionLifecycleState, dst: ExtensionLifecycleState) -> bool:
     return dst in ALLOWED_TRANSITIONS.get(src, frozenset())

@@ -1,13 +1,13 @@
 from __future__ import annotations
 
 from dibaso_common.observability import log_call
-
+from dibaso_examples.customer_linkedin_extension import build_customer_linkedin_example
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
-from dibaso_examples.customer_linkedin_extension import build_customer_linkedin_example
-
-router = APIRouter(prefix="/v1/examples/extensions", tags=["examples", "extensions", "chat"])  # allowed-prefix-dup: disjoint endpoints under shared base
+router = APIRouter(
+    prefix="/v1/examples/extensions", tags=["examples", "extensions", "chat"]
+)  # allowed-prefix-dup: disjoint endpoints under shared base
 
 
 class RedesignPromptRequest(BaseModel):

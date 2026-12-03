@@ -1,8 +1,8 @@
 """A2 unit tests — human_form approval vs input mode selection."""
+
 from __future__ import annotations
 
 import pytest
-
 from dibaso_workflows.contracts.engine import build_task_input_envelope
 from dibaso_workflows.contracts.statuses import TaskStatus
 from dibaso_workflows.executors.human_form import HumanFormExecutor
@@ -12,9 +12,7 @@ def _task(mode: str | None):
     mapping = {"mode": mode} if mode is not None else {}
     return {
         "node_key": "approve",
-        "input_json": build_task_input_envelope(
-            task_kind="human_form", mapping=mapping
-        ),
+        "input_json": build_task_input_envelope(task_kind="human_form", mapping=mapping),
     }
 
 

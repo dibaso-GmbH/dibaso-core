@@ -8,12 +8,14 @@ import httpx
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.extend([
-    str(ROOT / "apps" / "core_api" / "src"),
-    str(ROOT / "libs" / "dibaso_common" / "src"),
-    str(ROOT / "libs" / "dibaso_examples" / "src"),
-    str(ROOT / "libs" / "dibaso_composition" / "src"),
-])
+sys.path.extend(
+    [
+        str(ROOT / "apps" / "core_api" / "src"),
+        str(ROOT / "libs" / "dibaso_common" / "src"),
+        str(ROOT / "libs" / "dibaso_examples" / "src"),
+        str(ROOT / "libs" / "dibaso_composition" / "src"),
+    ]
+)
 
 os.environ.setdefault("DIBASO_AUTH_MODE", "dev")
 from core_api.main import app

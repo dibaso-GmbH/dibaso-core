@@ -14,12 +14,13 @@ the business workflow data model:
 
 All tables enforce RLS via tenant_id = current_setting('app.tenant_id')::uuid.
 """
+
 from __future__ import annotations
 
 from alembic import op
 
-revision = '0004'
-down_revision = '0003'
+revision = "0004"
+down_revision = "0003"
 branch_labels = None
 depends_on = None
 

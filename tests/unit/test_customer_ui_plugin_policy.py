@@ -9,7 +9,6 @@ from __future__ import annotations
 from uuid import uuid4
 
 import pytest
-
 from dibaso_common.errors import AppError
 from dibaso_common.security.security_context import SecurityContext
 from dibaso_examples.customer_ui_plugin import (

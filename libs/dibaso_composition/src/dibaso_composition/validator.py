@@ -60,7 +60,9 @@ def validate_package(pkg: ExtensionPackage) -> list[Conflict]:
     return issues
 
 
-def validate_bundle(bundle: ExtensionBundle, packages: dict[str, ExtensionPackage]) -> list[Conflict]:
+def validate_bundle(
+    bundle: ExtensionBundle, packages: dict[str, ExtensionPackage]
+) -> list[Conflict]:
     issues: list[Conflict] = []
     if not bundle.bundle_id:
         issues.append(Conflict("ERROR", "MISSING_BUNDLE_ID", "bundle_id is required"))
@@ -69,7 +71,9 @@ def validate_bundle(bundle: ExtensionBundle, packages: dict[str, ExtensionPackag
         eid = ref.get("extension_id") or ""
         version = ref.get("version") or ""
         if eid in seen:
-            issues.append(Conflict("ERROR", "DUPLICATE_EXTENSION_REF", f"{eid} listed more than once"))
+            issues.append(
+                Conflict("ERROR", "DUPLICATE_EXTENSION_REF", f"{eid} listed more than once")
+            )
         seen.add(eid)
         if not version:
             issues.append(

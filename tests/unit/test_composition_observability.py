@@ -5,13 +5,12 @@ Verifies that:
 - Prometheus metrics are created and can be incremented.
 - Structured logging helpers produce the expected log records.
 """
+
 from __future__ import annotations
 
 import logging
-from unittest.mock import patch, MagicMock
 
 import pytest
-
 from dibaso_composition.observability import (
     ACTIVATION_ATTEMPTS_TOTAL,
     ACTIVATION_DURATION_SECONDS,
@@ -35,6 +34,7 @@ pytestmark = pytest.mark.unit
 # ---------------------------------------------------------------------------
 # Span structure tests
 # ---------------------------------------------------------------------------
+
 
 class TestActivationSpans:
     """Verify the span context managers run without error and yield."""
@@ -64,12 +64,12 @@ class TestActivationSpans:
 # Metric tests
 # ---------------------------------------------------------------------------
 
+
 class TestActivationMetrics:
     """Verify Prometheus metrics exist and can be recorded."""
 
     @pytest.mark.skipif(ACTIVATION_ATTEMPTS_TOTAL is None, reason="prometheus_client not installed")
     def test_activation_attempts_counter(self):
-        before = ACTIVATION_ATTEMPTS_TOTAL._metrics.copy() if hasattr(ACTIVATION_ATTEMPTS_TOTAL, '_metrics') else {}
         record_activation_attempt("test-bundle", "APPLYING")
         # Should not raise — metric label was accepted
 
@@ -77,11 +77,15 @@ class TestActivationMetrics:
     def test_activation_failures_counter(self):
         record_activation_failure("test-bundle", "migration")
 
-    @pytest.mark.skipif(ACTIVATION_DURATION_SECONDS is None, reason="prometheus_client not installed")
+    @pytest.mark.skipif(
+        ACTIVATION_DURATION_SECONDS is None, reason="prometheus_client not installed"
+    )
     def test_activation_duration_histogram(self):
         record_activation_duration("test-bundle", 1.23)
 
-    @pytest.mark.skipif(SUITE_RUN_DURATION_SECONDS is None, reason="prometheus_client not installed")
+    @pytest.mark.skipif(
+        SUITE_RUN_DURATION_SECONDS is None, reason="prometheus_client not installed"
+    )
     def test_suite_run_duration_histogram(self):
         record_suite_run_duration("test-bundle", 0.45)
 
@@ -97,6 +101,7 @@ class TestActivationMetrics:
 # ---------------------------------------------------------------------------
 # Structured logging tests
 # ---------------------------------------------------------------------------
+
 
 class TestActivationStructuredLogging:
     """Verify structured log entries include required attributes."""

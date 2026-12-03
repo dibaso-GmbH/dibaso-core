@@ -53,7 +53,11 @@ def load_migration_capsules(
         if not sql_path.exists():
             raise AppError(
                 "EXT_MIGRATION_FORBIDDEN_REF",
-                meta={"owner": package.extension_id, "migration": spec.get("id", rel), "detail": f"missing SQL file {rel}"},
+                meta={
+                    "owner": package.extension_id,
+                    "migration": spec.get("id", rel),
+                    "detail": f"missing SQL file {rel}",
+                },
             )
         sql_text = sql_path.read_text()
         checksum = text_checksum(sql_text)

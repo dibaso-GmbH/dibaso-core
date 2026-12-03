@@ -1,0 +1,183 @@
+# 182 — Triage of the first CI run ever (PR #25, plan 181 Phase 0)
+#
+# Source: CI run 46884159331 (ci) and 46884159411 (security) on branch
+# ci/phase0-security-stack, read 2026-12-02 via `gh run view --log-failed` and
+# the security-reports artifact. Nothing was changed or run locally.
+
+status: IN_PROGRESS
+created: 2026-12-02
+decisions: "User 2026-12-02: Q1 yes (remove active 170 duplicate, repoint docs), Q2 fix shell=True to argv, Q3 baseline capture allowed, Q4 fix on the PR #25 branch."
+parent_plan: "_devel/181_contract_graph_ci_gates.yaml"
+
+facts:
+  - "The $0 Actions budget does NOT block included compute: every job started and failed inside real steps."
+  - "Skipped as designed: codeql (analyze), dependency-review. ci-release-build skipped because its needs failed."
+  - "security (scan) passed: all 10 reports present, own rule tests green, gitleaks 0 secrets, actionlint 0."
+  - "OSV-Scanner covers uv.lock (207 findings, 111 distinct vulns), pnpm-lock.yaml (55), Cargo.lock (6), requirements.txt (5): dropping pip-audit was right."
+
+phase_A_make_ci_green:  # required checks; one commit
+  - id: "A1"
+    job: "devel-taxonomy"
+    cause: "(1) My plan 180 has unquoted flow mappings with commas: YAML_PARSE_ERROR line 47. (2) PREFIX_REUSE: _devel/170_extension_approval_via_workflow_engine.yaml is byte-identical to its _devel/archive/ copy."
+    fix: "(1) Rewrite plan 180's phases in block style with quoted values (content unchanged). (2) See Q1."
+  - id: "A2"
+    job: "ci-python / lint-and-tests"
+    cause: "'Validate lockfiles' runs python scripts/check_lockfiles.py BEFORE uv sync; the runner Python has no PyYAML."
+    fix: "Move the step after 'Sync Python workspace' and run it as `uv run python scripts/check_lockfiles.py`."
+  - id: "A3"
+    job: "ci-python / integration-docker (and lint-and-tests once A2 is fixed)"
+    cause: "CI runs `uv run pytest`; with --import-mode=importlib the repo root is not on sys.path, so tests importing `scripts.*` fail to collect. Locally `python -m pytest` adds it (the form AGENTS.md prescribes)."
+    fix: "pyproject.toml [tool.pytest.ini_options] pythonpath = [\".\"]: one line, fixes CI, Makefile and every invocation."
+  - id: "A4"
+    job: "ci-python (expected next failure, CF4)"
+    cause: "CI syncs with --no-install-package dibaso-rust-bindings, but dibaso-common hard-imports dibaso_rust."
+    fix: "Drop --no-install-package dibaso-rust-bindings in reusable-python-ci.yml (both syncs; the runner has a Rust toolchain), CONTRIBUTING.md and docs/agents/COMMANDS.md."
+  - id: "A5"
+    job: "ci-frontend / frontend"
+    cause: "actions/setup-node with cache: pnpm runs before `corepack enable`, so pnpm is missing."
+    fix: "Move the `corepack enable` step before setup-node."
+  - id: "A6"
+    job: "rust-bindings (advisory)"
+    cause: "`maturin develop` needs a virtualenv; none exists."
+    fix: "Create one first: `python -m venv .venv` before maturin (maturin finds ./.venv)."
+  - id: "A7"
+    job: "free-threaded-smoke (advisory)"
+    cause: "Bakes core-api-runtime-ft, whose base image dibaso/python:3.14-free-threaded comes from bake target python-free-threaded that is never built."
+    fix: "Bake both targets: `docker buildx bake -f docker-bake.hcl python-free-threaded core-api-runtime-ft` with the base wired via bake contexts (target:python-free-threaded)."
+
+phase_B_security_noise:  # advisory stack tuning; one commit
+  - id: "B1"
+    cause: "Third-party rules are cloned into .tools/rules inside the workspace, so Ruff (551 of 626 non-test findings) and OSV (68, .tools/rules/Pipfile.lock) scan their intentionally vulnerable fixtures."
+    fix: "Clone into $RUNNER_TEMP/rules (outside the workspace) and pass that path to Opengrep."
+  - id: "B2"
+    cause: "Ruff S: 2,185 of 2,811 findings are in tests (S101 assert dominates)."
+    fix: "pyproject [tool.ruff.lint.per-file-ignores]: \"tests/**\" and \"**/tests/**\" = [\"S101\", \"S105\", \"S106\"] (harmless while S is not selected repo-wide)."
+  - id: "B3"
+    cause: "Opengrep third-party: 72 of 91 findings are non-security rules (maintainability, best-practice, correctness)."
+    fix: "After cloning, keep only rule files under */security/* (same mechanism as the */audit/* removal)."
+  - id: "B4"
+    cause: "Own guardrails: 8 hits, all explained."
+    fix: "Allowlist subprocess in admission/evaluator.py (opa) and artifact/sbom.py (syft); exclude libs/dibaso_testkit/** from dibaso-no-httpexception (the OpenAI mock must emit HTTP errors); exclude scripts/** from dibaso-no-direct-dibaso-rust (Rust-vs-Python benchmark). testkit suite_runner/runner.py:70 shell=True: see Q2."
+  - id: "B5"
+    fix: "Baseline capture after B1-B4: see Q3."
+
+phase_C_second_run:  # CI run 46891383114 (head 140dc8d); approved 2026-12-02: C1, C2, C5 yes; Q5 (a); Q6 separate plan
+  result: "Green now: devel-taxonomy, rust-bindings, security scan (541 findings, down from 3394; own guardrails 0). Skipped as designed: codeql, dependency-review."
+  items:
+    - id: "C1"
+      job: "ci-frontend / frontend"
+      cause: "svelte-check needs apps/ui_shell/.svelte-kit/tsconfig.json, generated by `svelte-kit sync`; a fresh checkout has none."
+      fix: "apps/ui_shell/package.json: check and lint scripts run `svelte-kit sync && svelte-check --tsconfig ./tsconfig.json` (standard SvelteKit setup)."
+    - id: "C2"
+      job: "free-threaded-smoke (advisory)"
+      cause: "The base image now builds, but its final stage calls `python`; CPython's make install creates python3/versioned names only, and the app Dockerfiles also call `python`."
+      fix: "docker/python/Dockerfile.free-threaded: link /opt/python/bin/python to the installed python3 binary before the check."
+    - id: "C3"
+      job: "ci-python / lint-and-tests (Ruff step, never ran before)"
+      cause: "975 existing Ruff errors: I001 326, E402 171, F401 143, B008 116 (FastAPI Depends defaults), UP0xx ~100; 587 auto-fixable. ruff format --check not reached yet."
+      fix: "Q5 (a) done: 8e47214 mechanical (ruff check --fix, ruff format; B008 via extend-immutable-calls, E402 ignored in tests), 551f567 by hand (incl. real defects: AIRuntimeConfig.validate() unreachable, 7 misplaced docstrings, missing Any import); UP042 ignored (StrEnum changes str() output)."
+    - id: "C4"
+      job: "ci-python / integration-docker"
+      cause: "4 existing failures: test_core_composition_framework_api (relation workflow.biz_workflow_definition missing in the test database) and 3x test_extension_activation_runner (KeyError 'customer_master_data')."
+      fix: "Q6: separate plan _devel/183_integration_test_drift.yaml."
+    - id: "C5"
+      job: "security gate"
+      cause: "Third-party rule ids carry the clone path (home.runner.work._temp.rules...), so baseline fingerprints depend on the runner path."
+      fix: "security_gate.py strips everything up to the first 'rules.' segment from rule ids before fingerprinting; then capture the baseline (Q3)."
+  open_questions:
+    Q5: "Ruff debt: (a) in this PR, one mechanical commit `ruff check --fix` + `ruff format` plus config for B008 (flake8-bugbear extend-immutable-calls for FastAPI) and a per-file review of the rest, or (b) a separate PR/plan with the Ruff step advisory until then?"
+    Q6: "Integration failures: investigate and fix in this PR, or a separate plan (they are real existing defects, not CI wiring)?"
+
+phase_D_third_run:  # CI run 46911836876 (head f8a66b8); approved 2026-12-02: D1, D2, D5 yes; Q7 b; Q8 b; Q9 yes
+  result: "Green: devel-taxonomy, lint-imports, rust-bindings, security scan; Ruff step passes, so lint-and-tests reached the test suite for the first time (1066 passed, 4 failed)."
+  items:
+    - id: "D1"
+      job: "ci-python / lint-and-tests"
+      cause: "REGRESSION from B (Q2): tests/integration/test_standard_suite_runner.py uses the shell builtin `exit 1` as command; without a shell it is ERROR, not FAILED. All real suite manifests use plain argv (pytest ...)."
+      fix: "Use `false` instead of `exit 1` in the two tests (lines 46, 77)."
+    - id: "D2"
+      job: "ci-python / lint-and-tests"
+      cause: "REGRESSION from C3 (ruff format): test_customer_notes/linkedin_extension_migration assert the literal source text op.add_column('customer_profile_ext' with single quotes; the formatter switched the example revisions to double quotes."
+      fix: "Assert on the whitespace-stripped text (the formatter also wraps the call), double-quoted."
+    - id: "D3"
+      job: "ci-python / lint-and-tests"
+      cause: "tests/security/test_agent_shell_live_docker.py fails by design without gVisor runsc (fail-closed, COMMANDS.md); GitHub runners have no runsc."
+      fix: "Q7 (b): reusable-python-ci deselects this one test; COMMANDS.md states it stays a required local/staging gate."
+    - id: "D4"
+      job: "ci-frontend / frontend"
+      cause: "svelte-check now runs: 24 existing type errors, 21 warnings in 18 files (jsdom/DOM lib typings in tests, PageData shapes in route tests)."
+      fix: "Q8 (b): svelte-check step advisory (continue-on-error), unit tests stay blocking; fixes in _devel/184_svelte_check_type_errors.yaml. The lint script is identical to check, so CI runs it once."
+    - id: "D5"
+      job: "free-threaded-smoke (advisory)"
+      cause: "Base image builds now; core-api-runtime-ft fails at rustup: curl (77) no /etc/ssl/certs/ca-certificates.crt, the stage lacks ca-certificates."
+      fix: "Dockerfile.free-threaded final stage installs ca-certificates plus libssl3, libffi8, libsqlite3-0 (runtime libs of the modules compiled in the build stage; python:3.14-slim ships them)."
+    - id: "D6"
+      job: "ci-python / integration-docker"
+      cause: "Same 4 failures as C4."
+      fix: "Plan 183."
+  open_questions:
+    Q7: "runsc test in CI: (a) install gVisor runsc on the runner in lint-and-tests (official binaries, pinned + sha256; keeps live sandbox coverage in CI), or (b) deselect it in that job and keep it as a required local/staging gate?"
+    Q8: "svelte-check errors: (a) fix in this PR, or (b) separate plan with the check step advisory until then?"
+    Q9: "Baseline capture (Q3) now: download the security-reports artifact of run 46911837039 and run security_gate.py --update-baseline locally, commit .github/security/baseline.json?"
+  baseline: "Done 2026-12-02: gate replayed with .venv Python 3.14 in a detached worktree at f8a66b8 on the run 46911837039 reports (runner path prefix rewritten to the worktree): 539 findings, 412 fingerprints in .github/security/baseline.json."
+
+phase_E_fourth_run:  # CI run 46920240616 (head db86746); approved 2026-12-02: Q10 a, Q11 a (plan 185), F3 yes
+  result: "Green now: ci-frontend (svelte-check advisory), devel-taxonomy, lint-imports, rust-bindings, security (0 findings outside the baseline). lint-and-tests: unit 1069 passed, contracts 89 passed; stops at the next step."
+  items:
+    - id: "E1"
+      job: "ci-python / lint-and-tests (Verify skill registry freshness)"
+      cause: "scripts/skill_extractor/extracted_skills/ has been in .gitignore since the initial commit, but verify_skill_registry.py compares against the checked-in copy, AGENTS.md points agents to its component_catalog.yaml, and COMMANDS.md treats it as a regenerated artifact. The step can never pass in CI."
+      fix: "Q10 (a): .gitignore entry removed; the 8 catalogs regenerated with `python -m scripts.skill_extractor --catalogs all` and committed (no local paths; timestamps are normalised by the freshness check)."
+    - id: "E2"
+      job: "free-threaded-smoke (advisory)"
+      cause: "The ft image builds now; uv sync fails: psycopg-binary 3.3.3 has no wheel for free-threaded cp314t and no sdist."
+      fix: "Q11 (a): _devel/185_free_threaded_image_psycopg.yaml; job stays advisory."
+    - id: "E3"
+      job: "ci-python / integration-docker"
+      fix: "Plan 183 (PR #26): F1 fixed and F2 past the database; one stale assertion left (F3 in plan 183)."
+  open_questions:
+    Q10: "Skill catalogs: (a) remove the .gitignore entry and commit the 8 generated files (regenerated with `python -m scripts.skill_extractor --catalogs all`), so CI, agents and the freshness gate agree (recommended), or (b) drop the freshness step from CI and keep the catalogs local-only (then AGENTS.md must not point to them)?"
+    Q11: "Free-threaded image: (a) separate follow-up plan (psycopg without the binary wheel on ft: libpq + compiled psycopg[c], or wait for a cp314t wheel), job stays advisory (recommended), or (b) fix in this PR?"
+
+phase_F_fifth_run:  # CI runs 46926346780 (PR #25) / 46927506553 (PR #26); approved 2026-12-02: Q12 yes
+  result: "PR #26: integration-docker green (plan 183 done). Both PRs: lint-and-tests passes unit + contracts, fails at the skill registry freshness check."
+  items:
+    - id: "F1"
+      job: "ci-python / lint-and-tests (Verify skill registry freshness)"
+      cause: "REGRESSION from E1 (my local regeneration): scripts/skill_extractor/preflight.py counts every directory under crates/ as a crate, so the local, gitignored Rust build output crates/target became a 44th component (CI: 43). crates/target exists because crates/Cargo.toml is a second workspace (follow-up below)."
+      fix: "preflight.py: treat a crates/ child as a crate only if it has a Cargo.toml (`if (child / \"Cargo.toml\").is_file():`), then regenerate the catalogs and commit."
+  open_questions:
+    Q12: "Approve F1 (one-line condition in preflight.py + regenerated catalogs)?"
+  done: "preflight.py counts crates/ children only with a Cargo.toml; catalogs regenerated (43 components, as in CI)."
+
+phase_G_sixth_run:  # CI on PR #26-#29 heads 0ed3902, d328fe9, 8c32f33, 07d52f6; approved 2026-12-03: G1 yes
+  result: "All jobs green except free-threaded-smoke (advisory, plan 185) and ci-release-build / release-verify, which ran for the first time."
+  items:
+    - id: "G1"
+      job: "ci-release-build / release-verify (also release.yml build)"
+      cause: "scripts/verify_artifact.py and scripts/check_lockfiles.py import yaml; the jobs run them with the bare setup-python interpreter, which has no PyYAML."
+      fix: "Add the pinned setup-uv action and run both scripts as `uv run --no-project --with pyyaml==6.0.3 python scripts/...` (the uv.lock version); package_release.py needs only the standard library and stays as is."
+    - id: "G2"
+      job: "ci-release-build / release-verify (Validate docker compose; also release.yml build)"
+      cause: "With G1, verify_artifact.py passes; the next step `docker compose config` fails with `env file .env not found`: six services use `env_file: ../.env`, which is not committed (secrets)."
+      fix: "Add a `cp .env.example .env` step before the compose validation, as e2e-scenarios.yml already does; it runs after the release zip is built, so .env is never packaged. Approved 2026-12-03 (G2 first, then merge the stack)."
+  done: "G1 and G2 implemented on the PR #25 branch and merged up the stack."
+
+follow_ups_separate_plans:  # real findings, not part of making CI green
+  - "Dependency vulnerabilities: uv.lock 111 distinct OSV vulns, pnpm 55, Cargo 6 (Dependabot is now on and will open PRs too)."
+  - "CI workflow hardening (zizmor 28): artipacked 12, unpinned-uses 6 (e2e-scenarios uses @v4 tags), template-injection 3, excessive-permissions 3, self-repository 3."
+  - "Dockerfile hardening (Checkov 35, hadolint 25): no HEALTHCHECK, root user, unpinned apt packages."
+  - "cargo-deny: own crates have no license field (unlicensed 4, no-license-field 2)."
+  - "Rust workspace: crates/Cargo.toml is a second workspace also containing dibaso_rust_core (root Cargo.toml lists it too); crates/Cargo.lock duplicates the root lockfile."
+  - "Code-quality hits worth a look: unreachable code libs/dibaso_ai_runtime/config.py:140; duplicate branch apps/mcp_server main.py:282 (customer_preview_create); ESLint 50 (svelte/require-each-key 18, no-navigation-without-resolve 18)."
+
+open_questions:
+  Q1: "Plan 170 duplicate: remove the active _devel/170 file (identical to the archive copy) and repoint its 3 references (docs/development/agentic-workflows.md, docs/agents/skills/agentic_workflow_pattern.md, docs/operations/gvisor_runsc_provisioning.md) to _devel/archive/? Removing a repo file is not a GitHub delete action, but you decide."
+  Q2: "testkit suite_runner/runner.py:70 uses subprocess with shell=True: fix it to an argv list (recommended, small code change) or allowlist it?"
+  Q3: "Baseline capture needs running the gate with --update-baseline on the reports artifact (download + run locally, then commit .github/security/baseline.json). Allowed once B1-B4 are merged?"
+  Q4: "Order: phase A and B as two commits on the PR #25 branch (recommended, so the PR goes green before merge), or merge PR #25 first and fix in a new PR?"
+
+done_when:
+  - "All required ci jobs green on the Phase 0 PR; advisory jobs green or explained."
+  - "Security findings reduced to own-code findings; baseline committed (Q3)."
+  - "Follow-ups filed as separate _devel plans."

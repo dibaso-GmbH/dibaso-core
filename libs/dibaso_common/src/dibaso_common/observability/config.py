@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from ..settings import get_setting, get_bool, get_float, get_int
+from ..settings import get_bool, get_float, get_int, get_setting
 
 
 @dataclass(frozen=True, slots=True)
@@ -26,7 +26,9 @@ def load_observability_config(service_name: str) -> ObservabilityConfig:
     endpoint = get_setting("OTEL_EXPORTER_OTLP_ENDPOINT").strip() or None
     return ObservabilityConfig(
         service_name=service_name,
-        service_version=get_setting("DIBASO_SERVICE_VERSION", get_setting("SERVICE_VERSION", "0.1.0")),
+        service_version=get_setting(
+            "DIBASO_SERVICE_VERSION", get_setting("SERVICE_VERSION", "0.1.0")
+        ),
         service_env=get_setting("DIBASO_SERVICE_ENV", get_setting("DIBASO_ENV", "dev")),
         log_level=get_setting("DIBASO_LOG_LEVEL", "INFO").upper(),
         emit_json_logs=get_bool("DIBASO_JSON_LOGS", True),

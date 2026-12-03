@@ -2,17 +2,16 @@
 
 from __future__ import annotations
 
-import pytest
 import httpx
-from fastapi.testclient import TestClient
-
-from enterprise_core_mock import app as mock_app
+import pytest
 from dibaso_enterprise_core_client import EnterpriseCoreClient, EnterpriseCoreConfig
 from dibaso_enterprise_core_contracts import (
     CapabilityName,
     DocumentIngestRequest,
     SearchRequest,
 )
+from enterprise_core_mock import app as mock_app
+from fastapi.testclient import TestClient
 
 
 @pytest.fixture

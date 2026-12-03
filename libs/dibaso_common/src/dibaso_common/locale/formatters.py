@@ -16,7 +16,6 @@ from __future__ import annotations
 import math
 from datetime import date, datetime, time
 from decimal import Decimal
-from typing import Union
 
 from . import get_locale_config
 
@@ -28,12 +27,13 @@ __all__ = [
     "format_currency",
 ]
 
-Numeric = Union[int, float, Decimal]
+Numeric = int | float | Decimal
 
 
 # ---------------------------------------------------------------------------
 # Date / time
 # ---------------------------------------------------------------------------
+
 
 def format_date(value: date | datetime, locale_code: str | None = None) -> str:
     """Format a date according to the locale's date pattern."""
@@ -56,6 +56,7 @@ def format_datetime(value: datetime, locale_code: str | None = None) -> str:
 # ---------------------------------------------------------------------------
 # Numbers
 # ---------------------------------------------------------------------------
+
 
 def _split_integer_groups(digits: str, sep: str) -> str:
     """Insert *sep* every 3 digits from the right."""
@@ -107,10 +108,7 @@ def format_number(
 
     int_part = _split_integer_groups(int_part, cfg.thousands_sep)
 
-    if frac_part:
-        result = f"{int_part}{cfg.decimal_sep}{frac_part}"
-    else:
-        result = int_part
+    result = f"{int_part}{cfg.decimal_sep}{frac_part}" if frac_part else int_part
 
     return f"-{result}" if negative else result
 
@@ -118,6 +116,7 @@ def format_number(
 # ---------------------------------------------------------------------------
 # Currency
 # ---------------------------------------------------------------------------
+
 
 def format_currency(
     value: Numeric,

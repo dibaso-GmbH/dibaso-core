@@ -8,7 +8,7 @@ dependency's migrations run fully before the dependent package's.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any
 
 _PHASE_ORDER = {"expand": 0, "migrate": 1, "contract": 2}
@@ -33,7 +33,9 @@ class MigrationNode:
         return (_PHASE_ORDER.get(self.phase, 99), self.id)
 
 
-def migration_nodes_from_manifest(extension_id: str, version: str, migrations: list[dict[str, Any]]) -> list[MigrationNode]:
+def migration_nodes_from_manifest(
+    extension_id: str, version: str, migrations: list[dict[str, Any]]
+) -> list[MigrationNode]:
     nodes: list[MigrationNode] = []
     for m in migrations:
         nodes.append(
@@ -74,7 +76,9 @@ def order_across_packages(
         if pkg in stack:
             from dibaso_common.errors import AppError
 
-            raise AppError("EXT_CONFLICT", meta={"owner": pkg, "detail": "migration cycle via pre_depends"})
+            raise AppError(
+                "EXT_CONFLICT", meta={"owner": pkg, "detail": "migration cycle via pre_depends"}
+            )
         for dep in pre_depends.get(pkg, []):
             if dep in package_nodes:
                 visit(dep, stack + (pkg,))

@@ -12,7 +12,6 @@ import json
 from pathlib import Path
 
 import pytest
-
 from dibaso_composition.artifact import (
     build_capsule,
     cosign_available,
@@ -33,9 +32,7 @@ def _make_source(tmp_path: Path) -> Path:
     (src / "extension.manifest.json").write_text(
         json.dumps({"name": "acme.demo", "version": "1.0.0"}), encoding="utf-8"
     )
-    (src / "i18n" / "en.json").write_text(
-        json.dumps({"acme.demo.title": "Demo"}), encoding="utf-8"
-    )
+    (src / "i18n" / "en.json").write_text(json.dumps({"acme.demo.title": "Demo"}), encoding="utf-8")
     return src
 
 
@@ -81,9 +78,7 @@ def test_verifier_rejects_unsigned_in_production(tmp_path: Path):
 
 def test_verifier_rejects_provenance_digest_mismatch(tmp_path: Path):
     artifact = _build(tmp_path)
-    tampered_prov = dataclasses.replace(
-        artifact.provenance, artifact_digest="sha256:deadbeef"
-    )
+    tampered_prov = dataclasses.replace(artifact.provenance, artifact_digest="sha256:deadbeef")
     tampered = dataclasses.replace(artifact, provenance=tampered_prov)
     result = verify_capsule(tampered, production=False)
     assert not result.ok
@@ -113,9 +108,7 @@ def test_dev_mode_allows_unsigned_only_with_env(tmp_path: Path, monkeypatch):
 def test_production_requires_preview_evidence(tmp_path: Path):
     artifact = _build(tmp_path, preview=False)
     # Pretend it is cosign-signed to isolate the preview-evidence requirement.
-    signed = dataclasses.replace(
-        artifact, signature_b64="x", signature_scheme="cosign"
-    )
+    signed = dataclasses.replace(artifact, signature_b64="x", signature_scheme="cosign")
     result = verify_capsule(signed, production=True, cosign_pub_key=None)
     assert not result.ok
     assert any("hermetic-preview evidence required" in f for f in result.failures)
@@ -154,9 +147,7 @@ def test_cosign_verify_rejects_tampered_tarball(tmp_path: Path):
     # Tamper with the tarball bytes after signing.
     with open(artifact.tar_path, "ab") as fh:
         fh.write(b"\x00tamper")
-    signed = dataclasses.replace(
-        artifact, signature_b64=sig, signature_scheme="cosign"
-    )
+    signed = dataclasses.replace(artifact, signature_b64=sig, signature_scheme="cosign")
     result = verify_capsule(signed, production=True, cosign_pub_key=pub)
     assert not result.ok
     assert any("cosign signature verification failed" in f for f in result.failures)

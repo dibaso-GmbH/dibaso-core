@@ -37,13 +37,24 @@ members = [
 [tool.ruff]
 target-version = "py314"
 line-length = 100
+extend-exclude = [".semgrep"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM"]
-ignore = ["E501"]
+ignore = ["E501", "UP042"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["E402", "S101", "S105", "S106"]
+"**/tests/**" = ["E402", "S101", "S105", "S106"]
+"scripts/generate_query_catalog.py" = ["E402"]
+"scripts/generate_vapid_keys.py" = ["E402"]
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["fastapi.Body", "fastapi.Depends", "fastapi.Query"]
 
 [tool.pytest.ini_options]
 addopts = "-ra --import-mode=importlib"
+pythonpath = ["."]
 testpaths = ["apps", "libs", "tests"]
 asyncio_mode = "auto"
 markers = [

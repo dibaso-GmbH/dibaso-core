@@ -11,10 +11,9 @@ from __future__ import annotations
 import time
 from datetime import UTC, datetime
 from decimal import Decimal
-from uuid import UUID, uuid4
+from uuid import UUID
 
 import pytest
-
 from dibaso_common.errors import AppError
 from dibaso_ui_runtime import (
     CaptchaService,
@@ -27,7 +26,6 @@ from dibaso_ui_runtime import (
 )
 from dibaso_ui_runtime.captcha_service import CaptchaChallenge
 from dibaso_ui_runtime.schema_provider import assert_field_known
-
 
 # ── canonical_json ────────────────────────────────────────────────────
 

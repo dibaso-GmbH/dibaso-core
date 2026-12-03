@@ -57,7 +57,9 @@ async def test_extensions_plan_endpoint_returns_bundle_plan(monkeypatch) -> None
 
 @pytest.mark.integration
 @pytest.mark.asyncio
-async def test_extensions_activate_endpoint_persists_plan_snapshot_and_activation(monkeypatch) -> None:
+async def test_extensions_activate_endpoint_persists_plan_snapshot_and_activation(
+    monkeypatch,
+) -> None:
     if asyncpg is None or PostgresTestEnvFactory is None:
         pytest.skip("Integration dependencies not installed")
 
@@ -74,7 +76,9 @@ async def test_extensions_activate_endpoint_persists_plan_snapshot_and_activatio
             try:
                 set_composition_pool(pool)
                 transport = httpx.ASGITransport(app=core_main.app)
-                async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
+                async with httpx.AsyncClient(
+                    transport=transport, base_url="http://testserver"
+                ) as client:
                     resp = await client.post(
                         "/v1/extensions/activate",
                         headers=_PLAN_HEADERS,
@@ -91,10 +95,18 @@ async def test_extensions_activate_endpoint_persists_plan_snapshot_and_activatio
 
                 async with pool.acquire() as conn:
                     plan_count = await conn.fetchval("SELECT count(*) FROM platform.extension_plan")
-                    snap_count = await conn.fetchval("SELECT count(*) FROM platform.extension_snapshot")
-                    act_count = await conn.fetchval("SELECT count(*) FROM platform.extension_activation")
-                    test_run_count = await conn.fetchval("SELECT count(*) FROM platform.extension_test_run")
-                    activation_status = await conn.fetchval("SELECT status FROM platform.extension_activation LIMIT 1")
+                    snap_count = await conn.fetchval(
+                        "SELECT count(*) FROM platform.extension_snapshot"
+                    )
+                    act_count = await conn.fetchval(
+                        "SELECT count(*) FROM platform.extension_activation"
+                    )
+                    test_run_count = await conn.fetchval(
+                        "SELECT count(*) FROM platform.extension_test_run"
+                    )
+                    activation_status = await conn.fetchval(
+                        "SELECT status FROM platform.extension_activation LIMIT 1"
+                    )
                 assert plan_count == 1
                 assert snap_count == 1
                 assert act_count == 1

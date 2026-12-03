@@ -1,8 +1,6 @@
 from __future__ import annotations
 
-
 from typing import Any
-
 
 STANDARD_TEST_SUITE = [
     {
@@ -50,7 +48,9 @@ def build_zero_downtime_delivery_pipeline(
     standard_suite: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     standard_suite = standard_suite or STANDARD_TEST_SUITE
-    hard_conflicts = [c for c in execution_plan.get("conflicts", []) if c.get("severity") == "ERROR"]
+    hard_conflicts = [
+        c for c in execution_plan.get("conflicts", []) if c.get("severity") == "ERROR"
+    ]
     additive_only = _is_additive_sql(sql_text)
 
     auto_promote = additive_only and not hard_conflicts

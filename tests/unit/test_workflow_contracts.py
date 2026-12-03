@@ -1,10 +1,21 @@
 """Unit tests for workflow contracts: statuses, DSL, and API DTOs."""
+
 from __future__ import annotations
 
 import pytest
 import yaml
-
 from dibaso_common.errors import AppError
+from dibaso_workflows.contracts.api import (
+    RunRewindRequest,
+    TaskApproveRequest,
+    TaskSubmitRequest,
+    WorkflowDefinitionCreateRequest,
+    WorkflowRunStartRequest,
+)
+from dibaso_workflows.contracts.dsl import (
+    RetryPolicy,
+    WorkflowDefinitionDSL,
+)
 from dibaso_workflows.contracts.statuses import (
     ActorKind,
     AssigneeKind,
@@ -13,27 +24,9 @@ from dibaso_workflows.contracts.statuses import (
     TriggerKind,
     WorkflowRunStatus,
 )
-from dibaso_workflows.contracts.dsl import (
-    Edge,
-    GatewayNode,
-    RetryPolicy,
-    TaskNode,
-    TimerNode,
-    WorkflowDefinitionDSL,
-)
-from dibaso_workflows.contracts.api import (
-    RunRewindRequest,
-    TaskApproveRequest,
-    TaskInstanceResponse,
-    TaskSubmitRequest,
-    WorkflowDefinitionCreateRequest,
-    WorkflowDefinitionResponse,
-    WorkflowRunResponse,
-    WorkflowRunStartRequest,
-)
-
 
 # ── Status enum completeness ────────────────────────────────────────────────
+
 
 class TestStatusEnums:
     def test_workflow_run_status_count(self):
@@ -64,8 +57,18 @@ class TestStatusEnums:
 
 _MINIMAL_WORKFLOW = {
     "nodes": [
-        {"node_type": "task", "node_key": "start", "task_kind": "system_step", "actor_kind": "SYSTEM"},
-        {"node_type": "task", "node_key": "end", "task_kind": "system_step", "actor_kind": "SYSTEM"},
+        {
+            "node_type": "task",
+            "node_key": "start",
+            "task_kind": "system_step",
+            "actor_kind": "SYSTEM",
+        },
+        {
+            "node_type": "task",
+            "node_key": "end",
+            "task_kind": "system_step",
+            "actor_kind": "SYSTEM",
+        },
     ],
     "edges": [
         {"from_node": "start", "to_node": "end"},
@@ -82,8 +85,18 @@ class TestDSLValidation:
     def test_duplicate_node_key_rejected(self):
         data = {
             "nodes": [
-                {"node_type": "task", "node_key": "dup", "task_kind": "system_step", "actor_kind": "SYSTEM"},
-                {"node_type": "task", "node_key": "dup", "task_kind": "system_step", "actor_kind": "SYSTEM"},
+                {
+                    "node_type": "task",
+                    "node_key": "dup",
+                    "task_kind": "system_step",
+                    "actor_kind": "SYSTEM",
+                },
+                {
+                    "node_type": "task",
+                    "node_key": "dup",
+                    "task_kind": "system_step",
+                    "actor_kind": "SYSTEM",
+                },
             ],
             "edges": [{"from_node": "dup", "to_node": "dup"}],
         }
@@ -93,7 +106,12 @@ class TestDSLValidation:
     def test_edge_nonexistent_node_rejected(self):
         data = {
             "nodes": [
-                {"node_type": "task", "node_key": "a", "task_kind": "system_step", "actor_kind": "SYSTEM"},
+                {
+                    "node_type": "task",
+                    "node_key": "a",
+                    "task_kind": "system_step",
+                    "actor_kind": "SYSTEM",
+                },
             ],
             "edges": [{"from_node": "a", "to_node": "nonexistent"}],
         }
@@ -103,9 +121,24 @@ class TestDSLValidation:
     def test_dangling_node_rejected(self):
         data = {
             "nodes": [
-                {"node_type": "task", "node_key": "a", "task_kind": "system_step", "actor_kind": "SYSTEM"},
-                {"node_type": "task", "node_key": "b", "task_kind": "system_step", "actor_kind": "SYSTEM"},
-                {"node_type": "task", "node_key": "orphan", "task_kind": "system_step", "actor_kind": "SYSTEM"},
+                {
+                    "node_type": "task",
+                    "node_key": "a",
+                    "task_kind": "system_step",
+                    "actor_kind": "SYSTEM",
+                },
+                {
+                    "node_type": "task",
+                    "node_key": "b",
+                    "task_kind": "system_step",
+                    "actor_kind": "SYSTEM",
+                },
+                {
+                    "node_type": "task",
+                    "node_key": "orphan",
+                    "task_kind": "system_step",
+                    "actor_kind": "SYSTEM",
+                },
             ],
             "edges": [{"from_node": "a", "to_node": "b"}],
         }
@@ -115,8 +148,18 @@ class TestDSLValidation:
     def test_no_start_node_rejected(self):
         data = {
             "nodes": [
-                {"node_type": "task", "node_key": "a", "task_kind": "system_step", "actor_kind": "SYSTEM"},
-                {"node_type": "task", "node_key": "b", "task_kind": "system_step", "actor_kind": "SYSTEM"},
+                {
+                    "node_type": "task",
+                    "node_key": "a",
+                    "task_kind": "system_step",
+                    "actor_kind": "SYSTEM",
+                },
+                {
+                    "node_type": "task",
+                    "node_key": "b",
+                    "task_kind": "system_step",
+                    "actor_kind": "SYSTEM",
+                },
             ],
             "edges": [
                 {"from_node": "a", "to_node": "b"},
@@ -129,10 +172,30 @@ class TestDSLValidation:
     def test_gateway_workflow(self):
         data = {
             "nodes": [
-                {"node_type": "task", "node_key": "start", "task_kind": "system_step", "actor_kind": "SYSTEM"},
-                {"node_type": "gateway", "node_key": "check", "gateway_type": "if", "condition_cel": "x > 0"},
-                {"node_type": "task", "node_key": "yes", "task_kind": "system_step", "actor_kind": "SYSTEM"},
-                {"node_type": "task", "node_key": "no", "task_kind": "system_step", "actor_kind": "SYSTEM"},
+                {
+                    "node_type": "task",
+                    "node_key": "start",
+                    "task_kind": "system_step",
+                    "actor_kind": "SYSTEM",
+                },
+                {
+                    "node_type": "gateway",
+                    "node_key": "check",
+                    "gateway_type": "if",
+                    "condition_cel": "x > 0",
+                },
+                {
+                    "node_type": "task",
+                    "node_key": "yes",
+                    "task_kind": "system_step",
+                    "actor_kind": "SYSTEM",
+                },
+                {
+                    "node_type": "task",
+                    "node_key": "no",
+                    "task_kind": "system_step",
+                    "actor_kind": "SYSTEM",
+                },
             ],
             "edges": [
                 {"from_node": "start", "to_node": "check"},
@@ -146,9 +209,19 @@ class TestDSLValidation:
     def test_timer_node(self):
         data = {
             "nodes": [
-                {"node_type": "task", "node_key": "start", "task_kind": "system_step", "actor_kind": "SYSTEM"},
+                {
+                    "node_type": "task",
+                    "node_key": "start",
+                    "task_kind": "system_step",
+                    "actor_kind": "SYSTEM",
+                },
                 {"node_type": "timer", "node_key": "wait", "delay_seconds": 300},
-                {"node_type": "task", "node_key": "end", "task_kind": "system_step", "actor_kind": "SYSTEM"},
+                {
+                    "node_type": "task",
+                    "node_key": "end",
+                    "task_kind": "system_step",
+                    "actor_kind": "SYSTEM",
+                },
             ],
             "edges": [
                 {"from_node": "start", "to_node": "wait"},
@@ -185,6 +258,7 @@ class TestDSLValidation:
 
 
 # ── API DTO round-trip ───────────────────────────────────────────────────────
+
 
 class TestAPIDTOs:
     def test_definition_create_request(self):

@@ -31,6 +31,7 @@ Skips gracefully if Playwright/Chromium are not available.
 
 Run:  .venv/bin/python tests/e2e/test_ui_grid_render.py
 """
+
 from __future__ import annotations
 
 import json
@@ -122,7 +123,7 @@ process.exit(0);
     if not line:
         print(f"PROBE FAILED:\n{out[-2000:]}")
         return 1
-    data = json.loads(line[len("::RESULT::"):])
+    data = json.loads(line[len("::RESULT::") :])
 
     checks: list[tuple[str, bool, str]] = []
 
@@ -131,29 +132,35 @@ process.exit(0);
         print(f"[{'PASS' if ok else 'FAIL'}] {name} — {detail}")
 
     direct = data["direct"]
-    chk("direct.list-page.rows>=5", direct["rows"] >= 5,
-        f"rows={direct['rows']} url={direct['url']}")
-    chk("direct.list-page.headers", len(direct["headers"]) >= 4,
-        f"headers={direct['headers']}")
-    chk("direct.list-page.no-empty-overlay", direct["overlay"] in (None, ""),
-        f"overlay={direct['overlay']!r}")
+    chk(
+        "direct.list-page.rows>=5",
+        direct["rows"] >= 5,
+        f"rows={direct['rows']} url={direct['url']}",
+    )
+    chk("direct.list-page.headers", len(direct["headers"]) >= 4, f"headers={direct['headers']}")
+    chk(
+        "direct.list-page.no-empty-overlay",
+        direct["overlay"] in (None, ""),
+        f"overlay={direct['overlay']!r}",
+    )
 
     berlin = data["omnibarBerlin"]
-    chk("omnibar.'list customers in Berlin'.routed-to-list",
+    chk(
+        "omnibar.'list customers in Berlin'.routed-to-list",
         berlin["url"].endswith("/e/customer/list"),
-        f"url={berlin['url']}")
-    chk("omnibar.'list customers in Berlin'.rows>=5",
-        berlin["rows"] >= 5, f"rows={berlin['rows']}")
+        f"url={berlin['url']}",
+    )
+    chk("omnibar.'list customers in Berlin'.rows>=5", berlin["rows"] >= 5, f"rows={berlin['rows']}")
 
     everyone = data["omnibarAll"]
-    chk("omnibar.'list all customer'.routed-to-list",
+    chk(
+        "omnibar.'list all customer'.routed-to-list",
         everyone["url"].endswith("/e/customer/list"),
-        f"url={everyone['url']}")
-    chk("omnibar.'list all customer'.rows>=5",
-        everyone["rows"] >= 5, f"rows={everyone['rows']}")
+        f"url={everyone['url']}",
+    )
+    chk("omnibar.'list all customer'.rows>=5", everyone["rows"] >= 5, f"rows={everyone['rows']}")
 
-    chk("ag-grid.no-runtime-errors", len(data["errs"]) == 0,
-        f"errs={data['errs']}")
+    chk("ag-grid.no-runtime-errors", len(data["errs"]) == 0, f"errs={data['errs']}")
 
     passed = sum(1 for _, ok, _ in checks if ok)
     total = len(checks)

@@ -64,6 +64,7 @@ GATE_QUARANTINE = "quarantine"
 # Ledger helper (append-only, idempotent)
 # ---------------------------------------------------------------------------
 
+
 async def _record_event(
     pool: Any,
     ctx: SecurityContext,
@@ -120,7 +121,7 @@ def _is_uuid(value: Any) -> bool:
     try:
         _uuid.UUID(str(value))
         return True
-    except (ValueError, TypeError, AttributeError):
+    except ValueError, TypeError, AttributeError:
         return False
 
 
@@ -132,8 +133,7 @@ async def _set_activation_status(
         return
     async with rls_connection(pool, ctx) as conn:
         await conn.execute(
-            "UPDATE platform.extension_activation SET status = $1 "
-            "WHERE activation_id = $2::uuid",
+            "UPDATE platform.extension_activation SET status = $1 WHERE activation_id = $2::uuid",
             status,
             activation_id,
         )
@@ -142,6 +142,7 @@ async def _set_activation_status(
 # ---------------------------------------------------------------------------
 # Input builders
 # ---------------------------------------------------------------------------
+
 
 def _build_admission_input(facts: dict) -> ExtensionAdmissionInput:
     """Map a plain ``admission_facts`` dict (seeded from the plan) onto the
@@ -170,7 +171,9 @@ def _build_capsule(descriptor: dict) -> CapsuleArtifact:
         artifact_digest=str(prov.get("artifact_digest", descriptor.get("digest", ""))),
         dependencies=list(prov.get("dependencies", [])),
         test_evidence=dict(prov.get("test_evidence", {})),
-        admission_verdict=str(prov.get("admission_verdict", descriptor.get("admission_verdict", "ALLOW"))),
+        admission_verdict=str(
+            prov.get("admission_verdict", descriptor.get("admission_verdict", "ALLOW"))
+        ),
         slsa_level=int(prov.get("slsa_level", 2)),
     )
     return CapsuleArtifact(
@@ -192,6 +195,7 @@ def _build_capsule(descriptor: dict) -> CapsuleArtifact:
 # Handlers
 # ---------------------------------------------------------------------------
 
+
 @log_call("extension_static_admission")
 async def static_admission(*, task_input: dict, pool: Any, ctx: SecurityContext) -> dict:
     """Deterministic admission gate. Returns ``{verdict, denies, warns}``."""
@@ -202,7 +206,10 @@ async def static_admission(*, task_input: dict, pool: Any, ctx: SecurityContext)
     warns = [{"code": r.code, "message": r.message} for r in decision.warns]
     result = {"verdict": decision.verdict, "denies": denies, "warns": warns}
     await _record_event(
-        pool, ctx, run_input=run_input, gate=GATE_STATIC_ADMISSION,
+        pool,
+        ctx,
+        run_input=run_input,
+        gate=GATE_STATIC_ADMISSION,
         decision=decision.verdict,
         reason=("; ".join(r["code"] for r in denies) or None),
         data=result,
@@ -238,8 +245,13 @@ async def verify_artifact(*, task_input: dict, pool: Any, ctx: SecurityContext) 
             "resolved_dependency_digests": [],
         }
         await _record_event(
-            pool, ctx, run_input=run_input, gate=GATE_VERIFY_ARTIFACT,
-            decision="verified", reason="unpackaged_dev_activation", data=result,
+            pool,
+            ctx,
+            run_input=run_input,
+            gate=GATE_VERIFY_ARTIFACT,
+            decision="verified",
+            reason="unpackaged_dev_activation",
+            data=result,
         )
         return result
 
@@ -257,7 +269,10 @@ async def verify_artifact(*, task_input: dict, pool: Any, ctx: SecurityContext) 
         "resolved_dependency_digests": list(capsule.provenance.dependencies),
     }
     await _record_event(
-        pool, ctx, run_input=run_input, gate=GATE_VERIFY_ARTIFACT,
+        pool,
+        ctx,
+        run_input=run_input,
+        gate=GATE_VERIFY_ARTIFACT,
         decision=("verified" if vr.ok else "rejected"),
         reason=("; ".join(vr.failures) or None),
         data=result,
@@ -284,7 +299,10 @@ async def hermetic_preview(*, task_input: dict, pool: Any, ctx: SecurityContext)
         "outcome": preview.get("outcome", ("PASS" if passed else "FAIL")),
     }
     await _record_event(
-        pool, ctx, run_input=run_input, gate=GATE_HERMETIC_PREVIEW,
+        pool,
+        ctx,
+        run_input=run_input,
+        gate=GATE_HERMETIC_PREVIEW,
         decision=("passed" if passed else "failed"),
         evidence_ref=evidence_ref,
         data=result,
@@ -309,8 +327,12 @@ async def stage(*, task_input: dict, pool: Any, ctx: SecurityContext) -> dict:
     )
     result = {"state": ExtensionLifecycleState.STAGED.value}
     await _record_event(
-        pool, ctx, run_input=run_input, gate=GATE_STAGE,
-        decision=ExtensionLifecycleState.STAGED.value, data=result,
+        pool,
+        ctx,
+        run_input=run_input,
+        gate=GATE_STAGE,
+        decision=ExtensionLifecycleState.STAGED.value,
+        data=result,
     )
     return result
 
@@ -350,15 +372,15 @@ async def promote(*, task_input: dict, pool: Any, ctx: SecurityContext) -> dict:
                 },
             )
 
-    state = (
-        execution.get("status")
-        if execution
-        else ExtensionLifecycleState.ACTIVE.value
-    )
+    state = execution.get("status") if execution else ExtensionLifecycleState.ACTIVE.value
     result = {"state": state, "execution": execution}
     await _record_event(
-        pool, ctx, run_input=run_input, gate=GATE_PROMOTE,
-        decision=state, data={"state": state},
+        pool,
+        ctx,
+        run_input=run_input,
+        gate=GATE_PROMOTE,
+        decision=state,
+        data={"state": state},
     )
     return result
 
@@ -375,8 +397,13 @@ async def quarantine(*, task_input: dict, pool: Any, ctx: SecurityContext) -> di
     await _set_activation_status(pool, ctx, run_input.get("activation_id"), state)
     result = {"state": state}
     await _record_event(
-        pool, ctx, run_input=run_input, gate=GATE_QUARANTINE,
-        decision=state, reason=reason, data=result,
+        pool,
+        ctx,
+        run_input=run_input,
+        gate=GATE_QUARANTINE,
+        decision=state,
+        reason=reason,
+        data=result,
     )
     return result
 

@@ -1,21 +1,21 @@
 """Unit tests for the match scoring pipeline (L7)."""
+
 from __future__ import annotations
 
-import pytest
 from dibaso_examples.match_scoring import (
-    MatchConfig,
-    score_name,
-    score_address,
-    route_match,
-    _given_name_factor,
     AddressScore,
+    MatchConfig,
     NameScore,
+    _given_name_factor,
+    route_match,
+    score_address,
+    score_name,
 )
-
 
 # ---------------------------------------------------------------------------
 # MatchConfig tests
 # ---------------------------------------------------------------------------
+
 
 class TestMatchConfig:
     def test_from_dict_defaults(self):
@@ -26,10 +26,20 @@ class TestMatchConfig:
         assert cfg.weight_name == 0.6
 
     def test_from_dict_custom(self):
-        cfg = MatchConfig.from_dict({
-            "name": {"auto_merge_threshold": 0.95, "review_threshold": 0.70, "min_similarity": 0.40},
-            "address": {"auto_merge_threshold": 0.90, "review_threshold": 0.60, "min_similarity": 0.30},
-        })
+        cfg = MatchConfig.from_dict(
+            {
+                "name": {
+                    "auto_merge_threshold": 0.95,
+                    "review_threshold": 0.70,
+                    "min_similarity": 0.40,
+                },
+                "address": {
+                    "auto_merge_threshold": 0.90,
+                    "review_threshold": 0.60,
+                    "min_similarity": 0.30,
+                },
+            }
+        )
         assert cfg.name_auto_merge == 0.95
         assert cfg.address_auto_merge == 0.90
 
@@ -39,16 +49,24 @@ class TestMatchConfig:
 
     def test_validate_auto_merge_too_low(self):
         cfg = MatchConfig(
-            name_auto_merge=0.60, name_review=0.50, name_min=0.30,
-            address_auto_merge=0.95, address_review=0.55, address_min=0.25,
+            name_auto_merge=0.60,
+            name_review=0.50,
+            name_min=0.30,
+            address_auto_merge=0.95,
+            address_review=0.55,
+            address_min=0.25,
         )
         errors = cfg.validate()
         assert any("0.70" in e for e in errors)
 
     def test_validate_review_gte_auto(self):
         cfg = MatchConfig(
-            name_auto_merge=0.95, name_review=0.95, name_min=0.30,
-            address_auto_merge=0.95, address_review=0.55, address_min=0.25,
+            name_auto_merge=0.95,
+            name_review=0.95,
+            name_min=0.30,
+            address_auto_merge=0.95,
+            address_review=0.55,
+            address_min=0.25,
         )
         errors = cfg.validate()
         assert any("review_threshold" in e for e in errors)
@@ -58,15 +76,25 @@ class TestMatchConfig:
 # Given name factor tests
 # ---------------------------------------------------------------------------
 
+
 class TestGivenNameFactor:
     def test_full_match(self):
-        tokens_a = [{"token": "DRAGOS", "is_initial": False}, {"token": "OVIDIU", "is_initial": False}]
-        tokens_b = [{"token": "DRAGOS", "is_initial": False}, {"token": "OVIDIU", "is_initial": False}]
+        tokens_a = [
+            {"token": "DRAGOS", "is_initial": False},
+            {"token": "OVIDIU", "is_initial": False},
+        ]
+        tokens_b = [
+            {"token": "DRAGOS", "is_initial": False},
+            {"token": "OVIDIU", "is_initial": False},
+        ]
         assert _given_name_factor(tokens_a, tokens_b) == 1.0
 
     def test_subset_match(self):
         tokens_a = [{"token": "DRAGOS", "is_initial": False}]
-        tokens_b = [{"token": "DRAGOS", "is_initial": False}, {"token": "OVIDIU", "is_initial": False}]
+        tokens_b = [
+            {"token": "DRAGOS", "is_initial": False},
+            {"token": "OVIDIU", "is_initial": False},
+        ]
         factor = _given_name_factor(tokens_a, tokens_b)
         assert 0.5 < factor < 0.8  # subset → ~0.7
 
@@ -91,6 +119,7 @@ class TestGivenNameFactor:
 # ---------------------------------------------------------------------------
 # Address scoring tests
 # ---------------------------------------------------------------------------
+
 
 class TestAddressScoring:
     def test_exact_hash(self):
@@ -118,12 +147,16 @@ class TestAddressScoring:
 # Name scoring tests
 # ---------------------------------------------------------------------------
 
+
 class TestNameScoring:
     def test_exact_surname(self):
         result = score_name(
-            input_surname_cologne="67", input_given_tokens=[{"token": "MAX", "is_initial": False}],
-            candidate_surname_cologne="67", candidate_given_tokens=[{"token": "MAX", "is_initial": False}],
-            input_surname_norm="MEIER", candidate_surname_norm="MEIER",
+            input_surname_cologne="67",
+            input_given_tokens=[{"token": "MAX", "is_initial": False}],
+            candidate_surname_cologne="67",
+            candidate_given_tokens=[{"token": "MAX", "is_initial": False}],
+            input_surname_norm="MEIER",
+            candidate_surname_norm="MEIER",
         )
         assert result.surname_score == 1.0
         assert result.given_name_factor == 1.0
@@ -131,9 +164,12 @@ class TestNameScoring:
 
     def test_phonetic_match_meyer_meier(self):
         result = score_name(
-            input_surname_cologne="67", input_given_tokens=[{"token": "HANS", "is_initial": False}],
-            candidate_surname_cologne="67", candidate_given_tokens=[{"token": "HANS", "is_initial": False}],
-            input_surname_norm="MEYER", candidate_surname_norm="MEIER",
+            input_surname_cologne="67",
+            input_given_tokens=[{"token": "HANS", "is_initial": False}],
+            candidate_surname_cologne="67",
+            candidate_given_tokens=[{"token": "HANS", "is_initial": False}],
+            input_surname_norm="MEYER",
+            candidate_surname_norm="MEIER",
         )
         assert result.surname_score == 0.85
         assert result.given_name_factor == 1.0
@@ -141,27 +177,33 @@ class TestNameScoring:
 
     def test_subset_given_name(self):
         result = score_name(
-            input_surname_cologne="2642", input_given_tokens=[
+            input_surname_cologne="2642",
+            input_given_tokens=[
                 {"token": "DRAGOS", "is_initial": False},
                 {"token": "OVIDIU", "is_initial": False},
             ],
-            candidate_surname_cologne="2642", candidate_given_tokens=[
+            candidate_surname_cologne="2642",
+            candidate_given_tokens=[
                 {"token": "DRAGOS", "is_initial": False},
             ],
-            input_surname_norm="DINICUT", candidate_surname_norm="DINICUT",
+            input_surname_norm="DINICUT",
+            candidate_surname_norm="DINICUT",
         )
         assert result.surname_score == 1.0
         assert 0.5 < result.given_name_factor < 0.8
 
     def test_initial_given_name(self):
         result = score_name(
-            input_surname_cologne="2642", input_given_tokens=[
+            input_surname_cologne="2642",
+            input_given_tokens=[
                 {"token": "D", "is_initial": True},
             ],
-            candidate_surname_cologne="2642", candidate_given_tokens=[
+            candidate_surname_cologne="2642",
+            candidate_given_tokens=[
                 {"token": "DRAGOS", "is_initial": False},
             ],
-            input_surname_norm="DINICUT", candidate_surname_norm="DINICUT",
+            input_surname_norm="DINICUT",
+            candidate_surname_norm="DINICUT",
         )
         assert result.surname_score == 1.0
         assert result.given_name_factor == 0.4
@@ -171,12 +213,23 @@ class TestNameScoring:
 # Route match tests
 # ---------------------------------------------------------------------------
 
+
 class TestRouteMatch:
     def _config(self) -> MatchConfig:
-        return MatchConfig.from_dict({
-            "name": {"auto_merge_threshold": 0.95, "review_threshold": 0.70, "min_similarity": 0.40},
-            "address": {"auto_merge_threshold": 0.90, "review_threshold": 0.60, "min_similarity": 0.30},
-        })
+        return MatchConfig.from_dict(
+            {
+                "name": {
+                    "auto_merge_threshold": 0.95,
+                    "review_threshold": 0.70,
+                    "min_similarity": 0.40,
+                },
+                "address": {
+                    "auto_merge_threshold": 0.90,
+                    "review_threshold": 0.60,
+                    "min_similarity": 0.30,
+                },
+            }
+        )
 
     def test_auto_merge(self):
         """Same name + same address → auto-merge."""

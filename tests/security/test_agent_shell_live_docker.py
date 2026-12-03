@@ -3,11 +3,11 @@
 This test exercises the real DockerSandboxRunner (not FakeSandboxRunner).
 It will FAIL (not skip) if runsc is not present or not registered as a Docker runtime.
 """
-import asyncio
+
 import pytest
 from dibaso_composition.sandbox.runner import DockerSandboxRunner, SandboxRunSpec
-from dibaso_composition.sandbox.shell_tool import SHELL_COMMAND_ALLOWLIST, SANDBOX_IMAGE
-from dibaso_common.errors import AppError
+from dibaso_composition.sandbox.shell_tool import SANDBOX_IMAGE, SHELL_COMMAND_ALLOWLIST
+
 
 @pytest.mark.asyncio
 async def test_docker_sandboxrunner_runsc_required():

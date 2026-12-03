@@ -23,7 +23,8 @@ from __future__ import annotations
 
 import inspect
 import json
-from typing import Any, Awaitable, Callable, Protocol
+from collections.abc import Awaitable, Callable
+from typing import Any, Protocol
 
 from dibaso_common.errors import AppError
 from dibaso_common.observability import log_call
@@ -44,9 +45,7 @@ class SystemStepHandler(Protocol):
 _REGISTRY: dict[str, Callable[..., Awaitable[dict]]] = {}
 
 
-def register_system_step(
-    purpose: str, handler: Callable[..., Awaitable[dict]]
-) -> None:
+def register_system_step(purpose: str, handler: Callable[..., Awaitable[dict]]) -> None:
     """Register a system-step handler under ``purpose``.
 
     Re-registering the same purpose overwrites the previous handler (idempotent

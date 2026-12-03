@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import httpx
 import pytest
-
 from core_api.main import app
 
 
@@ -12,7 +11,9 @@ async def test_plan_requires_auth_when_keycloak_mode_enabled(monkeypatch) -> Non
 
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
-        response = await client.post("/v1/extensions/plan", json={"bundle_id": "customer-master-data-pack"})
+        response = await client.post(
+            "/v1/extensions/plan", json={"bundle_id": "customer-master-data-pack"}
+        )
 
     assert response.status_code == 401
     body = response.json()["error"]

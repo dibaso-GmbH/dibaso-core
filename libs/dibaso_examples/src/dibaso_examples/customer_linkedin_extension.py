@@ -1,17 +1,18 @@
 from __future__ import annotations
 
-from dibaso_common.observability import log_call
-
 from copy import deepcopy
 from typing import Any
 
+from dibaso_common.observability import log_call
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
 from .extension_pipeline import build_zero_downtime_delivery_pipeline
 from .extensions_model import ExtensionManifest, ExtensionPatch, build_execution_plan
 
-router = APIRouter(prefix="/v1/examples/extensions", tags=["examples", "extensions"])  # allowed-prefix-dup: disjoint endpoints under shared base
+router = APIRouter(
+    prefix="/v1/examples/extensions", tags=["examples", "extensions"]
+)  # allowed-prefix-dup: disjoint endpoints under shared base
 
 
 CHANGE_REQUEST = {
@@ -230,14 +231,23 @@ def _customer_linkedin_manifest() -> ExtensionManifest:
                 extension_id="customer-linkedin-profile",
                 kind="field",
                 target={"entity_key": "customer", "field_key": "linkedin_profile_url"},
-                payload={"data_type": "url", "storage_target": "mdm.customer_profile_ext", "nullable": True},
+                payload={
+                    "data_type": "url",
+                    "storage_target": "mdm.customer_profile_ext",
+                    "nullable": True,
+                },
             ),
             ExtensionPatch(
                 patch_id="customer-linkedin-profile.ui.linkedin_profile_url",
                 extension_id="customer-linkedin-profile",
                 kind="ui",
                 target={"form_key": "customer_detail", "section_key": "contact_information"},
-                payload={"control_key": "linkedin_profile_url", "label": "LinkedIn Profile URL", "anchor_control": "email", "insert_mode": "after"},
+                payload={
+                    "control_key": "linkedin_profile_url",
+                    "label": "LinkedIn Profile URL",
+                    "anchor_control": "email",
+                    "insert_mode": "after",
+                },
                 order_hint=10,
             ),
             ExtensionPatch(
@@ -264,14 +274,21 @@ def _customer_contact_badge_manifest() -> ExtensionManifest:
                 extension_id="customer-contact-links-badge",
                 kind="ui",
                 target={"form_key": "customer_detail", "section_key": "contact_information"},
-                payload={"control_key": "contact_links_badge", "label": "Contact Links", "anchor_control": "email", "insert_mode": "after"},
+                payload={
+                    "control_key": "contact_links_badge",
+                    "label": "Contact Links",
+                    "anchor_control": "email",
+                    "insert_mode": "after",
+                },
                 order_hint=20,
             ),
         ],
     )
 
 
-def build_customer_linkedin_example(user_overrides: list[tuple[str, str]] | None = None) -> dict[str, Any]:
+def build_customer_linkedin_example(
+    user_overrides: list[tuple[str, str]] | None = None,
+) -> dict[str, Any]:
     manifests = [_customer_linkedin_manifest(), _customer_contact_badge_manifest()]
     plan = build_execution_plan(manifests, user_overrides=user_overrides)
     delivery_pipeline = build_zero_downtime_delivery_pipeline(

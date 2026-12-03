@@ -4,14 +4,13 @@ These are the entry points that core_api routes and job_worker will call.
 """
 
 from __future__ import annotations
-from dibaso_common.observability import log_call
 
 import uuid
 from typing import Any
 
+from dibaso_common.observability import log_call
 from dibaso_common.security.security_context import SecurityContext
 
-from dibaso_collaboration.authorization import can_access_with_scope, check_visibility_inheritance
 from dibaso_collaboration.contracts import (
     AnnotationCreateRequest,
     AnnotationResponse,
@@ -51,7 +50,8 @@ async def create_thread_with_event(
         actor=ctx.principal_id,
     )
     await create_notification_event(
-        pool, ctx,
+        pool,
+        ctx,
         type=envelope.type,
         source=envelope.source,
         tenant_id=thread.tenant_id,
@@ -83,7 +83,8 @@ async def add_comment_with_event(
         mentions=[uuid.UUID(m) for m in comment.mentions_json] if comment.mentions_json else None,
     )
     await create_notification_event(
-        pool, ctx,
+        pool,
+        ctx,
         type=envelope.type,
         source=envelope.source,
         tenant_id=ctx.tenant_id,
@@ -113,7 +114,8 @@ async def create_annotation_with_event(
         actor=ctx.principal_id,
     )
     await create_notification_event(
-        pool, ctx,
+        pool,
+        ctx,
         type=envelope.type,
         source=envelope.source,
         tenant_id=annotation.tenant_id,

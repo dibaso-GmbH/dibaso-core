@@ -8,9 +8,7 @@ from dibaso_composition import ExtensionUiRuntime
 from dibaso_ui_runtime.ui_overlay import UiDiffOverlay
 
 _EXAMPLES = Path(__file__).resolve().parents[2] / "examples"
-_BANK_MANIFEST = (
-    _EXAMPLES / "customer_vendor_bank_accounts_extension" / "extension.manifest.json"
-)
+_BANK_MANIFEST = _EXAMPLES / "customer_vendor_bank_accounts_extension" / "extension.manifest.json"
 
 
 def test_activate_registers_customer_detail_diff() -> None:

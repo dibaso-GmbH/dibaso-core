@@ -3,13 +3,12 @@ from __future__ import annotations
 import json
 import uuid
 from contextlib import asynccontextmanager
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import httpx
 import pytest
-
-from core_api.main import app
 from core_api import push_api
+from core_api.main import app
 from dibaso_common.notifications.web_push import WebPushSendResult
 
 
@@ -45,7 +44,9 @@ def _dev_auth(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.mark.asyncio
-async def test_public_key_endpoint_reports_disabled_without_vapid(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_public_key_endpoint_reports_disabled_without_vapid(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.delenv("DIBASO_WEB_PUSH_VAPID_PUBLIC_KEY", raising=False)
     monkeypatch.delenv("DIBASO_WEB_PUSH_VAPID_PRIVATE_KEY", raising=False)
 
@@ -64,12 +65,14 @@ async def test_public_key_endpoint_reports_disabled_without_vapid(monkeypatch: p
 
 
 @pytest.mark.asyncio
-async def test_register_push_subscription_persists_current_principal_subscription(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_register_push_subscription_persists_current_principal_subscription(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     fake_conn = FakeConn()
     fake_conn.fetchrow_result = {
         "subscription_id": uuid.uuid4(),
-        "created_at": datetime(2026, 3, 17, 10, 0, tzinfo=timezone.utc),
-        "updated_at": datetime(2026, 3, 17, 10, 0, tzinfo=timezone.utc),
+        "created_at": datetime(2026, 3, 17, 10, 0, tzinfo=UTC),
+        "updated_at": datetime(2026, 3, 17, 10, 0, tzinfo=UTC),
     }
 
     @asynccontextmanager
@@ -114,7 +117,9 @@ async def test_register_push_subscription_persists_current_principal_subscriptio
 
 
 @pytest.mark.asyncio
-async def test_send_test_push_notification_deletes_expired_subscriptions(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_send_test_push_notification_deletes_expired_subscriptions(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     fake_conn = FakeConn()
     fake_conn.fetch_result = [
         {
@@ -141,7 +146,9 @@ async def test_send_test_push_notification_deletes_expired_subscriptions(monkeyp
     async def fake_rls_connection(pool: object, ctx: object):
         yield fake_conn
 
-    async def fake_send(subscription: dict[str, object], payload: dict[str, object], *, config: object = None) -> WebPushSendResult:
+    async def fake_send(
+        subscription: dict[str, object], payload: dict[str, object], *, config: object = None
+    ) -> WebPushSendResult:
         if subscription["endpoint"].endswith("/expired"):
             return WebPushSendResult(ok=False, expired=True, status_code=410)
         return WebPushSendResult(ok=True, status_code=201)

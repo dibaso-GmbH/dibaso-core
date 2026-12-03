@@ -1,4 +1,5 @@
-# Dependency Review — fail PRs that introduce known-vulnerable dependencies.
+# Dependency Review — REPLACED by .github/workflows/security.yml (plan 181).
+# Runs only when repository variable CODE_SECURITY_ENABLED is "true".
 name: dependency-review
 
 on:
@@ -9,6 +10,7 @@ permissions:
 
 jobs:
   dependency-review:
+    if: vars.CODE_SECURITY_ENABLED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

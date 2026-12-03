@@ -7,6 +7,7 @@ the chance to wave it through), and the destructive DDL must never run.
 
 Requires Docker + Alembic.
 """
+
 from __future__ import annotations
 
 import json
@@ -20,10 +21,8 @@ asyncpg = pytest.importorskip("asyncpg")
 
 from alembic import command
 from alembic.config import Config
-
 from dibaso_common.db.rls import rls_connection
 from dibaso_common.security.security_context import SecurityContext
-
 from dibaso_composition.activator import build_plan
 from dibaso_composition.workflow_definitions import seed_core_workflow_definitions
 from dibaso_composition.workflow_steps import register_handlers
@@ -44,8 +43,12 @@ BAD_BUNDLE = "bad-destructive-bundle"
 
 def _ctx(tenant_id: uuid.UUID) -> SecurityContext:
     return SecurityContext(
-        subject="admin", tenant_id=tenant_id, principal_id=uuid.uuid4(),
-        principal_type="USER", roles=frozenset({"platform_admin"}), claims={},
+        subject="admin",
+        tenant_id=tenant_id,
+        principal_id=uuid.uuid4(),
+        principal_type="USER",
+        roles=frozenset({"platform_admin"}),
+        claims={},
     )
 
 
@@ -76,17 +79,25 @@ async def _drive(pool, ctx, *, max_iters: int = 40) -> None:
             return
         for task in tasks:
             await start_task_attempt(
-                pool, ctx, task_id=task["task_id"],
-                tenant_id=task["tenant_id"], executor_id="test",
+                pool,
+                ctx,
+                task_id=task["task_id"],
+                tenant_id=task["tenant_id"],
+                executor_id="test",
             )
             result = await get_executor(_task_kind(task)).execute(
-                task=task, run={}, context={}, pool=pool, ctx=ctx,
+                task=task,
+                run={},
+                context={},
+                pool=pool,
+                ctx=ctx,
             )
             if result.waiting_status:
                 async with rls_connection(pool, ctx) as conn:
                     await conn.execute(
                         "UPDATE workflow.biz_task_instance SET status=$2 WHERE task_id=$1",
-                        task["task_id"], result.waiting_status,
+                        task["task_id"],
+                        result.waiting_status,
                     )
             else:
                 await complete_task(pool, ctx, task["task_id"], result.output_json)
@@ -94,11 +105,16 @@ async def _drive(pool, ctx, *, max_iters: int = 40) -> None:
                     row = await conn.fetchrow(
                         "SELECT d.definition_yaml FROM workflow.biz_workflow_run r "
                         "JOIN workflow.biz_workflow_definition d ON d.workflow_id=r.workflow_id "
-                        "WHERE r.run_id=$1", task["run_id"],
+                        "WHERE r.run_id=$1",
+                        task["run_id"],
                     )
                 compiled = compile_workflow(row["definition_yaml"])
                 await materialize_next_tasks(
-                    pool, ctx, task["run_id"], task["tenant_id"], compiled,
+                    pool,
+                    ctx,
+                    task["run_id"],
+                    task["tenant_id"],
+                    compiled,
                 )
     raise AssertionError("DAG did not quiesce")
 
@@ -117,14 +133,19 @@ async def test_destructive_extension_denied_before_human_approval(migrated_pool)
         await conn.execute(
             "INSERT INTO platform.tenant(tenant_id, tenant_group_id, name) "
             "VALUES($1,$2,$3) ON CONFLICT DO NOTHING",
-            ctx.tenant_id, uuid.uuid4(), "T",
+            ctx.tenant_id,
+            uuid.uuid4(),
+            "T",
         )
         activation_id = uuid.uuid4()
         await conn.execute(
             "INSERT INTO platform.extension_activation "
             "(activation_id, tenant_id, bundle_id, bundle_version, status, plan_id) "
             "VALUES ($1,$2,$3,'1.0.0','IN_APPROVAL',$4)",
-            activation_id, ctx.tenant_id, BAD_BUNDLE, uuid.uuid4(),
+            activation_id,
+            ctx.tenant_id,
+            BAD_BUNDLE,
+            uuid.uuid4(),
         )
 
     await seed_core_workflow_definitions(pool, ctx)
@@ -141,15 +162,18 @@ async def test_destructive_extension_denied_before_human_approval(migrated_pool)
         "require_distinct_approver": True,
         "auto_approve": False,
         "admission_facts": plan.admission_facts or {},
-        "capsule": {"extension_id": BAD_BUNDLE, "version": "1.0.0",
-                    "digest": plan.snapshot.hash},
+        "capsule": {"extension_id": BAD_BUNDLE, "version": "1.0.0", "digest": plan.snapshot.hash},
         "production": False,
         "preview": {"passed": True, "evidence_ref": "x"},
         "quarantine_state": "DENIED",
     }
     started = await start_workflow_run(
-        pool, ctx, slug="extension-approval", input_json=run_input,
-        idempotency_key=str(activation_id), created_by=str(ctx.principal_id),
+        pool,
+        ctx,
+        slug="extension-approval",
+        input_json=run_input,
+        idempotency_key=str(activation_id),
+        created_by=str(ctx.principal_id),
     )
     run_id = started.run_id
 
@@ -165,15 +189,14 @@ async def test_destructive_extension_denied_before_human_approval(migrated_pool)
         }
         admission = await conn.fetchrow(
             "SELECT decision, reason FROM platform.extension_approval_event "
-            "WHERE activation_id=$1::uuid AND gate='static_admission'", activation_id,
+            "WHERE activation_id=$1::uuid AND gate='static_admission'",
+            activation_id,
         )
         act_status = await conn.fetchval(
             "SELECT status FROM platform.extension_activation WHERE activation_id=$1::uuid",
             activation_id,
         )
-        tenant_exists = await conn.fetchval(
-            "SELECT to_regclass('platform.tenant') IS NOT NULL"
-        )
+        tenant_exists = await conn.fetchval("SELECT to_regclass('platform.tenant') IS NOT NULL")
 
     # Admission denied; the human approval node was NEVER created.
     assert states.get("static_admission") == "COMPLETED"

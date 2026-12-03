@@ -1,18 +1,9 @@
 """Collaboration Foundation API routes."""
 
 from __future__ import annotations
-from dibaso_common.observability import log_call
 
 import uuid
 from typing import Any
-
-from fastapi import APIRouter, Depends, Query, Response
-from fastapi.responses import StreamingResponse
-
-from dibaso_common.errors import AppError
-from dibaso_common.observability import start_named_span
-from dibaso_common.security.deps import get_security_context
-from dibaso_common.security.security_context import SecurityContext
 
 from dibaso_collaboration.contracts import (
     AnnotationCreateRequest,
@@ -20,7 +11,6 @@ from dibaso_collaboration.contracts import (
     CommentCreateRequest,
     CommentResponse,
     InboxItemResponse,
-    InboxMarkReadRequest,
     ThreadCreateRequest,
     ThreadResponse,
 )
@@ -38,6 +28,12 @@ from dibaso_collaboration.services import (
     create_thread_with_event,
 )
 from dibaso_collaboration.sse import collaboration_event_stream
+from dibaso_common.errors import AppError
+from dibaso_common.observability import log_call, start_named_span
+from dibaso_common.security.deps import get_security_context
+from dibaso_common.security.security_context import SecurityContext
+from fastapi import APIRouter, Depends, Query, Response
+from fastapi.responses import StreamingResponse
 
 router = APIRouter(prefix="/v1/collab", tags=["collaboration"])
 
@@ -56,6 +52,7 @@ async def _require_pool() -> Any:
 
 
 # ── Threads ──────────────────────────────────────────────────────────────────
+
 
 @router.post("/threads", response_model=ThreadResponse, status_code=201)
 @log_call("create_thread")
@@ -81,6 +78,7 @@ async def list_threads(
 
 # ── Comments ─────────────────────────────────────────────────────────────────
 
+
 @router.post("/comments", response_model=CommentResponse, status_code=201)
 @log_call("create_comment")
 async def create_comment(
@@ -105,6 +103,7 @@ async def list_comments(
 
 # ── Annotations ──────────────────────────────────────────────────────────────
 
+
 @router.post("/annotations", response_model=AnnotationResponse, status_code=201)
 @log_call("create_annotation")
 async def create_annotation(
@@ -128,6 +127,7 @@ async def list_annotations(
 
 
 # ── Inbox ────────────────────────────────────────────────────────────────────
+
 
 @router.get("/inbox", response_model=list[InboxItemResponse])
 @log_call("list_inbox")
@@ -165,6 +165,7 @@ async def dismiss(
 
 
 # ── SSE Stream ───────────────────────────────────────────────────────────────
+
 
 @router.get("/stream")
 @log_call("collab_stream")

@@ -1,10 +1,8 @@
-
 from __future__ import annotations
 
+import core_api.main as core_main
 import httpx
 import pytest
-
-import core_api.main as core_main
 
 
 @pytest.mark.integration
@@ -17,7 +15,12 @@ async def test_customer_linkedin_spec_endpoint_returns_generated_artifacts() -> 
     assert resp.status_code == 200, resp.text
     payload = resp.json()
     assert payload["change_request"]["field"]["name"] == "linkedin_profile_url"
-    assert payload["sql_migration"]["file"].endswith("add_linkedin_profile_url_to_customer_profile_ext.sql")
+    assert payload["sql_migration"]["file"].endswith(
+        "add_linkedin_profile_url_to_customer_profile_ext.sql"
+    )
     assert payload["ui_schema_diff"]["content"]["patch"]["field"]["key"] == "linkedin_profile_url"
     assert payload["delivery_pipeline"]["migration"]["zero_downtime_eligible"] is True
-    assert payload["delivery_pipeline"]["promotion_policy"]["auto_promote_default_for_this_example"] is True
+    assert (
+        payload["delivery_pipeline"]["promotion_policy"]["auto_promote_default_for_this_example"]
+        is True
+    )

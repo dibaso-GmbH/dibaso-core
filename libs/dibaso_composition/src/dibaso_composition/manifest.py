@@ -5,14 +5,14 @@ import logging
 from pathlib import Path
 from typing import Any
 
+from dibaso_common.errors import AppError
+
 from .models import (
     CapabilityDecl,
     DependencyEdge,
     ExtensionBundle,
     ExtensionPackage,
 )
-
-from dibaso_common.errors import AppError
 
 logger = logging.getLogger(__name__)
 
@@ -63,23 +63,47 @@ def _validate_match_config(raw: dict) -> dict:
         if auto < 0.70:
             raise AppError(
                 "COMP_INVALID_THRESHOLD",
-                meta={"section": section_key, "field": "auto_merge_threshold", "value": str(auto), "constraint": "must be >= 0.70"},
+                meta={
+                    "section": section_key,
+                    "field": "auto_merge_threshold",
+                    "value": str(auto),
+                    "constraint": "must be >= 0.70",
+                },
             )
         if review >= auto:
             raise AppError(
                 "COMP_INVALID_THRESHOLD",
-                meta={"section": section_key, "field": "review_threshold", "value": str(review), "constraint": f"must be < auto_merge_threshold ({auto})"},
+                meta={
+                    "section": section_key,
+                    "field": "review_threshold",
+                    "value": str(review),
+                    "constraint": f"must be < auto_merge_threshold ({auto})",
+                },
             )
         if min_sim >= review:
             raise AppError(
                 "COMP_INVALID_THRESHOLD",
-                meta={"section": section_key, "field": "min_similarity", "value": str(min_sim), "constraint": f"must be < review_threshold ({review})"},
+                meta={
+                    "section": section_key,
+                    "field": "min_similarity",
+                    "value": str(min_sim),
+                    "constraint": f"must be < review_threshold ({review})",
+                },
             )
-        for val_name, val in [("auto_merge_threshold", auto), ("review_threshold", review), ("min_similarity", min_sim)]:
+        for val_name, val in [
+            ("auto_merge_threshold", auto),
+            ("review_threshold", review),
+            ("min_similarity", min_sim),
+        ]:
             if not (0.0 <= val <= 1.0):
                 raise AppError(
                     "COMP_INVALID_THRESHOLD",
-                    meta={"section": section_key, "field": val_name, "value": str(val), "constraint": "must be in [0.0, 1.0]"},
+                    meta={
+                        "section": section_key,
+                        "field": val_name,
+                        "value": str(val),
+                        "constraint": "must be in [0.0, 1.0]",
+                    },
                 )
 
         if auto < 0.85:

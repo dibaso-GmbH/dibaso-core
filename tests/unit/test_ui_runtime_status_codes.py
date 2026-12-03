@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import pytest
-
 from dibaso_common.errors import AppError, app_error_status_code
 
 
@@ -35,4 +34,3 @@ from dibaso_common.errors import AppError, app_error_status_code
 def test_status_code_mapping(code: str, expected: int) -> None:
     err = AppError(code, message=f"msg for {code}")
     assert app_error_status_code(err) == expected, code
-

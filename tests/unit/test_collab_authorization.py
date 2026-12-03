@@ -1,10 +1,10 @@
 """Unit tests for dibaso_collaboration.authorization."""
+
 from __future__ import annotations
 
 import uuid
 
 import pytest
-
 from dibaso_collaboration.authorization import (
     assert_mention_visibility,
     can_access_with_scope,
@@ -31,6 +31,7 @@ def _ctx(principal_type: str = "HUMAN", **overrides) -> SecurityContext:
 
 # ── resolve_principal_boundary ───────────────────────────────────────────────
 
+
 def test_human_is_internal():
     assert resolve_principal_boundary(_ctx("HUMAN")) == PrincipalBoundary.INTERNAL
 
@@ -49,6 +50,7 @@ def test_customer_is_external():
 
 # ── is_internal_principal ────────────────────────────────────────────────────
 
+
 def test_is_internal_true():
     assert is_internal_principal(_ctx("HUMAN")) is True
 
@@ -58,6 +60,7 @@ def test_is_internal_false():
 
 
 # ── can_access_with_scope ────────────────────────────────────────────────────
+
 
 def test_internal_can_access_tenant_internal():
     assert can_access_with_scope(_ctx("HUMAN"), VisibilityScope.TENANT_INTERNAL) is True
@@ -85,18 +88,30 @@ def test_can_access_with_string_scope():
 
 # ── check_visibility_inheritance ─────────────────────────────────────────────
 
+
 def test_same_scope_is_valid():
-    assert check_visibility_inheritance(VisibilityScope.GROUP_SHARED, VisibilityScope.GROUP_SHARED) is True
+    assert (
+        check_visibility_inheritance(VisibilityScope.GROUP_SHARED, VisibilityScope.GROUP_SHARED)
+        is True
+    )
 
 
 def test_stricter_scope_is_valid():
     # OWNER_CONFIDENTIAL (0) <= TENANT_INTERNAL (5) → True
-    assert check_visibility_inheritance(VisibilityScope.OWNER_CONFIDENTIAL, VisibilityScope.TENANT_INTERNAL) is True
+    assert (
+        check_visibility_inheritance(
+            VisibilityScope.OWNER_CONFIDENTIAL, VisibilityScope.TENANT_INTERNAL
+        )
+        is True
+    )
 
 
 def test_looser_scope_is_invalid():
     # TENANT_INTERNAL (5) > EXPLICIT_ACL (1) → False
-    assert check_visibility_inheritance(VisibilityScope.TENANT_INTERNAL, VisibilityScope.EXPLICIT_ACL) is False
+    assert (
+        check_visibility_inheritance(VisibilityScope.TENANT_INTERNAL, VisibilityScope.EXPLICIT_ACL)
+        is False
+    )
 
 
 def test_string_scope_values():
@@ -104,6 +119,7 @@ def test_string_scope_values():
 
 
 # ── assert_mention_visibility ────────────────────────────────────────────────
+
 
 def test_mention_internal_in_internal_scope_ok():
     # No exception — internal principal mentioned in internal thread

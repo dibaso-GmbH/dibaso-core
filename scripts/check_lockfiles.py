@@ -1,7 +1,6 @@
 #!/.venv/bin/python3
 from __future__ import annotations
 
-import re
 import sys
 import tomllib
 from pathlib import Path
@@ -22,7 +21,9 @@ def check_uv_lock() -> None:
         fail("Missing uv.lock")
     text = UV_LOCK.read_text(encoding="utf-8")
     if "bootstrap lockfile" in text.lower() or "placeholder" in text.lower():
-        fail("uv.lock is a placeholder/bootstrap file; regenerate with `uv lock` in a connected Python 3.14 environment.")
+        fail(
+            "uv.lock is a placeholder/bootstrap file; regenerate with `uv lock` in a connected Python 3.14 environment."
+        )
     try:
         data = tomllib.loads(text)
     except Exception as exc:
@@ -40,7 +41,9 @@ def check_pnpm_lock() -> None:
         fail("Missing pnpm-lock.yaml")
     text = PNPM_LOCK.read_text(encoding="utf-8")
     if "bootstrap lockfile" in text.lower() or "placeholder" in text.lower():
-        fail("pnpm-lock.yaml is a placeholder/bootstrap file; regenerate with `pnpm install` in a connected environment.")
+        fail(
+            "pnpm-lock.yaml is a placeholder/bootstrap file; regenerate with `pnpm install` in a connected environment."
+        )
     try:
         data = yaml.safe_load(text)
     except Exception as exc:

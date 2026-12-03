@@ -9,6 +9,7 @@ egress controls.
 The scan covers the composition authoring package and any module/dir named
 ``authoring`` under apps/ and libs/.
 """
+
 from __future__ import annotations
 
 import ast

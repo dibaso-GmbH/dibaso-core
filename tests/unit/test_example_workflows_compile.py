@@ -3,14 +3,13 @@
 Acts as a guard so example workflows cannot drift out of sync with
 ``NATIVE_SUPPORTED_TASK_KINDS`` or the DSL contract.
 """
+
 from __future__ import annotations
 
 from pathlib import Path
 
 import pytest
-
 from dibaso_workflows.compiler import compile as compile_workflow
-
 
 EXAMPLES_DIR = Path(__file__).resolve().parents[2] / "examples" / "workflows"
 
@@ -31,8 +30,7 @@ def test_example_workflow_compiles(path: Path) -> None:
     for node in compiled.nodes.values():
         if isinstance(node, TaskNode):
             assert node.task_kind in NATIVE_SUPPORTED_TASK_KINDS, (
-                f"{path.name}: task {node.node_key!r} uses unsupported kind "
-                f"{node.task_kind!r}"
+                f"{path.name}: task {node.node_key!r} uses unsupported kind {node.task_kind!r}"
             )
 
 

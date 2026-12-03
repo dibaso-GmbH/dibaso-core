@@ -1,16 +1,15 @@
 """Unit tests for the suite runner manifest parser."""
+
 from __future__ import annotations
 
 import json
 from pathlib import Path
 
 import pytest
-
 from dibaso_testkit.suite_runner.manifest import (
     ManifestValidationError,
     parse_manifest,
 )
-
 
 VALID_MANIFEST = {
     "schema": "dibaso-suite-manifest/v1",
@@ -126,7 +125,9 @@ def test_manifest_rejects_test_missing_command() -> None:
 def test_customer_master_data_pack_manifest_parses() -> None:
     """The example bundle suite manifest should be valid."""
     repo_root = Path(__file__).resolve().parents[2]
-    manifest_path = repo_root / "examples" / "customer_master_data_pack" / "tests" / "suite_manifest.json"
+    manifest_path = (
+        repo_root / "examples" / "customer_master_data_pack" / "tests" / "suite_manifest.json"
+    )
     if not manifest_path.exists():
         pytest.skip("Suite manifest not found")
     manifest = parse_manifest(manifest_path)

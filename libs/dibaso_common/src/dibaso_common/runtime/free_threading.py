@@ -44,7 +44,6 @@ def explain_threading_mode() -> str:
     return ", ".join(parts)
 
 
-
 def is_free_threaded() -> bool:
     """Backward-compatible helper returning whether the interpreter is running without the GIL."""
     mode = detect_threading_mode()

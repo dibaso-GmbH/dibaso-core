@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import logging
 from collections import defaultdict
-from heapq import heappush, heappop
+from heapq import heappop, heappush
 
 from dibaso_common.observability import start_named_span
 
@@ -11,7 +11,9 @@ from .models import Conflict, ExtensionBundle, ExtensionPackage
 logger = logging.getLogger(__name__)
 
 
-def resolve_order(packages: list[ExtensionPackage], bundle: ExtensionBundle) -> tuple[list[str], list[Conflict]]:
+def resolve_order(
+    packages: list[ExtensionPackage], bundle: ExtensionBundle
+) -> tuple[list[str], list[Conflict]]:
     with start_named_span(
         "composition.planner.resolve_order",
         attributes={"dibaso.bundle_id": bundle.bundle_id, "dibaso.package_count": len(packages)},
@@ -19,7 +21,9 @@ def resolve_order(packages: list[ExtensionPackage], bundle: ExtensionBundle) -> 
         return _resolve_order_impl(packages, bundle)
 
 
-def _resolve_order_impl(packages: list[ExtensionPackage], bundle: ExtensionBundle) -> tuple[list[str], list[Conflict]]:
+def _resolve_order_impl(
+    packages: list[ExtensionPackage], bundle: ExtensionBundle
+) -> tuple[list[str], list[Conflict]]:
     pkg_map = {p.extension_id: p for p in packages}
     edges: dict[str, set[str]] = defaultdict(set)
     indeg: dict[str, int] = {p.extension_id: 0 for p in packages}

@@ -1,28 +1,29 @@
 from __future__ import annotations
-from dibaso_common.observability import log_call
 
 import json
 import uuid
 from dataclasses import dataclass
 from typing import Literal
 
+from dibaso_common.errors import AppError
+from dibaso_common.observability import current_request_id, current_trace_id, log_call
 from dibaso_common.optional_deps import asyncpg
+from dibaso_common.security.deps import get_security_context
+from dibaso_common.security.security_context import SecurityContext
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
-from dibaso_common.errors import AppError
-from dibaso_common.observability import current_request_id, current_trace_id
-from dibaso_common.security.deps import get_security_context
-from dibaso_common.security.security_context import SecurityContext
-from .rust_hooks import ContactNormalization, get_contact_normalizer, PlaceAliasResolverPy
 from .match_scoring import (
     MatchConfig,
-    score_name,
-    score_address,
     route_match,
+    score_address,
+    score_name,
 )
+from .rust_hooks import ContactNormalization, PlaceAliasResolverPy, get_contact_normalizer
 
-router = APIRouter(prefix="/v1/examples/master-data", tags=["examples", "master-data"])  # allowed-prefix-dup: disjoint endpoints under shared base
+router = APIRouter(
+    prefix="/v1/examples/master-data", tags=["examples", "master-data"]
+)  # allowed-prefix-dup: disjoint endpoints under shared base
 
 
 class ContactCreateRequest(BaseModel):
@@ -197,7 +198,9 @@ async def create_or_merge_contact(
     best_result = None
     best_combined = 0.0
 
-    input_given_tokens = [{"token": t.token, "is_initial": t.is_initial} for t in norm.given_name_tokens]
+    input_given_tokens = [
+        {"token": t.token, "is_initial": t.is_initial} for t in norm.given_name_tokens
+    ]
 
     for cand in candidates:
         cand_given = cand["given_name_tokens"] or []
@@ -371,7 +374,9 @@ async def force_create_contact(
         list(norm.phonetic_tokens),
         norm.surname_norm,
         norm.given_names_norm,
-        json.dumps([{"token": t.token, "is_initial": t.is_initial} for t in norm.given_name_tokens]),
+        json.dumps(
+            [{"token": t.token, "is_initial": t.is_initial} for t in norm.given_name_tokens]
+        ),
         norm.surname_cologne,
         norm.title or None,
     )

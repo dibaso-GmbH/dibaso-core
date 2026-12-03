@@ -12,7 +12,6 @@ state moves (e.g. ``APPROVED → STAGED``, ``STAGED → ACTIVE``); the in-memory
 record lives in ``platform.extension_approval_event`` and ``biz_run_event``.
 """
 
-
 from __future__ import annotations
 
 import datetime as _dt
@@ -28,9 +27,9 @@ from .states import (
 )
 
 # Rollback dispositions per artifact kind.
-ROLLBACK_UNLOAD_IMMEDIATE = "unload_immediate"   # UI / i18n / MCP diffs
-ROLLBACK_LEAVE_DORMANT = "leave_dormant"          # additive DB schema
-ROLLBACK_MANUAL_REQUIRED = "manual_required"      # destructive DB — never auto
+ROLLBACK_UNLOAD_IMMEDIATE = "unload_immediate"  # UI / i18n / MCP diffs
+ROLLBACK_LEAVE_DORMANT = "leave_dormant"  # additive DB schema
+ROLLBACK_MANUAL_REQUIRED = "manual_required"  # destructive DB — never auto
 
 _ARTIFACT_ROLLBACK_DISPOSITION: dict[str, str] = {
     "ui": ROLLBACK_UNLOAD_IMMEDIATE,
@@ -69,9 +68,7 @@ class HealthContract:
 
         breaches: list[str] = []
         if metrics.get("error_rate", 0.0) > self.max_error_rate:
-            breaches.append(
-                f"error_rate {metrics['error_rate']} > {self.max_error_rate}"
-            )
+            breaches.append(f"error_rate {metrics['error_rate']} > {self.max_error_rate}")
         if metrics.get("p95_latency_ms", 0.0) > self.max_p95_latency_ms:
             breaches.append(
                 f"p95_latency_ms {metrics['p95_latency_ms']} > {self.max_p95_latency_ms}"
@@ -84,7 +81,7 @@ class HealthContract:
 
 
 def _now() -> str:
-    return _dt.datetime.now(_dt.timezone.utc).isoformat()
+    return _dt.datetime.now(_dt.UTC).isoformat()
 
 
 @dataclass(slots=True)
@@ -166,7 +163,9 @@ class ExtensionLifecycle:
 
     # -- health / quarantine ----------------------------------------------
 
-    def evaluate_health(self, metrics: dict[str, float], *, requester: str = "health-monitor") -> bool:
+    def evaluate_health(
+        self, metrics: dict[str, float], *, requester: str = "health-monitor"
+    ) -> bool:
         """Auto-quarantine if the health contract is breached while live.
 
         Returns ``True`` if a quarantine was triggered.

@@ -8,9 +8,8 @@ instrumentation.
 from __future__ import annotations
 
 import logging
-import time
+from collections.abc import Generator
 from contextlib import contextmanager
-from typing import Any, Generator
 
 try:
     from prometheus_client import Counter, Histogram
@@ -71,13 +70,14 @@ SUITE_RUN_DURATION_SECONDS = (
 # Span helpers
 # ---------------------------------------------------------------------------
 
+
 @contextmanager
 def activation_span(
     activation_id: str,
     bundle_id: str,
     *,
     tenant_id: str | None = None,
-) -> Generator[None, None, None]:
+) -> Generator[None]:
     """Wrap the full activation execution in an OTel span."""
     with start_named_span(
         "composition.activation.execute",
@@ -94,7 +94,7 @@ def activation_span(
 def migration_span(
     activation_id: str,
     bundle_id: str,
-) -> Generator[None, None, None]:
+) -> Generator[None]:
     """Wrap migration execution in an OTel span."""
     with start_named_span(
         "composition.activation.migrations",
@@ -110,7 +110,7 @@ def migration_span(
 def suite_run_span(
     activation_id: str,
     bundle_id: str,
-) -> Generator[None, None, None]:
+) -> Generator[None]:
     """Wrap suite run in an OTel span."""
     with start_named_span(
         "composition.activation.suite_run",
@@ -127,7 +127,7 @@ def snapshot_publish_span(
     activation_id: str,
     bundle_id: str,
     snapshot_id: str,
-) -> Generator[None, None, None]:
+) -> Generator[None]:
     """Wrap snapshot publication in an OTel span."""
     with start_named_span(
         "composition.activation.snapshot_publish",
@@ -143,7 +143,7 @@ def snapshot_publish_span(
 @contextmanager
 def plan_creation_span(
     bundle_id: str,
-) -> Generator[None, None, None]:
+) -> Generator[None]:
     """Wrap activation plan creation in an OTel span."""
     with start_named_span(
         "composition.plan.create",
@@ -157,6 +157,7 @@ def plan_creation_span(
 # ---------------------------------------------------------------------------
 # Metric recording helpers
 # ---------------------------------------------------------------------------
+
 
 def record_activation_attempt(bundle_id: str, status: str) -> None:
     if ACTIVATION_ATTEMPTS_TOTAL:
@@ -181,6 +182,7 @@ def record_suite_run_duration(bundle_id: str, duration: float) -> None:
 # ---------------------------------------------------------------------------
 # Structured logging helper
 # ---------------------------------------------------------------------------
+
 
 def log_activation_transition(
     activation_id: str,

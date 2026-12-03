@@ -4,6 +4,7 @@ Require Docker (``pg_env``) + Alembic. Apply migration 0008 and exercise the
 event-key idempotency guard, ``materialize_next_tasks`` progression, and the
 cancellation gate.
 """
+
 from __future__ import annotations
 
 import uuid
@@ -14,11 +15,9 @@ import pytest
 alembic = pytest.importorskip("alembic")
 asyncpg = pytest.importorskip("asyncpg")
 
+import yaml
 from alembic import command
 from alembic.config import Config
-
-import yaml
-
 from dibaso_common.db.rls import rls_connection
 from dibaso_common.security.security_context import SecurityContext
 from dibaso_workflows.compiler import compile as compile_workflow
@@ -30,27 +29,43 @@ from dibaso_workflows.scheduler import (
     request_run_cancellation,
 )
 
-
-_LINEAR_YAML = yaml.dump({
-    "nodes": [
-        {"node_type": "task", "node_key": "step_1",
-         "task_kind": "system_step", "actor_kind": "SYSTEM"},
-        {"node_type": "task", "node_key": "step_2",
-         "task_kind": "system_step", "actor_kind": "SYSTEM"},
-        {"node_type": "task", "node_key": "step_3",
-         "task_kind": "system_step", "actor_kind": "SYSTEM"},
-    ],
-    "edges": [
-        {"from_node": "step_1", "to_node": "step_2"},
-        {"from_node": "step_2", "to_node": "step_3"},
-    ],
-})
+_LINEAR_YAML = yaml.dump(
+    {
+        "nodes": [
+            {
+                "node_type": "task",
+                "node_key": "step_1",
+                "task_kind": "system_step",
+                "actor_kind": "SYSTEM",
+            },
+            {
+                "node_type": "task",
+                "node_key": "step_2",
+                "task_kind": "system_step",
+                "actor_kind": "SYSTEM",
+            },
+            {
+                "node_type": "task",
+                "node_key": "step_3",
+                "task_kind": "system_step",
+                "actor_kind": "SYSTEM",
+            },
+        ],
+        "edges": [
+            {"from_node": "step_1", "to_node": "step_2"},
+            {"from_node": "step_2", "to_node": "step_3"},
+        ],
+    }
+)
 
 
 def _ctx(tenant_id: uuid.UUID) -> SecurityContext:
     return SecurityContext(
-        subject="test", tenant_id=tenant_id, principal_id=None,
-        principal_type="AGENT", roles=frozenset({"agent_identity"}),
+        subject="test",
+        tenant_id=tenant_id,
+        principal_id=None,
+        principal_type="AGENT",
+        roles=frozenset({"agent_identity"}),
         claims={},
     )
 
@@ -79,20 +94,26 @@ async def _seed_run(pool, tenant_id: uuid.UUID) -> tuple[uuid.UUID, uuid.UUID]:
         await conn.execute(
             "INSERT INTO platform.tenant(tenant_id, tenant_group_id, name) "
             "VALUES($1, $2, $3) ON CONFLICT DO NOTHING",
-            tenant_id, uuid.uuid4(), "T",
+            tenant_id,
+            uuid.uuid4(),
+            "T",
         )
         await conn.execute(
             "INSERT INTO workflow.biz_workflow_definition "
             "(tenant_id, workflow_id, slug, version, version_ordinal, "
             " enabled, definition_yaml, definition_hash, source_kind, created_by) "
             "VALUES ($1, $2, 'lin', '1', 1, true, $3, 'h', 'CORE', 't')",
-            tenant_id, workflow_id, _LINEAR_YAML,
+            tenant_id,
+            workflow_id,
+            _LINEAR_YAML,
         )
         await conn.execute(
             "INSERT INTO workflow.biz_workflow_run "
             "(tenant_id, run_id, workflow_id, slug, version, status, trigger_kind, created_by) "
             "VALUES ($1, $2, $3, 'lin', '1', 'RUNNING', 'MANUAL', 't')",
-            tenant_id, run_id, workflow_id,
+            tenant_id,
+            run_id,
+            workflow_id,
         )
     return workflow_id, run_id
 
@@ -103,37 +124,56 @@ async def test_migration_0008_adds_native_engine_columns(migrated_pg):
     pg_env, _ = migrated_pg
     conn = await pg_env.connect()
     try:
-        run_cols = {r["column_name"] for r in await conn.fetch(
-            "SELECT column_name FROM information_schema.columns "
-            "WHERE table_schema='workflow' AND table_name='biz_workflow_run'"
-        )}
-        for required in ("runtime", "interpreter_version",
-                         "cancellation_requested_at", "cancellation_requested_by"):
+        run_cols = {
+            r["column_name"]
+            for r in await conn.fetch(
+                "SELECT column_name FROM information_schema.columns "
+                "WHERE table_schema='workflow' AND table_name='biz_workflow_run'"
+            )
+        }
+        for required in (
+            "runtime",
+            "interpreter_version",
+            "cancellation_requested_at",
+            "cancellation_requested_by",
+        ):
             assert required in run_cols, f"missing {required}"
 
-        task_cols = {r["column_name"] for r in await conn.fetch(
-            "SELECT column_name FROM information_schema.columns "
-            "WHERE table_schema='workflow' AND table_name='biz_task_instance'"
-        )}
+        task_cols = {
+            r["column_name"]
+            for r in await conn.fetch(
+                "SELECT column_name FROM information_schema.columns "
+                "WHERE table_schema='workflow' AND table_name='biz_task_instance'"
+            )
+        }
         assert "cancel_requested" in task_cols
 
-        attempt_cols = {r["column_name"] for r in await conn.fetch(
-            "SELECT column_name FROM information_schema.columns "
-            "WHERE table_schema='workflow' AND table_name='biz_task_attempt'"
-        )}
+        attempt_cols = {
+            r["column_name"]
+            for r in await conn.fetch(
+                "SELECT column_name FROM information_schema.columns "
+                "WHERE table_schema='workflow' AND table_name='biz_task_attempt'"
+            )
+        }
         assert "last_heartbeat_at" in attempt_cols
         assert "heartbeat_timeout_seconds" in attempt_cols
 
-        event_cols = {r["column_name"] for r in await conn.fetch(
-            "SELECT column_name FROM information_schema.columns "
-            "WHERE table_schema='workflow' AND table_name='biz_run_event'"
-        )}
+        event_cols = {
+            r["column_name"]
+            for r in await conn.fetch(
+                "SELECT column_name FROM information_schema.columns "
+                "WHERE table_schema='workflow' AND table_name='biz_run_event'"
+            )
+        }
         for required in ("event_key", "source_engine", "node_key", "attempt_no"):
             assert required in event_cols, f"missing {required}"
 
-        idxs = {r["indexname"] for r in await conn.fetch(
-            "SELECT indexname FROM pg_indexes WHERE schemaname='workflow'"
-        )}
+        idxs = {
+            r["indexname"]
+            for r in await conn.fetch(
+                "SELECT indexname FROM pg_indexes WHERE schemaname='workflow'"
+            )
+        }
         assert "uq_biz_run_event_event_key" in idxs
     finally:
         await conn.close()
@@ -149,16 +189,24 @@ async def test_event_key_idempotency_drops_duplicate(migrated_pg):
 
     ek = format_event_key(run_id, "step_1", 0, "TASK_QUEUED")
     first = await emit_run_event(
-        pool, ctx,
-        tenant_id=tenant_id, run_id=run_id,
-        event_type="TASK_QUEUED", event_key=ek,
-        node_key="step_1", attempt_no=0,
+        pool,
+        ctx,
+        tenant_id=tenant_id,
+        run_id=run_id,
+        event_type="TASK_QUEUED",
+        event_key=ek,
+        node_key="step_1",
+        attempt_no=0,
     )
     second = await emit_run_event(
-        pool, ctx,
-        tenant_id=tenant_id, run_id=run_id,
-        event_type="TASK_QUEUED", event_key=ek,
-        node_key="step_1", attempt_no=0,
+        pool,
+        ctx,
+        tenant_id=tenant_id,
+        run_id=run_id,
+        event_type="TASK_QUEUED",
+        event_key=ek,
+        node_key="step_1",
+        attempt_no=0,
     )
     assert first is not None
     assert second is None
@@ -179,7 +227,8 @@ async def test_materialize_next_tasks_progresses_linear_dag(migrated_pg):
     async with rls_connection(pool, ctx) as conn:
         await conn.execute(
             "UPDATE workflow.biz_task_instance SET status='COMPLETED' "
-            "WHERE run_id = $1 AND node_key = 'step_1'", run_id,
+            "WHERE run_id = $1 AND node_key = 'step_1'",
+            run_id,
         )
     inserted = await materialize_next_tasks(pool, ctx, run_id, tenant_id, compiled)
     assert inserted == ["step_2"]

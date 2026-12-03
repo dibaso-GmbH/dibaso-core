@@ -2,20 +2,16 @@
 
 from __future__ import annotations
 
-
 import hashlib
 import json
 from pathlib import Path
 from uuid import UUID
 
 import yaml
-
 from dibaso_common.errors import AppError
 from dibaso_query_contracts.models import (
     BundleMode,
     FieldClassification,
-    OwnerKind,
-    ProjectionMode,
     QueryClass,
     QueryContract,
     VisibilityScope,
@@ -109,42 +105,51 @@ def auto_generate_specs(
     sort = sort_key or pk_columns[0]
 
     # Lookup: by PK
-    pk_where = " AND ".join(f"{pk} = ${i+1}" for i, pk in enumerate(pk_columns))
-    specs.append(QuerySpecV1(
-        query_key=f"{table_fqn}/lookup",
-        query_class=QueryClass.LOOKUP,
-        table_fqn=table_fqn,
-        sql_template=f"SELECT {cols} FROM {table_fqn} WHERE {pk_where}",
-        param_spec=[{"name": pk, "type": "uuid"} for pk in pk_columns],
-        classification=classification,
-        visibility_scope=visibility_scope,
-        source=QuerySpecSource.AUTO_GENERATED,
-    ))
+    pk_where = " AND ".join(f"{pk} = ${i + 1}" for i, pk in enumerate(pk_columns))
+    specs.append(
+        QuerySpecV1(
+            query_key=f"{table_fqn}/lookup",
+            query_class=QueryClass.LOOKUP,
+            table_fqn=table_fqn,
+            sql_template=f"SELECT {cols} FROM {table_fqn} WHERE {pk_where}",
+            param_spec=[{"name": pk, "type": "uuid"} for pk in pk_columns],
+            classification=classification,
+            visibility_scope=visibility_scope,
+            source=QuerySpecSource.AUTO_GENERATED,
+        )
+    )
 
     # Detail: all queryable columns by PK
-    specs.append(QuerySpecV1(
-        query_key=f"{table_fqn}/detail",
-        query_class=QueryClass.DETAIL,
-        table_fqn=table_fqn,
-        sql_template=f"SELECT {cols} FROM {table_fqn} WHERE {pk_where}",
-        param_spec=[{"name": pk, "type": "uuid"} for pk in pk_columns],
-        classification=classification,
-        visibility_scope=visibility_scope,
-        source=QuerySpecSource.AUTO_GENERATED,
-    ))
+    specs.append(
+        QuerySpecV1(
+            query_key=f"{table_fqn}/detail",
+            query_class=QueryClass.DETAIL,
+            table_fqn=table_fqn,
+            sql_template=f"SELECT {cols} FROM {table_fqn} WHERE {pk_where}",
+            param_spec=[{"name": pk, "type": "uuid"} for pk in pk_columns],
+            classification=classification,
+            visibility_scope=visibility_scope,
+            source=QuerySpecSource.AUTO_GENERATED,
+        )
+    )
 
     # List: paginated
     n = len(pk_columns)
-    specs.append(QuerySpecV1(
-        query_key=f"{table_fqn}/list",
-        query_class=QueryClass.LIST,
-        table_fqn=table_fqn,
-        sql_template=f"SELECT {cols} FROM {table_fqn} ORDER BY {sort} LIMIT ${n+1} OFFSET ${n+2}",
-        param_spec=[{"name": "limit", "type": "integer"}, {"name": "offset", "type": "integer"}],
-        classification=classification,
-        visibility_scope=visibility_scope,
-        source=QuerySpecSource.AUTO_GENERATED,
-    ))
+    specs.append(
+        QuerySpecV1(
+            query_key=f"{table_fqn}/list",
+            query_class=QueryClass.LIST,
+            table_fqn=table_fqn,
+            sql_template=f"SELECT {cols} FROM {table_fqn} ORDER BY {sort} LIMIT ${n + 1} OFFSET ${n + 2}",
+            param_spec=[
+                {"name": "limit", "type": "integer"},
+                {"name": "offset", "type": "integer"},
+            ],
+            classification=classification,
+            visibility_scope=visibility_scope,
+            source=QuerySpecSource.AUTO_GENERATED,
+        )
+    )
 
     return specs
 
@@ -185,10 +190,13 @@ def compile_all(
     for spec in specs:
         ordinal = versions.get(spec.query_key, 0) + 1
         versions[spec.query_key] = ordinal
-        contracts.append(compile_spec(
-            spec, effective_snapshot_id,
-            version_ordinal=ordinal,
-            bundle_mode=bundle_mode,
-        ))
+        contracts.append(
+            compile_spec(
+                spec,
+                effective_snapshot_id,
+                version_ordinal=ordinal,
+                bundle_mode=bundle_mode,
+            )
+        )
 
     return contracts

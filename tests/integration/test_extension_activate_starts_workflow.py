@@ -5,6 +5,7 @@ to completion, and the run pauses at the human approval node.
 Requires Docker (``pg_env``) + Alembic. The full approve → stage → promote →
 ACTIVE path is covered by the F1 good-path e2e.
 """
+
 from __future__ import annotations
 
 import json
@@ -16,17 +17,15 @@ import pytest
 alembic = pytest.importorskip("alembic")
 asyncpg = pytest.importorskip("asyncpg")
 
+import dibaso_composition.api as comp_api
 from alembic import command
 from alembic.config import Config
-
 from dibaso_common.db.rls import rls_connection
 from dibaso_common.security.security_context import SecurityContext
-
-import dibaso_composition.api as comp_api
 from dibaso_composition.api import ActivateRequest, activate
 from dibaso_composition.workflow_steps import register_handlers
-from dibaso_workflows.executors import get_executor
 from dibaso_workflows.compiler import compile as compile_workflow
+from dibaso_workflows.executors import get_executor
 from dibaso_workflows.scheduler import (
     claim_ready_tasks,
     complete_task,
@@ -79,18 +78,26 @@ async def _drive_until_quiescent(pool, ctx, *, max_iters: int = 40) -> None:
             return
         for task in tasks:
             await start_task_attempt(
-                pool, ctx, task_id=task["task_id"],
-                tenant_id=task["tenant_id"], executor_id="test",
+                pool,
+                ctx,
+                task_id=task["task_id"],
+                tenant_id=task["tenant_id"],
+                executor_id="test",
             )
             executor = get_executor(_task_kind(task))
             result = await executor.execute(
-                task=task, run={}, context={}, pool=pool, ctx=ctx,
+                task=task,
+                run={},
+                context={},
+                pool=pool,
+                ctx=ctx,
             )
             if result.waiting_status:
                 async with rls_connection(pool, ctx) as conn:
                     await conn.execute(
                         "UPDATE workflow.biz_task_instance SET status=$2 WHERE task_id=$1",
-                        task["task_id"], result.waiting_status,
+                        task["task_id"],
+                        result.waiting_status,
                     )
             else:
                 await complete_task(pool, ctx, task["task_id"], result.output_json)
@@ -98,11 +105,16 @@ async def _drive_until_quiescent(pool, ctx, *, max_iters: int = 40) -> None:
                     row = await conn.fetchrow(
                         "SELECT d.definition_yaml FROM workflow.biz_workflow_run r "
                         "JOIN workflow.biz_workflow_definition d ON d.workflow_id=r.workflow_id "
-                        "WHERE r.run_id=$1", task["run_id"],
+                        "WHERE r.run_id=$1",
+                        task["run_id"],
                     )
                 compiled = compile_workflow(row["definition_yaml"])
                 await materialize_next_tasks(
-                    pool, ctx, task["run_id"], task["tenant_id"], compiled,
+                    pool,
+                    ctx,
+                    task["run_id"],
+                    task["tenant_id"],
+                    compiled,
                 )
     raise AssertionError("DAG did not quiesce within max_iters")
 
@@ -112,7 +124,9 @@ async def _seed_tenant(pool, ctx) -> None:
         await conn.execute(
             "INSERT INTO platform.tenant(tenant_id, tenant_group_id, name) "
             "VALUES($1, $2, $3) ON CONFLICT DO NOTHING",
-            ctx.tenant_id, uuid.uuid4(), "T",
+            ctx.tenant_id,
+            uuid.uuid4(),
+            "T",
         )
 
 
@@ -136,7 +150,8 @@ async def test_activate_starts_and_links_approval_workflow(migrated_pool, monkey
     async with rls_connection(pool, ctx) as conn:
         act = await conn.fetchrow(
             "SELECT status, workflow_run_id FROM platform.extension_activation "
-            "WHERE activation_id=$1::uuid", activation_id,
+            "WHERE activation_id=$1::uuid",
+            activation_id,
         )
         run = await conn.fetchrow(
             "SELECT status, input_json FROM workflow.biz_workflow_run WHERE run_id=$1",
@@ -155,9 +170,7 @@ async def test_activate_starts_and_links_approval_workflow(migrated_pool, monkey
 
 @pytest.mark.integration
 @pytest.mark.asyncio
-async def test_deterministic_gates_run_then_pause_at_human_approval(
-    migrated_pool, monkeypatch
-):
+async def test_deterministic_gates_run_then_pause_at_human_approval(migrated_pool, monkeypatch):
     pool = migrated_pool
     ctx = _ctx(uuid.uuid4())
     await _seed_tenant(pool, ctx)
@@ -184,7 +197,8 @@ async def test_deterministic_gates_run_then_pause_at_human_approval(
             r["gate"]
             for r in await conn.fetch(
                 "SELECT gate FROM platform.extension_approval_event "
-                "WHERE activation_id=$1::uuid ORDER BY created_at", activation_id,
+                "WHERE activation_id=$1::uuid ORDER BY created_at",
+                activation_id,
             )
         ]
 

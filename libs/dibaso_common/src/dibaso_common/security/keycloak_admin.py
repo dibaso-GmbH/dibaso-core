@@ -23,8 +23,9 @@ Env vars (all optional except in `keycloak` auth mode):
 from __future__ import annotations
 
 import time
+from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Any, Mapping, Protocol
+from typing import Any, Protocol
 
 import httpx
 
@@ -81,7 +82,7 @@ def load_admin_config() -> KeycloakAdminConfig:
     ttl_raw = get_setting("KEYCLOAK_ACTION_LINK_TTL", 3600)
     try:
         ttl = int(ttl_raw)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         ttl = 3600
     return KeycloakAdminConfig(
         base_url=base,
@@ -196,7 +197,9 @@ class KeycloakAdminClient:
         headers = await self._auth_headers()
         headers.update(kwargs.pop("headers", {}))
         try:
-            r = await self._http().request(method, f"{self.admin_base}{path}", headers=headers, **kwargs)
+            r = await self._http().request(
+                method, f"{self.admin_base}{path}", headers=headers, **kwargs
+            )
         except httpx.HTTPError as e:
             raise AppError("SETTINGS_KEYCLOAK_UNAVAILABLE", meta={"detail": str(e)}) from e
         # If admin token expired mid-flight, invalidate cache and let caller retry once.

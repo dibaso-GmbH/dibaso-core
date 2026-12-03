@@ -13,7 +13,6 @@ See ``_devel/010_execution_plan.yaml``.
 
 from __future__ import annotations
 
-
 from .alias_service import AliasService
 from .bootstrap import bootstrap_ui_runtime
 from .captcha_service import CaptchaService
@@ -21,14 +20,14 @@ from .collision_guard import assert_no_route_collisions
 from .default_card_view import build_default_card_view
 from .delete_service import DeleteEntityRegistration, DeletePreviewResult, DeleteService
 from .etag import canonical_json, compute_etag
-from .omnibar import OmnibarService
-from .omnibar_router import build_omnibar_router
 from .fk_discovery import (
     APPEND_ONLY_TABLES,
     discover_fk_children,
     discover_fk_children_for_rewrite,
     ensure_deferrable_fks,
 )
+from .omnibar import OmnibarService
+from .omnibar_router import build_omnibar_router
 from .policy import AllowAllPolicy, DenyAllPolicy, EntityPolicy
 from .prefs_service import (
     PreferencesService,

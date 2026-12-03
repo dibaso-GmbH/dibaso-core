@@ -13,6 +13,7 @@ Usage::
     .venv/bin/python3 scripts/audit_readme_dates.py
     .venv/bin/python3 scripts/audit_readme_dates.py --fix
 """
+
 from __future__ import annotations
 
 import argparse

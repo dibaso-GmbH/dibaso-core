@@ -98,6 +98,4 @@ def upgrade() -> None:
 def downgrade() -> None:
     op.execute("DROP TABLE IF EXISTS platform.extension_approval_event")
     op.execute("DROP INDEX IF EXISTS platform.idx_extension_activation_workflow_run")
-    op.execute(
-        "ALTER TABLE platform.extension_activation DROP COLUMN IF EXISTS workflow_run_id"
-    )
+    op.execute("ALTER TABLE platform.extension_activation DROP COLUMN IF EXISTS workflow_run_id")

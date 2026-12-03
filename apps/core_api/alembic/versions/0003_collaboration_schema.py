@@ -13,12 +13,13 @@ Creates the full Collaboration Foundation data model:
 All DDL is idempotent (IF NOT EXISTS / ADD COLUMN IF NOT EXISTS) so this
 migration is safe to run on databases bootstrapped by initdb/01_base.sql.
 """
+
 from __future__ import annotations
 
 from alembic import op
 
-revision = '0003'
-down_revision = '0002'
+revision = "0003"
+down_revision = "0002"
 branch_labels = None
 depends_on = None
 
@@ -163,7 +164,9 @@ def upgrade() -> None:
         updated_at       timestamptz NOT NULL DEFAULT now()
     );
     """)
-    op.execute("CREATE INDEX IF NOT EXISTS idx_collab_thread_resource ON collab.thread (tenant_id, resource_urn);")
+    op.execute(
+        "CREATE INDEX IF NOT EXISTS idx_collab_thread_resource ON collab.thread (tenant_id, resource_urn);"
+    )
     op.execute("ALTER TABLE collab.thread ENABLE ROW LEVEL SECURITY;")
     op.execute("""
     DO $$ BEGIN
@@ -194,7 +197,9 @@ def upgrade() -> None:
         updated_at           timestamptz NOT NULL DEFAULT now()
     );
     """)
-    op.execute("CREATE INDEX IF NOT EXISTS idx_collab_comment_thread ON collab.comment (thread_id, created_at);")
+    op.execute(
+        "CREATE INDEX IF NOT EXISTS idx_collab_comment_thread ON collab.comment (thread_id, created_at);"
+    )
     op.execute("ALTER TABLE collab.comment ENABLE ROW LEVEL SECURITY;")
     op.execute("""
     DO $$ BEGIN
@@ -229,7 +234,9 @@ def upgrade() -> None:
         updated_at           timestamptz NOT NULL DEFAULT now()
     );
     """)
-    op.execute("CREATE INDEX IF NOT EXISTS idx_collab_annotation_resource ON collab.annotation (tenant_id, resource_urn);")
+    op.execute(
+        "CREATE INDEX IF NOT EXISTS idx_collab_annotation_resource ON collab.annotation (tenant_id, resource_urn);"
+    )
     op.execute("ALTER TABLE collab.annotation ENABLE ROW LEVEL SECURITY;")
     op.execute("""
     DO $$ BEGIN
@@ -260,7 +267,9 @@ def upgrade() -> None:
         trace_id             text        NULL
     );
     """)
-    op.execute("CREATE INDEX IF NOT EXISTS idx_collab_notification_event_tenant ON collab.notification_event (tenant_id, time DESC);")
+    op.execute(
+        "CREATE INDEX IF NOT EXISTS idx_collab_notification_event_tenant ON collab.notification_event (tenant_id, time DESC);"
+    )
     op.execute("ALTER TABLE collab.notification_event ENABLE ROW LEVEL SECURITY;")
     op.execute("""
     DO $$ BEGIN
@@ -290,7 +299,9 @@ def upgrade() -> None:
         updated_at      timestamptz NOT NULL DEFAULT now()
     );
     """)
-    op.execute("CREATE INDEX IF NOT EXISTS idx_collab_notification_inbox_principal ON collab.notification_inbox (tenant_id, principal_id, delivery_state);")
+    op.execute(
+        "CREATE INDEX IF NOT EXISTS idx_collab_notification_inbox_principal ON collab.notification_inbox (tenant_id, principal_id, delivery_state);"
+    )
     op.execute("ALTER TABLE collab.notification_inbox ENABLE ROW LEVEL SECURITY;")
     op.execute("""
     DO $$ BEGIN

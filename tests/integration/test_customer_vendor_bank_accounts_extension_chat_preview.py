@@ -1,9 +1,8 @@
 from __future__ import annotations
 
+import agent_api.main as agent_main
 import httpx
 import pytest
-
-import agent_api.main as agent_main
 
 
 @pytest.mark.integration
@@ -23,4 +22,7 @@ async def test_customer_vendor_bank_accounts_from_prompt_returns_preview() -> No
     assert payload["status"] == "preview_ready"
     preview = payload["preview"]
     assert preview["change_request"]["scope"] == "master_data_only"
-    assert preview["delivery_pipeline"]["promotion_policy"]["auto_promote_default_for_this_example"] is False
+    assert (
+        preview["delivery_pipeline"]["promotion_policy"]["auto_promote_default_for_this_example"]
+        is False
+    )

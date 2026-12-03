@@ -80,7 +80,9 @@ def test_unregister_removes_tab_clean_uninstall() -> None:
 
 def test_unmatched_form_is_noop() -> None:
     overlay = UiDiffOverlay()
-    overlay.register_diff("x", {"form": "vendor_detail", "patch": {"action": "add_tab", "tab": {"key": "z"}}})
+    overlay.register_diff(
+        "x", {"form": "vendor_detail", "patch": {"action": "add_tab", "tab": {"key": "z"}}}
+    )
     result = overlay.apply_card_view("customer", _base_card_view())
     assert [t["key"] for t in result["tabs"]] == ["general"]
 

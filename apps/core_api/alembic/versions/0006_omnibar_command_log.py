@@ -9,12 +9,13 @@ The table is designed for millions of rows per tenant — uses BRIN on
 created_at (append-only), B-tree on (tenant_id, principal_id, created_at DESC)
 for per-user history queries, and a partial index for the UI-visible subset.
 """
+
 from __future__ import annotations
 
 from alembic import op
 
-revision = '0006'
-down_revision = '0005'
+revision = "0006"
+down_revision = "0005"
 branch_labels = None
 depends_on = None
 

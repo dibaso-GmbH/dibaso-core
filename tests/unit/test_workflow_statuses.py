@@ -8,6 +8,7 @@ Covers:
   and is consumed by the scheduler with no hardcoded string drift.
 * i18n labels exist in both ``en.json`` and ``de.json`` for every status.
 """
+
 from __future__ import annotations
 
 import json
@@ -15,9 +16,7 @@ import re
 from importlib import resources
 
 import pytest
-
 from dibaso_workflows.contracts import statuses as S
-
 
 _HEX_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
 
@@ -47,14 +46,18 @@ class TestStatusMetaCoverage:
 
     def test_terminal_partition_is_disjoint(self):
         assert not (S.TERMINAL_RUN_STATUSES & S.ACTIVE_RUN_STATUSES)
-        assert S.TERMINAL_RUN_STATUSES | S.ACTIVE_RUN_STATUSES == set(S.WorkflowRunStatus)
+        assert set(S.WorkflowRunStatus) == S.TERMINAL_RUN_STATUSES | S.ACTIVE_RUN_STATUSES
         assert not (S.TERMINAL_TASK_STATUSES & S.ACTIVE_TASK_STATUSES)
-        assert S.TERMINAL_TASK_STATUSES | S.ACTIVE_TASK_STATUSES == set(S.TaskStatus)
+        assert set(S.TaskStatus) == S.TERMINAL_TASK_STATUSES | S.ACTIVE_TASK_STATUSES
 
     def test_terminal_run_statuses_match_user_spec(self):
         # User's original hardcoded list. Must match exactly.
         assert {s.value for s in S.TERMINAL_RUN_STATUSES} == {
-            "COMPLETED", "FAILED", "CANCELED", "ABORTED", "TIMED_OUT",
+            "COMPLETED",
+            "FAILED",
+            "CANCELED",
+            "ABORTED",
+            "TIMED_OUT",
         }
 
     def test_pending_subset_of_active(self):
@@ -77,11 +80,17 @@ class TestDeriveTaskOutcome:
 
     def test_terminal_with_error_code_is_failure(self):
         # Even a COMPLETED status flips to FAILURE if an error_code is present.
-        assert S.derive_task_outcome(S.TaskStatus.COMPLETED, "WF_AI_OUTPUT_INVALID") == S.StatusOutcome.FAILURE
+        assert (
+            S.derive_task_outcome(S.TaskStatus.COMPLETED, "WF_AI_OUTPUT_INVALID")
+            == S.StatusOutcome.FAILURE
+        )
 
     def test_failed_status_is_failure(self):
         assert S.derive_task_outcome(S.TaskStatus.FAILED, None) == S.StatusOutcome.FAILURE
-        assert S.derive_task_outcome(S.TaskStatus.TIMED_OUT, "WF_HEARTBEAT_TIMEOUT") == S.StatusOutcome.FAILURE
+        assert (
+            S.derive_task_outcome(S.TaskStatus.TIMED_OUT, "WF_HEARTBEAT_TIMEOUT")
+            == S.StatusOutcome.FAILURE
+        )
 
     def test_accepts_string_status(self):
         assert S.derive_task_outcome("COMPLETED", None) == S.StatusOutcome.SUCCESS

@@ -3,13 +3,13 @@
 Asserts the guard raises AppError on duplicate (method, path) under
 /v1/ui/* and respects the developer-override env flag.
 """
+
 from __future__ import annotations
 
 import pytest
-from fastapi import FastAPI
-
 from dibaso_common.errors import AppError
 from dibaso_ui_runtime.collision_guard import assert_no_route_collisions
+from fastapi import FastAPI
 
 
 def _app_with_two_routes(path: str, method: str = "GET") -> FastAPI:

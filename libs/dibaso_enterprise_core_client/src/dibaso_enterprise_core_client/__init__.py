@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-
 from .client import EnterpriseCoreClient
 from .config import EnterpriseCoreConfig
 

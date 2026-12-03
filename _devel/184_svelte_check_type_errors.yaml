@@ -1,0 +1,27 @@
+# 184 — svelte-check type errors in apps/ui_shell (plan 182 D4, Q8)
+#
+# Source: CI run 46911836876, job ci-frontend / frontend, read 2026-12-02 via
+# `gh run view --log-failed`. Nothing run locally.
+
+status: PROPOSED
+created: 2026-12-02
+parent_plan: "_devel/182_first_ci_run_triage.yaml"
+decision: "User 2026-12-02 (plan 182 Q8 b): separate plan; the svelte-check step in reusable-frontend-ci.yml is advisory (continue-on-error) until this plan is done."
+
+facts:
+  - "svelte-check found 24 errors and 21 warnings in 18 files; it never ran in CI before (missing svelte-kit sync, fixed in plan 182 C1)."
+  - "11 errors are inside node_modules/happy-dom@15.11.7 .d.ts files (DOM lib incompatibilities, e.g. HTMLScriptElement.onerror vs Element); svelte-check type-checks them because skipLibCheck is not effective for them."
+  - "Own code: src/routes/(app)/settings/+page.svelte 6, src/routes/(app)/e/[entity]/list/+page.svelte 2, e/[entity]/new/+page.svelte 1, src/lib/components/AppShell.svelte 1, packages/dibaso-ui-renderer/src/CardRenderer.svelte 1, tests/component/i18n_no_hardcoded.test.ts 1; plus a route test passing a PageData shape without session/locale/bundle/appName."
+
+steps:
+  - id: "S1"
+    do: "Reproduce locally: corepack pnpm --filter @dibaso/ui-shell check (needs approval under AGENT_TEST_MODE)."
+  - id: "S2"
+    do: "happy-dom typings: check tsconfig skipLibCheck and whether happy-dom types leak into the app program (tests vs app tsconfig); upgrade happy-dom if the typings are fixed upstream."
+  - id: "S3"
+    do: "Fix own-code type errors file by file (no behaviour change; UI changes need DOM evidence per ui-verification)."
+  - id: "S4"
+    do: "Make the svelte-check step blocking again (remove continue-on-error)."
+
+done_when:
+  - "svelte-check 0 errors; the step is blocking in ci-frontend."

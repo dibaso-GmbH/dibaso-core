@@ -13,7 +13,6 @@ import json
 import uuid
 
 import pytest
-
 from dibaso_common.security.security_context import SecurityContext
 from dibaso_ui_runtime import PreferencesService
 
@@ -39,9 +38,7 @@ _DEFAULTS = {
 
 @pytest.mark.integration
 @pytest.mark.asyncio
-async def test_prefs_put_stores_only_diff(
-    pg_pool, tenant_seed, dev_auth_headers
-) -> None:
+async def test_prefs_put_stores_only_diff(pg_pool, tenant_seed, dev_auth_headers) -> None:
     tenant_id = uuid.uuid4()
     await tenant_seed(tenant_id)
     headers = dev_auth_headers(tenant_id)
@@ -115,9 +112,7 @@ async def test_prefs_put_deletes_row_when_payload_equals_defaults(
 
 @pytest.mark.integration
 @pytest.mark.asyncio
-async def test_prefs_delete_removes_row(
-    pg_pool, tenant_seed, dev_auth_headers
-) -> None:
+async def test_prefs_delete_removes_row(pg_pool, tenant_seed, dev_auth_headers) -> None:
     tenant_id = uuid.uuid4()
     await tenant_seed(tenant_id)
     headers = dev_auth_headers(tenant_id)
@@ -136,9 +131,7 @@ async def test_prefs_delete_removes_row(
 
 @pytest.mark.integration
 @pytest.mark.asyncio
-async def test_prefs_invalid_payload_raises(
-    pg_pool, tenant_seed, dev_auth_headers
-) -> None:
+async def test_prefs_invalid_payload_raises(pg_pool, tenant_seed, dev_auth_headers) -> None:
     tenant_id = uuid.uuid4()
     await tenant_seed(tenant_id)
     headers = dev_auth_headers(tenant_id)

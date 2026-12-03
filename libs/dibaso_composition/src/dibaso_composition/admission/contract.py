@@ -40,6 +40,8 @@ class TestFacts:
     __test__ = False  # not a pytest test class
     count: int = 0
     e2e_count: int = 0
+
+
 @dataclass(slots=True)
 class ProvenanceFacts:
     signed: bool = False
@@ -98,7 +100,7 @@ class AdmissionDecision:
         return self.verdict == "ALLOW"
 
     @classmethod
-    def from_opa(cls, payload: dict[str, Any]) -> "AdmissionDecision":
+    def from_opa(cls, payload: dict[str, Any]) -> AdmissionDecision:
         return cls(
             verdict=payload.get("verdict", "DENY"),
             denies=tuple(

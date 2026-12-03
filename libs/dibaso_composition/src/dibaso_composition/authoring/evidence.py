@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import hashlib
 import json
-from typing import Any, Mapping, Sequence
+from collections.abc import Mapping, Sequence
+from typing import Any
 
 from .contract import AuthoringIdentity, Evidence
 from .workspace import DraftWorkspace
@@ -32,9 +33,7 @@ def build_evidence(
     reflect what is actually on disk.
     """
     changed = {
-        rel: digest
-        for rel, digest in workspace.checksums().items()
-        if rel != "evidence.json"
+        rel: digest for rel, digest in workspace.checksums().items() if rel != "evidence.json"
     }
     return Evidence(
         prompt_hash=prompt_hash(prompt),

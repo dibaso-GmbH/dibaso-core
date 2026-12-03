@@ -1,18 +1,18 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 __all__ = [
-    'master_data',
-    'rust_hooks',
-    'customer_notes_extension',
-    'customer_linkedin_extension',
-    'customer_extension_bundle',
-    'customer_vendor_bank_accounts_extension',
-    'sqlalchemy_metadata',
-    'register_customer_core_capsule',
-    'register_ui_entities',
+    "master_data",
+    "rust_hooks",
+    "customer_notes_extension",
+    "customer_linkedin_extension",
+    "customer_extension_bundle",
+    "customer_vendor_bank_accounts_extension",
+    "sqlalchemy_metadata",
+    "register_customer_core_capsule",
+    "register_ui_entities",
 ]
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -45,10 +45,10 @@ def register_customer_core_capsule() -> None:
 
 
 def register_ui_entities(
-    registry: "EntityRegistry",
+    registry: EntityRegistry,
     *,
-    pool: "asyncpg.Pool",
-    omnibar: "Any | None" = None,
+    pool: asyncpg.Pool,
+    omnibar: Any | None = None,
 ) -> None:
     """Register all example domain plugins against the UI runtime registry.
 
@@ -61,9 +61,10 @@ def register_ui_entities(
     the other active extensions (plan 165 A4), so there is no central text hook.
     """
     from .customer_ui_plugin import (
-        register_customer_ui_plugin,
         register_customer_omnibar_resolver,
+        register_customer_ui_plugin,
     )
+
     register_customer_ui_plugin(registry, pool=pool)
     if omnibar is not None:
         register_customer_omnibar_resolver(omnibar)

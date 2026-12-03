@@ -8,6 +8,7 @@ asserts on the synthetic `__select` column produced by
 
 Skips gracefully if Playwright/Chromium are unavailable.
 """
+
 from __future__ import annotations
 
 import json
@@ -102,14 +103,16 @@ process.exit(0);
 
     proc = subprocess.run(
         ["timeout", "60", node, str(tmp)],
-        capture_output=True, text=True, timeout=120,
+        capture_output=True,
+        text=True,
+        timeout=120,
     )
     out = proc.stdout + "\n" + proc.stderr
     line = next((ln for ln in out.splitlines() if ln.startswith("::RESULT::")), None)
     if not line:
         print(f"PROBE FAILED:\n{out[-2000:]}")
         return 1
-    d = json.loads(line[len("::RESULT::"):])
+    d = json.loads(line[len("::RESULT::") :])
 
     checks: list[tuple[str, bool, str]] = []
 
@@ -120,16 +123,26 @@ process.exit(0);
     chk("grid.wrapper.height>0", d["wrapperHeight"] > 0, f"px={d['wrapperHeight']}")
     chk("grid.rendered.rows>=5", d["rows"] >= 5, f"rows={d['rows']}")
     chk("select.header.column.present", d["selectHeaderExists"], "col-id='__select' header found")
-    chk("select.row.cells.count==rows", d["selectCellsCount"] == d["rows"],
-        f"cells={d['selectCellsCount']} rows={d['rows']}")
-    chk("select.row.checkboxes.count==rows", d["rowCheckboxes"] == d["rows"],
-        f"checkboxes={d['rowCheckboxes']} rows={d['rows']}")
-    chk("select.header.checkbox.selectsAll",
+    chk(
+        "select.row.cells.count==rows",
+        d["selectCellsCount"] == d["rows"],
+        f"cells={d['selectCellsCount']} rows={d['rows']}",
+    )
+    chk(
+        "select.row.checkboxes.count==rows",
+        d["rowCheckboxes"] == d["rows"],
+        f"checkboxes={d['rowCheckboxes']} rows={d['rows']}",
+    )
+    chk(
+        "select.header.checkbox.selectsAll",
         d["selectedAfterHeader"] == d["rows"] and d["rows"] > 0,
-        f"selectedAfterHeader={d['selectedAfterHeader']} rows={d['rows']}")
-    chk("select.row.click.does.not.toggle.selection",
+        f"selectedAfterHeader={d['selectedAfterHeader']} rows={d['rows']}",
+    )
+    chk(
+        "select.row.click.does.not.toggle.selection",
         d["firstRowCellEditableNotToggled"] is True,
-        f"firstRowCellEditableNotToggled={d['firstRowCellEditableNotToggled']}")
+        f"firstRowCellEditableNotToggled={d['firstRowCellEditableNotToggled']}",
+    )
     chk("page.no.runtime.errors", len(d["errs"]) == 0, f"errs={d['errs']}")
 
     passed = sum(1 for _, ok, _ in checks if ok)

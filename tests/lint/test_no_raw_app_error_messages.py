@@ -43,24 +43,34 @@ def _iter_py_files() -> list[Path]:
 def _raw_message_offenders(path: Path) -> list[str]:
     try:
         tree = ast.parse(path.read_text("utf-8"))
-    except (SyntaxError, UnicodeDecodeError):
+    except SyntaxError, UnicodeDecodeError:
         return []
     offenders: list[str] = []
     for node in ast.walk(tree):
         if not isinstance(node, ast.Call):
             continue
         func = node.func
-        name = func.id if isinstance(func, ast.Name) else (
-            func.attr if isinstance(func, ast.Attribute) else None
+        name = (
+            func.id
+            if isinstance(func, ast.Name)
+            else (func.attr if isinstance(func, ast.Attribute) else None)
         )
         if name != "AppError":
             continue
         # positional message: second positional arg that is a string literal
-        if len(node.args) >= 2 and isinstance(node.args[1], ast.Constant) and isinstance(node.args[1].value, str):
+        if (
+            len(node.args) >= 2
+            and isinstance(node.args[1], ast.Constant)
+            and isinstance(node.args[1].value, str)
+        ):
             offenders.append(f"{path.relative_to(_ROOT)}:{node.lineno}")
             continue
         for kw in node.keywords:
-            if kw.arg == "message" and isinstance(kw.value, ast.Constant) and isinstance(kw.value.value, str):
+            if (
+                kw.arg == "message"
+                and isinstance(kw.value, ast.Constant)
+                and isinstance(kw.value.value, str)
+            ):
                 offenders.append(f"{path.relative_to(_ROOT)}:{node.lineno}")
     return offenders
 

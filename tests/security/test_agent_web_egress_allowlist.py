@@ -4,12 +4,11 @@
 WF_AGENT_EGRESS_FORBIDDEN; an allowlisted host succeeds. The egress decision
 reuses the same set-membership semantics as the extension MCP evaluator.
 """
+
 from __future__ import annotations
 
 import pytest
-
 from dibaso_common.errors import AppError
-
 from dibaso_composition.agent_web_tools import (
     register_web_tools,
     reset_egress_resolver,

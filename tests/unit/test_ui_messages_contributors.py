@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import pytest
-
 from dibaso_common.ui_messages import (
     clear_registered_catalogs,
     register_catalog,

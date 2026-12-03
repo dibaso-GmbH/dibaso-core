@@ -5,21 +5,16 @@ from __future__ import annotations
 from uuid import uuid4
 
 from dibaso_common.errors import AppError
-from dibaso_query_contracts.models import (
-    BundleMode,
-    FieldClassification,
-    QueryClass,
-    QueryContract,
-    VisibilityScope,
-)
-from dibaso_query_contracts.specs import QuerySpecV1
-
 from dibaso_query_catalog.compiler import (
     auto_generate_specs,
     compile_all,
     compile_spec,
 )
-
+from dibaso_query_contracts.models import (
+    FieldClassification,
+    QueryClass,
+)
+from dibaso_query_contracts.specs import QuerySpecV1
 
 SNAPSHOT_ID = uuid4()
 
@@ -59,7 +54,7 @@ class TestCompileSpec:
         )
         try:
             compile_spec(spec, SNAPSHOT_ID)
-            assert False, "Should have raised AppError"
+            raise AssertionError("Should have raised AppError")
         except AppError as e:
             assert e.code == "QC_FORBIDDEN_WRITE"
 
@@ -71,7 +66,7 @@ class TestCompileSpec:
         )
         try:
             compile_spec(spec, SNAPSHOT_ID)
-            assert False, "Should have raised AppError"
+            raise AssertionError("Should have raised AppError")
         except AppError as e:
             assert e.code == "QC_FORBIDDEN_WRITE"
 
@@ -141,7 +136,8 @@ class TestCompileAll:
             sql_template="SELECT * FROM test.widget WHERE id = $1",
         )
         contracts = compile_all(
-            [spec], SNAPSHOT_ID,
+            [spec],
+            SNAPSHOT_ID,
             existing_versions={"test.widget/lookup": 5},
         )
         assert contracts[0].query_version_ordinal == 6

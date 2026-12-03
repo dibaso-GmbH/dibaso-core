@@ -2,28 +2,25 @@
 
 from __future__ import annotations
 
-from dibaso_common.observability import log_call
-
 import asyncio
 import logging
 
 import httpx
-from fastapi import APIRouter, Header, Request
-from pydantic import BaseModel, Field
-
 from dibaso_common.errors import AppError
+from dibaso_common.observability import log_call
 from dibaso_enterprise_core_contracts import (
     CapabilityName,
     CapabilitySet,
     DocumentIngestRequest,
     DocumentIngestResponse,
-    ErrorEnvelope,
     EvidenceResponse,
     HealthResponse,
     SearchRequest,
     SearchResponse,
     ServiceVersion,
 )
+from fastapi import APIRouter, Header
+from pydantic import BaseModel, Field
 
 from .context_builder import build_context
 from .prompts import (
@@ -181,7 +178,9 @@ async def rag_answer(
             temperature=request.temperature,
         )
     except (httpx.HTTPError, RuntimeError) as exc:
-        log.warning("rag_vllm_failed", extra={"event": "rag_vllm_failed", "payload": {"error": str(exc)}})
+        log.warning(
+            "rag_vllm_failed", extra={"event": "rag_vllm_failed", "payload": {"error": str(exc)}}
+        )
         raise AppError(
             "EC_SERVICE_UNAVAILABLE",
             meta={"detail": "vllm_unreachable", "provider_error": str(exc)[:200]},
@@ -212,10 +211,13 @@ async def rag_refine(
 
     tenant_id = _resolve_tenant(x_tenant_id)
     bundle = await build_context(query=request.query, tenant_id=tenant_id, max_records=0)
-    schema_text = "\n".join(
-        f"- {t['table_name']}: {', '.join(c['column_name'] for c in t['columns'])}"
-        for t in bundle.schema_summary
-    ) or "(no schema)"
+    schema_text = (
+        "\n".join(
+            f"- {t['table_name']}: {', '.join(c['column_name'] for c in t['columns'])}"
+            for t in bundle.schema_summary
+        )
+        or "(no schema)"
+    )
 
     client = VllmRagClient()
     try:
@@ -226,7 +228,10 @@ async def rag_refine(
             temperature=0.0,
         )
     except (httpx.HTTPError, RuntimeError) as exc:
-        log.warning("refine_vllm_failed", extra={"event": "refine_vllm_failed", "payload": {"error": str(exc)}})
+        log.warning(
+            "refine_vllm_failed",
+            extra={"event": "refine_vllm_failed", "payload": {"error": str(exc)}},
+        )
         raise AppError(
             "EC_SERVICE_UNAVAILABLE",
             meta={"detail": "vllm_unreachable", "provider_error": str(exc)[:200]},

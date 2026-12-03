@@ -11,12 +11,12 @@ falls back to the provided inline SQL.
 
 from __future__ import annotations
 
-from dibaso_common.observability import log_call
-
 import logging
 from uuid import UUID
 
 from dibaso_common.errors import AppError
+from dibaso_common.observability import log_call
+
 from dibaso_query_catalog.runtime_loader import RuntimeLoader
 
 logger = logging.getLogger(__name__)

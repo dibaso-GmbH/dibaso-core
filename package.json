@@ -11,6 +11,13 @@
     "ui:lint": "pnpm -r lint",
     "ui:test:e2e": "pnpm --filter @dibaso/ui-shell test:e2e",
     "ui:dom": "playwright test --config playwright.config.ts",
-    "ui:dom:install": "playwright install chromium"
+    "ui:dom:install": "playwright install chromium",
+    "ui:eslint": "eslint apps/ui_shell/src packages"
+  },
+  "devDependencies": {
+    "@microsoft/eslint-formatter-sarif": "^3.1.0",
+    "eslint": "^10.16.0",
+    "eslint-plugin-svelte": "^3.24.1",
+    "typescript-eslint": "^8.74.0"
   }
 }

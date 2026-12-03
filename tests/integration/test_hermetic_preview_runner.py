@@ -9,7 +9,6 @@ every other integration test in this repo).
 from __future__ import annotations
 
 import pytest
-
 from dibaso_composition.preview import HermeticPreviewRunner
 from dibaso_composition.preview.contract import PASSED, SKIPPED, ScenarioResult
 
@@ -63,15 +62,11 @@ async def test_preview_tenant_isolation_under_rls(pg_env):
         # Operate as the non-owner role so RLS is enforced.
         await conn.execute("SET ROLE dibaso_app")
         try:
-            await conn.execute(
-                "SELECT set_config('app.tenant_id', $1, false)", runner_a.tenant_id
-            )
+            await conn.execute("SELECT set_config('app.tenant_id', $1, false)", runner_a.tenant_id)
             visible_a = await conn.fetchval("SELECT count(*)::int FROM mdm.party")
             assert visible_a == 2
 
-            await conn.execute(
-                "SELECT set_config('app.tenant_id', $1, false)", runner_b.tenant_id
-            )
+            await conn.execute("SELECT set_config('app.tenant_id', $1, false)", runner_b.tenant_id)
             visible_b = await conn.fetchval("SELECT count(*)::int FROM mdm.party")
             assert visible_b == 5
         finally:

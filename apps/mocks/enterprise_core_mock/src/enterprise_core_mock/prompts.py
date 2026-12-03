@@ -8,7 +8,6 @@ output.
 
 from __future__ import annotations
 
-
 RAG_SYSTEM_PROMPT = """You are emulating a RAG (retrieval-augmented generation) system that
 is part of the dibaso Enterprise Core service. Your task is to answer
 the user's natural-language question using ONLY the structured context

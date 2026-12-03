@@ -17,8 +17,8 @@ Usage::
 
 from __future__ import annotations
 
-from collections import defaultdict
 import json
+from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
@@ -88,13 +88,9 @@ def register_messages(
         assert_extension_error_code(code, owner=owner)
         existing = catalog.get(code)
         if existing is not None and existing[1] != template:
-            raise ValueError(
-                f"Error code {code!r} already registered by {existing[0]!r}"
-            )
+            raise ValueError(f"Error code {code!r} already registered by {existing[0]!r}")
         if code in base and base[code] != template:
-            raise ValueError(
-                f"Error code {code!r} conflicts with framework base catalog"
-            )
+            raise ValueError(f"Error code {code!r} conflicts with framework base catalog")
         catalog[code] = (owner, template)
 
 
@@ -150,7 +146,7 @@ def resolve_message(code: str, locale: str = DEFAULT_LANGUAGE, **kwargs: Any) ->
             if kwargs:
                 try:
                     return template.format_map(kwargs)
-                except (KeyError, IndexError):
+                except KeyError, IndexError:
                     return template
             return template
         messages = _load_locale(loc)
@@ -159,7 +155,7 @@ def resolve_message(code: str, locale: str = DEFAULT_LANGUAGE, **kwargs: Any) ->
             if kwargs:
                 try:
                     return template.format_map(kwargs)
-                except (KeyError, IndexError):
+                except KeyError, IndexError:
                     return template
             return template
     return code

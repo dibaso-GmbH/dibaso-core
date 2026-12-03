@@ -14,11 +14,11 @@ NOT import ``random``, ``datetime.now``, ``time.time``, ``uuid.uuid4``,
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 import yaml
-
 from dibaso_common.errors import AppError
+
 from dibaso_workflows.contracts.dsl import (
     GatewayNode,
     NodeUnion,
@@ -26,20 +26,21 @@ from dibaso_workflows.contracts.dsl import (
     WorkflowDefinitionDSL,
 )
 
-
 # Task kinds the native runtime is willing to execute. agent_tool and
 # external_call remain intentionally absent — they are placeholder-only and the
 # plan (N4_task_kind_reality_check) requires compile-time rejection rather than
 # silent stub success. robot_call is supported: it dispatches an asynchronous
 # hardware goal and parks the task in WAITING_CALLBACK until a signed callback
 # resumes it (plan 170, I1).
-NATIVE_SUPPORTED_TASK_KINDS: frozenset[str] = frozenset({
-    "human_form",
-    "ai_step",
-    "system_step",
-    "robot_call",
-    "agent_tool",
-})
+NATIVE_SUPPORTED_TASK_KINDS: frozenset[str] = frozenset(
+    {
+        "human_form",
+        "ai_step",
+        "system_step",
+        "robot_call",
+        "agent_tool",
+    }
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -82,12 +83,15 @@ def compile(definition_yaml: str) -> CompiledWorkflow:
                 },
             )
         # N5 — validate compensation_task_key references an existing node.
-        if isinstance(n, TaskNode) and n.compensation_task_key is not None:
-            if n.compensation_task_key not in {x.node_key for x in dsl.nodes}:
-                raise AppError(
-                    "WF_INVALID_EDGE_TARGET",
-                    meta={"node": n.compensation_task_key},
-                )
+        if (
+            isinstance(n, TaskNode)
+            and n.compensation_task_key is not None
+            and n.compensation_task_key not in {x.node_key for x in dsl.nodes}
+        ):
+            raise AppError(
+                "WF_INVALID_EDGE_TARGET",
+                meta={"node": n.compensation_task_key},
+            )
     adjacency: dict[str, list[str]] = {k: [] for k in nodes}
     reverse_adjacency: dict[str, list[str]] = {k: [] for k in nodes}
 
@@ -127,7 +131,11 @@ def compile(definition_yaml: str) -> CompiledWorkflow:
     remaining = [k for k, d in in_degree.items() if d > 0 and k not in topo_order]
     if remaining:
         # Check if cycle only goes through loop gateways — those are allowed
-        non_loop_cycle = [k for k in remaining if not (isinstance(nodes[k], GatewayNode) and nodes[k].gateway_type == "loop")]
+        non_loop_cycle = [
+            k
+            for k in remaining
+            if not (isinstance(nodes[k], GatewayNode) and nodes[k].gateway_type == "loop")
+        ]
         if non_loop_cycle:
             raise AppError("WF_CYCLE_DETECTED", meta={"detail": str(non_loop_cycle)})
         # Add remaining loop-gateway nodes to order
@@ -153,9 +161,7 @@ def compile(definition_yaml: str) -> CompiledWorkflow:
     for nk, node in nodes.items():
         if not (isinstance(node, GatewayNode) and node.gateway_type == "loop"):
             continue
-        continue_target = next(
-            (t for t in adjacency.get(nk, []) if _reach(t, nk)), None
-        )
+        continue_target = next((t for t in adjacency.get(nk, []) if _reach(t, nk)), None)
         if continue_target is None:
             continue
         body = [
@@ -198,9 +204,7 @@ def compile_to_snapshot(definition_yaml: str, *, interpreter_version: str | None
     from dibaso_workflows.replayer import CURRENT_INTERPRETER_VERSION
 
     cw = compile(definition_yaml)
-    serialized_nodes = {
-        k: v.model_dump(mode="json") for k, v in cw.nodes.items()
-    }
+    serialized_nodes = {k: v.model_dump(mode="json") for k, v in cw.nodes.items()}
     return CompiledSnapshot(
         definition_hash=cw.definition_hash,
         interpreter_version=interpreter_version or CURRENT_INTERPRETER_VERSION,

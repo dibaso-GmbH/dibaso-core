@@ -28,7 +28,6 @@ The FULL trace (tool name + input_hash + output_hash + decision) is persisted in
 """
 
 from __future__ import annotations
-from dibaso_common.observability import log_call
 
 import hashlib
 import json
@@ -46,6 +45,7 @@ from dibaso_ai_runtime import (
 )
 from dibaso_ai_runtime.errors import AIRuntimeError
 from dibaso_common.errors import AppError
+from dibaso_common.observability import log_call
 from dibaso_common.security.security_context import SecurityContext
 
 from dibaso_workflows.executors.ai_step import (
@@ -97,7 +97,9 @@ class AgentToolExecutor(TaskExecutor):
             raise AppError("WF_AI_MISSING_PROMPT", meta={"node": node_key, "field": "user"})
 
         system = input_json.get("system")
-        provider_alias = input_json.get("provider_alias") or os.getenv("DIBASO_AI_PROVIDER_ALIAS", "openai_compat")
+        provider_alias = input_json.get("provider_alias") or os.getenv(
+            "DIBASO_AI_PROVIDER_ALIAS", "openai_compat"
+        )
         model_alias = input_json.get("model_alias") or os.getenv("DIBASO_AI_MODEL_ALIAS", "default")
         output_schema = input_json.get("output_schema")
 
@@ -118,13 +120,15 @@ class AgentToolExecutor(TaskExecutor):
         tool_specs: list[AIToolSpec] = []
         for name in sorted(allowed_tools):
             rt = get_agent_tool(name)
-            tool_specs.append(AIToolSpec(
-                name=rt.spec.name,
-                description=rt.spec.description,
-                title=rt.spec.title,
-                input_schema=rt.spec.input_schema,
-                output_schema=rt.spec.output_schema,
-            ))
+            tool_specs.append(
+                AIToolSpec(
+                    name=rt.spec.name,
+                    description=rt.spec.description,
+                    title=rt.spec.title,
+                    input_schema=rt.spec.input_schema,
+                    output_schema=rt.spec.output_schema,
+                )
+            )
 
         service = self._service_for()
         messages: list[AIChatMessage] = []
@@ -208,7 +212,11 @@ class AgentToolExecutor(TaskExecutor):
                 except json.JSONDecodeError as exc:
                     raise AppError(
                         "WF_AGENT_TOOL_NOT_ALLOWED",
-                        meta={"node": node_key, "tool": call.name, "reason": "invalid_arguments_json"},
+                        meta={
+                            "node": node_key,
+                            "tool": call.name,
+                            "reason": "invalid_arguments_json",
+                        },
                     ) from exc
 
                 spec = get_agent_tool(call.name).spec
@@ -218,7 +226,11 @@ class AgentToolExecutor(TaskExecutor):
                     # Fail closed here rather than execute.
                     raise AppError(
                         "WF_AGENT_TOOL_NOT_ALLOWED",
-                        meta={"node": node_key, "tool": call.name, "reason": "requires_human_approval"},
+                        meta={
+                            "node": node_key,
+                            "tool": call.name,
+                            "reason": "requires_human_approval",
+                        },
                     )
 
                 tool_calls_made += 1
@@ -229,16 +241,19 @@ class AgentToolExecutor(TaskExecutor):
                     ctx=ctx,
                     pool=pool,
                 )
-                trace.append({
-                    "tool": call.name,
-                    "input_hash": _hash(arguments),
-                    "output_hash": _hash(result),
-                    "decision": "executed",
-                })
-                messages.append(AIChatMessage(
-                    role="tool",
-                    content=json.dumps(result),
-                    tool_call_id=call.id,
-                    name=call.name,
-                ))
-
+                trace.append(
+                    {
+                        "tool": call.name,
+                        "input_hash": _hash(arguments),
+                        "output_hash": _hash(result),
+                        "decision": "executed",
+                    }
+                )
+                messages.append(
+                    AIChatMessage(
+                        role="tool",
+                        content=json.dumps(result),
+                        tool_call_id=call.id,
+                        name=call.name,
+                    )
+                )

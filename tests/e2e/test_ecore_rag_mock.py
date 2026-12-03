@@ -26,6 +26,7 @@ Live vLLM gating:
 Run:
   DIBASO_AI_LIVE=1 .venv/bin/python tests/e2e/test_ecore_rag_mock.py
 """
+
 from __future__ import annotations
 
 import json
@@ -68,8 +69,14 @@ if "pytest" in sys.modules:
 VLLM = os.getenv("DIBASO_AI_BASE_URL", "")
 
 
-def _http(url: str, *, method: str = "GET", body: dict | None = None,
-          headers: dict | None = None, timeout: float = 90.0) -> tuple[int, bytes]:
+def _http(
+    url: str,
+    *,
+    method: str = "GET",
+    body: dict | None = None,
+    headers: dict | None = None,
+    timeout: float = 90.0,
+) -> tuple[int, bytes]:
     data = json.dumps(body).encode() if body is not None else None
     h = {"Content-Type": "application/json"} if data is not None else {}
     if headers:
@@ -122,17 +129,18 @@ def skip(name: str, reason: str) -> None:
 print("\n=== 1. health ===")
 st, body = _json(f"{MOCK}/health")
 check("health.200", st == 200, f"status={st}")
-check("health.payload", isinstance(body, dict) and body.get("status") == "ok",
-      f"body={body}")
+check("health.payload", isinstance(body, dict) and body.get("status") == "ok", f"body={body}")
 
 # ── 2. Capabilities advertise SEMANTIC_SEARCH ────────────────────────
 print("\n=== 2. capabilities ===")
 st, body = _json(f"{MOCK}/v1/capabilities")
 check("capabilities.200", st == 200, f"status={st}")
 caps = (body or {}).get("capabilities") if isinstance(body, dict) else []
-check("capabilities.semantic_search",
-      isinstance(caps, list) and "semantic_search" in caps,
-      f"caps={caps}")
+check(
+    "capabilities.semantic_search",
+    isinstance(caps, list) and "semantic_search" in caps,
+    f"caps={caps}",
+)
 
 # ── 3+4. RAG answer ──────────────────────────────────────────────────
 print("\n=== 3-4. rag/answer ===")
@@ -150,19 +158,24 @@ else:
         headers={"X-Tenant-Id": TENANT_ID},
     )
     elapsed_ms = int((time.monotonic() - t0) * 1000)
-    check("rag.answer.live", st == 200, f"status={st} elapsed_ms={elapsed_ms} body={str(body)[:300]}")
+    check(
+        "rag.answer.live", st == 200, f"status={st} elapsed_ms={elapsed_ms} body={str(body)[:300]}"
+    )
     if isinstance(body, dict):
-        check("rag.answer.has_model", bool(body.get("model")),
-              f"model={body.get('model')!r}")
-        check("rag.answer.schema_grounded",
-              int(body.get("schema_tables", 0)) > 0,
-              f"schema_tables={body.get('schema_tables')}")
-        check("rag.answer.with_tenant",
-              int(body.get("context_records", 0)) >= 0
-              and isinstance(body.get("answer"), str)
-              and len(body.get("answer", "")) > 0,
-              f"context_records={body.get('context_records')} "
-              f"answer={body.get('answer','')[:120]!r}")
+        check("rag.answer.has_model", bool(body.get("model")), f"model={body.get('model')!r}")
+        check(
+            "rag.answer.schema_grounded",
+            int(body.get("schema_tables", 0)) > 0,
+            f"schema_tables={body.get('schema_tables')}",
+        )
+        check(
+            "rag.answer.with_tenant",
+            int(body.get("context_records", 0)) >= 0
+            and isinstance(body.get("answer"), str)
+            and len(body.get("answer", "")) > 0,
+            f"context_records={body.get('context_records')} "
+            f"answer={body.get('answer', '')[:120]!r}",
+        )
     else:
         check("rag.answer.has_model", False, "body not a dict")
         check("rag.answer.schema_grounded", False, "body not a dict")
@@ -189,19 +202,23 @@ else:
 
 # ── 6. Static seed endpoints regression ──────────────────────────────
 print("\n=== 6. static-seed regression ===")
-st, body = _json(f"{MOCK}/v1/search", method="POST",
-                 body={"query": "duplicate", "max_results": 5})
+st, body = _json(f"{MOCK}/v1/search", method="POST", body={"query": "duplicate", "max_results": 5})
 check("seed.search.200", st == 200, f"status={st}")
-check("seed.search.results",
-      isinstance(body, dict) and isinstance(body.get("results"), list),
-      f"body={str(body)[:200]}")
+check(
+    "seed.search.results",
+    isinstance(body, dict) and isinstance(body.get("results"), list),
+    f"body={str(body)[:200]}",
+)
 
 st, body = _json(f"{MOCK}/v1/evidence/doc-001")
 check("seed.evidence.200", st == 200, f"status={st}")
-check("seed.evidence.items",
-      isinstance(body, dict) and isinstance(body.get("items"), list)
-      and len(body.get("items", [])) > 0,
-      f"items={(body or {}).get('items')}")
+check(
+    "seed.evidence.items",
+    isinstance(body, dict)
+    and isinstance(body.get("items"), list)
+    and len(body.get("items", [])) > 0,
+    f"items={(body or {}).get('items')}",
+)
 
 # ── Summary ──────────────────────────────────────────────────────────
 print("\n=== summary ===")

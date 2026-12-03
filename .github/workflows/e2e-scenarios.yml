@@ -5,22 +5,12 @@
 # can run without GPU, executes tests/e2e/run_scenarios.py, and uploads
 # tests/e2e/last_run.json as a CI artifact.
 #
-# Path filters keep the job off doc-only PRs. Marked `continue-on-error`
-# during the bring-up window: once the suite is reliably green this flag
-# is removed and the job becomes a required check.
+# Manual runs only (plan 181 P0-S1, $0 compute budget) until regular CI is
+# green. Marked `continue-on-error` during the bring-up window.
 
 name: e2e-scenarios
 
 on:
-  pull_request:
-    paths:
-      - "apps/**"
-      - "libs/**"
-      - "compose/**"
-      - "tests/e2e/**"
-      - "infra/postgres/**"
-      - "scripts/dev_fast_up.sh"
-      - ".github/workflows/e2e-scenarios.yml"
   workflow_dispatch:
 
 permissions:

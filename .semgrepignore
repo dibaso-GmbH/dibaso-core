@@ -1,0 +1,14 @@
+# Opengrep/Semgrep scope (plan 181). Migrations and SQL stay in scope: they run with DB privileges.
+.semgrep/
+.tools/
+reports/
+tests/
+**/tests/
+node_modules/
+.venv/
+.svelte-kit/
+build/
+dist/
+target/
+test-results/
+*.min.js

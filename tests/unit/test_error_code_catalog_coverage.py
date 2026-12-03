@@ -8,13 +8,13 @@ Codes raised dynamically (e.g. ``AppError(code)`` with a variable) are not
 caught here — they should add a comment ``# error-code-raised: X, Y`` next
 to the raise so this test can pick them up.
 """
+
 from __future__ import annotations
 
 import re
 from pathlib import Path
 
 import pytest
-
 from dibaso_common.error_messages import list_codes
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -53,6 +53,7 @@ def test_every_raised_error_code_has_de_translation() -> None:
 @pytest.mark.parametrize("locale", ["en", "de"])
 def test_translation_is_nonempty(locale: str) -> None:
     from dibaso_common.error_messages import resolve_message
+
     raised = _collect_raised_codes()
     empty = [c for c in raised if not resolve_message(c, locale=locale).strip()]
     assert not empty, f"Empty messages in {locale}: {empty}"

@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from scripts.skill_extractor.config import SwarmConfig
-from scripts.skill_extractor.models import ResourceCatalogEntry, PromptCatalogEntry
+from scripts.skill_extractor.models import PromptCatalogEntry, ResourceCatalogEntry
 
 
 def _make_config() -> SwarmConfig:
@@ -57,7 +57,8 @@ class TestResourceCatalog:
     )
     def test_no_stale_resources(self, real_entries):
         stale = [
-            e for e in real_entries
+            e
+            for e in real_entries
             if e.path.startswith("docs/_archive/") or e.path.startswith("_devel/archive/")
         ]
         assert len(stale) == 0, f"Found stale resources: {[e.path for e in stale]}"

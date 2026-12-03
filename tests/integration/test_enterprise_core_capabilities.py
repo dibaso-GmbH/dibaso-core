@@ -2,13 +2,12 @@
 
 from __future__ import annotations
 
-import pytest
 import httpx
-
-from enterprise_core_mock import app as mock_app
+import pytest
+from dibaso_common.service_availability import ServiceDescriptor, ServiceRegistry
 from dibaso_enterprise_core_client import EnterpriseCoreClient, EnterpriseCoreConfig
 from dibaso_enterprise_core_contracts import CapabilityName
-from dibaso_common.service_availability import ServiceDescriptor, ServiceRegistry
+from enterprise_core_mock import app as mock_app
 
 
 @pytest.fixture(autouse=True)

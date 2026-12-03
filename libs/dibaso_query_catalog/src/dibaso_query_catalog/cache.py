@@ -2,11 +2,10 @@
 
 from __future__ import annotations
 
-from dibaso_common.observability import log_call
-
 import asyncio
 from uuid import UUID
 
+from dibaso_common.observability import log_call
 from dibaso_query_contracts.models import QueryContract
 
 

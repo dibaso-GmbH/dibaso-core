@@ -2,11 +2,10 @@
 
 from __future__ import annotations
 
-from dibaso_common.observability import log_call
-
 from typing import Any
 
 import asyncpg
+from dibaso_common.observability import log_call
 
 
 @log_call("get_reference")
@@ -18,7 +17,8 @@ async def get_reference(
     """Get the value of an environment reference."""
     row = await pool.fetchrow(
         "SELECT value FROM platform.environment_reference WHERE reference_key = $1 AND environment = $2",
-        key, environment,
+        key,
+        environment,
     )
     return row["value"] if row else None
 
@@ -41,7 +41,11 @@ async def set_reference(
            ON CONFLICT (reference_key) DO UPDATE
            SET environment = $2, reference_type = $3, value = $4,
                description = $5, updated_at = now()""",
-        key, environment, reference_type, value, description,
+        key,
+        environment,
+        reference_type,
+        value,
+        description,
     )
 
 

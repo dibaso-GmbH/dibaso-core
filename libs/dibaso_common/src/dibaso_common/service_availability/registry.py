@@ -2,12 +2,11 @@
 
 from __future__ import annotations
 
-from dibaso_common.observability import log_call
-
-import asyncio
 import datetime
 import logging
 import threading
+
+from dibaso_common.observability import log_call
 
 from .cache import ProbeCache
 from .models import (
@@ -88,7 +87,7 @@ class ServiceRegistry:
     async def probe_all(self) -> dict[str, CapabilityProbeResult]:
         """Probe all registered services."""
         results: dict[str, CapabilityProbeResult] = {}
-        for service_id, descriptor in self._descriptors.items():
+        for service_id, _descriptor in self._descriptors.items():
             if not self._enabled.get(service_id, True):
                 results[service_id] = CapabilityProbeResult(
                     service_id=service_id, healthy=False, capabilities=[]

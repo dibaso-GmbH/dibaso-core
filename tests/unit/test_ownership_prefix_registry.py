@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import pytest
-
 from dibaso_common.errors import AppError
 from dibaso_common.ownership import (
     FRAMEWORK_ERROR_PREFIXES,

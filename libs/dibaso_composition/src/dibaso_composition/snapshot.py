@@ -1,11 +1,11 @@
 from __future__ import annotations
-from dibaso_common.observability import log_call
 
 import hashlib
 import json
 import logging
 from typing import Any
 
+from dibaso_common.observability import log_call
 from dibaso_common.optional_deps import asyncpg
 
 logger = logging.getLogger(__name__)

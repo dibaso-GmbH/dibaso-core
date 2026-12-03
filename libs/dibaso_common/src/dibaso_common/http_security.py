@@ -9,9 +9,6 @@ All configuration is read from environment variables once at startup.
 """
 
 from __future__ import annotations
-from dibaso_common.observability import log_call
-
-import os
 
 from fastapi import FastAPI
 from starlette.middleware.base import BaseHTTPMiddleware
@@ -19,6 +16,8 @@ from starlette.middleware.httpsredirect import HTTPSRedirectMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.requests import Request
 from starlette.responses import Response
+
+from dibaso_common.observability import log_call
 
 
 class HSTSMiddleware(BaseHTTPMiddleware):
@@ -53,9 +52,7 @@ def configure_http_security(app: FastAPI) -> None:
         app.add_middleware(HTTPSRedirectMiddleware)
 
     allowed_hosts = [
-        h.strip()
-        for h in get_setting("DIBASO_ALLOWED_HOSTS", "").split(",")
-        if h.strip()
+        h.strip() for h in get_setting("DIBASO_ALLOWED_HOSTS", "").split(",") if h.strip()
     ]
     if allowed_hosts:
         app.add_middleware(TrustedHostMiddleware, allowed_hosts=allowed_hosts)

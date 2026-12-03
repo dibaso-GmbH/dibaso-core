@@ -18,4 +18,6 @@ def enforce_safe_auth_configuration() -> None:
     if auth_mode == "dev":
         raise RuntimeError("DIBASO_AUTH_MODE=dev is only permitted in local/dev/test environments.")
     if not verify_audience:
-        raise RuntimeError("KEYCLOAK_VERIFY_AUDIENCE=false is not allowed outside local/dev/test environments.")
+        raise RuntimeError(
+            "KEYCLOAK_VERIFY_AUDIENCE=false is not allowed outside local/dev/test environments."
+        )
