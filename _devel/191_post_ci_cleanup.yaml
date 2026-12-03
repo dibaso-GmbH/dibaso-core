@@ -38,6 +38,10 @@ phases:
       - "Remove dibaso_query_catalog auto_generate_specs and its tests (no caller; user 2026-12-03)."
       - "Migrations 0004/0007 and testkit stay unchanged; their findings and the quote_ident sites stay in the baseline."
     done_when: "Ruff S608 down by the 11 status sites and 3 removed; no new suppression comment; unit + integration green."
+    result: "Status filters bound as parameters (11 sites), sql_status_list removed (docs and workflow-engine rule updated), quote_ident at 7 identifier sites, auto_generate_specs removed. Local before push: ruff check/format clean, S608 0 in the changed workflow files, unit 1072 passed, workflow/preview/customer integration 26 passed against Postgres (testkit via PYTHONPATH, see B0). Not covered by any DB test: cascade_discovery and delete_service SQL (fake-connection unit test only)."
+  B0_testkit_not_installed:
+    finding: "libs/dibaso_testkit/pyproject.toml has no [build-system], so uv treats it as a virtual member and never installs it. Every Docker-backed integration test skips with 'dibaso_testkit is not installed' locally and in CI: main integration-docker = 12 passed, 88 skipped. The required check is mostly empty."
+    fix: "Add the same setuptools [build-system] and package config as the other libs, uv lock, then run the 88 tests locally and fix what has drifted before CI sees them (Q5)."
   C_dependabot:
     - "Close the 12 superseded and duplicate PRs with a one-line reason (Q2). Done 2026-12-03."
     - "Minor PRs: merge when green (user)."
@@ -57,6 +61,7 @@ open_questions:
   Q1: "Close PR #47 unmerged and redo phase B on a fresh branch (recommended), or rewrite #47 in place with a force push (not allowed by rule 0)?"
   Q2: "Close the 12 superseded/duplicate Dependabot PRs listed above?"
   Q3: "Allow, for this plan only, running ruff check/format, Opengrep and the unit suite locally on changed files before each push (AGENT_TEST_MODE on, scoped)?"
+  Q5: "B0: make dibaso-testkit installable now (88 integration tests start running; expect drift to fix), as the next step after B?"
   Q4: "Free-threaded psycopg: compile psycopg[c] in the ft image (a) or wait for upstream cp314t wheels (b)?"
 
 done_when:
