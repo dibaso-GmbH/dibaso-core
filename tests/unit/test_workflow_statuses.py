@@ -4,8 +4,7 @@ Covers:
 * ``StatusOutcome`` classification: every status maps to exactly one outcome.
 * ``StatusMeta`` invariants: terminality, color (hex), i18n key namespace.
 * ``derive_task_outcome`` rule (error_code wins over status meta when terminal).
-* ``sql_status_list`` produces a deterministic, single-quoted SQL literal
-  and is consumed by the scheduler with no hardcoded string drift.
+* no hardcoded status IN-lists in SQL; status sets are bind parameters.
 * i18n labels exist in both ``en.json`` and ``de.json`` for every status.
 """
 
@@ -96,24 +95,12 @@ class TestDeriveTaskOutcome:
         assert S.derive_task_outcome("COMPLETED", None) == S.StatusOutcome.SUCCESS
 
 
-class TestSqlStatusList:
-    def test_format_is_quoted_and_sorted(self):
-        out = S.sql_status_list({S.TaskStatus.COMPLETED, S.TaskStatus.FAILED, S.TaskStatus.QUEUED})
-        assert out == "('COMPLETED','FAILED','QUEUED')"
-
-    def test_terminal_run_statuses_sql(self):
-        out = S.sql_status_list(S.TERMINAL_RUN_STATUSES)
-        assert out == "('ABORTED','CANCELED','COMPLETED','FAILED','TIMED_OUT')"
-
-    def test_empty_raises(self):
-        with pytest.raises(ValueError):
-            S.sql_status_list([])
-
+class TestNoHardcodedStatusLists:
     def test_no_call_site_uses_hardcoded_status_in_lists(self):
         """Guard: legacy hardcoded ``status IN ('A','B',...)`` SQL fragments
         must not reappear anywhere under ``apps/`` or ``libs/``. All such
-        lists must be derived from :mod:`dibaso_workflows.contracts.statuses`
-        via :func:`sql_status_list`.
+        sets come from :mod:`dibaso_workflows.contracts.statuses` and are
+        bound as parameters (``status = ANY($n::text[])``).
         """
         import re
         from pathlib import Path
@@ -138,8 +125,9 @@ class TestSqlStatusList:
                 if pattern.search(text):
                     offenders.append(str(path.relative_to(repo_root)))
         assert not offenders, (
-            "Hardcoded status IN-lists found. Use sql_status_list(...) from "
-            "dibaso_workflows.contracts.statuses instead:\n  " + "\n  ".join(offenders)
+            "Hardcoded status IN-lists found. Bind the status set from "
+            "dibaso_workflows.contracts.statuses as a parameter instead:\n  "
+            + "\n  ".join(offenders)
         )
 
 

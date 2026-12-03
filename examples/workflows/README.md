@@ -50,7 +50,7 @@ by `dibaso_workflows.scheduler` and `dibaso_workflows.executors`.
 import json
 from dibaso_workflows.compiler import compile as compile_workflow
 from dibaso_workflows.contracts.statuses import (
-    TaskStatus, sql_status_list, ACTIVE_RUN_STATUSES, derive_task_outcome,
+    TaskStatus, ACTIVE_RUN_STATUSES, derive_task_outcome,
 )
 from dibaso_workflows.executors import get_executor
 from dibaso_workflows.scheduler import (
@@ -157,13 +157,14 @@ await request_run_cancellation(pool, ctx, run_id)  # blocks further materializat
 
 ### Querying active runs
 
-Use enum-derived SQL helpers; never hardcode status strings.
+Bind the enum set as a parameter; never hardcode status strings.
 
 ```python
-sql = f"""
-    SELECT run_id FROM workflow.biz_workflow_run
-    WHERE tenant_id = $1 AND status IN {sql_status_list(ACTIVE_RUN_STATUSES)}
-"""
+rows = await conn.fetch(
+    "SELECT run_id FROM workflow.biz_workflow_run WHERE tenant_id = $1 AND status = ANY($2::text[])",
+    tenant_id,
+    list(ACTIVE_RUN_STATUSES),
+)
 ```
 
 ## Test timer / retry behavior in microseconds

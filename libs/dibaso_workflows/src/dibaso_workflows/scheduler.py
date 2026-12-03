@@ -24,17 +24,8 @@ from dibaso_common.security.security_context import SecurityContext
 from dibaso_workflows.clock import Clock, JitterSource, RandomJitter, SystemClock
 from dibaso_workflows.contracts.dsl import RetryPolicy
 from dibaso_workflows.contracts.engine import build_task_input_envelope
-from dibaso_workflows.contracts.statuses import (
-    TERMINAL_RUN_STATUSES,
-    TaskStatus,
-    sql_status_list,
-)
+from dibaso_workflows.contracts.statuses import TERMINAL_RUN_STATUSES, TaskStatus
 from dibaso_workflows.runtime import compute_retry_at
-
-# Pre-rendered once at import time — the enum set is closed.
-_TERMINAL_RUN_STATUSES_SQL = sql_status_list(TERMINAL_RUN_STATUSES)
-_READY_TASK_STATUSES_SQL = sql_status_list({TaskStatus.QUEUED, TaskStatus.RETRY_WAIT})
-
 
 _DEFAULT_CLOCK: Clock = SystemClock()
 _DEFAULT_JITTER: JitterSource = RandomJitter()
@@ -50,19 +41,19 @@ async def claim_ready_tasks(
 
     Uses SELECT FOR UPDATE SKIP LOCKED so parallel workers do not clash.
     """
-    sql = f"""
+    sql = """
     SELECT task_id, run_id, node_key, status, actor_kind, assignee_kind,
            assignee_ref, attempt, max_attempts, retry_policy_json,
            timeout_seconds, input_json, tenant_id
     FROM workflow.biz_task_instance
-    WHERE status IN {_READY_TASK_STATUSES_SQL}
+    WHERE status = ANY($2::text[])
       AND (retry_at IS NULL OR retry_at <= now())
     ORDER BY priority DESC, created_at ASC
     LIMIT $1
     FOR UPDATE SKIP LOCKED
     """
     async with rls_connection(pool, ctx) as conn:
-        rows = await conn.fetch(sql, limit)
+        rows = await conn.fetch(sql, limit, [TaskStatus.QUEUED, TaskStatus.RETRY_WAIT])
     return [dict(r) for r in rows]
 
 
@@ -371,17 +362,17 @@ async def request_run_cancellation(
     the run was already cancellation-requested or already terminal."""
     clock = clock or _DEFAULT_CLOCK
     now = clock.now()
-    sql = f"""
+    sql = """
     UPDATE workflow.biz_workflow_run
     SET cancellation_requested_at = $2,
         cancellation_requested_by = $3
     WHERE run_id = $1
       AND cancellation_requested_at IS NULL
-      AND status NOT IN {_TERMINAL_RUN_STATUSES_SQL}
+      AND status <> ALL($4::text[])
     RETURNING run_id
     """
     async with rls_connection(pool, ctx) as conn:
-        row = await conn.fetchrow(sql, run_id, now, actor)
+        row = await conn.fetchrow(sql, run_id, now, actor, list(TERMINAL_RUN_STATUSES))
     return row is not None
 
 

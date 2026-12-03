@@ -5,7 +5,7 @@
 ## Core Rules
 
 - **Use Enums:** Always import 'WorkflowRunStatus', 'TaskStatus', 'ActorKind', 'TriggerKind', etc. Never use raw strings like 'COMPLETED'.
-- **SQL IN-lists:** Must stringify via `sql_status_list(...)`. Hardcoded strings fail CI.
+- **SQL status sets:** Bind as parameters (`status = ANY($n::text[])`) with a set from `contracts/statuses.py`. Hardcoded IN-lists fail CI.
 - **Outcomes:** Always use `derive_task_outcome(status, error_code)`. Non-null `error_code` ALWAYS means failure.
 - **Idempotency:** Map event_key with `format_event_key(run_id, node_key, attempt_no, event_type)`.
 - **Determinism:** `runtime.py`, `compiler.py`, `replayer.py`, `contracts/engine.py` are strictly deterministic. NO `random`, `httpx`, `asyncpg`, `time.time()`, or `datetime.now()`. Inject `Clock` and `JitterSource`.

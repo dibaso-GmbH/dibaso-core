@@ -13,7 +13,6 @@ classifiable into *successful / unsuccessful / pending*.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
 from dataclasses import dataclass
 from enum import StrEnum
 
@@ -233,27 +232,6 @@ SUCCESSFUL_TASK_STATUSES: frozenset[TaskStatus] = frozenset(
 FAILED_TASK_STATUSES: frozenset[TaskStatus] = frozenset(
     s for s, m in TASK_STATUS_META.items() if m.outcome == StatusOutcome.FAILURE
 )
-
-
-# ---------------------------------------------------------------------------
-# SQL helper
-# ---------------------------------------------------------------------------
-
-
-def sql_status_list(statuses: Iterable[StrEnum]) -> str:
-    """Render an enum set as a SQL IN-list literal: ``('A','B','C')``.
-
-    Values come from a controlled enum and are always uppercase ASCII, so
-    this is safe to inline. Sorted alphabetically for deterministic SQL
-    text (helps query-plan caching and grep). Used like::
-
-        f"... AND status NOT IN {sql_status_list(TERMINAL_RUN_STATUSES)}"
-    """
-    values = sorted({str(s) for s in statuses})
-    if not values:
-        raise ValueError("sql_status_list requires at least one status")
-    inner = ",".join(f"'{v}'" for v in values)
-    return f"({inner})"
 
 
 # ---------------------------------------------------------------------------
