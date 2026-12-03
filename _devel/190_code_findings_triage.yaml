@@ -29,6 +29,9 @@ steps:
   - id: "S2"
     do: "Promote the Ruff S rules that end at zero into the blocking ruff config (select) so they stay at zero."
 
+results:
+  T1: "All 36 sites reviewed, no request input reaches SQL text. New dibaso_common.db.sql.quote_ident(*parts) (doubles embedded quotes) now quotes the identifiers from pg_catalog, DeleteEntityRegistration and the preview schema in cascade_discovery, delete_service, customer_ui_plugin FK rewrite and preview/runner (test_delete_immutability matches \"mdm\".\"party\"). Enum/status-constant sites (workflow_api, control, scheduler), code-literal column lists (customer_ui_plugin), migrations 0004/0007 and testkit got `# noqa: S608 -- reason` / `# nosemgrep: <rule> -- reason`. dibaso_query_catalog auto_generate_specs had no caller and was removed with its tests (user 2026-12-03). Note for T2: three existing suppressions use an em dash, which the gate does not accept as a reason separator."
+
 open_questions:
   Q1: "T4: should a location-only match (no person) be reported as 'created', or as its own outcome?"
 
