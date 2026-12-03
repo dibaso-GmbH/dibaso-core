@@ -4,6 +4,8 @@ from pathlib import Path
 
 import httpx
 import pytest
+from alembic import command
+from alembic.config import Config
 
 try:  # pragma: no cover - optional integration dependency
     import asyncpg  # type: ignore[import-not-found]
@@ -72,6 +74,11 @@ async def test_extensions_activate_endpoint_persists_plan_snapshot_and_activatio
     await factory.astart()
     try:
         async with factory.isolated_db() as env:
+            repo_root = Path(__file__).resolve().parents[2]
+            cfg = Config(str(repo_root / "apps" / "core_api" / "alembic.ini"))
+            cfg.set_main_option("script_location", str(repo_root / "apps" / "core_api" / "alembic"))
+            monkeypatch.setenv("DIBASO_ALEMBIC_DATABASE_URL", env.dsn)
+            command.upgrade(cfg, "head")
             pool = await asyncpg.create_pool(dsn=env.dsn, min_size=1, max_size=2)
             try:
                 set_composition_pool(pool)
@@ -87,7 +94,7 @@ async def test_extensions_activate_endpoint_persists_plan_snapshot_and_activatio
                 assert resp.status_code == 200, resp.text
                 payload = resp.json()
                 assert payload["activation"]["requires_hitl"] is True
-                assert payload["activation"]["status"] == "PENDING_REVIEW"
+                assert payload["activation"]["status"] == "IN_APPROVAL"
                 assert payload["activation"]["activation_recorded"] is True
                 assert payload["activation"]["applied_to_runtime"] is False
                 assert payload["activation"]["migrations_executed"] is False
@@ -111,7 +118,7 @@ async def test_extensions_activate_endpoint_persists_plan_snapshot_and_activatio
                 assert snap_count == 1
                 assert act_count == 1
                 assert test_run_count >= 4
-                assert activation_status == "PENDING_REVIEW"
+                assert activation_status == "IN_APPROVAL"
             finally:
                 await pool.close()
     finally:

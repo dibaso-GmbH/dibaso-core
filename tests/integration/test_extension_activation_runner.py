@@ -259,17 +259,17 @@ class TestActivationPlanConstruction:
     """Verify that build_plan creates valid activation plans."""
 
     def test_build_plan_returns_activation_plan(self):
-        plan = build_plan("customer_master_data")
+        plan = build_plan("customer-master-data-pack")
         assert isinstance(plan, ActivationPlan)
-        assert plan.bundle_id == "customer_master_data"
+        assert plan.bundle_id == "customer-master-data-pack"
         assert len(plan.selected_extensions) > 0
 
     def test_plan_has_migration_plan(self):
-        plan = build_plan("customer_master_data")
+        plan = build_plan("customer-master-data-pack")
         assert "items" in plan.migration_plan
         assert "zero_downtime_eligible" in plan.migration_plan
 
     def test_plan_has_test_plan(self):
-        plan = build_plan("customer_master_data")
+        plan = build_plan("customer-master-data-pack")
         assert "standard_suite" in plan.test_plan
         assert "all_tests_must_pass" in plan.test_plan
