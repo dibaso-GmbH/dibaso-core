@@ -3,7 +3,7 @@
 # Source: cargo-deny report of security run 46911837039 and the repo layout, read 2026-12-02.
 # Nothing run locally.
 
-status: OPEN
+status: IN_PROGRESS
 decisions: "User 2026-12-02: approved (third in order). Q1 Apache-2.0. Q2 keep the unused deny.toml allow-list entries."
 created: 2026-12-02
 parent_plan: "_devel/182_first_ci_run_triage.yaml"
@@ -22,6 +22,11 @@ steps:
     do: "Add `license = \"Apache-2.0\"` to both crates (or `license.workspace = true` with [workspace.package] in the root Cargo.toml)."
   - id: "S3"
     do: "Trim the unused entries from the deny.toml licence allow-list, or keep them deliberately (Q2)."
+
+results:
+  S1: "crates/Cargo.toml and crates/Cargo.lock removed; Dependabot cargo directory / ; crates/README.md build commands run from the root (cargo build, cargo test -p dibaso_rust_core); skill_extractor.yaml no longer lists crates/Cargo.toml; catalogs regenerated (43 components). The indexed README fields (Last reviewed, summary) are unchanged so README_INDEX.md stays fresh."
+  S2: "license = \"Apache-2.0\" in crates/dibaso_rust_core and libs/dibaso_rust_bindings."
+  S3: "deny.toml allow-list kept (Q2)."
 
 open_questions:
   Q1: "Crate licence Apache-2.0, matching LICENSE (recommended)?"
