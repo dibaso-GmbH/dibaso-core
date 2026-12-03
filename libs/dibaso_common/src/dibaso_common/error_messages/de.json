@@ -26,7 +26,6 @@
   "DB_NOT_READY": "Datenbankverbindungspool ist nicht bereit.",
   "DB_URL_NOT_CONFIGURED": "DATABASE_URL ist nicht konfiguriert.",
 
-  "AUTH_DEPENDENCY_MISSING": "python-jose ist erforderlich, wenn DIBASO_AUTH_MODE=keycloak.",
   "AUTH_INVALID_TOKEN": "Authentifizierungstoken ist ungültig oder abgelaufen.",
   "AUTH_FORBIDDEN": "Erforderliche Rolle fehlt.",
   "AUTH_MISSING_HEADER": "Authorization-Header fehlt.",

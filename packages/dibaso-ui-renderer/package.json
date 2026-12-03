@@ -6,8 +6,8 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "svelte": "^5.0.0",
+    "@dibaso/formatting": "workspace:*",
     "@dibaso/ui-contracts": "workspace:*",
-    "@dibaso/formatting": "workspace:*"
+    "svelte": "^5.60.0"
   }
 }

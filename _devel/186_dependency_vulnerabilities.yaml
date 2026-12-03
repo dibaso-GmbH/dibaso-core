@@ -1,0 +1,48 @@
+# 186 — Dependency vulnerabilities (plan 182 follow-up)
+#
+# Source: OSV-Scanner report of security run 46911837039, GitHub Dependabot (180 alerts on
+# main: 9 critical, 67 high, 79 moderate, 25 low) and the 20 open Dependabot PRs, read
+# 2026-12-02. Nothing run locally.
+
+status: IN_PROGRESS
+decisions: "User 2026-12-02: approved; order 186 > 187 > 189 > 190 > 188, before plan 181. Q1 yes (pyjwt replaces python-jose). Q2 majors: review Dependabot PRs, no own PRs."
+created: 2026-12-02
+parent_plan: "_devel/182_first_ci_run_triage.yaml"
+
+facts:
+  - "uv.lock: 20 vulnerable packages, almost all transitive: aiohttp 3.13.3 (41 advisories), pyjwt 2.12.1 (16), mcp 1.26.0 (8, direct in apps/mcp_server), pyasn1, python-multipart, cryptography, urllib3, starlette (direct in apps/mcp_server), mako, opentelemetry-api, ecdsa, anyio, requests, python-jose (direct in libs/dibaso_common), pytest, pygments, pydantic-settings, multidict, idna, certifi."
+  - "ecdsa has no fixed release (the maintainers do not fix side-channel issues); it comes in only through python-jose, used in one file: libs/dibaso_common/src/dibaso_common/security/keycloak.py (get_unverified_header, decode). pyjwt is already in the lockfile."
+  - "pnpm-lock.yaml: 14 packages: @sveltejs/kit 2.55.0 (11), vite 6.4.1 (9), devalue (8), happy-dom 15.11.7 (5), svelte 5.54.0 (4), postcss, nanoid, vitest 3.2.4, tinypool, picomatch, @vitest/mocker, zod, source-map-js, cookie."
+  - "Cargo.lock: pyo3 0.28.2, crossbeam-epoch 0.9.18, chrono 0.4.44 (crates/Cargo.lock duplicates two of them, see plan 189)."
+  - "scripts/security/requirements.txt (Checkov's pinned venv): asteval 1.0.6, ecdsa 0.19.2, both transitive via checkov."
+  - "Dependabot has 20 open PRs; most touch uv.lock or pnpm-lock.yaml, so each merge conflicts the rest. Dependabot closes its own PRs once the dependency is updated elsewhere."
+
+steps:
+  - id: "S1"
+    do: "One lockfile-refresh PR: `uv lock --upgrade-package <pkg>` for every vulnerable uv.lock package (patch/minor only); `pnpm update` within the declared ranges for the vulnerable npm packages; `cargo update -p pyo3 -p crossbeam-epoch -p chrono`."
+  - id: "S2"
+    do: "Replace python-jose with pyjwt[crypto] in keycloak.py (jwt.get_unverified_header / jwt.decode with the JWKS key; same claims and algorithm checks) and drop python-jose from libs/dibaso_common/pyproject.toml; this removes ecdsa from uv.lock."
+  - id: "S3"
+    do: "Bump checkov in scripts/security/requirements.in to the newest release and recompile requirements.txt with hashes; accept what remains as known (scanner-only venv, never shipped)."
+  - id: "S4"
+    do: "Major upgrades stay separate and are decided one by one (Q2): zod 4, vitest 4, @tanstack/svelte-query 6, cryptography 50, toml 1.x, sha2 0.11."
+  - id: "S5"
+    do: "Re-capture the security baseline after the refresh (OSV findings drop out)."
+
+results:
+  S1_uv: "uv lock --upgrade-package with major caps: aiohttp 3.14.5, pyjwt 2.15.1, mcp 1.30.0, cryptography 46.0.7, urllib3 2.8.0, mako 1.4.3, opentelemetry 1.45.3, anyio 4.14.2, requests 2.34.2, pytest 9.2.0, pygments 2.21.0, pydantic-settings 2.16.3, multidict 6.9.1, idna 3.20, certifi 2026.11.20, python-multipart 0.0.34. Without caps uv picked mcp 2, starlette 1, cryptography 51, multidict 7 (majors: Dependabot path per Q2)."
+  S1_uv_left: "starlette 0.52.1: no newer 0.x release; the fix needs 1.x (major, Dependabot)."
+  S1_pnpm: "corepack pnpm -r update --depth Infinity within ranges: @sveltejs/kit 2.70.4, vite 6.4.6, svelte 5.60.0, vitest 3.2.7, postcss 8.5.34, nanoid 3.3.20, devalue 5.9.4/6.0.4; package.json floors raised accordingly (pnpm update rewrites them)."
+  S1_pnpm_left: "happy-dom 15.11.7 (fix in a newer major), cookie 0.6.0 (pinned by @sveltejs/kit), zod 3.25.76 (fix in 4): Dependabot path."
+  S1_cargo: "cargo update: pyo3 0.28.3, crossbeam-epoch 0.9.21, chrono 0.4.45 (root Cargo.lock; crates/Cargo.lock goes away in plan 189)."
+  S2: "keycloak.py uses pyjwt (jwt.PyJWK(jwk).key for decode); dibaso_common depends on pyjwt[crypto]; python-jose, ecdsa, rsa, pyasn1 left uv.lock; the dead optional-import guard and AUTH_DEPENDENCY_MISSING (en/de) removed."
+  S3: "checkov 3.4.14 is already the latest; asteval and ecdsa stay pinned by checkov (scanner-only venv, never shipped)."
+  local_env: "node_modules relinked with corepack pnpm 10.0.0 (was linked from the old snap VS Code store)."
+
+open_questions:
+  Q1: "S2: replace python-jose with pyjwt (recommended: removes the unfixable ecdsa), or keep it and accept ecdsa?"
+  Q2: "Major upgrades (S4): one PR each later, or leave them to Dependabot and review its PRs?"
+
+done_when:
+  - "OSV: no fixable vulnerability left in uv.lock, pnpm-lock.yaml, Cargo.lock; Dependabot alerts on main reduced to unfixed ones."
+  - "Unit, contract and integration CI green after the refresh."

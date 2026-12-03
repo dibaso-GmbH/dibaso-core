@@ -1,0 +1,37 @@
+# 188 — Dockerfile hardening (plan 182 follow-up, Checkov 35, hadolint 25)
+#
+# Source: Checkov and hadolint reports of security run 46911837039, read 2026-12-02.
+# Nothing built or run locally.
+
+status: OPEN
+decisions: "User 2026-12-02: approved (last in order). Q1 fixed uid/gid 10001:10001. Q2 accept DL3008, document in .hadolint.yaml."
+created: 2026-12-02
+parent_plan: "_devel/182_first_ci_run_triage.yaml"
+
+facts:
+  - "The 6 Python service Dockerfiles (agent_api, core_api, edge_gateway, enterprise_core_gateway, job_worker, mcp_server) share one pattern: a single `base` stage with build-essential, curl and a rustup toolchain, reused by the runtime stage. The runtime image therefore ships the compiler and the Rust toolchain."
+  - "rustup is installed with `curl https://sh.rustup.rs | sh` (unverified download, DL4006 no pipefail)."
+  - "CKV_DOCKER_3 (14): no USER, containers run as root. CKV_DOCKER_2 (14): no HEALTHCHECK. CKV_DOCKER_7 (7): `FROM ${PYTHON_BASE}` has no resolvable tag for the scanner."
+  - "DL3008 (8): apt packages unpinned. DL3013 (7): `pip install -U uv` unpinned. Caddy/garage images: DL3062, DL3059, DL3018 (1 each)."
+  - "compose already defines health checks for some services; image HEALTHCHECKs must not contradict them."
+
+steps:
+  - id: "S1"
+    do: "Split each service Dockerfile into a builder stage (toolchain, uv sync, maturin build) and a slim runtime stage that copies only the venv and the app; no compiler or rustup in the runtime image."
+  - id: "S2"
+    do: "Toolchain supply chain: install rustup-init by URL + pinned SHA256 (or COPY --from a digest-pinned official rust image); pin uv (`pip install uv==<version>` or COPY --from the digest-pinned uv image); set SHELL with pipefail."
+  - id: "S3"
+    do: "Runtime runs as a dedicated non-root user (fixed uid/gid); check volume and file ownership in compose (dev-fast and prod overlays)."
+  - id: "S4"
+    do: "HEALTHCHECK per service against its existing health endpoint, aligned with compose."
+  - id: "S5"
+    do: "apt pins: accept DL3008 (Debian security updates replace pinned versions; pinning breaks rebuilds) and document it in .hadolint.yaml (Q2)."
+  - id: "S6"
+    do: "Verify by building every image and starting the stack (`./scripts/dev_fast_up.sh`, then `docker compose ... ps -a`); needs execution approval under AGENT_TEST_MODE."
+
+open_questions:
+  Q1: "Non-root uid/gid: a fixed 10001:10001 for all services (recommended), or per service?"
+  Q2: "DL3008 apt pinning: accept and document (recommended), or pin versions?"
+
+done_when:
+  - "Checkov/hadolint findings reduced to documented accepts; all images build; dev-fast stack up with every service healthy."
