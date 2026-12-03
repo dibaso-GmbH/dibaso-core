@@ -208,7 +208,8 @@ def upgrade() -> None:
         "biz_run_event",
     ):
         fqn = f"workflow.{table}"
-        op.execute(f"ALTER TABLE {fqn} ENABLE ROW LEVEL SECURITY;")  # nosemgrep: python.sqlalchemy.security.sqlalchemy-execute-raw-query -- table names from the literal tuple above
+        # nosemgrep: python.sqlalchemy.security.sqlalchemy-execute-raw-query -- table names from the literal tuple above
+        op.execute(f"ALTER TABLE {fqn} ENABLE ROW LEVEL SECURITY;")
         # nosemgrep: python.sqlalchemy.security.sqlalchemy-execute-raw-query -- table names from the literal tuple above
         op.execute(f"""
         DO $$ BEGIN

@@ -302,8 +302,7 @@ class DeleteService:
                     )
                 else:
                     deleted = await conn.execute(
-                        f"DELETE FROM {table} "
-                        f"WHERE {pk_col} = ANY($1::uuid[])",  # noqa: S608 -- identifiers from the code-side DeleteEntityRegistration, quoted via quote_ident; values are bind parameters
+                        f"DELETE FROM {table} WHERE {pk_col} = ANY($1::uuid[])",  # noqa: S608 -- identifiers from the code-side DeleteEntityRegistration, quoted via quote_ident; values are bind parameters
                         pk_values,
                     )
                 # asyncpg returns "DELETE N" or "UPDATE N"

@@ -337,8 +337,10 @@ async def rewind_run(
         run_row = await conn.fetchrow(sql_bump, run_id)
         if not run_row:
             raise AppError("WF_RUN_NOT_FOUND")
-        await conn.execute(sql_reset, run_id, from_node_key, now)  # nosemgrep: python.sqlalchemy.security.sqlalchemy-execute-raw-query -- SQL built from enum constants only; values are bind parameters
-        await conn.execute(sql_requeue, ctx.tenant_id, run_id, from_node_key, actor)  # nosemgrep: python.sqlalchemy.security.sqlalchemy-execute-raw-query -- SQL built from enum constants only; values are bind parameters
+        # nosemgrep: python.sqlalchemy.security.sqlalchemy-execute-raw-query -- SQL built from enum constants only; values are bind parameters
+        await conn.execute(sql_reset, run_id, from_node_key, now)
+        # nosemgrep: python.sqlalchemy.security.sqlalchemy-execute-raw-query -- SQL built from enum constants only; values are bind parameters
+        await conn.execute(sql_requeue, ctx.tenant_id, run_id, from_node_key, actor)
 
     await emit_run_event(
         pool,
