@@ -13,6 +13,8 @@ from __future__ import annotations
 import uuid
 from typing import TYPE_CHECKING, Any
 
+from dibaso_common.db.sql import quote_ident
+
 from .contract import PreviewEvidence, PreviewOutcome, ScenarioResult
 from .required_mode import evaluate_required_mode
 
@@ -36,7 +38,7 @@ class HermeticPreviewRunner:
     async def provision(self) -> None:
         """Create the disposable schema and tenant for this preview."""
 
-        await self.conn.execute(f'CREATE SCHEMA IF NOT EXISTS "{self.schema_name}"')
+        await self.conn.execute(f"CREATE SCHEMA IF NOT EXISTS {quote_ident(self.schema_name)}")
         await self.conn.execute("SELECT set_config('app.tenant_id', $1, false)", self.tenant_id)
         await self.conn.execute(
             "INSERT INTO platform.tenant(tenant_id, tenant_group_id, name) "
@@ -55,7 +57,7 @@ class HermeticPreviewRunner:
 
         if not self._provisioned:
             return
-        await self.conn.execute(f'DROP SCHEMA IF EXISTS "{self.schema_name}" CASCADE')
+        await self.conn.execute(f"DROP SCHEMA IF EXISTS {quote_ident(self.schema_name)} CASCADE")
         await self.conn.execute("SELECT set_config('app.tenant_id', $1, false)", self.tenant_id)
         await self.conn.execute(
             "DELETE FROM platform.tenant WHERE tenant_id = $1::uuid", self.tenant_id

@@ -15,6 +15,7 @@ import uuid
 from typing import Any
 
 from dibaso_common.db.rls import rls_connection
+from dibaso_common.db.sql import quote_ident
 from dibaso_common.errors import AppError
 from dibaso_common.observability import log_call
 from dibaso_common.optional_deps import asyncpg
@@ -612,7 +613,7 @@ class _CustomerRename:
                     if "party_id" not in ch.child_columns:
                         continue
                     await conn.execute(
-                        f'UPDATE "{ch.child_schema}"."{ch.child_table}" '
+                        f"UPDATE {quote_ident(ch.child_schema, ch.child_table)} "
                         f"SET party_id = $1::uuid "
                         f"WHERE tenant_id = auth.current_tenant_id() AND party_id = $2::uuid",
                         new_pk_clean,
