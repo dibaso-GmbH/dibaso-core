@@ -398,7 +398,7 @@ async def cancel_run(
         SET status = 'CANCELED', ended_at = $2
         WHERE run_id = $1 AND status IN {_ACTIVE_TASK_STATUSES_SQL}
         RETURNING task_id
-        """
+        """  # noqa: S608 -- only TaskStatus enum constants are inlined; values are bind parameters
         sql_cancel_run = """
         UPDATE workflow.biz_workflow_run
         SET status = 'CANCELED', ended_at = $2
@@ -485,7 +485,7 @@ async def reject_task(
         SET status = '{TaskStatus.REJECTED.value}', ended_at = $2, output_json = $3
         WHERE task_id = $1 AND status = '{TaskStatus.WAITING_APPROVAL.value}'
         RETURNING run_id, node_key, tenant_id, collab_thread_id
-        """
+        """  # noqa: S608 -- only TaskStatus enum constants are inlined; values are bind parameters
         async with rls_connection(pool, ctx) as conn:
             row = await conn.fetchrow(sql, task_id, now, json.dumps(decision_output))
         if not row:
@@ -575,7 +575,7 @@ async def retry_task(
         SET status = 'QUEUED', retry_at = NULL
         WHERE task_id = $1 AND status IN {_RETRIABLE_TASK_STATUSES_SQL}
         RETURNING run_id, node_key, tenant_id
-        """
+        """  # noqa: S608 -- only TaskStatus enum constants are inlined; values are bind parameters
         async with rls_connection(pool, ctx) as conn:
             row = await conn.fetchrow(sql, task_id)
         if not row:
@@ -645,7 +645,7 @@ async def robot_callback(
         SELECT run_id, node_key, tenant_id, output_json
         FROM workflow.biz_task_instance
         WHERE task_id = $1 AND status = '{TaskStatus.WAITING_CALLBACK.value}'
-        """
+        """  # noqa: S608 -- only TaskStatus enum constants are inlined; values are bind parameters
         async with rls_connection(pool, ctx) as conn:
             row = await conn.fetchrow(sql_load, task_id)
         if not row:
@@ -706,7 +706,7 @@ async def robot_callback(
         SET status = $2, ended_at = $3, output_json = $4
         WHERE task_id = $1 AND status = '{TaskStatus.WAITING_CALLBACK.value}'
         RETURNING task_id
-        """
+        """  # noqa: S608 -- only TaskStatus enum constants are inlined; values are bind parameters
         async with rls_connection(pool, ctx) as conn:
             finished = await conn.fetchrow(
                 sql_finish, task_id, new_status, now, json.dumps(result_json)
