@@ -33,14 +33,11 @@ from dibaso_workflows.contracts.statuses import (
     TERMINAL_RUN_STATUSES,
     TaskStatus,
     WorkflowRunStatus,
-    sql_status_list,
 )
 from dibaso_workflows.launcher import StartedRun, start_workflow_run
 from dibaso_workflows.notifications import add_task_comment, create_run_thread
 from dibaso_workflows.runtime import transition_run_status
 from dibaso_workflows.scheduler import emit_run_event, materialize_next_tasks
-
-_ALREADY_TERMINATED_TASK_STATUSES_SQL = sql_status_list({TaskStatus.CANCELED, TaskStatus.ABORTED})
 
 
 def actor_of(ctx: SecurityContext) -> str:
@@ -244,14 +241,21 @@ async def approve_task(
         decision_output["channel"] = channel
         event_data["channel"] = channel
 
-    sql = f"""
+    sql = """
     UPDATE workflow.biz_task_instance
-    SET status = '{TaskStatus.APPROVED.value}', ended_at = $2, output_json = $3
-    WHERE task_id = $1 AND status = '{TaskStatus.WAITING_APPROVAL.value}'
+    SET status = $4, ended_at = $2, output_json = $3
+    WHERE task_id = $1 AND status = $5
     RETURNING run_id, node_key, tenant_id, collab_thread_id
     """
     async with rls_connection(pool, ctx) as conn:
-        row = await conn.fetchrow(sql, task_id, now, json.dumps(decision_output))
+        row = await conn.fetchrow(
+            sql,
+            task_id,
+            now,
+            json.dumps(decision_output),
+            TaskStatus.APPROVED,
+            TaskStatus.WAITING_APPROVAL,
+        )
     if not row:
         raise AppError("WF_TASK_NOT_FOUND", meta={"state": TaskStatus.WAITING_APPROVAL.value})
 
@@ -313,32 +317,41 @@ async def rewind_run(
     now = datetime.now(UTC)
     actor = actor_of(ctx)
 
-    sql_bump = f"""
+    sql_bump = """
     UPDATE workflow.biz_workflow_run
-    SET run_revision = run_revision + 1, status = '{WorkflowRunStatus.RUNNING.value}'
+    SET run_revision = run_revision + 1, status = $2
     WHERE run_id = $1
     RETURNING run_revision, workflow_id, slug, version
     """
-    sql_reset = f"""
+    sql_reset = """
     UPDATE workflow.biz_task_instance
-    SET status = '{TaskStatus.CANCELED.value}', ended_at = $3
+    SET status = $4, ended_at = $3
     WHERE run_id = $1 AND node_key = $2
-      AND status NOT IN {_ALREADY_TERMINATED_TASK_STATUSES_SQL}
+      AND status <> ALL($5::text[])
     """
-    sql_requeue = f"""
+    sql_requeue = """
     INSERT INTO workflow.biz_task_instance
         (tenant_id, run_id, node_key, iteration, status, actor_kind, created_by)
     SELECT $1, $2, $3, COALESCE(MAX(iteration), -1) + 1,
-           '{TaskStatus.QUEUED.value}', 'SYSTEM', $4
+           $5, 'SYSTEM', $4
     FROM workflow.biz_task_instance
     WHERE run_id = $2 AND node_key = $3
     """
     async with rls_connection(pool, ctx) as conn:
-        run_row = await conn.fetchrow(sql_bump, run_id)
+        run_row = await conn.fetchrow(sql_bump, run_id, WorkflowRunStatus.RUNNING)
         if not run_row:
             raise AppError("WF_RUN_NOT_FOUND")
-        await conn.execute(sql_reset, run_id, from_node_key, now)
-        await conn.execute(sql_requeue, ctx.tenant_id, run_id, from_node_key, actor)
+        await conn.execute(
+            sql_reset,
+            run_id,
+            from_node_key,
+            now,
+            TaskStatus.CANCELED,
+            [TaskStatus.CANCELED, TaskStatus.ABORTED],
+        )
+        await conn.execute(
+            sql_requeue, ctx.tenant_id, run_id, from_node_key, actor, TaskStatus.QUEUED
+        )
 
     await emit_run_event(
         pool,

@@ -3,7 +3,8 @@
 # Source: CI runs 46920240616 / 46920399621, job free-threaded-smoke, read 2026-12-02 via
 # `gh run view --log-failed`. Nothing run locally.
 
-status: PROPOSED
+status: SUPERSEDED
+superseded_by: "_devel/191_post_ci_cleanup.yaml"
 created: 2026-12-02
 parent_plan: "_devel/182_first_ci_run_triage.yaml"
 decision: "User 2026-12-02 (plan 182 Q11 a): separate plan; free-threaded-smoke stays advisory."

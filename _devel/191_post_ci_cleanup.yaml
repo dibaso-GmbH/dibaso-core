@@ -1,0 +1,69 @@
+# 191 — Post-CI cleanup: one plan replacing 182-190
+#
+# State read 2026-12-03 from main (7470ff2), open PRs and the security reports.
+# Nothing built or run while writing this plan.
+
+status: IN_PROGRESS
+decisions: "User 2026-12-03: Q1 close #47 and redo (closed). Q2 close the 12 superseded/duplicate Dependabot PRs (closed). Q3 local runs allowed and made the rule: AGENTS.md rule 2 and COMMANDS.md \"Before every push\" (local gates before any push, every test mode). Q4 no quick workaround for the free-threaded image: find the proper solution."
+created: 2026-12-03
+replaces:
+  done: ["182", "183", "186", "187", "189"]
+  superseded: ["184", "185", "188", "190"]
+keeps: ["180", "181"]
+
+state:
+  main: "PRs #25-#29 merged; all 8 required checks green; ruleset `main` active (8 checks, no deletion, no force push, no bypass)."
+  pr_46: "Baseline re-capture, G3 (release.yml enable-cache false), plan closures, lessons entry. Green, ready to merge."
+  pr_47: "Plan 190 T1, done wrongly: 36 inline noqa/nosemgrep comments, three follow-up pushes, the nosemgrep ones have no effect (Opengrep needs the full path-prefixed rule id)."
+  dependabot_superseded: "#15 pyasn1 (removed), #16 certifi, #17 opentelemetry-api, #18 pyjwt, #19 mcp, #21 urllib3, #22 mako, #23 aiohttp, #24 multidict: main is already at or above the target."
+  dependabot_duplicate: "#38 zod 4.6.6 (newer #45), #35 vitest 4.1.11 (newer #44), #41 pyo3 0.29.0 (newer #33)."
+  dependabot_minor: "#30 rayon, #32 serde, #34 serde_json, #36 regex, #37 github-actions group, #43 svelte-check 4.7.8."
+  dependabot_major: "#20 cryptography 50, #31 svelte-query 6, #33 pyo3 0.30, #39 happy-dom 21, #40 starlette 1, #42 @sveltejs/kit 3, #44 vitest 5, #45 zod 4."
+
+principles:
+  - "Fix findings in the code or in repo-level config; no inline noqa/nosemgrep or explanatory comments. Reviewed findings that stay are accepted through the baseline."
+  - "Minimal code: no helper used once, no dead code, the file header is the only comment."
+  - "Verify locally before pushing (Q3), so CI confirms instead of discovers."
+
+phases:
+  A_close_out:
+    - "#46 merged 2026-12-03 (cfbf122)."
+    - "182-190 moved to _devel/archive/; 184, 185, 188, 190 marked SUPERSEDED by 191. Done 2026-12-03."
+    - "Close #47 without merging (Q1); its branch stays. Done 2026-12-03."
+  B_sql:
+    branch: "fix/191-sql from main"
+    steps:
+      - "Status filters become bind parameters: `status = ANY($n::text[])` with the enum set, `status = $n` with the enum value (columns are text). Covers workflow_api.py 5, control.py 4, scheduler.py 2. sql_status_list and the _*_STATUSES_SQL constants then have no caller: remove them and their unit test."
+      - "Identifiers that cannot be parameters go through one new dibaso_common.db.sql.quote_ident(*parts): cascade_discovery, delete_service, customer_ui_plugin FK rewrite, preview/runner. test_delete_immutability matches \"mdm\".\"party\"."
+      - "Remove dibaso_query_catalog auto_generate_specs and its tests (no caller; user 2026-12-03)."
+      - "Migrations 0004/0007 and testkit stay unchanged; their findings and the quote_ident sites stay in the baseline."
+    done_when: "Ruff S608 down by the 11 status sites and 3 removed; no new suppression comment; unit + integration green."
+    result: "Status filters bound as parameters (11 sites), sql_status_list removed (docs and workflow-engine rule updated), quote_ident at 7 identifier sites, auto_generate_specs removed. Local before push: ruff check/format clean, S608 0 in the changed workflow files, unit 1072 passed, workflow/preview/customer integration 26 passed against Postgres (testkit via PYTHONPATH, see B0). Not covered by any DB test: cascade_discovery and delete_service SQL (fake-connection unit test only)."
+  B0_testkit_not_installed:
+    finding: "libs/dibaso_testkit/pyproject.toml has no [build-system], so uv treats it as a virtual member and never installs it. Every Docker-backed integration test skips with 'dibaso_testkit is not installed' locally and in CI: main integration-docker = 12 passed, 88 skipped. The required check is mostly empty."
+    fix: "Add the same setuptools [build-system] and package config as the other libs, uv lock, then run the 88 tests locally and fix what has drifted before CI sees them (Q5)."
+  C_dependabot:
+    - "Close the 12 superseded and duplicate PRs with a one-line reason (Q2). Done 2026-12-03."
+    - "Minor PRs: merge when green (user)."
+    - "Majors one at a time, starting with the security-relevant ones: #39 happy-dom 21 (also clears the 11 node_modules errors of old plan 184), #40 starlette 1, #42 @sveltejs/kit 3; then #20, #33, #44, #45, #31. Each: read the changelog, fix breakage on the Dependabot branch, CI green, user merges."
+  D_frontend:
+    - "svelte-check: after #39, fix the remaining own-code errors (old 184), then make the step blocking."
+    - "ESLint 50: keys in {#each}, resolve() for goto/href, type the anys, drop unused vars. DOM evidence for visible changes (approved 2026-12-03)."
+  E_python_s_rules:
+    - "Remaining Ruff S (old 190 T2): fix in code; where a rule does not apply to a directory (S603/S607 in scripts/, S101 in tests/) use per-file-ignores in pyproject.toml. Replace the three existing em-dash noqa comments with code or config fixes."
+    - "Then select the S rules that are at zero in the blocking ruff config."
+    - "MCP customer_preview_create: location-only match returns outcome existing_address; update public_catalog.json, docs/mcp/tool_catalog.md, docs/architecture/mcp_tool_schemas.md."
+  F_containers:
+    - "Dockerfiles (old 188): uid/gid 10001, HEALTHCHECK consistent with compose, verified rustup install, pinned uv; DL3008 accepted in .hadolint.yaml. Docker builds and a stack start approved 2026-12-03."
+    - "Free-threaded image (old 185): no workaround (Q4). Research how psycopg supports the cp314t ABI upstream (C extension build, pure-Python mode with libpq, release plans) and propose a proper design; free-threaded-smoke stays advisory until then."
+
+open_questions:
+  Q1: "Close PR #47 unmerged and redo phase B on a fresh branch (recommended), or rewrite #47 in place with a force push (not allowed by rule 0)?"
+  Q2: "Close the 12 superseded/duplicate Dependabot PRs listed above?"
+  Q3: "Allow, for this plan only, running ruff check/format, Opengrep and the unit suite locally on changed files before each push (AGENT_TEST_MODE on, scoped)?"
+  Q5: "B0: make dibaso-testkit installable now (88 integration tests start running; expect drift to fix), as the next step after B?"
+  Q4: "Free-threaded psycopg: compile psycopg[c] in the ft image (a) or wait for upstream cp314t wheels (b)?"
+
+done_when:
+  - "Plans 182-190 archived; #47 closed; Dependabot backlog reduced to reviewed majors."
+  - "Phases B-F merged with required checks green and no new inline suppression."

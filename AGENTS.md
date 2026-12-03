@@ -14,7 +14,7 @@ Never delete anything on GitHub or the remote: repositories, branches, tags, rel
 
 ## Hard rules
 1. **Plan first:** explore read-only, write `_devel/NNN_slug.yaml` (`status: PROPOSED`, unique prefix), wait for approval before editing code.
-2. **Execution follows `AGENT_TEST_MODE`:** `off` — write no tests and run no suites, linters, dry runs, Docker builds or `scripts/*` unless the current message asks; after edits say what changed, that nothing ran, and which gate to run (one sentence each, also if a test seems needed). `propose` — may write tests, runs nothing. `on` — may write tests and run gates from `docs/agents/COMMANDS.md`, never on real/shared data, never destructively. Written tests follow the domain test rules.
+2. **Execution follows `AGENT_TEST_MODE`:** `off` — write no tests and run no suites, linters, dry runs, Docker builds or `scripts/*` unless the current message asks; after edits say what changed, that nothing ran, and which gate to run (one sentence each, also if a test seems needed). `propose` — may write tests, runs nothing. `on` — may write tests and run gates from `docs/agents/COMMANDS.md`, never on real/shared data, never destructively. Written tests follow the domain test rules. **Local before network, in every mode:** before a push, run the local gates for the changed files (`docs/agents/COMMANDS.md`, "Before every push"); CI confirms a change, it is never its first test.
 3. **Incremental:** one file or function at a time.
 4. **Anti-looping:** at most 2 retries, each with a different approach, then `TASK_FAILED: [reason]`. Finish with `TASK_COMPLETED: [summary]`.
 5. **UI honesty:** no UI claim without DOM/screenshot evidence; otherwise say "I have not observed the rendered DOM. Verification is incomplete."

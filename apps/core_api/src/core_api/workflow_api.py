@@ -30,19 +30,10 @@ from dibaso_workflows.contracts.api import (
     WorkflowRunStartRequest,
 )
 from dibaso_workflows.contracts.engine import build_task_input_envelope
-from dibaso_workflows.contracts.statuses import (
-    ACTIVE_TASK_STATUSES,
-    TaskStatus,
-    sql_status_list,
-)
+from dibaso_workflows.contracts.statuses import ACTIVE_TASK_STATUSES, TaskStatus
 from dibaso_workflows.notifications import add_task_comment, create_run_thread
 from dibaso_workflows.scheduler import emit_run_event
 from fastapi import APIRouter, Depends, Query
-
-# Pre-rendered SQL fragments — single source of truth in statuses.py.
-_ACTIVE_TASK_STATUSES_SQL = sql_status_list(ACTIVE_TASK_STATUSES)
-_ALREADY_TERMINATED_TASK_STATUSES_SQL = sql_status_list({TaskStatus.CANCELED, TaskStatus.ABORTED})
-_RETRIABLE_TASK_STATUSES_SQL = sql_status_list({TaskStatus.FAILED, TaskStatus.TIMED_OUT})
 
 router = APIRouter(
     prefix="/v1", tags=["workflows"]
@@ -393,10 +384,10 @@ async def cancel_run(
         now = datetime.now(UTC)
         actor = str(ctx.principal_id or ctx.subject)
 
-        sql_cancel_tasks = f"""
+        sql_cancel_tasks = """
         UPDATE workflow.biz_task_instance
         SET status = 'CANCELED', ended_at = $2
-        WHERE run_id = $1 AND status IN {_ACTIVE_TASK_STATUSES_SQL}
+        WHERE run_id = $1 AND status = ANY($3::text[])
         RETURNING task_id
         """
         sql_cancel_run = """
@@ -405,7 +396,7 @@ async def cancel_run(
         WHERE run_id = $1
         """
         async with rls_connection(pool, ctx) as conn:
-            canceled = await conn.fetch(sql_cancel_tasks, run_id, now)
+            canceled = await conn.fetch(sql_cancel_tasks, run_id, now, list(ACTIVE_TASK_STATUSES))
             await conn.execute(sql_cancel_run, run_id, now)
 
         await emit_run_event(
@@ -480,14 +471,21 @@ async def reject_task(
             "decided_by": actor,
             "decided_at": now.isoformat(),
         }
-        sql = f"""
+        sql = """
         UPDATE workflow.biz_task_instance
-        SET status = '{TaskStatus.REJECTED.value}', ended_at = $2, output_json = $3
-        WHERE task_id = $1 AND status = '{TaskStatus.WAITING_APPROVAL.value}'
+        SET status = $4, ended_at = $2, output_json = $3
+        WHERE task_id = $1 AND status = $5
         RETURNING run_id, node_key, tenant_id, collab_thread_id
         """
         async with rls_connection(pool, ctx) as conn:
-            row = await conn.fetchrow(sql, task_id, now, json.dumps(decision_output))
+            row = await conn.fetchrow(
+                sql,
+                task_id,
+                now,
+                json.dumps(decision_output),
+                TaskStatus.REJECTED,
+                TaskStatus.WAITING_APPROVAL,
+            )
         if not row:
             raise AppError("WF_TASK_NOT_FOUND", meta={"state": "WAITING_APPROVAL"})
 
@@ -570,14 +568,14 @@ async def retry_task(
     pool: Any = Depends(_require_pool),
 ) -> dict:
     with start_named_span("workflow.retry_task", attributes={"dibaso.entity": "workflow_task"}):
-        sql = f"""
+        sql = """
         UPDATE workflow.biz_task_instance
         SET status = 'QUEUED', retry_at = NULL
-        WHERE task_id = $1 AND status IN {_RETRIABLE_TASK_STATUSES_SQL}
+        WHERE task_id = $1 AND status = ANY($2::text[])
         RETURNING run_id, node_key, tenant_id
         """
         async with rls_connection(pool, ctx) as conn:
-            row = await conn.fetchrow(sql, task_id)
+            row = await conn.fetchrow(sql, task_id, [TaskStatus.FAILED, TaskStatus.TIMED_OUT])
         if not row:
             raise AppError("WF_TASK_NOT_FOUND", meta={"state": "retriable"})
 
@@ -641,13 +639,13 @@ async def robot_callback(
         if not is_override:
             _verify_callback_signature(request)
 
-        sql_load = f"""
+        sql_load = """
         SELECT run_id, node_key, tenant_id, output_json
         FROM workflow.biz_task_instance
-        WHERE task_id = $1 AND status = '{TaskStatus.WAITING_CALLBACK.value}'
+        WHERE task_id = $1 AND status = $2
         """
         async with rls_connection(pool, ctx) as conn:
-            row = await conn.fetchrow(sql_load, task_id)
+            row = await conn.fetchrow(sql_load, task_id, TaskStatus.WAITING_CALLBACK)
         if not row:
             raise AppError("WF_TASK_NOT_FOUND", meta={"state": TaskStatus.WAITING_CALLBACK.value})
 
@@ -701,15 +699,20 @@ async def robot_callback(
             event_type = "ROBOT_COMPLETED"
             result_json = {**dispatch, "result": request.output_json or {}, "completed_by": actor}
 
-        sql_finish = f"""
+        sql_finish = """
         UPDATE workflow.biz_task_instance
         SET status = $2, ended_at = $3, output_json = $4
-        WHERE task_id = $1 AND status = '{TaskStatus.WAITING_CALLBACK.value}'
+        WHERE task_id = $1 AND status = $5
         RETURNING task_id
         """
         async with rls_connection(pool, ctx) as conn:
             finished = await conn.fetchrow(
-                sql_finish, task_id, new_status, now, json.dumps(result_json)
+                sql_finish,
+                task_id,
+                new_status,
+                now,
+                json.dumps(result_json),
+                TaskStatus.WAITING_CALLBACK,
             )
         if not finished:
             raise AppError("WF_TASK_NOT_FOUND", meta={"state": TaskStatus.WAITING_CALLBACK.value})

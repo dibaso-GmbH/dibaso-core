@@ -3,7 +3,7 @@ applyTo: "libs/dibaso_workflows/**,apps/core_api/src/core_api/workflow_api.py,ap
 ---
 # Workflow engine (`libs/dibaso_workflows`)
 
-- Statuses are **enums** (`WorkflowRunStatus`, `TaskStatus`). SQL `IN`-lists MUST come from `sql_status_list(...)`; `tests/unit/test_workflow_statuses.py::test_no_call_site_uses_hardcoded_status_in_lists` fails on regressions.
+- Statuses are **enums** (`WorkflowRunStatus`, `TaskStatus`). Status sets in SQL are bind parameters (`status = ANY($n::text[])`, `status <> ALL($n::text[])`) with a set from `contracts/statuses.py`, never inlined lists; `tests/unit/test_workflow_statuses.py::test_no_call_site_uses_hardcoded_status_in_lists` fails on regressions.
 - Outcomes via `derive_task_outcome(status, error_code)`: a non-null `error_code` always wins over a terminal status.
 - Event keys via `format_event_key(run_id, node_key, attempt_no, event_type)`. `biz_run_event` is append-only; never rewrite history.
 - *Deterministic zone* (`runtime.py`, `compiler.py`, `replayer.py`, `contracts/engine.py`; scanned by `_sandbox_check.py`): no imports of `random`/`httpx`/`requests`/`socket`/`urllib*`/`asyncpg`/`psycopg*`, no `datetime.now()`/`uuid.uuid4()`/`time.time()`/`os.urandom()`, no `open()`/`input()`. Take a `Clock` / `JitterSource` (`dibaso_workflows.clock`) for time and jitter.
