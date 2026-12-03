@@ -150,6 +150,15 @@ phase_F_fifth_run:  # CI runs 46926346780 (PR #25) / 46927506553 (PR #26); appro
     Q12: "Approve F1 (one-line condition in preflight.py + regenerated catalogs)?"
   done: "preflight.py counts crates/ children only with a Cargo.toml; catalogs regenerated (43 components, as in CI)."
 
+phase_G_sixth_run:  # CI on PR #26-#29 heads 0ed3902, d328fe9, 8c32f33, 07d52f6; approved 2026-12-03: G1 yes
+  result: "All jobs green except free-threaded-smoke (advisory, plan 185) and ci-release-build / release-verify, which ran for the first time."
+  items:
+    - id: "G1"
+      job: "ci-release-build / release-verify (also release.yml build)"
+      cause: "scripts/verify_artifact.py and scripts/check_lockfiles.py import yaml; the jobs run them with the bare setup-python interpreter, which has no PyYAML."
+      fix: "Add the pinned setup-uv action and run both scripts as `uv run --no-project --with pyyaml==6.0.3 python scripts/...` (the uv.lock version); package_release.py needs only the standard library and stays as is."
+  done: "Implemented on the PR #25 branch and merged up the stack."
+
 follow_ups_separate_plans:  # real findings, not part of making CI green
   - "Dependency vulnerabilities: uv.lock 111 distinct OSV vulns, pnpm 55, Cargo 6 (Dependabot is now on and will open PRs too)."
   - "CI workflow hardening (zizmor 28): artipacked 12, unpinned-uses 6 (e2e-scenarios uses @v4 tags), template-injection 3, excessive-permissions 3, self-repository 3."
