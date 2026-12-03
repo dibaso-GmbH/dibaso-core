@@ -41,6 +41,33 @@ for the full discipline and how to format an entry.
 
 ## Entries
 
+### 2026-12-03 — CI-triage fixes introduced the next CI or scanner finding
+
+- **Author:** Claude session
+- **Task:** Make the first CI runs of the Phase 0 security stack green (plan 182, PRs #25-#29).
+- **Artifact(s):** [_devel/182_first_ci_run_triage.yaml](_devel/182_first_ci_run_triage.yaml) (D1, D2, F1, G3), [.github/workflows/release.yml](.github/workflows/release.yml), [scripts/skill_extractor/preflight.py](scripts/skill_extractor/preflight.py)
+
+#### What was wrong
+1. F1: skill catalogs regenerated from the local working tree counted the untracked build output `crates/target` as a 44th component; CI saw 43.
+2. G1 added `astral-sh/setup-uv` to the release workflow with its defaults; zizmor then reported `cache-poisoning` (fixed as G3).
+3. D1/D2: ruff-format-driven edits broke a shell builtin call and a quote-sensitive test assertion.
+
+#### Why it happened
+1. Generated artifacts were produced from a dirty local tree instead of a clean checkout of the commit.
+2. A new third-party action was judged only by whether it unblocked the failing job, not against the repo's own scanners (zizmor, actionlint) that run on the same PR.
+3. Mechanical formatting changes were assumed behaviour-neutral without reading the affected call sites.
+
+#### Impact if shipped
+- Each fix cost another CI round trip; G3 would have left a release build exposed to a poisoned uv cache.
+
+#### What will be done better next time
+1. Generate committed artifacts only from a clean worktree of the target commit.
+2. Before adding or changing a workflow step, check the action's defaults against the zizmor audit list (cache, permissions, credentials) and pin `enable-cache: false` in release or publishing jobs.
+3. After a mass format or lint autofix, review string- and shell-sensitive hunks by hand.
+
+#### Repo guardrails added
+- `preflight.py` treats a `crates/` child as a crate only with a `Cargo.toml` (F1); the security scan baseline (PR #46) makes new zizmor findings visible per PR.
+
 ### 2026-11-23 — dev-fast stack could not start: the 2026-05-29 dependency lesson was applied to one service only
 
 - **Author:** Claude Code session (user report: "dev fast up gives a lot of access errors"). The defects were introduced by earlier AI sessions.
