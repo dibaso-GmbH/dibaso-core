@@ -1,8 +1,18 @@
 # Commands & CI gates
 
-> **Audience:** AI agents and contributors | **Last reviewed:** 2026-12-01
+> **Audience:** AI agents and contributors | **Last reviewed:** 2026-12-03
 >
-> Running any of these is execution and follows `AGENT_TEST_MODE` in [AGENTS.md](../../AGENTS.md); in mode `off` agents only suggest the command.
+> Running any of these is execution and follows `AGENT_TEST_MODE` in [AGENTS.md](../../AGENTS.md); in mode `off` agents only suggest the command, except the pre-push gates below.
+
+## Before every push
+Local runs are cheaper than CI round trips and run in every test mode, on the changed files:
+
+```bash
+.venv/bin/ruff check <files> && .venv/bin/ruff format --check <files>
+.venv/bin/ruff check --select S <files>                # security rules the scan reports
+.venv/bin/python -m pytest <affected unit test files> -q
+opengrep scan --config .semgrep/rules <files>          # when opengrep is installed
+```
 
 Python 3.14 `uv` workspace (members in `pyproject.toml`), pnpm frontend, Cargo workspace for the Rust hot paths.
 
@@ -24,7 +34,7 @@ corepack pnpm -r test                        # frontend unit tests
 ```
 
 ## Gates per change area
-CI runs these once GitHub Actions is enabled (`_devel/181_contract_graph_ci_gates.yaml`). After a task, regenerate the artifacts you affected.
+CI runs the required checks on every PR; the `main` ruleset blocks merging until they pass. After a task, regenerate the artifacts you affected.
 
 | Touched | Gate |
 |---|---|
