@@ -147,7 +147,7 @@ class PostgresTestEnvFactory:
                 "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = $1",
                 dbname,
             )
-            await conn.execute(f'CREATE DATABASE "{dbname}"')
+            await conn.execute(f'CREATE DATABASE "{dbname}"')  # nosemgrep: python.sqlalchemy.security.sqlalchemy-execute-raw-query -- database name generated internally (t_ + uuid hex)
 
     async def _drop_db(self, dbname: str) -> None:
         assert self._base_dsn is not None
@@ -157,7 +157,7 @@ class PostgresTestEnvFactory:
                 "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = $1",
                 dbname,
             )
-            await conn.execute(f'DROP DATABASE IF EXISTS "{dbname}"')
+            await conn.execute(f'DROP DATABASE IF EXISTS "{dbname}"')  # nosemgrep: python.sqlalchemy.security.sqlalchemy-execute-raw-query -- database name generated internally (t_ + uuid hex)
 
     async def _apply_sql_files(self, db_dsn: str) -> None:
         files = list(self._iter_sql_files())

@@ -67,7 +67,7 @@ def upgrade() -> None:
     # non-deferrable FKs we are about to alter. Visible in alembic
     # output for operators to confirm the rollout scope.
     for parent_schema, parent_table in RENAME_ENABLED_PARENTS:
-        op.execute(
+        op.execute(  # nosemgrep: python.sqlalchemy.security.sqlalchemy-execute-raw-query -- identifiers from the RENAME_ENABLED_PARENTS constant
             f"""
             DO $preflight$
             DECLARE
@@ -85,10 +85,10 @@ def upgrade() -> None:
                              affected, '{parent_schema}', '{parent_table}';
             END
             $preflight$;
-            """
+            """  # noqa: S608 -- identifiers from the RENAME_ENABLED_PARENTS constant
         )
     for parent_schema, parent_table in RENAME_ENABLED_PARENTS:
-        op.execute(
+        op.execute(  # nosemgrep: python.sqlalchemy.security.sqlalchemy-execute-raw-query -- identifiers from the RENAME_ENABLED_PARENTS constant
             f"""
             DO $$
             DECLARE
@@ -162,7 +162,7 @@ def upgrade() -> None:
                     );
                 END LOOP;
             END$$;
-            """
+            """  # noqa: S608 -- identifiers from the RENAME_ENABLED_PARENTS constant
         )
 
 
