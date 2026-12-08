@@ -208,20 +208,21 @@ async def discover_cascade(
         if not h_name:
             continue
         try:
-            if h_name == "event_log":
-                row = await conn.fetchrow(
-                    f"SELECT count(*) AS n FROM {quote_ident(h_schema, h_name)} "
-                    f"WHERE object_id = ANY($1::text[])",
-                    pk_values,
-                )
-            elif h_name == "notification_event":
-                row = await conn.fetchrow(
-                    f"SELECT count(*) AS n FROM {quote_ident(h_schema, h_name)} "
-                    f"WHERE resource_urn = ANY(SELECT 'urn:dibaso:entity:' || x FROM unnest($1::text[]) AS x)",
-                    pk_values,
-                )
-            else:
-                row = None
+            async with conn.transaction():
+                if h_name == "event_log":
+                    row = await conn.fetchrow(
+                        f"SELECT count(*) AS n FROM {quote_ident(h_schema, h_name)} "
+                        f"WHERE object_id = ANY($1::text[])",
+                        pk_values,
+                    )
+                elif h_name == "notification_event":
+                    row = await conn.fetchrow(
+                        f"SELECT count(*) AS n FROM {quote_ident(h_schema, h_name)} "
+                        f"WHERE resource_urn = ANY(SELECT 'urn:dibaso:entity:' || x FROM unnest($1::text[]) AS x)",
+                        pk_values,
+                    )
+                else:
+                    row = None
         except Exception:  # noqa: BLE001 — table may not exist in some envs
             row = None
         n = int(row["n"]) if row else 0
