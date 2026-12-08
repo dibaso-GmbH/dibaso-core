@@ -3,25 +3,15 @@ from __future__ import annotations
 import uuid
 from pathlib import Path
 
+import asyncpg
+import httpx
 import pytest
-
-try:  # pragma: no cover - depends on optional integration-test dependencies
-    import asyncpg  # type: ignore[import-not-found]
-except ModuleNotFoundError:  # pragma: no cover - exercised in lightweight test environments
-    asyncpg = None  # type: ignore[assignment]
-
-try:  # pragma: no cover - depends on optional integration-test dependencies
-    from dibaso_testkit import PostgresTestEnvFactory  # type: ignore[import-not-found]
-except ModuleNotFoundError:  # pragma: no cover - exercised in lightweight test environments
-    PostgresTestEnvFactory = None  # type: ignore[assignment]
+from dibaso_testkit import PostgresTestEnvFactory
 
 
 @pytest.fixture(scope="session")
 async def pg_factory() -> PostgresTestEnvFactory:
     """Session-scoped Postgres container (Docker required)."""
-    if PostgresTestEnvFactory is None:
-        pytest.skip("dibaso_testkit is not installed; skipping Docker-backed integration tests")
-
     repo_root = Path(__file__).resolve().parents[1]
     initdb_dir = repo_root / "infra" / "postgres" / "initdb"
 
@@ -148,6 +138,19 @@ async def seed_reference_addresses(pg_env, tmp_path):
 
 
 @pytest.fixture
+async def ai_demo(monkeypatch):
+    """httpx client for agent_api with dev auth and the offline AI demo mock."""
+    for key in ("DIBASO_AI_DEMO_MOCK", "DIBASO_ENABLE_DEMO_ENDPOINTS"):
+        monkeypatch.setenv(key, "1")
+    monkeypatch.setenv("DIBASO_AUTH_MODE", "dev")
+    from agent_api.main import app
+
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
+        yield client
+
+
+@pytest.fixture
 def dev_auth_headers(monkeypatch):
     """Enable simple dev auth mode and provide a helper for request headers."""
     monkeypatch.setenv("DIBASO_AUTH_MODE", "dev")
@@ -190,8 +193,6 @@ async def tenant_seed(pg_env):
 
 @pytest.fixture
 async def pg_pool(pg_env):
-    if asyncpg is None:
-        pytest.skip("asyncpg is not installed; skipping database-backed integration tests")
     pool = await asyncpg.create_pool(pg_env.dsn, min_size=1, max_size=5)
     try:
         yield pool
