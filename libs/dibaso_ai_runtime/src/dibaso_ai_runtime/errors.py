@@ -1,4 +1,4 @@
-"""AI runtime error codes: one table gives retryability and HTTP status; the error catalog gives the text."""
+"""AI error codes: one table gives retryability and HTTP status, the catalog gives the text."""
 
 from dataclasses import dataclass
 

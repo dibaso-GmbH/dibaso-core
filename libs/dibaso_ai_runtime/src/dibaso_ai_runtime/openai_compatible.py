@@ -1,68 +1,32 @@
-from __future__ import annotations
+"""OpenAI-compatible chat and streaming over httpx; upstream failures become AI error codes."""
 
 import hashlib
 import json
 from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
 import httpx
 from dibaso_common.observability import log_call
 
-from .deadlines import deadline_from_request
+from .deadlines import Deadline
 from .errors import AIRuntimeError, ai_error
-from .models import AIChatRequest, AIChatResponse, AIStreamChunk, AIToolCall, AIToolSpec, AIUsage
+from .models import AIChatRequest, AIChatResponse, AIStreamChunk, AIToolCall, AIUsage
 from .provider_base import AIProvider
 
-
-def _serialise_tool(tool: AIToolSpec) -> dict:
-    function: dict = {
-        "name": tool.name,
-        "description": tool.description,
-        "parameters": tool.input_schema or {"type": "object", "properties": {}},
-    }
-    if tool.strict:
-        function["strict"] = True
-    return {"type": "function", "function": function}
+_CLIENT_ERRORS = {401: "AI_AUTH_FAILED", 403: "AI_AUTH_FAILED", 429: "AI_RATE_LIMITED"}
 
 
-def _serialise_tool_choice(choice: str | dict) -> object:
-    if isinstance(choice, dict):
-        name = choice.get("name")
-        if name:
-            return {"type": "function", "function": {"name": name}}
-        return choice
-    return choice
+def _error(code: str, request: AIChatRequest, message: str = "") -> AIRuntimeError:
+    return ai_error(code, request.provider_alias, request.model_alias, request.operation, message)
 
 
-def _parse_tool_calls(message: dict) -> list[AIToolCall] | None:
-    raw = message.get("tool_calls")
-    if not raw:
-        return None
-    calls: list[AIToolCall] = []
-    for entry in raw:
-        fn = entry.get("function") or {}
-        calls.append(
-            AIToolCall(
-                id=entry.get("id") or fn.get("name") or "",
-                name=fn.get("name") or "",
-                arguments_json=fn.get("arguments") or "{}",
-            )
-        )
-    return calls or None
-
-
-def build_http_client(
-    *,
-    base_url: str,
-    timeout_seconds: float,
-    max_connections: int,
-    max_keepalive_connections: int,
-    transport: httpx.AsyncBaseTransport | None = None,
-) -> httpx.AsyncClient:
-    limits = httpx.Limits(
-        max_connections=max_connections, max_keepalive_connections=max_keepalive_connections
-    )
-    timeout = httpx.Timeout(timeout_seconds)
-    return httpx.AsyncClient(base_url=base_url, timeout=timeout, limits=limits, transport=transport)
+def _raise_for_status(status: int, request: AIChatRequest) -> None:
+    if status >= 500:
+        raise _error("AI_UPSTREAM_5XX", request)
+    if status in _CLIENT_ERRORS:
+        raise _error(_CLIENT_ERRORS[status], request)
+    if status >= 400:
+        raise _error("AI_BAD_REQUEST", request, f"AI provider client error ({status}).")
 
 
 class OpenAICompatibleProvider(AIProvider):
@@ -78,16 +42,36 @@ class OpenAICompatibleProvider(AIProvider):
         timeout_seconds: float = 10.0,
     ) -> None:
         self._base_url = base_url.rstrip("/")
-        self._api_key = api_key
+        self._headers = {"Authorization": f"Bearer {api_key}"}
         self._model_name = model_name
         self._client = client
-        self._max_connections = max_connections
-        self._max_keepalive_connections = max_keepalive_connections
+        self._limits = httpx.Limits(
+            max_connections=max_connections, max_keepalive_connections=max_keepalive_connections
+        )
         self._timeout_seconds = timeout_seconds
+
+    @asynccontextmanager
+    async def _session(self, request: AIChatRequest, deadline: Deadline):
+        client = self._client or httpx.AsyncClient(
+            base_url=self._base_url,
+            timeout=httpx.Timeout(
+                min(self._timeout_seconds, max(0.1, deadline.remaining_seconds()))
+            ),
+            limits=self._limits,
+        )
+        try:
+            yield client
+        except httpx.TimeoutException as exc:
+            raise _error("AI_TIMEOUT", request) from exc
+        except httpx.TransportError as exc:
+            raise _error("AI_UPSTREAM_TRANSPORT", request) from exc
+        finally:
+            if client is not self._client:
+                await client.aclose()
 
     @log_call("chat")
     async def chat(self, request: AIChatRequest) -> AIChatResponse:
-        deadline = deadline_from_request(request.deadline_ms)
+        deadline = Deadline(total_ms=request.deadline_ms)
         payload = {
             "model": self._model_name,
             "messages": [m.model_dump(exclude_none=True) for m in request.messages],
@@ -97,205 +81,99 @@ class OpenAICompatibleProvider(AIProvider):
         if request.temperature is not None:
             payload["temperature"] = request.temperature
         if request.tools is not None:
-            payload["tools"] = [_serialise_tool(t) for t in request.tools]
-            if request.tool_choice is not None:
-                payload["tool_choice"] = _serialise_tool_choice(request.tool_choice)
+            payload["tools"] = [
+                {
+                    "type": "function",
+                    "function": {
+                        "name": tool.name,
+                        "description": tool.description,
+                        "parameters": tool.input_schema or {"type": "object", "properties": {}},
+                        **({"strict": True} if tool.strict else {}),
+                    },
+                }
+                for tool in request.tools
+            ]
+            choice = request.tool_choice
+            if isinstance(choice, dict) and choice.get("name"):
+                choice = {"type": "function", "function": {"name": choice["name"]}}
+            if choice is not None:
+                payload["tool_choice"] = choice
         deadline.ensure_remaining(
             provider_alias=request.provider_alias,
             model_alias=request.model_alias,
             operation=request.operation,
             minimum_seconds=0.05,
         )
-        close_client = False
-        client = self._client
-        if client is None:
-            client = build_http_client(
-                base_url=self._base_url,
-                timeout_seconds=min(self._timeout_seconds, max(0.1, deadline.remaining_seconds())),
-                max_connections=self._max_connections,
-                max_keepalive_connections=self._max_keepalive_connections,
-            )
-            close_client = True
-        try:
+        async with self._session(request, deadline) as client:
             response = await client.post(
                 "chat/completions",
-                headers={"Authorization": f"Bearer {self._api_key}"},
+                headers=self._headers,
                 json=payload,
                 timeout=max(0.1, deadline.remaining_seconds()),
             )
-            upstream_request_id = response.headers.get("x-request-id") or response.headers.get(
-                "openai-request-id"
-            )
-            if response.status_code >= 500:
-                raise ai_error(
-                    "AI_UPSTREAM_5XX",
-                    request.provider_alias,
-                    request.model_alias,
-                    request.operation,
-                )
-            if response.status_code == 429:
-                raise ai_error(
-                    "AI_RATE_LIMITED",
-                    request.provider_alias,
-                    request.model_alias,
-                    request.operation,
-                )
-            if response.status_code in (401, 403):
-                raise ai_error(
-                    "AI_AUTH_FAILED", request.provider_alias, request.model_alias, request.operation
-                )
-            if response.status_code >= 400:
-                raise ai_error(
-                    "AI_BAD_REQUEST",
-                    request.provider_alias,
-                    request.model_alias,
-                    request.operation,
-                    f"AI provider client error ({response.status_code}).",
-                )
+            _raise_for_status(response.status_code, request)
             body = response.json()
-            try:
-                message = body["choices"][0]["message"]
-                content = message.get("content") or ""
-            except Exception as exc:
-                raise ai_error(
-                    "AI_RESPONSE_VALIDATION_FAILED",
-                    request.provider_alias,
-                    request.model_alias,
-                    request.operation,
-                ) from exc
-            tool_calls = _parse_tool_calls(message)
-            finish_reason = body["choices"][0].get("finish_reason")
-            usage_raw = body.get("usage") or {}
-            raw_hash = hashlib.sha256(response.content).hexdigest()
-            return AIChatResponse(
-                provider_alias=request.provider_alias,
-                model_alias=request.model_alias,
-                operation=request.operation,
-                content=content,
-                usage=AIUsage(
-                    prompt_tokens=usage_raw.get("prompt_tokens"),
-                    completion_tokens=usage_raw.get("completion_tokens"),
-                    total_tokens=usage_raw.get("total_tokens"),
-                ),
-                raw_response_hash=raw_hash,
-                upstream_request_id=upstream_request_id,
-                tool_calls=tool_calls,
-                finish_reason=finish_reason,
-            )
-        except httpx.TimeoutException as exc:
-            raise ai_error(
-                "AI_TIMEOUT", request.provider_alias, request.model_alias, request.operation
-            ) from exc
-        except httpx.TransportError as exc:
-            raise AIRuntimeError(
-                "AI_UPSTREAM_TRANSPORT",
-                "AI provider transport error.",
-                retryable=True,
-                provider_alias=request.provider_alias,
-                model_alias=request.model_alias,
-                operation=request.operation,
-            ) from exc
-        finally:
-            if close_client:
-                await client.aclose()
+        try:
+            message = body["choices"][0]["message"]
+            content = message.get("content") or ""
+        except Exception as exc:
+            raise _error("AI_RESPONSE_VALIDATION_FAILED", request) from exc
+        usage = body.get("usage") or {}
+        return AIChatResponse(
+            provider_alias=request.provider_alias,
+            model_alias=request.model_alias,
+            operation=request.operation,
+            content=content,
+            usage=AIUsage(
+                prompt_tokens=usage.get("prompt_tokens"),
+                completion_tokens=usage.get("completion_tokens"),
+                total_tokens=usage.get("total_tokens"),
+            ),
+            raw_response_hash=hashlib.sha256(response.content).hexdigest(),
+            upstream_request_id=response.headers.get("x-request-id")
+            or response.headers.get("openai-request-id"),
+            tool_calls=[
+                AIToolCall(
+                    id=call.get("id") or fn.get("name") or "",
+                    name=fn.get("name") or "",
+                    arguments_json=fn.get("arguments") or "{}",
+                )
+                for call in message.get("tool_calls") or []
+                for fn in [call.get("function") or {}]
+            ]
+            or None,
+            finish_reason=body["choices"][0].get("finish_reason"),
+        )
 
-    @log_call("stream_chat")
     async def stream_chat(self, request: AIChatRequest) -> AsyncIterator[AIStreamChunk]:
-        deadline = deadline_from_request(request.deadline_ms)
+        deadline = Deadline(total_ms=request.deadline_ms)
         payload = {
             "model": self._model_name,
             "messages": [m.model_dump() for m in request.messages],
             "stream": True,
         }
-        close_client = False
-        client = self._client
-        if client is None:
-            client = build_http_client(
-                base_url=self._base_url,
-                timeout_seconds=min(self._timeout_seconds, max(0.1, deadline.remaining_seconds())),
-                max_connections=self._max_connections,
-                max_keepalive_connections=self._max_keepalive_connections,
-            )
-            close_client = True
         first = True
-        try:
-            async with client.stream(
-                "POST",
-                "chat/completions",
-                headers={"Authorization": f"Bearer {self._api_key}"},
-                json=payload,
-                timeout=max(0.1, deadline.remaining_seconds()),
-            ) as response:
-                if response.status_code >= 500:
-                    raise ai_error(
-                        "AI_UPSTREAM_5XX",
-                        request.provider_alias,
-                        request.model_alias,
-                        request.operation,
-                    )
-                if response.status_code == 429:
-                    raise ai_error(
-                        "AI_RATE_LIMITED",
-                        request.provider_alias,
-                        request.model_alias,
-                        request.operation,
-                    )
-                if response.status_code in (401, 403):
-                    raise ai_error(
-                        "AI_AUTH_FAILED",
-                        request.provider_alias,
-                        request.model_alias,
-                        request.operation,
-                    )
-                if response.status_code >= 400:
-                    raise ai_error(
-                        "AI_BAD_REQUEST",
-                        request.provider_alias,
-                        request.model_alias,
-                        request.operation,
-                        f"AI provider client error ({response.status_code}).",
-                    )
-                async for line in response.aiter_lines():
-                    if not line:
-                        continue
-                    if line.startswith("data: "):
-                        line = line[6:]
-                    if line.strip() == "[DONE]":
-                        yield AIStreamChunk(content="", done=True, first_token=False)
-                        break
-                    try:
-                        body = json.loads(line)
-                        delta = body["choices"][0]["delta"].get("content", "")
-                    except Exception as exc:
-                        raise ai_error(
-                            "AI_STREAM_ABORTED",
-                            request.provider_alias,
-                            request.model_alias,
-                            request.operation,
-                        ) from exc
-                    yield AIStreamChunk(
-                        content=delta, done=False, first_token=first and bool(delta)
-                    )
-                    first = False
-        except httpx.TimeoutException as exc:
-            raise ai_error(
-                "AI_TIMEOUT", request.provider_alias, request.model_alias, request.operation
-            ) from exc
-        except httpx.TransportError as exc:
-            raise AIRuntimeError(
-                "AI_UPSTREAM_TRANSPORT",
-                "AI provider transport error.",
-                retryable=True,
-                provider_alias=request.provider_alias,
-                model_alias=request.model_alias,
-                operation=request.operation,
-            ) from exc
-        except AIRuntimeError:
-            raise
-        except Exception as exc:
-            raise ai_error(
-                "AI_STREAM_ABORTED", request.provider_alias, request.model_alias, request.operation
-            ) from exc
-        finally:
-            if close_client:
-                await client.aclose()
+        async with self._session(request, deadline) as client:
+            try:
+                async with client.stream(
+                    "POST",
+                    "chat/completions",
+                    headers=self._headers,
+                    json=payload,
+                    timeout=max(0.1, deadline.remaining_seconds()),
+                ) as response:
+                    _raise_for_status(response.status_code, request)
+                    async for line in response.aiter_lines():
+                        if not line:
+                            continue
+                        line = line.removeprefix("data: ")
+                        if line.strip() == "[DONE]":
+                            yield AIStreamChunk(done=True)
+                            break
+                        delta = json.loads(line)["choices"][0]["delta"].get("content", "")
+                        yield AIStreamChunk(content=delta, first_token=first and bool(delta))
+                        first = False
+            except AIRuntimeError, httpx.TransportError:
+                raise
+            except Exception as exc:
+                raise _error("AI_STREAM_ABORTED", request) from exc
