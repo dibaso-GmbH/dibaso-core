@@ -7,8 +7,9 @@ from datetime import timedelta
 import pytest
 from alembic import command
 from dibaso_collaboration.contracts import ThreadCreateRequest
-from dibaso_collaboration.repository import get_inbox
+from dibaso_collaboration.repository import dismiss_inbox, get_inbox, mark_inbox_read
 from dibaso_collaboration.services import create_thread_with_event
+from dibaso_collaboration.sse import collaboration_event_stream
 from dibaso_common.security.security_context import SecurityContext
 from job_worker.collaboration_jobs import (
     deliver_push_notifications,
@@ -130,13 +131,24 @@ async def test_migration_merges_duplicate_inbox_rows(pg_env, alembic_cfg):
         await conn.close()
 
 
-async def _inbox(conn, tenant: uuid.UUID) -> uuid.UUID:
+async def _inbox(conn, tenant: uuid.UUID, principal: uuid.UUID | None = None) -> uuid.UUID:
     event_id = await _event(conn, tenant, None)
     return await conn.fetchval(
         "INSERT INTO collab.notification_inbox (tenant_id, principal_id, event_id) VALUES ($1, $2, $3) RETURNING inbox_id",
         tenant,
-        uuid.uuid4(),
+        principal or uuid.uuid4(),
         event_id,
+    )
+
+
+def _ctx(tenant: uuid.UUID, principal: uuid.UUID) -> SecurityContext:
+    return SecurityContext(
+        subject="s",
+        tenant_id=tenant,
+        principal_id=principal,
+        principal_type="HUMAN",
+        roles=frozenset(),
+        claims={},
     )
 
 
@@ -178,14 +190,7 @@ async def test_inbox_subject_is_resolved_in_the_reader_locale(migrated_pool):
     tenant, member = uuid.uuid4(), uuid.uuid4()
     async with migrated_pool.acquire() as conn:
         await _linked_group(conn, tenant, member)
-    actor = SecurityContext(
-        subject="a",
-        tenant_id=tenant,
-        principal_id=uuid.uuid4(),
-        principal_type="HUMAN",
-        roles=frozenset(),
-        claims={},
-    )
+    actor = _ctx(tenant, uuid.uuid4())
     await create_thread_with_event(
         migrated_pool, actor, ThreadCreateRequest(resource_urn=URN, visibility_scope="GROUP_SHARED")
     )
@@ -195,3 +200,35 @@ async def test_inbox_subject_is_resolved_in_the_reader_locale(migrated_pool):
     assert [i.event_subject for i in await get_inbox(migrated_pool, reader)] == [
         f"Neuer Thread zu {URN}"
     ]
+
+
+async def test_inbox_reads_and_writes_only_the_callers_rows(migrated_pool):
+    tenant, alice, bob = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+    async with migrated_pool.acquire() as conn:
+        alice_row = await _inbox(conn, tenant, alice)
+        bob_row = await _inbox(conn, tenant, bob)
+
+    assert [i.inbox_id for i in await get_inbox(migrated_pool, _ctx(tenant, bob))] == [bob_row]
+    await mark_inbox_read(migrated_pool, _ctx(tenant, bob), alice_row)
+    await dismiss_inbox(migrated_pool, _ctx(uuid.uuid4(), alice), alice_row)
+    async with migrated_pool.acquire() as conn:
+        state = await conn.fetchval(
+            "SELECT delivery_state FROM collab.notification_inbox WHERE inbox_id = $1", alice_row
+        )
+    assert state == "PENDING"
+
+
+async def test_stream_sends_unnamed_messages_for_new_inbox_rows(migrated_pool):
+    tenant, member = uuid.uuid4(), uuid.uuid4()
+    stream = collaboration_event_stream(migrated_pool, _ctx(tenant, member))
+    assert await anext(stream) == ": keepalive\n\n"
+    async with migrated_pool.acquire() as conn:
+        inbox_id = await _inbox(conn, tenant, member)
+        event_id = await conn.fetchval(
+            "SELECT event_id FROM collab.notification_inbox WHERE inbox_id = $1", inbox_id
+        )
+
+    message = await anext(stream)
+    await stream.aclose()
+    assert message.startswith(f"id: {event_id}\ndata: {{")
+    assert "event:" not in message

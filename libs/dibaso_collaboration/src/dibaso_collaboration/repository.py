@@ -227,18 +227,26 @@ def _annotation_from_row(row: Any) -> AnnotationResponse:
 # ── Inbox ────────────────────────────────────────────────────────────────────
 
 
+def notification_subject(row: Any, locale: str) -> str | None:
+    """The event's subject key resolved with its data and resource URN as parameters."""
+    if row["subject"] is None:
+        return None
+    params = {**json.loads(row["data_json"]), "resource_urn": row["resource_urn"]}
+    return resolve_ui_message(row["subject"], locale, **params)
+
+
 @log_call("get_inbox")
 async def get_inbox(pool: Any, ctx: SecurityContext, limit: int = 50) -> list[InboxItemResponse]:
     sql = """
-    SELECT i.*, e.type AS event_type, e.subject AS event_subject,
-           e.resource_urn AS event_resource_urn, e.time AS event_time, e.data_json
+    SELECT i.*, e.type AS event_type, e.subject, e.resource_urn, e.time AS event_time, e.data_json
     FROM collab.notification_inbox i
     JOIN collab.notification_event e ON e.event_id = i.event_id
+    WHERE i.tenant_id = $1 AND i.principal_id = $2
     ORDER BY i.created_at DESC
-    LIMIT $1
+    LIMIT $3
     """
     async with rls_connection(pool, ctx) as conn:
-        rows = await conn.fetch(sql, limit)
+        rows = await conn.fetch(sql, ctx.tenant_id, ctx.principal_id, limit)
     return [
         InboxItemResponse(
             inbox_id=r["inbox_id"],
@@ -251,13 +259,8 @@ async def get_inbox(pool: Any, ctx: SecurityContext, limit: int = 50) -> list[In
             created_at=r["created_at"],
             updated_at=r["updated_at"],
             event_type=r["event_type"],
-            event_subject=r["event_subject"]
-            and resolve_ui_message(
-                r["event_subject"],
-                ctx.locale,
-                **{**json.loads(r["data_json"]), "resource_urn": r["event_resource_urn"]},
-            ),
-            event_resource_urn=r["event_resource_urn"],
+            event_subject=notification_subject(r, ctx.locale),
+            event_resource_urn=r["resource_urn"],
             event_time=r["event_time"],
         )
         for r in rows
@@ -269,11 +272,11 @@ async def mark_inbox_read(pool: Any, ctx: SecurityContext, inbox_id: uuid.UUID) 
     sql = """
     UPDATE collab.notification_inbox
     SET delivery_state = 'READ', read_at = $2, updated_at = $2
-    WHERE inbox_id = $1
+    WHERE inbox_id = $1 AND tenant_id = $3 AND principal_id = $4
     """
     now = datetime.now(UTC)
     async with rls_connection(pool, ctx) as conn:
-        await conn.execute(sql, inbox_id, now)
+        await conn.execute(sql, inbox_id, now, ctx.tenant_id, ctx.principal_id)
 
 
 @log_call("dismiss_inbox")
@@ -281,11 +284,11 @@ async def dismiss_inbox(pool: Any, ctx: SecurityContext, inbox_id: uuid.UUID) ->
     sql = """
     UPDATE collab.notification_inbox
     SET delivery_state = 'DISMISSED', dismissed_at = $2, updated_at = $2
-    WHERE inbox_id = $1
+    WHERE inbox_id = $1 AND tenant_id = $3 AND principal_id = $4
     """
     now = datetime.now(UTC)
     async with rls_connection(pool, ctx) as conn:
-        await conn.execute(sql, inbox_id, now)
+        await conn.execute(sql, inbox_id, now, ctx.tenant_id, ctx.principal_id)
 
 
 # ── Notification Events ──────────────────────────────────────────────────────

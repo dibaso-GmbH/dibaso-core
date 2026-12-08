@@ -1,6 +1,4 @@
-"""SSE helper for streaming collaboration events."""
-
-from __future__ import annotations
+"""Server-sent events for the caller's new inbox rows, polled every two seconds."""
 
 import asyncio
 import json
@@ -8,60 +6,45 @@ from collections.abc import AsyncIterator
 from typing import Any
 
 from dibaso_common.db.rls import rls_connection
-from dibaso_common.eventing import serialize_envelope
+from dibaso_common.eventing import EventCategory, EventEnvelope
 from dibaso_common.observability import log_call
 from dibaso_common.security.security_context import SecurityContext
 
-from dibaso_collaboration.events import build_collab_event
+from dibaso_collaboration.repository import notification_subject
+
+_NEW_ROWS = """
+SELECT i.created_at, e.*
+FROM collab.notification_inbox i
+JOIN collab.notification_event e ON e.event_id = i.event_id
+WHERE i.tenant_id = $1 AND i.principal_id = $2 AND i.created_at > $3
+ORDER BY i.created_at
+LIMIT 20
+"""
 
 
 @log_call("collaboration_event_stream")
-async def collaboration_event_stream(
-    pool: Any,
-    ctx: SecurityContext,
-    *,
-    poll_interval: float = 2.0,
-) -> AsyncIterator[str]:
-    """Yield ``text/event-stream`` formatted lines for collaboration events.
-
-    Uses polling against ``collab.notification_inbox`` for new rows
-    addressed to the current principal.  A LISTEN/NOTIFY upgrade is a
-    future improvement.
-    """
-    last_seen_at = None
-
+async def collaboration_event_stream(pool: Any, ctx: SecurityContext) -> AsyncIterator[str]:
+    """One unnamed ``text/event-stream`` message per inbox row created after the stream opened."""
+    async with rls_connection(pool, ctx) as conn:
+        seen = await conn.fetchval("SELECT now()")
     while True:
-        sql = """
-        SELECT i.inbox_id, i.event_id, i.created_at,
-               e.type, e.subject, e.resource_urn, e.data_json, e.time,
-               e.actor_principal_id, e.tenant_id
-        FROM collab.notification_inbox i
-        JOIN collab.notification_event e ON e.event_id = i.event_id
-        WHERE i.delivery_state = 'PENDING'
-        """
-        params: list = []
-        if last_seen_at is not None:
-            sql += " AND i.created_at > $1"
-            params.append(last_seen_at)
-        sql += " ORDER BY i.created_at ASC LIMIT 20"
-
         async with rls_connection(pool, ctx) as conn:
-            rows = await conn.fetch(sql, *params)
-
+            rows = await conn.fetch(_NEW_ROWS, ctx.tenant_id, ctx.principal_id, seen)
         for row in rows:
-            envelope = build_collab_event(
+            envelope = EventEnvelope(
+                event_id=row["event_id"],
                 type=row["type"],
-                tenant_id=row["tenant_id"],
+                source=row["source"],
+                category=EventCategory.COLLABORATION,
+                subject=notification_subject(row, ctx.locale),
                 resource_urn=row["resource_urn"],
+                tenant_id=row["tenant_id"],
                 actor_principal_id=row["actor_principal_id"],
                 data=json.loads(row["data_json"]),
-                subject=row["subject"],
+                occurred_at=row["time"],
             )
-            yield f"event: {envelope.type}\ndata: {serialize_envelope(envelope)}\nid: {envelope.event_id}\n\n"
-            last_seen_at = row["created_at"]
-
+            yield f"id: {row['event_id']}\ndata: {envelope.model_dump_json()}\n\n"
+            seen = row["created_at"]
         if not rows:
-            # Send a keep-alive comment to prevent connection timeout
             yield ": keepalive\n\n"
-
-        await asyncio.sleep(poll_interval)
+        await asyncio.sleep(2)
