@@ -1,7 +1,7 @@
 # MCP Tool Catalog
 
 **Audience:** developers, integrators, AI agents  
-**Last reviewed:** 2026-11-23
+**Last reviewed:** 2026-12-08
 
 ## Purpose
 
@@ -26,7 +26,7 @@ Search contacts by name or city within the current tenant.
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
 | `query` | `string` | yes | Fuzzy name or city search term |
-| `access_token` | `string` | no | Bearer token (extracted from MCP context if absent) |
+| `access_token` | `string` | no | Bearer token; used only when the MCP HTTP request has no `Authorization: Bearer` header (all tools) |
 
 **Output:**
 ```json
