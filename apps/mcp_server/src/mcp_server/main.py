@@ -45,35 +45,14 @@ _pool = None
 _ec_client: EnterpriseCoreClient | None = None
 
 
-def _try_extract_bearer_from_ctx(ctx: Context) -> str | None:
-    req_ctx = getattr(ctx, "request_context", None)
-    if req_ctx is None:
-        return None
-    meta = getattr(req_ctx, "meta", None)
-    if isinstance(meta, dict):
-        headers = meta.get("headers")
-        if isinstance(headers, dict):
-            auth = headers.get("authorization") or headers.get("Authorization")
-            if isinstance(auth, str):
-                return auth
-    headers = getattr(req_ctx, "headers", None)
-    if isinstance(headers, dict):
-        auth = headers.get("authorization") or headers.get("Authorization")
-        if isinstance(auth, str):
-            return auth
-    return None
-
-
 async def _ctx_security(ctx: Context, access_token: str | None) -> SecurityContext:
-    auth = _try_extract_bearer_from_ctx(ctx)
-    if auth and auth.lower().startswith("bearer "):
-        request = StarletteRequest({"type": "http", "headers": []})
-        return await get_security_context(request, authorization=auth)
-    if access_token:
-        request = StarletteRequest({"type": "http", "headers": []})
-        return await get_security_context(request, authorization=f"Bearer {access_token}")
-    request = StarletteRequest({"type": "http", "headers": []})
-    return await get_security_context(request, authorization=None)  # type: ignore[arg-type]
+    request = getattr(ctx.request_context, "request", None) or StarletteRequest(
+        {"type": "http", "headers": []}
+    )
+    authorization = request.headers.get("authorization")
+    if access_token and not (authorization or "").lower().startswith("bearer "):
+        authorization = f"Bearer {access_token}"
+    return await get_security_context(request, authorization=authorization)
 
 
 # ── MCP result helpers ───────────────────────────────────────────────────────

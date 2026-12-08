@@ -1,60 +1,57 @@
-from __future__ import annotations
+"""Security context of an MCP tool call: bearer token and locale come from the HTTP request."""
 
 import uuid
 
 import pytest
-from mcp_server.main import _ctx_security, _try_extract_bearer_from_ctx
+from mcp.shared.context import RequestContext
+from mcp_server.main import _ctx_security
+from starlette.requests import Request
 
 
-class _RequestContext:
-    def __init__(self, *, headers=None, meta=None):
-        self.headers = headers
-        self.meta = meta
+class _Ctx:
+    def __init__(self, headers: dict[str, str] | None = None):
+        self.request_context = None
+        if headers is not None:
+            request = Request(
+                {"type": "http", "headers": [(k.encode(), v.encode()) for k, v in headers.items()]}
+            )
+            self.request_context = RequestContext(
+                request_id=1, meta=None, session=None, lifespan_context=None, request=request
+            )
 
 
-class _Context:
-    def __init__(self, request_context=None):
-        self.request_context = request_context
+@pytest.fixture
+def keycloak(monkeypatch):
+    async def _claims(token, _cfg):
+        return {"sub": token, "tenant_id": str(uuid.uuid4())}
+
+    monkeypatch.setenv("DIBASO_AUTH_MODE", "keycloak")
+    monkeypatch.setattr("dibaso_common.security.deps.decode_and_verify_jwt", _claims)
 
 
-@pytest.mark.asyncio
-async def test_ctx_security_uses_dev_context_when_access_token_missing(monkeypatch) -> None:
+async def test_ctx_security_uses_dev_context_without_token(monkeypatch) -> None:
     tenant_id = uuid.uuid4()
-    principal_id = uuid.uuid4()
     monkeypatch.setenv("DIBASO_AUTH_MODE", "dev")
     monkeypatch.setenv("DIBASO_DEV_TENANT_ID", str(tenant_id))
-    monkeypatch.setenv("DIBASO_DEV_PRINCIPAL_ID", str(principal_id))
     monkeypatch.setenv("DIBASO_DEV_ROLES", "tenant_user,extension_admin")
-    monkeypatch.setenv("DIBASO_DEV_SCOPES", "openid profile dibaso:write")
 
-    ctx = await _ctx_security(_Context(), access_token=None)
+    sec = await _ctx_security(_Ctx(), access_token=None)
 
-    assert ctx.tenant_id == tenant_id
-    assert ctx.principal_id == principal_id
-    assert ctx.has_any_role("extension_admin")
-    assert ctx.has_any_scope("dibaso:write")
+    assert sec.tenant_id == tenant_id
+    assert sec.has_any_role("extension_admin")
 
 
-@pytest.mark.asyncio
-async def test_ctx_security_prefers_authorization_header_from_context(monkeypatch) -> None:
-    monkeypatch.setenv("DIBASO_AUTH_MODE", "dev")
-    monkeypatch.setenv("DIBASO_DEV_TENANT_ID", "00000000-0000-0000-0000-000000000111")
-    monkeypatch.setenv("DIBASO_DEV_PRINCIPAL_ID", "00000000-0000-0000-0000-000000000222")
+@pytest.mark.parametrize(
+    ("headers", "subject"),
+    [({"authorization": "Bearer header-token"}, "header-token"), ({}, "arg-token")],
+)
+async def test_ctx_security_prefers_http_bearer_over_access_token(keycloak, headers, subject) -> None:
+    sec = await _ctx_security(_Ctx(headers), access_token="arg-token")
+    assert sec.subject == subject
 
-    ctx = _Context(
-        _RequestContext(
-            meta={"headers": {"authorization": "Bearer header-token"}},
-            headers={"authorization": "Bearer ignored-fallback"},
-        )
+
+async def test_ctx_security_reads_locale_from_http_request(keycloak) -> None:
+    sec = await _ctx_security(
+        _Ctx({"authorization": "Bearer t", "accept-language": "de-DE"}), access_token=None
     )
-
-    sec = await _ctx_security(ctx, access_token="ignored-token")
-
-    assert sec.subject == "dev"
-    assert str(sec.tenant_id) == "00000000-0000-0000-0000-000000000111"
-    assert _try_extract_bearer_from_ctx(ctx) == "Bearer header-token"
-
-
-def test_try_extract_bearer_from_ctx_handles_missing_metadata() -> None:
-    assert _try_extract_bearer_from_ctx(_Context()) is None
-    assert _try_extract_bearer_from_ctx(_Context(_RequestContext(headers={}))) is None
+    assert sec.locale == "de-DE"
