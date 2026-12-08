@@ -137,6 +137,7 @@
   "MASTER_DATA_NOT_FOUND": "Record not found.",
   "MASTER_DATA_REPORT_NOT_FOUND": "Report job not found.",
   "REFERENCE_ADDRESS_COUNTRY_UNKNOWN": "No reference address provider for country {country}.",
+  "REFERENCE_ADDRESS_NO_OPEN_SOURCE": "Country {country} has no open reference address source; configure a licensed file.",
 
   "QC_ENTRY_NOT_FOUND": "Query catalog entry {catalog_id} not found.",
   "QC_FORBIDDEN_WRITE": "Query spec '{query_key}' contains forbidden write operation: {operation}.",

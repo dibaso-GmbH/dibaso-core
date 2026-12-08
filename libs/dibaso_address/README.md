@@ -17,7 +17,8 @@ deterministic resolver.
   The key only selects among official names of one postcode; it is never an identity by itself.
 - **Providers** (`providers/`): one module per country, parsing its official source into
   `RefAddress` rows (`model.py`): `AT` (BEV Adressregister), `CH` (swisstopo), `CZ` (ČÚZK
-  RÚIAN), `FR` (Base Adresse Nationale). Each address carries its official house-number form
+  RÚIAN), `DE` (Deutsche Post Direkt DATAFACTORY BUILDINGS, licensed only, assumed layout until
+  the record description arrives), `FR` (Base Adresse Nationale). Each address carries its official house-number form
   first, then the other accepted spellings (`3/4` and `4` in CZ, `10B` and `10BIS` in FR).
   `files.py` reads a source as zip, directory, gzip or plain file.
 - **Sources** (`sources.py`): `sample` (shipped file), `open` (public download) or `licensed`
@@ -33,7 +34,8 @@ deterministic resolver.
 
 - `DIBASO_REFERENCE_ADDRESS_SOURCES` — countries to load, e.g. `CH=open,AT=open,CZ=open,FR=open`
   or `CH=sample`. A path or https URL instead of `open` loads that file, e.g. one BAN
-  département file (`adresses-75.csv.gz`) instead of the national one.
+  département file (`adresses-75.csv.gz`) instead of the national one. `DE` has no open source:
+  `DE=open` raises `REFERENCE_ADDRESS_NO_OPEN_SOURCE`; use `DE=<path or URL of the licensed file>`.
   Unset means no reference data; every address keeps its `address_hash` identity.
 - `DIBASO_REFERENCE_ADDRESS_INTERVAL_S` — load interval in `job_worker` (default 86400).
 
@@ -56,6 +58,8 @@ Samples hold real rows in the original layout of each source:
   CC BY 4.0; the record date is read from `Aktualitaetsstand.txt` into the load's licence.
 - `samples/cz/` — ČÚZK RÚIAN address points (CSV, cp1250). © ČÚZK, CC BY 4.0.
 - `samples/fr.csv` — Base Adresse Nationale. Licence Ouverte / Open Licence 2.0.
+- `samples/de.txt` — synthetic mock in the assumed DATAFACTORY BUILDINGS layout: invented ids;
+  the combinations of postcode, place and street are illustrative, not Deutsche Post data.
 
 No row of a licensed source is ever committed.
 

@@ -27,6 +27,7 @@ def _sample(country: str) -> dict:
         ("CZ", 6, "23238364", ("Gagarinova",), ("3.4", "4"), "77900", "Olomouc"),
         ("CZ", 6, "1358049", ("Lhota",), ("34",), "27301", "Lhota"),
         ("CZ", 6, "11103469", ("Lhota",), ("EV2",), "75131", "Lhota"),
+        ("DE", 8, "MOCK0005:12A", ("Hauptstraße",), ("12A",), "79539", "Lörrach"),
         (
             "FR",
             8,
@@ -55,6 +56,19 @@ def test_parse_sample(
 def test_street_ids_keep_code_spaces_apart():
     rows = _sample("CZ")
     assert (rows["23238364"].ref_street_id, rows["1358049"].ref_street_id) == ("U327930", "C80926")
+
+
+def test_de_assumed_layout_is_pinned():
+    header = (SAMPLES / PROVIDERS["DE"].SAMPLE).read_text(encoding="utf-8").splitlines()[0]
+    assert header == "GEBAEUDE_ID;PLZ;ORT;ORTSTEIL;STRASSE;HAUSNUMMER;HAUSNUMMERNZUSATZ;AGS"
+
+
+def test_de_building_keeps_its_addresses_apart():
+    rows = _sample("DE")
+    assert (rows["MOCK0004:12"].ref_street_id, rows["MOCK0004:1"].ref_street_id) == (
+        "08336050:HAUPTSTRASSE",
+        "08336050:BASLER STRASSE",
+    )
 
 
 def test_licence_carries_record_date():

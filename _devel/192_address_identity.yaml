@@ -169,7 +169,29 @@ phases:
       - "S8 Attribution for all samples in the package README; config examples (CH=open,AT=open,CZ=open,FR=open)."
       - "S9 Local full-file runs (not in CI): AT and CZ full load and resolve timing; FR national parse count plus a département load; results recorded here."
       - "S10 Docs, PROJECT_MAP, indexes, catalogs; local gates per COMMANDS.md; PR."
-  P4: "Provider DE: DATAFACTORY adapter on the mock file with the assumed layout, derived key, postcode bridge; open Länder / basemap.de for coordinates after a licence review per Land."
+  P4:
+    summary: "Provider DE: DATAFACTORY adapter on a synthetic mock file in an assumed layout (licensed source only, no open download)."
+    status: APPROVED
+    approved: "User 2026-12-08: go ahead with P4 as proposed (BUILDINGS, D1-D4, S1-S3)."
+    facts_2026-12-08:
+      - "deutschepost.de DATAFACTORY page (EN/DE): modules BASIC (postcodes, towns, districts, official municipality keys), STREETCODE (1.2 M street names with postcode, town, municipality key), BUILDINGS ('around 21 million addresses, including house numbers'; 'each data record contains a unique building ID, postal code, town/city, town district, street name and house number'; municipality key on request), GEOCODE (coordinates, yearly), AUTOCOMPLETE (API). BASIC, STREETCODE, BUILDINGS update quarterly (not monthly as noted above); format 'txt files'; BUILDINGS use 'for internal analysis, comparing addresses, or setting up a database system'."
+      - "Not public: record layout, building-ID format, whether one building ID carries several addresses (corner houses), whether IDs stay stable across quarterly updates, licence and price."
+      - "address_ref is plain text without a foreign key (0013), so a derived id needs no schema change."
+    decision: "User 2026-12-08: the assumed layout models DATAFACTORY BUILDINGS."
+    question: "Which module the assumed layout models: BUILDINGS (one row per address, fits the existing address tables, resolver unchanged) or STREETCODE (streets with house-number ranges: new section table, range lookup in the resolver, derived id street + number, existence of a house number not checkable)."
+    design_if_buildings:
+      - "D1 providers/de.py: SAMPLE de.txt, a synthetic mock (invented ids, real public street names and postcodes) in an assumed ';'-separated UTF-8 layout GEBAEUDE_ID;PLZ;ORT;ORTSTEIL;STRASSE;HAUSNUMMER;HAUSNUMMERNZUSATZ;AGS, marked 'assumed layout' in the module and README; a unit test pins the header."
+      - "D2 ref_address_id = GEBAEUDE_ID + ':' + house number (a building with several addresses stays several addresses); ref_street_id = AGS (or PLZ) + ':' + canonical street name (no street key in the product description); locality ORT; municipality AGS."
+      - "D3 DE has no open source: open_url() raises AppError REFERENCE_ADDRESS_NO_OPEN_SOURCE (en/de catalogs); DE loads only from sample or a licensed path/URL. licence(path) records 'Deutsche Post Direkt DATAFACTORY BUILDINGS, licensed for internal use'."
+      - "D4 Coordinates (GEOCODE, Länder open data, basemap.de) stay out: identity needs none and the schema has no coordinates."
+    steps_if_buildings:
+      - "S1 Provider de + mock sample + error codes; unit tests (parse, pinned layout, open source refused)."
+      - "S2 Integration resolve cases on the mock: 'Str.' abbreviation, compound street name, letter suffix 12a / 12 a, two villages under one postcode (locality narrowing), corner building with two addresses, unknown number -> None."
+      - "S3 README (DE licensed only, mock synthetic, never commit licensed rows), checklist, plan results; local gates per COMMANDS.md; PR."
+    results_2026-12-08:
+      - "Implemented S1-S3 on branch feat/192-p4-de: providers/de.py on the assumed layout, synthetic mock samples/de.txt (8 addresses incl. a corner building MOCK0004 with Hauptstraße 12 and Basler Straße 1, 12 / 12a, two villages under postcode 54619), error REFERENCE_ADDRESS_NO_OPEN_SOURCE (en/de); importer, resolver and schema unchanged."
+      - "Tests: parse, pinned header, building with two addresses, DE=open refused; 9 integration resolve cases ('Friedrichstr.', 'Bahnhof-Str.', '12 a', locality split, wrong locality and unknown number -> None)."
+      - "Open for P4b: real layout and encoding, building-ID format, ID stability across quarterly updates, whether several addresses share a building ID with the same number."
   P4b: "After purchase: replace the assumed layout with the real record description, run the import against the licensed file, compare counts and a sample of resolutions with the mock-based expectations."
   P5: "Backfill with steward merge reviews; optional AI alias proposals."
 
