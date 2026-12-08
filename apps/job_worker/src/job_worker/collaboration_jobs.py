@@ -18,56 +18,40 @@ from dibaso_common.security.security_context import SecurityContext
 log = logging.getLogger(__name__)
 
 
-@log_call("fanout_notification_event")
-async def fanout_notification_event(
-    pool: Any,
-    event_id: uuid.UUID,
-    tenant_id: uuid.UUID,
-) -> int:
-    """Load the notification event and fan out inbox rows to all group members.
+@log_call("fan_out_pending_events")
+async def fan_out_pending_events(pool: Any) -> int:
+    """Give every member of the groups linked to an event's resource one inbox row, except the actor.
 
-    Idempotent: skips if inbox rows for this event_id already exist for
-    a given principal.
+    Each event is fanned out once, recipients or not; a retried event adds no duplicate rows.
     """
     ctx = SecurityContext(
         subject="worker",
-        tenant_id=tenant_id,
+        tenant_id=None,
         principal_id=None,
         principal_type="AGENT",
         roles=frozenset({"agent_identity"}),
         claims={},
     )
-
-    # Resolve recipients from the resource link group membership
-    sql_recipients = """
-    SELECT DISTINCT gm.principal_id
-    FROM collab.notification_event ne
-    JOIN collab.resource_link rl ON rl.resource_urn = ne.resource_urn
-                                 AND rl.tenant_id = ne.tenant_id
-    JOIN collab.group_membership gm ON gm.group_id = rl.group_id
-    WHERE ne.event_id = $1
-      AND (ne.actor_principal_id IS NULL OR gm.principal_id != ne.actor_principal_id)
-    """
-
-    sql_insert = """
-    INSERT INTO collab.notification_inbox (tenant_id, principal_id, event_id)
-    VALUES ($1, $2, $3)
-    ON CONFLICT DO NOTHING
-    """
-
-    count = 0
-    async with rls_connection(pool, ctx) as conn:
-        recipients = await conn.fetch(sql_recipients, event_id)
-        for row in recipients:
-            result = await conn.execute(sql_insert, tenant_id, row["principal_id"], event_id)
-            if result and "INSERT" in result:
-                count += 1
-
-    log.info(
-        "collab_fanout_complete",
-        extra={"event": "collab_fanout_complete", "event_id": str(event_id), "count": count},
+    sql = """
+    WITH events AS (
+        UPDATE collab.notification_event SET fanned_out_at = now()
+        WHERE event_id IN (
+            SELECT event_id FROM collab.notification_event WHERE fanned_out_at IS NULL
+            ORDER BY time LIMIT 100 FOR UPDATE SKIP LOCKED
+        )
+        RETURNING event_id, tenant_id, resource_urn, actor_principal_id
     )
-    return count
+    INSERT INTO collab.notification_inbox (tenant_id, principal_id, event_id)
+    SELECT DISTINCT e.tenant_id, gm.principal_id, e.event_id
+    FROM events e
+    JOIN collab.resource_link rl ON rl.resource_urn = e.resource_urn AND rl.tenant_id = e.tenant_id
+    JOIN collab.group_membership gm ON gm.group_id = rl.group_id
+    WHERE gm.principal_id IS DISTINCT FROM e.actor_principal_id
+    ON CONFLICT (tenant_id, principal_id, event_id) DO NOTHING
+    """
+    async with rls_connection(pool, ctx) as conn:
+        result = await conn.execute(sql)
+    return int(result.split()[-1])
 
 
 @log_call("deliver_push_notifications")

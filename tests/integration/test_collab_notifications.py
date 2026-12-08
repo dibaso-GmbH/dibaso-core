@@ -4,10 +4,11 @@ import uuid
 from datetime import timedelta
 
 import pytest
+from alembic import command
 from job_worker.collaboration_jobs import (
     deliver_push_notifications,
     expire_delivery_attempts,
-    fanout_notification_event,
+    fan_out_pending_events,
 )
 
 pytestmark = pytest.mark.integration
@@ -49,13 +50,79 @@ async def test_linked_group_member_gets_inbox_row(migrated_pool):
         await _linked_group(conn, tenant, actor, member)
         event_id = await _event(conn, tenant, actor)
 
-    assert await fanout_notification_event(migrated_pool, event_id, tenant) == 1
+    assert await fan_out_pending_events(migrated_pool) == 1
 
     async with migrated_pool.acquire() as conn:
         rows = await conn.fetch(
             "SELECT principal_id FROM collab.notification_inbox WHERE event_id = $1", event_id
         )
     assert [r["principal_id"] for r in rows] == [member]
+
+
+async def test_events_without_recipients_do_not_block_and_retries_add_no_duplicates(migrated_pool):
+    tenant, member = uuid.uuid4(), uuid.uuid4()
+    async with migrated_pool.acquire() as conn:
+        await _linked_group(conn, tenant, member)
+        orphans = [await _event(conn, tenant, None, "urn:dibaso:test:unlinked") for _ in range(101)]
+        event_id = await _event(conn, tenant, None)
+
+    assert await fan_out_pending_events(migrated_pool) == 0
+    assert await fan_out_pending_events(migrated_pool) == 1
+    async with migrated_pool.acquire() as conn:
+        await conn.execute(
+            "UPDATE collab.notification_event SET fanned_out_at = NULL WHERE event_id = $1",
+            event_id,
+        )
+    assert await fan_out_pending_events(migrated_pool) == 0
+
+    async with migrated_pool.acquire() as conn:
+        pending = await conn.fetchval(
+            "SELECT count(*) FROM collab.notification_event WHERE fanned_out_at IS NULL"
+        )
+        inbox = await conn.fetchval(
+            "SELECT count(*) FROM collab.notification_inbox WHERE event_id = $1", event_id
+        )
+    assert (len(orphans), pending, inbox) == (101, 0, 1)
+
+
+async def test_migration_merges_duplicate_inbox_rows(pg_env, alembic_cfg):
+    command.upgrade(alembic_cfg, "0014")
+    conn = await pg_env.connect()
+    try:
+        tenant = uuid.uuid4()
+        event_id = await _event(conn, tenant, None)
+        first, second = [
+            await conn.fetchval(
+                "INSERT INTO collab.notification_inbox (tenant_id, principal_id, event_id, created_at)"
+                " VALUES ($1, $2, $3, now() + make_interval(secs => $4)) RETURNING inbox_id",
+                tenant,
+                tenant,
+                event_id,
+                offset,
+            )
+            for offset in (0, 1)
+        ]
+        await conn.execute(
+            "INSERT INTO collab.notification_delivery_attempt (inbox_id, channel, status) VALUES ($1, 'push', 'OK')",
+            second,
+        )
+
+        command.upgrade(alembic_cfg, "head")
+        assert await conn.fetch("SELECT inbox_id FROM collab.notification_inbox") == [(first,)]
+        assert (
+            await conn.fetchval("SELECT inbox_id FROM collab.notification_delivery_attempt")
+            == first
+        )
+        assert await conn.fetchval(
+            "SELECT fanned_out_at IS NOT NULL FROM collab.notification_event"
+        )
+
+        command.downgrade(alembic_cfg, "0014")
+        assert not await conn.fetchval(
+            "SELECT count(*) FROM information_schema.columns WHERE column_name = 'fanned_out_at'"
+        )
+    finally:
+        await conn.close()
 
 
 async def _inbox(conn, tenant: uuid.UUID) -> uuid.UUID:

@@ -126,7 +126,7 @@ async def collab_poll_loop() -> None:
     from job_worker.collaboration_jobs import (
         deliver_push_notifications,
         expire_delivery_attempts,
-        fanout_notification_event,
+        fan_out_pending_events,
     )
 
     global _pool
@@ -146,26 +146,10 @@ async def collab_poll_loop() -> None:
 
     while True:
         try:
-            # Find unprocessed notification events (those with no inbox rows yet)
-            sql = """
-            SELECT ne.event_id, ne.tenant_id
-            FROM collab.notification_event ne
-            WHERE NOT EXISTS (
-                SELECT 1 FROM collab.notification_inbox ni WHERE ni.event_id = ne.event_id
-            )
-            ORDER BY ne.time ASC
-            LIMIT 10
-            """
-            from dibaso_common.db.rls import rls_connection
-
-            async with rls_connection(_pool, ctx) as conn:
-                rows = await conn.fetch(sql)
-
-            for row in rows:
-                with start_named_span(
-                    "worker.collab_fanout", attributes={"service.name": SERVICE_NAME}
-                ):
-                    await fanout_notification_event(_pool, row["event_id"], row["tenant_id"])
+            with start_named_span(
+                "worker.collab_fanout", attributes={"service.name": SERVICE_NAME}
+            ):
+                await fan_out_pending_events(_pool)
 
             # Attempt push delivery for each active tenant
             sql_tenants = """
