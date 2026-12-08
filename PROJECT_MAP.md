@@ -162,6 +162,7 @@ Auto-generated AST-derived index of every Python module. Run
 - **`test_fk_discovery_rewrite_filter.py`** — Plan 120 P4 — APPEND_ONLY_TABLES centralization tests.
 - **`test_free_threading.py`** — Defines: test_is_free_threaded_returns_bool
 - **`test_human_form_approval_mode.py`** — A2 unit tests — human_form approval vs input mode selection.
+- **`test_job_worker_example_metadata.py`** — job_worker runs execute_activation, so its composition root must hand the example metadata to the catalog recompile.
 - **`test_locale_config.py`** — Tests for the locale configuration registry.
 - **`test_locale_formatters.py`** — Tests for locale-aware formatters.
 - **`test_match_scoring.py`** — Unit tests for the match scoring pipeline (L7).

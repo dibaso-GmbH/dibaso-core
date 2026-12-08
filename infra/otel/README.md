@@ -11,19 +11,15 @@ OpenTelemetry Collector configuration and observability-stack integration for lo
 
 | File | Purpose |
 |------|--------|
-| `otel-collector.yml` | Collector pipeline configuration — defines receivers, processors, and exporters for traces, metrics, and logs. |
+| `otel-collector.yml` | Collector pipeline: OTLP receiver (gRPC, HTTP), one traces pipeline to the `debug` exporter. |
 
 ## OTEL Collector role
 
-The collector acts as the single ingestion point for all telemetry from backend services:
-- **Traces** — distributed traces from `core-api`, `agent-api`, `mcp-server`, and other services are exported here via OTLP.
-- **Metrics** — runtime metrics (request latency, AI model call duration, error rates) are collected and forwarded to Prometheus.
-- **Logs** — structured log events can be routed through the collector for centralized processing.
+The collector receives distributed traces from `core-api`, `agent-api`, `mcp-server` and the other services via OTLP and prints them with the `debug` exporter. It has no metrics or logs pipeline: Prometheus scrapes metrics from each service's `/metrics` endpoint directly (`infra/prometheus/`).
 
 ## Trace / metric / log expectations
 
-- All Python backend services use the `dibaso_common` observability helpers to export OTLP telemetry.
-- The collector forwards metrics to Prometheus and traces to the configured backend (currently stdout/debug in local dev).
+- All Python backend services use the `dibaso_common` observability helpers to export OTLP traces.
 - Grafana dashboards (`infra/grafana/`) visualize the metrics scraped by Prometheus.
 
 ## Validation
