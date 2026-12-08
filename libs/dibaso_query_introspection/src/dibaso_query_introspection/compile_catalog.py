@@ -17,11 +17,11 @@ from .sqlalchemy_scan import scan_metadata
 
 @log_call("compile_catalog")
 async def compile_catalog(
+    conn: asyncpg.Connection,
     *,
     framework_metadata: MetaData,
     example_metadata: MetaData,
-    effective_snapshot_id: UUID,
-    pool: asyncpg.Pool,
+    snapshot_id: UUID | str,
     extension_snapshots: list[dict] | None = None,
     gateway_contracts: list[dict] | None = None,
     dry_run: bool = False,
@@ -37,6 +37,7 @@ async def compile_catalog(
     6. Validates no missing metadata (fail-fast)
     7. Writes to platform.column_catalog / platform.relationship_catalog (unless dry_run)
     """
+    effective_snapshot_id = UUID(str(snapshot_id))
     all_columns: list[ColumnCatalogEntry] = []
     all_relationships: list[RelationshipCatalogEntry] = []
 
@@ -99,68 +100,67 @@ async def compile_catalog(
         return all_columns, all_relationships
 
     # 7: Write to DB
-    async with pool.acquire() as conn:
-        # Clear existing entries for this snapshot
-        await conn.execute(
-            "DELETE FROM platform.column_catalog WHERE effective_snapshot_id = $1",
-            effective_snapshot_id,
-        )
-        await conn.execute(
-            "DELETE FROM platform.relationship_catalog WHERE effective_snapshot_id = $1",
-            effective_snapshot_id,
+    # Clear existing entries for this snapshot
+    await conn.execute(
+        "DELETE FROM platform.column_catalog WHERE effective_snapshot_id = $1",
+        effective_snapshot_id,
+    )
+    await conn.execute(
+        "DELETE FROM platform.relationship_catalog WHERE effective_snapshot_id = $1",
+        effective_snapshot_id,
+    )
+
+    # Insert columns
+    if all_columns:
+        await conn.executemany(
+            """INSERT INTO platform.column_catalog
+               (effective_snapshot_id, table_fqn, column_name, column_type,
+                nullable, description, classification, visibility_scope,
+                default_masking_policy, field_owner_kind, field_owner_id,
+                queryable, writable)
+               VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)""",
+            [
+                (
+                    c.effective_snapshot_id,
+                    c.table_fqn,
+                    c.column_name,
+                    c.column_type,
+                    c.nullable,
+                    c.description,
+                    c.classification.value,
+                    c.visibility_scope.value,
+                    c.default_masking_policy.value,
+                    c.field_owner_kind.value,
+                    c.field_owner_id,
+                    c.queryable,
+                    c.writable,
+                )
+                for c in all_columns
+            ],
         )
 
-        # Insert columns
-        if all_columns:
-            await conn.executemany(
-                """INSERT INTO platform.column_catalog
-                   (effective_snapshot_id, table_fqn, column_name, column_type,
-                    nullable, description, classification, visibility_scope,
-                    default_masking_policy, field_owner_kind, field_owner_id,
-                    queryable, writable)
-                   VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)""",
-                [
-                    (
-                        c.effective_snapshot_id,
-                        c.table_fqn,
-                        c.column_name,
-                        c.column_type,
-                        c.nullable,
-                        c.description,
-                        c.classification.value,
-                        c.visibility_scope.value,
-                        c.default_masking_policy.value,
-                        c.field_owner_kind.value,
-                        c.field_owner_id,
-                        c.queryable,
-                        c.writable,
-                    )
-                    for c in all_columns
-                ],
-            )
-
-        # Insert relationships
-        if all_relationships:
-            await conn.executemany(
-                """INSERT INTO platform.relationship_catalog
-                   (effective_snapshot_id, relationship_id, source_table_fqn,
-                    source_column, target_table_fqn, target_column,
-                    cardinality, depth_cost, description)
-                   VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)""",
-                [
-                    (
-                        r.effective_snapshot_id,
-                        r.relationship_id,
-                        r.source_table_fqn,
-                        r.source_column,
-                        r.target_table_fqn,
-                        r.target_column,
-                        r.cardinality,
-                        r.depth_cost,
-                        r.description,
-                    )
-                    for r in all_relationships
-                ],
-            )
+    # Insert relationships
+    if all_relationships:
+        await conn.executemany(
+            """INSERT INTO platform.relationship_catalog
+               (effective_snapshot_id, relationship_id, source_table_fqn,
+                source_column, target_table_fqn, target_column,
+                cardinality, depth_cost, description)
+               VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)""",
+            [
+                (
+                    r.effective_snapshot_id,
+                    r.relationship_id,
+                    r.source_table_fqn,
+                    r.source_column,
+                    r.target_table_fqn,
+                    r.target_column,
+                    r.cardinality,
+                    r.depth_cost,
+                    r.description,
+                )
+                for r in all_relationships
+            ],
+        )
 
     return all_columns, all_relationships
