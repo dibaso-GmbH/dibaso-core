@@ -8,6 +8,6 @@ codes to modules.
 
 from __future__ import annotations
 
-from dibaso_address.providers import at, ch, cz, fr
+from dibaso_address.providers import at, ch, cz, de, fr
 
-PROVIDERS = {"AT": at, "CH": ch, "CZ": cz, "FR": fr}
+PROVIDERS = {"AT": at, "CH": ch, "CZ": cz, "DE": de, "FR": fr}

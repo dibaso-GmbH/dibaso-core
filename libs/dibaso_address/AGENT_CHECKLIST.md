@@ -11,6 +11,8 @@ Guard rails for address identity from official reference data (plan 192).
 - No LLM or fuzzy score decides an address identity; the resolver returns one official id or None.
 - Never delete `mdm.ref_address` rows; locations reference them. Missing rows are retired.
 - Never commit rows of a licensed source; samples are open data with attribution or synthetic.
+  `DE` (DATAFACTORY) is licensed: its sample stays a synthetic mock, and when the real record
+  description arrives only `providers/de.py` and the pinned-layout test change.
 - Never store credentials of a licensed source; `Source.location` is what the load log records.
 
 ## Guardrails
@@ -18,9 +20,10 @@ Guard rails for address identity from official reference data (plan 192).
   `parse(path)`) plus real sample rows and a parser unit test; the importer and resolver stay
   unchanged. Country conventions live in the provider: several accepted house-number forms per
   address (the first is the official one), the street id scheme, the encoding.
-- Sample and test addresses are rows copied from the official file, never written from memory.
-  Before a provider ships, load a full real file and measure id uniqueness: the importer stores
-  each id once, but a source that repeats ids with different content needs a provider rule.
+- Sample and test addresses of an open source are rows copied from the official file, never
+  written from memory. Before a provider ships, load a full real file and measure id
+  uniqueness: the importer stores each id once, but a source that repeats ids with different
+  content needs a provider rule.
 - `street_key` changes need the real-data check: run every provider over its full file and
   compare ambiguity after locality narrowing before and after. Add a type word only when an
   abbreviation or a translation needs it; two words that name different streets in one place

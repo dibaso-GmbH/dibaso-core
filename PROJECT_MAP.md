@@ -117,8 +117,8 @@ Auto-generated AST-derived index of every Python module. Run
 
 ## `tests/unit`
 
-- **`test_address_providers.py`** — Defines: _sample, test_parse_sample, test_street_ids_keep_code_spaces_apart, test_licence_carries_record_date
-- **`test_address_sources.py`** — Defines: test_configured, test_sample_and_local_licensed, test_unknown_country
+- **`test_address_providers.py`** — Defines: _sample, test_parse_sample, test_street_ids_keep_code_spaces_apart, test_de_assumed_layout_is_pinned, test_de_building_keeps_its_addresses_apart
+- **`test_address_sources.py`** — Defines: test_configured, test_sample_and_local_licensed, test_unknown_country, test_no_open_source
 - **`test_address_street.py`** — Defines: test_split_street_line, test_equivalent_names_share_a_key, test_different_street_types_stay_apart, test_key_shape
 - **`test_agent_tool_allowlist.py`** — H1 — agent_tool allowlist guard (fail closed, nothing executed).
 - **`test_agent_tool_budget.py`** — H1 — agent_tool budget cut-off (fail closed).
@@ -592,6 +592,7 @@ Auto-generated AST-derived index of every Python module. Run
 - **`at.py`** — Austria: BEV "Adresse Relationale Tabellen - Stichtagsdaten" (CSV tables in a zip, half-yearly).
 - **`ch.py`** — Switzerland: swisstopo "Amtliches Verzeichnis der Gebäudeadressen" (CSV, LV95, daily).
 - **`cz.py`** — Czech Republic: ČÚZK RÚIAN address points (CSV per municipality in a zip, monthly).
+- **`de.py`** — Germany: Deutsche Post Direkt DATAFACTORY BUILDINGS (licensed, quarterly; no open source).
 - **`fr.py`** — France: Base Adresse Nationale (CSV, gzip, daily; national file or one per département).
 
 ## `libs/dibaso_ui_runtime/src/dibaso_ui_runtime`
