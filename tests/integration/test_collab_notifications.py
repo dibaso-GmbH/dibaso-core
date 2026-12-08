@@ -22,7 +22,9 @@ pytestmark = pytest.mark.integration
 URN = "urn:dibaso:test:record:1"
 
 
-async def _linked_group(conn, tenant: uuid.UUID, *members: uuid.UUID) -> None:
+async def _linked_group(
+    conn, tenant: uuid.UUID, *members: uuid.UUID, scope: str = "GROUP_SHARED"
+) -> None:
     group_id = await conn.fetchval(
         "INSERT INTO collab.\"group\" (tenant_id, group_type, name) VALUES ($1, 'team', 'T') RETURNING group_id",
         tenant,
@@ -33,10 +35,11 @@ async def _linked_group(conn, tenant: uuid.UUID, *members: uuid.UUID) -> None:
     )
     await conn.execute(
         "INSERT INTO collab.resource_link (resource_urn, group_id, tenant_id, resource_kind, visibility_scope)"
-        " VALUES ($1, $2, $3, 'record', 'GROUP_SHARED')",
+        " VALUES ($1, $2, $3, 'record', $4)",
         URN,
         group_id,
         tenant,
+        scope,
     )
 
 
@@ -87,6 +90,41 @@ async def test_fan_out_skips_memberships_outside_their_active_window(migrated_po
             "SELECT principal_id FROM collab.notification_inbox WHERE event_id = $1", event_id
         )
     assert [r["principal_id"] for r in rows] == [current]
+
+
+async def test_fan_out_skips_external_recipients_of_internal_content(migrated_pool):
+    tenant, employee, vendor = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+    async with migrated_pool.acquire() as conn:
+        await _linked_group(conn, tenant, employee, vendor, scope="TENANT_INTERNAL")
+        await conn.execute(
+            "INSERT INTO platform.principal_party_link (principal_id, party_id, link_type) VALUES ($1, $2, 'VENDOR')",
+            vendor,
+            uuid.uuid4(),
+        )
+    actor = _ctx(tenant, uuid.uuid4())
+    internal, shared = [
+        await create_thread_with_event(
+            migrated_pool, actor, ThreadCreateRequest(resource_urn=URN, visibility_scope=scope)
+        )
+        for scope in ("TENANT_INTERNAL", "GROUP_SHARED")
+    ]
+    async with migrated_pool.acquire() as conn:
+        await _event(conn, tenant, None)
+
+    await fan_out_pending_events(migrated_pool)
+
+    async with migrated_pool.acquire() as conn:
+        rows = await conn.fetch(
+            "SELECT e.data_json->>'thread_id', i.principal_id FROM collab.notification_inbox i"
+            " JOIN collab.notification_event e USING (event_id) WHERE i.tenant_id = $1",
+            tenant,
+        )
+    assert {tuple(r) for r in rows} == {
+        (str(internal.thread_id), employee),
+        (str(shared.thread_id), employee),
+        (str(shared.thread_id), vendor),
+        (None, employee),
+    }
 
 
 async def test_events_without_recipients_do_not_block_and_retries_add_no_duplicates(migrated_pool):

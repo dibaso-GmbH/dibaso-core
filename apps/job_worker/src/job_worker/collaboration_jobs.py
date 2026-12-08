@@ -10,6 +10,7 @@ import logging
 from datetime import timedelta
 from typing import Any
 
+from dibaso_collaboration.authorization import EXTERNAL_TYPES, INTERNAL_ONLY
 from dibaso_common.db.rls import rls_connection
 from dibaso_common.observability import log_call, start_named_span
 from dibaso_common.security.security_context import SecurityContext
@@ -37,7 +38,9 @@ async def _run(pool: Any, sql: str, *args: Any) -> int:
 async def fan_out_pending_events(pool: Any) -> int:
     """Give every current member of the groups linked to an event's resource, except the actor, one inbox row.
 
-    Each event is fanned out once, recipients or not; a retried event adds no duplicate rows.
+    Vendor and customer principals get no row when the event's thread, or the resource link if the
+    event names no thread, is internal-only. Each event is fanned out once, recipients or not; a
+    retried event adds no duplicate rows.
     """
     return await _run(
         pool,
@@ -48,7 +51,7 @@ async def fan_out_pending_events(pool: Any) -> int:
                 SELECT event_id FROM collab.notification_event WHERE fanned_out_at IS NULL
                 ORDER BY time LIMIT 100 FOR UPDATE SKIP LOCKED
             )
-            RETURNING event_id, tenant_id, resource_urn, actor_principal_id
+            RETURNING event_id, tenant_id, resource_urn, actor_principal_id, data_json
         )
         INSERT INTO collab.notification_inbox (tenant_id, principal_id, event_id)
         SELECT DISTINCT e.tenant_id, gm.principal_id, e.event_id
@@ -57,9 +60,16 @@ async def fan_out_pending_events(pool: Any) -> int:
         JOIN collab.group_membership gm ON gm.group_id = rl.group_id
             AND (gm.active_from IS NULL OR gm.active_from <= now())
             AND (gm.active_to IS NULL OR gm.active_to > now())
+        LEFT JOIN collab.thread t
+            ON t.tenant_id = e.tenant_id AND t.thread_id::text = e.data_json->>'thread_id'
+        LEFT JOIN platform.principal_party_link pl ON pl.principal_id = gm.principal_id
         WHERE gm.principal_id IS DISTINCT FROM e.actor_principal_id
+          AND NOT (coalesce(t.visibility_scope, rl.visibility_scope) = ANY($1::text[])
+                   AND coalesce(pl.link_type, '') = ANY($2::text[]))
         ON CONFLICT (tenant_id, principal_id, event_id) DO NOTHING
         """,
+        sorted(INTERNAL_ONLY),
+        sorted(EXTERNAL_TYPES),
     )
 
 

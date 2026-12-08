@@ -60,7 +60,7 @@ The exact dispatch mechanism is not yet implemented. Candidates:
 ### Integration with collaboration (006)
 
 The collaboration foundation is implemented in `collaboration_jobs.py`:
-- **Fan-out**: takes up to 100 events with `fanned_out_at IS NULL`, gives every member of the groups linked to the event's resource (except the actor) one `notification_inbox` row and stamps `fanned_out_at`, in one statement; events without recipients are stamped too, and the unique (tenant, principal, event) key keeps retries free of duplicates
+- **Fan-out**: takes up to 100 events with `fanned_out_at IS NULL`, gives every current member (`active_from`/`active_to`) of the groups linked to the event's resource one `notification_inbox` row, except the actor and, for internal-only content (the scope of the event's thread, else of the resource link), vendor and customer principals; it stamps `fanned_out_at`, in one statement; events without recipients are stamped too, and the unique (tenant, principal, event) key keeps retries free of duplicates
 - **Push delivery**: marks up to 100 pending inbox rows `DELIVERED` and records a `push` attempt for each; no Web Push message is sent yet
 - **Cleanup**: once an hour, deletes delivery attempts older than `DIBASO_COLLAB_ATTEMPT_RETENTION_DAYS` (default: 30)
 

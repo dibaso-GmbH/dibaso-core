@@ -7,8 +7,8 @@ from dibaso_common.security.security_context import SecurityContext
 
 from dibaso_collaboration.models import PrincipalBoundary, VisibilityScope
 
-_EXTERNAL_TYPES = frozenset({"VENDOR", "CUSTOMER"})
-_INTERNAL_ONLY = frozenset({VisibilityScope.TENANT_INTERNAL, VisibilityScope.PROJECT_INTERNAL})
+EXTERNAL_TYPES = frozenset({"VENDOR", "CUSTOMER"})
+INTERNAL_ONLY = frozenset({VisibilityScope.TENANT_INTERNAL, VisibilityScope.PROJECT_INTERNAL})
 _WIDTH = {
     VisibilityScope.OWNER_CONFIDENTIAL: 0,
     VisibilityScope.EXPLICIT_ACL: 1,
@@ -23,14 +23,14 @@ def resolve_principal_boundary(ctx: SecurityContext) -> PrincipalBoundary:
     """``ctx.principal_boundary`` when set, else EXTERNAL for vendor and customer principals."""
     if ctx.principal_boundary:
         return PrincipalBoundary(ctx.principal_boundary)
-    if ctx.principal_type in _EXTERNAL_TYPES:
+    if ctx.principal_type in EXTERNAL_TYPES:
         return PrincipalBoundary.EXTERNAL
     return PrincipalBoundary.INTERNAL
 
 
 def can_access_with_scope(ctx: SecurityContext, scope: str) -> bool:
     return (
-        scope not in _INTERNAL_ONLY or resolve_principal_boundary(ctx) == PrincipalBoundary.INTERNAL
+        scope not in INTERNAL_ONLY or resolve_principal_boundary(ctx) == PrincipalBoundary.INTERNAL
     )
 
 
@@ -45,7 +45,7 @@ def check_visibility_inheritance(requested_scope: str, resource_scope: str) -> b
 
 
 def assert_mention_visibility(principal_id: uuid.UUID, link_type: str, thread_scope: str) -> None:
-    if thread_scope in _INTERNAL_ONLY and link_type in _EXTERNAL_TYPES:
+    if thread_scope in INTERNAL_ONLY and link_type in EXTERNAL_TYPES:
         raise AppError(
             "COLLAB_MENTION_DENIED", meta={"principal_id": str(principal_id), "scope": thread_scope}
         )
