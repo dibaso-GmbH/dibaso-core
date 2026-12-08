@@ -5,19 +5,11 @@ edition = "2021"
 license = "Apache-2.0"
 description = "Rust hot-path utilities for dibaso (exposed to Python via PyO3)."
 
-[features]
-default = []
-libpostal = ["dep:postal"]
-
 [dependencies]
 rayon = "1.10"
 deunicode = "1.6"
 sha2 = "0.10"
-toml = "0.8"
 serde = { version = "1", features = ["derive"] }
-postal = { version = "0.2", optional = true }
 serde_json = { version = "1.0", features = ["preserve_order"] }
-chrono = "0.4"
 strsim = "0.11"
 regex = "1.10"
-once_cell = "1.19"

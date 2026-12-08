@@ -8779,7 +8779,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_rust_bindings/src/lib.rs",
-      "line_number": "12",
+      "line_number": "15",
       "kind": "rust_pyfunction"
     }
   },
@@ -8807,7 +8807,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_rust_bindings/src/lib.rs",
-      "line_number": "79",
+      "line_number": "114",
       "kind": "rust_pyfunction"
     }
   },
@@ -8835,7 +8835,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_rust_bindings/src/lib.rs",
-      "line_number": "84",
+      "line_number": "119",
       "kind": "rust_pyfunction"
     }
   },
@@ -8863,7 +8863,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_rust_bindings/src/lib.rs",
-      "line_number": "89",
+      "line_number": "124",
       "kind": "rust_pyfunction"
     }
   },
@@ -8896,7 +8896,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_rust_bindings/src/lib.rs",
-      "line_number": "94",
+      "line_number": "129",
       "kind": "rust_pyfunction"
     }
   },
@@ -8929,7 +8929,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_rust_bindings/src/lib.rs",
-      "line_number": "100",
+      "line_number": "134",
       "kind": "rust_pyfunction"
     }
   },
@@ -8962,7 +8962,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_rust_bindings/src/lib.rs",
-      "line_number": "105",
+      "line_number": "139",
       "kind": "rust_pyfunction"
     }
   },
@@ -8995,7 +8995,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_rust_bindings/src/lib.rs",
-      "line_number": "110",
+      "line_number": "144",
       "kind": "rust_pyfunction"
     }
   },
@@ -9033,7 +9033,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_rust_bindings/src/lib.rs",
-      "line_number": "115",
+      "line_number": "149",
       "kind": "rust_pyfunction"
     }
   },
@@ -9076,7 +9076,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_rust_bindings/src/lib.rs",
-      "line_number": "120",
+      "line_number": "154",
       "kind": "rust_pyfunction"
     }
   },
@@ -9104,7 +9104,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_rust_bindings/src/lib.rs",
-      "line_number": "126",
+      "line_number": "164",
       "kind": "rust_pyfunction"
     }
   },
@@ -9132,7 +9132,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_rust_bindings/src/lib.rs",
-      "line_number": "132",
+      "line_number": "169",
       "kind": "rust_pyfunction"
     }
   },
@@ -9180,7 +9180,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_rust_bindings/src/lib.rs",
-      "line_number": "139",
+      "line_number": "175",
       "kind": "rust_pyfunction"
     }
   },
@@ -9208,7 +9208,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_rust_bindings/src/lib.rs",
-      "line_number": "175",
+      "line_number": "212",
       "kind": "rust_pyfunction"
     }
   },
