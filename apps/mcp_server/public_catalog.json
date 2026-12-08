@@ -60,7 +60,7 @@
       "output_schema": {
         "type": "object",
         "properties": {
-          "outcome": {"type": "string", "enum": ["created", "existing_match", "duplicate_requires_review"]},
+          "outcome": {"type": "string", "enum": ["created", "existing_address", "existing_match", "duplicate_requires_review"]},
           "party_id": {"type": ["string", "null"]},
           "normalized_address": {
             "type": "object",

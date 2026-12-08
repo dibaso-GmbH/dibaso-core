@@ -617,6 +617,7 @@ dependencies = [
     { name = "dibaso-common" },
     { name = "dibaso-enterprise-core-contracts" },
     { name = "httpx" },
+    { name = "pydantic" },
 ]
 
 [package.metadata]
@@ -625,6 +626,7 @@ requires-dist = [
     { name = "dibaso-common", editable = "libs/dibaso_common" },
     { name = "dibaso-enterprise-core-contracts", editable = "libs/dibaso_enterprise_core_contracts" },
     { name = "httpx", specifier = ">=0.27" },
+    { name = "pydantic", specifier = ">=2.7" },
 ]
 
 [[package]]
@@ -647,7 +649,6 @@ dependencies = [
     { name = "dibaso-enterprise-core-client" },
     { name = "dibaso-enterprise-core-contracts" },
     { name = "fastapi" },
-    { name = "httpx" },
     { name = "uvicorn", extra = ["standard"] },
 ]
 
@@ -657,7 +658,6 @@ requires-dist = [
     { name = "dibaso-enterprise-core-client", editable = "libs/dibaso_enterprise_core_client" },
     { name = "dibaso-enterprise-core-contracts", editable = "libs/dibaso_enterprise_core_contracts" },
     { name = "fastapi", specifier = ">=0.110" },
-    { name = "httpx", specifier = ">=0.27" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.30" },
 ]
 
@@ -752,11 +752,9 @@ source = { editable = "apps/mcp_server" }
 dependencies = [
     { name = "dibaso-collaboration" },
     { name = "dibaso-common" },
-    { name = "dibaso-enterprise-core-client" },
     { name = "dibaso-examples" },
     { name = "dibaso-workflows" },
     { name = "mcp" },
-    { name = "msgspec" },
     { name = "starlette" },
     { name = "uvicorn", extra = ["standard"] },
 ]
@@ -765,11 +763,9 @@ dependencies = [
 requires-dist = [
     { name = "dibaso-collaboration", editable = "libs/dibaso_collaboration" },
     { name = "dibaso-common", editable = "libs/dibaso_common" },
-    { name = "dibaso-enterprise-core-client", editable = "libs/dibaso_enterprise_core_client" },
     { name = "dibaso-examples", editable = "libs/dibaso_examples" },
     { name = "dibaso-workflows", editable = "libs/dibaso_workflows" },
     { name = "mcp", specifier = ">=1.0.0" },
-    { name = "msgspec", specifier = ">=0.19" },
     { name = "starlette", specifier = ">=0.37" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.30" },
 ]
@@ -782,7 +778,7 @@ dependencies = [
     { name = "asyncpg" },
     { name = "dibaso-common" },
     { name = "dibaso-query-contracts" },
-    { name = "pydantic" },
+    { name = "pyyaml" },
 ]
 
 [package.metadata]
@@ -790,7 +786,7 @@ requires-dist = [
     { name = "asyncpg", specifier = ">=0.29.0" },
     { name = "dibaso-common", editable = "libs/dibaso_common" },
     { name = "dibaso-query-contracts", editable = "libs/dibaso_query_contracts" },
-    { name = "pydantic", specifier = ">=2.8" },
+    { name = "pyyaml", specifier = ">=6.0" },
 ]
 
 [[package]]
@@ -809,6 +805,7 @@ name = "dibaso-query-introspection"
 version = "0.1.0"
 source = { editable = "libs/dibaso_query_introspection" }
 dependencies = [
+    { name = "asyncpg" },
     { name = "dibaso-common" },
     { name = "dibaso-query-contracts" },
     { name = "sqlalchemy" },
@@ -816,6 +813,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
+    { name = "asyncpg", specifier = ">=0.29.0" },
     { name = "dibaso-common", editable = "libs/dibaso_common" },
     { name = "dibaso-query-contracts", editable = "libs/dibaso_query_contracts" },
     { name = "sqlalchemy", specifier = ">=2.0" },

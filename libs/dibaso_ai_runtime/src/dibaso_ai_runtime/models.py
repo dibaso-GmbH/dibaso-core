@@ -1,4 +1,4 @@
-from __future__ import annotations
+"""Request, response and resilience models of the AI runtime, incl. the tool-calling contract."""
 
 from typing import Literal
 
@@ -10,15 +10,11 @@ AiOperation = Literal["chat.completions", "chat.stream", "embeddings"]
 class AIChatMessage(BaseModel):
     role: str
     content: str
-    # Function-calling loop support (H0): a ``role='tool'`` message carries the
-    # result of a tool call back into the next turn, keyed by tool_call_id.
     tool_call_id: str | None = None
     name: str | None = None
 
 
 class AIToolSpec(BaseModel):
-    """JSON-schema-described tool advertised to the model (OpenAI-compatible)."""
-
     name: str
     description: str = ""
     title: str | None = None
@@ -29,15 +25,9 @@ class AIToolSpec(BaseModel):
 
 
 class AIToolCall(BaseModel):
-    """A tool invocation requested by the model in its response."""
-
     id: str
     name: str
     arguments_json: str = "{}"
-
-
-class DeadlineBudget(BaseModel):
-    total_ms: int = Field(default=1500, ge=1)
 
 
 class RetryPolicy(BaseModel):
@@ -75,8 +65,6 @@ class AIChatRequest(BaseModel):
     max_tokens: int | None = None
     temperature: float | None = None
     deadline_ms: int = Field(default=1500, ge=1)
-    # Tool calling (H0). When ``tools`` is None the serialised payload is
-    # byte-identical to the pre-tool-calling shape (back-compat for ai_step).
     tools: list[AIToolSpec] | None = None
     tool_choice: Literal["auto", "none", "required"] | dict | None = None
 
@@ -95,7 +83,6 @@ class AIChatResponse(BaseModel):
     usage: AIUsage = Field(default_factory=AIUsage)
     raw_response_hash: str | None = None
     upstream_request_id: str | None = None
-    # Tool calling (H0). None when the provider returned plain content.
     tool_calls: list[AIToolCall] | None = None
     finish_reason: str | None = None
 

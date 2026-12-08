@@ -66,7 +66,7 @@
 - component_id: apps/mcp_server
   component_type: app
   path: apps/mcp_server
-  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-11-23'
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-12-08'
   implementation_scope: public_framework
   implementation_status: implemented
   phase: phase_1
@@ -423,8 +423,7 @@
   phase: phase_2
   has_readme: true
   has_agent_checklist: true
-  stable_surfaces:
-  - libs/dibaso_query_contracts/src/dibaso_query_contracts/__init__.py
+  stable_surfaces: []
   validation_command: uv run pytest tests/ -k dibaso_query_contracts
   source_file: libs/dibaso_query_contracts/README.md
 - component_id: libs/dibaso_query_introspection

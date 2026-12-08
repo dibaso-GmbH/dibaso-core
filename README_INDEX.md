@@ -2,7 +2,7 @@
 
 This file indexes all `README.md` files in the repository and summarizes what each one contains so humans and agents can quickly understand how the repo is documented.
 
-**Generated:** 2026-12-08 16:38 UTC
+**Generated:** 2026-12-08 20:40 UTC
 
 ## Maintenance contract
 
@@ -92,7 +92,7 @@ This file indexes all `README.md` files in the repository and summarizes what ea
 ### [apps/mcp_server/README.md](apps/mcp_server/README.md)
 - **Title:** mcp_server
 - **Audience:** humans and AI agents
-- **Last reviewed:** 2026-11-23
+- **Last reviewed:** 2026-12-08
 - **Summary:** `mcp_server` exposes a Model Context Protocol (MCP) surface on top of dibaso backend capabilities so external AI tools and IDEs can talk to the framework through a standard interface.
 - **Key sections:** Purpose, Responsibilities, What this component does not own, Local usage, Key endpoints, Registered tools, …
 - **Use this file for:** component/service guide with responsibilities, local usage, and related docs
@@ -207,7 +207,7 @@ This file indexes all `README.md` files in the repository and summarizes what ea
 - **Title:** dibaso_query_contracts
 - **Audience:** humans and AI agents
 - **Last reviewed:** 2026-05-28
-- **Summary:** This library defines the shared data contracts used across the query catalog pipeline: - **Enumerations**: `QueryClass`, `ProjectionMode`, `OwnerKind`, `BundleMode`, `ApprovalMethod`, `FieldClassification`, `VisibilityScope`, `MaskingPolicy` - **Catalog entries**: `ColumnCatalogEntry`, `RelationshipCatalogEntry`
+- **Summary:** This library defines the shared data contracts used across the query catalog pipeline: - **Enumerations**: `QueryClass`, `ProjectionMode`, `OwnerKind`, `BundleMode`, `FieldClassification`, `VisibilityScope`, `MaskingPolicy` - **Catalog entries**: `ColumnCatalogEntry`, `RelationshipCatalogEntry`
 - **Key sections:** Purpose, Usage, Dependencies, Related docs
 - **Use this file for:** shared library guide describing abstractions and intended consumers
 
