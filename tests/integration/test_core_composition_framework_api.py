@@ -89,7 +89,11 @@ async def test_extensions_activate_endpoint_persists_plan_snapshot_and_activatio
                     resp = await client.post(
                         "/v1/extensions/activate",
                         headers=_PLAN_HEADERS,
-                        json={"bundle_id": "customer-master-data-pack"},
+                        json={
+                            "bundle_id": "customer-master-data-pack",
+                            "tenant_id": "00000000-0000-0000-0000-000000000002",
+                            "activated_by": "00000000-0000-0000-0000-000000000099",
+                        },
                     )
                 assert resp.status_code == 200, resp.text
                 payload = resp.json()
@@ -111,14 +115,17 @@ async def test_extensions_activate_endpoint_persists_plan_snapshot_and_activatio
                     test_run_count = await conn.fetchval(
                         "SELECT count(*) FROM platform.extension_test_run"
                     )
-                    activation_status = await conn.fetchval(
-                        "SELECT status FROM platform.extension_activation LIMIT 1"
+                    activation_status, tenant_id, activated_by = await conn.fetchrow(
+                        "SELECT status, tenant_id::text, activated_by::text"
+                        " FROM platform.extension_activation LIMIT 1"
                     )
                 assert plan_count == 1
                 assert snap_count == 1
                 assert act_count == 1
                 assert test_run_count >= 4
                 assert activation_status == "IN_APPROVAL"
+                assert tenant_id == _PLAN_HEADERS["x-dibaso-tenant-id"]
+                assert activated_by == _PLAN_HEADERS["x-dibaso-principal-id"]
             finally:
                 await pool.close()
     finally:
