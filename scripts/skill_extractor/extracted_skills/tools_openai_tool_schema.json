@@ -3883,7 +3883,7 @@
     "type": "function",
     "function": {
       "name": "doc_enforcer__dibaso_common__error_messages",
-      "description": "Register extension-owned AppError message templates.",
+      "description": "Register extension-owned templates; a code may only be re-registered with the same template.",
       "parameters": {
         "type": "object",
         "properties": {},
@@ -3896,7 +3896,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_common/src/dibaso_common/error_messages/__init__.py",
-      "line_number": "71",
+      "line_number": "27",
       "kind": "exported_function"
     }
   },
@@ -3904,7 +3904,7 @@
     "type": "function",
     "function": {
       "name": "doc_enforcer__dibaso_common__error_messages",
-      "description": "Clear extension-owned message catalogs. Intended for tests.",
+      "description": "Extracted from libs/dibaso_common/src/dibaso_common/error_messages/__init__.py:32",
       "parameters": {
         "type": "object",
         "properties": {},
@@ -3915,9 +3915,9 @@
       "implementation_status": "implemented",
       "phase_status": "phase_implemented",
       "scope": "public_framework",
-      "confidence": "medium",
+      "confidence": "low",
       "source_file": "libs/dibaso_common/src/dibaso_common/error_messages/__init__.py",
-      "line_number": "97",
+      "line_number": "32",
       "kind": "exported_function"
     }
   },
@@ -3925,7 +3925,7 @@
     "type": "function",
     "function": {
       "name": "doc_enforcer__dibaso_common__error_messages",
-      "description": "Remove all error codes registered by *owner* across every locale (E6).",
+      "description": "Extracted from libs/dibaso_common/src/dibaso_common/error_messages/__init__.py:36",
       "parameters": {
         "type": "object",
         "properties": {
@@ -3943,9 +3943,9 @@
       "implementation_status": "implemented",
       "phase_status": "phase_implemented",
       "scope": "public_framework",
-      "confidence": "medium",
+      "confidence": "low",
       "source_file": "libs/dibaso_common/src/dibaso_common/error_messages/__init__.py",
-      "line_number": "102",
+      "line_number": "36",
       "kind": "exported_function"
     }
   },
@@ -3953,7 +3953,7 @@
     "type": "function",
     "function": {
       "name": "doc_enforcer__dibaso_common__error_messages",
-      "description": "Return the owner of *code* ('framework' for base-catalog codes).",
+      "description": "Extracted from libs/dibaso_common/src/dibaso_common/error_messages/__init__.py:40",
       "parameters": {
         "type": "object",
         "properties": {
@@ -3976,9 +3976,9 @@
       "implementation_status": "implemented",
       "phase_status": "phase_implemented",
       "scope": "public_framework",
-      "confidence": "medium",
+      "confidence": "low",
       "source_file": "libs/dibaso_common/src/dibaso_common/error_messages/__init__.py",
-      "line_number": "109",
+      "line_number": "40",
       "kind": "exported_function"
     }
   },
@@ -3986,7 +3986,7 @@
     "type": "function",
     "function": {
       "name": "doc_enforcer__dibaso_common__error_messages",
-      "description": "Return extension-owned messages without owner metadata.",
+      "description": "Extracted from libs/dibaso_common/src/dibaso_common/error_messages/__init__.py:44",
       "parameters": {
         "type": "object",
         "properties": {},
@@ -3997,9 +3997,9 @@
       "implementation_status": "implemented",
       "phase_status": "phase_implemented",
       "scope": "public_framework",
-      "confidence": "medium",
+      "confidence": "low",
       "source_file": "libs/dibaso_common/src/dibaso_common/error_messages/__init__.py",
-      "line_number": "122",
+      "line_number": "44",
       "kind": "exported_function"
     }
   },
@@ -4007,7 +4007,7 @@
     "type": "function",
     "function": {
       "name": "doc_enforcer__dibaso_common__error_messages",
-      "description": "Look up the human-readable message for *code*.",
+      "description": "The template for *code* filled from *kwargs*; the raw template if a placeholder is missing, *code* if unknown.",
       "parameters": {
         "type": "object",
         "properties": {
@@ -4032,7 +4032,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_common/src/dibaso_common/error_messages/__init__.py",
-      "line_number": "130",
+      "line_number": "48",
       "kind": "exported_function"
     }
   },
@@ -4040,7 +4040,7 @@
     "type": "function",
     "function": {
       "name": "doc_enforcer__dibaso_common__error_messages",
-      "description": "Return all registered error codes for the given locale.",
+      "description": "Extracted from libs/dibaso_common/src/dibaso_common/error_messages/__init__.py:60",
       "parameters": {
         "type": "object",
         "properties": {
@@ -4058,9 +4058,9 @@
       "implementation_status": "implemented",
       "phase_status": "phase_implemented",
       "scope": "public_framework",
-      "confidence": "medium",
+      "confidence": "low",
       "source_file": "libs/dibaso_common/src/dibaso_common/error_messages/__init__.py",
-      "line_number": "164",
+      "line_number": "60",
       "kind": "exported_function"
     }
   },
@@ -4068,7 +4068,7 @@
     "type": "function",
     "function": {
       "name": "doc_enforcer__dibaso_common__eventing__envelope__EventEnvelope",
-      "description": "Immutable platform event envelope. [Data Model \u2014 13 fields]",
+      "description": "[Data Model \u2014 13 fields]",
       "parameters": {
         "type": "object",
         "properties": {
@@ -4139,7 +4139,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_common/src/dibaso_common/eventing/envelope.py",
-      "line_number": "19",
+      "line_number": "17",
       "kind": "pydantic_model"
     }
   },
@@ -4147,35 +4147,7 @@
     "type": "function",
     "function": {
       "name": "doc_enforcer__dibaso_common__locale",
-      "description": "Register a custom locale at runtime (e.g. from a plugin).",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "config": {
-            "type": "object",
-            "description": "Type: LocaleConfig"
-          }
-        },
-        "required": [
-          "config"
-        ]
-      }
-    },
-    "metadata": {
-      "implementation_status": "implemented",
-      "phase_status": "phase_implemented",
-      "scope": "public_framework",
-      "confidence": "medium",
-      "source_file": "libs/dibaso_common/src/dibaso_common/locale/__init__.py",
-      "line_number": "101",
-      "kind": "exported_function"
-    }
-  },
-  {
-    "type": "function",
-    "function": {
-      "name": "doc_enforcer__dibaso_common__locale",
-      "description": "Extract the language subtag from a locale code.",
+      "description": "Extracted from libs/dibaso_common/src/dibaso_common/locale/__init__.py:69",
       "parameters": {
         "type": "object",
         "properties": {
@@ -4193,9 +4165,9 @@
       "implementation_status": "implemented",
       "phase_status": "phase_implemented",
       "scope": "public_framework",
-      "confidence": "medium",
+      "confidence": "low",
       "source_file": "libs/dibaso_common/src/dibaso_common/locale/__init__.py",
-      "line_number": "111",
+      "line_number": "69",
       "kind": "exported_function"
     }
   },
@@ -4203,7 +4175,7 @@
     "type": "function",
     "function": {
       "name": "doc_enforcer__dibaso_common__locale",
-      "description": "Return the :class:`LocaleConfig` for *locale_code*.",
+      "description": "Exact match after normalising ``en_us``/``DE-de``, then the first locale of the language, then the default.",
       "parameters": {
         "type": "object",
         "properties": {
@@ -4223,7 +4195,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_common/src/dibaso_common/locale/__init__.py",
-      "line_number": "119",
+      "line_number": "73",
       "kind": "exported_function"
     }
   },
@@ -4231,7 +4203,7 @@
     "type": "function",
     "function": {
       "name": "doc_enforcer__dibaso_common__locale",
-      "description": "Parse an ``Accept-Language`` header into a quality-sorted list of tags.",
+      "description": "Tags of an ``Accept-Language`` header, highest quality first.",
       "parameters": {
         "type": "object",
         "properties": {
@@ -4251,7 +4223,35 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_common/src/dibaso_common/locale/__init__.py",
-      "line_number": "155",
+      "line_number": "88",
+      "kind": "exported_function"
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "doc_enforcer__dibaso_common__locale",
+      "description": "``X-Locale``, else the first ``Accept-Language`` tag the registry serves, else the default.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "headers": {
+            "type": "object",
+            "description": "Type: Mapping[str, str]"
+          }
+        },
+        "required": [
+          "headers"
+        ]
+      }
+    },
+    "metadata": {
+      "implementation_status": "implemented",
+      "phase_status": "phase_implemented",
+      "scope": "public_framework",
+      "confidence": "medium",
+      "source_file": "libs/dibaso_common/src/dibaso_common/locale/__init__.py",
+      "line_number": "98",
       "kind": "exported_function"
     }
   },
@@ -4259,7 +4259,7 @@
     "type": "function",
     "function": {
       "name": "doc_enforcer__dibaso_common__service_availability__models__ServiceDescriptor",
-      "description": "Descriptor for a registered external service. [Data Model \u2014 3 fields]",
+      "description": "[Data Model \u2014 3 fields]",
       "parameters": {
         "type": "object",
         "properties": {
@@ -4287,7 +4287,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_common/src/dibaso_common/service_availability/models.py",
-      "line_number": "21",
+      "line_number": "17",
       "kind": "pydantic_model"
     }
   },
@@ -4295,7 +4295,7 @@
     "type": "function",
     "function": {
       "name": "doc_enforcer__dibaso_common__service_availability__models__CapabilityProbeResult",
-      "description": "Result of probing a service's capabilities. [Data Model \u2014 5 fields]",
+      "description": "[Data Model \u2014 5 fields]",
       "parameters": {
         "type": "object",
         "properties": {
@@ -4334,7 +4334,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_common/src/dibaso_common/service_availability/models.py",
-      "line_number": "31",
+      "line_number": "23",
       "kind": "pydantic_model"
     }
   },
@@ -4342,7 +4342,7 @@
     "type": "function",
     "function": {
       "name": "doc_enforcer__dibaso_common__service_availability__models__ServiceAvailabilitySnapshot",
-      "description": "Point-in-time snapshot of a service's availability. [Data Model \u2014 5 fields]",
+      "description": "[Data Model \u2014 5 fields]",
       "parameters": {
         "type": "object",
         "properties": {
@@ -4385,7 +4385,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_common/src/dibaso_common/service_availability/models.py",
-      "line_number": "41",
+      "line_number": "31",
       "kind": "pydantic_model"
     }
   },
@@ -4393,7 +4393,7 @@
     "type": "function",
     "function": {
       "name": "doc_enforcer__dibaso_common__ui_messages",
-      "description": "Return the (cached) label catalog for ``locale`` or {} if missing.",
+      "description": "Extracted from libs/dibaso_common/src/dibaso_common/ui_messages/__init__.py:32",
       "parameters": {
         "type": "object",
         "properties": {
@@ -4411,9 +4411,9 @@
       "implementation_status": "implemented",
       "phase_status": "phase_implemented",
       "scope": "public_framework",
-      "confidence": "medium",
+      "confidence": "low",
       "source_file": "libs/dibaso_common/src/dibaso_common/ui_messages/__init__.py",
-      "line_number": "46",
+      "line_number": "32",
       "kind": "exported_function"
     }
   },
@@ -4421,7 +4421,28 @@
     "type": "function",
     "function": {
       "name": "doc_enforcer__dibaso_common__ui_messages",
-      "description": "Return locales for which a catalog file exists in this package.",
+      "description": "Extracted from libs/dibaso_common/src/dibaso_common/ui_messages/__init__.py:36",
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      }
+    },
+    "metadata": {
+      "implementation_status": "implemented",
+      "phase_status": "phase_implemented",
+      "scope": "public_framework",
+      "confidence": "low",
+      "source_file": "libs/dibaso_common/src/dibaso_common/ui_messages/__init__.py",
+      "line_number": "36",
+      "kind": "exported_function"
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "doc_enforcer__dibaso_common__ui_messages",
+      "description": "Register extension-owned labels; a key may only be re-registered with the same text.",
       "parameters": {
         "type": "object",
         "properties": {},
@@ -4434,7 +4455,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_common/src/dibaso_common/ui_messages/__init__.py",
-      "line_number": "54",
+      "line_number": "40",
       "kind": "exported_function"
     }
   },
@@ -4442,7 +4463,7 @@
     "type": "function",
     "function": {
       "name": "doc_enforcer__dibaso_common__ui_messages",
-      "description": "Register extension-owned UI labels for one locale.",
+      "description": "Extracted from libs/dibaso_common/src/dibaso_common/ui_messages/__init__.py:45",
       "parameters": {
         "type": "object",
         "properties": {},
@@ -4453,9 +4474,9 @@
       "implementation_status": "implemented",
       "phase_status": "phase_implemented",
       "scope": "public_framework",
-      "confidence": "medium",
+      "confidence": "low",
       "source_file": "libs/dibaso_common/src/dibaso_common/ui_messages/__init__.py",
-      "line_number": "70",
+      "line_number": "45",
       "kind": "exported_function"
     }
   },
@@ -4463,28 +4484,7 @@
     "type": "function",
     "function": {
       "name": "doc_enforcer__dibaso_common__ui_messages",
-      "description": "Clear extension catalogs. Intended for tests.",
-      "parameters": {
-        "type": "object",
-        "properties": {},
-        "required": []
-      }
-    },
-    "metadata": {
-      "implementation_status": "implemented",
-      "phase_status": "phase_implemented",
-      "scope": "public_framework",
-      "confidence": "medium",
-      "source_file": "libs/dibaso_common/src/dibaso_common/ui_messages/__init__.py",
-      "line_number": "97",
-      "kind": "exported_function"
-    }
-  },
-  {
-    "type": "function",
-    "function": {
-      "name": "doc_enforcer__dibaso_common__ui_messages",
-      "description": "Remove all UI labels registered by *owner* across every locale.",
+      "description": "Drop every label of *owner*, e.g. on extension deactivation (plan 160 E6).",
       "parameters": {
         "type": "object",
         "properties": {
@@ -4504,7 +4504,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_common/src/dibaso_common/ui_messages/__init__.py",
-      "line_number": "102",
+      "line_number": "49",
       "kind": "exported_function"
     }
   },
@@ -4512,7 +4512,7 @@
     "type": "function",
     "function": {
       "name": "doc_enforcer__dibaso_common__ui_messages",
-      "description": "Return the owner of *key* ('framework' for base-catalog keys).",
+      "description": "Extracted from libs/dibaso_common/src/dibaso_common/ui_messages/__init__.py:54",
       "parameters": {
         "type": "object",
         "properties": {
@@ -4535,9 +4535,9 @@
       "implementation_status": "implemented",
       "phase_status": "phase_implemented",
       "scope": "public_framework",
-      "confidence": "medium",
+      "confidence": "low",
       "source_file": "libs/dibaso_common/src/dibaso_common/ui_messages/__init__.py",
-      "line_number": "113",
+      "line_number": "54",
       "kind": "exported_function"
     }
   },
@@ -4545,7 +4545,7 @@
     "type": "function",
     "function": {
       "name": "doc_enforcer__dibaso_common__ui_messages",
-      "description": "Return ``{key: owner}`` for the merged bundle of *locale*.",
+      "description": "Extracted from libs/dibaso_common/src/dibaso_common/ui_messages/__init__.py:58",
       "parameters": {
         "type": "object",
         "properties": {
@@ -4563,9 +4563,9 @@
       "implementation_status": "implemented",
       "phase_status": "phase_implemented",
       "scope": "public_framework",
-      "confidence": "medium",
+      "confidence": "low",
       "source_file": "libs/dibaso_common/src/dibaso_common/ui_messages/__init__.py",
-      "line_number": "127",
+      "line_number": "58",
       "kind": "exported_function"
     }
   },
@@ -4573,7 +4573,7 @@
     "type": "function",
     "function": {
       "name": "doc_enforcer__dibaso_common__ui_messages",
-      "description": "Return registered extension catalogs without owner metadata.",
+      "description": "Extracted from libs/dibaso_common/src/dibaso_common/ui_messages/__init__.py:62",
       "parameters": {
         "type": "object",
         "properties": {},
@@ -4584,9 +4584,9 @@
       "implementation_status": "implemented",
       "phase_status": "phase_implemented",
       "scope": "public_framework",
-      "confidence": "medium",
+      "confidence": "low",
       "source_file": "libs/dibaso_common/src/dibaso_common/ui_messages/__init__.py",
-      "line_number": "132",
+      "line_number": "62",
       "kind": "exported_function"
     }
   },
@@ -4594,7 +4594,7 @@
     "type": "function",
     "function": {
       "name": "doc_enforcer__dibaso_common__ui_messages",
-      "description": "Return the full key->template map for ``locale`` with English fallback.",
+      "description": "The bundle for ``GET /v1/ui/labels/{locale}``: the most specific locale wins, extensions over base.",
       "parameters": {
         "type": "object",
         "properties": {
@@ -4614,7 +4614,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_common/src/dibaso_common/ui_messages/__init__.py",
-      "line_number": "140",
+      "line_number": "66",
       "kind": "exported_function"
     }
   },
@@ -4622,7 +4622,7 @@
     "type": "function",
     "function": {
       "name": "doc_enforcer__dibaso_common__ui_messages",
-      "description": "Resolve a UI label key to a localised string.",
+      "description": "Extracted from libs/dibaso_common/src/dibaso_common/ui_messages/__init__.py:75",
       "parameters": {
         "type": "object",
         "properties": {
@@ -4645,9 +4645,9 @@
       "implementation_status": "implemented",
       "phase_status": "phase_implemented",
       "scope": "public_framework",
-      "confidence": "medium",
+      "confidence": "low",
       "source_file": "libs/dibaso_common/src/dibaso_common/ui_messages/__init__.py",
-      "line_number": "161",
+      "line_number": "75",
       "kind": "exported_function"
     }
   },

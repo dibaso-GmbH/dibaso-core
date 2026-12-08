@@ -1,7 +1,7 @@
-from __future__ import annotations
+"""SQLAlchemy Core metadata of the framework tables, read by Alembic and the query-catalog introspection.
 
-import os
-from dataclasses import dataclass
+Every managed column carries the eight ``info`` keys built by ``_info``.
+"""
 
 import sqlalchemy as sa
 from sqlalchemy import Column, DateTime, MetaData, Table, Text, func
@@ -16,11 +16,6 @@ NAMING_CONVENTION = {
 }
 
 metadata = MetaData(naming_convention=NAMING_CONVENTION)
-
-
-# ── Column.info helpers ──────────────────────────────────────────────────────
-# Every managed column carries an info dict with 8 required keys consumed by
-# the query-catalog introspection pipeline (W1a / vNext plan).
 
 
 def _info(
@@ -46,7 +41,6 @@ def _info(
     }
 
 
-# ── Convenience aliases for common classification profiles ───────────────────
 def _TENANT_ID(desc="Tenant isolation key"):
     return _info(desc)
 
@@ -67,19 +61,8 @@ def _STATUS(desc="Lifecycle status"):
     return _info(desc)
 
 
-@dataclass(frozen=True, slots=True)
-class AlembicUrlPair:
-    async_url: str
-    sync_url: str
-
-
 def to_sync_sqlalchemy_url(url: str) -> str:
-    """Convert asyncpg/plain postgres URL to a sync SQLAlchemy URL for Alembic.
-
-    Examples:
-      postgresql://...              -> postgresql+psycopg://...
-      postgresql+asyncpg://...      -> postgresql+psycopg://...
-    """
+    """``postgres://``, ``postgresql://`` or ``postgresql+asyncpg://`` URL as ``postgresql+psycopg://`` for Alembic."""
     if url.startswith("postgresql+psycopg://"):
         return url
     if url.startswith("postgresql+asyncpg://"):
@@ -90,15 +73,6 @@ def to_sync_sqlalchemy_url(url: str) -> str:
         return "postgresql+psycopg://" + url[len("postgres://") :]
     return url
 
-
-def database_urls_from_env(prefix: str = "DIBASO") -> AlembicUrlPair:
-    async_url = os.getenv(f"{prefix}_DATABASE_URL") or os.getenv("DATABASE_URL")
-    if not async_url:
-        raise RuntimeError("DATABASE_URL not configured")
-    return AlembicUrlPair(async_url=async_url, sync_url=to_sync_sqlalchemy_url(async_url))
-
-
-# Shared UI preference tables owned by the public framework.
 
 ui_role_profile = Table(
     "role_profile",
@@ -157,7 +131,6 @@ ui_user_view_preference = Table(
     schema="ui",
 )
 
-# Business Workflow tables (biz_*) — replaces legacy checkpoint/report_job/hitl_request.
 biz_workflow_definition = Table(
     "biz_workflow_definition",
     metadata,
@@ -478,7 +451,6 @@ biz_run_event = Table(
 )
 
 
-# Core Composition Framework tables owned by the public framework.
 platform_extension_package = Table(
     "extension_package",
     metadata,
@@ -714,8 +686,6 @@ platform_extension_test_run = Table(
     schema="platform",
 )
 
-
-# ── Query Catalog & Migration Ledger tables (vNext W1) ──────────────────────
 
 platform_extension_migration_state = Table(
     "extension_migration_state",
@@ -1127,16 +1097,3 @@ platform_environment_reference = Table(
     ),
     schema="platform",
 )
-
-
-# ── Trace-based retrieval helpers ────────────────────────────────────────────
-
-
-def select_run_events_by_trace(trace_id: str):
-    """Return a select() for workflow run events matching a given trace_id."""
-    return sa.select(biz_run_event).where(biz_run_event.c.trace_id == trace_id)
-
-
-def select_task_attempts_by_trace(trace_id: str):
-    """Return a select() for task attempts matching a given trace_id."""
-    return sa.select(biz_task_attempt).where(biz_task_attempt.c.trace_id == trace_id)

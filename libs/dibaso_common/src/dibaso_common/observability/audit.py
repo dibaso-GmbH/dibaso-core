@@ -1,4 +1,4 @@
-from __future__ import annotations
+"""Audit-log writer that stamps the current request and trace ids into the payload."""
 
 import json
 from typing import Any
@@ -30,7 +30,6 @@ async def write_audit_event(
     payload: dict[str, Any] | None = None,
 ) -> None:
     data = make_audit_payload(payload=payload)
-    # WRITE — not catalog-managed (append-only audit)
     await conn.execute(
         """
         INSERT INTO audit.event_log (tenant_id, principal_id, actor_type, event_type, object_type, object_id, payload, trace_id)

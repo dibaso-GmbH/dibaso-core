@@ -1,13 +1,10 @@
-"""Service registry — singleton for service availability tracking."""
-
-from __future__ import annotations
+"""Process-wide registry of external services and their cached availability."""
 
 import datetime
 import logging
 import threading
 
-from dibaso_common.observability import log_call
-
+from ..observability import log_call
 from .cache import ProbeCache
 from .models import (
     CapabilityProbeResult,
@@ -21,8 +18,6 @@ log = logging.getLogger("dibaso.service_availability.registry")
 
 
 class ServiceRegistry:
-    """Thread-safe registry for external service descriptors and availability."""
-
     _instance: ServiceRegistry | None = None
     _lock = threading.Lock()
 
@@ -33,7 +28,6 @@ class ServiceRegistry:
 
     @classmethod
     def instance(cls) -> ServiceRegistry:
-        """Return the singleton registry instance."""
         if cls._instance is None:
             with cls._lock:
                 if cls._instance is None:
@@ -42,12 +36,10 @@ class ServiceRegistry:
 
     @classmethod
     def reset(cls) -> None:
-        """Reset the singleton (for testing)."""
         with cls._lock:
             cls._instance = None
 
     def register(self, descriptor: ServiceDescriptor, *, enabled: bool = True) -> None:
-        """Register a service descriptor."""
         self._descriptors[descriptor.service_id] = descriptor
         self._enabled[descriptor.service_id] = enabled
         log.info(
@@ -59,80 +51,57 @@ class ServiceRegistry:
         )
 
     def unregister(self, service_id: str) -> None:
-        """Remove a service from the registry."""
         self._descriptors.pop(service_id, None)
         self._enabled.pop(service_id, None)
         self._cache.invalidate(service_id)
 
     def is_enabled(self, service_id: str) -> bool:
-        """Check if a service is enabled by configuration."""
         return self._enabled.get(service_id, False)
 
     @log_call("probe")
     async def probe(self, service_id: str) -> CapabilityProbeResult:
-        """Probe a specific service (uses cache if available)."""
+        """Probe over the network unless a fresh cached result exists."""
         cached = self._cache.get_cached_result(service_id)
         if cached is not None:
             return cached
-
         descriptor = self._descriptors.get(service_id)
         if descriptor is None:
             return CapabilityProbeResult(service_id=service_id, healthy=False)
-
         result = await probe_service(descriptor)
         self._cache.cache_probe_result(result)
         return result
 
     @log_call("probe_all")
     async def probe_all(self) -> dict[str, CapabilityProbeResult]:
-        """Probe all registered services."""
-        results: dict[str, CapabilityProbeResult] = {}
-        for service_id, _descriptor in self._descriptors.items():
-            if not self._enabled.get(service_id, True):
-                results[service_id] = CapabilityProbeResult(
-                    service_id=service_id, healthy=False, capabilities=[]
-                )
-                continue
-            results[service_id] = await self.probe(service_id)
-        return results
+        return {
+            service_id: await self.probe(service_id)
+            if self._enabled.get(service_id, True)
+            else CapabilityProbeResult(service_id=service_id, healthy=False)
+            for service_id in self._descriptors
+        }
 
     def get_snapshot(self, service_id: str) -> ServiceAvailabilitySnapshot:
-        """Get current availability snapshot (from cache, no network call)."""
+        """Availability from the cache only; never probes."""
+        now = datetime.datetime.now(datetime.UTC)
         if not self._enabled.get(service_id, False):
             return ServiceAvailabilitySnapshot(
                 service_id=service_id,
-                available=False,
                 degradation_reasons=[DegradationReason.DISABLED_BY_CONFIG],
-                checked_at=datetime.datetime.now(datetime.UTC),
+                checked_at=now,
             )
-
         cached = self._cache.get_cached_result(service_id)
-        if cached is None:
-            return ServiceAvailabilitySnapshot(
-                service_id=service_id,
-                available=False,
-                degradation_reasons=[DegradationReason.SERVICE_UNAVAILABLE],
-                checked_at=datetime.datetime.now(datetime.UTC),
-            )
-
-        reasons: list[DegradationReason] = []
-        if not cached.healthy:
-            reasons.append(DegradationReason.SERVICE_UNAVAILABLE)
-
+        healthy = cached is not None and cached.healthy
         return ServiceAvailabilitySnapshot(
             service_id=service_id,
-            available=cached.healthy and not reasons,
-            capabilities=cached.capabilities,
-            degradation_reasons=reasons,
-            checked_at=datetime.datetime.now(datetime.UTC),
+            available=healthy,
+            capabilities=cached.capabilities if cached else [],
+            degradation_reasons=[] if healthy else [DegradationReason.SERVICE_UNAVAILABLE],
+            checked_at=now,
         )
 
     def is_available(self, service_id: str) -> bool:
-        """Quick check if a service is available (from cache)."""
-        snapshot = self.get_snapshot(service_id)
-        return snapshot.available
+        return self.get_snapshot(service_id).available
 
     @property
     def registered_services(self) -> list[str]:
-        """List all registered service IDs."""
-        return list(self._descriptors.keys())
+        return list(self._descriptors)

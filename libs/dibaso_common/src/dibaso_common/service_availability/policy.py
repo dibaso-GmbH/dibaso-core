@@ -1,36 +1,23 @@
-"""Feature-gate helpers for service-dependent routes."""
-
-from __future__ import annotations
+"""Feature gates for routes that depend on an external service."""
 
 import functools
 from collections.abc import Callable
 from typing import Any
 
-from dibaso_common.observability import log_call
-
 from ..errors import AppError
+from ..observability import log_call
 from .registry import ServiceRegistry
 
 
 def require_service(service_id: str) -> Callable:
-    """Decorator that gates a route on service availability.
-
-    Usage::
-
-        @app.get("/v1/search")
-        @require_service("enterprise_core")
-        @log_call("search")
-        async def search(...):
-            ...
-    """
+    """Route decorator: raise ``SERVICE_UNAVAILABLE`` unless the cached snapshot says the service is up."""
 
     def decorator(fn: Callable) -> Callable:
         @functools.wraps(fn)
         @log_call("wrapper")
         async def wrapper(*args: Any, **kwargs: Any) -> Any:
-            registry = ServiceRegistry.instance()
-            if not registry.is_available(service_id):
-                snapshot = registry.get_snapshot(service_id)
+            snapshot = ServiceRegistry.instance().get_snapshot(service_id)
+            if not snapshot.available:
                 raise AppError(
                     "SERVICE_UNAVAILABLE",
                     meta={
@@ -46,20 +33,14 @@ def require_service(service_id: str) -> Callable:
 
 
 def is_feature_available(service_id: str, capability_name: str | None = None) -> bool:
-    """Check if a feature depending on an external service is available."""
-    registry = ServiceRegistry.instance()
-    if not registry.is_available(service_id):
-        return False
-    if capability_name is not None:
-        snapshot = registry.get_snapshot(service_id)
-        return capability_name in snapshot.capabilities
-    return True
+    snapshot = ServiceRegistry.instance().get_snapshot(service_id)
+    return snapshot.available and (
+        capability_name is None or capability_name in snapshot.capabilities
+    )
 
 
 def build_degradation_response(service_id: str) -> dict:
-    """Build a structured 503 response for a degraded service."""
-    registry = ServiceRegistry.instance()
-    snapshot = registry.get_snapshot(service_id)
+    snapshot = ServiceRegistry.instance().get_snapshot(service_id)
     return {
         "service_id": service_id,
         "available": snapshot.available,

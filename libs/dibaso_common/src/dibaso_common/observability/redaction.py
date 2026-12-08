@@ -1,4 +1,4 @@
-from __future__ import annotations
+"""Masks or drops values under sensitive keys before they reach logs, spans or error envelopes."""
 
 import json
 from collections.abc import Mapping, Sequence
@@ -28,20 +28,17 @@ SENSITIVE_KEYS = {
 }
 
 
-def _mask_text(value: str, preview: int = 4) -> str:
+def _mask_text(value: str, preview: int) -> str:
     if len(value) <= preview:
         return "*" * len(value)
     return value[:preview] + "…" + "*" * max(4, len(value) - preview)
 
 
 def redact_value(key: str | None, value: Any, *, mode: str = "mask", preview_chars: int = 4) -> Any:
-    key_l = (key or "").lower()
-    if key_l in SENSITIVE_KEYS:
+    if (key or "").lower() in SENSITIVE_KEYS:
         if value is None:
             return None
-        if mode == "drop":
-            return "[REDACTED]"
-        return _mask_text(str(value), preview_chars)
+        return "[REDACTED]" if mode == "drop" else _mask_text(str(value), preview_chars)
     if isinstance(value, Mapping):
         return {
             k: redact_value(str(k), v, mode=mode, preview_chars=preview_chars)
@@ -55,21 +52,13 @@ def redact_value(key: str | None, value: Any, *, mode: str = "mask", preview_cha
 def redact_mapping(
     payload: Mapping[str, Any], *, mode: str = "mask", preview_chars: int = 4
 ) -> dict[str, Any]:
-    """Redact sensitive keys.
-
-    Tries to delegate to the Rust binding for large payloads (≥ 8 keys);
-    falls back to the pure-Python implementation when the payload is small
-    (PyO3 marshalling overhead dominates) or contains non-JSON-serialisable
-    values.
-    """
+    """Uses the Rust binding from 8 keys up (below that PyO3 marshalling costs more) unless a value is not JSON."""
     if _RUST and len(payload) >= 8:
         try:
             raw = json.dumps(dict(payload), ensure_ascii=False, default=str)
-            out = dibaso_rust.redact_json(raw, sorted(SENSITIVE_KEYS), mode, preview_chars)
-            return json.loads(out)
+            return json.loads(
+                dibaso_rust.redact_json(raw, sorted(SENSITIVE_KEYS), mode, preview_chars)
+            )
         except TypeError, ValueError:
             pass
-    return {
-        k: redact_value(str(k), v, mode=mode, preview_chars=preview_chars)
-        for k, v in payload.items()
-    }
+    return redact_value(None, payload, mode=mode, preview_chars=preview_chars)

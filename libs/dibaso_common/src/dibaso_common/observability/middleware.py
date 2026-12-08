@@ -1,4 +1,4 @@
-from __future__ import annotations
+"""Middleware that binds request/trace ids, echoes them in response headers and records HTTP metrics."""
 
 import logging
 import re
@@ -48,7 +48,6 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
         request.state.request_id = trace.request_id
         request.state.trace_id = trace.trace_id
         request.state.traceparent = build_traceparent(trace.trace_id, trace.span_id)
-        response = None
         status = 500
         try:
             response = await call_next(request)
