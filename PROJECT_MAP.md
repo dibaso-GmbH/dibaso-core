@@ -29,7 +29,6 @@ Auto-generated AST-derived index of every Python module. Run
 - **`test_circuit_breaker.py`** — Defines: test_circuit_opens_after_threshold, test_circuit_stays_closed_under_threshold, test_circuit_resets_on_success, test_half_open_limits_trials
 - **`test_collab_authorization.py`** — Unit tests for dibaso_collaboration.authorization.
 - **`test_collab_contracts.py`** — Unit tests for dibaso_collaboration.contracts (Pydantic DTOs).
-- **`test_collab_events.py`** — Unit tests for dibaso_collaboration.events.
 - **`test_collab_selectors.py`** — Unit tests for dibaso_collaboration.selectors.
 - **`test_component_catalog.py`** — Unit tests for the component catalog generator.
 - **`test_composition_observability.py`** — Unit tests for Phase 2 composition/activation observability (B3).
@@ -136,7 +135,7 @@ Auto-generated AST-derived index of every Python module. Run
 
 ## `tests/integration`
 
-- **`conftest.py`** — Integration fixtures that need the service apps; ``ui_app`` mounts the UI runtime per test pool.
+- **`conftest.py`** — Integration fixtures that need the service apps: ``ui_app`` mounts the UI runtime, ``migrated_pool`` is a pool on a database at Alembic head.
 - **`test_address_identity.py`** — Defines: test_resolve, test_reload_retires_missing_rows
 - **`test_ai_runtime_demo_api.py`** — Defines: test_ai_runtime_demo_chat_uses_openai_compatible_mock
 - **`test_ai_runtime_metrics.py`** — Defines: test_ai_metrics_surface
@@ -147,7 +146,9 @@ Auto-generated AST-derived index of every Python module. Run
 - **`test_alembic_customer_notes_revision.py`** — Defines: test_alembic_revision_adds_notes_column
 - **`test_all_services_health_metrics.py`** — Defines: test_services_expose_metrics_or_health_in_source
 - **`test_audit_trace_linking.py`** — Defines: test_write_audit_event_persists_trace
-- **`test_collab_security.py`** — Security integration tests for the Collaboration Foundation.
+- **`test_collab_content.py`** — Comments and annotations survive the round trip through their jsonb columns.
+- **`test_collab_notifications.py`** — Notification flow against a migrated Postgres: fan-out, push, cleanup, migration 0017, inbox and SSE.
+- **`test_collab_security.py`** — COLLAB-SEC-001..003 on the production read and write paths, as the RLS-bound ``dibaso_app`` role.
 - **`test_core_composition_framework_api.py`** — Defines: test_extensions_plan_endpoint_returns_bundle_plan, test_extensions_activate_endpoint_persists_plan_snapshot_and_activation
 - **`test_customer_extension_bundle_pipeline.py`** — Defines: test_customer_bundle_execution_plan_is_deterministic_and_non_conflicting, test_customer_bundle_spec_endpoint_exposes_zero_downtime_plan
 - **`test_customer_linkedin_extension_api.py`** — Defines: test_customer_linkedin_spec_endpoint_returns_generated_artifacts
@@ -557,15 +558,13 @@ Auto-generated AST-derived index of every Python module. Run
 ## `libs/dibaso_collaboration/src/dibaso_collaboration`
 
 - **`__init__.py`** — dibaso_collaboration — Shared Collaboration Foundation library.
-- **`authorization.py`** — Authorization helpers for the Collaboration Foundation.
-- **`contracts.py`** — Pydantic request/response contracts for the Collaboration API.
-- **`events.py`** — Collaboration-specific event wrappers around the platform EventEnvelope.
-- **`models.py`** — Domain enums for the Collaboration Foundation.
-- **`repository.py`** — Async repository functions for collaboration tables.
-- **`selectors.py`** — W3C Web Annotation-inspired selector validation.
-- **`services.py`** — High-level service functions that combine repository + authorization + events.
-- **`sse.py`** — SSE helper for streaming collaboration events.
-- **`testing.py`** — Test helpers and factories for collaboration fixtures.
+- **`authorization.py`** — Visibility rules COLLAB-SEC-001..003: a thread is never wider than its resource, and external principals never see, nor are mentioned in, internal-only content.
+- **`contracts.py`** — Request and response models of the collaboration API.
+- **`models.py`** — Collaboration enums: visibility scopes, thread kinds and states, inbox delivery states, selector types, principal boundary.
+- **`repository.py`** — Collaboration reads and notification writes; every query runs in ``rls_connection`` and binds the caller's tenant (and principal for inbox rows).
+- **`selectors.py`** — Annotation selectors after the W3C Web Annotation model: one field rule table per selector type.
+- **`services.py`** — Threads, comments and annotations: checked against the visibility rules, written, and announced as a ``collab.<kind>.created`` notification event.
+- **`sse.py`** — Server-sent events for the caller's new inbox rows, polled every two seconds.
 
 ## `libs/dibaso_ai_runtime/src/dibaso_ai_runtime`
 
@@ -630,9 +629,9 @@ Auto-generated AST-derived index of every Python module. Run
 ## `apps/job_worker/src/job_worker`
 
 - **`__init__.py`** — _(no module docstring or top-level definitions)_
-- **`collaboration_jobs.py`** — Collaboration background jobs for the job_worker.
+- **`collaboration_jobs.py`** — Collaboration jobs: fan notification events out to inboxes, mark inbox rows pushed, expire old delivery attempts.
 - **`contracts.py`** — Job worker contract definitions.
-- **`main.py`** — Defines: _demo_cpu_work, _check_overdue_invoices, _run_cpu_demo, heartbeat_loop, collab_poll_loop
+- **`main.py`** — Defines: _demo_cpu_work, _check_overdue_invoices, _run_cpu_demo, heartbeat_loop, lifespan
 - **`reference_address_jobs.py`** — Scheduled load of official reference addresses (plan 192).
 - **`workflow_jobs.py`** — Workflow background jobs for the job_worker.
 
@@ -686,6 +685,7 @@ Auto-generated AST-derived index of every Python module. Run
 - **`0012_extension_snapshot_is_active.py`** — extension snapshot is_active flag (plan 170 F1 schema-drift fix)
 - **`0013_reference_addresses.py`** — reference addresses and mdm.location.address_ref (plan 192 P2)
 - **`0014_reference_address_numbers.py`** — reference address house-number forms (plan 192 P3)
+- **`0017_collab_fanout.py`** — collab fan-out bookkeeping and mention lookup (plan 193 BUG-07, BUG-10)
 - **`20260226_0001_add_notes_to_customer_profile_ext.py`** — add notes column to mdm.customer_profile_ext
 - **`20260226_0002_add_linkedin_profile_url_to_customer_profile_ext.py`** — add linkedin_profile_url column to mdm.customer_profile_ext
 - **`20260226_0003_create_party_bank_accounts_tables.py`** — create party bank accounts tables
