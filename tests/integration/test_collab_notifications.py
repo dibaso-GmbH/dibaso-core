@@ -65,6 +65,30 @@ async def test_linked_group_member_gets_inbox_row(migrated_pool):
     assert [r["principal_id"] for r in rows] == [member]
 
 
+async def test_fan_out_skips_memberships_outside_their_active_window(migrated_pool):
+    tenant, current, ended, future = uuid.uuid4(), uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+    async with migrated_pool.acquire() as conn:
+        await _linked_group(conn, tenant, current, ended, future)
+        await conn.execute(
+            "UPDATE collab.group_membership SET active_from = now() - interval '2 days',"
+            " active_to = now() - interval '1 day' WHERE principal_id = $1",
+            ended,
+        )
+        await conn.execute(
+            "UPDATE collab.group_membership SET active_from = now() + interval '1 day' WHERE principal_id = $1",
+            future,
+        )
+        event_id = await _event(conn, tenant, None)
+
+    await fan_out_pending_events(migrated_pool)
+
+    async with migrated_pool.acquire() as conn:
+        rows = await conn.fetch(
+            "SELECT principal_id FROM collab.notification_inbox WHERE event_id = $1", event_id
+        )
+    assert [r["principal_id"] for r in rows] == [current]
+
+
 async def test_events_without_recipients_do_not_block_and_retries_add_no_duplicates(migrated_pool):
     tenant, member = uuid.uuid4(), uuid.uuid4()
     async with migrated_pool.acquire() as conn:

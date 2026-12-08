@@ -35,7 +35,7 @@ async def _run(pool: Any, sql: str, *args: Any) -> int:
 
 @log_call("fan_out_pending_events")
 async def fan_out_pending_events(pool: Any) -> int:
-    """Give every member of the groups linked to an event's resource, except the actor, one inbox row.
+    """Give every current member of the groups linked to an event's resource, except the actor, one inbox row.
 
     Each event is fanned out once, recipients or not; a retried event adds no duplicate rows.
     """
@@ -55,6 +55,8 @@ async def fan_out_pending_events(pool: Any) -> int:
         FROM events e
         JOIN collab.resource_link rl ON rl.resource_urn = e.resource_urn AND rl.tenant_id = e.tenant_id
         JOIN collab.group_membership gm ON gm.group_id = rl.group_id
+            AND (gm.active_from IS NULL OR gm.active_from <= now())
+            AND (gm.active_to IS NULL OR gm.active_to > now())
         WHERE gm.principal_id IS DISTINCT FROM e.actor_principal_id
         ON CONFLICT (tenant_id, principal_id, event_id) DO NOTHING
         """,
