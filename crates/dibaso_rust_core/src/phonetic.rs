@@ -1,218 +1,193 @@
-//! R01 — Phonetic encoders (Soundex + Metaphone + Cologne).
-//!
-//! Cologne lives in lib.rs (`cologne_phonetic`); Soundex + Metaphone added here.
+//! Phonetic encoders over the ASCII transliteration: Soundex, simplified Metaphone and Kölner Phonetik.
 
 use deunicode::deunicode;
+use rayon::prelude::*;
 
-/// Classic Soundex (4-char code, A-000 padding).
-pub fn soundex(input: &str) -> String {
-    let ascii = deunicode(input).to_uppercase();
-    let mut chars = ascii.chars().filter(|c| c.is_ascii_alphabetic());
-    let first = match chars.next() {
-        Some(c) => c,
-        None => return String::new(),
-    };
-    let mut out = String::with_capacity(4);
-    out.push(first);
-    let mut last_code = soundex_code(first);
-    for ch in chars {
-        // American Soundex: H and W do not break consonant groups; they're skipped
-        // entirely without resetting last_code.
-        if ch == 'H' || ch == 'W' {
-            continue;
-        }
-        let code = soundex_code(ch);
-        if code != b'0' && code != last_code {
-            out.push(code as char);
-            if out.len() == 4 {
-                break;
-            }
-        }
-        last_code = code;
-    }
-    while out.len() < 4 {
-        out.push('0');
-    }
-    out
-}
-
-fn soundex_code(c: char) -> u8 {
-    match c {
-        'B' | 'F' | 'P' | 'V' => b'1',
-        'C' | 'G' | 'J' | 'K' | 'Q' | 'S' | 'X' | 'Z' => b'2',
-        'D' | 'T' => b'3',
-        'L' => b'4',
-        'M' | 'N' => b'5',
-        'R' => b'6',
-        _ => b'0',
-    }
-}
-
-/// Lawrence Philips' Metaphone (simplified, single-encoding).
-pub fn metaphone(input: &str) -> String {
-    let ascii = deunicode(input).to_uppercase();
-    let chars: Vec<char> = ascii.chars().filter(|c| c.is_ascii_alphabetic()).collect();
-    if chars.is_empty() {
-        return String::new();
-    }
-    let n = chars.len();
-    let mut out = String::with_capacity(n);
-    let mut i = 0;
-    // Handle initial digraphs that need special drop / map.
-    let head: String = chars.iter().take(2).collect();
-    match head.as_str() {
-        "AE" | "GN" | "KN" | "PN" | "WR" => i = 1,
-        "X" => {
-            out.push('S');
-            i = 1;
-        }
-        s if s.starts_with("WH") => {
-            out.push('W');
-            i = 2;
-        }
-        _ => {}
-    }
-    while i < n {
-        let c = chars[i];
-        let next = if i + 1 < n { Some(chars[i + 1]) } else { None };
-        let prev = if i > 0 { Some(chars[i - 1]) } else { None };
-        let push = |s: &mut String, ch: char| {
-            if s.chars().last() != Some(ch) {
-                s.push(ch);
-            }
-        };
-        match c {
-            'A' | 'E' | 'I' | 'O' | 'U' => {
-                if i == 0 {
-                    out.push(c);
-                }
-            }
-            'B' => {
-                if !(i == n - 1 && prev == Some('M')) {
-                    push(&mut out, 'B');
-                }
-            }
-            'C' => {
-                if next == Some('I') && i + 2 < n && chars[i + 2] == 'A' {
-                    push(&mut out, 'X');
-                } else if next == Some('H') {
-                    push(&mut out, 'X');
-                    i += 1;
-                } else if matches!(next, Some('I') | Some('E') | Some('Y')) {
-                    push(&mut out, 'S');
-                } else {
-                    push(&mut out, 'K');
-                }
-            }
-            'D' => {
-                if next == Some('G') && i + 2 < n && matches!(chars[i + 2], 'E' | 'I' | 'Y') {
-                    push(&mut out, 'J');
-                    i += 1;
-                } else {
-                    push(&mut out, 'T');
-                }
-            }
-            'F' => push(&mut out, 'F'),
-            'G' => {
-                if next == Some('H') {
-                    // Silent before vowel; "F" at word end
-                    if i + 2 >= n || !is_vowel(chars[i + 2]) {
-                        push(&mut out, 'F');
-                    }
-                    i += 1;
-                } else if next == Some('N') {
-                    // silent
-                } else if matches!(next, Some('I') | Some('E') | Some('Y')) {
-                    push(&mut out, 'J');
-                } else {
-                    push(&mut out, 'K');
-                }
-            }
-            'H' => {
-                if let (Some(p), Some(nx)) = (prev, next) {
-                    if !is_vowel(p) || is_vowel(nx) {
-                        push(&mut out, 'H');
-                    }
-                } else if i == 0 && next.map(is_vowel).unwrap_or(false) {
-                    push(&mut out, 'H');
-                }
-            }
-            'J' => push(&mut out, 'J'),
-            'K' => {
-                if prev != Some('C') {
-                    push(&mut out, 'K');
-                }
-            }
-            'L' => push(&mut out, 'L'),
-            'M' => push(&mut out, 'M'),
-            'N' => push(&mut out, 'N'),
-            'P' => {
-                if next == Some('H') {
-                    push(&mut out, 'F');
-                    i += 1;
-                } else {
-                    push(&mut out, 'P');
-                }
-            }
-            'Q' => push(&mut out, 'K'),
-            'R' => push(&mut out, 'R'),
-            'S' => {
-                if next == Some('H') {
-                    push(&mut out, 'X');
-                    i += 1;
-                } else if next == Some('I') && i + 2 < n && matches!(chars[i + 2], 'O' | 'A') {
-                    push(&mut out, 'X');
-                } else {
-                    push(&mut out, 'S');
-                }
-            }
-            'T' => {
-                if next == Some('H') {
-                    push(&mut out, '0');
-                    i += 1;
-                } else if next == Some('I') && i + 2 < n && matches!(chars[i + 2], 'O' | 'A') {
-                    push(&mut out, 'X');
-                } else {
-                    push(&mut out, 'T');
-                }
-            }
-            'V' => push(&mut out, 'F'),
-            'W' => {
-                if next.map(is_vowel).unwrap_or(false) {
-                    push(&mut out, 'W');
-                }
-            }
-            'X' => {
-                push(&mut out, 'K');
-                push(&mut out, 'S');
-            }
-            'Y' => {
-                if next.map(is_vowel).unwrap_or(false) {
-                    push(&mut out, 'Y');
-                }
-            }
-            'Z' => push(&mut out, 'S'),
-            _ => {}
-        }
-        i += 1;
-    }
-    out
+fn letters(input: &str) -> Vec<char> {
+    deunicode(input)
+        .to_uppercase()
+        .chars()
+        .filter(char::is_ascii_alphabetic)
+        .collect()
 }
 
 fn is_vowel(c: char) -> bool {
     matches!(c, 'A' | 'E' | 'I' | 'O' | 'U')
 }
 
-/// Batch-encode a list of strings using one of `"soundex" | "metaphone" | "cologne"`.
+fn soundex_code(c: char) -> char {
+    match c {
+        'B' | 'F' | 'P' | 'V' => '1',
+        'C' | 'G' | 'J' | 'K' | 'Q' | 'S' | 'X' | 'Z' => '2',
+        'D' | 'T' => '3',
+        'L' => '4',
+        'M' | 'N' => '5',
+        'R' => '6',
+        _ => '0',
+    }
+}
+
+/// American Soundex: H and W are skipped without separating equal codes.
+pub fn soundex(input: &str) -> String {
+    let letters = letters(input);
+    let Some(&first) = letters.first() else {
+        return String::new();
+    };
+    let mut out = first.to_string();
+    let mut last = soundex_code(first);
+    for &c in letters[1..].iter().filter(|c| !matches!(c, 'H' | 'W')) {
+        let code = soundex_code(c);
+        if code != '0' && code != last {
+            out.push(code);
+            if out.len() == 4 {
+                break;
+            }
+        }
+        last = code;
+    }
+    format!("{out:0<4}")
+}
+
+fn push_new(out: &mut String, code: char) {
+    if !out.ends_with(code) {
+        out.push(code);
+    }
+}
+
+pub fn metaphone(input: &str) -> String {
+    let chars = letters(input);
+    let n = chars.len();
+    let mut out = String::new();
+    let mut i = match chars.as_slice() {
+        ['A', 'E', ..] | ['G' | 'K' | 'P', 'N', ..] | ['W', 'R', ..] => 1,
+        ['X'] => {
+            out.push('S');
+            1
+        }
+        ['W', 'H', ..] => {
+            out.push('W');
+            2
+        }
+        _ => 0,
+    };
+    while i < n {
+        let c = chars[i];
+        let prev = i.checked_sub(1).map(|j| chars[j]);
+        let next = chars.get(i + 1).copied();
+        let after = chars.get(i + 2).copied();
+        let (code, skip) = match c {
+            'A' | 'E' | 'I' | 'O' | 'U' => (Some(c).filter(|_| i == 0), 0),
+            'B' if i == n - 1 && prev == Some('M') => (None, 0),
+            'C' if next == Some('I') && after == Some('A') => (Some('X'), 0),
+            'C' | 'S' if next == Some('H') => (Some('X'), 1),
+            'C' if matches!(next, Some('I' | 'E' | 'Y')) => (Some('S'), 0),
+            'C' | 'Q' => (Some('K'), 0),
+            'D' if next == Some('G') && matches!(after, Some('E' | 'I' | 'Y')) => (Some('J'), 1),
+            'D' => (Some('T'), 0),
+            'G' if next == Some('H') => (Some('F').filter(|_| !after.is_some_and(is_vowel)), 1),
+            'G' if next == Some('N') => (None, 0),
+            'G' if matches!(next, Some('I' | 'E' | 'Y')) => (Some('J'), 0),
+            'G' => (Some('K'), 0),
+            'H' => {
+                let voiced = match (prev, next) {
+                    (Some(p), Some(nx)) => !is_vowel(p) || is_vowel(nx),
+                    (None, Some(nx)) => is_vowel(nx),
+                    _ => false,
+                };
+                (Some('H').filter(|_| voiced), 0)
+            }
+            'K' if prev == Some('C') => (None, 0),
+            'P' if next == Some('H') => (Some('F'), 1),
+            'S' | 'T' if next == Some('I') && matches!(after, Some('O' | 'A')) => (Some('X'), 0),
+            'T' if next == Some('H') => (Some('0'), 1),
+            'V' => (Some('F'), 0),
+            'W' | 'Y' if !next.is_some_and(is_vowel) => (None, 0),
+            'X' => {
+                push_new(&mut out, 'K');
+                (Some('S'), 0)
+            }
+            'Z' => (Some('S'), 0),
+            _ => (Some(c), 0),
+        };
+        if let Some(code) = code {
+            push_new(&mut out, code);
+        }
+        i += 1 + skip;
+    }
+    out
+}
+
+pub fn cologne(input: &str) -> String {
+    let chars = letters(input);
+    if chars.is_empty() {
+        return String::new();
+    }
+    let mut out = String::new();
+    let mut last = None;
+    for (i, &c) in chars.iter().enumerate() {
+        let prev = i.checked_sub(1).map(|j| chars[j]);
+        let next = chars.get(i + 1).copied();
+        let code = match c {
+            'A' | 'E' | 'I' | 'O' | 'U' | 'J' | 'Y' => 0,
+            'B' | 'P' => 1,
+            'D' | 'T' if matches!(next, Some('C' | 'S' | 'Z')) => 8,
+            'D' | 'T' => 2,
+            'F' | 'V' | 'W' => 3,
+            'G' | 'K' | 'Q' => 4,
+            'C' if i == 0
+                && matches!(
+                    next,
+                    Some('A' | 'H' | 'K' | 'L' | 'O' | 'Q' | 'R' | 'U' | 'X')
+                ) =>
+            {
+                4
+            }
+            'C' if i > 0
+                && !matches!(prev, Some('S' | 'Z'))
+                && matches!(next, Some('A' | 'H' | 'K' | 'O' | 'Q' | 'U' | 'X')) =>
+            {
+                4
+            }
+            'C' | 'S' | 'Z' => 8,
+            'X' if matches!(prev, Some('C' | 'K' | 'Q')) => 8,
+            'X' => {
+                if last != Some(4) {
+                    out.push('4');
+                }
+                if last != Some(8) {
+                    out.push('8');
+                }
+                last = Some(8);
+                continue;
+            }
+            'L' => 5,
+            'M' | 'N' => 6,
+            'R' => 7,
+            _ => continue,
+        };
+        if last != Some(code) {
+            if code != 0 || i == 0 {
+                out.push(char::from(b'0' + code));
+            }
+            last = Some(code);
+        }
+    }
+    if out.is_empty() {
+        "0".to_string()
+    } else {
+        out
+    }
+}
+
+/// `algo` is `soundex`, `metaphone` or `cologne`; any other value yields empty codes.
 pub fn batch_encode(items: &[String], algo: &str) -> Vec<String> {
-    use rayon::prelude::*;
-    let f: fn(&str) -> String = match algo {
+    let encode: fn(&str) -> String = match algo {
         "soundex" => soundex,
         "metaphone" => metaphone,
-        "cologne" => crate::cologne_phonetic,
+        "cologne" => cologne,
         _ => |_| String::new(),
     };
-    items.par_iter().map(|s| f(s)).collect()
+    items.par_iter().map(|s| encode(s)).collect()
 }
 
 #[cfg(test)]
@@ -220,20 +195,41 @@ mod tests {
     use super::*;
 
     #[test]
-    fn soundex_basics() {
-        assert_eq!(soundex("Robert"), "R163");
-        assert_eq!(soundex("Rupert"), "R163");
-        assert_eq!(soundex("Ashcraft"), "A261");
-        assert_eq!(soundex(""), "");
+    fn known_codes() {
+        for (name, sx, mp, kp) in [
+            ("", "", "", ""),
+            ("A", "A000", "A", "0"),
+            ("Robert", "R163", "RBRT", "7172"),
+            ("Ashcraft", "A261", "AXKRFT", "08732"),
+            ("Thompson", "T512", "0MPSN", "26186"),
+            ("Knight", "K523", "NFT", "4642"),
+            ("Xavier", "X160", "KSFR", "4837"),
+            ("x", "X000", "S", "48"),
+            ("Wachs", "W200", "WXS", "348"),
+            ("Breschnew", "B625", "BRSXN", "17863"),
+            ("Müller-Lüdenscheidt", "M464", "MLRLTNSXT", "65752682"),
+        ] {
+            assert_eq!(
+                (soundex(name), metaphone(name), cologne(name)),
+                (sx.into(), mp.into(), kp.into()),
+                "{name}"
+            );
+        }
     }
 
     #[test]
-    fn metaphone_basics() {
-        // Simplified Metaphone — exact strings depend on rule order, just
-        // assert determinism + non-empty.
-        let s = metaphone("Thompson");
-        assert!(!s.is_empty());
-        assert_eq!(s, metaphone("Thompson"));
-        assert!(!metaphone("Smith").is_empty());
+    fn spelling_variants_share_cologne_codes() {
+        assert_eq!(cologne("MEIER"), cologne("MEYER"));
+        assert_eq!(cologne("MUELLER"), cologne("MULLER"));
+    }
+
+    #[test]
+    fn batch_matches_single_and_ignores_unknown_algo() {
+        let names: Vec<String> = ["Maier", "Schmidt", "Łódź"].map(String::from).into();
+        assert_eq!(
+            batch_encode(&names, "metaphone"),
+            names.iter().map(|n| metaphone(n)).collect::<Vec<_>>()
+        );
+        assert_eq!(batch_encode(&names, "nope"), ["", "", ""]);
     }
 }

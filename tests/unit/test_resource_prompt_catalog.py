@@ -6,13 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from scripts.skill_extractor.config import SwarmConfig
 from scripts.skill_extractor.models import PromptCatalogEntry, ResourceCatalogEntry
-
-
-def _make_config() -> SwarmConfig:
-    return SwarmConfig(name="test", version="1.0.0", description="test")
-
 
 # ── Resource catalog tests ──────────────────────────────────────────
 
@@ -23,7 +17,7 @@ class TestResourceCatalog:
         """Generate resource catalog from real repo."""
         from scripts.skill_extractor.resource_catalog import generate_resource_catalog
 
-        return generate_resource_catalog(Path.cwd(), _make_config())
+        return generate_resource_catalog(Path.cwd())
 
     @pytest.mark.skipif(
         not (Path.cwd() / "ROADMAP.md").exists(),
