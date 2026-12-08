@@ -14,8 +14,7 @@ conventions: `<language>-<REGION>`.
 | `en-US` | English  | US      | MM/DD/YYYY   | `.`     | $…       |
 | `de-DE` | German   | Germany | DD.MM.YYYY   | `,`     | … €      |
 
-`en-US` is the default.  Additional locales can be registered at
-runtime via `register_locale()`.
+`en-US` is the default.
 
 ## How locale is determined
 
@@ -122,14 +121,13 @@ format_currency(1234.50, "de-DE")         # "1.234,50 €"
 
 ## Adding a new locale
 
-1. Create a `LocaleConfig` instance with the region's formatting rules.
-2. Call `register_locale(config)` at startup, or add it to the built-in
-   registry in `libs/dibaso_common/src/dibaso_common/locale/__init__.py`.
-3. Create a `<lang>.json` file in `error_messages/` with translated
+1. Add a `LocaleConfig` with the region's formatting rules to the registry in
+   `libs/dibaso_common/src/dibaso_common/locale/__init__.py`.
+2. Create a `<lang>.json` file in `error_messages/` with translated
    framework error messages (copy `en.json` as a template).
-4. Add corresponding framework UI labels in `ui_messages/<lang>.json`
+3. Add corresponding framework UI labels in `ui_messages/<lang>.json`
    when the new locale is supported for runtime UI text.
-5. Add tests in `tests/unit/test_locale_config.py` and
+4. Add tests in `tests/unit/test_locale_config.py` and
    `tests/unit/test_locale_formatters.py`.
 
 ## Adding a new error message

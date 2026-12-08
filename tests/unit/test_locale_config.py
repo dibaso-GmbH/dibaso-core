@@ -5,11 +5,9 @@ from __future__ import annotations
 from dibaso_common.locale import (
     DEFAULT_LOCALE_CODE,
     SUPPORTED_LOCALES,
-    LocaleConfig,
     get_locale_config,
     language_for_locale,
     parse_accept_language,
-    register_locale,
 )
 
 
@@ -87,24 +85,3 @@ class TestParseAcceptLanguage:
         # * is not a valid BCP 47 tag and should be dropped
         result = parse_accept_language("en-US;q=1.0")
         assert "en-US" in result
-
-
-class TestRegisterLocale:
-    def test_register_custom_locale(self) -> None:
-        custom = LocaleConfig(
-            code="fr-FR",
-            language="fr",
-            date_format="%d/%m/%Y",
-            time_format="%H:%M",
-            datetime_format="%d/%m/%Y %H:%M",
-            decimal_sep=",",
-            thousands_sep="\u202f",
-            currency_code="EUR",
-            currency_symbol="€",
-            currency_symbol_position="suffix",
-            currency_decimal_places=2,
-        )
-        register_locale(custom)
-        cfg = get_locale_config("fr-FR")
-        assert cfg.code == "fr-FR"
-        assert cfg.language == "fr"
