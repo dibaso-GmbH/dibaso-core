@@ -40,7 +40,7 @@ Auto-generated AST-derived index of every Python module. Run
 - **`test_customer_writer_rename.py`** — Plan 100 P2 — argument-validation tests for `_CustomerWriter` and
 - **`test_deadlines.py`** — Defines: test_deadline_expires_when_no_time_left, test_deadline_remaining_decreases, test_deadline_with_large_budget
 - **`test_delete_immutability.py`** — Plan 100 P5: delete-path audit/notification immutability invariants.
-- **`test_error_code_catalog_coverage.py`** — Guardrail: every ``AppError("CODE")`` raised in libs/ or apps/ must have a
+- **`test_error_code_catalog_coverage.py`** — Guardrail: every ``AppError("CODE")`` raised and every ``AdmissionReason("CODE")``
 - **`test_error_message_contributors.py`** — Tests for composed AppError message catalog contributors (plan 030).
 - **`test_error_messages.py`** — Tests for error message resolution with locale fallback.
 - **`test_event_envelope.py`** — Unit tests for dibaso_common.eventing (EventEnvelope + EventCategory).
@@ -95,7 +95,7 @@ Auto-generated AST-derived index of every Python module. Run
 - **`test_ui_runtime_bootstrap.py`** — Unit tests for dibaso_ui_runtime.bootstrap and __init__ exports.
 - **`test_ui_runtime_core.py`** — Unit tests for the generic dibaso_ui_runtime primitives.
 - **`test_ui_runtime_edge_cases.py`** — Additional edge-case unit tests for dibaso_ui_runtime utilities.
-- **`test_ui_runtime_status_codes.py`** — Unit tests for app_error_status_code on plan-010 codes.
+- **`test_ui_runtime_status_codes.py`** — Pins the HTTP status app_error_status_code returns for every code in en.json and the plan-010 codes.
 - **`test_web_push.py`** — Defines: test_generate_vapid_keypair_returns_browser_and_server_material, test_normalize_push_subscription_rejects_missing_keys, test_build_web_push_payload_uses_default_data_and_assets, test_send_web_push_message_marks_410_as_expired, test_send_web_push_message_raises_when_pywebpush_is_missing
 - **`test_workflow_cel_typed_context.py`** — A0 unit tests — typed CEL context (FIT-GAP-02). No eval/exec.
 - **`test_workflow_contracts.py`** — Unit tests for workflow contracts: statuses, DSL, and API DTOs.
