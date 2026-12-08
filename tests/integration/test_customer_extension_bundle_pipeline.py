@@ -16,7 +16,7 @@ def test_customer_bundle_execution_plan_is_deterministic_and_non_conflicting() -
 
 @pytest.mark.integration
 @pytest.mark.asyncio
-async def test_customer_bundle_spec_endpoint_exposes_zero_downtime_plan() -> None:
+async def test_customer_bundle_spec_endpoint_exposes_zero_downtime_plan(dev_auth_headers) -> None:
     transport = httpx.ASGITransport(app=core_main.app)
     async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
         resp = await client.get("/v1/examples/extensions/customer-bundle/spec")

@@ -3,15 +3,19 @@ from __future__ import annotations
 from copy import deepcopy
 from typing import Any
 
+from dibaso_common.errors import AppError
 from dibaso_common.observability import log_call
-from fastapi import APIRouter
+from dibaso_common.security.deps import get_security_context
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
 from .extension_pipeline import build_zero_downtime_delivery_pipeline
 from .extensions_model import ExtensionManifest, ExtensionPatch, build_execution_plan
 
 router = APIRouter(
-    prefix="/v1/examples/extensions", tags=["examples", "extensions"]
+    prefix="/v1/examples/extensions",
+    tags=["examples", "extensions"],
+    dependencies=[Depends(get_security_context)],
 )  # allowed-prefix-dup: disjoint endpoints under shared base
 
 
@@ -338,10 +342,7 @@ async def customer_linkedin_spec() -> dict[str, Any]:
 async def customer_linkedin_from_prompt(body: CustomerLinkedinFromPromptRequest) -> dict[str, Any]:
     msg = body.message.lower()
     if not ("linkedin" in msg and ("customer" in msg or "contact" in msg)):
-        return {
-            "status": "unsupported_example_prompt",
-            "message": "This public example only supports prompts about adding a LinkedIn Profile URL field to customers.",
-        }
+        raise AppError("EXAMPLE_PROMPT_UNSUPPORTED")
     preview = build_customer_linkedin_example(user_overrides=body.user_overrides)
     return {
         "status": "preview_ready",

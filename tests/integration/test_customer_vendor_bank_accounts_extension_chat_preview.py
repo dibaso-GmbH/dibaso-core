@@ -7,7 +7,7 @@ import pytest
 
 @pytest.mark.integration
 @pytest.mark.asyncio
-async def test_customer_vendor_bank_accounts_from_prompt_returns_preview() -> None:
+async def test_customer_vendor_bank_accounts_from_prompt_returns_preview(dev_auth_headers) -> None:
     transport = httpx.ASGITransport(app=agent_main.app)
     async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
         resp = await client.post(

@@ -4,15 +4,19 @@ from copy import deepcopy
 from pathlib import Path
 from typing import Any
 
+from dibaso_common.errors import AppError
 from dibaso_common.observability import log_call
-from fastapi import APIRouter
+from dibaso_common.security.deps import get_security_context
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
 from .extension_pipeline import build_zero_downtime_delivery_pipeline
 from .extensions_model import ExtensionManifest, ExtensionPatch, build_execution_plan
 
 router = APIRouter(
-    prefix="/v1/examples/extensions", tags=["examples", "extensions"]
+    prefix="/v1/examples/extensions",
+    tags=["examples", "extensions"],
+    dependencies=[Depends(get_security_context)],
 )  # allowed-prefix-dup: disjoint endpoints under shared base
 
 
@@ -347,10 +351,7 @@ async def customer_notes_from_prompt(body: CustomerNotesFromPromptRequest) -> di
     # This public example intentionally only supports one well-defined redesign request.
     msg = body.message.lower()
     if not ("customer" in msg and "notes" in msg):
-        return {
-            "status": "unsupported_example_prompt",
-            "message": "This public example only supports prompts about adding an internal 'notes' field to customers.",
-        }
+        raise AppError("EXAMPLE_PROMPT_UNSUPPORTED")
     preview = build_customer_notes_example(
         user_overrides=body.user_overrides,
         include_conflict_example=body.include_conflict_example,

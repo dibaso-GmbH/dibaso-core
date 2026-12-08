@@ -7,7 +7,9 @@ import pytest
 
 @pytest.mark.integration
 @pytest.mark.asyncio
-async def test_customer_vendor_bank_accounts_spec_endpoint_returns_full_artifacts() -> None:
+async def test_customer_vendor_bank_accounts_spec_endpoint_returns_full_artifacts(
+    dev_auth_headers,
+) -> None:
     transport = httpx.ASGITransport(app=core_main.app)
     async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
         resp = await client.get("/v1/examples/extensions/customer-vendor-bank-accounts/spec")

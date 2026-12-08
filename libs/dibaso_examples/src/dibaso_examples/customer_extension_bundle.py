@@ -3,8 +3,10 @@ from __future__ import annotations
 from copy import deepcopy
 from typing import Any
 
+from dibaso_common.errors import AppError
 from dibaso_common.observability import log_call
-from fastapi import APIRouter
+from dibaso_common.security.deps import get_security_context
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
 from .customer_linkedin_extension import CHANGE_REQUEST as LINKEDIN_CHANGE_REQUEST
@@ -15,7 +17,9 @@ from .extension_pipeline import build_zero_downtime_delivery_pipeline
 from .extensions_model import build_execution_plan
 
 router = APIRouter(
-    prefix="/v1/examples/extensions", tags=["examples", "extensions", "bundle"]
+    prefix="/v1/examples/extensions",
+    tags=["examples", "extensions", "bundle"],
+    dependencies=[Depends(get_security_context)],
 )  # allowed-prefix-dup: disjoint endpoints under shared base
 
 
@@ -76,10 +80,7 @@ class BundlePromptRequest(BaseModel):
 async def customer_bundle_from_prompts(body: BundlePromptRequest) -> dict[str, Any]:
     prompts = " ".join(body.messages).lower()
     if not ("notes" in prompts and "linkedin" in prompts and "customer" in prompts):
-        return {
-            "status": "unsupported_example_prompt",
-            "message": "This public bundle example expects prompts for both customer notes and customer LinkedIn Profile URL.",
-        }
+        raise AppError("EXAMPLE_PROMPT_UNSUPPORTED")
     return {
         "status": "preview_ready",
         "message": "Bundle preview generated. Both extensions concur and are zero-downtime eligible after standard-suite validation.",

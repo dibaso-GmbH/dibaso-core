@@ -5,7 +5,8 @@ from pathlib import Path
 from typing import Any
 
 from dibaso_common.observability import log_call
-from fastapi import APIRouter
+from dibaso_common.security.deps import get_security_context
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
 from .customer_linkedin_extension import _customer_linkedin_manifest
@@ -13,7 +14,9 @@ from .customer_notes_extension import _customer_notes_manifest
 from .extensions_model import ExtensionManifest, ExtensionPatch, build_execution_plan
 
 router = APIRouter(
-    prefix="/v1/examples/extensions", tags=["examples", "extensions"]
+    prefix="/v1/examples/extensions",
+    tags=["examples", "extensions"],
+    dependencies=[Depends(get_security_context)],
 )  # allowed-prefix-dup: disjoint endpoints under shared base
 
 EXAMPLES_ROOT = (

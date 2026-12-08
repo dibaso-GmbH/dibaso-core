@@ -34,4 +34,6 @@ def test_tls_mode_options_match_caddy_snippets() -> None:
     caddy = (REPO / "infra" / "caddy" / "Caddyfile").read_text(encoding="utf-8")
     toml = (REPO / "settings.toml.example").read_text(encoding="utf-8")
     documented = re.search(r"^tls_mode\s*=.*#\s*(.+)$", toml, re.MULTILINE).group(1)
-    assert set(re.findall(r"\w+", documented)) == set(re.findall(r"^\(tls_(\w+)\)", caddy, re.MULTILINE))
+    assert set(re.findall(r"\w+", documented)) == set(
+        re.findall(r"^\(tls_(\w+)\)", caddy, re.MULTILINE)
+    )
