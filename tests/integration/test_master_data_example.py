@@ -77,7 +77,6 @@ async def test_master_data_known_address_links_existing_location(pg_env, seed_pl
         await conn.close()
 
 
-@pytest.mark.xfail(strict=True, reason="_devel/192_address_identity.yaml P1")
 @pytest.mark.integration
 @pytest.mark.asyncio
 async def test_master_data_similar_name_new_address_requires_review(pg_env, seed_place_aliases):

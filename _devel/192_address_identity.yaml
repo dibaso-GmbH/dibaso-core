@@ -10,7 +10,7 @@
 #
 # Research 2026-12-03 and 2026-12-08 (sources in the chat). Nothing built or run.
 
-status: NOT_STARTED
+status: IN_PROGRESS
 approved: "User 2026-12-08: general design approved (Q1); Germany uses Deutsche Post Direkt DATAFACTORY, bought later, so everything is built and tested against sample and mock data first (Q2); B0 merged with the 6 matching tests as strict xfail (Q3)."
 created: 2026-12-03
 revised: 2026-12-08
@@ -89,19 +89,18 @@ design:
     - "Every provider reads through one source interface with three kinds, chosen per country in settings: sample (repo fixtures), open (fetched from the public URL), licensed (fetched from a customer-configured location with that customer's credentials). The import job, the tables and the resolver never know which kind ran."
     - "sample: a small, hand-written, synthetic dataset per provider in the provider's own raw layout, checked into tests/fixtures/reference_addresses/<cc>/ with a README stating it is synthetic. No row is copied from a licensed source; open-data rows are used only where the licence allows redistribution with attribution (recorded in the README). It covers the 6 xfail tests and the street-key cases."
     - "DE before purchase: the DATAFACTORY adapter is written against a mock DATAFACTORY file whose layout is defined in the repo (fields: PLZ, Ort, Ortsteil, Strasse, Hausnummernbereich, AGS, Strassenschluessel) and marked 'assumed layout'. A layout test pins it. On purchase, the real record description from Deutsche Post Direkt replaces the assumed layout; only the parser and the pinned layout test change, the provider contract and everything after it stay."
-    - "Ask Deutsche Post Direkt for the record description and a sample file before buying; if they provide one, it replaces the assumed layout earlier (kept out of the repo if its licence forbids redistribution, then the test reads it from a local path and skips in CI)."
+    - "The record description and a sample file are requested only at purchase (user 2026-12-08, Q4); until then the assumed layout stands."
     - "A mock provider server is not needed: sources are files; the licensed kind is a file location plus credentials, exercised in tests with a local file."
   given_names: "_given_name_factor gets a phonetic tier: same token count and equal Cologne codes per token -> 0.9. Language-specific phonetics for non-German names is a follow-up."
   persisted_hashes: "Expand / dual-write / backfill / contract: add mdm.location.address_ref (partial UNIQUE per tenant), write both, backfill in batches in job_worker, locations that resolve to the same ref become steward merge reviews (never automatic), address_hash stays for unresolved addresses."
   tests: "Integration tests load the sample sources through the real import job (no hand-inserted reference rows), so the import path is tested too; stewardship API tests also get seed_place_aliases; expected outcomes unchanged; the strict xfail markers are removed as each phase makes its tests pass. Unit tests per provider parser against its sample file, and for the street key."
 
 phases:
-  P1: "Given-name phonetic tier (can ship with 191 B0)."
+  P1: "Given-name phonetic tier. Done 2026-12-08: _given_name_factor returns 0.9 when the Cologne codes of all tokens match in order; 2 integration tests no longer xfail."
   P2: "Source interface (sample / open / licensed), provider contract, reference tables, import job, resolver, address_ref expand + dual-write; provider CH on sample data, open source switchable; the 4 address tests pass."
   P3: "Providers AT, FR, CZ on sample data, open sources switchable."
   P4: "Provider DE: DATAFACTORY adapter on the mock file with the assumed layout, derived key, postcode bridge; open Länder / basemap.de for coordinates after a licence review per Land."
   P4b: "After purchase: replace the assumed layout with the real record description, run the import against the licensed file, compare counts and a sample of resolutions with the mock-based expectations."
   P5: "Backfill with steward merge reviews; optional AI alias proposals."
 
-open_questions:
-  Q4: "When Deutsche Post Direkt is contacted: ask for the DATAFACTORY record description and a sample file now (free, makes P4 exact) or only at purchase?"
+open_questions: {}
