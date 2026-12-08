@@ -1,9 +1,8 @@
-from __future__ import annotations
+"""enterprise_core_gateway — optional authenticated facade that delegates to EnterpriseCoreClient."""
 
-import logging
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 
-from dibaso_common.errors import AppError, register_exception_handlers
+from dibaso_common.errors import AppError, app_error_handler, register_exception_handlers
 from dibaso_common.http_security import configure_http_security
 from dibaso_common.observability import (
     RequestContextMiddleware,
@@ -28,10 +27,9 @@ from dibaso_enterprise_core_contracts import (
     SearchRequest,
     SearchResponse,
 )
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, Request
 
 SERVICE_NAME = "enterprise-core-gateway"
-log = logging.getLogger(SERVICE_NAME)
 
 _client: EnterpriseCoreClient | None = None
 
@@ -42,16 +40,13 @@ async def lifespan(app: FastAPI):
     enforce_safe_auth_configuration()
     configure_logging(SERVICE_NAME)
     init_tracing(SERVICE_NAME)
-
     global _client
-    config = EnterpriseCoreConfig.from_env()
-    _client = EnterpriseCoreClient(config)
+    _client = EnterpriseCoreClient(EnterpriseCoreConfig.from_env())
     try:
         yield
     finally:
-        if _client is not None:
-            await _client.close()
-            _client = None
+        await _client.close()
+        _client = None
 
 
 app = FastAPI(
@@ -62,6 +57,11 @@ app = FastAPI(
 register_exception_handlers(app)
 app.add_middleware(RequestContextMiddleware, service_name=SERVICE_NAME)
 configure_http_security(app)
+
+
+@app.exception_handler(EnterpriseCoreBoundaryError)
+async def boundary_error_handler(request: Request, exc: EnterpriseCoreBoundaryError):
+    return await app_error_handler(request, AppError(exc.code))
 
 
 def _get_client() -> EnterpriseCoreClient:
@@ -75,11 +75,8 @@ def _get_client() -> EnterpriseCoreClient:
 async def health() -> dict:
     client = _get_client()
     upstream_healthy = False
-    try:
-        upstream = await client.health()
-        upstream_healthy = upstream.status == "ok"
-    except Exception:
-        pass
+    with suppress(Exception):
+        upstream_healthy = (await client.health()).status == "ok"
     return {
         "status": "ok" if upstream_healthy else "degraded",
         "service": SERVICE_NAME,
@@ -97,11 +94,7 @@ async def metrics():
 @app.get("/v1/capabilities")
 @log_call("capabilities")
 async def capabilities(ctx: SecurityContext = Depends(get_security_context)) -> CapabilitySet:
-    client = _get_client()
-    try:
-        return await client.capabilities()
-    except EnterpriseCoreBoundaryError as exc:
-        raise AppError(exc.code, exc.message) from exc
+    return await _get_client().capabilities()
 
 
 @app.post("/v1/search")
@@ -109,11 +102,7 @@ async def capabilities(ctx: SecurityContext = Depends(get_security_context)) -> 
 async def search(
     request: SearchRequest, ctx: SecurityContext = Depends(get_security_context)
 ) -> SearchResponse:
-    client = _get_client()
-    try:
-        return await client.search(request)
-    except EnterpriseCoreBoundaryError as exc:
-        raise AppError(exc.code, exc.message) from exc
+    return await _get_client().search(request)
 
 
 @app.post("/v1/documents/ingest")
@@ -121,11 +110,7 @@ async def search(
 async def ingest_document(
     request: DocumentIngestRequest, ctx: SecurityContext = Depends(get_security_context)
 ) -> DocumentIngestResponse:
-    client = _get_client()
-    try:
-        return await client.ingest(request)
-    except EnterpriseCoreBoundaryError as exc:
-        raise AppError(exc.code, exc.message) from exc
+    return await _get_client().ingest(request)
 
 
 @app.get("/v1/evidence/{document_id}")
@@ -133,11 +118,7 @@ async def ingest_document(
 async def evidence(
     document_id: str, ctx: SecurityContext = Depends(get_security_context)
 ) -> EvidenceResponse:
-    client = _get_client()
-    try:
-        return await client.evidence(document_id)
-    except EnterpriseCoreBoundaryError as exc:
-        raise AppError(exc.code, exc.message) from exc
+    return await _get_client().evidence(document_id)
 
 
 def main() -> None:

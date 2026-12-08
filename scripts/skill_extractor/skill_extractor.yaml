@@ -621,8 +621,6 @@ agent_system:
         - "deadlines.py — request deadline enforcement"
         - "retry.py — retry strategies"
         - "concurrency.py — concurrency limits"
-        - "streaming.py — streaming response handling"
-        - "telemetry.py — trace/span instrumentation"
         - "openai_compatible.py — OpenAI-compatible provider"
         - "provider_base.py — provider abstraction"
         - "runtime_service.py — AIRuntimeService orchestrator"

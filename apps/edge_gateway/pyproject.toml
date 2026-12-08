@@ -7,7 +7,6 @@ dependencies = [
   "fastapi>=0.110",
   "uvicorn[standard]>=0.30",
   "dibaso-common>=0.1.0",
-  # local: dibaso-common
 ]
 
 [tool.uv.sources]
