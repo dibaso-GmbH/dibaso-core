@@ -69,7 +69,7 @@ Dry-run contact creation to detect duplicates and preview address normalization.
 **Output:**
 ```json
 {
-  "outcome": "created | existing_match | duplicate_requires_review",
+  "outcome": "created | existing_address | existing_match | duplicate_requires_review",
   "party_id": "uuid | null",
   "normalized_address": {
     "country_code": "string",
@@ -87,6 +87,7 @@ Dry-run contact creation to detect duplicates and preview address normalization.
 - Does **not** create any database records.
 - Address normalization uses the Rust normalizer when available, with Python fallback.
 - The `outcome` field indicates what would happen if `customer_commit_create` is called.
+- `existing_address`: the address is known but no contact with this name; a commit links the new contact to that location (`merged`).
 
 ---
 

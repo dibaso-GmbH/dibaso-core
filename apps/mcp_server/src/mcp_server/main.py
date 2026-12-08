@@ -285,16 +285,13 @@ async def customer_preview_create(
             sec.tenant_id,
             norm.full_name_key,
         )
-    if person and loc:
-        outcome = "existing_match"
-    elif person and not loc:
-        outcome = "duplicate_requires_review"
-    elif loc:
-        outcome = "created"
-    else:
-        outcome = "created"
     return {
-        "outcome": outcome,
+        "outcome": {
+            (True, True): "existing_match",
+            (True, False): "duplicate_requires_review",
+            (False, True): "existing_address",
+            (False, False): "created",
+        }[(person is not None, loc is not None)],
         "party_id": str(person["party_id"]) if person else None,
         "normalized_address": normalized,
         "duplicates": [{"party_id": str(person["party_id"])}] if person and not loc else [],

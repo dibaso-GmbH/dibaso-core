@@ -4,8 +4,6 @@ Exercises customer_search, customer_preview_create, customer_commit_create,
 and customer_resolve_duplicate MCP tools, called directly as the MCP server runs them.
 """
 
-from __future__ import annotations
-
 import uuid
 
 import mcp_server.main as mcp_main
@@ -89,7 +87,6 @@ async def _seed_meier(pool, tenant_id: uuid.UUID) -> None:
 
 
 @pytest.mark.integration
-@pytest.mark.asyncio
 async def test_mcp_customer_search(pg_pool, mcp_tenant):
     async with rls_connection(pg_pool, mcp_tenant) as conn:
         await create_or_merge_contact(conn, tenant_id=mcp_tenant.tenant_id, **_MEYER)
@@ -100,16 +97,24 @@ async def test_mcp_customer_search(pg_pool, mcp_tenant):
 
 
 @pytest.mark.integration
-@pytest.mark.asyncio
-async def test_mcp_customer_preview_create_clean(mcp_tenant):
-    result = await mcp_main.customer_preview_create(_McpCtx(), **_SCHMIDT)
+@pytest.mark.parametrize(
+    ("address_known", "outcome"), [(False, "created"), (True, "existing_address")]
+)
+async def test_mcp_customer_preview_create(pg_pool, mcp_tenant, address_known, outcome):
+    if address_known:
+        async with rls_connection(pg_pool, mcp_tenant) as conn:
+            await create_or_merge_contact(conn, tenant_id=mcp_tenant.tenant_id, **_SCHMIDT)
 
-    assert result["outcome"] == "created"
+    result = await mcp_main.customer_preview_create(
+        _McpCtx(), **{**_SCHMIDT, "first_name": "Anna", "last_name": "Keller"}
+    )
+
+    assert result["outcome"] == outcome
+    assert result["party_id"] is None
     assert result["normalized_address"]["country_code"] == "CH"
 
 
 @pytest.mark.integration
-@pytest.mark.asyncio
 async def test_mcp_customer_commit_create(mcp_tenant):
     result = await mcp_main.customer_commit_create(_McpCtx(), **_SCHMIDT)
 
@@ -118,7 +123,6 @@ async def test_mcp_customer_commit_create(mcp_tenant):
 
 
 @pytest.mark.integration
-@pytest.mark.asyncio
 @pytest.mark.parametrize(
     ("decision", "status", "creates_party"),
     [("create_new_at_new_location", "created", True), ("cancel", "cancelled", False)],
