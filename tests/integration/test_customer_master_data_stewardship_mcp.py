@@ -1,8 +1,4 @@
-"""Integration tests for the Customer Master Data Stewardship flagship workflow — MCP paths.
-
-Exercises customer_search, customer_preview_create, customer_commit_create,
-and customer_resolve_duplicate MCP tools, called directly as the MCP server runs them.
-"""
+"""Customer master-data stewardship through the MCP tools, called as the MCP server runs them."""
 
 import asyncio
 import contextlib
