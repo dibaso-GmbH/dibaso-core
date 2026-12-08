@@ -1,5 +1,5 @@
-"""Guardrail: every ``AppError("CODE")`` raised in libs/ or apps/ must have a
-translation in both en.json and de.json catalogs.
+"""Guardrail: every ``AppError("CODE")`` raised and every ``AdmissionReason("CODE")``
+returned in libs/ or apps/ must have a translation in both en.json and de.json catalogs.
 
 This complements ``test_error_messages.py`` (which checks that en/de carry
 the same keys) by verifying the *raised* set is a subset of the *catalog*.
@@ -19,7 +19,7 @@ from dibaso_common.error_messages import list_codes
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SCAN_ROOTS = [REPO_ROOT / "libs", REPO_ROOT / "apps"]
-LITERAL_RE = re.compile(r"""AppError\(\s*['"]([A-Z][A-Z0-9_]+)['"]""")
+LITERAL_RE = re.compile(r"""(?:AppError|AdmissionReason)\(\s*['"]([A-Z][A-Z0-9_]+)['"]""")
 
 
 def _collect_raised_codes() -> set[str]:
