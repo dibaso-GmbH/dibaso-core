@@ -260,11 +260,19 @@ bugs:
     evidence: "rewrite_yaml_2.py reads Path(\"rewrite_tmp1.yaml\") which is not in the repo; last_run.json is written by run_scenarios.py:35 and uploaded as CI artifact; de.json puts 7 and 3 keys on one line."
     why: "Scratch scripts and a generated file tracked; unreadable catalog diff."
     fix: "git rm the scripts and last_run.json (+ .gitignore); one key per line in de.json."
+  - id: BUG-29
+    severity: medium
+    status: confirmed
+    where: "libs/dibaso_workflows/src/dibaso_workflows/scheduler.py:35-57 (claim_ready_tasks)"
+    evidence: "SELECT ... FOR UPDATE SKIP LOCKED inside rls_connection, which commits and releases the connection on return; start_task_attempt sets RUNNING in a later transaction."
+    why: "The row lock ends before the claim is recorded: two workers can claim and run the same task."
+    fix: "Claim with one UPDATE ... SET status = 'RUNNING' WHERE task_id IN (SELECT ... FOR UPDATE SKIP LOCKED) RETURNING ...; found while fixing BUG-02 (PR #58)."
 
 batch_gates: "docs/agents/COMMANDS.md 'Before every push' on the changed files: ruff check + format --check, ruff --select S, opengrep, readme/checklist index --check, verify_skill_registry, generate_query_catalog --dry-run, check_lockfiles, doc denylist grep; generate_project_map.py when modules are added/removed; check_devel_plans.py when this plan changes. Every batch also runs its package tests listed below; integration tests need Docker (Q2)."
 batches:
   - id: S0
     branch: "fix/193-security from main"
+    prs: "#56 BUG-03, #57 BUG-04+19, #58 BUG-02, #59 BUG-01+22"
     scope: "BUG-01, 02, 03, 04, 19, 22 (behaviour changes, own PRs, before any style work)"
     steps:
       - "pool.py: app role; new revision for 0004/0005 policies and extension_* RLS; job_worker discovery role (BUG-01, 22)."
