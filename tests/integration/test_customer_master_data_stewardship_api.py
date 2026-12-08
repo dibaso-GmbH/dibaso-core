@@ -82,7 +82,6 @@ async def test_stewardship_clean_create_via_rest(pg_pool, tenant_seed, dev_auth_
 # ── Flagship workflow: duplicate detection via REST ──────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="_devel/192_address_identity.yaml P1")
 @pytest.mark.integration
 @pytest.mark.asyncio
 async def test_stewardship_duplicate_detection_via_rest(pg_pool, tenant_seed, dev_auth_headers):

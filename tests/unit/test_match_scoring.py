@@ -109,6 +109,11 @@ class TestGivenNameFactor:
         factor = _given_name_factor(tokens_a, tokens_b)
         assert factor <= 0.5  # partial or no match
 
+    def test_phonetic_match(self):
+        tokens_a = [{"token": "RAINER", "is_initial": False}]
+        tokens_b = [{"token": "REINER", "is_initial": False}]
+        assert _given_name_factor(tokens_a, tokens_b) == 0.9
+
     def test_both_empty(self):
         assert _given_name_factor([], []) == 1.0
 

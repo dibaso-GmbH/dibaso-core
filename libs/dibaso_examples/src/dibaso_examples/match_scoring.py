@@ -16,6 +16,8 @@ import logging
 from dataclasses import dataclass
 from typing import Any
 
+from .rust_hooks import _cologne_phonetic
+
 logger = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
@@ -180,6 +182,11 @@ def _given_name_factor(
         # Token count ratio penalizes large gaps
         ratio = min(len(input_set), len(cand_set)) / max(len(input_set), len(cand_set))
         return 0.7 * ratio + 0.3 * 0.7  # blend toward 0.7
+
+    if [_cologne_phonetic(t["token"]) for t in input_tokens] == [
+        _cologne_phonetic(t["token"]) for t in candidate_tokens
+    ]:
+        return 0.9
 
     # Partial match: first given name matches
     if input_tokens and candidate_tokens:
