@@ -3,11 +3,6 @@
 Auto-generated AST-derived index of every Python module. Run
 `scripts/generate_project_map.py` to refresh.
 
-## `<repo root>`
-
-- **`rewrite_yaml.py`** — _(no module docstring or top-level definitions)_
-- **`rewrite_yaml_2.py`** — _(no module docstring or top-level definitions)_
-
 ## `tests`
 
 - **`conftest.py`** — Defines: pg_factory, pg_env, _seed_place_aliases_sql, seed_place_aliases, seed_reference_addresses
