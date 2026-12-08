@@ -41,6 +41,55 @@ for the full discipline and how to format an entry.
 
 ## Entries
 
+### 2026-12-08 — Tests that pass on inputs and doubles production never produces
+
+- **Author:** Claude session (found by plan 193 batch agents B2, B11, B12).
+- **Task:** Plan 193 rewrite of the query catalog, MCP server and Rust bindings.
+- **Artifact(s):** [apps/mcp_server/tests](apps/mcp_server/tests), [crates/dibaso_rust_core](crates/dibaso_rust_core),
+  [libs/dibaso_query_catalog](libs/dibaso_query_catalog).
+- **What was wrong:** MCP auth tests built fake `request_context.meta["headers"]` objects the SDK never
+  provides, so the bearer header was never read in production. Rust unit tests called `strip_title` with
+  `"PROF. DR. ANNA"`, which `normalize_contact` never passes. Rust/Python parity fuzzers never generated
+  `""` or `None`, hiding a projection divergence. `compile_catalog` and `insert_compiled` were never
+  called the way their callers call them, and a broad `except Exception` hid the failure.
+- **Why it happened:** tests were written against the function's signature, not against what the real
+  caller or library hands it.
+- **Impact if shipped:** green suites over code paths that fail or diverge on every real call.
+- **What will be done better next time:** build test doubles from the library's real types or run one
+  end-to-end request; test helpers through the public entry point; parity fuzzers generate every falsy
+  value the reference implementation treats specially.
+- **Repo guardrails added:** the regression tests in PRs #61, #63 and #67; none general yet.
+
+### 2026-12-08 — "Unused" proven with a grep cut short by `head`
+
+- **Author:** Claude session (plan 193 batch B6).
+- **Task:** Remove dead code from `libs/dibaso_common`.
+- **Artifact(s):** [libs/dibaso_common/src/dibaso_common/observability](libs/dibaso_common/src/dibaso_common/observability).
+- **What was wrong:** `observability.current_span_id` was deleted as unused; `dibaso_enterprise_core_client`
+  imports it. The repo-wide grep that "proved" it unused was piped through `head`.
+- **Why it happened:** output was truncated to save context, and the truncated list was read as complete.
+- **Impact if shipped:** ImportError in the enterprise-core client at startup.
+- **What will be done better next time:** a grep that proves absence is never truncated; count matches
+  (`git grep -c`) when the output is long.
+- **Repo guardrails added:** the rule in every plan 193 batch brief; caught before commit.
+
+### 2026-12-08 — Parallel agents shared one scratchpad and generators scanned agent worktrees
+
+- **Author:** Claude session (coordinator).
+- **Task:** Plan 193: run rewrite batches in parallel background agents and merge their PRs.
+- **Artifact(s):** [README_INDEX.md](README_INDEX.md), [AGENT_CHECKLIST_INDEX.md](AGENT_CHECKLIST_INDEX.md),
+  [PROJECT_MAP.md](PROJECT_MAP.md) on PR #61.
+- **What was wrong:** the first briefs gave every agent the same scratchpad root; agents overwrote each
+  other's `env.sh` and baselines, so some first test counts came from another worktree. Later the
+  coordinator regenerated the indexes in the main checkout, which contains `.claude/worktrees/*`, and
+  pushed about 1,150 lines of agent-worktree paths; CI's index freshness check failed.
+- **Why it happened:** shared state across parallel workers was not considered, and the generators were
+  assumed to read only tracked files.
+- **Impact if shipped:** wrong baselines accepted as evidence; generated files listing private paths.
+- **What will be done better next time:** every parallel agent gets a private scratch subfolder in its
+  brief; generated files are rebuilt in a clean worktree outside the repo directory.
+- **Repo guardrails added:** CI index freshness check (caught it); none for the generators' scan roots yet.
+
 ### 2026-12-08 — A security fix scoped to the entry points the audit had found
 
 - **Author:** Claude session.
