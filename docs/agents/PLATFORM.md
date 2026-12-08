@@ -48,6 +48,7 @@ Read the matching rule file before touching anything with an LLM, a tool call, o
 | User-facing strings in `ui_shell` / `packages/*` | `frontend_i18n_pattern.md` |
 | A UI bug or "it renders" claim | `ui_rendering_verification.md` |
 | Rust / PyO3 hot paths | `rust_bindings_pattern.md` |
+| Any code change | `senior_minimal_code.md` |
 | Every session | `lessons_learned_discipline.md` |
 
 **Checklists** (`docs/agents/checklists/*.yaml`): `add_field`, `add_view_component`, `add_action_workflow`, `add_bank_account_extension`, `compose_bundle`, `collaboration_foundation`, `skill_registry_generation`. Example prompts: `docs/agents/examples/`.
