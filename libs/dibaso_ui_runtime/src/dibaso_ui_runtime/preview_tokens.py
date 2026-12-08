@@ -48,6 +48,7 @@ class PreviewTokenStore:
         impact_signature: str,
     ) -> tuple[str, float]:
         """Mint a new preview token. Returns (token, expires_at_monotonic)."""
+        self.purge_expired()
         token = secrets.token_urlsafe(24)
         expires_at = time.monotonic() + self._ttl
         self._items[token] = PreviewSnapshot(

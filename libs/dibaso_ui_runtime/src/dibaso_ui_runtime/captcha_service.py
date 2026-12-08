@@ -41,6 +41,7 @@ class CaptchaService:
         self._ttl = ttl_seconds
 
     def issue(self) -> CaptchaChallenge:
+        self.gc()
         a = secrets.randbelow(_MAX_OPERAND) + 1
         b = secrets.randbelow(_MAX_OPERAND) + 1
         ch = CaptchaChallenge(

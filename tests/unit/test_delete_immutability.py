@@ -18,6 +18,7 @@ import contextlib
 from typing import Any
 
 import pytest
+from dibaso_common.errors import AppError
 from dibaso_ui_runtime import (
     DeleteEntityRegistration,
     DeleteService,
@@ -220,3 +221,36 @@ def test_invalid_delete_mode_rejected() -> None:
         read_records=_read_records,
     )
     assert reg.delete_mode == "archive"  # field accepts string; validated at commit-time
+
+
+@pytest.mark.asyncio
+async def test_preview_token_of_another_entity_is_rejected(patched_delete) -> None:
+    pk = "dddddddd-dddd-dddd-dddd-dddddddddddd"
+    svc = DeleteService(token_store=PreviewTokenStore(), pool=_FakeConn())
+    vendor, customer = (
+        DeleteEntityRegistration(
+            entity_key=key, principal_table="mdm.party", read_records=_read_records
+        )
+        for key in ("vendor", "customer")
+    )
+    preview = await svc.preview(
+        ctx=_Ctx(), registration=vendor, pk_values=[pk], confirmation_text="Vendor"
+    )
+    with pytest.raises(AppError) as exc:
+        await svc.commit(
+            ctx=_Ctx(),
+            registration=customer,
+            pk_values=[pk],
+            if_match_etags=["etag-x"],
+            preview_token=preview.preview_token,
+            confirmation_text="Customer",
+            expected_confirmation_text="Customer",
+        )
+    assert exc.value.code == "ENTITY_DELETE_PREVIEW_DIVERGED"
+
+
+def test_issue_purges_expired_preview_tokens() -> None:
+    tokens = PreviewTokenStore(ttl_seconds=-1)
+    first, _ = tokens.issue(entity_key="customer", pk_values=["a"], impact_signature="")
+    tokens.issue(entity_key="customer", pk_values=["b"], impact_signature="")
+    assert first not in tokens._items

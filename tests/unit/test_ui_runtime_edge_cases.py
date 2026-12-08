@@ -8,7 +8,6 @@ garbage collection, and PreferencesService input shape guard.
 
 from __future__ import annotations
 
-import time
 from datetime import UTC, datetime
 from decimal import Decimal
 from uuid import UUID
@@ -197,13 +196,11 @@ def test_compute_sparse_diff_nested_lists_compared_by_equality() -> None:
 # ── captcha ────────────────────────────────────────────────────────────
 
 
-def test_captcha_gc_removes_expired_entries() -> None:
-    s = CaptchaService(ttl_seconds=0)
+def test_captcha_issue_purges_expired_challenges() -> None:
+    s = CaptchaService(ttl_seconds=-1)
     ch = s.issue()
-    time.sleep(0.01)
-    # The challenge is still in the dict because TTL=0 hits expire on verify.
-    s.gc()
-    assert ch.challenge_id not in s._items  # type: ignore[attr-defined]
+    s.issue()
+    assert ch.challenge_id not in s._items
 
 
 def test_captcha_question_format_is_addition() -> None:

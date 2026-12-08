@@ -225,7 +225,9 @@ class DeleteService:
                 "ENTITY_DELETE_PREVIEW_EXPIRED",
                 meta={"entity_key": registration.entity_key},
             )
-        if tuple(sorted(snap.pk_values)) != tuple(sorted(pk_values)):
+        if snap.entity_key != registration.entity_key or sorted(snap.pk_values) != sorted(
+            pk_values
+        ):
             raise AppError(
                 "ENTITY_DELETE_PREVIEW_DIVERGED",
                 meta={
