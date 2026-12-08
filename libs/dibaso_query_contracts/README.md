@@ -9,14 +9,14 @@ Pydantic models and enumerations for the dibaso query catalog system.
 
 This library defines the shared data contracts used across the query catalog pipeline:
 
-- **Enumerations**: `QueryClass`, `ProjectionMode`, `OwnerKind`, `BundleMode`, `ApprovalMethod`, `FieldClassification`, `VisibilityScope`, `MaskingPolicy`
+- **Enumerations**: `QueryClass`, `ProjectionMode`, `OwnerKind`, `BundleMode`, `FieldClassification`, `VisibilityScope`, `MaskingPolicy`
 - **Catalog entries**: `ColumnCatalogEntry`, `RelationshipCatalogEntry`
 - **Query models**: `QuerySpec` (source-controlled input), `QueryContract` (compiled output)
 
 ## Usage
 
 ```python
-from dibaso_query_contracts import QuerySpec, QueryClass, FieldClassification
+from dibaso_query_contracts.models import FieldClassification, QueryClass, QuerySpec
 
 spec = QuerySpec(
     query_key="mdm.person/search_phonetic",
