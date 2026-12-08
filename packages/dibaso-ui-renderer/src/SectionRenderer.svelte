@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { CardViewSchema, EntitySchema, FieldSchema, SectionSchema } from '@dibaso/ui-contracts';
+  import type { EntitySchema, FieldSchema, SectionSchema } from '@dibaso/ui-contracts';
   import FieldRenderer from './FieldRenderer.svelte';
   import ComponentRenderer from './ComponentRenderer.svelte';
   import { resolveLabel, identityTranslator, type Translator } from './labelResolver';

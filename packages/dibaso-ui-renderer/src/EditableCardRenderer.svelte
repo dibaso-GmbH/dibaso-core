@@ -1,3 +1,4 @@
+<!-- Editable card: renders the card view's fields as inputs and saves only the touched, non-empty values through onSave. -->
 <script lang="ts">
   import type { CardViewSchema, EntitySchema, FieldSchema } from '@dibaso/ui-contracts';
   import { resolveLabel, identityTranslator, type Translator } from './labelResolver';
@@ -22,7 +23,6 @@
     saving = true;
     error = null;
     try {
-      // Only send fields the user actually touched.
       const patch = Object.fromEntries(
         Object.entries(dirty).filter(([, v]) => v !== undefined && v !== null && v !== '')
       );

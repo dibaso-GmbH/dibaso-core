@@ -1,3 +1,4 @@
+<!-- Annotation sidebar for one resource URN: lists annotations and adds whole-resource, quote or position annotations. -->
 <script lang="ts">
   import { onMount } from 'svelte';
   import { formatDateTime } from '@dibaso/formatting';
@@ -10,7 +11,6 @@
     type AnnotationRequest,
   } from '$lib/collaboration/annotations';
 
-  /** The resource URN to show annotations for. */
   export let resourceUrn: string;
 
   let annotations: AnnotationResponse[] = [];

@@ -1,10 +1,10 @@
+<!-- Discussion threads for one resource URN: list, open, reply and create threads. -->
 <script lang="ts">
   import { onMount } from 'svelte';
   import { apiGet, apiPost } from '$lib/api/client';
   import { formatDateTime } from '@dibaso/formatting';
   import { locale, t } from '$lib/stores/i18n';
 
-  /** The resource URN to attach threads to. */
   export let resourceUrn: string;
 
   interface Thread {

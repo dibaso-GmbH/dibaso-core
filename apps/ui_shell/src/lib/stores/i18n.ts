@@ -1,4 +1,5 @@
-// Active locale and label bundle (GET /v1/ui/labels/{locale}?scope=active, hydrated from SSR) behind the $t translator; misses are reported to i18n-miss telemetry.
+// Active locale and label bundle (GET /v1/ui/labels/{locale}?scope=active, hydrated from SSR) behind the $t translator; misses are reported to i18n-miss telemetry; setLocale with an unchanged locale and ETag is a no-op.
+
 import { derived, get, writable } from 'svelte/store';
 import { apiGet } from '$lib/api/client';
 import { recordMissingKey } from '$lib/i18n/missTelemetry';
@@ -25,7 +26,6 @@ export function hydrateI18n(labels: Labels): void {
   bundleEtag = labels.bundleEtag ?? undefined;
 }
 
-/** Switch to `next`, or revalidate the current locale; an unchanged bundle ETag is a no-op. */
 export async function setLocale(next: string): Promise<void> {
   const labels = await apiGet(`/v1/ui/labels/${encodeURIComponent(next)}?scope=active`);
   if (next === get(locale) && labels.bundle_etag === bundleEtag) return;
