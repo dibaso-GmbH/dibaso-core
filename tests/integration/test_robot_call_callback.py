@@ -72,6 +72,7 @@ async def migrated_pg(pg_env, monkeypatch):
     cfg = Config(str(repo_root / "apps" / "core_api" / "alembic.ini"))
     cfg.set_main_option("script_location", str(repo_root / "apps" / "core_api" / "alembic"))
     monkeypatch.setenv("DIBASO_ALEMBIC_DATABASE_URL", pg_env.dsn)
+    monkeypatch.setenv("DIBASO_AUTH_MODE", "dev")
     command.upgrade(cfg, "head")
     pool = await asyncpg.create_pool(pg_env.dsn, min_size=1, max_size=4)
     set_pool(pool)

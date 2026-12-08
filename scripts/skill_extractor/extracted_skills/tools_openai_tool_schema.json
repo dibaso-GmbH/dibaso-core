@@ -23,7 +23,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "apps/agent_api/src/agent_api/main.py",
-      "line_number": "51",
+      "line_number": "50",
       "kind": "pydantic_model"
     }
   },
@@ -59,7 +59,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "apps/agent_api/src/agent_api/main.py",
-      "line_number": "55",
+      "line_number": "54",
       "kind": "pydantic_model"
     }
   },
@@ -87,7 +87,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/agent_api/src/agent_api/main.py",
-      "line_number": "202",
+      "line_number": "197",
       "kind": "fastapi_route"
     }
   },
@@ -172,10 +172,15 @@
           "n": {
             "type": "integer",
             "description": "Type: int"
+          },
+          "_ctx": {
+            "type": "object",
+            "description": "Type: SecurityContext"
           }
         },
         "required": [
-          "n"
+          "n",
+          "_ctx"
         ]
       }
     },
@@ -656,7 +661,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "apps/agent_api/src/agent_api/ai_runtime_demo.py",
-      "line_number": "26",
+      "line_number": "36",
       "kind": "pydantic_model"
     }
   },
@@ -684,7 +689,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/agent_api/src/agent_api/ai_runtime_demo.py",
-      "line_number": "66",
+      "line_number": "74",
       "kind": "fastapi_route"
     }
   },
@@ -712,7 +717,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/agent_api/src/agent_api/ai_runtime_demo.py",
-      "line_number": "83",
+      "line_number": "89",
       "kind": "fastapi_route"
     }
   },
@@ -2149,7 +2154,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/workflow_api.py",
-      "line_number": "69",
+      "line_number": "70",
       "kind": "fastapi_route"
     }
   },
@@ -2176,7 +2181,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/workflow_api.py",
-      "line_number": "122",
+      "line_number": "123",
       "kind": "fastapi_route"
     }
   },
@@ -2208,7 +2213,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/workflow_api.py",
-      "line_number": "194",
+      "line_number": "195",
       "kind": "fastapi_route"
     }
   },
@@ -2240,7 +2245,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/workflow_api.py",
-      "line_number": "339",
+      "line_number": "340",
       "kind": "fastapi_route"
     }
   },
@@ -2272,7 +2277,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/workflow_api.py",
-      "line_number": "378",
+      "line_number": "379",
       "kind": "fastapi_route"
     }
   },
@@ -2304,7 +2309,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/workflow_api.py",
-      "line_number": "417",
+      "line_number": "418",
       "kind": "fastapi_route"
     }
   },
@@ -2336,7 +2341,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/workflow_api.py",
-      "line_number": "439",
+      "line_number": "440",
       "kind": "fastapi_route"
     }
   },
@@ -2368,7 +2373,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/workflow_api.py",
-      "line_number": "457",
+      "line_number": "458",
       "kind": "fastapi_route"
     }
   },
@@ -2400,7 +2405,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/workflow_api.py",
-      "line_number": "524",
+      "line_number": "525",
       "kind": "fastapi_route"
     }
   },
@@ -2432,7 +2437,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/workflow_api.py",
-      "line_number": "564",
+      "line_number": "565",
       "kind": "fastapi_route"
     }
   },
@@ -2464,7 +2469,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "apps/core_api/src/core_api/workflow_api.py",
-      "line_number": "618",
+      "line_number": "616",
       "kind": "fastapi_route"
     }
   },

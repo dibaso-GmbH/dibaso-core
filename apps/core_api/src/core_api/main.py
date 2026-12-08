@@ -51,7 +51,7 @@ from dibaso_ui_runtime import (
     bootstrap_ui_runtime,
     build_omnibar_router,
 )
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, Query
 from fastapi.middleware.cors import CORSMiddleware
 
 from core_api.collaboration_api import router as collaboration_router
@@ -312,7 +312,10 @@ def _cpu_heavy(n: int) -> int:
 
 @app.get("/v1/_debug/cpu-demo")
 @log_call("cpu_demo")
-async def cpu_demo(n: int = 10_000) -> dict:
+async def cpu_demo(
+    n: int = Query(10_000, ge=2, le=100_000),
+    _ctx: SecurityContext = Depends(get_security_context),
+) -> dict:
     loop = asyncio.get_running_loop()
     result = await loop.run_in_executor(cpu_executor(), _cpu_heavy, n)
     return {"n": n, "result": result, "threading": explain_threading_mode()}
