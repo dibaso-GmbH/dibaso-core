@@ -1,4 +1,5 @@
 SHELL := /bin/bash
+VERSION ?= dev
 
 .PHONY: help doctor up up-full down logs build fmt lint test test-integration smoke alembic-core-upgrade alembic-core-current ui-install ui-dev ui-build ui-test ui-test-e2e release-zip verify-artifact check-lockfiles catalog-compile catalog-dry-run catalog-audit registry-generate registry-verify
 
@@ -61,7 +62,6 @@ test:
 test-integration:
 	uv run pytest -q -m integration
 
-
 alembic-core-upgrade:
 	uv run --package dibaso-core-api alembic -c apps/core_api/alembic.ini upgrade head
 
@@ -88,10 +88,10 @@ check-lockfiles:
 
 release-zip:
 	mkdir -p dist
-	.venv/bin/python3 scripts/package_release.py --src . --output dist/dibaso-framework-$(VERSION).zip --manifest dist/artifact-manifest.json
+	.venv/bin/python3 scripts/package_release.py --src . --output dist/dibaso-core-$(VERSION).zip --manifest dist/artifact-manifest.json
 
 verify-artifact:
-	.venv/bin/python3 scripts/verify_artifact.py dist/dibaso-framework-$(VERSION).zip
+	.venv/bin/python3 scripts/verify_artifact.py dist/dibaso-core-$(VERSION).zip
 
 catalog-compile:
 	uv run python scripts/generate_query_catalog.py --database-url "$${DATABASE_URL}"
@@ -100,7 +100,7 @@ catalog-dry-run:
 	uv run python scripts/generate_query_catalog.py --dry-run
 
 catalog-audit:
-	uv run python -c "from dibaso_common.db.sqlalchemy_core import metadata as fw; from dibaso_examples.sqlalchemy_models import metadata as ex; from dibaso_query_introspection.sqlalchemy_scan import audit_report; r = audit_report(fw) + audit_report(ex); [print(l) for l in r] if r else print('All columns have complete metadata.')"
+	uv run python -c "from dibaso_common.db.sqlalchemy_core import metadata as fw; from dibaso_examples.sqlalchemy_models import metadata as ex; from dibaso_query_introspection.sqlalchemy_scan import audit_report; print(audit_report(fw, 'dibaso_common'), audit_report(ex, 'dibaso_examples'), sep='\n\n')"
 
 registry-generate:
 	uv run python -m scripts.skill_extractor --catalogs all
