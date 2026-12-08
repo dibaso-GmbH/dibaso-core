@@ -1,6 +1,6 @@
 # Commands & CI gates
 
-> **Audience:** AI agents and contributors | **Last reviewed:** 2026-12-03
+> **Audience:** AI agents and contributors | **Last reviewed:** 2026-12-08
 >
 > Running any of these is execution and follows `AGENT_TEST_MODE` in [AGENTS.md](../../AGENTS.md); in mode `off` agents only suggest the command, except the pre-push gates below.
 
@@ -12,6 +12,12 @@ Local runs are cheaper than CI round trips and run in every test mode, on the ch
 .venv/bin/ruff check --select S <files>                # security rules the scan reports
 .venv/bin/python -m pytest <affected unit test files> -q
 opengrep scan --config .semgrep/rules <files>          # when opengrep is installed
+.venv/bin/python scripts/generate_readme_index.py . -o README_INDEX.md --check
+.venv/bin/python scripts/generate_readme_index.py . -o AGENT_CHECKLIST_INDEX.md --checklists --check
+.venv/bin/python scripts/verify_skill_registry.py      # fix: python -m scripts.skill_extractor --catalogs all
+.venv/bin/python scripts/generate_query_catalog.py --dry-run
+.venv/bin/python scripts/check_lockfiles.py
+grep -il -f <(grep -Ev '^(#|$)' scripts/doc_denylist.txt) <changed .md/.yaml files>   # must print nothing
 ```
 
 Python 3.14 `uv` workspace (members in `pyproject.toml`), pnpm frontend, Cargo workspace for the Rust hot paths.
