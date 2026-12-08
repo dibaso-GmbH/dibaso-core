@@ -21,23 +21,18 @@ down_revision = "0014"
 branch_labels = None
 depends_on = None
 
-_DUPLICATES = """
-    SELECT inbox_id, first_value(inbox_id) OVER w AS keep_id
-    FROM collab.notification_inbox
-    WINDOW w AS (PARTITION BY tenant_id, principal_id, event_id ORDER BY created_at, inbox_id)
-"""
-
 
 def upgrade() -> None:
-    op.execute(f"""
-        UPDATE collab.notification_delivery_attempt a SET inbox_id = d.keep_id
-        FROM ({_DUPLICATES}) d WHERE a.inbox_id = d.inbox_id AND d.inbox_id <> d.keep_id;
-    """)
-    op.execute(f"""
-        DELETE FROM collab.notification_inbox i
-        USING ({_DUPLICATES}) d WHERE i.inbox_id = d.inbox_id AND d.inbox_id <> d.keep_id;
-    """)
     op.execute("""
+        CREATE TEMP TABLE inbox_duplicate ON COMMIT DROP AS
+        SELECT inbox_id, keep_id FROM (
+            SELECT inbox_id, first_value(inbox_id) OVER w AS keep_id
+            FROM collab.notification_inbox
+            WINDOW w AS (PARTITION BY tenant_id, principal_id, event_id ORDER BY created_at, inbox_id)
+        ) d WHERE inbox_id <> keep_id;
+        UPDATE collab.notification_delivery_attempt a SET inbox_id = d.keep_id
+        FROM inbox_duplicate d WHERE a.inbox_id = d.inbox_id;
+        DELETE FROM collab.notification_inbox i USING inbox_duplicate d WHERE i.inbox_id = d.inbox_id;
         ALTER TABLE collab.notification_inbox
             ADD CONSTRAINT notification_inbox_recipient_event_key UNIQUE (tenant_id, principal_id, event_id);
         ALTER TABLE collab.notification_event ADD COLUMN fanned_out_at timestamptz NULL;
