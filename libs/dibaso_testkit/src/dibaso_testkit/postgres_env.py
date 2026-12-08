@@ -55,6 +55,8 @@ class PostgresTestEnv:
 
     dsn: str
     dbname: str
+    app_dsn: str
+    """The non-superuser ``dibaso_app`` role from initdb ``01_base.sql``: RLS applies to it."""
 
     @log_call("connect")
     async def connect(self) -> asyncpg.Connection:
@@ -185,7 +187,11 @@ class PostgresTestEnvFactory:
         await self._create_db(dbname)
         try:
             await self._apply_sql_files(db_dsn)
-            yield PostgresTestEnv(dsn=db_dsn, dbname=dbname)
+            app = urlparse(db_dsn)
+            app_dsn = urlunparse(
+                app._replace(netloc=f"dibaso_app:dibaso_app@{app.hostname}:{app.port}")
+            )
+            yield PostgresTestEnv(dsn=db_dsn, dbname=dbname, app_dsn=app_dsn)
         finally:
             await self._drop_db(dbname)
 
