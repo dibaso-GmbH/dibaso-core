@@ -1,5 +1,4 @@
-# Garage single-node config (local dev)
-# NOTE: Pin a Garage version and validate settings for your environment.
+# Garage single-node config for local dev; the image is pinned in compose.
 
 metadata_dir = "/var/lib/garage/meta"
 data_dir = "/var/lib/garage/data"
@@ -23,6 +22,3 @@ root_domain = ".s3.garage"
 
 [admin]
 api_bind_addr = "0.0.0.0:3901"
-
-[bootstrap]
-bootstrap_expect = 1
