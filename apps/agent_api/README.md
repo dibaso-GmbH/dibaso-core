@@ -38,13 +38,8 @@ docker build -f apps/agent_api/Dockerfile -t dibaso/agent-api:local .
 ## Demo endpoints
 
 The `/v1/ai/demo/*` routes are **development/testing aids**, not production
-API surface. They are gated behind the `DIBASO_ENABLE_DEMO_ENDPOINTS`
-environment variable:
-
-| Value | Behaviour |
-|-------|-----------|
-| `1` / `true` (default) | Demo routes are mounted and visible in OpenAPI |
-| `0` / unset in prod | Demo routes are **not** mounted |
+API surface. `DIBASO_ENABLE_DEMO_ENDPOINTS` (env or `settings.toml`) is read per request:
+unset or `false` answers `404 NOT_FOUND`; `true` serves them to authenticated principals only.
 
 **When to use:** local development, integration testing, CI smoke tests.
 

@@ -22,6 +22,8 @@ dibaso_log_level          = "INFO"           # Python log level: DEBUG | INFO | 
 dibaso_auth_mode          = "dev"            # Auth mode: dev (header-based) | keycloak (OIDC)
 dibaso_allow_insecure_auth = "false"         # Allow unencrypted auth tokens (dev only)
 dibaso_ui_allowed_origins = "https://app.dibaso.test"  # CORS allowed origins
+dibaso_enable_demo_endpoints = "true"        # agent_api /v1/ai/demo/*; false in production
+dibaso_robot_callback_secret = ""            # HMAC key for robot callbacks; required unless auth mode is dev
 
 # ---------------------------------------------------------------------------
 # Dev auth fallback headers (used when auth_mode = "dev")

@@ -11,13 +11,23 @@ from dibaso_ai_runtime import (
     build_default_runtime_service,
 )
 from dibaso_ai_runtime.config import load_ai_runtime_config
+from dibaso_common.errors import AppError
 from dibaso_common.observability import log_call
-from fastapi import APIRouter
+from dibaso_common.security.deps import get_security_context
+from dibaso_common.settings import get_bool
+from fastapi import APIRouter, Depends
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
+
+def _demo_enabled() -> None:
+    if not get_bool("DIBASO_ENABLE_DEMO_ENDPOINTS"):
+        raise AppError("NOT_FOUND")
+
+
 router = APIRouter(
     prefix="/v1/ai/demo",
+    dependencies=[Depends(_demo_enabled), Depends(get_security_context)],
     tags=["ai-demo"],
     responses={200: {"description": "Demo response — not for production use"}},
 )
@@ -31,14 +41,12 @@ class AIDemoRequest(BaseModel):
     mock_mode: str | None = None
 
 
-def build_demo_service() -> AIRuntimeService:
+def build_demo_service(mock_mode: str | None) -> AIRuntimeService:
     if os.getenv("DIBASO_AI_DEMO_MOCK", "0").strip() in {"1", "true", "True"}:
         try:
             from dibaso_ai_runtime.testing import provider_from_asgi_app
             from dibaso_testkit.vllm_openai_mock import create_vllm_openai_mock_app
         except ModuleNotFoundError as exc:
-            from dibaso_common.errors import AppError
-
             raise AppError(
                 "AI_DEMO_TESTKIT_MISSING",
                 meta={"missing_module": exc.name or "dibaso_testkit"},
@@ -47,7 +55,7 @@ def build_demo_service() -> AIRuntimeService:
         def _factory(request: AIChatRequest):
             app = create_vllm_openai_mock_app(
                 required_api_key=os.getenv("DIBASO_AI_API_KEY", "test-key"),
-                mode=os.getenv("DIBASO_AI_DEMO_MOCK_MODE", "ok"),
+                mode=mock_mode or os.getenv("DIBASO_AI_DEMO_MOCK_MODE", "ok"),
             )
             return provider_from_asgi_app(
                 app=app,
@@ -64,9 +72,7 @@ def build_demo_service() -> AIRuntimeService:
 @router.post("/chat")
 @log_call("ai_demo_chat")
 async def ai_demo_chat(body: AIDemoRequest) -> dict:
-    if body.mock_mode:
-        os.environ["DIBASO_AI_DEMO_MOCK_MODE"] = body.mock_mode
-    service = build_demo_service()
+    service = build_demo_service(body.mock_mode)
     result = await service.chat(
         AIChatRequest(
             provider_alias=body.provider_alias,
@@ -81,9 +87,7 @@ async def ai_demo_chat(body: AIDemoRequest) -> dict:
 @router.post("/stream")
 @log_call("ai_demo_stream")
 async def ai_demo_stream(body: AIDemoRequest):
-    if body.mock_mode:
-        os.environ["DIBASO_AI_DEMO_MOCK_MODE"] = body.mock_mode
-    service = build_demo_service()
+    service = build_demo_service(body.mock_mode)
 
     async def _gen() -> AsyncIterator[bytes]:
         try:
