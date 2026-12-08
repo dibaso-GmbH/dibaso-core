@@ -12,33 +12,37 @@
   "EXT_I18N_NAMESPACE": "Der i18n-Schlüssel {artifact_key} der Erweiterung {owner} liegt außerhalb der deklarierten Namensraum-Präfixe.",
   "EXT_I18N_COLLISION": "Der i18n-Schlüssel {artifact_key} der Erweiterung {owner} kollidiert mit dem bestehenden Eigentümer {conflicts_with}.",
   "EXT_MIGRATION_DRIFT": "Die Prüfsumme der Migration {artifact_key} der Erweiterung {owner} stimmt nicht mit der gespeicherten Prüfsumme überein.",
-  "EXT_MIGRATION_FORBIDDEN_REF": "Die Migration {artifact_key} der Erweiterung {owner} verweist auf das Framework-eigene Objekt {object}.",  "EXT_SCHEMA_ISOLATION": "Migration {migration} der Erweiterung {owner} erstellt {object} außerhalb des zulässigen Schemas (mdm.* oder ext_<id>.*, niemals public oder ein Framework-Schema).",  "EXT_INPROCESS_CODE_FORBIDDEN": "Erweiterung {owner} liefert In-Process-Python ({file}); Rechenlogik muss außerhalb des Prozesses hinter einem deklarierten MCP-Endpunkt laufen.",  "EXT_APPROVAL_RUN_START_FAILED": "Der Genehmigungs-Workflow für die Aktivierung {activation_id} konnte nicht gestartet werden.",  "EXT_INVALID_LIFECYCLE_TRANSITION": "Der Lebenszyklus-Übergang der Erweiterung von {src} nach {dst} ist nicht zulässig.",  "EXT_UNKNOWN_ARTIFACT_KIND": "Unbekannte Artefaktart {artifact_kind}; eine Rollback-Disposition kann nicht bestimmt werden.",  "EXT_MANIFEST_NOT_FOUND": "Das Erweiterungsmanifest wurde unter {path} nicht gefunden.",
+  "EXT_MIGRATION_FORBIDDEN_REF": "Die Migration {artifact_key} der Erweiterung {owner} verweist auf das Framework-eigene Objekt {object}.",
+  "EXT_SCHEMA_ISOLATION": "Migration {migration} der Erweiterung {owner} erstellt {object} außerhalb des zulässigen Schemas (mdm.* oder ext_<id>.*, niemals public oder ein Framework-Schema).",
+  "EXT_INPROCESS_CODE_FORBIDDEN": "Erweiterung {owner} liefert In-Process-Python ({file}); Rechenlogik muss außerhalb des Prozesses hinter einem deklarierten MCP-Endpunkt laufen.",
+  "EXT_APPROVAL_RUN_START_FAILED": "Der Genehmigungs-Workflow für die Aktivierung {activation_id} konnte nicht gestartet werden.",
+  "EXT_INVALID_LIFECYCLE_TRANSITION": "Der Lebenszyklus-Übergang der Erweiterung von {src} nach {dst} ist nicht zulässig.",
+  "EXT_UNKNOWN_ARTIFACT_KIND": "Unbekannte Artefaktart {artifact_kind}; eine Rollback-Disposition kann nicht bestimmt werden.",
+  "EXT_MANIFEST_NOT_FOUND": "Das Erweiterungsmanifest wurde unter {path} nicht gefunden.",
   "EXT_UI_DIFF_NOT_FOUND": "Das UI-Diff-Artefakt für die Erweiterung {extension_id} wurde unter {path} nicht gefunden.",
-  "EXT_CONFLICT": "Erweiterung {owner} steht im Konflikt mit {conflicts_with} und kann nicht gemeinsam aktiviert werden.",  "EXT_DEP_MISSING": "Eine erforderliche Abhängigkeit {target} konnte unter den ausgewählten Erweiterungen nicht aufgelöst werden.",  "EXT_BREAKS": "Erweiterung {owner} ist im gewählten Versionsbereich mit {conflicts_with} inkompatibel.",
+  "EXT_CONFLICT": "Erweiterung {owner} steht im Konflikt mit {conflicts_with} und kann nicht gemeinsam aktiviert werden.",
+  "EXT_DEP_MISSING": "Eine erforderliche Abhängigkeit {target} konnte unter den ausgewählten Erweiterungen nicht aufgelöst werden.",
+  "EXT_BREAKS": "Erweiterung {owner} ist im gewählten Versionsbereich mit {conflicts_with} inkompatibel.",
   "EXT_REPLACED": "Erweiterung {owner} wurde durch {conflicts_with} ersetzt.",
-  "UI_TELEMETRY_RATE_LIMITED": "Zu viele Telemetrieereignisse ({detail}); bitte versuchen Sie es in K\u00fcrze erneut.",
+  "UI_TELEMETRY_RATE_LIMITED": "Zu viele Telemetrieereignisse ({detail}); bitte versuchen Sie es in Kürze erneut.",
   "EXT_DEACTIVATION_BLOCKED": "Erweiterung {owner} kann nicht deaktiviert werden, weil {detail}.",
   "EXT_COMPUTE_VIOLATION": "Erweiterung {owner} verletzt die Regel der Nicht-In-Prozess-Ausführung: {detail}.",
   "UI_ROUTE_COLLISION": "Doppelt registrierte /v1/ui/*-Route: {path}.",
   "UI_GENERIC_RUNTIME_DISABLED": "Die generische UI-Laufzeit ist über DIBASO_DISABLE_GENERIC_UI deaktiviert; Legacy-Routen bedienen den Verkehr.",
   "AI_DEMO_TESTKIT_MISSING": "Der KI-Demo-Mock benötigt das Paket dibaso_testkit, welches in diesem Runtime-Image nicht installiert ist.",
-
   "DB_NOT_READY": "Datenbankverbindungspool ist nicht bereit.",
   "DB_URL_NOT_CONFIGURED": "DATABASE_URL ist nicht konfiguriert.",
-
   "AUTH_INVALID_TOKEN": "Authentifizierungstoken ist ungültig oder abgelaufen.",
   "AUTH_FORBIDDEN": "Erforderliche Rolle fehlt.",
   "AUTH_MISSING_HEADER": "Authorization-Header fehlt.",
   "AUTH_INVALID_HEADER": "Ungültiges Format des Authorization-Headers.",
   "AUTH_MISSING_TENANT": "Mandantenkontext fehlt.",
   "AUTH_INVALID_CONTEXT": "Authentifizierter Sicherheitskontext ist unvollständig (Mandant oder Principal fehlt).",
-
   "WEB_PUSH_INVALID_SUBSCRIPTION": "Push-Abonnement enthält fehlende Pflichtfelder.",
   "WEB_PUSH_SUBSCRIPTION_NOT_FOUND": "Das referenzierte Push-Abonnement existiert nicht.",
   "WEB_PUSH_NOT_CONFIGURED": "Web-Push-Benachrichtigungen sind nicht konfiguriert. Setzen Sie zuerst die VAPID-Umgebungsvariablen für den öffentlichen/privaten Schlüssel.",
   "WEB_PUSH_UNAVAILABLE": "pywebpush ist in dieser Laufzeitumgebung nicht installiert; Push-Zustellung ist nicht verfügbar.",
   "WEB_PUSH_DELIVERY_FAILED": "Der Push-Dienst hat die Benachrichtigungszustellung abgelehnt.",
-
   "AI_TIMEOUT": "KI-Anbieter-Zeitlimit überschritten.",
   "AI_RATE_LIMITED": "KI-Anbieter-Ratengrenze erreicht.",
   "AI_UPSTREAM_5XX": "KI-Anbieter-Upstream-Serverfehler.",
@@ -52,14 +56,12 @@
   "AI_NO_FALLBACK_AVAILABLE": "Kein KI-Ausweichziel verfügbar.",
   "AI_INVALID_API_KEY": "Ungültiger API-Schlüssel.",
   "AI_UPSTREAM_UNAVAILABLE": "Upstream nicht verfügbar.",
-
   "EC_SERVICE_UNAVAILABLE": "Enterprise-Core-Dienst ist nicht verfügbar.",
   "EC_CAPABILITY_DENIED": "Enterprise-Core-Berechtigung verweigert.",
   "EC_TIMEOUT": "Enterprise-Core-Anfrage hat das Zeitlimit überschritten.",
   "EC_CONNECTION_ERROR": "Enterprise-Core-Verbindungsfehler.",
   "EC_CLIENT_NOT_INITIALIZED": "Enterprise-Core-Client ist nicht initialisiert.",
   "EC_DOCUMENT_NOT_FOUND": "Dokument {document_id} nicht gefunden.",
-
   "WF_INVALID_DEFINITION": "Ungültige Workflow-Definition: {detail}",
   "WF_DEFINITION_CONFLICT": "Workflow-Definition mit diesem Slug und dieser Version existiert bereits.",
   "WF_DEFINITION_NOT_FOUND": "Keine aktivierte Workflow-Definition für Slug '{slug}'.",
@@ -99,16 +101,13 @@
   "WF_ROBOT_DISPATCH_FAILED": "Der Auftrag konnte nicht an den Roboter-Proxy unter '{endpoint}' übermittelt werden.",
   "WF_ROBOT_CALLBACK_CONFLICT": "Verspäteter oder veralteter Roboter-Callback: erwartetes Sequenz-Token '{expected}', erhalten '{received}'.",
   "WF_ROBOT_CALLBACK_SIGNATURE_INVALID": "Die Signatur des Roboter-Callbacks ist ungültig ({reason}).",
-
   "WF_AGENT_TOOL_BUDGET_EXCEEDED": "Agentenschritt '{node}' hat sein Werkzeugbudget überschritten ({limit}={max}).",
   "WF_AGENT_TOOL_NOT_ALLOWED": "Agentenschritt '{node}' hat das Werkzeug '{tool}' angefordert, das nicht zugelassen ist.",
   "WF_AGENT_OUTPUT_INVALID": "Agentenschritt '{node}' hat eine Ausgabe erzeugt, die nicht dem erforderlichen Schema entspricht.",
   "WF_AGENT_EGRESS_FORBIDDEN": "Ein Agentenwerkzeug wollte den Host '{host}' erreichen, der nicht auf der Egress-Zulassungsliste des Mandanten steht.",
-
   "WF_AGENT_SHELL_COMMAND_NOT_ALLOWED": "Der Shell-Befehl '{command}' steht nicht auf der argv-Zulassungsliste der Sandbox.",
   "WF_AGENT_SHELL_SANDBOX_FAILED": "Die Shell-Sandbox konnte nicht bereitgestellt werden ({reason}); die gVisor-Laufzeit (runsc) ist erforderlich und es gibt keinen Host-Fallback.",
   "WF_AGENT_SHELL_TIMEOUT": "Der Shell-Befehl hat sein Sandbox-Zeit-/CPU-Budget überschritten ({wall_ms} ms).",
-
   "COMP_UNKNOWN_BUNDLE": "Unbekanntes Paket.",
   "COMP_BUNDLE_ERROR": "{detail}",
   "COMP_DUPLICATE_MANIFEST": "Doppeltes {kind}-Manifest erkannt für {key}: {path}.",
@@ -116,7 +115,6 @@
   "COMP_MIGRATION_DRIFT": "Migrations-Abweichung erkannt: {ext_id}/{ext_ver}/{migration_id} — gespeicherte Prüfsumme {stored} != berechnete {computed}.",
   "COMP_INVALID_THRESHOLD": "match_config.{section}.{field} ({value}) {constraint}.",
   "COMP_ACTIVATION_ERROR": "{detail}",
-
   "HITL_INVALID_PAYLOAD": "Ungültige HITL-Nutzlast.",
   "HITL_CORRUPTED_PAYLOAD": "Beschädigte HITL-Nutzlast.",
   "HITL_NOT_FOUND": "HITL-Anfrage nicht gefunden.",
@@ -124,13 +122,11 @@
   "HITL_WRONG_TENANT": "HITL-Anfrage gehört zu einem anderen Mandanten.",
   "HITL_INVALID_DECISION": "Ungültige Entscheidung: '{decision}'.",
   "HITL_CANCELLED": "Kontakterstellung abgebrochen.",
-
   "MASTER_DATA_INVALID_MESSAGE": "Nachrichtenformat nicht erkannt. Beispiel: 'Neuen Kontakt erstellen Rainer Meyer, Rhonestrasse 14, 1204 Genf, CH'",
   "MASTER_DATA_NOT_FOUND": "Datensatz nicht gefunden.",
   "MASTER_DATA_REPORT_NOT_FOUND": "Berichtsauftrag nicht gefunden.",
   "REFERENCE_ADDRESS_COUNTRY_UNKNOWN": "Kein Referenzadressen-Anbieter für Land {country}.",
   "REFERENCE_ADDRESS_NO_OPEN_SOURCE": "Für Land {country} gibt es keine offene Referenzadressen-Quelle; bitte eine lizenzierte Datei konfigurieren.",
-
   "QC_ENTRY_NOT_FOUND": "Abfragekatalog-Eintrag {catalog_id} nicht gefunden.",
   "QC_FORBIDDEN_WRITE": "Abfragespezifikation '{query_key}' enthält verbotene Schreiboperation: {operation}.",
   "QC_INVALID_YAML": "Unerwartete YAML-Struktur in {path}.",
@@ -138,15 +134,11 @@
   "QC_COLUMN_CONFLICT": "Konflikt: {key} gehört sowohl {owner_a} als auch {owner_b}.",
   "QC_MISSING_COLUMN_INFO": "{count} Spalten haben fehlende erforderliche Column.info-Schlüssel.",
   "QC_INTEGRITY_ERROR": "{detail}",
-
   "CONFIG_AUTH_MODE_DEV_ONLY": "DIBASO_AUTH_MODE=dev ist nur in lokalen/Entwicklungs-/Testumgebungen erlaubt.",
   "CONFIG_VERIFY_AUDIENCE_DEV_ONLY": "KEYCLOAK_VERIFY_AUDIENCE=false ist außerhalb von lokalen/Entwicklungs-/Testumgebungen nicht erlaubt.",
   "CONFIG_AI_INVALID": "{detail}",
-
   "SERVICE_UNAVAILABLE": "Dienst '{service_id}' ist nicht verfügbar.",
-
   "OMNIBAR_LOG_NOT_FOUND": "Omnibar-Befehlsprotokoll-Eintrag nicht gefunden.",
-
   "MCP_QUERY_EMPTY": "Abfrage darf nicht leer sein.",
   "MCP_MISSING_TENANT": "Mandantenkontext fehlt.",
   "MCP_RUN_NOT_FOUND": "Workflow-Durchlauf {run_id} nicht gefunden.",
@@ -158,7 +150,6 @@
   "MCP_RUN_NO_THREAD": "Workflow-Durchlauf {run_id} nicht gefunden oder hat keinen Kollaborations-Thread.",
   "MCP_TASK_APPROVAL_DISABLED": "Das Genehmigen von Workflow-Aufgaben über MCP ist auf diesem Server deaktiviert. Genehmigen Sie die Aufgabe in der Oberfläche oder über die REST-API, oder bitten Sie einen Betreiber, DIBASO_MCP_ALLOW_TASK_APPROVAL zu aktivieren.",
   "MCP_TASK_APPROVAL_PRINCIPAL_FORBIDDEN": "Nur menschliche Prinzipale dürfen Workflow-Aufgaben über MCP genehmigen (Prinzipaltyp: {principal_type}).",
-
   "SETTINGS_NOT_FOUND": "Benutzereinstellungen nicht gefunden.",
   "SETTINGS_INVALID_LOCALE": "Nicht unterstuetztes Gebietsschema: {locale_code}.",
   "SETTINGS_INVALID_UI_DENSITY": "Nicht unterstuetzte UI-Dichte: {ui_density}.",
@@ -170,9 +161,7 @@
   "SETTINGS_SUBJECT_NOT_FOUND": "Das Konto zu dieser Sitzung wurde nicht gefunden.",
   "SETTINGS_AUDIT_EMIT_FAILED": "Audit-Eintrag konnte nicht geschrieben werden.",
   "SETTINGS_RATE_LIMITED": "Zu viele Anfragen. Bitte spaeter erneut versuchen.",
-
   "VALIDATION_INVALID_REQUEST": "Ungültige Anfrage: {detail}",
-
   "ENTITY_UNKNOWN": "Die Entität '{entity}' ist nicht registriert.",
   "ENTITY_UNKNOWN_FIELD": "Das Feld '{field}' existiert für diese Entität nicht.",
   "ENTITY_FIELD_NOT_EDITABLE": "Das Feld '{field}' ist nicht bearbeitbar.",
@@ -193,7 +182,6 @@
   "PK_RENAME_CROSS_TENANT_FORBIDDEN": "Tenantübergreifende Primärschlüssel-Umbenennung ist nicht erlaubt.",
   "PREFS_PAYLOAD_INVALID": "Einstellungs-Payload ist ungültig.",
   "FIELD_COMPUTED_FROM_UNKNOWN": "Feld '{field}' verweist auf unbekannte berechnete Quelle '{missing}'.",
-
   "ENTITY_DELETE_NOT_SUPPORTED": "Entität '{entity}' unterstützt Löschen nicht.",
   "OPTIMISTIC_LOCK_CONFLICT": "Dieser Datensatz wurde inzwischen von jemand anderem geändert. Bitte neu laden und erneut versuchen.",
   "INTERNAL_DB_NOT_READY": "Datenbankverbindung ist nicht initialisiert.",
