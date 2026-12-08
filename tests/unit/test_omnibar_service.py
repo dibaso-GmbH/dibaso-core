@@ -23,6 +23,9 @@ class _FakeConn:
         self.fetch = AsyncMock(return_value=[])
         self.execute = AsyncMock(return_value="UPDATE 0")
 
+    def transaction(self):
+        return _FakeCM(self)
+
 
 class _FakeCM:
     def __init__(self, conn: _FakeConn) -> None:

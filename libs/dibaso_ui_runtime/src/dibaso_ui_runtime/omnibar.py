@@ -144,8 +144,9 @@ class OmnibarService:
         async with rls_connection(self._pool, ctx) as conn:
             for reg in self._resolvers:
                 try:
-                    result = await reg.resolver(conn, ctx, q, mode, wants_list)
-                except Exception:  # pragma: no cover - defensive
+                    async with conn.transaction():
+                        result = await reg.resolver(conn, ctx, q, mode, wants_list)
+                except Exception:
                     log.exception(
                         "omnibar resolver failed for entity=%s query=%r",
                         reg.entity,
