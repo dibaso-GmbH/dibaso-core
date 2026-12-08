@@ -30,9 +30,8 @@ from dibaso_workflows.contracts.api import (
     WorkflowRunResponse,
     WorkflowRunStartRequest,
 )
-from dibaso_workflows.contracts.engine import build_task_input_envelope
 from dibaso_workflows.contracts.statuses import ACTIVE_TASK_STATUSES, TaskStatus
-from dibaso_workflows.notifications import add_task_comment, create_run_thread
+from dibaso_workflows.notifications import add_task_comment
 from dibaso_workflows.scheduler import emit_run_event
 from fastapi import APIRouter, Depends, Query
 
@@ -199,140 +198,25 @@ async def start_run(
     pool: Any = Depends(_require_pool),
 ) -> WorkflowRunResponse:
     with start_named_span("workflow.start_run", attributes={"dibaso.entity": "workflow_run"}):
-        # Get latest enabled definition
-        sql_def = """
-        SELECT workflow_id, slug, version, definition_yaml
-        FROM workflow.biz_workflow_definition
-        WHERE slug = $1 AND enabled = true
-        ORDER BY version_ordinal DESC LIMIT 1
-        """
-        async with rls_connection(pool, ctx) as conn:
-            def_row = await conn.fetchrow(sql_def, slug)
-        if not def_row:
-            raise AppError("WF_DEFINITION_NOT_FOUND", meta={"slug": slug})
-
-        # Check idempotency
-        if request.idempotency_key:
-            sql_existing = """
-            SELECT run_id, workflow_id, slug, version, status, started_at, ended_at,
-                   trigger_kind, collab_thread_id, primary_resource_urn, run_revision
-            FROM workflow.biz_workflow_run
-            WHERE workflow_id = $1 AND idempotency_key = $2
-            """
-            async with rls_connection(pool, ctx) as conn:
-                existing = await conn.fetchrow(
-                    sql_existing, def_row["workflow_id"], request.idempotency_key
-                )
-            if existing:
-                return WorkflowRunResponse(**dict(existing))
-
-        # Compile to get root nodes
-        compiled = compile_workflow(def_row["definition_yaml"])
-        now = datetime.now(UTC)
-        created_by = str(ctx.principal_id or ctx.subject)
-
-        # Create run
-        sql_run = """
-        INSERT INTO workflow.biz_workflow_run
-            (tenant_id, workflow_id, slug, version, status, started_at,
-             trigger_kind, input_json, idempotency_key, primary_resource_urn, created_by)
-        VALUES ($1, $2, $3, $4, 'QUEUED', $5, $6, $7, $8, $9, $10)
-        RETURNING run_id
-        """
-        async with rls_connection(pool, ctx) as conn:
-            run_row = await conn.fetchrow(
-                sql_run,
-                ctx.tenant_id,
-                def_row["workflow_id"],
-                def_row["slug"],
-                def_row["version"],
-                now,
-                request.trigger_kind,
-                json.dumps(request.input_json) if request.input_json else None,
-                request.idempotency_key,
-                request.primary_resource_urn,
-                created_by,
-            )
-        run_id = run_row["run_id"]
-
-        # Create initial task instances for root nodes
-        root_node = compiled.nodes[compiled.start_node_key]
-        sql_task = """
-        INSERT INTO workflow.biz_task_instance
-            (tenant_id, run_id, node_key, status, actor_kind, assignee_kind,
-             assignee_ref, input_json, created_by)
-        VALUES ($1, $2, $3, 'QUEUED', $4, $5, $6, $7, $8)
-        """
-        actor_kind = getattr(root_node, "actor_kind", "SYSTEM")
-        assignee_kind = getattr(root_node, "assignee_kind", None)
-        assignee_ref = getattr(root_node, "assignee_ref", None)
-        input_mapping = getattr(root_node, "input_mapping", None)
-        task_kind = getattr(root_node, "task_kind", "system_step")
-
-        # Canonical task-input envelope (FIT-GAP-03): the root task gets the same
-        # {task_kind, mapping, run_input, upstream} shape as downstream tasks.
-        root_input_json = build_task_input_envelope(
-            task_kind=task_kind,
-            mapping=dict(input_mapping) if input_mapping else {},
-            run_input=request.input_json or {},
-            upstream={},
-        )
-
-        async with rls_connection(pool, ctx) as conn:
-            await conn.execute(
-                sql_task,
-                ctx.tenant_id,
-                run_id,
-                compiled.start_node_key,
-                actor_kind,
-                assignee_kind,
-                assignee_ref,
-                json.dumps(root_input_json),
-                created_by,
-            )
-
-        # Create collab thread for the run
-        thread_id = None
-        try:
-            thread_id = await create_run_thread(
-                pool,
-                ctx,
-                tenant_id=ctx.tenant_id,
-                run_id=run_id,
-                slug=slug,
-                resource_urn=request.primary_resource_urn,
-            )
-            # Update run with thread_id
-            sql_thread = (
-                "UPDATE workflow.biz_workflow_run SET collab_thread_id = $2 WHERE run_id = $1"
-            )
-            async with rls_connection(pool, ctx) as conn:
-                await conn.execute(sql_thread, run_id, thread_id)
-        except Exception:
-            pass  # Non-fatal: run proceeds without collab thread
-
-        # Emit run event
-        await emit_run_event(
+        started, _ = await workflow_control.start_run(
             pool,
             ctx,
-            tenant_id=ctx.tenant_id,
-            run_id=run_id,
-            event_type="RUN_STARTED",
-            to_status="QUEUED",
-            actor=created_by,
+            slug=slug,
+            input_json=request.input_json,
+            trigger_kind=request.trigger_kind,
+            idempotency_key=request.idempotency_key,
+            primary_resource_urn=request.primary_resource_urn,
         )
-
-    return WorkflowRunResponse(
-        run_id=run_id,
-        workflow_id=def_row["workflow_id"],
-        slug=def_row["slug"],
-        version=def_row["version"],
-        status="QUEUED",
-        started_at=now,
-        trigger_kind=request.trigger_kind,
-        collab_thread_id=thread_id,
-        primary_resource_urn=request.primary_resource_urn,
-    )
+        async with rls_connection(pool, ctx) as conn:
+            row = await conn.fetchrow(
+                """
+                SELECT run_id, workflow_id, slug, version, status, started_at, ended_at,
+                       trigger_kind, collab_thread_id, primary_resource_urn, run_revision
+                FROM workflow.biz_workflow_run WHERE run_id = $1
+                """,
+                started.run_id,
+            )
+    return WorkflowRunResponse(**dict(row))
 
 
 @router.get("/workflow-runs/{run_id}", response_model=dict)

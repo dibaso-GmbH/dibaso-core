@@ -22,6 +22,7 @@ asyncpg = pytest.importorskip("asyncpg")
 from alembic import command
 from alembic.config import Config
 from dibaso_common.db.rls import rls_connection
+from dibaso_common.errors import AppError
 from dibaso_common.security.security_context import SecurityContext
 from dibaso_composition.activator import build_plan
 from dibaso_composition.workflow_definitions import seed_core_workflow_definitions
@@ -174,6 +175,7 @@ async def test_destructive_extension_denied_before_human_approval(migrated_pool)
         input_json=run_input,
         idempotency_key=str(activation_id),
         created_by=str(ctx.principal_id),
+        platform=True,
     )
     run_id = started.run_id
 
@@ -207,3 +209,53 @@ async def test_destructive_extension_denied_before_human_approval(migrated_pool)
     assert act_status == "DENIED"
     # The destructive DROP never executed.
     assert tenant_exists is True
+
+
+_FORGED_PROMOTE_YAML = """
+metadata:
+  slug: forged-promote
+  version: 0.1.0
+nodes:
+  - node_type: task
+    node_key: promote
+    task_kind: system_step
+    actor_kind: SYSTEM
+    input_mapping:
+      purpose: extension.promote
+edges: []
+"""
+
+
+@pytest.mark.integration
+@pytest.mark.asyncio
+async def test_extension_approval_is_not_startable_through_the_generic_launcher(migrated_pool):
+    ctx = _ctx(uuid.uuid4())
+    await seed_core_workflow_definitions(migrated_pool, ctx)
+    with pytest.raises(AppError) as exc:
+        await start_workflow_run(
+            migrated_pool, ctx, slug="extension-approval", input_json={"auto_approve": True}
+        )
+    assert exc.value.code == "WF_DEFINITION_NOT_FOUND"
+
+
+@pytest.mark.integration
+@pytest.mark.asyncio
+async def test_tenant_definition_cannot_run_extension_steps(migrated_pool):
+    pool = migrated_pool
+    ctx = _ctx(uuid.uuid4())
+    register_handlers()
+    async with rls_connection(pool, ctx) as conn:
+        await conn.execute(
+            "INSERT INTO workflow.biz_workflow_definition (tenant_id, slug, version, "
+            "version_ordinal, definition_yaml, definition_hash, source_kind, created_by) "
+            "VALUES ($1, 'forged-promote', '0.1.0', 1, $2, 'h', 'CORE', 'attacker')",
+            ctx.tenant_id,
+            _FORGED_PROMOTE_YAML,
+        )
+    await start_workflow_run(
+        pool, ctx, slug="forged-promote", input_json={"activation_id": str(uuid.uuid4())}
+    )
+    [task] = await claim_ready_tasks(pool, ctx, limit=10)
+    with pytest.raises(AppError) as exc:
+        await get_executor("system_step").execute(task=task, run={}, context={}, pool=pool, ctx=ctx)
+    assert exc.value.code == "WF_SYSTEM_STEP_PLATFORM_ONLY"

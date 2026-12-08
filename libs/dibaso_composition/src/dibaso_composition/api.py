@@ -185,6 +185,7 @@ async def activate(
             idempotency_key=str(activation_id),
             primary_resource_urn=f"urn:dibaso:extension-activation:{activation_id}",
             created_by=activated_by,
+            platform=True,
         )
     except AppError:
         raise

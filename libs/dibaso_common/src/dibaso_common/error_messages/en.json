@@ -80,6 +80,7 @@
   "WF_CEL_EVALUATION_FAILED": "CEL expression '{expression}' could not be evaluated: {detail}",
   "WF_SYSTEM_STEP_PURPOSE_MISSING": "System step is missing a 'purpose' in its input mapping.",
   "WF_SYSTEM_STEP_PURPOSE_UNKNOWN": "No system step handler is registered for purpose '{purpose}'. Available: {available}.",
+  "WF_SYSTEM_STEP_PLATFORM_ONLY": "System step '{purpose}' runs only in platform workflows.",
   "WF_APPROVAL_SELF_APPROVAL_FORBIDDEN": "The author of a request may not approve it (segregation of duties).",
   "WF_DUPLICATE_NODE": "Duplicate node_key: '{key}'.",
   "WF_INVALID_EDGE_SOURCE": "Edge from_node '{node}' not in nodes.",

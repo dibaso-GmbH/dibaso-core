@@ -431,7 +431,7 @@ def register_handlers() -> None:
     from dibaso_workflows.executors.system_step import register_system_step
 
     for purpose, handler in _PURPOSE_HANDLERS.items():
-        register_system_step(purpose, handler)
+        register_system_step(purpose, handler, platform_only=True)
 
 
 __all__ = [

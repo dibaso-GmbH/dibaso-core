@@ -58,30 +58,31 @@ async def ensure_core_workflow_definition(
     sql_existing = """
     SELECT workflow_id, version_ordinal
     FROM workflow.biz_workflow_definition
-    WHERE slug = $1 AND definition_hash = $2 AND enabled = true
+    WHERE slug = $1 AND definition_hash = $2 AND tenant_id = $3
+      AND enabled = true AND source_kind = 'PLATFORM'
     ORDER BY version_ordinal DESC LIMIT 1
     """
     sql_ordinal = """
     SELECT COALESCE(MAX(version_ordinal), 0) + 1 AS next_ordinal
     FROM workflow.biz_workflow_definition
-    WHERE slug = $1
+    WHERE slug = $1 AND tenant_id = $2
     """
     sql_insert = """
     INSERT INTO workflow.biz_workflow_definition
         (tenant_id, slug, version, version_ordinal, enabled, schedule_json,
          definition_yaml, definition_hash, source_kind, source_ref, created_by)
-    VALUES ($1, $2, $3, $4, true, NULL, $5, $6, 'CORE', $7, $8)
+    VALUES ($1, $2, $3, $4, true, NULL, $5, $6, 'PLATFORM', $7, $8)
     RETURNING workflow_id, version_ordinal
     """
     async with rls_connection(pool, ctx) as conn:
-        existing = await conn.fetchrow(sql_existing, slug, definition_hash)
+        existing = await conn.fetchrow(sql_existing, slug, definition_hash, ctx.tenant_id)
         if existing:
             return {
                 "workflow_id": existing["workflow_id"],
                 "created": False,
                 "version_ordinal": existing["version_ordinal"],
             }
-        ordinal_row = await conn.fetchrow(sql_ordinal, slug)
+        ordinal_row = await conn.fetchrow(sql_ordinal, slug, ctx.tenant_id)
         next_ordinal = ordinal_row["next_ordinal"]
         row = await conn.fetchrow(
             sql_insert,
