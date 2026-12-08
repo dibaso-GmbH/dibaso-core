@@ -4,13 +4,10 @@ import os
 from logging.config import fileConfig
 
 from alembic import context
+from core_api.main import SCHEMA_METADATA as target_metadata
 from dibaso_common.db.pool import load_database_dsn
-from dibaso_common.db.sqlalchemy_core import metadata as framework_metadata
 from dibaso_common.db.sqlalchemy_core import to_sync_sqlalchemy_url
-from dibaso_examples.sqlalchemy_models import metadata as example_metadata
 from sqlalchemy import create_engine, pool
-
-target_metadata = [framework_metadata, example_metadata]
 
 config = context.config
 

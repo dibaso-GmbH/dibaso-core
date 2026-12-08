@@ -25,19 +25,19 @@ from dibaso_common.security.security_context import SecurityContext
 from dibaso_common.service_availability import ServiceDescriptor, ServiceRegistry
 from dibaso_common.settings import get_setting
 from dibaso_enterprise_core_client import EnterpriseCoreClient, EnterpriseCoreConfig
+from dibaso_examples.customer_extension_bundle import router as customer_bundle_router
+from dibaso_examples.customer_linkedin_extension import router as customer_linkedin_router
+from dibaso_examples.customer_notes_extension import router as customer_notes_router
+from dibaso_examples.customer_vendor_bank_accounts_extension import (
+    router as customer_vendor_bank_accounts_router,
+)
+from dibaso_examples.master_data_chat import router as master_data_chat_router
+from dibaso_examples.master_data_chat import set_pool as set_master_data_chat_pool
 from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ValidationError
 
 from agent_api.ai_runtime_demo import router as ai_runtime_demo_router
-from agent_api.customer_bundle_redesign import router as customer_bundle_redesign_router
-from agent_api.customer_linkedin_redesign import router as customer_linkedin_redesign_router
-from agent_api.customer_notes_redesign import router as customer_notes_redesign_router
-from agent_api.customer_vendor_bank_accounts_redesign import (
-    router as customer_vendor_bank_accounts_redesign_router,
-)
-from agent_api.master_data_chat import router as master_data_chat_router
-from agent_api.master_data_chat import set_pool as set_master_data_chat_pool
 
 SERVICE_NAME = "agent-api"
 
@@ -105,10 +105,10 @@ app.add_exception_handler(AIRuntimeError, _ai_runtime_error_handler)
 app.add_middleware(RequestContextMiddleware, service_name=SERVICE_NAME)
 configure_http_security(app)
 app.include_router(master_data_chat_router)
-app.include_router(customer_notes_redesign_router)
-app.include_router(customer_linkedin_redesign_router)
-app.include_router(customer_bundle_redesign_router)
-app.include_router(customer_vendor_bank_accounts_redesign_router)
+app.include_router(customer_notes_router)
+app.include_router(customer_linkedin_router)
+app.include_router(customer_bundle_router)
+app.include_router(customer_vendor_bank_accounts_router)
 app.include_router(ai_runtime_demo_router)
 
 

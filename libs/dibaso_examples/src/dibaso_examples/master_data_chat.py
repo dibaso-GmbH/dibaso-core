@@ -11,9 +11,10 @@ from dibaso_common.errors import AppError
 from dibaso_common.observability import current_request_id, current_trace_id, log_call
 from dibaso_common.security.deps import get_security_context
 from dibaso_common.security.security_context import SecurityContext
-from dibaso_examples.master_data import create_or_merge_contact, force_create_contact
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
+
+from .master_data import create_or_merge_contact, force_create_contact
 
 router = APIRouter(
     prefix="/v1/examples/master-data", tags=["examples", "master-data", "chat"]

@@ -18,4 +18,4 @@ applyTo: "libs/dibaso_ai_runtime/**,libs/dibaso_workflows/src/dibaso_workflows/e
 - Examples: `examples/workflows/agentic_research.yaml`, `ai_extract_company_facts.yaml`. Skill: `docs/agents/skills/agentic_workflow_pattern.md`. Doc: `docs/development/agentic-workflows.md`.
 
 ## agent_api (port 8020)
-Prompt → preview → HITL demos: `*_redesign.py` extension previews, `master_data_chat.py`, `ai_runtime_demo.py`. `/v1/ai/demo/*` is gated by `DIBASO_ENABLE_DEMO_ENDPOINTS`. Authoritative writes are delegated to `core_api`; durable orchestration lives in the native workflow engine, not in agent_api. No LangGraph or other external agent framework.
+Prompt → preview → HITL demos: the `dibaso_examples` extension previews and `master_data_chat.py` (mounted by `agent_api.main`), `ai_runtime_demo.py`. `/v1/ai/demo/*` is gated by `DIBASO_ENABLE_DEMO_ENDPOINTS`. Authoritative writes are delegated to `core_api`; durable orchestration lives in the native workflow engine, not in agent_api. No LangGraph or other external agent framework.

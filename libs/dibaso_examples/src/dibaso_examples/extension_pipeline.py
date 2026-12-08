@@ -2,26 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
-STANDARD_TEST_SUITE = [
-    {
-        "name": "framework_rls_isolation",
-        "type": "integration",
-        "source": "tests/integration/test_rls_isolation.py",
-        "description": "Verify tenant isolation remains intact under PostgreSQL RLS.",
-    },
-    {
-        "name": "framework_inventory_scenario",
-        "type": "integration",
-        "source": "tests/integration/test_inventory_scenario.py",
-        "description": "Verify the reference inventory process scenario still balances correctly.",
-    },
-    {
-        "name": "framework_master_data_duplicate_detection",
-        "type": "integration",
-        "source": "tests/integration/test_master_data_example.py",
-        "description": "Verify deduplicated party/location behaviour remains stable.",
-    },
-]
+from dibaso_composition.activator import STANDARD_TEST_SUITE
 
 
 def _is_additive_sql(sql_text: str) -> bool:

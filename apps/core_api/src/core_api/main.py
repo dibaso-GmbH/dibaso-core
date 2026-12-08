@@ -6,6 +6,7 @@ from pathlib import Path
 
 from dibaso_common.db.pool import create_pool, load_database_dsn
 from dibaso_common.db.rls import rls_connection
+from dibaso_common.db.sqlalchemy_core import metadata as framework_metadata
 from dibaso_common.errors import AppError, register_exception_handlers
 from dibaso_common.http_security import configure_http_security
 from dibaso_common.observability import (
@@ -38,6 +39,7 @@ from dibaso_examples.customer_vendor_bank_accounts_extension import (
 from dibaso_examples.master_data import router as master_data_router
 from dibaso_examples.master_data import set_pool as set_master_data_pool
 from dibaso_examples.session_api import router as session_api_router
+from dibaso_examples.sqlalchemy_models import metadata as example_metadata
 from dibaso_examples.ui_action_flows import (
     router as ui_action_flows_router,
 )
@@ -64,6 +66,7 @@ from core_api.workflow_api import router as workflow_router
 from core_api.workflow_api import set_pool as set_workflow_pool
 
 SERVICE_NAME = "core-api"
+SCHEMA_METADATA = [framework_metadata, example_metadata]
 
 _pool = None
 _ec_client: EnterpriseCoreClient | None = None

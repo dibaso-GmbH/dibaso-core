@@ -5,6 +5,7 @@ from typing import Any
 
 from dibaso_common.observability import log_call
 from fastapi import APIRouter
+from pydantic import BaseModel, Field
 
 from .customer_linkedin_extension import CHANGE_REQUEST as LINKEDIN_CHANGE_REQUEST
 from .customer_linkedin_extension import _customer_linkedin_manifest
@@ -63,3 +64,24 @@ def build_customer_bundle_example(
 @log_call("customer_bundle_spec")
 async def customer_bundle_spec() -> dict[str, Any]:
     return build_customer_bundle_example()
+
+
+class BundlePromptRequest(BaseModel):
+    messages: list[str] = Field(min_length=2)
+    user_overrides: list[tuple[str, str]] = Field(default_factory=list)
+
+
+@router.post("/customer-bundle/from-prompts")
+@log_call("customer_bundle_from_prompts")
+async def customer_bundle_from_prompts(body: BundlePromptRequest) -> dict[str, Any]:
+    prompts = " ".join(body.messages).lower()
+    if not ("notes" in prompts and "linkedin" in prompts and "customer" in prompts):
+        return {
+            "status": "unsupported_example_prompt",
+            "message": "This public bundle example expects prompts for both customer notes and customer LinkedIn Profile URL.",
+        }
+    return {
+        "status": "preview_ready",
+        "message": "Bundle preview generated. Both extensions concur and are zero-downtime eligible after standard-suite validation.",
+        "preview": build_customer_bundle_example(user_overrides=body.user_overrides),
+    }
