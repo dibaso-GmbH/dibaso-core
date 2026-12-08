@@ -1,6 +1,4 @@
-"""Rust-backed fuzzy matching primitives (R02)."""
-
-from __future__ import annotations
+"""Fuzzy string matching backed by Rust, with Python fallbacks as the parity oracle."""
 
 try:
     import dibaso_rust  # type: ignore[import-not-found]
@@ -50,7 +48,6 @@ def top_k_candidates(
     return scored[:k]
 
 
-# ── Pure-Python fallbacks ───────────────────────────────────────────────────
 def _py_levenshtein(a: str, b: str) -> int:
     if a == b:
         return 0
@@ -103,6 +100,8 @@ def _py_jaro_winkler(a: str, b: str) -> float:
         k += 1
     transpositions //= 2
     jaro = (matches / la + matches / lb + (matches - transpositions) / matches) / 3
+    if jaro <= 0.7:
+        return jaro
     prefix = 0
     for ca, cb in zip(a, b, strict=False):
         if ca == cb:
@@ -112,12 +111,3 @@ def _py_jaro_winkler(a: str, b: str) -> float:
         else:
             break
     return jaro + prefix * 0.1 * (1 - jaro)
-
-
-__all__ = [
-    "levenshtein",
-    "jaro_winkler",
-    "levenshtein_similarity",
-    "score_candidates",
-    "top_k_candidates",
-]

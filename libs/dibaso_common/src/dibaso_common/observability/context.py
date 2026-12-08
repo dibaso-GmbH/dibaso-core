@@ -1,7 +1,6 @@
-from __future__ import annotations
+"""Per-request correlation context (request, trace and span ids) held in a context variable."""
 
 import contextvars
-import hashlib
 import secrets
 from dataclasses import dataclass, field
 from typing import Any
@@ -16,11 +15,6 @@ class RequestContext:
     route: str | None = None
     method: str | None = None
     principal_type: str | None = None
-    tenant_hash: str | None = None
-    principal_hash: str | None = None
-    tenant_group_hash: str | None = None
-    workflow_id: str | None = None
-    job_id: str | None = None
     ai_provider_alias: str | None = None
     ai_model_alias: str | None = None
     ai_operation: str | None = None
@@ -44,12 +38,6 @@ def new_span_id() -> str:
     return secrets.token_hex(8)
 
 
-def _hash_value(value: Any | None) -> str | None:
-    if value is None:
-        return None
-    return hashlib.sha256(str(value).encode("utf-8")).hexdigest()[:16]
-
-
 def bind_request_context(
     *,
     request_id: str,
@@ -58,16 +46,6 @@ def bind_request_context(
     service_name: str | None = None,
     route: str | None = None,
     method: str | None = None,
-    principal_type: str | None = None,
-    tenant_id: Any | None = None,
-    principal_id: Any | None = None,
-    tenant_group_id: Any | None = None,
-    workflow_id: str | None = None,
-    job_id: str | None = None,
-    ai_provider_alias: str | None = None,
-    ai_model_alias: str | None = None,
-    ai_operation: str | None = None,
-    extras: dict[str, Any] | None = None,
 ) -> RequestContext:
     ctx = RequestContext(
         request_id=request_id,
@@ -76,22 +54,13 @@ def bind_request_context(
         service_name=service_name,
         route=route,
         method=method,
-        principal_type=principal_type,
-        tenant_hash=_hash_value(tenant_id),
-        principal_hash=_hash_value(principal_id),
-        tenant_group_hash=_hash_value(tenant_group_id),
-        workflow_id=workflow_id,
-        job_id=job_id,
-        ai_provider_alias=ai_provider_alias,
-        ai_model_alias=ai_model_alias,
-        ai_operation=ai_operation,
-        extras=dict(extras or {}),
     )
     _request_context_var.set(ctx)
     return ctx
 
 
 def update_request_context(**changes: Any) -> RequestContext | None:
+    """Set known fields; unknown keys go to ``extras``. No-op outside a request."""
     ctx = _request_context_var.get()
     if ctx is None:
         return None
@@ -124,8 +93,3 @@ def current_trace_id() -> str | None:
 def current_span_id() -> str | None:
     ctx = current_request_context()
     return ctx.span_id if ctx else None
-
-
-def current_service_name() -> str | None:
-    ctx = current_request_context()
-    return ctx.service_name if ctx else None
