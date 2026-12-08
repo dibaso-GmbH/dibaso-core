@@ -1,3 +1,5 @@
+"""Web Push delivery for collaboration notifications."""
+
 from .web_push import (
     DEFAULT_WEB_PUSH_BADGE_PATH,
     DEFAULT_WEB_PUSH_ICON_PATH,

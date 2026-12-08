@@ -188,8 +188,8 @@ def record_ec_degradation(*, service: str, reason: str) -> None:
     EC_DEGRADATION_TOTAL.labels(service=service, reason=reason).inc()
 
 
-def record_i18n_missing_key(*, owner: str, locale: str, count: int = 1) -> None:
-    I18N_MISSING_KEY_TOTAL.labels(owner=owner, locale=locale).inc(count)
+def record_i18n_missing_key(*, owner: str, locale: str) -> None:
+    I18N_MISSING_KEY_TOTAL.labels(owner=owner, locale=locale).inc()
 
 
 def metrics_response() -> Response:
