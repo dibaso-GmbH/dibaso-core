@@ -41,6 +41,28 @@ for the full discipline and how to format an entry.
 
 ## Entries
 
+### 2026-12-08 — Test data invented from memory and an assumed unique source id
+
+- **Author:** Claude session.
+- **Task:** Plan 192 P3: providers AT, CZ, FR for the address-identity tool.
+- **Artifact(s):** [tests/unit/test_address_street.py](tests/unit/test_address_street.py),
+  [tests/integration/test_address_identity.py](tests/integration/test_address_identity.py),
+  [libs/dibaso_address/src/dibaso_address/importer.py](libs/dibaso_address/src/dibaso_address/importer.py).
+- **What was wrong:** a Czech collision test used "Vodičkova 681/14, Praha", written from memory;
+  the address is not in RÚIAN. The importer assumed the official id is unique per source row;
+  the BAN lists one row per position, so 654 ids in département 13 appear twice and the upsert
+  failed with "ON CONFLICT DO UPDATE command cannot affect row a second time".
+- **Why it happened:** plausible-looking data was used instead of rows looked up in the source,
+  and the CH source (unique ids) was taken as the rule for every provider.
+- **Impact if shipped:** a test asserting behaviour on an address that cannot occur; a French
+  open load that fails on every run.
+- **What will be done better next time:** every test address is a row copied from the official
+  file; every new provider is loaded from a full real file (or a large part) before the PR, and
+  id uniqueness is measured, not assumed.
+- **Repo guardrails added:** the FR sample carries a real duplicate-id pair (13002_0597_00256),
+  so the integration seed fails if the upsert stops deduplicating; the real-data rule is in
+  [libs/dibaso_address/AGENT_CHECKLIST.md](libs/dibaso_address/AGENT_CHECKLIST.md).
+
 ### 2026-12-08 — An identifier normaliser merged distinct house numbers; only the full register showed it
 
 - **Author:** Claude session.

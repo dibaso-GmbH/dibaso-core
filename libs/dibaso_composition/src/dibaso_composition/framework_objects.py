@@ -31,6 +31,7 @@ FRAMEWORK_OWNED_OBJECTS: frozenset[str] = frozenset(
         # master-data core (semantic place graph, reference addresses)
         "mdm.ref_address",
         "mdm.ref_address_load",
+        "mdm.ref_address_number",
         "mdm.ref_street_name",
         "mdm.semantic_place",
         "mdm.semantic_place_alias",

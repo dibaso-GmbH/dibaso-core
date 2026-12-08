@@ -16,28 +16,48 @@ deterministic resolver.
   (type classes per language, articles dropped, German compound split, place-adjective folding).
   The key only selects among official names of one postcode; it is never an identity by itself.
 - **Providers** (`providers/`): one module per country, parsing its official source into
-  `RefAddress` rows (`model.py`). P2 ships `CH` (swisstopo).
+  `RefAddress` rows (`model.py`): `AT` (BEV Adressregister), `CH` (swisstopo), `CZ` (ČÚZK
+  RÚIAN), `FR` (Base Adresse Nationale). Each address carries its official house-number form
+  first, then the other accepted spellings (`3/4` and `4` in CZ, `10B` and `10BIS` in FR).
+  `files.py` reads a source as zip, directory, gzip or plain file.
 - **Sources** (`sources.py`): `sample` (shipped file), `open` (public download) or `licensed`
   (local path or https URL with the customer's credentials, never recorded).
 - **Importer** (`importer.py`): one transaction per country load into the global
-  `mdm.ref_address_load`, `mdm.ref_address`, `mdm.ref_street_name`; addresses missing from a load
-  are retired, never deleted.
+  `mdm.ref_address_load`, `mdm.ref_address`, `mdm.ref_street_name`, `mdm.ref_address_number`;
+  an address listed several times (BAN lists one row per position) is stored once, addresses
+  missing from a load are retired, never deleted, and the tables are analysed at the end.
 - **Resolver** (`resolver.py`): `resolve(conn, country, postcode, locality, street_line)`; one
   official address or None. No LLM on this path.
 
 ## Configuration
 
-- `DIBASO_REFERENCE_ADDRESS_SOURCES` — countries to load, e.g. `CH=open` or `CH=sample`.
+- `DIBASO_REFERENCE_ADDRESS_SOURCES` — countries to load, e.g. `CH=open,AT=open,CZ=open,FR=open`
+  or `CH=sample`. A path or https URL instead of `open` loads that file, e.g. one BAN
+  département file (`adresses-75.csv.gz`) instead of the national one.
   Unset means no reference data; every address keeps its `address_hash` identity.
 - `DIBASO_REFERENCE_ADDRESS_INTERVAL_S` — load interval in `job_worker` (default 86400).
 
-A full `CH=open` load is 3.31 M addresses, about 3 minutes and 1.2 GB in Postgres.
+Full `open` loads measured on 2026-12-08:
+
+| Country | Addresses | Load |
+|---|---|---|
+| AT | 2.53 M | 163 s |
+| CH | 3.31 M | about 3 min, 1.2 GB in Postgres |
+| CZ | 3.02 M | 225 s |
+| FR | 26.1 M rows (national file) | parse alone 7 min; estimated about 30 min and 10 GB |
 
 ## Data and attribution
 
-`samples/ch.csv` holds 13 real rows of the swisstopo "Amtliches Verzeichnis der Gebäudeadressen",
-in its original layout. Source: © swisstopo, free geodata terms of use (redistribution with
-attribution). No row of a licensed source is ever committed.
+Samples hold real rows in the original layout of each source:
+
+- `samples/ch.csv` — swisstopo "Amtliches Verzeichnis der Gebäudeadressen". © swisstopo, free
+  geodata terms of use (redistribution with attribution).
+- `samples/at/` — BEV Adressregister, relational tables. © Österreichisches Adressregister,
+  CC BY 4.0; the record date is read from `Aktualitaetsstand.txt` into the load's licence.
+- `samples/cz/` — ČÚZK RÚIAN address points (CSV, cp1250). © ČÚZK, CC BY 4.0.
+- `samples/fr.csv` — Base Adresse Nationale. Licence Ouverte / Open Licence 2.0.
+
+No row of a licensed source is ever committed.
 
 ## Dependencies
 

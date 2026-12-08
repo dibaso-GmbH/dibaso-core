@@ -32,13 +32,35 @@ TYPE_CLASSES = {
     "VIALE": "AVENUE",
     "QUAI": "QUAY",
     "KAI": "QUAY",
+    "NABREZI": "QUAY",
+    "NABR": "QUAY",
+    "PL": "SQUARE",
+    "NAMESTI": "SQUARE",
+    "NAM": "SQUARE",
+    "AV": "AVENUE",
+    "AVE": "AVENUE",
+    "CHE": "PATH",
+    "BOULEVARD": "BOULEVARD",
+    "BD": "BOULEVARD",
+    "IMPASSE": "IMPASSE",
+    "IMP": "IMPASSE",
+    "ROUTE": "ROUTE",
+    "RTE": "ROUTE",
+    "COURS": "COURS",
+    "CRS": "COURS",
+    "FAUBOURG": "FAUBOURG",
+    "FBG": "FAUBOURG",
+    "TRIDA": "TRIDA",
+    "TR": "TRIDA",
 }
 COMPOUND_SUFFIXES = ("STRASSE", "GASSE", "PLATZ", "ALLEE", "QUAI", "WEG", "STR", "KAI")
 ARTICLES = {"DE", "DU", "DES", "LA", "LE", "L", "D", "DEL", "DELLA", "DI"}
 
-_NUMBER = r"\d+\s?[A-Za-z]?(?:[-/.]\d+\s?[A-Za-z]?)?"
-_NUMBER_LAST = re.compile(rf"^(?P<street>.*?\D)[\s,]+(?P<number>{_NUMBER})$")
-_NUMBER_FIRST = re.compile(rf"^(?P<number>{_NUMBER})[\s,]+(?P<street>.+)$")
+_NUMBER = (
+    r"(?:(?:č\.?\s?)?ev\.?\s?(?:č\.?\s?)?)?\d+\s?(?:bis|ter|quater|[a-z])?(?:[-/.]\d+\s?[a-z]?)?"
+)
+_NUMBER_LAST = re.compile(rf"^(?P<street>.*?\D)[\s,]+(?P<number>{_NUMBER})$", re.IGNORECASE)
+_NUMBER_FIRST = re.compile(rf"^(?P<number>{_NUMBER})[\s,]+(?P<street>.+)$", re.IGNORECASE)
 
 
 def canonical(value: str) -> str:
@@ -49,7 +71,8 @@ def canonical(value: str) -> str:
 
 
 def house_number(value: str) -> str:
-    return re.sub(r"(?<=\d) (?=\d)", ".", canonical(value)).replace(" ", "")
+    text = re.sub(r"^(?:C )?EV (?:C )?", "EV", canonical(value))
+    return re.sub(r"(?<=\d) (?=\d)", ".", text).replace(" ", "")
 
 
 def split_street_line(line: str) -> tuple[str, str]:

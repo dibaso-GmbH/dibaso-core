@@ -1,6 +1,7 @@
 """Resolve a postal address to its official reference: ``"<CC>:<ref_address_id>"`` or None.
 
-Candidates share country, postcode, house number and ``street_key`` and are not retired. Several
+Candidates share country, postcode (spaces ignored), one of the accepted house-number forms and
+``street_key`` and are not retired. Several
 distinct addresses are narrowed first to those whose official street name equals the input, then
 to those in the input locality; a narrowing that keeps nothing is skipped. Exactly one address
 left resolves; none or several stay unresolved (the caller keeps the address hash).
@@ -25,12 +26,14 @@ async def resolve(
         """
         SELECT a.ref_address_id, a.locality, n.name
         FROM mdm.ref_address a
+        JOIN mdm.ref_address_number h
+          ON h.country = a.country AND h.ref_address_id = a.ref_address_id
         JOIN mdm.ref_street_name n ON n.country = a.country AND n.ref_street_id = a.ref_street_id
-        WHERE a.country = $1 AND a.postcode = $2 AND a.house_number = $3 AND n.street_key = $4
+        WHERE a.country = $1 AND a.postcode = $2 AND h.house_number = $3 AND n.street_key = $4
           AND a.retired_at IS NULL
         """,
         country,
-        postcode,
+        postcode.replace(" ", ""),
         number,
         street_key(street),
     )

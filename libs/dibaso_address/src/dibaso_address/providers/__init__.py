@@ -1,11 +1,13 @@
 """Country providers: each parses its official source into ``RefAddress`` rows.
 
-A provider module exposes ``OPEN_URL`` (None when the country has no open source), ``LICENCE``
-and ``parse(path) -> Iterator[RefAddress]``. ``PROVIDERS`` maps ISO country codes to modules.
+A provider module exposes ``SAMPLE`` (its file or directory in ``dibaso_address/samples``),
+``open_url()``, ``licence(path)`` and ``parse(path) -> Iterator[RefAddress]``; the first house number
+of a row is the official form, the others are accepted spellings. ``PROVIDERS`` maps ISO country
+codes to modules.
 """
 
 from __future__ import annotations
 
-from dibaso_address.providers import ch
+from dibaso_address.providers import at, ch, cz, fr
 
-PROVIDERS = {"CH": ch}
+PROVIDERS = {"AT": at, "CH": ch, "CZ": cz, "FR": fr}
