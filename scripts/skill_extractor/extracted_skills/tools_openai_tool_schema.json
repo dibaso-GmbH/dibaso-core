@@ -4700,7 +4700,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_composition/src/dibaso_composition/api.py",
-      "line_number": "28",
+      "line_number": "29",
       "kind": "pydantic_model"
     }
   },
@@ -4740,7 +4740,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_composition/src/dibaso_composition/api.py",
-      "line_number": "33",
+      "line_number": "34",
       "kind": "pydantic_model"
     }
   },
@@ -4768,7 +4768,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_composition/src/dibaso_composition/api.py",
-      "line_number": "42",
+      "line_number": "43",
       "kind": "fastapi_route"
     }
   },
@@ -4796,7 +4796,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_composition/src/dibaso_composition/api.py",
-      "line_number": "61",
+      "line_number": "62",
       "kind": "fastapi_route"
     }
   },
@@ -4834,7 +4834,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_composition/src/dibaso_composition/api.py",
-      "line_number": "79",
+      "line_number": "80",
       "kind": "fastapi_route"
     }
   },
@@ -4867,7 +4867,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_composition/src/dibaso_composition/api.py",
-      "line_number": "101",
+      "line_number": "102",
       "kind": "fastapi_route"
     }
   },
@@ -4895,7 +4895,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_composition/src/dibaso_composition/api.py",
-      "line_number": "115",
+      "line_number": "116",
       "kind": "fastapi_route"
     }
   },
@@ -7305,7 +7305,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py",
-      "line_number": "86",
+      "line_number": "87",
       "kind": "fastapi_route"
     }
   },
@@ -7338,7 +7338,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py",
-      "line_number": "96",
+      "line_number": "97",
       "kind": "fastapi_route"
     }
   },
@@ -7371,7 +7371,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py",
-      "line_number": "107",
+      "line_number": "108",
       "kind": "fastapi_route"
     }
   },
@@ -7404,7 +7404,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py",
-      "line_number": "127",
+      "line_number": "128",
       "kind": "fastapi_route"
     }
   },
@@ -7437,7 +7437,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py",
-      "line_number": "154",
+      "line_number": "155",
       "kind": "fastapi_route"
     }
   },
@@ -7475,7 +7475,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py",
-      "line_number": "165",
+      "line_number": "166",
       "kind": "fastapi_route"
     }
   },
@@ -7508,7 +7508,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py",
-      "line_number": "179",
+      "line_number": "180",
       "kind": "fastapi_route"
     }
   },
@@ -7541,7 +7541,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py",
-      "line_number": "194",
+      "line_number": "195",
       "kind": "fastapi_route"
     }
   },
@@ -7574,7 +7574,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py",
-      "line_number": "205",
+      "line_number": "206",
       "kind": "fastapi_route"
     }
   },
@@ -7607,7 +7607,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py",
-      "line_number": "229",
+      "line_number": "230",
       "kind": "fastapi_route"
     }
   },
@@ -7650,7 +7650,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py",
-      "line_number": "244",
+      "line_number": "245",
       "kind": "fastapi_route"
     }
   },
@@ -7683,7 +7683,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py",
-      "line_number": "266",
+      "line_number": "267",
       "kind": "fastapi_route"
     }
   },
@@ -7731,7 +7731,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py",
-      "line_number": "285",
+      "line_number": "286",
       "kind": "fastapi_route"
     }
   },
@@ -7764,7 +7764,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py",
-      "line_number": "315",
+      "line_number": "316",
       "kind": "fastapi_route"
     }
   },
@@ -7802,7 +7802,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py",
-      "line_number": "350",
+      "line_number": "351",
       "kind": "fastapi_route"
     }
   },
@@ -7840,7 +7840,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py",
-      "line_number": "368",
+      "line_number": "369",
       "kind": "fastapi_route"
     }
   },
@@ -7861,7 +7861,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py",
-      "line_number": "390",
+      "line_number": "391",
       "kind": "fastapi_route"
     }
   },
@@ -7894,7 +7894,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py",
-      "line_number": "402",
+      "line_number": "403",
       "kind": "fastapi_route"
     }
   },
@@ -7942,7 +7942,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py",
-      "line_number": "418",
+      "line_number": "419",
       "kind": "fastapi_route"
     }
   },
@@ -7973,7 +7973,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py",
-      "line_number": "511",
+      "line_number": "512",
       "kind": "fastapi_route"
     }
   },
