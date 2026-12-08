@@ -5,19 +5,10 @@ event-key idempotency guard, ``materialize_next_tasks`` progression, and the
 cancellation gate.
 """
 
-from __future__ import annotations
-
 import uuid
-from pathlib import Path
 
 import pytest
-
-alembic = pytest.importorskip("alembic")
-asyncpg = pytest.importorskip("asyncpg")
-
 import yaml
-from alembic import command
-from alembic.config import Config
 from dibaso_common.db.rls import rls_connection
 from dibaso_common.security.security_context import SecurityContext
 from dibaso_workflows.compiler import compile as compile_workflow
@@ -70,22 +61,6 @@ def _ctx(tenant_id: uuid.UUID) -> SecurityContext:
     )
 
 
-@pytest.fixture
-async def migrated_pg(pg_env, monkeypatch):
-    """Apply ``alembic upgrade head`` to the isolated DB, return (env, pool)."""
-    repo_root = Path(__file__).resolve().parents[2]
-    cfg = Config(str(repo_root / "apps" / "core_api" / "alembic.ini"))
-    cfg.set_main_option("script_location", str(repo_root / "apps" / "core_api" / "alembic"))
-    monkeypatch.setenv("DIBASO_ALEMBIC_DATABASE_URL", pg_env.dsn)
-    command.upgrade(cfg, "head")
-
-    pool = await asyncpg.create_pool(pg_env.dsn, min_size=1, max_size=4)
-    try:
-        yield pg_env, pool
-    finally:
-        await pool.close()
-
-
 async def _seed_run(pool, tenant_id: uuid.UUID) -> tuple[uuid.UUID, uuid.UUID]:
     ctx = _ctx(tenant_id)
     workflow_id = uuid.uuid4()
@@ -120,8 +95,7 @@ async def _seed_run(pool, tenant_id: uuid.UUID) -> tuple[uuid.UUID, uuid.UUID]:
 
 @pytest.mark.integration
 @pytest.mark.asyncio
-async def test_migration_0008_adds_native_engine_columns(migrated_pg):
-    pg_env, _ = migrated_pg
+async def test_migration_0008_adds_native_engine_columns(pg_env, migrated_pool):
     conn = await pg_env.connect()
     try:
         run_cols = {
@@ -181,8 +155,8 @@ async def test_migration_0008_adds_native_engine_columns(migrated_pg):
 
 @pytest.mark.integration
 @pytest.mark.asyncio
-async def test_event_key_idempotency_drops_duplicate(migrated_pg):
-    _, pool = migrated_pg
+async def test_event_key_idempotency_drops_duplicate(migrated_pool):
+    pool = migrated_pool
     tenant_id = uuid.uuid4()
     _, run_id = await _seed_run(pool, tenant_id)
     ctx = _ctx(tenant_id)
@@ -214,8 +188,8 @@ async def test_event_key_idempotency_drops_duplicate(migrated_pg):
 
 @pytest.mark.integration
 @pytest.mark.asyncio
-async def test_materialize_next_tasks_progresses_linear_dag(migrated_pg):
-    _, pool = migrated_pg
+async def test_materialize_next_tasks_progresses_linear_dag(migrated_pool):
+    pool = migrated_pool
     tenant_id = uuid.uuid4()
     _, run_id = await _seed_run(pool, tenant_id)
     ctx = _ctx(tenant_id)
@@ -239,8 +213,8 @@ async def test_materialize_next_tasks_progresses_linear_dag(migrated_pg):
 
 @pytest.mark.integration
 @pytest.mark.asyncio
-async def test_cancellation_blocks_new_task_materialization(migrated_pg):
-    _, pool = migrated_pg
+async def test_cancellation_blocks_new_task_materialization(migrated_pool):
+    pool = migrated_pool
     tenant_id = uuid.uuid4()
     _, run_id = await _seed_run(pool, tenant_id)
     ctx = _ctx(tenant_id)

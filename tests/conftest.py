@@ -1,4 +1,4 @@
-from __future__ import annotations
+"""Shared fixtures: one Postgres container per session, a fresh initdb database per test, seeds and dev auth."""
 
 import uuid
 from pathlib import Path
@@ -6,41 +6,15 @@ from pathlib import Path
 import asyncpg
 import httpx
 import pytest
-from dibaso_testkit import PostgresTestEnvFactory
+from alembic import command
+from alembic.config import Config
+from dibaso_ai_runtime import AIRuntimeService
+from dibaso_ai_runtime.testing import provider_from_asgi_app
+from dibaso_testkit import PostgresTestEnvFactory, create_vllm_openai_mock_app
 
-
-@pytest.fixture(scope="session")
-async def pg_factory() -> PostgresTestEnvFactory:
-    """Session-scoped Postgres container (Docker required)."""
-    repo_root = Path(__file__).resolve().parents[1]
-    initdb_dir = repo_root / "infra" / "postgres" / "initdb"
-
-    factory = PostgresTestEnvFactory(initdb_dir=initdb_dir, include_seed_sql=False)
-
-    try:
-        await factory.astart()
-    except Exception as exc:  # pragma: no cover
-        pytest.skip(f"Docker/Postgres test container unavailable: {exc!r}")
-
-    yield factory
-
-    factory.stop()
-
-
-@pytest.fixture
-async def pg_env(pg_factory: PostgresTestEnvFactory):
-    """Function-scoped isolated database."""
-    async with pg_factory.isolated_db() as env:
-        yield env
-
-
-# ---------------------------------------------------------------------------
-# Minimal DACH place aliases for test city exonym resolution
-# ---------------------------------------------------------------------------
+ROOT = Path(__file__).resolve().parents[1]
 
 _SEED_PLACE_ALIASES_SQL = """
--- Minimal DACH place aliases for integration tests.
--- Full GeoNames data is loaded via: python scripts/import_geonames_aliases.py
 INSERT INTO mdm.semantic_place (place_id, canonical_name, country_code, feature_class, feature_code)
 VALUES
     (2660646, 'GENEVE',  'CH', 'P', 'PPLA'),
@@ -56,28 +30,22 @@ ON CONFLICT (place_id) DO NOTHING;
 
 INSERT INTO mdm.semantic_place_alias (place_id, alias, language_code, is_preferred)
 VALUES
-    -- Geneva
     (2660646, 'Genève',      'fr', true),
     (2660646, 'Geneve',      'fr', false),
     (2660646, 'Genf',        'de', false),
     (2660646, 'Geneva',      'en', false),
-    -- Zurich
     (2657896, 'Zürich',      'de', true),
     (2657896, 'Zurich',      'de', false),
     (2657896, 'Zuerich',     'de', false),
-    -- Munich
     (2867714, 'München',     'de', true),
     (2867714, 'Munchen',     'de', false),
     (2867714, 'Munich',      'en', false),
-    -- Cologne
     (2886242, 'Köln',        'de', true),
     (2886242, 'Koln',        'de', false),
     (2886242, 'Cologne',     'en', false),
-    -- Gdansk
     (3099434, 'Gdańsk',      'pl', true),
     (3099434, 'Gdansk',      'pl', false),
     (3099434, 'Danzig',      'de', false),
-    -- Sibiu / Hermannstadt
     (667268,  'Sibiu',       'ro', true),
     (667268,  'Hermannstadt','de', false)
 ON CONFLICT DO NOTHING;
@@ -85,42 +53,52 @@ ON CONFLICT DO NOTHING;
 
 
 @pytest.fixture(scope="session")
-def _seed_place_aliases_sql():
-    """Return the seed SQL for place aliases."""
-    return _SEED_PLACE_ALIASES_SQL
+async def pg_factory():
+    factory = PostgresTestEnvFactory(ROOT / "infra" / "postgres" / "initdb")
+    try:
+        await factory.astart()
+    except Exception as exc:
+        pytest.skip(f"Docker/Postgres test container unavailable: {exc!r}")
+    yield factory
+    factory.stop()
+
+
+@pytest.fixture
+async def pg_env(pg_factory):
+    async with pg_factory.isolated_db() as env:
+        yield env
+
+
+@pytest.fixture
+async def pg_pool(pg_env):
+    async with asyncpg.create_pool(pg_env.dsn, min_size=1, max_size=5) as pool:
+        yield pool
+
+
+@pytest.fixture
+async def migrated_pool(pg_env, monkeypatch):
+    """``pg_env`` upgraded to alembic head, as a pool of the superuser."""
+    cfg = Config(str(ROOT / "apps" / "core_api" / "alembic.ini"))
+    cfg.set_main_option("script_location", str(ROOT / "apps" / "core_api" / "alembic"))
+    monkeypatch.setenv("DIBASO_ALEMBIC_DATABASE_URL", pg_env.dsn)
+    command.upgrade(cfg, "head")
+    async with asyncpg.create_pool(pg_env.dsn, min_size=1, max_size=4) as pool:
+        yield pool
 
 
 @pytest.fixture
 async def seed_place_aliases(pg_env):
-    """Seed minimal DACH place aliases into the test DB.
+    """Minimal DACH place aliases for city exonym resolution (Genf -> GENEVE)."""
+    from dibaso_examples.master_data import _reset_place_alias_cache
 
-    Use this fixture in integration tests that rely on city exonym resolution
-    (e.g. Genf → GENEVE).  Runs after Alembic migrations create the
-    semantic_place / semantic_place_alias tables.
-    """
-    # Reset the module-level cache so that aliases are loaded fresh from THIS test DB.
-    try:
-        from dibaso_examples.master_data import _reset_place_alias_cache
-
-        _reset_place_alias_cache()
-    except ImportError:
-        pass
-
+    _reset_place_alias_cache()
     conn = await pg_env.connect()
     try:
         await conn.execute(_SEED_PLACE_ALIASES_SQL)
     finally:
         await conn.close()
-
     yield
-
-    # Reset again on teardown to avoid leaking into subsequent tests.
-    try:
-        from dibaso_examples.master_data import _reset_place_alias_cache
-
-        _reset_place_alias_cache()
-    except ImportError:
-        pass
+    _reset_place_alias_cache()
 
 
 @pytest.fixture
@@ -138,6 +116,22 @@ async def seed_reference_addresses(pg_env, tmp_path):
 
 
 @pytest.fixture
+def mock_ai_service():
+    """``mock_ai_service(mode)``: an AIRuntimeService answered by the in-process vLLM mock."""
+
+    def make(mode: str = "ok") -> AIRuntimeService:
+        app = create_vllm_openai_mock_app(mode=mode)
+        return AIRuntimeService(
+            service_name="test",
+            provider_factory=lambda _request: provider_from_asgi_app(
+                app=app, api_key="test-key", model_name="mock-model"
+            ),
+        )
+
+    return make
+
+
+@pytest.fixture
 async def ai_demo(monkeypatch):
     """httpx client for agent_api with dev auth and the offline AI demo mock."""
     for key in ("DIBASO_AI_DEMO_MOCK", "DIBASO_ENABLE_DEMO_ENDPOINTS"):
@@ -152,15 +146,14 @@ async def ai_demo(monkeypatch):
 
 @pytest.fixture
 def dev_auth_headers(monkeypatch):
-    """Enable simple dev auth mode and provide a helper for request headers."""
     monkeypatch.setenv("DIBASO_AUTH_MODE", "dev")
 
-    def _make(
+    def make(
         tenant_id: uuid.UUID,
         principal_id: uuid.UUID | None = None,
         principal_type: str = "HUMAN",
         roles: str = "tenant_user,extension_admin",
-    ):
+    ) -> dict[str, str]:
         return {
             "x-dibaso-tenant-id": str(tenant_id),
             "x-dibaso-principal-id": str(principal_id or uuid.uuid4()),
@@ -168,14 +161,12 @@ def dev_auth_headers(monkeypatch):
             "x-dibaso-roles": roles,
         }
 
-    return _make
+    return make
 
 
 @pytest.fixture
 async def tenant_seed(pg_env):
-    """Return a helper that inserts a tenant row under the correct RLS context."""
-
-    async def _seed(tenant_id: uuid.UUID, name: str = "Tenant A") -> None:
+    async def seed(tenant_id: uuid.UUID, name: str = "Tenant A") -> None:
         conn = await pg_env.connect()
         try:
             await conn.execute("SELECT set_config('app.tenant_id', $1, true)", str(tenant_id))
@@ -188,13 +179,4 @@ async def tenant_seed(pg_env):
         finally:
             await conn.close()
 
-    return _seed
-
-
-@pytest.fixture
-async def pg_pool(pg_env):
-    pool = await asyncpg.create_pool(pg_env.dsn, min_size=1, max_size=5)
-    try:
-        yield pool
-    finally:
-        await pool.close()
+    return seed

@@ -1,7 +1,7 @@
 # dibaso_testkit — AGENT CHECKLIST
 
 **Audience:** AI agents first, humans second  
-**Last reviewed:** 2026-03-19
+**Last reviewed:** 2026-12-08
 
 ## Purpose
 
@@ -17,9 +17,8 @@ Guard rails and mandatory checks for changes to dibaso_testkit — testing helpe
 - ensure helpers remain usable without hidden environment assumptions
 
 ## Validation steps
-- `pytest tests/unit -k testkit -v`
-- `pytest tests/unit tests/integration -v` (testkit helpers are used broadly; verify nothing breaks)
-- Verify import: `python -c "from dibaso_testkit import helpers"`
+- `.venv/bin/python -m pytest -m "not integration" -q` (the vLLM mock and suite runner are used by unit tests)
+- `.venv/bin/python -m pytest tests/integration tests/security -m integration -q` (Docker; every `pg_env` test uses the factory)
 
 ## Stop conditions
 - **Stop** if you cannot determine which test suites depend on the helper you are changing.
