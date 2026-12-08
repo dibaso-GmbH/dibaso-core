@@ -1,27 +1,11 @@
-"""Framework vs extension key/code ownership registry (plan 160 E1).
+"""Framework-reserved key/code prefixes and the registry of prefixes extensions own (plan 160 E1).
 
-The framework reserves a fixed set of UI label prefixes and AppError code
-prefixes. Extension catalogs MUST NOT register keys/codes under those
-reserved prefixes — doing so raises ``EXT_FORBIDDEN_PREFIX`` so removable
-extension text can never silently shadow framework text.
-
-Extensions declare the namespace prefixes they own (from their manifest
-``artifacts.i18n.namespace_prefixes``) via :class:`PrefixRegistry`. The
-registry can then attribute any key/code to its owner for telemetry and
-the labels-endpoint ``ownership`` map.
-
-This module imports nothing from :mod:`dibaso_common.errors` at module
-load time to avoid an import cycle (errors -> error_messages -> ownership).
-``AppError`` is imported lazily inside the assertion helpers.
+An extension registering under a framework prefix gets ``EXT_FORBIDDEN_PREFIX``, so removable text never
+shadows framework text. ``AppError`` is imported lazily: errors -> error_messages -> ownership is a cycle.
 """
-
-from __future__ import annotations
 
 from collections.abc import Iterable
 
-# Framework-reserved UI label prefixes. Extension catalogs may not register
-# keys beginning with any of these. Source of truth for plan 152
-# key_naming_convention and plan 160 E1.
 FRAMEWORK_UI_PREFIXES: tuple[str, ...] = (
     "page.",
     "nav.",
@@ -47,7 +31,6 @@ FRAMEWORK_UI_PREFIXES: tuple[str, ...] = (
     "ui.",
 )
 
-# Framework-reserved AppError code prefixes.
 FRAMEWORK_ERROR_PREFIXES: tuple[str, ...] = (
     "AUTH_",
     "AUTHZ_",
@@ -79,17 +62,14 @@ FRAMEWORK_ERROR_PREFIXES: tuple[str, ...] = (
 
 
 def is_framework_ui_key(key: str) -> bool:
-    """True if *key* belongs to a framework-reserved UI namespace."""
-    return any(key.startswith(prefix) for prefix in FRAMEWORK_UI_PREFIXES)
+    return key.startswith(FRAMEWORK_UI_PREFIXES)
 
 
 def is_framework_error_code(code: str) -> bool:
-    """True if *code* belongs to a framework-reserved error namespace."""
-    return any(code.startswith(prefix) for prefix in FRAMEWORK_ERROR_PREFIXES)
+    return code.startswith(FRAMEWORK_ERROR_PREFIXES)
 
 
 def assert_extension_ui_key(key: str, *, owner: str) -> None:
-    """Raise ``EXT_FORBIDDEN_PREFIX`` if an extension registers a framework key."""
     if is_framework_ui_key(key):
         from dibaso_common.errors import AppError
 
@@ -100,7 +80,6 @@ def assert_extension_ui_key(key: str, *, owner: str) -> None:
 
 
 def assert_extension_error_code(code: str, *, owner: str) -> None:
-    """Raise ``EXT_FORBIDDEN_PREFIX`` if an extension registers a framework code."""
     if is_framework_error_code(code):
         from dibaso_common.errors import AppError
 
@@ -111,15 +90,9 @@ def assert_extension_error_code(code: str, *, owner: str) -> None:
 
 
 class PrefixRegistry:
-    """Maps owners to the namespace prefixes they declare ownership of.
-
-    Used by the composition runtime loader to attribute every registered
-    key/code to an owner (framework or a specific extension version) for the
-    labels-endpoint ``ownership`` map and missing-key telemetry.
-    """
+    """Prefix -> owning extension, for the labels ``ownership`` map and missing-key telemetry."""
 
     def __init__(self) -> None:
-        # prefix -> owner. Longest-prefix-wins on lookup.
         self._prefixes: dict[str, str] = {}
 
     def register(self, owner: str, prefixes: Iterable[str]) -> None:
@@ -140,19 +113,15 @@ class PrefixRegistry:
             self._prefixes[prefix] = owner
 
     def owner_for(self, key: str) -> str | None:
-        """Return the owner of *key* by longest declared prefix, else None."""
-        best: tuple[int, str] | None = None
-        for prefix, owner in self._prefixes.items():
-            if key.startswith(prefix) and (best is None or len(prefix) > best[0]):
-                best = (len(prefix), owner)
-        if best is not None:
-            return best[1]
+        """Owner of the longest declared prefix of *key*, else ``framework`` or None."""
+        matches = [prefix for prefix in self._prefixes if key.startswith(prefix)]
+        if matches:
+            return self._prefixes[max(matches, key=len)]
         if is_framework_ui_key(key) or is_framework_error_code(key):
             return "framework"
         return None
 
     def forbidden_in_base(self) -> tuple[str, ...]:
-        """Prefixes declared by extensions that must never appear in base catalogs."""
         return tuple(sorted(self._prefixes))
 
     def clear(self) -> None:

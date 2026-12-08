@@ -1,4 +1,4 @@
-from __future__ import annotations
+"""Keycloak RS256 JWT verification against the realm JWKS (cached for ten minutes)."""
 
 import time
 from collections.abc import Mapping
@@ -8,9 +8,8 @@ from typing import Any
 import httpx
 import jwt
 
-from dibaso_common.observability import log_call
-
 from ..errors import AppError
+from ..observability import log_call
 
 
 @dataclass(frozen=True, slots=True)
@@ -49,7 +48,7 @@ class _OidcCache:
 
         self._issuer = issuer
         self._jwks = jwks
-        self._expires_at = now + 600  # 10 minutes
+        self._expires_at = now + 600
         return issuer, jwks
 
 
@@ -74,12 +73,8 @@ def _select_jwk(token: str, jwks: Mapping[str, Any]) -> Mapping[str, Any]:
 
 @log_call("decode_and_verify_jwt")
 async def decode_and_verify_jwt(token: str, cfg: KeycloakConfig) -> Mapping[str, Any]:
-    """Decode and verify a Keycloak-issued JWT (RS256)."""
     issuer, jwks = await _OIDC_CACHE.get(cfg)
     jwk = _select_jwk(token, jwks)
-
-    options = {"verify_aud": cfg.verify_audience}
-
     try:
         return jwt.decode(
             token,
@@ -87,7 +82,7 @@ async def decode_and_verify_jwt(token: str, cfg: KeycloakConfig) -> Mapping[str,
             algorithms=["RS256"],
             audience=cfg.client_id if cfg.verify_audience else None,
             issuer=issuer,
-            options=options,
+            options={"verify_aud": cfg.verify_audience},
         )
     except Exception as e:
         raise AppError(code="AUTH_INVALID_TOKEN", message=str(e)) from e
