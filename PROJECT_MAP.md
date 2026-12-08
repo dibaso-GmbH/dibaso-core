@@ -95,6 +95,7 @@ Auto-generated AST-derived index of every Python module. Run
 - **`test_master_data_example.py`** — Defines: test_master_data_clean_slate_creates_party_and_location, test_master_data_known_address_links_existing_location, test_master_data_similar_name_new_address_requires_review, test_master_data_swiss_acid_test_finds_existing_match
 - **`test_mcp_workflow_tools_integration.py`** — Integration tests for the MCP workflow tools against real Postgres.
 - **`test_metrics_endpoints.py`** — Defines: test_metrics_endpoint_available, test_mcp_metrics_route_declared_if_dependency_missing
+- **`test_query_catalog_db.py`** — Query catalog against Postgres, called the way its callers call it.
 - **`test_request_context_headers.py`** — Defines: test_health_returns_request_headers_and_metrics_endpoint_available
 - **`test_rls_isolation.py`** — Defines: test_postgres_rls_enforces_tenant_isolation
 - **`test_robot_call_callback.py`** — Integration test for plan 170 I1 — robot_call callback resume + safety.
@@ -183,7 +184,7 @@ Auto-generated AST-derived index of every Python module. Run
 - **`test_pseudo_locale.py`** — Unit tests for the en-XA QA pseudo-locale (plan 165 F0).
 - **`test_query_compiler.py`** — Tests for the query catalog compiler.
 - **`test_query_introspection.py`** — Tests for the query introspection pipeline.
-- **`test_query_runtime.py`** — Tests for query catalog runtime loader and cache.
+- **`test_query_runtime.py`** — Tests for the snapshot-keyed query contract cache.
 - **`test_query_validation.py`** — Tests for query validation (join safety and approval rules).
 - **`test_resource_prompt_catalog.py`** — Unit tests for resource and prompt catalog generators.
 - **`test_retry_policy.py`** — Defines: test_retry_async_retries_retryable
@@ -335,10 +336,9 @@ Auto-generated AST-derived index of every Python module. Run
 ## `libs/dibaso_query_introspection/src/dibaso_query_introspection`
 
 - **`__init__.py`** — dibaso_query_introspection — Metadata scanning for the query catalog pipeline.
-- **`compile_catalog.py`** — Orchestrate metadata scanning from all sources and write compiled catalogs.
-- **`extension_scan.py`** — Scan CCF extension snapshots for extension-owned columns and relationships.
-- **`gateway_scan.py`** — Stub for gateway/contract metadata scanning.
-- **`sqlalchemy_scan.py`** — Scan SQLAlchemy MetaData objects and produce catalog entries.
+- **`compile_catalog.py`** — Merge all metadata scans and write platform.column_catalog / platform.relationship_catalog.
+- **`extension_scan.py`** — Read extension-owned columns and relationships from a CCF snapshot's metadata_patches.
+- **`sqlalchemy_scan.py`** — Scan SQLAlchemy MetaData (Column.info) into column and foreign-key relationship entries.
 
 ## `libs/dibaso_common/src/dibaso_common`
 
@@ -535,7 +535,6 @@ Auto-generated AST-derived index of every Python module. Run
 
 - **`__init__.py`** — dibaso_query_contracts — Pydantic models for the query catalog system.
 - **`models.py`** — Core data models and enumerations for the query catalog system.
-- **`specs.py`** — Source-controlled query specifications (input to the compiler).
 
 ## `libs/dibaso_ai_runtime/src/dibaso_ai_runtime`
 
@@ -558,12 +557,11 @@ Auto-generated AST-derived index of every Python module. Run
 ## `libs/dibaso_query_catalog/src/dibaso_query_catalog`
 
 - **`__init__.py`** — dibaso_query_catalog — Compiler, repository, loader, and cache for the query catalog.
-- **`cache.py`** — In-process snapshot-aware cache for query contracts.
-- **`compiler.py`** — Compile QuerySpecV1 definitions into QueryContract entries for the catalog.
+- **`cache.py`** — Query contract cache keyed by (snapshot_id, query_key); snapshots are immutable, so no TTL.
+- **`compiler.py`** — Compile source-controlled query specs into read-only QueryContract entries.
 - **`env_reference.py`** — CRUD for platform.environment_reference.
-- **`query_helper.py`** — Thin helper for resolving catalog-backed SQL in service code.
-- **`repository.py`** — Async repository for platform.query_catalog CRUD.
-- **`runtime_loader.py`** — High-level API for resolving queries at runtime.
+- **`repository.py`** — platform.query_catalog access and audit trail; every load verifies sql_text against sha256.
+- **`runtime_loader.py`** — Resolve approved query contracts at runtime through a snapshot-keyed cache.
 - **`validation.py`** — Join safety, classification gates, and deterministic approval rules.
 
 ## `libs/dibaso_testkit/src/dibaso_testkit`
