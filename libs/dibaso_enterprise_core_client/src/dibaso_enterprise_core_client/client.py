@@ -18,10 +18,12 @@ from dibaso_common.observability import (
     start_named_span,
 )
 from dibaso_enterprise_core_contracts import (
+    CapabilityDeniedError,
     CapabilityProbeResponse,
     CapabilitySet,
     DocumentIngestRequest,
     DocumentIngestResponse,
+    EnterpriseCoreBoundaryError,
     EnterpriseCoreTimeoutError,
     EvidenceResponse,
     HealthResponse,
@@ -146,6 +148,12 @@ class EnterpriseCoreClient:
             raise EnterpriseCoreConnectionError(f"Connection failed on {operation}: {exc}") from exc
 
         except httpx.HTTPStatusError as exc:
+            if exc.response.status_code == 403:
+                raise CapabilityDeniedError(operation) from exc
+            if exc.response.status_code == 404:
+                raise EnterpriseCoreBoundaryError(
+                    "NOT_FOUND", f"Enterprise Core found nothing on {operation}"
+                ) from exc
             if exc.response.status_code >= 500:
                 self._circuit.record_failure(
                     _PROVIDER,

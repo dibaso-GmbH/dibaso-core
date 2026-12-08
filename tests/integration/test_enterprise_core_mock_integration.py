@@ -2,8 +2,13 @@
 
 from __future__ import annotations
 
+from uuid import uuid4
+
+import enterprise_core_gateway.main as gateway
 import httpx
 import pytest
+from dibaso_common.security.deps import get_security_context
+from dibaso_common.security.security_context import SecurityContext
 from dibaso_enterprise_core_client import EnterpriseCoreClient, EnterpriseCoreConfig
 from dibaso_enterprise_core_contracts import (
     CapabilityName,
@@ -107,3 +112,32 @@ class TestTraceContextPropagation:
         # The client adds headers automatically; we verify it doesn't crash
         health = await ec_client.health()
         assert health.status == "ok"
+
+
+@pytest.mark.parametrize(
+    ("path", "error_mode", "status", "code"),
+    [
+        ("/v1/evidence/doc-nonexistent", None, 404, "NOT_FOUND"),
+        ("/v1/capabilities", "capability_denied", 403, "EC_CAPABILITY_DENIED"),
+        ("/v1/capabilities", "unavailable", 503, "EC_SERVICE_UNAVAILABLE"),
+    ],
+)
+def test_gateway_keeps_upstream_error_meaning(monkeypatch, path, error_mode, status, code):
+    client = EnterpriseCoreClient(EnterpriseCoreConfig(base_url="http://testserver"))
+    client._http = httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=mock_app),
+        base_url="http://testserver",
+        headers={"X-Mock-Error-Mode": error_mode} if error_mode else None,
+    )
+    monkeypatch.setattr(gateway, "_client", client)
+    ctx = SecurityContext(
+        subject="u1",
+        tenant_id=uuid4(),
+        principal_id=uuid4(),
+        principal_type="HUMAN",
+        roles=frozenset(),
+        claims={},
+    )
+    monkeypatch.setitem(gateway.app.dependency_overrides, get_security_context, lambda: ctx)
+    resp = TestClient(gateway.app).get(path)
+    assert (resp.status_code, resp.json()["error"]["code"]) == (status, code)
