@@ -14,7 +14,7 @@
       "observability_ai_runtime",
       "ux_ui_performance"
     ],
-    "files_scanned_count": 660,
+    "files_scanned_count": 672,
     "tools_extracted_count": 272,
     "tools_rejected_count": 3,
     "tools_flagged_count": 6,
@@ -67,6 +67,7 @@
     "apps/core_api/alembic/versions/0010_workflow_task_iteration.py",
     "apps/core_api/alembic/versions/0011_extension_approval_binding.py",
     "apps/core_api/alembic/versions/0012_extension_snapshot_is_active.py",
+    "apps/core_api/alembic/versions/0013_reference_addresses.py",
     "apps/core_api/alembic/versions/20260226_0001_add_notes_to_customer_profile_ext.py",
     "apps/core_api/alembic/versions/20260226_0002_add_linkedin_profile_url_to_customer_profile_ext.py",
     "apps/core_api/alembic/versions/20260226_0003_create_party_bank_accounts_tables.py",
@@ -95,6 +96,7 @@
     "apps/job_worker/src/job_worker/collaboration_jobs.py",
     "apps/job_worker/src/job_worker/contracts.py",
     "apps/job_worker/src/job_worker/main.py",
+    "apps/job_worker/src/job_worker/reference_address_jobs.py",
     "apps/job_worker/src/job_worker/workflow_jobs.py",
     "apps/mcp_server/AGENT_CHECKLIST.md",
     "apps/mcp_server/Dockerfile",
@@ -386,6 +388,16 @@
     "infra/prometheus/README.md",
     "infra/prometheus/alerts/backend-runtime.yml",
     "infra/prometheus/prometheus.yml",
+    "libs/dibaso_address/AGENT_CHECKLIST.md",
+    "libs/dibaso_address/README.md",
+    "libs/dibaso_address/src/dibaso_address/__init__.py",
+    "libs/dibaso_address/src/dibaso_address/importer.py",
+    "libs/dibaso_address/src/dibaso_address/model.py",
+    "libs/dibaso_address/src/dibaso_address/providers/__init__.py",
+    "libs/dibaso_address/src/dibaso_address/providers/ch.py",
+    "libs/dibaso_address/src/dibaso_address/resolver.py",
+    "libs/dibaso_address/src/dibaso_address/sources.py",
+    "libs/dibaso_address/src/dibaso_address/street.py",
     "libs/dibaso_ai_runtime/AGENT_CHECKLIST.md",
     "libs/dibaso_ai_runtime/README.md",
     "libs/dibaso_ai_runtime/src/dibaso_ai_runtime/__init__.py",
@@ -755,8 +767,8 @@
   ],
   "catalog_summary": {
     "tools": 278,
-    "components": 43,
-    "resources": 95,
+    "components": 44,
+    "resources": 97,
     "prompts": 6
   }
 }

@@ -301,6 +301,18 @@
   stable_surfaces: []
   validation_command: ''
   source_file: infra/prometheus/README.md
+- component_id: libs/dibaso_address
+  component_type: lib
+  path: libs/dibaso_address
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-12-08'
+  implementation_scope: public_framework
+  implementation_status: implemented
+  phase: phase_2
+  has_readme: true
+  has_agent_checklist: true
+  stable_surfaces: []
+  validation_command: uv run pytest tests/ -k dibaso_address
+  source_file: libs/dibaso_address/README.md
 - component_id: libs/dibaso_ai_runtime
   component_type: lib
   path: libs/dibaso_ai_runtime
