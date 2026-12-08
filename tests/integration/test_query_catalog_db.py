@@ -8,7 +8,7 @@ from dibaso_common.errors import AppError
 from dibaso_query_catalog.compiler import compile_spec
 from dibaso_query_catalog.repository import insert_compiled, update_status
 from dibaso_query_catalog.runtime_loader import RuntimeLoader
-from dibaso_query_contracts.specs import QuerySpecV1
+from dibaso_query_contracts.models import QuerySpec
 from dibaso_query_introspection.compile_catalog import compile_catalog
 from sqlalchemy import MetaData
 
@@ -55,7 +55,7 @@ async def test_compile_catalog_writes_columns_and_relationships(pg_env):
 async def test_approved_contract_resolves_and_tampering_is_rejected(pg_pool):
     async with pg_pool.acquire() as conn:
         snapshot_id = uuid.UUID(await _snapshot(conn))
-    spec = QuerySpecV1(
+    spec = QuerySpec(
         query_key="test.widget/lookup",
         table_fqn="test.widget",
         sql_template="SELECT 1 WHERE $1::int = 1",
