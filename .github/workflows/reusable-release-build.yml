@@ -1,9 +1,13 @@
-# Reusable release-build — build and verify release zip + docker compose validation.
-# Called by the top-level ci.yml orchestrator and the release.yml workflow.
+# Reusable release build called by ci.yml (version "ci") and release.yml: build and verify the release zip,
+# validate lockfiles and every compose profile, upload the zip as artifact release-zip.
 name: release-build
 
 on:
   workflow_call:
+    inputs:
+      version:
+        type: string
+        default: ci
 
 permissions:
   contents: read
@@ -12,6 +16,8 @@ jobs:
   release-verify:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      VERSION: ${{ inputs.version }}
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5  # v4.3.1
         with:
@@ -25,31 +31,31 @@ jobs:
       - name: Set up uv
         uses: astral-sh/setup-uv@0c5e2b8115b80b4c7c5ddf6ffdd634974642d182  # v5.4.1
 
+      - name: Validate lockfiles
+        run: uv run --no-project --with pyyaml==6.0.3 python scripts/check_lockfiles.py
+
       - name: Build release zip
         run: |
           mkdir -p dist
-          python scripts/package_release.py --src . --output dist/dibaso-core-ci.zip --manifest dist/artifact-manifest.json
+          python scripts/package_release.py --src . --output "dist/dibaso-core-$VERSION.zip" --manifest dist/artifact-manifest.json
 
       - name: Verify release zip
-        run: uv run --no-project --with pyyaml==6.0.3 python scripts/verify_artifact.py dist/dibaso-core-ci.zip
+        run: uv run --no-project --with pyyaml==6.0.3 python scripts/verify_artifact.py "dist/dibaso-core-$VERSION.zip"
 
       - name: Provide .env from .env.example
         run: cp .env.example .env
 
-      - name: Validate docker compose (base)
-        run: docker compose -f compose/docker-compose.yml config --quiet
-
-      - name: Validate docker compose (full profile)
-        run: docker compose -f compose/docker-compose.yml --profile full config --quiet
-
-      - name: Validate docker compose (with-mocks profile)
-        run: docker compose -f compose/docker-compose.yml --profile with-mocks config --quiet
+      - name: Validate docker compose (base, full, with-mocks)
+        run: |
+          docker compose -f compose/docker-compose.yml config --quiet
+          docker compose -f compose/docker-compose.yml --profile full config --quiet
+          docker compose -f compose/docker-compose.yml --profile with-mocks config --quiet
 
       - name: Upload release zip
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
         with:
           name: release-zip
           path: |
-            dist/dibaso-core-ci.zip
+            dist/dibaso-core-${{ inputs.version }}.zip
             dist/artifact-manifest.json
           retention-days: 7

@@ -30,7 +30,7 @@ Garage is a **core** infrastructure dependency — it is started in the basic co
 
 - Docker image: `dxflrs/garage:v2.2.0` (fixed tag, override via `GARAGE_IMAGE`)
 - Network mode: bridge (compose default)
-- Bootstrap mode: single-node (`bootstrap_expect = 1`)
+- Single node: `replication_factor = 1`, layout assigned by `garage-bootstrap`
 
 These defaults are optimized for local development. For multi-node clusters,
 follow Garage upstream deployment guidance (including host networking and
