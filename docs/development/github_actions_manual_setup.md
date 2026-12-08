@@ -125,13 +125,16 @@ default-branch ruleset:
 
 | Required Check Name | Workflow / Job |
 |---------------------|----------------|
-| `ci / ci-python / lint-and-tests` | `reusable-python-ci.yml` → `lint-and-tests` |
-| `ci / ci-python / integration-docker` | `reusable-python-ci.yml` → `integration-docker` |
-| `ci / ci-frontend / frontend` | `reusable-frontend-ci.yml` → `frontend` |
-| `ci / ci-release-build / release-verify` | `reusable-release-build.yml` → `release-verify` |
+| `ci-python / lint-and-tests` | `reusable-python-ci.yml` → `lint-and-tests` |
+| `ci-python / integration-docker` | `reusable-python-ci.yml` → `integration-docker` |
+| `ci-frontend / frontend` | `reusable-frontend-ci.yml` → `frontend` |
+| `ci-release-build / release-verify` | `reusable-release-build.yml` → `release-verify` |
+| `rust-bindings` | `ci.yml` → `rust-bindings` (continue-on-error) |
+| `devel-taxonomy` | `ci.yml` → `devel-taxonomy` |
+| `lint-imports` | `ci.yml` → `lint-imports` (import-linter step continue-on-error) |
+| `scan` | `security.yml` → `scan` |
 
-**Advisory jobs** (not required): `rust-bindings` (continue-on-error),
-`free-threaded-smoke`.
+**Not required:** `free-threaded-smoke`.
 
 ### Important
 Required check names should be **stable**.  

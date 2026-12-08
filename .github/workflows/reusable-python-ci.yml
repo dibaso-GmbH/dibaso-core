@@ -1,5 +1,4 @@
-# Reusable Python CI — lint, unit tests, contract tests, doc checks.
-# Called by the top-level ci.yml orchestrator.
+# Reusable Python CI called by ci.yml: lint, doc checks, unit/contract/security tests, Docker integration tests.
 name: python-ci
 
 on:
@@ -46,46 +45,19 @@ jobs:
 
       - name: Documentation denylist check
         run: |
-          # Fail if any denied pattern appears in active docs.
-          # Excludes: _devel/, docs/history/, _archive, generated outputs, vendored dirs.
-          HITS=0
-          while IFS= read -r pattern; do
-            [[ "$pattern" =~ ^#.*$ || -z "$pattern" ]] && continue
-            FOUND=$(grep -ri --include='*.md' --include='*.yaml' -l "$pattern" . \
-              | grep -v '_devel/' | grep -v '_archive' | grep -v 'docs/history/' \
-              | grep -v 'node_modules' | grep -v 'target/' | grep -v '.venv' \
-              | grep -v 'extracted_skills/' | grep -v 'RELEASE_NOTES.md' || true)
-            if [ -n "$FOUND" ]; then
-              echo "::error::Denied pattern '$pattern' found in: $FOUND"
-              HITS=$((HITS + 1))
-            fi
-          done < scripts/doc_denylist.txt
-          if [ "$HITS" -gt 0 ]; then
-            echo "::error::$HITS denied pattern(s) found in active docs."
-            exit 1
-          fi
+          hits=$(grep -rilf <(grep -Ev '^(#|$)' scripts/doc_denylist.txt) --include='*.md' --include='*.yaml' . \
+            | grep -Ev '_devel/|_archive|docs/history/|node_modules|target/|.venv|extracted_skills/|RELEASE_NOTES.md' || true)
+          if [ -n "$hits" ]; then echo "::error::Pattern from scripts/doc_denylist.txt found in:" $hits; exit 1; fi
 
       - name: Verify infra directories have READMEs
         run: |
-          MISSING=0
-          for dir in infra/*/; do
-            if [ ! -f "${dir}README.md" ]; then
-              echo "::warning::Missing README.md in ${dir}"
-              MISSING=$((MISSING + 1))
-            fi
-          done
-          if [ "$MISSING" -gt 0 ]; then
-            echo "::error::$MISSING infra/ subdirectory(ies) missing README.md"
-            exit 1
-          fi
+          missing=$(for d in infra/*/; do [ -f "${d}README.md" ] || echo "$d"; done)
+          if [ -n "$missing" ]; then echo "::error::infra/ directories without README.md:" $missing; exit 1; fi
 
       - name: Pytest (unit)
         run: >-
           uv run pytest -q -m "not integration"
           --deselect tests/security/test_agent_shell_live_docker.py::test_docker_sandboxrunner_runsc_required
-
-      - name: Contract compliance tests
-        run: uv run pytest tests/contracts -q
 
       - name: Verify skill registry freshness
         run: uv run python scripts/verify_skill_registry.py
@@ -116,7 +88,7 @@ jobs:
           enable-cache: true
           cache-dependency-glob: "uv.lock"
 
-      - name: Sync Python workspace (frozen, skip Rust bindings)
+      - name: Sync Python workspace (frozen)
         run: uv sync --frozen --all-packages
 
       - name: Install optional test deps
@@ -131,10 +103,6 @@ jobs:
             --cov=libs --cov=apps \
             --cov-report=term-missing \
             --cov-report=html:coverage-html
-        # TODO: Add --cov-fail-under=<threshold> after first run establishes baseline.
-
-      - name: Enterprise Core boundary tests
-        run: uv run pytest tests/integration -k enterprise_core -q --timeout=60
 
       - name: Upload coverage report
         if: always()
