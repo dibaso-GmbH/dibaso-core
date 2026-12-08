@@ -1,3 +1,4 @@
+import json
 import uuid
 
 import pytest
@@ -8,6 +9,7 @@ from dibaso_common.observability import (
 )
 
 
+@pytest.mark.integration
 @pytest.mark.asyncio
 async def test_write_audit_event_persists_trace(pg_env, tenant_seed):
     tenant_id = uuid.uuid4()
@@ -30,7 +32,7 @@ async def test_write_audit_event_persists_trace(pg_env, tenant_seed):
             tenant_id,
         )
         assert row["trace_id"] == "trace-test"
-        assert row["payload"]["request_id"] == "req-test"
+        assert json.loads(row["payload"])["request_id"] == "req-test"
     finally:
         clear_request_context()
         await conn.close()

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import uuid
 
+import asyncpg
 import pytest
 from dibaso_common.security.security_context import SecurityContext
 from dibaso_ui_runtime import AliasService
@@ -86,21 +87,21 @@ async def test_alias_upsert_replaces_new_value(pg_pool, tenant_seed) -> None:
 
 @pytest.mark.integration
 @pytest.mark.asyncio
-async def test_alias_rls_isolates_tenants(pg_pool, tenant_seed) -> None:
+async def test_alias_rls_isolates_tenants(pg_env, tenant_seed) -> None:
     tenant_a = uuid.uuid4()
     tenant_b = uuid.uuid4()
     await tenant_seed(tenant_a)
     await tenant_seed(tenant_b)
-    svc = AliasService(pg_pool)
-    await svc.record(
-        _ctx(tenant_a, uuid.uuid4()),
-        entity="customer",
-        alias_kind="business_key",
-        old_value="SHARED",
-        new_value="A-NEW",
-    )
-    # Tenant B should not see Tenant A's alias.
-    resolved = await svc.resolve(
-        _ctx(tenant_b, uuid.uuid4()), entity="customer", old_value="SHARED"
-    )
+    async with asyncpg.create_pool(pg_env.dsn, server_settings={"role": "dibaso_app"}) as pool:
+        svc = AliasService(pool)
+        await svc.record(
+            _ctx(tenant_a, uuid.uuid4()),
+            entity="customer",
+            alias_kind="business_key",
+            old_value="SHARED",
+            new_value="A-NEW",
+        )
+        resolved = await svc.resolve(
+            _ctx(tenant_b, uuid.uuid4()), entity="customer", old_value="SHARED"
+        )
     assert resolved is None

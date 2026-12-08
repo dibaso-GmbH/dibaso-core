@@ -807,7 +807,7 @@ source = { editable = "libs/dibaso_rust_bindings" }
 [[package]]
 name = "dibaso-testkit"
 version = "0.1.0"
-source = { virtual = "libs/dibaso_testkit" }
+source = { editable = "libs/dibaso_testkit" }
 dependencies = [
     { name = "asyncpg" },
     { name = "fastapi" },

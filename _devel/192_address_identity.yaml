@@ -1,0 +1,107 @@
+# 192 — Address identity: a general, country-pluggable reference resolver
+#
+# Why: with dibaso-testkit installed (plan 191 B0), 6 master-data integration
+# tests fail. User 2026-12-03: the tests are the spec; a failure is a bug.
+# Causes: given names have no phonetic tier (Rainer vs Reiner scores 0), and
+# location identity is a SHA-256 of the literal street, so
+# "Rhonestrasse 14, Genf" and "Rue du Rhône 14, Genève" are two locations.
+# User 2026-12-08: the first draft (Swiss only) is not good; it must be a
+# general tool with reference data per country; check DE, AT, CH (FR, CZ optional).
+#
+# Research 2026-12-03 and 2026-12-08 (sources in the chat). Nothing built or run.
+
+status: NOT_STARTED
+approved: "User 2026-12-08: general design approved (Q1); Germany uses Deutsche Post Direkt DATAFACTORY, bought later, so everything is built and tested against sample and mock data first (Q2); B0 merged with the 6 matching tests as strict xfail (Q3)."
+created: 2026-12-03
+revised: 2026-12-08
+blocks: "_devel/191_post_ci_cleanup.yaml B0 (4 of the 6 failing tests)"
+
+reference_data:
+  CH:
+    source: "swisstopo, Amtliches Verzeichnis der Gebäudeadressen"
+    open: "yes, free of charge"
+    licence: "free geodata terms of swisstopo (attribution to check)"
+    update: "daily"
+    format: "CSV, FileGDB, INTERLIS; api3.geo.admin.ch find (50 hits per call)"
+    address_id: "ADR_EGAID (address), STR_ESID (street), BDG_EGID (building)"
+    fields: "STN_LABEL (all official names, multilingual separated by /), STN_LANGUAGE de/fr/it/rm, ADR_NUMBER, ZIP_LABEL, COM_FOSNR, LV95 coordinates"
+    verified: "live API: Rue du Rhône 1204 Genève = ESID 10115978; Rhonestrasse: 0 hits"
+  AT:
+    source: "BEV, Österreichisches Adressregister, Adresse Relationale Tabellen (Stichtagsdaten)"
+    open: "yes, 'unentgeltlich'"
+    licence: "CC BY 4.0, notice '© Österreichisches Adressregister, Stichtagsdaten vom TT.MM.JJJJ'"
+    update: "twice a year (1 April, 1 October); postcode areas quarterly"
+    format: "CSV in ZIP (~95 MB); Straßen-, Gemeinde-, Ortschaftsverzeichnis free"
+    address_id: "Adresscode (7-digit, unique for every address) + Subcode per building"
+    fields_to_verify: "street name, street key, house number, PLZ, Ortschaft, Gemeindekennziffer: in the BEV interface description PDF (not read yet); bilingual names (Carinthia, Burgenland) not verified"
+  DE:
+    source: "no open national register. HK-DE (BKG / ZSHH) is licensed: free only for federal authorities"
+    open: "partial: 15 of 16 Länder publish house coordinates (Bayern only through basemap.de); basemap.de 'Adresse' covers all 16 Länder with 22.75 M points"
+    licence: "per Land: dl-de/zero-2.0 (NW, HE), dl-de/by-2.0 (BW, BE, BB, HH, RP, SL, SN, ST, TH), CC BY 4.0 (HB, NI, SH, basemap.de)"
+    update: "per Land, mostly yearly to half-yearly"
+    address_id: "none nationwide in open data; basemap.de has street, house number, Ort and coordinates but no postcode, no municipality key, no object ID"
+    postcode: "only 8 Länder include it (BE, BB, HB, HH, NW, SH, SL, SN); postal data is Deutsche Post's"
+    consequence: "Germany needs a derived identity (Land + municipality + official street name + house number) and a postcode-to-locality bridge that is not official open data"
+  FR:
+    source: "Base Adresse Nationale (BAN)"
+    open: "yes"
+    licence: "Licence Ouverte / Open Licence 2.0 (attribution)"
+    update: "daily, files per département"
+    format: "CSV (;), Addok, BAL; API Adresse (search, reverse)"
+    address_id: "id = clé d'interopérabilité (BAL format); id_fantoir for the street"
+    fields: "numero, rep, nom_voie, code_postal, code_insee, nom_commune, lon/lat"
+    note: "no alternative-language street names in the CSV schema"
+  CZ:
+    source: "ČÚZK, RÚIAN address points"
+    open: "yes, free, no registration"
+    licence: "CC BY 4.0"
+    update: "monthly (1st of the month)"
+    format: "CSV (;, UTF-8) nationwide ZIP or per municipality, ATOM download"
+    address_id: "Kód ADM (address point code)"
+    note: "binding (reference) data only through ISZR; the open export is not binding. Postcode field not verified yet"
+  others: "Fallback: today's normalized hash. OpenStreetMap / OpenAddresses cover more countries but ODbL is share-alike for derived databases: legal review before any use."
+
+sourcing:
+  principle: "Open sources are fetched by the import job itself (attribution recorded per load). Bought data is licensed per company, usually for internal use only, so the platform never ships it: each deployment brings its own licence and credentials and the provider adapter imports from there (bring your own licence)."
+  CH: "No purchase needed: swisstopo (free, daily) plus optionally the Swiss Post 'Street directory with sorting data' (free with a business account, refreshed every 14 days, adds postal sorting data)."
+  AT: "BEV relational tables free twice a year. Fresher data: BEV paid update contracts, or Post AG ADRESS DATA (licence tiers: up to 20 named users, company, group; price per offer)."
+  FR: "No purchase needed: BAN, daily."
+  CZ: "No purchase needed: RÚIAN, monthly."
+  DE:
+    zshh_hk_de: "Official HK-DE from ZSHH (LDBV Bayern) for all 16 Länder in one text file, incl. postal enrichment; private companies may license it; from 6,000 EUR, final fee by intended use; full set plus delta twice a year. Contact zshh@ldbv.bayern.de."
+    deutsche_post_direkt: "DATAFACTORY (postcode and complete street directory, STREETCODE with municipality key): updated monthly, internal-use licence, price on request (Troisdorf). Closes the postcode-to-street gap."
+    aggregators: "AZ Direct street and building dataset, GeoPostcodes (247 countries, weekly updates, yearly subscription), Precisely, Informatica (monthly DE reference data): one contract for several countries possible; house-number coverage, licence scope and price need quotes."
+    decision: "Deutsche Post Direkt DATAFACTORY (user 2026-12-08), licensed later; open Länder data and basemap.de stay available for coordinates. Until the licence exists, the DE provider runs on a mock source (see data_sources)."
+  maintenance: "One scheduled import per provider at the source cadence (CH daily, FR daily, CZ monthly, AT half-yearly, DE monthly / half-yearly); delta where offered, otherwise full load and diff. Each load records source, licence, as_of and row counts. Addresses that disappear are marked retired, never deleted, because locations reference them; a retired address on an active location raises a steward task."
+
+design:
+  principle: "Location identity comes from official reference data where it exists; the resolver is the same for every country, only the provider differs. No LLM on the identity path (AI proposes, deterministic gates decide)."
+  provider_contract:
+    - "One provider per country implements: download(as_of) -> rows in one normalized shape: country, ref_address_id, ref_street_id (nullable), street names with language, house number, postcode (nullable), locality, municipality code (nullable), coordinates, source, licence, as_of."
+    - "Providers CH, AT, FR, CZ map their official IDs; DE derives ref_address_id from Land + municipality + official street name + house number, merged from the Land sources and basemap.de, and marks the key as derived."
+    - "Import job in job_worker loads mdm.ref_street / mdm.ref_address per country (global tables, not tenant data), records source, licence and as_of per load, and never runs on the request path. Reference data is never committed to the repo."
+  resolver:
+    - "Input: country, postcode, locality, street, number. Candidate streets: same postcode (or same locality/municipality where the country has no postcode in its data, as DE in 8 Länder)."
+    - "Match steps: (1) exact on any official name, (2) language-neutral street key: compound split, street-type classes per language (STREET, LANE, PATH, SQUARE, AVENUE, QUAY; lexicon per language de/fr/it/rm/cs/...), articles dropped, place-adjective folding; the key only selects among official names of the candidate area. Then the house number."
+    - "Exactly one result -> address_ref '<CC>:<ref_address_id>'. None or several -> unresolved: keep today's address_hash and send same-area near-matches to steward review."
+    - "Later, optional: AI proposals (AIRuntimeService) for unresolved addresses, approved by a steward into a tenant-scoped mdm.street_alias that the resolver then uses."
+  data_sources:
+    - "Every provider reads through one source interface with three kinds, chosen per country in settings: sample (repo fixtures), open (fetched from the public URL), licensed (fetched from a customer-configured location with that customer's credentials). The import job, the tables and the resolver never know which kind ran."
+    - "sample: a small, hand-written, synthetic dataset per provider in the provider's own raw layout, checked into tests/fixtures/reference_addresses/<cc>/ with a README stating it is synthetic. No row is copied from a licensed source; open-data rows are used only where the licence allows redistribution with attribution (recorded in the README). It covers the 6 xfail tests and the street-key cases."
+    - "DE before purchase: the DATAFACTORY adapter is written against a mock DATAFACTORY file whose layout is defined in the repo (fields: PLZ, Ort, Ortsteil, Strasse, Hausnummernbereich, AGS, Strassenschluessel) and marked 'assumed layout'. A layout test pins it. On purchase, the real record description from Deutsche Post Direkt replaces the assumed layout; only the parser and the pinned layout test change, the provider contract and everything after it stay."
+    - "Ask Deutsche Post Direkt for the record description and a sample file before buying; if they provide one, it replaces the assumed layout earlier (kept out of the repo if its licence forbids redistribution, then the test reads it from a local path and skips in CI)."
+    - "A mock provider server is not needed: sources are files; the licensed kind is a file location plus credentials, exercised in tests with a local file."
+  given_names: "_given_name_factor gets a phonetic tier: same token count and equal Cologne codes per token -> 0.9. Language-specific phonetics for non-German names is a follow-up."
+  persisted_hashes: "Expand / dual-write / backfill / contract: add mdm.location.address_ref (partial UNIQUE per tenant), write both, backfill in batches in job_worker, locations that resolve to the same ref become steward merge reviews (never automatic), address_hash stays for unresolved addresses."
+  tests: "Integration tests load the sample sources through the real import job (no hand-inserted reference rows), so the import path is tested too; stewardship API tests also get seed_place_aliases; expected outcomes unchanged; the strict xfail markers are removed as each phase makes its tests pass. Unit tests per provider parser against its sample file, and for the street key."
+
+phases:
+  P1: "Given-name phonetic tier (can ship with 191 B0)."
+  P2: "Source interface (sample / open / licensed), provider contract, reference tables, import job, resolver, address_ref expand + dual-write; provider CH on sample data, open source switchable; the 4 address tests pass."
+  P3: "Providers AT, FR, CZ on sample data, open sources switchable."
+  P4: "Provider DE: DATAFACTORY adapter on the mock file with the assumed layout, derived key, postcode bridge; open Länder / basemap.de for coordinates after a licence review per Land."
+  P4b: "After purchase: replace the assumed layout with the real record description, run the import against the licensed file, compare counts and a sample of resolutions with the mock-based expectations."
+  P5: "Backfill with steward merge reviews; optional AI alias proposals."
+
+open_questions:
+  Q4: "When Deutsche Post Direkt is contacted: ask for the DATAFACTORY record description and a sample file now (free, makes P4 exact) or only at purchase?"

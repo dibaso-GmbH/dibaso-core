@@ -44,7 +44,13 @@ from dibaso_examples.ui_action_flows import (
 from dibaso_examples.ui_action_flows import (
     set_pool as set_ui_action_flows_pool,
 )
-from dibaso_ui_runtime import bootstrap_ui_runtime
+from dibaso_ui_runtime import (
+    OmnibarService,
+    UiDiffOverlay,
+    assert_no_route_collisions,
+    bootstrap_ui_runtime,
+    build_omnibar_router,
+)
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -77,6 +83,16 @@ _ACTIVE_EXTENSION_MANIFESTS = [
 ]
 
 
+def mount_ui_runtime(app: FastAPI, pool) -> UiDiffOverlay:
+    router, registry, overlay = bootstrap_ui_runtime(pool=pool)
+    omnibar = OmnibarService(pool)
+    register_ui_entities(registry, pool=pool, omnibar=omnibar)
+    app.include_router(router)
+    app.include_router(build_omnibar_router(omnibar))
+    assert_no_route_collisions(app)
+    return overlay
+
+
 @asynccontextmanager
 @log_call("lifespan")
 async def lifespan(app: FastAPI):
@@ -95,23 +111,7 @@ async def lifespan(app: FastAPI):
     set_settings_pool(_pool)
     set_workflow_pool(_pool)
 
-    # Generic entity UI runtime owns the /v1/ui/* surface end-to-end.
-    # Domain plugins (e.g. customer) register their schema / reader /
-    # writer / rename / delete / omnibar resolvers via
-    # register_ui_entities(). assert_no_route_collisions() hard-fails
-    # if any plugin attempts to re-register the same (method, path).
-    from dibaso_ui_runtime import (
-        OmnibarService,
-        assert_no_route_collisions,
-        build_omnibar_router,
-    )
-
-    _ui_router, _ui_registry, _ui_overlay = bootstrap_ui_runtime(pool=_pool)
-    _omnibar = OmnibarService(_pool)
-    register_ui_entities(_ui_registry, pool=_pool, omnibar=_omnibar)
-    app.include_router(_ui_router)
-    app.include_router(build_omnibar_router(_omnibar))
-    assert_no_route_collisions(app)
+    _ui_overlay = mount_ui_runtime(app, _pool)
 
     # Materialise the active extension set's UI labels + AppError messages
     # from their package manifests (plan 160 E6). Lifecycle isolation: these
