@@ -1,4 +1,4 @@
-from __future__ import annotations
+"""edge_gateway — scaffold for the edge/robotics integration surface; dispatch is a stub."""
 
 from contextlib import asynccontextmanager
 
@@ -38,8 +38,6 @@ app = FastAPI(
 )
 register_exception_handlers(app)
 app.add_middleware(RequestContextMiddleware, service_name=SERVICE_NAME)
-# edge-gateway is not publicly routed through Caddy yet, but wired
-# for future-proofing. HTTPSRedirectMiddleware is harmless on internal-only traffic.
 configure_http_security(app)
 
 

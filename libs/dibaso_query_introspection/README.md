@@ -11,8 +11,7 @@ This library scans metadata sources and produces `ColumnCatalogEntry` and `Relat
 
 - **sqlalchemy_scan** (`sqlalchemy_scan.py`): Scans SQLAlchemy `MetaData` objects (framework + example), reads `Column.info` dicts, emits catalog entries.
 - **extension_scan** (`extension_scan.py`): Scans CCF extension snapshots for extension-owned columns and relationships.
-- **gateway_scan** (`gateway_scan.py`): Stub for future gateway contract metadata scanning.
-- **compile_catalog** (`compile_catalog.py`): Orchestrator that merges all scan sources, deduplicates, validates, and writes to `platform.column_catalog` / `platform.relationship_catalog`.
+- **compile_catalog** (`compile_catalog.py`): Merges the SQLAlchemy and extension scans, deduplicates, and writes to `platform.column_catalog` / `platform.relationship_catalog`.
 
 ## Dependencies
 
