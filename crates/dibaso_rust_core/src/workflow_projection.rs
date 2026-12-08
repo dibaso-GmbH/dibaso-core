@@ -23,8 +23,6 @@ pub struct EventRow {
     pub event_type: String,
     pub node_key: Option<String>,
     #[serde(default)]
-    pub attempt_no: i64,
-    #[serde(default)]
     pub error_code: Option<String>,
 }
 
@@ -98,10 +96,8 @@ pub fn project_events(events_json: &str) -> Result<String, serde_json::Error> {
         let Some(nk) = e.node_key.as_ref() else { continue };
         if let Some(status) = event_to_status(&e.event_type) {
             task_statuses.insert(nk.clone(), status.to_string());
-            if let Some(code) = e.error_code.as_ref() {
-                if !code.is_empty() {
-                    last_error_codes.insert(nk.clone(), code.clone());
-                }
+            if let Some(code) = e.error_code.as_ref().filter(|c| !c.is_empty()) {
+                last_error_codes.insert(nk.clone(), code.clone());
             } else {
                 last_error_codes.remove(nk);
             }
@@ -148,5 +144,14 @@ mod tests {
         let s = project_events(events).unwrap();
         assert!(s.contains("\"X1\""));
         assert!(s.contains("\"final_run_status\":\"FAILED\""));
+    }
+
+    #[test]
+    fn empty_error_code_clears_and_attempt_no_is_ignored() {
+        let events = r#"[
+            {"event_seq":1,"event_type":"TASK_FAILED","node_key":"a","error_code":"X1"},
+            {"event_seq":2,"event_type":"TASK_QUEUED","node_key":"a","error_code":"","attempt_no":null}
+        ]"#;
+        assert!(project_events(events).unwrap().contains("\"last_error_codes\":{}"));
     }
 }

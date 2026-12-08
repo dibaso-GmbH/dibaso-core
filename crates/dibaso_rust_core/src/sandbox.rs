@@ -21,8 +21,11 @@ pub struct SandboxViolation {
     pub detail: String,
 }
 
-static IMPORT_RE: Lazy<Regex> =
-    Lazy::new(|| Regex::new(r"^\s*(?:import\s+([\w\.]+)|from\s+([\w\.]+)\s+import)").unwrap());
+static IMPORT_RE: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(r"^\s*(?:import\s+([\w.]+(?:\s+as\s+\w+)?(?:\s*,\s*[\w.]+(?:\s+as\s+\w+)?)*)|from\s+([\w.]+)\s+import)")
+        .unwrap()
+});
+static MODULE_RE: Lazy<Regex> = Lazy::new(|| Regex::new(r"(?:^|,)\s*([\w.]+)").unwrap());
 
 /// Scan `source` for violations. The caller passes the same configuration
 /// the Python implementation uses.
@@ -43,15 +46,14 @@ pub fn scan_source(
         }
 
         // Imports
-        if let Some(caps) = IMPORT_RE.captures(line) {
-            let module = caps.get(1).or_else(|| caps.get(2));
-            if let Some(m) = module {
-                let mod_name = m.as_str();
+        if let Some(group) = IMPORT_RE.captures(line).and_then(|caps| caps.get(1).or_else(|| caps.get(2))) {
+            for module in MODULE_RE.captures_iter(group.as_str()).filter_map(|caps| caps.get(1)) {
+                let mod_name = module.as_str();
                 let root = mod_name.split('.').next().unwrap_or(mod_name);
                 if forbidden_imports.iter().any(|f| f == mod_name || f == root) {
                     out.push(SandboxViolation {
                         line: lineno,
-                        col: line.find(mod_name).unwrap_or(0),
+                        col: group.start() + module.start(),
                         rule: "forbidden-import".into(),
                         detail: format!("import {mod_name}"),
                     });
@@ -140,6 +142,12 @@ mod tests {
         let src = "f = open('x')";
         let v = scan_source(src, &[], &[], &["open".into()]);
         assert_eq!(v.len(), 1);
+    }
+
+    #[test]
+    fn finds_every_module_of_a_multi_import() {
+        let v = scan_source("import os, random as r", &["random".into()], &[], &[]);
+        assert_eq!((v.len(), v[0].col, v[0].detail.as_str()), (1, 11, "import random"));
     }
 
     #[test]
