@@ -45,7 +45,7 @@ class TestStatusEnums:
         assert len(AssigneeKind) == 4
 
     def test_source_kind_count(self):
-        assert len(SourceKind) == 3
+        assert len(SourceKind) == 4
 
     def test_status_values_are_strings(self):
         assert WorkflowRunStatus.QUEUED == "QUEUED"

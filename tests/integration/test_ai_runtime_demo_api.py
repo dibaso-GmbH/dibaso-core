@@ -20,6 +20,7 @@ sys.path.extend(
 
 os.environ.setdefault("DIBASO_AUTH_MODE", "dev")
 os.environ.setdefault("DIBASO_AI_DEMO_MOCK", "1")
+os.environ.setdefault("DIBASO_ENABLE_DEMO_ENDPOINTS", "1")
 
 from agent_api.main import app
 

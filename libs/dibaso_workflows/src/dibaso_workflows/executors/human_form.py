@@ -25,7 +25,7 @@ from typing import Any
 from dibaso_common.observability import log_call
 from dibaso_common.security.security_context import SecurityContext
 
-from dibaso_workflows.contracts.statuses import TaskStatus
+from dibaso_workflows.contracts.statuses import SourceKind, TaskStatus
 from dibaso_workflows.executors.base import ExecutorResult, TaskExecutor
 
 
@@ -46,9 +46,9 @@ class HumanFormExecutor(TaskExecutor):
         run_input = envelope.get("run_input") if isinstance(envelope, dict) else None
         mode = (mapping or {}).get("mode")
         if mode == "approval":
-            if (run_input or {}).get("auto_approve") is True:
-                # System-satisfied approval: completes immediately with a
-                # SYSTEM decision so the approval gateway routes onward.
+            if (run_input or {}).get("auto_approve") is True and task.get(
+                "source_kind"
+            ) == SourceKind.PLATFORM:
                 return ExecutorResult(
                     output_json={
                         "decision": "approved",

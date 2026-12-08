@@ -87,6 +87,7 @@ class SourceKind(StrEnum):
     CORE = "CORE"
     EXTENSION = "EXTENSION"
     TENANT = "TENANT"
+    PLATFORM = "PLATFORM"
 
 
 # ---------------------------------------------------------------------------

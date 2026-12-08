@@ -72,6 +72,7 @@
   "WF_CEL_EVALUATION_FAILED": "CEL-Ausdruck '{expression}' konnte nicht ausgewertet werden: {detail}",
   "WF_SYSTEM_STEP_PURPOSE_MISSING": "Dem System-Schritt fehlt ein 'purpose' in seiner Eingabezuordnung.",
   "WF_SYSTEM_STEP_PURPOSE_UNKNOWN": "Für den Zweck '{purpose}' ist kein System-Schritt-Handler registriert. Verfügbar: {available}.",
+  "WF_SYSTEM_STEP_PLATFORM_ONLY": "Der System-Schritt '{purpose}' läuft nur in Plattform-Workflows.",
   "WF_APPROVAL_SELF_APPROVAL_FORBIDDEN": "Der Antragsteller darf seinen eigenen Antrag nicht freigeben (Funktionstrennung).",
   "WF_DUPLICATE_NODE": "Doppelter node_key: '{key}'.",
   "WF_INVALID_EDGE_SOURCE": "Kante from_node '{node}' nicht in Knoten.",

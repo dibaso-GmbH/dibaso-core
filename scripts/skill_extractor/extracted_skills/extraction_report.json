@@ -14,7 +14,7 @@
       "observability_ai_runtime",
       "ux_ui_performance"
     ],
-    "files_scanned_count": 682,
+    "files_scanned_count": 683,
     "tools_extracted_count": 272,
     "tools_rejected_count": 3,
     "tools_flagged_count": 6,
@@ -212,6 +212,7 @@
     "docs/agents/skills/frontend_i18n_pattern.md",
     "docs/agents/skills/lessons_learned_discipline.md",
     "docs/agents/skills/rust_bindings_pattern.md",
+    "docs/agents/skills/senior_minimal_code.md",
     "docs/agents/skills/ui_rendering_verification.md",
     "docs/agents/skills/workflow_engine_pattern.md",
     "docs/architecture/README.md",

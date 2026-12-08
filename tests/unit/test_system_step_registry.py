@@ -102,3 +102,14 @@ async def test_clear_system_steps_isolates():
 
 async def _async(value):
     return value
+
+
+async def test_platform_only_purpose_refuses_non_platform_runs() -> None:
+    register_system_step("p", lambda *, task_input, pool, ctx: _async({}), platform_only=True)
+    task = _task("p") | {"source_kind": "CORE"}
+    with pytest.raises(AppError) as exc:
+        await SystemStepExecutor().execute(task=task, run={}, context={}, pool=None, ctx=None)
+    assert exc.value.code == "WF_SYSTEM_STEP_PLATFORM_ONLY"
+    task["source_kind"] = "PLATFORM"
+    result = await SystemStepExecutor().execute(task=task, run={}, context={}, pool=None, ctx=None)
+    assert result.output_json == {}

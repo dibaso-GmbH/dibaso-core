@@ -34,8 +34,6 @@ class PlanRequest(BaseModel):
 class ActivateRequest(BaseModel):
     bundle_id: str
     bundle_version: str | None = None
-    tenant_id: str | None = None
-    activated_by: str | None = None
 
 
 @router.get("/packages")
@@ -126,8 +124,8 @@ async def activate(
     except (ValueError, AppError) as e:
         raise AppError("COMP_BUNDLE_ERROR", meta={"detail": str(e)}) from e
 
-    tenant_id = body.tenant_id or (str(ctx.tenant_id) if ctx.tenant_id else None)
-    activated_by = body.activated_by or (str(ctx.principal_id) if ctx.principal_id else None)
+    tenant_id = str(ctx.tenant_id) if ctx.tenant_id else None
+    activated_by = str(ctx.principal_id) if ctx.principal_id else None
 
     async with rls_connection(_pool, ctx) as conn:
         activation = await activate_bundle(
@@ -188,6 +186,7 @@ async def activate(
             idempotency_key=str(activation_id),
             primary_resource_urn=f"urn:dibaso:extension-activation:{activation_id}",
             created_by=activated_by,
+            platform=True,
         )
     except AppError:
         raise

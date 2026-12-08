@@ -255,7 +255,9 @@ Auto-generated AST-derived index of every Python module. Run
 
 - **`test_composition_api_security.py`** — Defines: test_plan_requires_auth_when_keycloak_mode_enabled, test_activate_requires_admin_role_even_in_dev_mode, test_plan_returns_versioned_extension_refs_in_dev_mode
 - **`test_core_api_health.py`** — Defines: test_health
+- **`test_cpu_demo_guard.py`** — The CPU debug route needs a principal and bounds its input.
 - **`test_push_api.py`** — Defines: FakeConn, _dev_auth, test_public_key_endpoint_reports_disabled_without_vapid, test_register_push_subscription_persists_current_principal_subscription, test_send_test_push_notification_deletes_expired_subscriptions
+- **`test_robot_callback_signature.py`** — Robot callbacks without a configured secret are accepted in dev auth mode only.
 - **`test_settings_api.py`** — Defines: FakeConn, FakeAdmin, _dev_auth, _reset_settings_state, test_get_settings_returns_profile_and_preferences
 
 ## `apps/core_api/alembic`
@@ -295,7 +297,7 @@ Auto-generated AST-derived index of every Python module. Run
 ## `apps/agent_api/src/agent_api`
 
 - **`__init__.py`** — _(no module docstring or top-level definitions)_
-- **`ai_runtime_demo.py`** — Defines: AIDemoRequest, build_demo_service, ai_demo_chat, ai_demo_stream
+- **`ai_runtime_demo.py`** — Defines: _demo_enabled, AIDemoRequest, build_demo_service, ai_demo_chat, ai_demo_stream
 - **`customer_bundle_redesign.py`** — Defines: BundlePromptRequest, redesign_customer_bundle_from_prompts
 - **`customer_linkedin_redesign.py`** — Defines: RedesignPromptRequest, redesign_customer_linkedin_from_prompt
 - **`customer_notes_redesign.py`** — Defines: RedesignPromptRequest, redesign_customer_notes_from_prompt
@@ -306,6 +308,7 @@ Auto-generated AST-derived index of every Python module. Run
 ## `apps/agent_api/tests`
 
 - **`test_agent_api_health.py`** — Defines: test_health
+- **`test_ai_demo_gate.py`** — Demo routes: off unless DIBASO_ENABLE_DEMO_ENDPOINTS, authenticated when on.
 
 ## `apps/enterprise_core_gateway/src/enterprise_core_gateway`
 

@@ -187,7 +187,8 @@ async def test_handler_dispatch_through_executor():
         "lifecycle": {"has_uninstall_path": True},
     }
     result = await SystemStepExecutor().execute(
-        _task("extension.static_admission", {"admission_facts": facts}),
+        _task("extension.static_admission", {"admission_facts": facts})
+        | {"source_kind": "PLATFORM"},
         {},
         {},
         None,
