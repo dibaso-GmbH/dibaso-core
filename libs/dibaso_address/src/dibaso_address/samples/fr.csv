@@ -1,0 +1,10 @@
+id;id_fantoir;numero;rep;nom_voie;code_postal;code_insee;nom_commune;code_insee_ancienne_commune;nom_ancienne_commune;x;y;lon;lat;type_position;alias;nom_ld;libelle_acheminement;nom_afnor;source_position;source_nom_voie;certification_commune;cad_parcelles
+75102_7930_00010_b;75102_7930;10;B;Rue du Quatre Septembre;75002;75102;Paris 2e Arrondissement;;;651424.8;6863478.95;2.337804;48.869505;parcelle;;;PARIS;RUE DU QUATRE SEPTEMBRE;commune;commune;1;75102000AG0133
+75102_7930_00010;75102_7930;10;;Rue du Quatre Septembre;75002;75102;Paris 2e Arrondissement;;;651467.19;6863460.03;2.338384;48.869338;parcelle;;;PARIS;RUE DU QUATRE SEPTEMBRE;commune;commune;1;75102000AF0067
+75109_4485_00040;75109_4485;40;;Boulevard Haussmann;75009;75109;Paris 9e Arrondissement;;;651034.37;6863893.01;2.332434;48.873199;parcelle;;;PARIS;BOULEVARD HAUSSMANN;commune;commune;1;75109000AP0001
+67546_0080_00001;67546_0080;1;;Rue Principale;67670;67546;Wittersheim;;;1042132;6863709.55;7.658958;48.782611;entrée;;;WITTERSHEIM;RUE PRINCIPALE;commune;commune;1;67546000030074
+67516_0180_00001;67516_0180;1;;Rue Principale;67670;67516;Waltenheim-sur-Zorn;;;1040133.99;6859762.94;7.628666;48.748233;entrée;;;WALTENHEIM-SUR-ZORN;RUE PRINCIPALE;inconnue;inconnue;0;
+67497_86chuy_00024;;24;;Rue de la Burgis - Niederaltdorf;67350;67497;Uhlwiller;;;1042043.97;6866963.3;7.660374;48.81187;entrée;;;UHLWILLER;RUE DE LA BURGIS  NIEDERALTDORF;commune;commune;1;
+67497_0022_00024;67497_0022;24;;Rue de la Burgis Niederaltdorf;67350;67497;Uhlwiller;;;1042045.71;6866961.29;7.660396;48.811851;entrée;;;UHLWILLER;RUE DE LA BURGIS NIEDERALTDORF;commune;commune;1;67497000490038
+13002_0597_00256;13002_0597;256;;Traverse des Charmettes;13190;13002;Allauch;;;901053.02;6249514.88;5.477395;43.316404;entrée;;;ALLAUCH;TRAVERSE DES CHARMETTES;commune;commune;0;
+13002_0597_00256;13002_0597;256;;Traverse des Charmettes;13190;13002;Allauch;;;901127.09;6249605.07;5.478342;43.317194;parcelle;;;ALLAUCH;TRAVERSE DES CHARMETTES;commune;commune;1;13002000HB0077

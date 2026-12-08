@@ -7,23 +7,43 @@ pytestmark = pytest.mark.integration
 
 
 @pytest.mark.parametrize(
-    ("postcode", "locality", "street_line", "expected"),
+    ("country", "postcode", "locality", "street_line", "expected"),
     [
-        ("8001", "Zürich", "Bahnhofstrasse 1", "CH:101168982"),
-        ("1204", "Genf", "Rhonestrasse 14", "CH:101456133"),
-        ("1201", "Genève", "Lausannerstrasse 15", "CH:101485303"),
-        ("2502", "Biel", "Rue de la Gare 10", "CH:101744130"),
-        ("2502", "Biel", "Bahnhofstr. 10", "CH:101744130"),
-        ("7027", "Calfreisen", "Dorfstrasse 3", "CH:100741092"),
-        ("2947", "Charmoille", "Miserez 127", None),
-        ("1204", "Genève", "Rue du Rhône 99", None),
-        ("8001", "Zürich", "Bahnhofplatz 1", None),
+        ("CH", "8001", "Zürich", "Bahnhofstrasse 1", "CH:101168982"),
+        ("CH", "1204", "Genf", "Rhonestrasse 14", "CH:101456133"),
+        ("CH", "1201", "Genève", "Lausannerstrasse 15", "CH:101485303"),
+        ("CH", "2502", "Biel", "Rue de la Gare 10", "CH:101744130"),
+        ("CH", "2502", "Biel", "Bahnhofstr. 10", "CH:101744130"),
+        ("CH", "7027", "Calfreisen", "Dorfstrasse 3", "CH:100741092"),
+        ("CH", "2947", "Charmoille", "Miserez 127", None),
+        ("CH", "1204", "Genève", "Rue du Rhône 99", None),
+        ("CH", "8001", "Zürich", "Bahnhofplatz 1", None),
+        ("AT", "1060", "Wien", "Mariahilfer Str. 1", "AT:6809575"),
+        ("AT", "1060", "Wien", "Mariahilferstraße 1a", "AT:6809576"),
+        ("AT", "2443", "Stotzing", "Schulgasse 1", "AT:5172465"),
+        ("AT", "7022", "Schattendorf", "Haidspitzgasse 18", None),
+        ("CZ", "779 00", "Olomouc", "Gagarinova 4", "CZ:23238364"),
+        ("CZ", "77900", "Olomouc", "Gagarinova 3/4", "CZ:23238364"),
+        ("CZ", "77900", "Olomouc", "Gagarinova 8", "CZ:23238372"),
+        ("CZ", "77900", "Olomouc", "U Hradiska 42/6", "CZ:27016625"),
+        ("CZ", "77900", "Olomouc", "U Hradiska 6", None),
+        ("CZ", "27301", "Lhota", "Lhota 34", "CZ:1358049"),
+        ("CZ", "75131", "Lhota", "Lhota ev. č. 2", "CZ:11103469"),
+        ("FR", "75002", "Paris", "10 bis rue du Quatre-Septembre", "FR:75102_7930_00010_b"),
+        ("FR", "75002", "Paris", "10b Rue du Quatre Septembre", "FR:75102_7930_00010_b"),
+        ("FR", "75002", "Paris", "10 Rue du Quatre Septembre", "FR:75102_7930_00010"),
+        ("FR", "75009", "Paris", "40 bd Haussmann", "FR:75109_4485_00040"),
+        ("FR", "67670", "Waltenheim-sur-Zorn", "1 rue Principale", "FR:67516_0180_00001"),
+        ("FR", "67350", "Uhlwiller", "24 rue de la Burgis Niederaltdorf", None),
+        ("FR", "13190", "Allauch", "256 Traverse des Charmettes", "FR:13002_0597_00256"),
     ],
 )
-async def test_resolve(pg_env, seed_reference_addresses, postcode, locality, street_line, expected):
+async def test_resolve(
+    pg_env, seed_reference_addresses, country, postcode, locality, street_line, expected
+):
     conn = await pg_env.connect()
     try:
-        assert await resolver.resolve(conn, "CH", postcode, locality, street_line) == expected
+        assert await resolver.resolve(conn, country, postcode, locality, street_line) == expected
     finally:
         await conn.close()
 
@@ -42,7 +62,9 @@ async def test_reload_retires_missing_rows(pg_env, seed_reference_addresses, tmp
         )
         assert tuple(load) == ("licensed", 12, 1)
         assert (
-            await conn.fetchval("SELECT count(*) FROM mdm.ref_address WHERE retired_at IS NULL")
+            await conn.fetchval(
+                "SELECT count(*) FROM mdm.ref_address WHERE country = 'CH' AND retired_at IS NULL"
+            )
             == 12
         )
         assert await resolver.resolve(conn, "CH", "2947", "Charmoille", "Miserez 127") == (

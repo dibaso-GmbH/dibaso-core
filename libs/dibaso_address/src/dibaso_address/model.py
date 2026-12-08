@@ -10,7 +10,7 @@ class RefAddress:
     ref_address_id: str
     ref_street_id: str
     street_names: tuple[str, ...]
-    house_number: str
+    house_numbers: tuple[str, ...]
     postcode: str
     locality: str
     municipality_code: str

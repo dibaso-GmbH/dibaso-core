@@ -1,9 +1,11 @@
 """Load one country's reference addresses from a ``Source`` into the global ``mdm.ref_*`` tables.
 
-One transaction: COPY into temp tables, upsert every address with the new ``load_id``, then mark
+One transaction: COPY into temp tables, upsert every address once with the new ``load_id`` (a
+source may list an address several times, BAN once per position), then mark
 addresses of the country that the load did not carry as retired (never deleted: locations
-reference them). Street names of the country are replaced with the names of this load. Parsing
-runs on a worker thread in batches so a full national file does not block the event loop.
+reference them). Street names and house-number forms of the country are replaced with those of
+this load, and the tables are analysed so the next resolve is planned on current statistics.
+Parsing runs on a worker thread in batches so a full national file does not block the event loop.
 """
 
 from __future__ import annotations
@@ -23,7 +25,7 @@ _COLUMNS = (
     "ref_address_id",
     "ref_street_id",
     "street_names",
-    "house_number",
+    "house_numbers",
     "postcode",
     "locality",
     "municipality_code",
@@ -38,7 +40,7 @@ async def _records(addresses: Iterator[RefAddress]) -> AsyncIterator[tuple]:
                 a.ref_address_id,
                 a.ref_street_id,
                 list(a.street_names),
-                a.house_number,
+                list(a.house_numbers),
                 a.postcode,
                 a.locality,
                 a.municipality_code,
@@ -52,14 +54,14 @@ async def load(conn: asyncpg.Connection, country: str, source: Source) -> int:
         await conn.execute(
             """
             CREATE TEMP TABLE _ref_address (
-                ref_address_id text, ref_street_id text, street_names text[], house_number text,
+                ref_address_id text, ref_street_id text, street_names text[], house_numbers text[],
                 postcode text, locality text, municipality_code text, status text
             ) ON COMMIT DROP;
             CREATE TEMP TABLE _ref_street_name (ref_street_id text, name text, street_key text)
                 ON COMMIT DROP;
             """
         )
-        copied = await conn.copy_records_to_table(
+        await conn.copy_records_to_table(
             "_ref_address",
             records=_records(provider.parse(source.path)),
             columns=_COLUMNS,
@@ -75,22 +77,22 @@ async def load(conn: asyncpg.Connection, country: str, source: Source) -> int:
             """
             INSERT INTO mdm.ref_address_load
                 (country, source_kind, source, licence, address_count, retired_count)
-            VALUES ($1, $2, $3, $4, $5, 0)
+            VALUES ($1, $2, $3, $4, 0, 0)
             RETURNING load_id
             """,
             country,
             source.kind,
             source.location,
-            provider.LICENCE,
-            int(copied.split()[1]),
+            provider.licence(source.path),
         )
-        await conn.execute(
+        upserted = await conn.execute(
             """
             INSERT INTO mdm.ref_address (country, ref_address_id, ref_street_id, house_number,
                 postcode, locality, municipality_code, status, load_id)
-            SELECT $1, ref_address_id, ref_street_id, house_number, postcode, locality,
-                municipality_code, status, $2
+            SELECT DISTINCT ON (ref_address_id) $1, ref_address_id, ref_street_id,
+                house_numbers[1], postcode, locality, municipality_code, status, $2
             FROM _ref_address
+            ORDER BY ref_address_id
             ON CONFLICT (country, ref_address_id) DO UPDATE SET
                 ref_street_id = EXCLUDED.ref_street_id,
                 house_number = EXCLUDED.house_number,
@@ -113,9 +115,19 @@ async def load(conn: asyncpg.Connection, country: str, source: Source) -> int:
             load_id,
         )
         await conn.execute(
-            "UPDATE mdm.ref_address_load SET retired_count = $2 WHERE load_id = $1",
+            "UPDATE mdm.ref_address_load SET address_count = $2, retired_count = $3"
+            " WHERE load_id = $1",
             load_id,
+            int(upserted.split()[2]),
             int(retired.split()[1]),
+        )
+        await conn.execute("DELETE FROM mdm.ref_address_number WHERE country = $1", country)
+        await conn.execute(
+            """
+            INSERT INTO mdm.ref_address_number (country, ref_address_id, house_number)
+            SELECT DISTINCT $1, ref_address_id, unnest(house_numbers) FROM _ref_address
+            """,
+            country,
         )
         await conn.execute("DELETE FROM mdm.ref_street_name WHERE country = $1", country)
         await conn.execute(
@@ -125,4 +137,5 @@ async def load(conn: asyncpg.Connection, country: str, source: Source) -> int:
             """,
             country,
         )
+        await conn.execute("ANALYZE mdm.ref_address, mdm.ref_street_name, mdm.ref_address_number")
     return load_id

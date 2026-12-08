@@ -1,8 +1,8 @@
 """Resolve a configured reference-address source to a local file.
 
 ``DIBASO_REFERENCE_ADDRESS_SOURCES`` maps countries to sources, e.g. ``"CH=open,AT=sample"``.
-A source is ``sample`` (the file shipped in ``dibaso_address/samples``), ``open`` (the provider's
-public download) or anything else, which is ``licensed``: a local path or an https URL that may
+A source is ``sample`` (the provider's ``SAMPLE`` in ``dibaso_address/samples``), ``open`` (the
+provider's public download) or anything else, which is ``licensed``: a local path or an https URL that may
 carry the customer's credentials. ``Source.location`` is what the load log records, so it never
 carries credentials.
 """
@@ -37,12 +37,10 @@ def configured() -> dict[str, str]:
 async def fetch(country: str, source: str, workdir: Path) -> Source:
     if country not in PROVIDERS:
         raise AppError("REFERENCE_ADDRESS_COUNTRY_UNKNOWN", meta={"country": country})
+    provider = PROVIDERS[country]
     if source == "sample":
-        path = SAMPLES / f"{country.lower()}.csv"
-        return Source("sample", path.name, path)
-    kind, location = (
-        ("open", PROVIDERS[country].OPEN_URL) if source == "open" else ("licensed", source)
-    )
+        return Source("sample", provider.SAMPLE, SAMPLES / provider.SAMPLE)
+    kind, location = ("open", provider.open_url()) if source == "open" else ("licensed", source)
     if not location.startswith("https://"):
         return Source(kind, location, Path(location))
     path = workdir / f"{country.lower()}.download"

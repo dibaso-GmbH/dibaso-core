@@ -26,4 +26,4 @@ package-dir = {"" = "src"}
 where = ["src"]
 
 [tool.setuptools.package-data]
-dibaso_address = ["samples/*.csv"]
+dibaso_address = ["samples/*.csv", "samples/*/*"]

@@ -9,35 +9,38 @@ from __future__ import annotations
 
 import csv
 import io
-import zipfile
 from collections.abc import Iterator
-from contextlib import ExitStack
 from pathlib import Path
 
+from dibaso_address.files import members
 from dibaso_address.model import RefAddress
 from dibaso_address.street import house_number
 
-OPEN_URL = (
-    "https://data.geo.admin.ch/ch.swisstopo.amtliches-gebaeudeadressverzeichnis/"
-    "amtliches-gebaeudeadressverzeichnis_ch/amtliches-gebaeudeadressverzeichnis_ch_2056.csv.zip"
-)
-LICENCE = "swisstopo free geodata terms of use; source: © swisstopo"
+SAMPLE = "ch.csv"
+
+
+def open_url() -> str:
+    return (
+        "https://data.geo.admin.ch/ch.swisstopo.amtliches-gebaeudeadressverzeichnis/"
+        "amtliches-gebaeudeadressverzeichnis_ch/amtliches-gebaeudeadressverzeichnis_ch_2056.csv.zip"
+    )
+
+
+def licence(path: Path) -> str:
+    return "swisstopo free geodata terms of use; source: © swisstopo"
 
 
 def parse(path: Path) -> Iterator[RefAddress]:
-    with ExitStack() as stack:
-        if zipfile.is_zipfile(path):
-            archive = stack.enter_context(zipfile.ZipFile(path))
-            raw = stack.enter_context(archive.open(archive.namelist()[0]))
-        else:
-            raw = stack.enter_context(path.open("rb"))
-        for row in csv.DictReader(io.TextIOWrapper(raw, encoding="utf-8-sig"), delimiter=";"):
+    for stream in members(path):
+        for row in csv.DictReader(
+            io.TextIOWrapper(stream, encoding="utf-8-sig", errors="replace"), delimiter=";"
+        ):
             postcode, locality = row["ZIP_LABEL"].split(" ", 1)
             yield RefAddress(
                 ref_address_id=row["ADR_EGAID"],
                 ref_street_id=row["STR_ESID"],
                 street_names=tuple(n.strip() for n in row["STN_LABEL"].split(" / ")),
-                house_number=house_number(row["ADR_NUMBER"]),
+                house_numbers=(house_number(row["ADR_NUMBER"]),),
                 postcode=postcode,
                 locality=locality,
                 municipality_code=row["COM_FOSNR"],

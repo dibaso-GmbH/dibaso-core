@@ -117,7 +117,7 @@ Auto-generated AST-derived index of every Python module. Run
 
 ## `tests/unit`
 
-- **`test_address_provider_ch.py`** — Defines: test_parse_sample
+- **`test_address_providers.py`** — Defines: _sample, test_parse_sample, test_street_ids_keep_code_spaces_apart, test_licence_carries_record_date
 - **`test_address_sources.py`** — Defines: test_configured, test_sample_and_local_licensed, test_unknown_country
 - **`test_address_street.py`** — Defines: test_split_street_line, test_equivalent_names_share_a_key, test_different_street_types_stay_apart, test_key_shape
 - **`test_agent_tool_allowlist.py`** — H1 — agent_tool allowlist guard (fail closed, nothing executed).
@@ -276,6 +276,7 @@ Auto-generated AST-derived index of every Python module. Run
 - **`0011_extension_approval_binding.py`** — extension approval binding + append-only approval event log (plan 170 B1)
 - **`0012_extension_snapshot_is_active.py`** — extension snapshot is_active flag (plan 170 F1 schema-drift fix)
 - **`0013_reference_addresses.py`** — reference addresses and mdm.location.address_ref (plan 192 P2)
+- **`0014_reference_address_numbers.py`** — reference address house-number forms (plan 192 P3)
 - **`20260226_0001_add_notes_to_customer_profile_ext.py`** — add notes column to mdm.customer_profile_ext
 - **`20260226_0002_add_linkedin_profile_url_to_customer_profile_ext.py`** — add linkedin_profile_url column to mdm.customer_profile_ext
 - **`20260226_0003_create_party_bank_accounts_tables.py`** — create party bank accounts tables
@@ -578,6 +579,7 @@ Auto-generated AST-derived index of every Python module. Run
 ## `libs/dibaso_address/src/dibaso_address`
 
 - **`__init__.py`** — Address identity from official reference data (plan 192).
+- **`files.py`** — Read a provider source that is a zip, a directory, a gzip file or a plain file.
 - **`importer.py`** — Load one country's reference addresses from a ``Source`` into the global ``mdm.ref_*`` tables.
 - **`model.py`** — ``RefAddress``: one official address in the shape every country provider produces.
 - **`resolver.py`** — Resolve a postal address to its official reference: ``"<CC>:<ref_address_id>"`` or None.
@@ -587,7 +589,10 @@ Auto-generated AST-derived index of every Python module. Run
 ## `libs/dibaso_address/src/dibaso_address/providers`
 
 - **`__init__.py`** — Country providers: each parses its official source into ``RefAddress`` rows.
+- **`at.py`** — Austria: BEV "Adresse Relationale Tabellen - Stichtagsdaten" (CSV tables in a zip, half-yearly).
 - **`ch.py`** — Switzerland: swisstopo "Amtliches Verzeichnis der Gebäudeadressen" (CSV, LV95, daily).
+- **`cz.py`** — Czech Republic: ČÚZK RÚIAN address points (CSV per municipality in a zip, monthly).
+- **`fr.py`** — France: Base Adresse Nationale (CSV, gzip, daily; national file or one per département).
 
 ## `libs/dibaso_ui_runtime/src/dibaso_ui_runtime`
 

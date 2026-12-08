@@ -179,6 +179,17 @@ CREATE TABLE IF NOT EXISTS mdm.ref_street_name (
     street_key text NOT NULL,
     PRIMARY KEY (country, ref_street_id, name)
 );
+CREATE TABLE IF NOT EXISTS mdm.ref_address_number (
+    country char(2) NOT NULL,
+    ref_address_id text NOT NULL,
+    house_number text NOT NULL,
+    PRIMARY KEY (country, ref_address_id, house_number),
+    FOREIGN KEY (country, ref_address_id) REFERENCES mdm.ref_address (country, ref_address_id)
+);
+CREATE INDEX IF NOT EXISTS idx_ref_street_name_key
+    ON mdm.ref_street_name (country, street_key);
+CREATE INDEX IF NOT EXISTS idx_ref_address_street
+    ON mdm.ref_address (country, ref_street_id);
 
 -- Tenant isolation via RLS
 ALTER TABLE mdm.party ENABLE ROW LEVEL SECURITY;
