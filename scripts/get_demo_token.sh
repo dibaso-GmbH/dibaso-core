@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Print a Keycloak access token for the demo user (password grant); override via KEYCLOAK_BASE, REALM, CLIENT_ID, USERNAME, PASSWORD.
 set -euo pipefail
 
 KEYCLOAK_BASE="${KEYCLOAK_BASE:-http://localhost:8080}"

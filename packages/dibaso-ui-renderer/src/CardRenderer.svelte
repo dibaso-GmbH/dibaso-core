@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { CardViewSchema, EntitySchema, RoleProfile, UserViewPreferences } from '@dibaso/ui-contracts';
+  import type { CardViewSchema, EntitySchema } from '@dibaso/ui-contracts';
   import SectionRenderer from './SectionRenderer.svelte';
   import ComponentRenderer from './ComponentRenderer.svelte';
   import { resolveLabel, identityTranslator, type Translator } from './labelResolver';
@@ -8,8 +8,6 @@
   export let cardViewSchema: CardViewSchema;
   export let record: Record<string, unknown>;
   export let relations: Record<string, unknown> = {};
-  export let roleProfile: RoleProfile | null = null;
-  export let userPrefs: UserViewPreferences | null = null;
   export let t: Translator = identityTranslator;
 </script>
 

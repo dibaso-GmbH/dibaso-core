@@ -1,7 +1,7 @@
 <script lang="ts">
   import { CardRenderer, EditableCardRenderer } from '@dibaso/ui-renderer';
   import { apiPost } from '$lib/api/client';
-  import { goto, invalidateAll } from '$app/navigation';
+  import { goto } from '$app/navigation';
   import { t } from '$lib/stores/i18n';
 
   let { data } = $props();
@@ -48,8 +48,6 @@
     cardViewSchema={data.cardViewSchema}
     record={data.payload.record}
     relations={data.payload.relations}
-    roleProfile={data.roleProfile}
-    userPrefs={data.userPrefs}
     t={$t}
   />
 {/if}

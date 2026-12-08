@@ -1,25 +1,12 @@
 #!/usr/bin/env bash
-# ensure_dev_fast.sh — idempotently bring up the dev-fast stack and wait
-# for it to be healthy. Used by Playwright global-setup and by the
-# scenario runner so DOM-level / e2e tests never start against a cold
-# stack.
+# Idempotently bring up the dev-fast stack (compose/docker-compose.yml + dev-fast.yml, no demo seed) and wait until
+# each backend's /health (UI shell: /) answers, so Playwright global-setup and the scenario runner never start cold.
+# --build because the dibaso/*:local images are never pullable. Health does NOT prove RLS wiring or seed users.
 #
-# Usage:
-#   scripts/ensure_dev_fast.sh                 # bring up + wait, 180s budget
-#   scripts/ensure_dev_fast.sh --budget 300    # custom wait budget (seconds)
-#   scripts/ensure_dev_fast.sh --status-only   # exit 0 if already up, 1 if not (no bring-up)
+#   scripts/ensure_dev_fast.sh [--budget 180]   # bring up + wait (seconds)
+#   scripts/ensure_dev_fast.sh --status-only    # exit 0 if already up, 1 if not (no bring-up)
 #
-# Exit codes:
-#   0  stack healthy
-#   1  stack not healthy after budget
-#   2  docker / compose not available
-#
-# Honest scope:
-#   * Boots the services defined in compose/docker-compose.yml +
-#     compose/docker-compose.dev-fast.yml. Does NOT seed demo data.
-#   * Health = HTTP probe to each backend's /health (or / for UI shell).
-#     Does NOT prove RLS is wired or that any seed user exists.
-
+# Exit 0 healthy, 1 not healthy within the budget, 2 docker missing or unknown argument.
 set -euo pipefail
 
 BUDGET=180
@@ -28,7 +15,7 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     --budget) BUDGET="$2"; shift 2 ;;
     --status-only) STATUS_ONLY=1; shift ;;
-    -h|--help) sed -n '1,25p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,9p' "$0"; exit 0 ;;
     *) echo "unknown arg: $1" >&2; exit 2 ;;
   esac
 done
@@ -80,7 +67,7 @@ if [[ "$STATUS_ONLY" == "1" ]]; then
 fi
 
 echo "[ensure-dev-fast] bringing up dev-fast stack…"
-compose up -d --build --remove-orphans  # --build: dibaso/*:local images are never pullable
+compose up -d --build --remove-orphans
 
 DEADLINE=$(( $(date +%s) + BUDGET ))
 ATTEMPT=0

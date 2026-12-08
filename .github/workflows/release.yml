@@ -1,15 +1,12 @@
-# Release automation — triggered by semantic version tags or manual dispatch.
-# Builds release zip, creates GitHub Release, and attests provenance.
-#
-# Container publishing (GHCR) and PyPI Trusted Publishing are deferred
-# until the repo is hosted on GitHub and those services are configured.
+# Release on a version tag (or a manual dry run): build and verify the zip via reusable-release-build.yml,
+# attest provenance when ATTESTATIONS_ENABLED, publish a GitHub Release for tags. No GHCR or PyPI publishing yet.
 name: release
 
 on:
   push:
     tags:
       - "v[0-9]+.[0-9]+.[0-9]+"
-      - "v[0-9]+.[0-9]+.[0-9]+-*"  # pre-release tags like v1.0.0-rc.1
+      - "v[0-9]+.[0-9]+.[0-9]+-*"
   workflow_dispatch:
     inputs:
       dry_run:
@@ -19,105 +16,60 @@ on:
 
 concurrency:
   group: release-${{ github.ref }}
-  cancel-in-progress: false  # Never cancel a release in progress.
+  cancel-in-progress: false
 
 permissions:
   contents: read
 
 jobs:
-  # ── Build and verify release artifacts ──
   build:
+    uses: ./.github/workflows/reusable-release-build.yml
+    with:
+      version: ${{ github.ref_type == 'tag' && github.ref_name || format('dev-{0}', github.sha) }}
+    permissions:
+      contents: read
+
+  attest:
+    needs: build
+    if: vars.ATTESTATIONS_ENABLED == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 10
     permissions:
       contents: read
       id-token: write
       attestations: write
-    outputs:
-      release_version: ${{ steps.meta.outputs.version }}
     steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5  # v4.3.1
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4.3.0
         with:
-          persist-credentials: false
-
-      - name: Extract version from tag
-        id: meta
-        run: |
-          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
-            echo "version=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
-          else
-            echo "version=dev-$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Set up Python 3.14
-        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
-        with:
-          python-version: "3.14"
-
-      - name: Set up uv
-        uses: astral-sh/setup-uv@0c5e2b8115b80b4c7c5ddf6ffdd634974642d182  # v5.4.1
-        with:
-          enable-cache: false
-
-      - name: Validate lockfiles
-        run: uv run --no-project --with pyyaml==6.0.3 python scripts/check_lockfiles.py
-
-      - name: Build release zip
-        env:
-          VERSION: ${{ steps.meta.outputs.version }}
-        run: |
-          mkdir -p dist
-          python scripts/package_release.py --src . --output "dist/dibaso-core-$VERSION.zip" --manifest dist/artifact-manifest.json
-
-      - name: Verify release zip
-        env:
-          VERSION: ${{ steps.meta.outputs.version }}
-        run: uv run --no-project --with pyyaml==6.0.3 python scripts/verify_artifact.py "dist/dibaso-core-$VERSION.zip"
-
-      - name: Provide .env from .env.example
-        run: cp .env.example .env
-
-      - name: Validate docker compose configs
-        run: |
-          docker compose -f compose/docker-compose.yml config --quiet
-          docker compose -f compose/docker-compose.yml --profile full config --quiet
+          name: release-zip
+          path: dist/
 
       - name: Attest build provenance
-        if: vars.ATTESTATIONS_ENABLED == 'true'
         uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be  # v2.4.0
         with:
-          subject-path: dist/dibaso-core-${{ steps.meta.outputs.version }}.zip
+          subject-path: dist/dibaso-core-*.zip
 
-      - name: Upload release artifacts
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
-        with:
-          name: release-artifacts
-          path: |
-            dist/dibaso-core-${{ steps.meta.outputs.version }}.zip
-            dist/artifact-manifest.json
-
-  # ── Publish GitHub Release ──
   publish:
-    needs: build
-    if: github.ref_type == 'tag' && (github.event_name != 'workflow_dispatch' || !inputs.dry_run)
+    needs: [build, attest]
+    if: >-
+      !failure() && !cancelled() && github.ref_type == 'tag'
+      && (github.event_name != 'workflow_dispatch' || !inputs.dry_run)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: release
     permissions:
       contents: write
     steps:
-      - name: Download release artifacts
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4.3.0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4.3.0
         with:
-          name: release-artifacts
+          name: release-zip
           path: dist/
 
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ needs.build.outputs.release_version }}
         run: |
           flags=(--generate-notes)
           if [[ "$GITHUB_REF_NAME" == *-* ]]; then flags+=(--prerelease); fi
-          gh release create "$GITHUB_REF_NAME" "dist/dibaso-core-$VERSION.zip" dist/artifact-manifest.json \
+          gh release create "$GITHUB_REF_NAME" "dist/dibaso-core-$GITHUB_REF_NAME.zip" dist/artifact-manifest.json \
             --repo "$GITHUB_REPOSITORY" "${flags[@]}"

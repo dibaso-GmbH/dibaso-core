@@ -1,31 +1,22 @@
-//! R05 — Deterministic-zone sandbox scanner.
-//!
-//! Fast regex-based first-pass detector for sandbox violations. Parity with
-//! the Python AST scan is verified by `tests/unit/test_runtime_deterministic_zone_lint.py`
-//! plus the per-binding parity tests.
-//!
-//! Because the inputs are small, controlled files in the deterministic zone,
-//! a regex approach is far faster than building a full AST while still
-//! catching every pattern the Python scanner cares about (forbidden imports,
-//! forbidden attribute call chains, forbidden builtins).
+//! Line-based first pass for deterministic-zone violations (forbidden imports, call chains, builtins); the AST scan in `dibaso_workflows._sandbox_check` stays the source of truth.
 
-use once_cell::sync::Lazy;
 use regex::Regex;
-use serde::Serialize;
+use std::sync::LazyLock;
 
-#[derive(Debug, Serialize, Clone)]
 pub struct SandboxViolation {
     pub line: usize,
     pub col: usize,
-    pub rule: String,
+    pub rule: &'static str,
     pub detail: String,
 }
 
-static IMPORT_RE: Lazy<Regex> =
-    Lazy::new(|| Regex::new(r"^\s*(?:import\s+([\w\.]+)|from\s+([\w\.]+)\s+import)").unwrap());
+static IMPORT_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^\s*(?:import\s+([\w.]+(?:\s+as\s+\w+)?(?:\s*,\s*[\w.]+(?:\s+as\s+\w+)?)*)|from\s+([\w.]+)\s+import)")
+        .unwrap()
+});
+static MODULE_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?:^|,)\s*([\w.]+)").unwrap());
 
-/// Scan `source` for violations. The caller passes the same configuration
-/// the Python implementation uses.
+/// `forbidden_call_suffixes` are attribute chains such as `["datetime", "now"]`; comment lines are skipped.
 pub fn scan_source(
     source: &str,
     forbidden_imports: &[String],
@@ -33,76 +24,59 @@ pub fn scan_source(
     forbidden_builtins: &[String],
 ) -> Vec<SandboxViolation> {
     let mut out = Vec::new();
-
-    for (idx, line) in source.lines().enumerate() {
-        let lineno = idx + 1;
-        // Skip blank + comment-only lines.
-        let trimmed = line.trim_start();
+    for (line, text) in source.lines().enumerate().map(|(i, text)| (i + 1, text)) {
+        let trimmed = text.trim_start();
         if trimmed.is_empty() || trimmed.starts_with('#') {
             continue;
         }
-
-        // Imports
-        if let Some(caps) = IMPORT_RE.captures(line) {
-            let module = caps.get(1).or_else(|| caps.get(2));
-            if let Some(m) = module {
-                let mod_name = m.as_str();
-                let root = mod_name.split('.').next().unwrap_or(mod_name);
-                if forbidden_imports.iter().any(|f| f == mod_name || f == root) {
+        if let Some(group) = IMPORT_RE
+            .captures(text)
+            .and_then(|caps| caps.get(1).or_else(|| caps.get(2)))
+        {
+            for module in MODULE_RE
+                .captures_iter(group.as_str())
+                .filter_map(|caps| caps.get(1))
+            {
+                let name = module.as_str();
+                let root = name.split('.').next().unwrap_or(name);
+                if forbidden_imports.iter().any(|f| f == name || f == root) {
                     out.push(SandboxViolation {
-                        line: lineno,
-                        col: line.find(mod_name).unwrap_or(0),
-                        rule: "forbidden-import".into(),
-                        detail: format!("import {mod_name}"),
+                        line,
+                        col: group.start() + module.start(),
+                        rule: "forbidden-import",
+                        detail: format!("import {name}"),
                     });
                 }
             }
         }
-
-        // Forbidden call suffixes (e.g. ("datetime", "now") -> "datetime.now(")
-        for suffix in forbidden_call_suffixes {
-            if suffix.is_empty() {
-                continue;
-            }
-            let needle = format!("{}(", suffix.join("."));
-            if let Some(col) = line.find(&needle) {
+        for suffix in forbidden_call_suffixes.iter().filter(|s| !s.is_empty()) {
+            let chain = suffix.join(".");
+            if let Some(col) = text.find(&format!("{chain}(")) {
                 out.push(SandboxViolation {
-                    line: lineno,
+                    line,
                     col,
-                    rule: "forbidden-call".into(),
-                    detail: suffix.join("."),
+                    rule: "forbidden-call",
+                    detail: chain,
                 });
             }
         }
-
-        // Forbidden builtins as bare calls
-        for b in forbidden_builtins {
-            let needle = format!("{b}(");
-            // Avoid matching e.g. "reopen(" by requiring start/word boundary
-            let mut search_start = 0;
-            while let Some(rel) = line[search_start..].find(&needle) {
-                let abs = search_start + rel;
-                let prev = if abs == 0 {
-                    None
-                } else {
-                    line.as_bytes().get(abs - 1).copied()
-                };
-                let prev_is_word = prev
-                    .map(|c| c.is_ascii_alphanumeric() || c == b'_' || c == b'.')
-                    .unwrap_or(false);
-                if !prev_is_word {
+        for builtin in forbidden_builtins {
+            for (col, _) in text.match_indices(&format!("{builtin}(")) {
+                let attached = text[..col]
+                    .bytes()
+                    .last()
+                    .is_some_and(|c| c.is_ascii_alphanumeric() || c == b'_' || c == b'.');
+                if !attached {
                     out.push(SandboxViolation {
-                        line: lineno,
-                        col: abs,
-                        rule: "forbidden-builtin".into(),
-                        detail: format!("{b}(...)"),
+                        line,
+                        col,
+                        rule: "forbidden-builtin",
+                        detail: format!("{builtin}(...)"),
                     });
                 }
-                search_start = abs + needle.len();
             }
         }
     }
-
     out
 }
 
@@ -110,42 +84,35 @@ pub fn scan_source(
 mod tests {
     use super::*;
 
+    fn rules(source: &str) -> Vec<(usize, &'static str, String)> {
+        let calls = [vec!["datetime".to_string(), "now".to_string()], vec![]];
+        scan_source(source, &["random".into()], &calls, &["open".into()])
+            .into_iter()
+            .map(|v| (v.col, v.rule, v.detail))
+            .collect()
+    }
+
     #[test]
-    fn finds_forbidden_import() {
-        let src = "import random\nprint('ok')";
-        let v = scan_source(
-            src,
-            &["random".into()],
-            &[],
-            &[],
+    fn flags_imports_calls_and_bare_builtins() {
+        assert_eq!(
+            rules("import os, random as r"),
+            [(11, "forbidden-import", "import random".into())]
         );
-        assert_eq!(v.len(), 1);
-        assert_eq!(v[0].rule, "forbidden-import");
-    }
-
-    #[test]
-    fn finds_forbidden_call() {
-        let src = "x = datetime.now()";
-        let v = scan_source(
-            src,
-            &[],
-            &[vec!["datetime".into(), "now".into()]],
-            &[],
+        assert_eq!(
+            rules("from random.x import y"),
+            [(5, "forbidden-import", "import random.x".into())]
         );
-        assert_eq!(v.len(), 1);
-    }
-
-    #[test]
-    fn finds_forbidden_builtin() {
-        let src = "f = open('x')";
-        let v = scan_source(src, &[], &[], &["open".into()]);
-        assert_eq!(v.len(), 1);
-    }
-
-    #[test]
-    fn word_boundary_for_builtin() {
-        let src = "x = reopen('x')";
-        let v = scan_source(src, &[], &[], &["open".into()]);
-        assert_eq!(v.len(), 0);
+        assert_eq!(
+            rules("x = datetime.now()"),
+            [(4, "forbidden-call", "datetime.now".into())]
+        );
+        assert_eq!(
+            rules("open(a); f.open(b); reopen(c); (open(d))"),
+            [
+                (0, "forbidden-builtin", "open(...)".into()),
+                (32, "forbidden-builtin", "open(...)".into()),
+            ]
+        );
+        assert!(rules("  # import random").is_empty());
     }
 }

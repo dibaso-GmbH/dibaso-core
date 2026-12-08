@@ -1,6 +1,6 @@
+<!-- App frame: top bar (host content + notification bell), main content and a right-hand panel slot. -->
 <script lang="ts">
   import NotificationCenter from './NotificationCenter.svelte';
-  export let title = 'dibaso Framework';
 </script>
 
 <div class="shell">
