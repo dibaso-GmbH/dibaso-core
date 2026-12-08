@@ -45,7 +45,6 @@ async def fanout_notification_event(
     JOIN collab.resource_link rl ON rl.resource_urn = ne.resource_urn
                                  AND rl.tenant_id = ne.tenant_id
     JOIN collab.group_membership gm ON gm.group_id = rl.group_id
-                                     AND gm.tenant_id = rl.tenant_id
     WHERE ne.event_id = $1
       AND (ne.actor_principal_id IS NULL OR gm.principal_id != ne.actor_principal_id)
     """
