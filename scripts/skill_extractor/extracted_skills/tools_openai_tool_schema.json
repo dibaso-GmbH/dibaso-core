@@ -6304,7 +6304,7 @@
     "type": "function",
     "function": {
       "name": "doc_enforcer__dibaso_query_contracts__models__ColumnCatalogEntry",
-      "description": "A single column's metadata in the compiled catalog. [Data Model \u2014 13 fields]",
+      "description": "[Data Model \u2014 13 fields]",
       "parameters": {
         "type": "object",
         "properties": {
@@ -6376,7 +6376,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_query_contracts/src/dibaso_query_contracts/models.py",
-      "line_number": "73",
+      "line_number": "60",
       "kind": "pydantic_model"
     }
   },
@@ -6384,7 +6384,7 @@
     "type": "function",
     "function": {
       "name": "doc_enforcer__dibaso_query_contracts__models__RelationshipCatalogEntry",
-      "description": "A declared join path between two tables. [Data Model \u2014 9 fields]",
+      "description": "[Data Model \u2014 9 fields]",
       "parameters": {
         "type": "object",
         "properties": {
@@ -6442,7 +6442,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_query_contracts/src/dibaso_query_contracts/models.py",
-      "line_number": "91",
+      "line_number": "76",
       "kind": "pydantic_model"
     }
   },
@@ -6450,7 +6450,7 @@
     "type": "function",
     "function": {
       "name": "doc_enforcer__dibaso_query_contracts__models__QuerySpec",
-      "description": "Source-controlled query specification (input to the compiler). [Data Model \u2014 12 fields]",
+      "description": "Source-controlled query (compiler input); join_paths are relationship_ids. [Data Model \u2014 12 fields]",
       "parameters": {
         "type": "object",
         "properties": {
@@ -6513,7 +6513,11 @@
             "description": "Type: ProjectionMode"
           }
         },
-        "required": []
+        "required": [
+          "query_key",
+          "table_fqn",
+          "sql_template"
+        ]
       }
     },
     "metadata": {
@@ -6522,7 +6526,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_query_contracts/src/dibaso_query_contracts/models.py",
-      "line_number": "108",
+      "line_number": "88",
       "kind": "pydantic_model"
     }
   },
@@ -6530,7 +6534,7 @@
     "type": "function",
     "function": {
       "name": "doc_enforcer__dibaso_query_contracts__models__QueryContract",
-      "description": "Compiled, snapshot-aware read contract (output of the compiler). [Data Model \u2014 18 fields]",
+      "description": "Compiled, snapshot-bound read contract stored in platform.query_catalog. [Data Model \u2014 18 fields]",
       "parameters": {
         "type": "object",
         "properties": {
@@ -6620,7 +6624,9 @@
         "required": [
           "effective_snapshot_id",
           "query_key",
-          "sql_text"
+          "sql_text",
+          "sha256",
+          "query_revision_hash"
         ]
       }
     },
@@ -6630,183 +6636,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_query_contracts/src/dibaso_query_contracts/models.py",
-      "line_number": "127",
-      "kind": "pydantic_model"
-    }
-  },
-  {
-    "type": "function",
-    "function": {
-      "name": "doc_enforcer__dibaso_query_contracts__specs__QuerySpecV1",
-      "description": "Versioned source-controlled query specification. [Data Model \u2014 14 fields]",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "query_key": {
-            "type": "string",
-            "description": "Type: str"
-          },
-          "query_class": {
-            "type": "object",
-            "description": "Type: QueryClass"
-          },
-          "table_fqn": {
-            "type": "string",
-            "description": "Type: str"
-          },
-          "sql_template": {
-            "type": "string",
-            "description": "Type: str"
-          },
-          "param_spec": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "description": "Type: dict"
-            },
-            "description": "Type: list[dict]"
-          },
-          "join_paths": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "Type: list[str]"
-          },
-          "classification": {
-            "type": "object",
-            "description": "Type: FieldClassification"
-          },
-          "visibility_scope": {
-            "type": "object",
-            "description": "Type: VisibilityScope"
-          },
-          "required_capabilities": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "Type: list[str]"
-          },
-          "owner_kind": {
-            "type": "object",
-            "description": "Type: OwnerKind"
-          },
-          "owner_id": {
-            "type": "string",
-            "description": "Type: str | None"
-          },
-          "projection_mode": {
-            "type": "object",
-            "description": "Type: ProjectionMode"
-          },
-          "source": {
-            "type": "object",
-            "description": "Type: QuerySpecSource"
-          },
-          "source_entities": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "Type: list[str]"
-          }
-        },
-        "required": []
-      }
-    },
-    "metadata": {
-      "implementation_status": "implemented",
-      "phase_status": "phase_implemented",
-      "scope": "public_framework",
-      "confidence": "high",
-      "source_file": "libs/dibaso_query_contracts/src/dibaso_query_contracts/specs.py",
-      "line_number": "27",
-      "kind": "pydantic_model"
-    }
-  },
-  {
-    "type": "function",
-    "function": {
-      "name": "doc_enforcer__dibaso_query_contracts__specs__JoinSegment",
-      "description": "A single join segment in a composite query. [Data Model \u2014 4 fields]",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "relationship_id": {
-            "type": "string",
-            "description": "Type: str"
-          },
-          "target_table_fqn": {
-            "type": "string",
-            "description": "Type: str"
-          },
-          "join_type": {
-            "type": "string",
-            "description": "Type: str"
-          },
-          "columns": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "Type: list[str]"
-          }
-        },
-        "required": [
-          "relationship_id",
-          "target_table_fqn"
-        ]
-      }
-    },
-    "metadata": {
-      "implementation_status": "implemented",
-      "phase_status": "phase_implemented",
-      "scope": "public_framework",
-      "confidence": "high",
-      "source_file": "libs/dibaso_query_contracts/src/dibaso_query_contracts/specs.py",
-      "line_number": "52",
-      "kind": "pydantic_model"
-    }
-  },
-  {
-    "type": "function",
-    "function": {
-      "name": "doc_enforcer__dibaso_query_contracts__specs__CompositeQuerySpec",
-      "description": "Multi-entity join specification with explicit relationship paths. [Data Model \u2014 3 fields]",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "query_key": {
-            "type": "string",
-            "description": "Type: str"
-          },
-          "primary_spec": {
-            "type": "object",
-            "description": "Type: QuerySpecV1"
-          },
-          "join_specs": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "description": "Type: JoinSegment"
-            },
-            "description": "Type: list[JoinSegment]"
-          }
-        },
-        "required": [
-          "query_key",
-          "primary_spec"
-        ]
-      }
-    },
-    "metadata": {
-      "implementation_status": "implemented",
-      "phase_status": "phase_implemented",
-      "scope": "public_framework",
-      "confidence": "high",
-      "source_file": "libs/dibaso_query_contracts/src/dibaso_query_contracts/specs.py",
-      "line_number": "61",
+      "line_number": "105",
       "kind": "pydantic_model"
     }
   },

@@ -1,9 +1,8 @@
 """Tests for the query introspection pipeline."""
 
-from __future__ import annotations
-
 from uuid import uuid4
 
+import pytest
 import sqlalchemy as sa
 from dibaso_common.errors import AppError
 from dibaso_query_contracts.models import FieldClassification, OwnerKind
@@ -61,7 +60,7 @@ class TestSqlalchemyScan:
         snapshot_id = uuid4()
         cols, rels = scan_metadata(meta, snapshot_id)
 
-        assert len(cols) == 6  # 3 widget + 3 widget_part
+        assert len(cols) == 6
         names = {(c.table_fqn, c.column_name) for c in cols}
         assert ("test.widget", "widget_id") in names
         assert ("test.widget", "name") in names
@@ -78,22 +77,19 @@ class TestSqlalchemyScan:
         assert rel.source_column == "widget_id"
         assert rel.target_table_fqn == "test.widget"
         assert rel.target_column == "widget_id"
-        assert rel.cardinality == "many_to_one"  # nullable FK
+        assert rel.cardinality == "many_to_one"
 
     def test_missing_info_raises_error(self):
         meta = MetaData()
         Table(
             "bad",
             meta,
-            Column("id", UUID(as_uuid=True), primary_key=True),  # no info
+            Column("id", UUID(as_uuid=True), primary_key=True),
             schema="test",
         )
-        snapshot_id = uuid4()
-        try:
-            scan_metadata(meta, snapshot_id)
-            raise AssertionError("Should have raised AppError")
-        except AppError as e:
-            assert e.code == "QC_MISSING_COLUMN_INFO"
+        with pytest.raises(AppError) as exc:
+            scan_metadata(meta, uuid4())
+        assert exc.value.code == "QC_MISSING_COLUMN_INFO"
 
     def test_audit_report_output(self):
         meta = _build_test_metadata()

@@ -1,10 +1,10 @@
 {
-  "generation_timestamp": "2026-12-08T18:31:32.804274+00:00",
-  "git_head": "7502f560c3f49d07298360cbf6b2067b01eed3c5",
+  "generation_timestamp": "2026-12-08T20:13:29.030145+00:00",
+  "git_head": "75d1ae224d80a010a3774d74952e99e0fbdabf55",
   "pipeline_version": "2.0.0",
-  "tool_count": 278,
+  "tool_count": 275,
   "component_count": 44,
   "resource_count": 97,
   "prompt_count": 6,
-  "source_map_count": 425
+  "source_map_count": 422
 }

@@ -782,7 +782,7 @@ dependencies = [
     { name = "asyncpg" },
     { name = "dibaso-common" },
     { name = "dibaso-query-contracts" },
-    { name = "pydantic" },
+    { name = "pyyaml" },
 ]
 
 [package.metadata]
@@ -790,7 +790,7 @@ requires-dist = [
     { name = "asyncpg", specifier = ">=0.29.0" },
     { name = "dibaso-common", editable = "libs/dibaso_common" },
     { name = "dibaso-query-contracts", editable = "libs/dibaso_query_contracts" },
-    { name = "pydantic", specifier = ">=2.8" },
+    { name = "pyyaml", specifier = ">=6.0" },
 ]
 
 [[package]]
@@ -809,6 +809,7 @@ name = "dibaso-query-introspection"
 version = "0.1.0"
 source = { editable = "libs/dibaso_query_introspection" }
 dependencies = [
+    { name = "asyncpg" },
     { name = "dibaso-common" },
     { name = "dibaso-query-contracts" },
     { name = "sqlalchemy" },
@@ -816,6 +817,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
+    { name = "asyncpg", specifier = ">=0.29.0" },
     { name = "dibaso-common", editable = "libs/dibaso_common" },
     { name = "dibaso-query-contracts", editable = "libs/dibaso_query_contracts" },
     { name = "sqlalchemy", specifier = ">=2.0" },
