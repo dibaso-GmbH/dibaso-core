@@ -14,22 +14,22 @@
       "observability_ai_runtime",
       "ux_ui_performance"
     ],
-    "files_scanned_count": 682,
-    "tools_extracted_count": 272,
+    "files_scanned_count": 675,
+    "tools_extracted_count": 269,
     "tools_rejected_count": 3,
     "tools_flagged_count": 6,
-    "schemas_emitted_count": 278
+    "schemas_emitted_count": 275
   },
   "phase_summary": {
-    "phase_implemented": 278
+    "phase_implemented": 275
   },
   "scope_summary": {
-    "public_framework": 247,
+    "public_framework": 244,
     "public_example": 26,
     "public_contract": 5
   },
   "confidence_summary": {
-    "high": 148,
+    "high": 145,
     "medium": 130
   },
   "stale_excluded": [
@@ -310,8 +310,6 @@
     "examples/customer_master_data_pack/deployment/prod_promotion.plan.json",
     "examples/customer_master_data_pack/tests/suite_manifest.json",
     "examples/customer_master_data_stewardship/README.md",
-    "examples/customer_master_data_stewardship/tests/__pycache__/test_workflow_api.cpython-312.pyc",
-    "examples/customer_master_data_stewardship/tests/__pycache__/test_workflow_api.cpython-314.pyc",
     "examples/customer_master_data_stewardship/tests/test_workflow_api.py",
     "examples/customer_master_data_stewardship/tests/test_workflow_ui.md",
     "examples/customer_notes_extension/README.md",
@@ -551,10 +549,6 @@
     "libs/dibaso_enterprise_core_client/AGENT_CHECKLIST.md",
     "libs/dibaso_enterprise_core_client/README.md",
     "libs/dibaso_enterprise_core_client/src/dibaso_enterprise_core_client/__init__.py",
-    "libs/dibaso_enterprise_core_client/src/dibaso_enterprise_core_client/client.py",
-    "libs/dibaso_enterprise_core_client/src/dibaso_enterprise_core_client/config.py",
-    "libs/dibaso_enterprise_core_client/src/dibaso_enterprise_core_client/errors.py",
-    "libs/dibaso_enterprise_core_client/src/dibaso_enterprise_core_client/testing.py",
     "libs/dibaso_enterprise_core_contracts/AGENT_CHECKLIST.md",
     "libs/dibaso_enterprise_core_contracts/README.md",
     "libs/dibaso_enterprise_core_contracts/src/dibaso_enterprise_core_contracts/__init__.py",
@@ -717,7 +711,6 @@
     "scripts/smoke_test.sh",
     "scripts/verify_artifact.py",
     "scripts/verify_skill_registry.py",
-    "settings.toml",
     "tests/unit/test_match_scoring.py"
   ],
   "tools_rejected": [
@@ -776,7 +769,7 @@
     }
   ],
   "catalog_summary": {
-    "tools": 278,
+    "tools": 275,
     "components": 44,
     "resources": 97,
     "prompts": 6
