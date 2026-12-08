@@ -14,7 +14,7 @@
       "observability_ai_runtime",
       "ux_ui_performance"
     ],
-    "files_scanned_count": 679,
+    "files_scanned_count": 676,
     "tools_extracted_count": 269,
     "tools_rejected_count": 3,
     "tools_flagged_count": 6,
@@ -310,8 +310,6 @@
     "examples/customer_master_data_pack/deployment/prod_promotion.plan.json",
     "examples/customer_master_data_pack/tests/suite_manifest.json",
     "examples/customer_master_data_stewardship/README.md",
-    "examples/customer_master_data_stewardship/tests/__pycache__/test_workflow_api.cpython-312.pyc",
-    "examples/customer_master_data_stewardship/tests/__pycache__/test_workflow_api.cpython-314.pyc",
     "examples/customer_master_data_stewardship/tests/test_workflow_api.py",
     "examples/customer_master_data_stewardship/tests/test_workflow_ui.md",
     "examples/customer_notes_extension/README.md",
@@ -714,7 +712,6 @@
     "scripts/smoke_test.sh",
     "scripts/verify_artifact.py",
     "scripts/verify_skill_registry.py",
-    "settings.toml",
     "tests/unit/test_match_scoring.py"
   ],
   "tools_rejected": [
