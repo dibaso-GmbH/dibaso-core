@@ -9,7 +9,7 @@ from dibaso_common.observability import log_call
 from .circuit import CircuitBreakerRegistry
 from .concurrency import ConcurrencyRegistry
 from .config import AIRuntimeConfig, load_ai_runtime_config
-from .errors import AIRuntimeError, ai_circuit_open, ai_no_fallback, ai_stream_aborted
+from .errors import AIRuntimeError, ai_error
 from .models import AIChatRequest, AIChatResponse
 from .openai_compatible import OpenAICompatibleProvider
 from .policy import AIResiliencePolicy
@@ -41,7 +41,9 @@ class AIRuntimeService:
             request.operation,
             half_open_max_trials=self.policy.circuit_policy.half_open_max_trials,
         ):
-            raise ai_circuit_open(request.provider_alias, request.model_alias, request.operation)
+            raise ai_error(
+                "AI_CIRCUIT_OPEN", request.provider_alias, request.model_alias, request.operation
+            )
 
         async def _inner() -> AIChatResponse:
             provider = self.provider_factory(request)
@@ -130,8 +132,11 @@ class AIRuntimeService:
                 except AIRuntimeError:
                     continue
             if self.policy.fallback_chain.targets:
-                raise ai_no_fallback(
-                    request.provider_alias, request.model_alias, request.operation
+                raise ai_error(
+                    "AI_NO_FALLBACK_AVAILABLE",
+                    request.provider_alias,
+                    request.model_alias,
+                    request.operation,
                 ) from exc
             raise
 
@@ -143,7 +148,9 @@ class AIRuntimeService:
             "chat.stream",
             half_open_max_trials=self.policy.circuit_policy.half_open_max_trials,
         ):
-            raise ai_circuit_open(request.provider_alias, request.model_alias, "chat.stream")
+            raise ai_error(
+                "AI_CIRCUIT_OPEN", request.provider_alias, request.model_alias, "chat.stream"
+            )
         provider = self.provider_factory(request)
         async with (
             self._concurrency.acquire(
@@ -181,8 +188,8 @@ class AIRuntimeService:
                     threshold=self.policy.circuit_policy.failure_threshold,
                     open_seconds=self.policy.circuit_policy.open_seconds,
                 )
-                raise ai_stream_aborted(
-                    request.provider_alias, request.model_alias, "chat.stream"
+                raise ai_error(
+                    "AI_STREAM_ABORTED", request.provider_alias, request.model_alias, "chat.stream"
                 ) from exc
             except AIRuntimeError:
                 self._circuits.record_failure(

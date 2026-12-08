@@ -8,16 +8,7 @@ import httpx
 from dibaso_common.observability import log_call
 
 from .deadlines import deadline_from_request
-from .errors import (
-    AIRuntimeError,
-    ai_auth_failed,
-    ai_bad_request,
-    ai_rate_limited,
-    ai_response_validation_failed,
-    ai_stream_aborted,
-    ai_timeout,
-    ai_upstream_5xx,
-)
+from .errors import AIRuntimeError, ai_error
 from .models import AIChatRequest, AIChatResponse, AIStreamChunk, AIToolCall, AIToolSpec, AIUsage
 from .provider_base import AIProvider
 
@@ -136,17 +127,26 @@ class OpenAICompatibleProvider(AIProvider):
                 "openai-request-id"
             )
             if response.status_code >= 500:
-                raise ai_upstream_5xx(
-                    request.provider_alias, request.model_alias, request.operation
+                raise ai_error(
+                    "AI_UPSTREAM_5XX",
+                    request.provider_alias,
+                    request.model_alias,
+                    request.operation,
                 )
             if response.status_code == 429:
-                raise ai_rate_limited(
-                    request.provider_alias, request.model_alias, request.operation
+                raise ai_error(
+                    "AI_RATE_LIMITED",
+                    request.provider_alias,
+                    request.model_alias,
+                    request.operation,
                 )
             if response.status_code in (401, 403):
-                raise ai_auth_failed(request.provider_alias, request.model_alias, request.operation)
+                raise ai_error(
+                    "AI_AUTH_FAILED", request.provider_alias, request.model_alias, request.operation
+                )
             if response.status_code >= 400:
-                raise ai_bad_request(
+                raise ai_error(
+                    "AI_BAD_REQUEST",
                     request.provider_alias,
                     request.model_alias,
                     request.operation,
@@ -157,8 +157,11 @@ class OpenAICompatibleProvider(AIProvider):
                 message = body["choices"][0]["message"]
                 content = message.get("content") or ""
             except Exception as exc:
-                raise ai_response_validation_failed(
-                    request.provider_alias, request.model_alias, request.operation
+                raise ai_error(
+                    "AI_RESPONSE_VALIDATION_FAILED",
+                    request.provider_alias,
+                    request.model_alias,
+                    request.operation,
                 ) from exc
             tool_calls = _parse_tool_calls(message)
             finish_reason = body["choices"][0].get("finish_reason")
@@ -180,8 +183,8 @@ class OpenAICompatibleProvider(AIProvider):
                 finish_reason=finish_reason,
             )
         except httpx.TimeoutException as exc:
-            raise ai_timeout(
-                request.provider_alias, request.model_alias, request.operation
+            raise ai_error(
+                "AI_TIMEOUT", request.provider_alias, request.model_alias, request.operation
             ) from exc
         except httpx.TransportError as exc:
             raise AIRuntimeError(
@@ -224,19 +227,29 @@ class OpenAICompatibleProvider(AIProvider):
                 timeout=max(0.1, deadline.remaining_seconds()),
             ) as response:
                 if response.status_code >= 500:
-                    raise ai_upstream_5xx(
-                        request.provider_alias, request.model_alias, request.operation
+                    raise ai_error(
+                        "AI_UPSTREAM_5XX",
+                        request.provider_alias,
+                        request.model_alias,
+                        request.operation,
                     )
                 if response.status_code == 429:
-                    raise ai_rate_limited(
-                        request.provider_alias, request.model_alias, request.operation
+                    raise ai_error(
+                        "AI_RATE_LIMITED",
+                        request.provider_alias,
+                        request.model_alias,
+                        request.operation,
                     )
                 if response.status_code in (401, 403):
-                    raise ai_auth_failed(
-                        request.provider_alias, request.model_alias, request.operation
+                    raise ai_error(
+                        "AI_AUTH_FAILED",
+                        request.provider_alias,
+                        request.model_alias,
+                        request.operation,
                     )
                 if response.status_code >= 400:
-                    raise ai_bad_request(
+                    raise ai_error(
+                        "AI_BAD_REQUEST",
                         request.provider_alias,
                         request.model_alias,
                         request.operation,
@@ -254,16 +267,19 @@ class OpenAICompatibleProvider(AIProvider):
                         body = json.loads(line)
                         delta = body["choices"][0]["delta"].get("content", "")
                     except Exception as exc:
-                        raise ai_stream_aborted(
-                            request.provider_alias, request.model_alias, request.operation
+                        raise ai_error(
+                            "AI_STREAM_ABORTED",
+                            request.provider_alias,
+                            request.model_alias,
+                            request.operation,
                         ) from exc
                     yield AIStreamChunk(
                         content=delta, done=False, first_token=first and bool(delta)
                     )
                     first = False
         except httpx.TimeoutException as exc:
-            raise ai_timeout(
-                request.provider_alias, request.model_alias, request.operation
+            raise ai_error(
+                "AI_TIMEOUT", request.provider_alias, request.model_alias, request.operation
             ) from exc
         except httpx.TransportError as exc:
             raise AIRuntimeError(
@@ -277,8 +293,8 @@ class OpenAICompatibleProvider(AIProvider):
         except AIRuntimeError:
             raise
         except Exception as exc:
-            raise ai_stream_aborted(
-                request.provider_alias, request.model_alias, request.operation
+            raise ai_error(
+                "AI_STREAM_ABORTED", request.provider_alias, request.model_alias, request.operation
             ) from exc
         finally:
             if close_client:

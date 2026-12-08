@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import time
 
-from .errors import ai_deadline_exceeded
+from .errors import ai_error
 from .models import DeadlineBudget
 
 
@@ -27,7 +27,7 @@ class Deadline:
         minimum_seconds: float = 0.0,
     ) -> None:
         if self.remaining_seconds() <= minimum_seconds:
-            raise ai_deadline_exceeded(provider_alias, model_alias, operation)
+            raise ai_error("AI_DEADLINE_EXCEEDED", provider_alias, model_alias, operation)
 
 
 def deadline_from_request(deadline_ms: int | DeadlineBudget) -> Deadline:

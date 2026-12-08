@@ -33,7 +33,7 @@ async def test_error_envelope_does_not_leak_api_key(monkeypatch):
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
         resp = await client.post("/v1/ai/demo/chat", json={"message": "hello"})
-    assert resp.status_code == 500
+    assert resp.status_code == 502
     body = resp.text
     assert "supersecret-key-12345" not in body
     assert "supersecret" not in body
@@ -47,7 +47,7 @@ async def test_error_envelope_has_request_id(monkeypatch):
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
         resp = await client.post("/v1/ai/demo/chat", json={"message": "hello"})
-    assert resp.status_code == 500
+    assert resp.status_code == 502
     body = resp.json()
     assert "error" in body
     # Error envelope should carry request_id for correlation
