@@ -254,3 +254,37 @@ def test_issue_purges_expired_preview_tokens() -> None:
     first, _ = tokens.issue(entity_key="customer", pk_values=["a"], impact_signature="")
     tokens.issue(entity_key="customer", pk_values=["b"], impact_signature="")
     assert first not in tokens._items
+
+
+@pytest.mark.asyncio
+async def test_delete_error_messages_fill_their_placeholders(patched_delete, monkeypatch) -> None:
+    import dibaso_ui_runtime.delete_service as ds
+
+    async def blocked(**_kwargs):
+        node = ds.CascadeNode(
+            "mdm.contract", "mdm.contract", "entity.contract.title_plural", "blocker", 3
+        )
+        return [node], {"autoDelete": 0, "detach": 0, "blockers": 3, "historyPreserved": 0}
+
+    reg = DeleteEntityRegistration(
+        entity_key="customer", principal_table="mdm.party", read_records=_read_records
+    )
+    svc = DeleteService(token_store=PreviewTokenStore(), pool=_FakeConn())
+    with pytest.raises(AppError) as empty:
+        await svc.preview(ctx=_Ctx(), registration=reg, pk_values=[], confirmation_text="C")
+    preview = await svc.preview(
+        ctx=_Ctx(), registration=reg, pk_values=["p"], confirmation_text="C"
+    )
+    monkeypatch.setattr(ds, "discover_cascade", blocked)
+    with pytest.raises(AppError) as fk:
+        await svc.commit(
+            ctx=_Ctx(),
+            registration=reg,
+            pk_values=["p"],
+            if_match_etags=["etag-x"],
+            preview_token=preview.preview_token,
+            confirmation_text="C",
+            expected_confirmation_text="C",
+        )
+    assert empty.value.message == "Entity 'customer' does not support delete."
+    assert fk.value.message == "Delete blocked by 3 row(s) in 'mdm.contract'."

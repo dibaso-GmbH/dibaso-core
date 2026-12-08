@@ -72,6 +72,7 @@ async def _fk_children(conn: Any, principal_table: str) -> list[dict[str, Any]]:
             "ENTITY_DELETE_NOT_SUPPORTED",
             meta={
                 "reason": "principal_table must be schema.table",
+                "entity": principal_table,
                 "principal_table": principal_table,
             },
         )

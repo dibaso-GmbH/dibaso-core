@@ -123,7 +123,11 @@ class DeleteService:
         if not pk_values:
             raise AppError(
                 "ENTITY_DELETE_NOT_SUPPORTED",
-                meta={"reason": "pk_values is empty", "entity_key": registration.entity_key},
+                meta={
+                    "reason": "pk_values is empty",
+                    "entity": registration.entity_key,
+                    "entity_key": registration.entity_key,
+                },
             )
         async with rls_connection(self._pool, ctx) as conn:
             # Resolve the target records (so we can echo etags + labels).
@@ -267,11 +271,14 @@ class DeleteService:
                 pk_column=registration.pk_column,
             )
             if totals["blockers"] > 0:
+                blocker = next(n for n in roots if n.kind == "blocker" and n.row_count)
                 raise AppError(
                     "ENTITY_DELETE_BLOCKED_BY_FK",
                     meta={
                         "entity_key": registration.entity_key,
                         "blocker_total": totals["blockers"],
+                        "blocking_table": blocker.table_name,
+                        "blocking_count": blocker.row_count,
                     },
                 )
             if _impact_signature(pk_values, totals) != snap.impact_signature:
