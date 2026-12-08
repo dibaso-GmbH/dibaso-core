@@ -34,7 +34,7 @@ lines = [
     "",
 ]
 for root, dirs, files in os.walk(REPO_ROOT):
-    dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
+    dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS)
     py_files = sorted(f for f in files if f.endswith(".py"))
     if py_files:
         rel = Path(root).relative_to(REPO_ROOT)
