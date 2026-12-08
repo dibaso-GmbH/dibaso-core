@@ -11,9 +11,11 @@ from datetime import UTC, datetime
 from typing import Any
 
 from dibaso_common.db.rls import rls_connection
+from dibaso_common.errors import AppError
 from dibaso_common.observability import log_call
 from dibaso_common.security.security_context import SecurityContext
 
+from dibaso_collaboration.authorization import assert_scope_access, can_access_with_scope
 from dibaso_collaboration.contracts import (
     AnnotationCreateRequest,
     AnnotationResponse,
@@ -58,7 +60,40 @@ async def get_threads(pool: Any, ctx: SecurityContext, resource_urn: str) -> lis
     """
     async with rls_connection(pool, ctx) as conn:
         rows = await conn.fetch(sql, resource_urn)
-    return [_thread_from_row(r) for r in rows]
+    return [_thread_from_row(r) for r in rows if can_access_with_scope(ctx, r["visibility_scope"])]
+
+
+@log_call("get_thread")
+async def get_thread(pool: Any, ctx: SecurityContext, thread_id: uuid.UUID) -> ThreadResponse:
+    async with rls_connection(pool, ctx) as conn:
+        row = await conn.fetchrow(
+            "SELECT * FROM collab.thread WHERE thread_id = $1 AND tenant_id = $2",
+            thread_id,
+            ctx.tenant_id,
+        )
+    if row is None:
+        raise AppError("COLLAB_THREAD_NOT_FOUND", meta={"thread_id": str(thread_id)})
+    return _thread_from_row(row)
+
+
+@log_call("get_resource_scopes")
+async def get_resource_scopes(pool: Any, ctx: SecurityContext, resource_urn: str) -> list[str]:
+    async with rls_connection(pool, ctx) as conn:
+        rows = await conn.fetch(
+            "SELECT visibility_scope FROM collab.resource_link WHERE resource_urn = $1 AND tenant_id = $2",
+            resource_urn,
+            ctx.tenant_id,
+        )
+    return [r["visibility_scope"] for r in rows]
+
+
+@log_call("get_principal_link_types")
+async def get_principal_link_types(
+    pool: Any, ctx: SecurityContext, principal_ids: list[uuid.UUID]
+) -> list[tuple[uuid.UUID, str]]:
+    async with rls_connection(pool, ctx) as conn:
+        rows = await conn.fetch("SELECT * FROM collab.principal_link_types($1)", principal_ids)
+    return [(r["principal_id"], r["link_type"]) for r in rows]
 
 
 def _thread_from_row(row: Any) -> ThreadResponse:
@@ -110,6 +145,7 @@ async def get_comments(
     WHERE thread_id = $1
     ORDER BY created_at ASC
     """
+    assert_scope_access(ctx, (await get_thread(pool, ctx, thread_id)).visibility_scope)
     async with rls_connection(pool, ctx) as conn:
         rows = await conn.fetch(sql, thread_id)
     return [_comment_from_row(r) for r in rows]

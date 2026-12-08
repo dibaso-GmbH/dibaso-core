@@ -1,4 +1,4 @@
-"""collab fan-out bookkeeping (plan 193 BUG-07)
+"""collab fan-out bookkeeping and mention lookup (plan 193 BUG-07, BUG-10)
 
 Revision ID: 0017
 Revises: 0014
@@ -8,6 +8,10 @@ Create Date: 2026-12-08
 events without recipients no longer block the queue. Inbox rows are unique per recipient and
 event; existing duplicates are merged into their oldest row first, delivery attempts included.
 Events that already have inbox rows count as fanned out.
+
+``collab.principal_link_types`` returns the link type of the given principals. It is SECURITY
+DEFINER because the self-access policy of ``platform.principal_party_link`` hides other
+principals from ``dibaso_app``, and the mention check needs exactly that.
 """
 
 from alembic import op
@@ -41,11 +45,17 @@ def upgrade() -> None:
         WHERE EXISTS (SELECT 1 FROM collab.notification_inbox i WHERE i.event_id = e.event_id);
         CREATE INDEX idx_collab_notification_event_pending
             ON collab.notification_event (time) WHERE fanned_out_at IS NULL;
+        CREATE FUNCTION collab.principal_link_types(principal_ids uuid[])
+            RETURNS TABLE (principal_id uuid, link_type text)
+            LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog
+            AS $$ SELECT l.principal_id, l.link_type FROM platform.principal_party_link l
+                  WHERE l.principal_id = ANY(principal_ids) $$;
     """)
 
 
 def downgrade() -> None:
     op.execute("""
+        DROP FUNCTION IF EXISTS collab.principal_link_types(uuid[]);
         DROP INDEX IF EXISTS collab.idx_collab_notification_event_pending;
         ALTER TABLE collab.notification_event DROP COLUMN IF EXISTS fanned_out_at;
         ALTER TABLE collab.notification_inbox DROP CONSTRAINT IF EXISTS notification_inbox_recipient_event_key;
