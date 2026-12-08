@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from uuid import UUID
 
 import asyncpg
@@ -26,7 +27,7 @@ def _row_to_contract(row: asyncpg.Record) -> QueryContract:
         query_version_ordinal=row["query_version_ordinal"],
         query_class=QueryClass(row["query_class"]),
         sql_text=row["sql_text"],
-        param_spec=row["param_spec"],
+        param_spec=json.loads(row["param_spec"]),
         sha256=row["sha256"],
         query_revision_hash=row["query_revision_hash"],
         owner_kind=OwnerKind(row["owner_kind"]),
@@ -35,7 +36,7 @@ def _row_to_contract(row: asyncpg.Record) -> QueryContract:
         bundle_mode=BundleMode(row["bundle_mode"]),
         classification=FieldClassification(row["classification"]),
         visibility_scope=VisibilityScope(row["visibility_scope"]),
-        required_capabilities=row["required_capabilities"],
+        required_capabilities=json.loads(row["required_capabilities"]),
         approval_status=row["approval_status"],
         approved_by=row["approved_by"],
     )
@@ -110,7 +111,7 @@ async def insert_compiled(
                     c.query_version_ordinal,
                     c.query_class.value,
                     c.sql_text,
-                    c.param_spec,
+                    json.dumps(c.param_spec),
                     c.sha256,
                     c.query_revision_hash,
                     c.owner_kind.value,
@@ -119,7 +120,7 @@ async def insert_compiled(
                     c.bundle_mode.value,
                     c.classification.value,
                     c.visibility_scope.value,
-                    c.required_capabilities,
+                    json.dumps(c.required_capabilities),
                     c.approval_status,
                 )
                 for c in contracts

@@ -6,14 +6,11 @@ import hashlib
 from uuid import UUID
 
 import asyncpg
+from dibaso_common.errors import AppError
 from dibaso_common.observability import log_call
 
 from .cache import QueryCache
 from .repository import load_approved_queries, load_query
-
-
-class IntegrityError(Exception):
-    """Raised when a loaded query's SHA-256 does not match."""
 
 
 class RuntimeLoader:
@@ -35,7 +32,7 @@ class RuntimeLoader:
         Verifies SHA-256 integrity on every load from DB.
 
         Raises:
-            IntegrityError: If SHA-256 hash mismatch detected.
+            AppError QC_INTEGRITY_ERROR: If SHA-256 hash mismatch detected.
             KeyError: If query not found or not approved.
         """
         # 1. Check cache
@@ -53,8 +50,9 @@ class RuntimeLoader:
         # 3. Verify integrity
         computed = hashlib.sha256(contract.sql_text.encode()).hexdigest()
         if computed != contract.sha256:
-            raise IntegrityError(
-                f"SHA-256 mismatch for {query_key}: expected {contract.sha256}, got {computed}"
+            raise AppError(
+                "QC_INTEGRITY_ERROR",
+                meta={"detail": f"SHA-256 mismatch for {query_key}"},
             )
 
         # 4. Cache and return
