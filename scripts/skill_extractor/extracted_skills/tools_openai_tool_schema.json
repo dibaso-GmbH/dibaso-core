@@ -4713,7 +4713,7 @@
     "type": "function",
     "function": {
       "name": "doc_enforcer__dibaso_composition__api__ActivateRequest",
-      "description": "[Data Model \u2014 4 fields]",
+      "description": "[Data Model \u2014 2 fields]",
       "parameters": {
         "type": "object",
         "properties": {
@@ -4722,14 +4722,6 @@
             "description": "Type: str"
           },
           "bundle_version": {
-            "type": "string",
-            "description": "Type: str | None"
-          },
-          "tenant_id": {
-            "type": "string",
-            "description": "Type: str | None"
-          },
-          "activated_by": {
             "type": "string",
             "description": "Type: str | None"
           }
@@ -4773,7 +4765,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_composition/src/dibaso_composition/api.py",
-      "line_number": "42",
+      "line_number": "40",
       "kind": "fastapi_route"
     }
   },
@@ -4801,7 +4793,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_composition/src/dibaso_composition/api.py",
-      "line_number": "61",
+      "line_number": "59",
       "kind": "fastapi_route"
     }
   },
@@ -4839,7 +4831,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_composition/src/dibaso_composition/api.py",
-      "line_number": "79",
+      "line_number": "77",
       "kind": "fastapi_route"
     }
   },
@@ -4872,7 +4864,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_composition/src/dibaso_composition/api.py",
-      "line_number": "101",
+      "line_number": "99",
       "kind": "fastapi_route"
     }
   },
@@ -4900,7 +4892,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_composition/src/dibaso_composition/api.py",
-      "line_number": "115",
+      "line_number": "113",
       "kind": "fastapi_route"
     }
   },

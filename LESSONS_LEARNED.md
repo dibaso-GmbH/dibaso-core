@@ -41,6 +41,24 @@ for the full discipline and how to format an entry.
 
 ## Entries
 
+### 2026-12-08 — A security fix scoped to the entry points the audit had found
+
+- **Author:** Claude session.
+- **Task:** Plan 193 S0, BUG-02: extension activation without human approval.
+- **Artifact(s):** [_devel/193_senior_minimal_rewrite.yaml](_devel/193_senior_minimal_rewrite.yaml),
+  [libs/dibaso_workflows/src/dibaso_workflows/executors/system_step.py](libs/dibaso_workflows/src/dibaso_workflows/executors/system_step.py).
+- **What was wrong:** the audit's fix reserved `CORE` slugs on the generic start endpoints. `CORE`
+  is also the ordinary kind of business workflows, and any tenant definition could call the
+  `extension.*` system steps directly, so the bypass would have stayed open.
+- **Why it happened:** the fix followed the two entry points the audit traced, not every caller of
+  the privileged handlers; the meaning of `source_kind` was inferred from its name.
+- **Impact if shipped:** a tenant workflow with one `system_step` node promotes any extension to ACTIVE.
+- **What will be done better next time:** for a privilege bypass, list every path that reaches the
+  privileged code (here: every definition that can name the handler) before choosing the fix, and
+  read how an enum value is used before giving it a new meaning.
+- **Repo guardrails added:** `SourceKind.PLATFORM`, `platform_only` system steps and the abuse
+  cases in [tests/security/test_extension_approval_cannot_override_deny.py](tests/security/test_extension_approval_cannot_override_deny.py) (PR #58).
+
 ### 2026-12-08 — Test data invented from memory and an assumed unique source id
 
 - **Author:** Claude session.

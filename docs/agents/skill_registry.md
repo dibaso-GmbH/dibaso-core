@@ -51,6 +51,7 @@ extracted catalogs above.
 
 | Skill | File | Purpose |
 |-------|------|---------|
+| Senior minimal code | [skills/senior_minimal_code.md](skills/senior_minimal_code.md) | Shortest correct code: header is the only comment, inline single-use code, remove dead code, fix bugs noticed. |
 | Lessons-learned discipline | [skills/lessons_learned_discipline.md](skills/lessons_learned_discipline.md) | Mandatory append-only log of AI errors; defines entry schema. |
 | Agentic workflow pattern | [skills/agentic_workflow_pattern.md](skills/agentic_workflow_pattern.md) | `agent_tool` steps, the tool registry, web/shell agent tools; read-only vs mutating capabilities, budgets, egress allowlist, gVisor shell sandbox. |
 | Workflow engine pattern | [skills/workflow_engine_pattern.md](skills/workflow_engine_pattern.md) | Rules for `libs/dibaso_workflows`: status enums, status sets as bind parameters, deterministic zone, interpreter versioning, append-only history. |
