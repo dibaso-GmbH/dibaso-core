@@ -67,7 +67,7 @@
 - resource_id: apps/ui_shell/README.md
   resource_type: doc
   path: apps/ui_shell/README.md
-  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-12-08'
   source_priority_rank: 4
   audience: both
 - resource_id: examples/customer_bundle_extension/README.md
