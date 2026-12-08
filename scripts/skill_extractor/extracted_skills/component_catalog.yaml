@@ -347,8 +347,7 @@
   phase: phase_1
   has_readme: true
   has_agent_checklist: true
-  stable_surfaces:
-  - libs/dibaso_common/src/dibaso_common/__init__.py
+  stable_surfaces: []
   validation_command: uv run pytest tests/ -k dibaso_common
   source_file: libs/dibaso_common/README.md
 - component_id: libs/dibaso_composition
