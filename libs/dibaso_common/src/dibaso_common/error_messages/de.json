@@ -77,6 +77,7 @@
   "COLLAB_SCOPE_DENIED": "Inhalte mit der Sichtbarkeit {scope} sind für diesen Principal nicht verfügbar.",
   "COLLAB_SCOPE_WIDER_THAN_RESOURCE": "Die Sichtbarkeit {scope} ist weiter als die Sichtbarkeit {resource_scope} der Ressource {resource_urn}.",
   "COLLAB_MENTION_DENIED": "Der externe Principal {principal_id} kann in Inhalten mit der Sichtbarkeit {scope} nicht erwähnt werden.",
+  "COLLAB_SELECTOR_INVALID": "Dem Selektor {selector_type} fehlt das Feld {field}, oder es ist ungültig.",
   "WF_INVALID_DEFINITION": "Ungültige Workflow-Definition: {detail}",
   "WF_DEFINITION_CONFLICT": "Workflow-Definition mit diesem Slug und dieser Version existiert bereits.",
   "WF_DEFINITION_NOT_FOUND": "Keine aktivierte Workflow-Definition für Slug '{slug}'.",
