@@ -9,6 +9,9 @@ Address identity from official reference data. A postal address resolves to `"<C
 
 ## Purpose
 
+Resolves postal addresses to official reference ids: country providers, sources, import and a
+deterministic resolver.
+
 - **Street key** (`street.py`): `split_street_line` and the language-neutral `street_key`
   (type classes per language, articles dropped, German compound split, place-adjective folding).
   The key only selects among official names of one postcode; it is never an identity by itself.

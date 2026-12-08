@@ -2,7 +2,7 @@
 
 This file indexes all `README.md` files in the repository and summarizes what each one contains so humans and agents can quickly understand how the repo is documented.
 
-**Generated:** 2026-11-23 12:05 UTC
+**Generated:** 2026-12-08 14:35 UTC
 
 ## Maintenance contract
 
@@ -11,7 +11,7 @@ This file indexes all `README.md` files in the repository and summarizes what ea
 - Recommended repo implementation: run this generator in a pre-commit hook and in CI, and fail the build if the generated file differs from the checked-in copy.
 - Prefer a small, consistent metadata block in every README: `Audience`, `Last reviewed`, `Purpose`, `Responsibilities / What lives here`, `Related docs`, and `Phase relevance` where applicable.
 
-**Indexed README.md count:** 95
+**Indexed README.md count:** 96
 
 ## Root
 
@@ -122,6 +122,14 @@ This file indexes all `README.md` files in the repository and summarizes what ea
 - **Use this file for:** component/service guide with responsibilities, local usage, and related docs
 
 ## Libs
+
+### [libs/dibaso_address/README.md](libs/dibaso_address/README.md)
+- **Title:** dibaso_address
+- **Audience:** humans and AI agents
+- **Last reviewed:** 2026-12-08
+- **Summary:** Resolves postal addresses to official reference ids: country providers, sources, import and a deterministic resolver. - **Street key** (`street.py`): `split_street_line` and the language-neutral `street_key`
+- **Key sections:** Purpose, Configuration, Data and attribution, Dependencies, Related docs
+- **Use this file for:** shared library guide describing abstractions and intended consumers
 
 ### [libs/dibaso_ai_runtime/README.md](libs/dibaso_ai_runtime/README.md)
 - **Title:** dibaso_ai_runtime

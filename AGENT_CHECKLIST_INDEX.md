@@ -2,7 +2,7 @@
 
 This file indexes all `AGENT_CHECKLIST.md` files in the repository and summarizes what each one contains so agents can quickly locate the right checklist for a given component.
 
-**Generated:** 2026-11-23 12:05 UTC
+**Generated:** 2026-12-08 14:35 UTC
 
 ## Maintenance contract
 
@@ -10,7 +10,7 @@ This file indexes all `AGENT_CHECKLIST.md` files in the repository and summarize
 - Regenerate it whenever a `AGENT_CHECKLIST.md` is added, removed, renamed, or materially changed.
 - Recommended repo implementation: run this generator in a pre-commit hook and in CI, and fail the build if the generated file differs from the checked-in copy.
 
-**Indexed AGENT_CHECKLIST.md count:** 29
+**Indexed AGENT_CHECKLIST.md count:** 30
 
 ## Apps
 
@@ -79,6 +79,14 @@ This file indexes all `AGENT_CHECKLIST.md` files in the repository and summarize
 - **Use this file for:** component/service guide with responsibilities, local usage, and related docs
 
 ## Libs
+
+### [libs/dibaso_address/AGENT_CHECKLIST.md](libs/dibaso_address/AGENT_CHECKLIST.md)
+- **Title:** Agent Checklist — dibaso_address
+- **Audience:** AI agents first, humans second
+- **Last reviewed:** 2026-12-08
+- **Summary:** Guard rails for address identity from official reference data (plan 192).
+- **Key sections:** Purpose, Stop conditions, Guardrails, See also
+- **Use this file for:** shared library guide describing abstractions and intended consumers
 
 ### [libs/dibaso_ai_runtime/AGENT_CHECKLIST.md](libs/dibaso_ai_runtime/AGENT_CHECKLIST.md)
 - **Title:** dibaso_ai_runtime — AGENT CHECKLIST
@@ -254,7 +262,7 @@ This file indexes all `AGENT_CHECKLIST.md` files in the repository and summarize
 
 ## Metadata compliance
 
-All 29 files have the required metadata fields. ✅
+All 30 files have the required metadata fields. ✅
 ## Suggested automation
 
 1. Add this script as `scripts/generate_readme_index.py`.
