@@ -103,6 +103,8 @@ def _py_jaro_winkler(a: str, b: str) -> float:
         k += 1
     transpositions //= 2
     jaro = (matches / la + matches / lb + (matches - transpositions) / matches) / 3
+    if jaro <= 0.7:
+        return jaro
     prefix = 0
     for ca, cb in zip(a, b, strict=False):
         if ca == cb:

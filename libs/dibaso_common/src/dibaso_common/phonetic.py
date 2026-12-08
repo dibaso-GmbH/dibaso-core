@@ -7,6 +7,8 @@ extension).
 
 from __future__ import annotations
 
+import unicodedata
+
 try:
     import dibaso_rust  # type: ignore[import-not-found]
 
@@ -75,13 +77,16 @@ _SOUNDEX_MAP = {
 
 
 def _py_soundex(value: str) -> str:
-    s = "".join(c for c in value.upper() if c.isalpha())
+    folded = unicodedata.normalize("NFKD", value.upper())
+    s = "".join(c for c in folded if c.isascii() and c.isalpha())
     if not s:
         return ""
     first = s[0]
     out = [first]
     last = _SOUNDEX_MAP.get(first, "0")
     for ch in s[1:]:
+        if ch in "HW":
+            continue
         code = _SOUNDEX_MAP.get(ch, "0")
         if code != "0" and code != last:
             out.append(code)
