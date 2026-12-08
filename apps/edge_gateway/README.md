@@ -33,6 +33,7 @@ docker build -f apps/edge_gateway/Dockerfile -t dibaso/edge-gateway:local .
 ## Key endpoints
 - `/health`
 - `/metrics`
+- `/v1/robotics/dispatch` — stub, echoes the task with the caller's tenant
 
 ## Depends on
 - `libs/dibaso_common`

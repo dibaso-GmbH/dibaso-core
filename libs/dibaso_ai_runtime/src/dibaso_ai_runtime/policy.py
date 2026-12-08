@@ -1,4 +1,4 @@
-from __future__ import annotations
+"""Resilience policy bundle an AIRuntimeService applies to every call."""
 
 from dataclasses import dataclass, field
 

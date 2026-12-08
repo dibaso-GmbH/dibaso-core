@@ -31,8 +31,7 @@ async def test_ai_demo_chat_returns_error_or_success_under_mock_failure_modes(mo
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
         resp = await client.post("/v1/ai/demo/chat", json={"message": "hello"})
-    # 429 is retryable — after retries exhaust, expect 500 error envelope
-    assert resp.status_code == 500
+    assert resp.status_code == 429
     body = resp.json()
     assert "error" in body
     assert body["error"]["code"] == "AI_RATE_LIMITED"
@@ -58,7 +57,7 @@ async def test_ai_demo_chat_upstream_5xx_returns_error(monkeypatch):
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
         resp = await client.post("/v1/ai/demo/chat", json={"message": "hello"})
-    assert resp.status_code == 500
+    assert resp.status_code == 502
     body = resp.json()
     assert "error" in body
     assert body["error"]["code"] == "AI_UPSTREAM_5XX"

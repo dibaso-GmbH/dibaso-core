@@ -29,10 +29,10 @@ through a typed client and contract-based boundary.
 
 - `SearchRequest`, `SearchResponse`, `SearchResult`
 - `DocumentIngestRequest`, `DocumentIngestResponse`
-- `EvidenceRequest`, `EvidenceResponse`, `EvidenceItem`
+- `EvidenceResponse`, `EvidenceItem`
 - `CapabilitySet`, `CapabilityName` (enum: search, ingest, evidence, semantic_search)
 - `HealthResponse`, `ServiceVersion`
-- Error types: `EnterpriseCoreBoundaryError`, `ServiceUnavailableError`, etc.
+- Error types: `EnterpriseCoreBoundaryError`, `ServiceUnavailableError`, `CapabilityDeniedError`, `EnterpriseCoreTimeoutError`, `EnterpriseCoreConnectionError`
 
 ## Client API
 
@@ -68,16 +68,23 @@ All configuration is via environment variables with `DIBASO_ENTERPRISE_CORE_` pr
 |----------|---------|-------------|
 | `DIBASO_ENTERPRISE_CORE_ENABLED` | `true` | Enable/disable the integration |
 | `DIBASO_ENTERPRISE_CORE_BASE_URL` | `http://localhost:8055` | Service URL |
-| `DIBASO_ENTERPRISE_CORE_AUTH_MODE` | `none` | Authentication mode |
 | `DIBASO_ENTERPRISE_CORE_TIMEOUT_SECONDS` | `10` | Request timeout |
-| `DIBASO_ENTERPRISE_CORE_USE_MOCK` | `false` | Whether using mock service |
-| `DIBASO_ENTERPRISE_CORE_RETRY_MAX_ATTEMPTS` | `2` | Retry attempts |
 | `DIBASO_ENTERPRISE_CORE_CIRCUIT_THRESHOLD` | `3` | Circuit breaker threshold |
 | `DIBASO_ENTERPRISE_CORE_CIRCUIT_OPEN_SECONDS` | `30` | Circuit open duration |
 
 ## Error Handling
 
-The client raises typed exceptions from the contracts package:
+The client raises typed exceptions from the contracts package; each `code` is an `AppError` code:
+
+| Upstream result | Exception | `code` |
+|-----------------|-----------|--------|
+| 403 | `CapabilityDeniedError` | `EC_CAPABILITY_DENIED` |
+| 404 | `EnterpriseCoreBoundaryError` | `NOT_FOUND` |
+| other 4xx/5xx, open circuit | `ServiceUnavailableError` | `EC_SERVICE_UNAVAILABLE` |
+| timeout | `EnterpriseCoreTimeoutError` | `EC_TIMEOUT` |
+| connection refused | `EnterpriseCoreConnectionError` | `EC_CONNECTION_ERROR` |
+
+The client does not retry; callers decide based on `retryable`.
 
 ```python
 from dibaso_enterprise_core_contracts import (

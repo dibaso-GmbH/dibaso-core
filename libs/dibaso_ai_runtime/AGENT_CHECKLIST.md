@@ -19,7 +19,7 @@ Guard rails and mandatory checks for changes to dibaso_ai_runtime — the shared
 ## Validation steps
 - `pytest tests/unit tests/integration -k ai_runtime -v`
 - `pytest tests/unit tests/integration -k "model or provider or prompt" -v`
-- Verify provider abstraction: `python -c "from dibaso_ai_runtime import providers"`
+- Verify provider abstraction: `.venv/bin/python -c "from dibaso_ai_runtime.provider_base import AIProvider"`
 
 ## Stop conditions
 - **Stop** if you cannot determine which provider backends are currently configured.

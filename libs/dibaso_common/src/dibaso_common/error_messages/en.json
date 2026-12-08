@@ -58,6 +58,8 @@
   "AI_DEADLINE_EXCEEDED": "AI deadline budget exhausted.",
   "AI_CANCELLED": "AI request cancelled.",
   "AI_NO_FALLBACK_AVAILABLE": "No AI fallback target available.",
+  "AI_CONCURRENCY_REJECTED": "AI concurrency limit exceeded.",
+  "AI_UPSTREAM_TRANSPORT": "AI provider transport error.",
   "AI_INVALID_API_KEY": "Invalid API key.",
   "AI_UPSTREAM_UNAVAILABLE": "Upstream unavailable.",
 

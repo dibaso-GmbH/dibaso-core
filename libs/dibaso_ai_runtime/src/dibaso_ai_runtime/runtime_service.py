@@ -1,21 +1,28 @@
-from __future__ import annotations
+"""AIRuntimeService: the one entry for LLM calls (circuit, concurrency, retry, fallback, stream)."""
 
 import asyncio
 import logging
+import time
 from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
 
-from dibaso_common.observability import log_call
+from dibaso_common.observability import (
+    log_call,
+    record_ai_fallback,
+    record_ai_first_token,
+    record_ai_request,
+    start_named_span,
+    update_request_context,
+)
 
 from .circuit import CircuitBreakerRegistry
 from .concurrency import ConcurrencyRegistry
 from .config import AIRuntimeConfig, load_ai_runtime_config
-from .errors import AIRuntimeError, ai_circuit_open, ai_no_fallback, ai_stream_aborted
-from .models import AIChatRequest, AIChatResponse
+from .errors import AIRuntimeError, ai_error
+from .models import AIChatRequest, AIChatResponse, AIStreamChunk
 from .openai_compatible import OpenAICompatibleProvider
 from .policy import AIResiliencePolicy
 from .retry import retry_async
-from .streaming import monitored_stream
-from .telemetry import measure_ai_request, record_fallback
 
 log = logging.getLogger("dibaso.ai.service")
 
@@ -34,164 +41,173 @@ class AIRuntimeService:
         self._circuits = CircuitBreakerRegistry(service_name=service_name)
         self._concurrency = ConcurrencyRegistry(service_name=service_name)
 
-    async def _call_chat_once(self, request: AIChatRequest) -> AIChatResponse:
+    def _admit(self, request: AIChatRequest, operation: str) -> None:
         if not self._circuits.allow(
             request.provider_alias,
             request.model_alias,
-            request.operation,
+            operation,
             half_open_max_trials=self.policy.circuit_policy.half_open_max_trials,
         ):
-            raise ai_circuit_open(request.provider_alias, request.model_alias, request.operation)
+            raise ai_error(
+                "AI_CIRCUIT_OPEN", request.provider_alias, request.model_alias, operation
+            )
 
-        async def _inner() -> AIChatResponse:
-            provider = self.provider_factory(request)
-            async with (
-                self._concurrency.acquire(
-                    request.provider_alias,
-                    request.model_alias,
-                    request.operation,
-                    limit=self.policy.concurrency_policy.limit,
-                    mode=self.policy.concurrency_policy.mode,
-                ),
-                measure_ai_request(
-                    service=self.service_name,
-                    provider_alias=request.provider_alias,
-                    model_alias=request.model_alias,
-                    operation=request.operation,
-                ),
+    def _record_failure(self, request: AIChatRequest, operation: str) -> None:
+        self._circuits.record_failure(
+            request.provider_alias,
+            request.model_alias,
+            operation,
+            threshold=self.policy.circuit_policy.failure_threshold,
+            open_seconds=self.policy.circuit_policy.open_seconds,
+        )
+
+    @asynccontextmanager
+    async def _metered_slot(self, request: AIChatRequest, operation: str):
+        labels = {
+            "provider_alias": request.provider_alias,
+            "model_alias": request.model_alias,
+            "operation": operation,
+        }
+        async with self._concurrency.acquire(
+            request.provider_alias,
+            request.model_alias,
+            operation,
+            limit=self.policy.concurrency_policy.limit,
+            mode=self.policy.concurrency_policy.mode,
+        ):
+            started = time.perf_counter()
+            status = "ok"
+            update_request_context(
+                ai_provider_alias=request.provider_alias,
+                ai_model_alias=request.model_alias,
+                ai_operation=operation,
+            )
+            with start_named_span(
+                "ai.request", attributes={f"ai.{key}": value for key, value in labels.items()}
             ):
+                try:
+                    yield
+                except Exception:
+                    status = "error"
+                    raise
+                finally:
+                    record_ai_request(
+                        service=self.service_name,
+                        **labels,
+                        status=status,
+                        duration_seconds=time.perf_counter() - started,
+                    )
+
+    async def _call_chat_once(self, request: AIChatRequest) -> AIChatResponse:
+        self._admit(request, request.operation)
+
+        async def attempt() -> AIChatResponse:
+            provider = self.provider_factory(request)
+            async with self._metered_slot(request, request.operation):
                 return await provider.chat(request)
 
         try:
             result = await retry_async(
-                _inner,
+                attempt,
                 policy=self.policy.retry_policy,
                 service=self.service_name,
                 provider_alias=request.provider_alias,
                 model_alias=request.model_alias,
                 operation=request.operation,
             )
-            assert isinstance(result, AIChatResponse)
-            self._circuits.record_success(
-                request.provider_alias, request.model_alias, request.operation
-            )
-            return result
         except AIRuntimeError:
-            self._circuits.record_failure(
-                request.provider_alias,
-                request.model_alias,
-                request.operation,
-                threshold=self.policy.circuit_policy.failure_threshold,
-                open_seconds=self.policy.circuit_policy.open_seconds,
-            )
+            self._record_failure(request, request.operation)
             raise
+        self._circuits.record_success(
+            request.provider_alias, request.model_alias, request.operation
+        )
+        return result
 
     @log_call("chat")
     async def chat(self, request: AIChatRequest) -> AIChatResponse:
         try:
             return await self._call_chat_once(request)
         except AIRuntimeError as exc:
-            for target in self.policy.fallback_chain.targets:
-                if (
-                    target.provider_alias == request.provider_alias
-                    and target.model_alias == request.model_alias
+            targets = self.policy.fallback_chain.targets
+            for target in targets:
+                if (target.provider_alias, target.model_alias) == (
+                    request.provider_alias,
+                    request.model_alias,
                 ):
                     continue
-                fallback_req = request.model_copy(
-                    update={
-                        "provider_alias": target.provider_alias,
-                        "model_alias": target.model_alias,
-                    }
-                )
                 try:
-                    result = await self._call_chat_once(fallback_req)
-                    log.info(
-                        "ai_fallback_used",
-                        extra={
-                            "event": "ai_fallback_used",
-                            "payload": {
-                                "from_provider": request.provider_alias,
-                                "from_model": request.model_alias,
-                                "to_provider": target.provider_alias,
-                                "to_model": target.model_alias,
-                                "operation": request.operation,
-                            },
-                        },
+                    result = await self._call_chat_once(
+                        request.model_copy(
+                            update={
+                                "provider_alias": target.provider_alias,
+                                "model_alias": target.model_alias,
+                            }
+                        )
                     )
-                    record_fallback(
-                        service=self.service_name,
-                        from_provider=request.provider_alias,
-                        from_model=request.model_alias,
-                        to_provider=target.provider_alias,
-                        to_model=target.model_alias,
-                        operation=request.operation,
-                    )
-                    return result
                 except AIRuntimeError:
                     continue
-            if self.policy.fallback_chain.targets:
-                raise ai_no_fallback(
-                    request.provider_alias, request.model_alias, request.operation
+                fallback = {
+                    "from_provider": request.provider_alias,
+                    "from_model": request.model_alias,
+                    "to_provider": target.provider_alias,
+                    "to_model": target.model_alias,
+                    "operation": request.operation,
+                }
+                log.info(
+                    "ai_fallback_used", extra={"event": "ai_fallback_used", "payload": fallback}
+                )
+                record_ai_fallback(service=self.service_name, **fallback)
+                return result
+            if targets:
+                raise ai_error(
+                    "AI_NO_FALLBACK_AVAILABLE",
+                    request.provider_alias,
+                    request.model_alias,
+                    request.operation,
                 ) from exc
             raise
 
-    @log_call("stream_chat")
-    async def stream_chat(self, request: AIChatRequest) -> AsyncIterator:
-        if not self._circuits.allow(
-            request.provider_alias,
-            request.model_alias,
-            "chat.stream",
-            half_open_max_trials=self.policy.circuit_policy.half_open_max_trials,
-        ):
-            raise ai_circuit_open(request.provider_alias, request.model_alias, "chat.stream")
+    async def stream_chat(self, request: AIChatRequest) -> AsyncIterator[AIStreamChunk]:
+        operation = "chat.stream"
+        self._admit(request, operation)
         provider = self.provider_factory(request)
-        async with (
-            self._concurrency.acquire(
-                request.provider_alias,
-                request.model_alias,
-                "chat.stream",
-                limit=self.policy.concurrency_policy.limit,
-                mode=self.policy.concurrency_policy.mode,
-            ),
-            measure_ai_request(
-                service=self.service_name,
-                provider_alias=request.provider_alias,
-                model_alias=request.model_alias,
-                operation="chat.stream",
-            ),
-        ):
+        async with self._metered_slot(request, operation):
+            started = time.perf_counter()
+            first_seen = False
             try:
-                stream = provider.stream_chat(request)
-                async for chunk in monitored_stream(
-                    service=self.service_name,
-                    provider_alias=request.provider_alias,
-                    model_alias=request.model_alias,
-                    operation="chat.stream",
-                    chunks=stream,
-                ):
+                async for chunk in provider.stream_chat(request):
+                    if chunk.content and not first_seen:
+                        first_seen = True
+                        record_ai_first_token(
+                            service=self.service_name,
+                            provider_alias=request.provider_alias,
+                            model_alias=request.model_alias,
+                            operation=operation,
+                            duration_seconds=max(0.0, time.perf_counter() - started),
+                        )
                     yield chunk
                 self._circuits.record_success(
-                    request.provider_alias, request.model_alias, "chat.stream"
+                    request.provider_alias, request.model_alias, operation
                 )
             except asyncio.CancelledError as exc:
-                self._circuits.record_failure(
-                    request.provider_alias,
-                    request.model_alias,
-                    "chat.stream",
-                    threshold=self.policy.circuit_policy.failure_threshold,
-                    open_seconds=self.policy.circuit_policy.open_seconds,
+                log.warning(
+                    "ai_stream_cancelled",
+                    extra={
+                        "event": "ai_stream_cancelled",
+                        "payload": {
+                            "provider_alias": request.provider_alias,
+                            "model_alias": request.model_alias,
+                            "operation": operation,
+                            "duration_s": round(time.perf_counter() - started, 3),
+                        },
+                    },
                 )
-                raise ai_stream_aborted(
-                    request.provider_alias, request.model_alias, "chat.stream"
+                self._record_failure(request, operation)
+                raise ai_error(
+                    "AI_STREAM_ABORTED", request.provider_alias, request.model_alias, operation
                 ) from exc
             except AIRuntimeError:
-                self._circuits.record_failure(
-                    request.provider_alias,
-                    request.model_alias,
-                    "chat.stream",
-                    threshold=self.policy.circuit_policy.failure_threshold,
-                    open_seconds=self.policy.circuit_policy.open_seconds,
-                )
+                self._record_failure(request, operation)
                 raise
 
 
@@ -199,21 +215,16 @@ def build_default_runtime_service(
     *, service_name: str, config: AIRuntimeConfig | None = None
 ) -> AIRuntimeService:
     cfg = config or load_ai_runtime_config()
-
-    def _provider_factory(request: AIChatRequest):
-        model_name = request.model_alias or cfg.model_alias
-        return OpenAICompatibleProvider(
+    return AIRuntimeService(
+        service_name=service_name,
+        provider_factory=lambda request: OpenAICompatibleProvider(
             base_url=cfg.base_url,
             api_key=cfg.api_key,
-            model_name=model_name,
+            model_name=request.model_alias or cfg.model_alias,
             max_connections=cfg.max_connections,
             max_keepalive_connections=cfg.max_keepalive_connections,
             timeout_seconds=cfg.timeout_seconds,
-        )
-
-    return AIRuntimeService(
-        service_name=service_name,
-        provider_factory=_provider_factory,
+        ),
         policy=AIResiliencePolicy(
             retry_policy=cfg.retry_policy,
             concurrency_policy=cfg.concurrency_policy,
