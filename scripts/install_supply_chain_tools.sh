@@ -5,6 +5,8 @@
 #
 # These are single static binaries. They are installed into ${BIN_DIR}
 # (default: ~/.local/bin), which must be on PATH. Re-running is idempotent.
+# cosign stays on the 2.x line: 3.x dropped offline keyed blob signing
+# (--tlog-upload=false) for a transparency-log flow that needs network.
 #
 # Usage:
 #   scripts/install_supply_chain_tools.sh            # install missing tools
@@ -33,9 +35,6 @@ install_opa() {
 }
 
 install_cosign() {
-  # Pin to the 2.x line: it supports offline keyed blob signing
-  # (--tlog-upload=false). cosign 3.x removed the simple offline blob workflow
-  # in favour of a transparency-log / signing-config flow that needs network.
   local COSIGN_VERSION="v2.4.3"
   if have cosign && cosign version 2>/dev/null | grep -q "$COSIGN_VERSION"; then
     echo "[ok]   cosign $COSIGN_VERSION"; return

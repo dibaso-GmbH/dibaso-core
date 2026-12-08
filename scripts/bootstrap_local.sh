@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# First local start: create .env, install trust-pipeline tools, check prerequisites, start the stack, smoke test.
 set -euo pipefail
 
 if [[ ! -f ".env" ]]; then

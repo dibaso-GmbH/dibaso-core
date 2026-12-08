@@ -1,15 +1,13 @@
 #!/usr/bin/env bash
+# Create mkcert certificates for the *.dibaso.test hosts in secrets/tls/local/.
 set -euo pipefail
 
 mkdir -p secrets/tls/local
 
 mkcert -install
-mkcert -cert-file secrets/tls/local/app.dibaso.test.crt -key-file secrets/tls/local/app.dibaso.test.key app.dibaso.test
-mkcert -cert-file secrets/tls/local/auth.dibaso.test.crt -key-file secrets/tls/local/auth.dibaso.test.key auth.dibaso.test
-mkcert -cert-file secrets/tls/local/api.dibaso.test.crt -key-file secrets/tls/local/api.dibaso.test.key api.dibaso.test
-mkcert -cert-file secrets/tls/local/agent.dibaso.test.crt -key-file secrets/tls/local/agent.dibaso.test.key agent.dibaso.test
-mkcert -cert-file secrets/tls/local/mcp.dibaso.test.crt -key-file secrets/tls/local/mcp.dibaso.test.key mcp.dibaso.test
-mkcert -cert-file secrets/tls/local/knowledge.dibaso.test.crt -key-file secrets/tls/local/knowledge.dibaso.test.key knowledge.dibaso.test
+for host in app auth api agent mcp knowledge; do
+  mkcert -cert-file "secrets/tls/local/$host.dibaso.test.crt" -key-file "secrets/tls/local/$host.dibaso.test.key" "$host.dibaso.test"
+done
 
 echo ""
 echo "Local TLS certificates generated in secrets/tls/local/"
