@@ -6,8 +6,7 @@ These tests verify the full activation lifecycle:
 - snapshot is published
 - state transitions are recorded (PENDING_REVIEW → APPLYING → ACTIVE/FAILED)
 
-Requires: a running PostgreSQL instance with the platform schema.
-Uses: dibaso_testkit disposable Postgres environments when available.
+Runs against the disposable Postgres database of the ``pg_env`` fixture.
 """
 
 from __future__ import annotations
@@ -15,21 +14,6 @@ from __future__ import annotations
 import uuid
 
 import pytest
-
-try:
-    from dibaso_testkit.postgres_env import PostgresEnvFactory
-
-    HAS_TESTKIT = True
-except Exception:
-    HAS_TESTKIT = False
-
-try:
-    import asyncpg
-
-    HAS_ASYNCPG = True
-except Exception:
-    HAS_ASYNCPG = False
-
 from dibaso_composition.activator import (
     ActivationStatus,
     activate_bundle,
@@ -38,10 +22,7 @@ from dibaso_composition.activator import (
 )
 from dibaso_composition.models import ActivationPlan, EffectiveSnapshot
 
-pytestmark = [
-    pytest.mark.integration,
-    pytest.mark.skipif(not HAS_ASYNCPG, reason="asyncpg not available"),
-]
+pytestmark = pytest.mark.integration
 
 
 # ---------------------------------------------------------------------------
@@ -88,52 +69,6 @@ def _make_test_plan() -> ActivationPlan:
     )
 
 
-_PLATFORM_SCHEMA_SQL = """
-CREATE SCHEMA IF NOT EXISTS platform;
-
-CREATE TABLE IF NOT EXISTS platform.extension_plan(
-    plan_id UUID PRIMARY KEY,
-    bundle_id TEXT NOT NULL,
-    bundle_version TEXT,
-    resolved_order JSONB,
-    conflicts_json JSONB,
-    migration_plan_json JSONB,
-    test_plan_json JSONB,
-    effective_metadata_hash TEXT
-);
-
-CREATE TABLE IF NOT EXISTS platform.extension_snapshot(
-    snapshot_id UUID PRIMARY KEY,
-    bundle_id TEXT NOT NULL,
-    bundle_version TEXT,
-    entity_snapshot_json JSONB,
-    ui_snapshot_json JSONB,
-    mcp_snapshot_json JSONB,
-    security_snapshot_json JSONB,
-    hash TEXT,
-    is_active BOOLEAN DEFAULT FALSE
-);
-
-CREATE TABLE IF NOT EXISTS platform.extension_test_run(
-    test_run_id UUID PRIMARY KEY,
-    plan_id UUID,
-    suite_name TEXT,
-    status TEXT,
-    results_json JSONB
-);
-
-CREATE TABLE IF NOT EXISTS platform.extension_activation(
-    activation_id UUID PRIMARY KEY,
-    tenant_id UUID,
-    bundle_id TEXT NOT NULL,
-    bundle_version TEXT,
-    status TEXT NOT NULL DEFAULT 'PENDING_REVIEW',
-    activated_by UUID,
-    plan_id UUID,
-    snapshot_id UUID
-);
-"""
-
 _EXT_A_SQL = "CREATE TABLE IF NOT EXISTS ext_a_data (id SERIAL PRIMARY KEY, name TEXT);"
 
 
@@ -156,16 +91,12 @@ class _FailingSuiteResult:
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.skipif(not HAS_TESTKIT, reason="dibaso_testkit not installed")
 class TestActivationRunnerWithDB:
     """Tests that require a live disposable Postgres."""
 
     @pytest.fixture(autouse=True)
-    async def _setup_db(self):
-        factory = PostgresEnvFactory()
-        self.env = await factory.isolated_db()
-        self.conn = await asyncpg.connect(dsn=self.env.dsn)
-        await self.conn.execute(_PLATFORM_SCHEMA_SQL)
+    async def _setup_db(self, pg_env):
+        self.conn = await pg_env.connect()
         yield
         await self.conn.close()
 

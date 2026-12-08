@@ -13,7 +13,7 @@ DO $$
 DECLARE
   s text;
 BEGIN
-  FOREACH s IN ARRAY ARRAY['auth','workflow','platform','audit','collab','core','mdm']
+  FOREACH s IN ARRAY ARRAY['auth','workflow','platform','audit','collab','core','mdm','ui']
   LOOP
     IF EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = s) THEN
       EXECUTE format('GRANT USAGE ON SCHEMA %I TO dibaso_app', s);

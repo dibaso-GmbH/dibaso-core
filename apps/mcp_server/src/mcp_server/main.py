@@ -223,16 +223,16 @@ async def customer_search(
     # catalog: mdm.person/search_phonetic
     sql = """
     SELECT p.party_id, pe.first_name, pe.last_name, l.city,
-           similarity(pe.surname_norm, $3) AS score
+           similarity(pe.surname_norm, $2) AS score
     FROM mdm.party p
     JOIN mdm.person pe USING (tenant_id, party_id)
     LEFT JOIN mdm.party_location pl ON pl.tenant_id = p.tenant_id AND pl.party_id = p.party_id AND pl.valid_to IS NULL
     LEFT JOIN mdm.location l ON l.tenant_id = pl.tenant_id AND l.location_id = pl.location_id
     WHERE p.tenant_id = auth.current_tenant_id()
       AND (
-        pe.surname_cologne = $2
-        OR pe.surname_dm && daitch_mokotoff($3)
-        OR l.city ILIKE '%' || $4 || '%'
+        pe.surname_cologne = $1
+        OR pe.surname_dm && daitch_mokotoff($2)
+        OR l.city ILIKE '%' || $3 || '%'
       )
     ORDER BY score DESC NULLS LAST
     LIMIT 20;
@@ -375,15 +375,15 @@ async def customer_commit_create(
             await conn.execute(
                 """
                 INSERT INTO workflow.hitl_request
-                    (tenant_id, response_id, kind, status, payload, request_id, trace_id)
+                    (tenant_id, response_id, status, payload, request_id, trace_id)
                 VALUES
-                    ($1, $2, $3, 'PENDING', $4::jsonb, $5, $6)
+                    ($1, $2, 'PENDING', $3::jsonb, $4, $5)
                 """,
                 sec.tenant_id,
                 response_id,
-                "master_data_contact_review",
                 json.dumps(
                     {
+                        "kind": "master_data_contact_review",
                         "first_name": first_name,
                         "last_name": last_name,
                         "street_line": street_line,

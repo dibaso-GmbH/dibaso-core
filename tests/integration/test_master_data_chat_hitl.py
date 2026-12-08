@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import uuid
 
 import agent_api.main as agent_main
@@ -27,8 +28,8 @@ async def test_master_data_chat_hitl_duplicate_review_flow(pg_pool, tenant_seed,
         await conn.execute(
             """
             INSERT INTO mdm.person (tenant_id, party_id, first_name, last_name, full_name_key, phonetic_tokens,
-                surname_norm, given_names_norm, surname_cologne)
-            VALUES ($1, $2, $3, $4, $5, $6::text[], $7, $8, $9)
+                surname_norm, given_names_norm, given_name_tokens, surname_cologne)
+            VALUES ($1, $2, $3, $4, $5, $6::text[], $7, $8, $9::jsonb, $10)
             """,
             tenant_id,
             uuid.UUID("11111111-1111-1111-1111-111111111111"),
@@ -38,6 +39,7 @@ async def test_master_data_chat_hitl_duplicate_review_flow(pg_pool, tenant_seed,
             ["JEANLUC|MEYER", "LN:MEYER", "FN:JEANLUC", "CLN:" + _cologne("MEYER")],
             "MEYER",
             "JEAN LUC",
+            '[{"token": "JEAN", "is_initial": false}, {"token": "LUC", "is_initial": false}]',
             _cologne("MEYER"),
         )
     finally:
@@ -88,7 +90,7 @@ async def test_master_data_chat_hitl_duplicate_review_flow(pg_pool, tenant_seed,
             )
         assert hitl_row is not None
         assert hitl_row["status"] == "PENDING"
-        assert hitl_row["payload"]["kind"] == "master_data_contact_review"
+        assert json.loads(hitl_row["payload"])["kind"] == "master_data_contact_review"
 
         second = await client.post(
             "/v1/examples/master-data/chat/resolve",
@@ -113,4 +115,4 @@ async def test_master_data_chat_hitl_duplicate_review_flow(pg_pool, tenant_seed,
         )
     assert hitl_row is not None
     assert hitl_row["status"] == "APPROVED"
-    assert hitl_row["payload"]["decision"] == "create_new_at_new_location"
+    assert json.loads(hitl_row["payload"])["decision"] == "create_new_at_new_location"

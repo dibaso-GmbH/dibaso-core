@@ -1,50 +1,35 @@
-"""Integration tests for the customer plugin mounted through core_api.main.
+"""Integration tests for the customer plugin mounted through core_api.main.mount_ui_runtime.
 
 Exercises the dibaso_ui_runtime router live and verifies that:
 * /v1/ui/alias/customer/{old_id} resolves through the alias service.
 * /v1/ui/security/captcha/math issues a challenge.
-* /v1/ui/data/customer/{pk} returns an _etag (computed via the runtime).
-
-These tests reuse the existing fixtures (pg_pool, tenant_seed,
-dev_auth_headers) and the live FastAPI app from core_api.main.
+* unknown aliases and entities return their error codes.
 """
 
 from __future__ import annotations
 
 import uuid
 
-import core_api.main as core_main
 import httpx
 import pytest
-from dibaso_examples import register_ui_entities
-from dibaso_examples.master_data import set_pool as set_master_data_pool
-from dibaso_ui_runtime import AliasService, bootstrap_ui_runtime
+from dibaso_common.security.security_context import SecurityContext
+from dibaso_ui_runtime import AliasService
 
 
-async def _wire_app(pg_pool, tenant_seed, tenant_id: uuid.UUID) -> None:
-    """Mimic the lifespan wiring outside an actual startup event."""
-    await tenant_seed(tenant_id)
-    core_main._pool = pg_pool
-    set_master_data_pool(pg_pool)
-    # Mount the runtime router once per test app — gated to avoid double-include.
-    if not getattr(core_main, "_test_ui_runtime_mounted", False):
-        router, registry, overlay = bootstrap_ui_runtime(pool=pg_pool)
-        register_ui_entities(registry, pool=pg_pool)
-        core_main.app.include_router(router)
-        core_main._test_ui_runtime_mounted = True  # type: ignore[attr-defined]
+async def _get(app, path: str, headers: dict[str, str]) -> httpx.Response:
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
+        return await client.get(path, headers=headers)
 
 
 @pytest.mark.integration
 @pytest.mark.asyncio
-async def test_runtime_captcha_endpoint_live(pg_pool, tenant_seed, dev_auth_headers) -> None:
+async def test_runtime_captcha_endpoint_live(ui_app, tenant_seed, dev_auth_headers) -> None:
     tenant_id = uuid.uuid4()
-    await _wire_app(pg_pool, tenant_seed, tenant_id)
-    transport = httpx.ASGITransport(app=core_main.app)
-    async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
-        resp = await client.get(
-            "/v1/ui/security/captcha/math",
-            headers=dev_auth_headers(tenant_id),
-        )
+    await tenant_seed(tenant_id)
+
+    resp = await _get(ui_app, "/v1/ui/security/captcha/math", dev_auth_headers(tenant_id))
+
     assert resp.status_code == 200, resp.text
     body = resp.json()
     assert "challenge_id" in body
@@ -54,14 +39,11 @@ async def test_runtime_captcha_endpoint_live(pg_pool, tenant_seed, dev_auth_head
 @pytest.mark.integration
 @pytest.mark.asyncio
 async def test_runtime_alias_endpoint_resolves_recorded_value(
-    pg_pool, tenant_seed, dev_auth_headers
+    ui_app, pg_pool, tenant_seed, dev_auth_headers
 ) -> None:
     tenant_id = uuid.uuid4()
-    await _wire_app(pg_pool, tenant_seed, tenant_id)
+    await tenant_seed(tenant_id)
     headers = dev_auth_headers(tenant_id)
-    # Record an alias directly through the service.
-    from dibaso_common.security.security_context import SecurityContext
-
     ctx = SecurityContext(
         subject="t",
         tenant_id=tenant_id,
@@ -78,9 +60,8 @@ async def test_runtime_alias_endpoint_resolves_recorded_value(
         new_value="C-2026-1",
     )
 
-    transport = httpx.ASGITransport(app=core_main.app)
-    async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
-        resp = await client.get("/v1/ui/alias/customer/LEGACY-1", headers=headers)
+    resp = await _get(ui_app, "/v1/ui/alias/customer/LEGACY-1", headers)
+
     assert resp.status_code == 200, resp.text
     body = resp.json()
     assert body["new_value"] == "C-2026-1"
@@ -89,31 +70,20 @@ async def test_runtime_alias_endpoint_resolves_recorded_value(
 
 @pytest.mark.integration
 @pytest.mark.asyncio
-async def test_runtime_alias_unknown_returns_404(pg_pool, tenant_seed, dev_auth_headers) -> None:
-    tenant_id = uuid.uuid4()
-    await _wire_app(pg_pool, tenant_seed, tenant_id)
-    transport = httpx.ASGITransport(app=core_main.app)
-    async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
-        resp = await client.get(
-            "/v1/ui/alias/customer/DOES-NOT-EXIST",
-            headers=dev_auth_headers(tenant_id),
-        )
-    assert resp.status_code == 404
-    assert resp.json()["error"]["code"] == "NOT_FOUND"
-
-
-@pytest.mark.integration
-@pytest.mark.asyncio
-async def test_runtime_alias_unknown_entity_returns_entity_unknown(
-    pg_pool, tenant_seed, dev_auth_headers
+@pytest.mark.parametrize(
+    ("path", "code"),
+    [
+        ("/v1/ui/alias/customer/DOES-NOT-EXIST", "NOT_FOUND"),
+        ("/v1/ui/alias/notanentity/whatever", "ENTITY_UNKNOWN"),
+    ],
+)
+async def test_runtime_alias_unknown_returns_404(
+    ui_app, tenant_seed, dev_auth_headers, path, code
 ) -> None:
     tenant_id = uuid.uuid4()
-    await _wire_app(pg_pool, tenant_seed, tenant_id)
-    transport = httpx.ASGITransport(app=core_main.app)
-    async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
-        resp = await client.get(
-            "/v1/ui/alias/notanentity/whatever",
-            headers=dev_auth_headers(tenant_id),
-        )
+    await tenant_seed(tenant_id)
+
+    resp = await _get(ui_app, path, dev_auth_headers(tenant_id))
+
     assert resp.status_code == 404
-    assert resp.json()["error"]["code"] == "ENTITY_UNKNOWN"
+    assert resp.json()["error"]["code"] == code

@@ -2,16 +2,14 @@ from __future__ import annotations
 
 import uuid
 
-import core_api.main as core_main
 import httpx
 import pytest
-from dibaso_examples.master_data import set_pool as set_master_data_pool
 
 
 @pytest.mark.integration
 @pytest.mark.asyncio
 async def test_ui_customer_data_endpoints_return_list_and_card(
-    pg_pool, tenant_seed, dev_auth_headers
+    ui_app, pg_pool, tenant_seed, dev_auth_headers
 ):
     tenant_id = uuid.uuid4()
     await tenant_seed(tenant_id)
@@ -59,18 +57,7 @@ async def test_ui_customer_data_endpoints_return_list_and_card(
     finally:
         await pg_pool.release(conn)
 
-    core_main._pool = pg_pool
-    set_master_data_pool(pg_pool)
-    if not getattr(core_main, "_test_ui_runtime_mounted", False):
-        from dibaso_examples import register_ui_entities
-        from dibaso_ui_runtime import bootstrap_ui_runtime
-
-        router, registry, overlay = bootstrap_ui_runtime(pool=pg_pool)
-        register_ui_entities(registry, pool=pg_pool)
-        core_main.app.include_router(router)
-        core_main._test_ui_runtime_mounted = True  # type: ignore[attr-defined]
-
-    transport = httpx.ASGITransport(app=core_main.app)
+    transport = httpx.ASGITransport(app=ui_app)
     async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
         list_resp = await client.post(
             "/v1/ui/data/customer/list",

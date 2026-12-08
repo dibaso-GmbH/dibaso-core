@@ -41,6 +41,17 @@ for the full discipline and how to format an entry.
 
 ## Entries
 
+### 2026-12-08 — Integration tests that never ran hid invented schema and broken SQL
+
+- **Author:** earlier AI sessions (code and tests); found by a Claude session (plan 191 B0).
+- **Task:** Make `dibaso-testkit` installable so the Docker-backed integration tests run (88 of 100 were skipping).
+- **Artifact(s):** [libs/dibaso_testkit/pyproject.toml](libs/dibaso_testkit/pyproject.toml), [apps/mcp_server/src/mcp_server/main.py](apps/mcp_server/src/mcp_server/main.py), [libs/dibaso_examples/src/dibaso_examples/master_data.py](libs/dibaso_examples/src/dibaso_examples/master_data.py), [tests/integration/test_extension_activation_runner.py](tests/integration/test_extension_activation_runner.py), [_devel/191_post_ci_cleanup.yaml](_devel/191_post_ci_cleanup.yaml) (B0).
+- **What was wrong:** The testkit had no `[build-system]`, so uv never installed it and every Docker test skipped, locally and in the required CI check. Behind that: an INSERT into a non-existent `workflow.hitl_request.kind` column, SQL placeholders off by one in `customer_search`, jsonb read as a Python list, a test importing a non-existent `PostgresEnvFactory`, RLS tests running as superuser, and tests asserting matching behaviour the code never had.
+- **Why it happened:** Code and tests were written against assumed schemas and APIs, and a skip was read as "environment-dependent" instead of "this never ran". Nobody compared the passed / skipped counts of the required check.
+- **Impact if shipped:** MCP duplicate review and search failed on every call, fuzzy matching crashed on every phonetic candidate, and tenant-isolation tests proved nothing.
+- **What will be done better next time:** A new or changed DB-facing test must be seen passing (not skipping) locally before push; a required check whose skip count dominates its pass count is treated as a failing check.
+- **Repo guardrails added:** testkit installs (uv.lock editable); remaining matching gaps are strict `xfail` against [_devel/192_address_identity.yaml](_devel/192_address_identity.yaml). A skip-count gate for integration-docker: none yet, TODO in plan 191.
+
 ### 2026-12-03 — CI-triage fixes introduced the next CI or scanner finding
 
 - **Author:** Claude session

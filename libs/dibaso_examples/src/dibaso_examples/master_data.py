@@ -203,7 +203,7 @@ async def create_or_merge_contact(
     ]
 
     for cand in candidates:
-        cand_given = cand["given_name_tokens"] or []
+        cand_given = json.loads(cand["given_name_tokens"] or "[]")
 
         name_sc = score_name(
             input_surname_cologne=norm.surname_cologne,

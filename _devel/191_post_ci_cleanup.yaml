@@ -41,7 +41,22 @@ phases:
     result: "Status filters bound as parameters (11 sites), sql_status_list removed (docs and workflow-engine rule updated), quote_ident at 7 identifier sites, auto_generate_specs removed. Local before push: ruff check/format clean, S608 0 in the changed workflow files, unit 1072 passed, workflow/preview/customer integration 26 passed against Postgres (testkit via PYTHONPATH, see B0). Not covered by any DB test: cascade_discovery and delete_service SQL (fake-connection unit test only)."
   B0_testkit_not_installed:
     finding: "libs/dibaso_testkit/pyproject.toml has no [build-system], so uv treats it as a virtual member and never installs it. Every Docker-backed integration test skips with 'dibaso_testkit is not installed' locally and in CI: main integration-docker = 12 passed, 88 skipped. The required check is mostly empty."
-    fix: "Add the same setuptools [build-system] and package config as the other libs, uv lock, then run the 88 tests locally and fix what has drifted before CI sees them (Q5)."
+    branch: "fix/191-testkit from main (a771dfc)"
+    done:
+      - "testkit gets the setuptools [build-system] of the other libs; uv.lock: virtual -> editable."
+      - "Product bugs the hidden tests exposed: master_data read jsonb given_name_tokens as list (crash on every phonetic candidate); MCP customer_search placeholders off by one; MCP customer_commit_create wrote a non-existent hitl_request.kind column (kind now in payload, as the chat path does); alembic env.py fileConfig disabled every existing logger on in-process migrations; dibaso_app had no grant on schema ui."
+      - "Test drift: RLS alias test ran as superuser (now role dibaso_app); UI runtime tests mounted a pool-capturing router once on the module app (core_api.main.mount_ui_runtime shared by lifespan and the ui_app fixture); MCP stewardship tests posted raw JSON-RPC without the session manager (now direct tool calls, as the workflow MCP tests do); seeds without given_name_tokens; jsonb read as dict in tests; activation-runner tests imported a non-existent PostgresEnvFactory (now pg_env, initdb schema instead of a stale copy); audit trace test lacked the integration marker."
+      - "Local: integration 91 passed, 2 skipped (openai not installed locally, e2e script), 6 failed (below); unit green except the CI-deselected runsc live test (fails on main too: placeholder image digest)."
+    open_matching:
+      decision: "User 2026-12-03: the 6 tests are the spec; a failure is a bug."
+      failing: "test_master_data_example (3), test_customer_master_data_stewardship_api (3)."
+      causes:
+        - "Given names: _given_name_factor has no phonetic tier, so RAINER vs REINER scores 0 and a Meier/Meyer duplicate is never reviewed."
+        - "Streets: address_hash is built from the literal street, so RHONESTRASSE 14 and RUE DU RHONE 14 (LAUSANNERSTRASSE 15 / RUE DE LAUSANNE 15) are different locations. Nothing implements street equivalence; postal_normalize.rs calls it a business-domain alias."
+        - "City exonyms are data-driven (semantic_place_alias); the stewardship API tests need the seed_place_aliases fixture like test_master_data_api (setup only, expectations unchanged)."
+      plan: "_devel/192_address_identity.yaml (PROPOSED): research and design; Q6/Q7 answered there by the user's request for research 2026-12-03."
+      result: "User 2026-12-08: merge B0 with the 6 matching tests as strict xfail pointing at plan 192 (P1 given names: 2, P2 address identity: 4). Local: integration 93 passed, 2 skipped, 6 xfailed; unit 1072 passed."
+    todo: "Gate on the integration-docker skip count so a hollow required check fails (LESSONS_LEARNED 2026-12-08)."
   C_dependabot:
     - "Close the 12 superseded and duplicate PRs with a one-line reason (Q2). Done 2026-12-03."
     - "Minor PRs: merge when green (user)."
@@ -61,7 +76,7 @@ open_questions:
   Q1: "Close PR #47 unmerged and redo phase B on a fresh branch (recommended), or rewrite #47 in place with a force push (not allowed by rule 0)?"
   Q2: "Close the 12 superseded/duplicate Dependabot PRs listed above?"
   Q3: "Allow, for this plan only, running ruff check/format, Opengrep and the unit suite locally on changed files before each push (AGENT_TEST_MODE on, scoped)?"
-  Q5: "B0: make dibaso-testkit installable now (88 integration tests start running; expect drift to fix), as the next step after B?"
+  Q5: "B0: make dibaso-testkit installable now (88 integration tests start running; expect drift to fix), as the next step after B? (yes, 2026-12-03)"
   Q4: "Free-threaded psycopg: compile psycopg[c] in the ft image (a) or wait for upstream cp314t wheels (b)?"
 
 done_when:
