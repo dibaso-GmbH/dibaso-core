@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dibaso_common.db.rls import rls_connection
 from dibaso_common.errors import AppError
 from dibaso_common.observability import log_call
 from dibaso_common.optional_deps import asyncpg
@@ -128,7 +129,7 @@ async def activate(
     tenant_id = body.tenant_id or (str(ctx.tenant_id) if ctx.tenant_id else None)
     activated_by = body.activated_by or (str(ctx.principal_id) if ctx.principal_id else None)
 
-    async with _pool.acquire() as conn:
+    async with rls_connection(_pool, ctx) as conn:
         activation = await activate_bundle(
             conn, plan, tenant_id=tenant_id, activated_by=activated_by
         )
@@ -197,7 +198,7 @@ async def activate(
         ) from e
 
     # Link the run to the activation and move it into approval.
-    async with _pool.acquire() as conn:
+    async with rls_connection(_pool, ctx) as conn:
         await conn.execute(
             """
             UPDATE platform.extension_activation

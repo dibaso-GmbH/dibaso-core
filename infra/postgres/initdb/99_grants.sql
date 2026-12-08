@@ -12,18 +12,22 @@
 DO $$
 DECLARE
   s text;
+  r text;
 BEGIN
-  FOREACH s IN ARRAY ARRAY['auth','workflow','platform','audit','collab','core','mdm','ui']
+  FOREACH r IN ARRAY ARRAY['dibaso_app','dibaso_worker']
   LOOP
-    IF EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = s) THEN
-      EXECUTE format('GRANT USAGE ON SCHEMA %I TO dibaso_app', s);
-      EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA %I TO dibaso_app', s);
-      EXECUTE format('GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA %I TO dibaso_app', s);
-      EXECUTE format('GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA %I TO dibaso_app', s);
-      EXECUTE format('ALTER DEFAULT PRIVILEGES IN SCHEMA %I GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO dibaso_app', s);
-      EXECUTE format('ALTER DEFAULT PRIVILEGES IN SCHEMA %I GRANT USAGE, SELECT ON SEQUENCES TO dibaso_app', s);
-      EXECUTE format('ALTER DEFAULT PRIVILEGES IN SCHEMA %I GRANT EXECUTE ON FUNCTIONS TO dibaso_app', s);
-    END IF;
+    FOREACH s IN ARRAY ARRAY['auth','workflow','platform','audit','collab','core','mdm','ui']
+    LOOP
+      IF EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = s) THEN
+        EXECUTE format('GRANT USAGE ON SCHEMA %I TO %I', s, r);
+        EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA %I TO %I', s, r);
+        EXECUTE format('GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA %I TO %I', s, r);
+        EXECUTE format('GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA %I TO %I', s, r);
+        EXECUTE format('ALTER DEFAULT PRIVILEGES IN SCHEMA %I GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO %I', s, r);
+        EXECUTE format('ALTER DEFAULT PRIVILEGES IN SCHEMA %I GRANT USAGE, SELECT ON SEQUENCES TO %I', s, r);
+        EXECUTE format('ALTER DEFAULT PRIVILEGES IN SCHEMA %I GRANT EXECUTE ON FUNCTIONS TO %I', s, r);
+      END IF;
+    END LOOP;
   END LOOP;
 END
 $$;

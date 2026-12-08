@@ -26,6 +26,7 @@ Auto-generated AST-derived index of every Python module. Run
 ## `tests/lint`
 
 - **`test_authoring_no_raw_provider.py`** — Plan 165 G0 — authoring code must not call raw LLM provider SDKs.
+- **`test_compose_db_roles.py`** — Runtime services never connect as the database owner, so row-level security applies.
 - **`test_extension_e2e_scenarios.py`** — Plan 162 R4 — extension-owned e2e scenario contracts.
 - **`test_extension_manifest_schema.py`** — Plan 165 A5 — every example capsule manifest validates against the schema.
 - **`test_no_extension_keys_in_base_catalogs.py`** — Plan 160 E1 — base catalogs must not contain extension-owned keys/codes.
@@ -96,7 +97,7 @@ Auto-generated AST-derived index of every Python module. Run
 - **`test_mcp_workflow_tools_integration.py`** — Integration tests for the MCP workflow tools against real Postgres.
 - **`test_metrics_endpoints.py`** — Defines: test_metrics_endpoint_available, test_mcp_metrics_route_declared_if_dependency_missing
 - **`test_request_context_headers.py`** — Defines: test_health_returns_request_headers_and_metrics_endpoint_available
-- **`test_rls_isolation.py`** — Defines: test_postgres_rls_enforces_tenant_isolation
+- **`test_rls_isolation.py`** — Defines: test_postgres_rls_enforces_tenant_isolation, test_runtime_roles_after_migrations
 - **`test_robot_call_callback.py`** — Integration test for plan 170 I1 — robot_call callback resume + safety.
 - **`test_session_api.py`** — Defines: test_session_endpoint
 - **`test_ssr_trace_propagation.py`** — Defines: test_backend_ts_forwards_request_headers
@@ -277,6 +278,7 @@ Auto-generated AST-derived index of every Python module. Run
 - **`0012_extension_snapshot_is_active.py`** — extension snapshot is_active flag (plan 170 F1 schema-drift fix)
 - **`0013_reference_addresses.py`** — reference addresses and mdm.location.address_ref (plan 192 P2)
 - **`0014_reference_address_numbers.py`** — reference address house-number forms (plan 192 P3)
+- **`0016_rls_app_roles.py`** — RLS that holds for the non-superuser runtime roles (plan 193 BUG-01, BUG-22)
 - **`20260226_0001_add_notes_to_customer_profile_ext.py`** — add notes column to mdm.customer_profile_ext
 - **`20260226_0002_add_linkedin_profile_url_to_customer_profile_ext.py`** — add linkedin_profile_url column to mdm.customer_profile_ext
 - **`20260226_0003_create_party_bank_accounts_tables.py`** — create party bank accounts tables
