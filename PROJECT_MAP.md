@@ -123,8 +123,10 @@ Auto-generated AST-derived index of every Python module. Run
 - **`test_agent_tool_allowlist.py`** — H1 — agent_tool allowlist guard (fail closed, nothing executed).
 - **`test_agent_tool_budget.py`** — H1 — agent_tool budget cut-off (fail closed).
 - **`test_agent_tool_executor.py`** — H1 — agent_tool bounded tool-calling executor.
-- **`test_ai_error_classification.py`** — Defines: test_error_factory_codes
-- **`test_ai_runtime_openai_compatible.py`** — Defines: test_openai_compatible_provider_from_mock_app
+- **`test_ai_error_classification.py`** — Defines: test_every_ai_code_is_in_the_catalog, test_ai_error_reads_the_table
+- **`test_ai_runtime_config.py`** — AI runtime config: env over settings.toml [ai] over the model registry over defaults.
+- **`test_ai_runtime_openai_compatible.py`** — Defines: test_openai_compatible_provider_from_mock_app, _provider, _call, test_upstream_failure_codes, test_malformed_body
+- **`test_ai_runtime_service.py`** — AIRuntimeService resilience: retry, circuit breaker, fallback exhaustion, cancelled streams.
 - **`test_ai_runtime_tool_contract.py`** — H0 — AI runtime tool-calling contract.
 - **`test_ai_step_executor.py`** — Unit tests for AIStepExecutor — uses the in-process vLLM-compatible mock.
 - **`test_app_error_locale_envelopes.py`** — Plan 160 E3 — locale-aware AppError envelope tests.
@@ -307,6 +309,7 @@ Auto-generated AST-derived index of every Python module. Run
 
 - **`test_agent_api_health.py`** — Defines: test_health
 - **`test_ai_demo_gate.py`** — Demo routes: off unless DIBASO_ENABLE_DEMO_ENDPOINTS, authenticated when on.
+- **`test_ai_error_envelope.py`** — AI runtime errors answer with their HTTP status and the catalog message in the request locale.
 
 ## `apps/enterprise_core_gateway/src/enterprise_core_gateway`
 
@@ -539,21 +542,19 @@ Auto-generated AST-derived index of every Python module. Run
 
 ## `libs/dibaso_ai_runtime/src/dibaso_ai_runtime`
 
-- **`__init__.py`** — _(no module docstring or top-level definitions)_
-- **`circuit.py`** — Defines: CircuitState, CircuitBreakerRegistry
-- **`concurrency.py`** — Defines: ConcurrencyRegistry
-- **`config.py`** — Defines: AIRuntimeConfig, _json_env, _load_registry_config, _load_settings_toml, load_ai_runtime_config
-- **`deadlines.py`** — Defines: Deadline, deadline_from_request
-- **`errors.py`** — Defines: AIRuntimeError, ai_timeout, ai_rate_limited, ai_upstream_5xx, ai_auth_failed
-- **`models.py`** — Defines: AIChatMessage, AIToolSpec, AIToolCall, DeadlineBudget, RetryPolicy
-- **`openai_compatible.py`** — Defines: _serialise_tool, _serialise_tool_choice, _parse_tool_calls, build_http_client, OpenAICompatibleProvider
-- **`policy.py`** — Defines: AIResiliencePolicy
-- **`provider_base.py`** — Defines: AIProvider
-- **`retry.py`** — Defines: retry_async
-- **`runtime_service.py`** — Defines: AIRuntimeService, build_default_runtime_service
-- **`streaming.py`** — Defines: monitored_stream
-- **`telemetry.py`** — Defines: payload_hash, measure_ai_request, record_first_token, record_fallback
-- **`testing.py`** — Defines: provider_from_asgi_app
+- **`__init__.py`** — Public API of the AI runtime: AIRuntimeService, request/response models, policies, config.
+- **`circuit.py`** — Circuit breaker per (provider, model, operation): closed, open after failures, half-open.
+- **`concurrency.py`** — Concurrency limit per (provider, model, operation): queue for a slot or reject when full.
+- **`config.py`** — AI runtime config: DIBASO_AI_* env > settings.toml [ai] > model registry > defaults.
+- **`deadlines.py`** — Per-call time budget from deadline_ms; spent budget raises AI_DEADLINE_EXCEEDED.
+- **`errors.py`** — AI error codes: one table gives retryability and HTTP status, the catalog gives the text.
+- **`models.py`** — Request, response and resilience models of the AI runtime, incl. the tool-calling contract.
+- **`openai_compatible.py`** — OpenAI-compatible chat and streaming over httpx; upstream failures become AI error codes.
+- **`policy.py`** — Resilience policy bundle an AIRuntimeService applies to every call.
+- **`provider_base.py`** — Provider contract behind AIRuntimeService: chat, optionally streaming chat.
+- **`retry.py`** — Jittered exponential backoff; an AIRuntimeError is retried only when it is retryable.
+- **`runtime_service.py`** — AIRuntimeService: the one entry for LLM calls (circuit, concurrency, retry, fallback, stream).
+- **`testing.py`** — Test helper: an OpenAI-compatible provider served in-process by an ASGI app.
 
 ## `libs/dibaso_query_catalog/src/dibaso_query_catalog`
 
