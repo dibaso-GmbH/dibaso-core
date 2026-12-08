@@ -1,3 +1,5 @@
+"""Logging, metrics, tracing, redaction and request correlation shared by every service."""
+
 from .audit import make_audit_payload, write_audit_event
 from .config import ObservabilityConfig, load_observability_config
 from .context import (
@@ -6,7 +8,6 @@ from .context import (
     clear_request_context,
     current_request_context,
     current_request_id,
-    current_service_name,
     current_span_id,
     current_trace_id,
     new_request_id,
@@ -39,10 +40,7 @@ from .tracing import (
     add_safe_span_attributes,
     build_traceparent,
     extract_or_create_trace_context,
-    get_current_span_id,
-    get_current_trace_id,
     init_tracing,
-    set_span_error,
     start_named_span,
 )
 
@@ -56,7 +54,6 @@ __all__ = [
     "configure_logging",
     "current_request_context",
     "current_request_id",
-    "current_service_name",
     "current_span_id",
     "current_trace_id",
     "extract_or_create_trace_context",
@@ -82,9 +79,6 @@ __all__ = [
     "record_ec_degradation",
     "record_i18n_missing_key",
     "set_ai_circuit_open",
-    "get_current_trace_id",
-    "get_current_span_id",
-    "set_span_error",
     "add_safe_span_attributes",
     "start_named_span",
     "redact_mapping",
