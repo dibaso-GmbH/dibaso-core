@@ -18,29 +18,20 @@
     loading = true;
     error = null;
     try {
-      items = await apiGet('/v1/examples/master-data/hitl/pending') as HitlItem[];
+      items = await apiGet('/agent/v1/examples/master-data/hitl/pending') as HitlItem[];
     } catch (e) {
-      error = e instanceof Error ? e.message : $t('approval.error.load');
+      error = (e as Error).message;
     } finally {
       loading = false;
     }
   }
 
-  async function approve(responseId: string) {
+  async function decide(responseId: string, decision: 'approve' | 'reject') {
     try {
-      await apiPost('/v1/examples/master-data/hitl/approve', { responseId });
+      await apiPost(`/agent/v1/examples/master-data/hitl/${decision}`, { responseId });
       items = items.filter((i) => i.response_id !== responseId);
     } catch (e) {
-      error = e instanceof Error ? e.message : $t('approval.action.approve_failed');
-    }
-  }
-
-  async function reject(responseId: string) {
-    try {
-      await apiPost('/v1/examples/master-data/hitl/reject', { responseId, reason: 'Rejected from UI' });
-      items = items.filter((i) => i.response_id !== responseId);
-    } catch (e) {
-      error = e instanceof Error ? e.message : $t('approval.action.reject_failed');
+      error = (e as Error).message;
     }
   }
 
@@ -68,8 +59,8 @@
             <div class="hitl-detail">{item.payload.street_line}</div>
           {/if}
           <div class="hitl-actions">
-            <button class="btn-approve" onclick={() => approve(item.response_id)}>{$t('approval.action.approve')}</button>
-            <button class="btn-reject" onclick={() => reject(item.response_id)}>{$t('task.action.reject')}</button>
+            <button class="btn-approve" onclick={() => decide(item.response_id, 'approve')}>{$t('approval.action.approve')}</button>
+            <button class="btn-reject" onclick={() => decide(item.response_id, 'reject')}>{$t('task.action.reject')}</button>
           </div>
         </li>
       {/each}
