@@ -100,7 +100,7 @@ catalog-dry-run:
 	uv run python scripts/generate_query_catalog.py --dry-run
 
 catalog-audit:
-	uv run python -c "from dibaso_common.db.sqlalchemy_core import metadata as fw; from dibaso_examples.sqlalchemy_models import metadata as ex; from dibaso_query_introspection.sqlalchemy_scan import audit_report; r = audit_report(fw) + audit_report(ex); [print(l) for l in r] if r else print('All columns have complete metadata.')"
+	uv run python -c "from dibaso_common.db.sqlalchemy_core import metadata as fw; from dibaso_examples.sqlalchemy_models import metadata as ex; from dibaso_query_introspection.sqlalchemy_scan import audit_report; print(audit_report(fw, 'framework'), audit_report(ex, 'example'), sep='\n\n')"
 
 registry-generate:
 	uv run python -m scripts.skill_extractor --catalogs all
