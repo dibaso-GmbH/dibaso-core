@@ -10,6 +10,7 @@ from dibaso_common.db.pool import create_pool, load_database_dsn
 from dibaso_common.db.rls import rls_connection
 from dibaso_common.error_messages import resolve_message
 from dibaso_common.errors import AppError, app_error_handler
+from dibaso_common.http_security import configure_http_security
 from dibaso_common.observability import (
     RequestContextMiddleware,
     configure_logging,
@@ -32,8 +33,6 @@ from dibaso_workflows.contracts.statuses import TaskStatus
 from mcp.server.fastmcp import Context, FastMCP
 from starlette.applications import Starlette
 from starlette.middleware import Middleware
-from starlette.middleware.httpsredirect import HTTPSRedirectMiddleware
-from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.requests import Request as StarletteRequest
 from starlette.responses import JSONResponse
 from starlette.routing import Mount, Route
@@ -742,15 +741,7 @@ asgi_app = Starlette(
     lifespan=lifespan,
     exception_handlers={AppError: app_error_handler},
 )
-
-# Apply shared HTTP security (HTTPS redirect, trusted hosts, HSTS)
-# mcp_server uses Starlette directly — wrap via a temporary FastAPI-compatible shim
-
-if get_setting("DIBASO_ENFORCE_HTTPS_REDIRECT", "false").lower() == "true":
-    asgi_app.add_middleware(HTTPSRedirectMiddleware)
-_allowed = [h.strip() for h in get_setting("DIBASO_ALLOWED_HOSTS", "").split(",") if h.strip()]
-if _allowed:
-    asgi_app.add_middleware(TrustedHostMiddleware, allowed_hosts=_allowed)
+configure_http_security(asgi_app)
 
 
 def main() -> None:
