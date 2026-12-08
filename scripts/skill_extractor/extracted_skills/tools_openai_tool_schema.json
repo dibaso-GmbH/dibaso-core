@@ -2149,7 +2149,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/workflow_api.py",
-      "line_number": "69",
+      "line_number": "68",
       "kind": "fastapi_route"
     }
   },
@@ -2176,7 +2176,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/workflow_api.py",
-      "line_number": "122",
+      "line_number": "121",
       "kind": "fastapi_route"
     }
   },
@@ -2208,7 +2208,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/workflow_api.py",
-      "line_number": "194",
+      "line_number": "193",
       "kind": "fastapi_route"
     }
   },
@@ -2240,7 +2240,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/workflow_api.py",
-      "line_number": "339",
+      "line_number": "223",
       "kind": "fastapi_route"
     }
   },
@@ -2272,7 +2272,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/workflow_api.py",
-      "line_number": "378",
+      "line_number": "262",
       "kind": "fastapi_route"
     }
   },
@@ -2304,7 +2304,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/workflow_api.py",
-      "line_number": "417",
+      "line_number": "301",
       "kind": "fastapi_route"
     }
   },
@@ -2336,7 +2336,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/workflow_api.py",
-      "line_number": "439",
+      "line_number": "323",
       "kind": "fastapi_route"
     }
   },
@@ -2368,7 +2368,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/workflow_api.py",
-      "line_number": "457",
+      "line_number": "341",
       "kind": "fastapi_route"
     }
   },
@@ -2400,7 +2400,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/workflow_api.py",
-      "line_number": "524",
+      "line_number": "408",
       "kind": "fastapi_route"
     }
   },
@@ -2432,7 +2432,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/workflow_api.py",
-      "line_number": "564",
+      "line_number": "448",
       "kind": "fastapi_route"
     }
   },
@@ -2464,7 +2464,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "apps/core_api/src/core_api/workflow_api.py",
-      "line_number": "618",
+      "line_number": "502",
       "kind": "fastapi_route"
     }
   },
@@ -7999,7 +7999,12 @@
           },
           "source_kind": {
             "type": "string",
-            "description": "Type: str"
+            "enum": [
+              "CORE",
+              "EXTENSION",
+              "TENANT"
+            ],
+            "description": "Type: Literal['CORE', 'EXTENSION', 'TENANT']"
           },
           "source_ref": {
             "type": "string",
@@ -8027,7 +8032,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_workflows/src/dibaso_workflows/contracts/api.py",
-      "line_number": "13",
+      "line_number": "14",
       "kind": "pydantic_model"
     }
   },
@@ -8099,7 +8104,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_workflows/src/dibaso_workflows/contracts/api.py",
-      "line_number": "23",
+      "line_number": "24",
       "kind": "pydantic_model"
     }
   },
@@ -8137,7 +8142,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_workflows/src/dibaso_workflows/contracts/api.py",
-      "line_number": "39",
+      "line_number": "40",
       "kind": "pydantic_model"
     }
   },
@@ -8210,7 +8215,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_workflows/src/dibaso_workflows/contracts/api.py",
-      "line_number": "46",
+      "line_number": "47",
       "kind": "pydantic_model"
     }
   },
@@ -8282,7 +8287,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_workflows/src/dibaso_workflows/contracts/api.py",
-      "line_number": "63",
+      "line_number": "64",
       "kind": "pydantic_model"
     }
   },
@@ -8312,7 +8317,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_workflows/src/dibaso_workflows/contracts/api.py",
-      "line_number": "77",
+      "line_number": "78",
       "kind": "pydantic_model"
     }
   },
@@ -8342,7 +8347,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_workflows/src/dibaso_workflows/contracts/api.py",
-      "line_number": "82",
+      "line_number": "83",
       "kind": "pydantic_model"
     }
   },
@@ -8368,7 +8373,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_workflows/src/dibaso_workflows/contracts/api.py",
-      "line_number": "87",
+      "line_number": "88",
       "kind": "pydantic_model"
     }
   },
@@ -8404,7 +8409,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_workflows/src/dibaso_workflows/contracts/api.py",
-      "line_number": "91",
+      "line_number": "92",
       "kind": "pydantic_model"
     }
   },
@@ -8425,7 +8430,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_workflows/src/dibaso_workflows/contracts/api.py",
-      "line_number": "97",
+      "line_number": "98",
       "kind": "pydantic_model"
     }
   },
@@ -8477,7 +8482,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_workflows/src/dibaso_workflows/contracts/api.py",
-      "line_number": "101",
+      "line_number": "102",
       "kind": "pydantic_model"
     }
   },
