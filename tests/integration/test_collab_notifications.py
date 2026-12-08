@@ -1,10 +1,15 @@
 """Notification fan-out and push delivery in the job worker against a migrated Postgres."""
 
 import uuid
+from dataclasses import replace
 from datetime import timedelta
 
 import pytest
 from alembic import command
+from dibaso_collaboration.contracts import ThreadCreateRequest
+from dibaso_collaboration.repository import get_inbox
+from dibaso_collaboration.services import create_thread_with_event
+from dibaso_common.security.security_context import SecurityContext
 from job_worker.collaboration_jobs import (
     deliver_push_notifications,
     expire_delivery_attempts,
@@ -167,3 +172,26 @@ async def test_expire_delivery_attempts_keeps_recent_ones(migrated_pool):
 
     async with migrated_pool.acquire() as conn:
         assert await conn.fetchval("SELECT count(*) FROM collab.notification_delivery_attempt") == 1
+
+
+async def test_inbox_subject_is_resolved_in_the_reader_locale(migrated_pool):
+    tenant, member = uuid.uuid4(), uuid.uuid4()
+    async with migrated_pool.acquire() as conn:
+        await _linked_group(conn, tenant, member)
+    actor = SecurityContext(
+        subject="a",
+        tenant_id=tenant,
+        principal_id=uuid.uuid4(),
+        principal_type="HUMAN",
+        roles=frozenset(),
+        claims={},
+    )
+    await create_thread_with_event(
+        migrated_pool, actor, ThreadCreateRequest(resource_urn=URN, visibility_scope="GROUP_SHARED")
+    )
+    await fan_out_pending_events(migrated_pool)
+
+    reader = replace(actor, principal_id=member, locale="de-DE")
+    assert [i.event_subject for i in await get_inbox(migrated_pool, reader)] == [
+        f"Neuer Thread zu {URN}"
+    ]

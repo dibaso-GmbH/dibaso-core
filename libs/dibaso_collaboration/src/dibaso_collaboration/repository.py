@@ -14,6 +14,7 @@ from dibaso_common.db.rls import rls_connection
 from dibaso_common.errors import AppError
 from dibaso_common.observability import log_call
 from dibaso_common.security.security_context import SecurityContext
+from dibaso_common.ui_messages import resolve as resolve_ui_message
 
 from dibaso_collaboration.authorization import assert_scope_access, can_access_with_scope
 from dibaso_collaboration.contracts import (
@@ -230,7 +231,7 @@ def _annotation_from_row(row: Any) -> AnnotationResponse:
 async def get_inbox(pool: Any, ctx: SecurityContext, limit: int = 50) -> list[InboxItemResponse]:
     sql = """
     SELECT i.*, e.type AS event_type, e.subject AS event_subject,
-           e.resource_urn AS event_resource_urn, e.time AS event_time
+           e.resource_urn AS event_resource_urn, e.time AS event_time, e.data_json
     FROM collab.notification_inbox i
     JOIN collab.notification_event e ON e.event_id = i.event_id
     ORDER BY i.created_at DESC
@@ -250,7 +251,12 @@ async def get_inbox(pool: Any, ctx: SecurityContext, limit: int = 50) -> list[In
             created_at=r["created_at"],
             updated_at=r["updated_at"],
             event_type=r["event_type"],
-            event_subject=r["event_subject"],
+            event_subject=r["event_subject"]
+            and resolve_ui_message(
+                r["event_subject"],
+                ctx.locale,
+                **{**json.loads(r["data_json"]), "resource_urn": r["event_resource_urn"]},
+            ),
             event_resource_urn=r["event_resource_urn"],
             event_time=r["event_time"],
         )

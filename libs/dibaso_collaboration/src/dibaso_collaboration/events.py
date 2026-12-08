@@ -52,7 +52,7 @@ def thread_created_event(
         resource_urn=resource_urn,
         actor_principal_id=actor,
         data={"thread_id": str(thread_id)},
-        subject=f"New thread on {resource_urn}",
+        subject="notification.collab.thread_created",
         trace_id=trace_id,
     )
 
@@ -77,7 +77,7 @@ def comment_created_event(
             "comment_id": str(comment_id),
             "mentions": [str(m) for m in (mentions or [])],
         },
-        subject=f"New comment on {resource_urn}",
+        subject="notification.collab.comment_created",
         trace_id=trace_id,
     )
 
@@ -96,7 +96,7 @@ def annotation_created_event(
         resource_urn=resource_urn,
         actor_principal_id=actor,
         data={"annotation_id": str(annotation_id)},
-        subject=f"New annotation on {resource_urn}",
+        subject="notification.collab.annotation_created",
         trace_id=trace_id,
     )
 

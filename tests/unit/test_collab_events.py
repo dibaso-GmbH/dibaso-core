@@ -53,7 +53,7 @@ def test_thread_created_event():
     assert env.type == "collab.thread.created"
     assert env.data["thread_id"] == str(tid)
     assert env.actor_principal_id == _ACTOR
-    assert _URN in env.subject
+    assert env.subject == "notification.collab.thread_created"
 
 
 def test_comment_created_event_with_mentions():
