@@ -4,7 +4,7 @@ import asyncio
 import contextlib
 import logging
 from contextlib import asynccontextmanager
-from datetime import date
+from datetime import date, timedelta
 
 from dibaso_common.db.pool import create_pool, load_database_dsn
 from dibaso_common.db.rls import rls_connection
@@ -24,7 +24,7 @@ from dibaso_common.runtime.executors import cpu_executor
 from dibaso_common.runtime.free_threading import explain_threading_mode
 from dibaso_common.security.guardrails import enforce_safe_auth_configuration
 from dibaso_common.security.security_context import SecurityContext
-from dibaso_common.settings import get_setting
+from dibaso_common.settings import get_int, get_setting
 from fastapi import FastAPI
 
 SERVICE_NAME = "job-worker"
@@ -123,12 +123,18 @@ async def heartbeat_loop() -> None:
 @log_call("collab_poll_loop")
 async def collab_poll_loop() -> None:
     """Poll for pending collaboration events and fan them out."""
-    from job_worker.collaboration_jobs import deliver_push_notifications, fanout_notification_event
+    from job_worker.collaboration_jobs import (
+        deliver_push_notifications,
+        expire_delivery_attempts,
+        fanout_notification_event,
+    )
 
     global _pool
     assert _pool is not None
 
     poll_interval = float(get_setting("DIBASO_COLLAB_POLL_SECONDS", "5"))
+    retention = timedelta(days=get_int("DIBASO_COLLAB_ATTEMPT_RETENTION_DAYS", 30))
+    next_cleanup = 0.0
     ctx = SecurityContext(
         subject="worker",
         tenant_id=None,
@@ -172,6 +178,10 @@ async def collab_poll_loop() -> None:
                     "worker.collab_push", attributes={"service.name": SERVICE_NAME}
                 ):
                     await deliver_push_notifications(_pool, t["tenant_id"])
+
+            if asyncio.get_running_loop().time() >= next_cleanup:
+                await expire_delivery_attempts(_pool, retention)
+                next_cleanup = asyncio.get_running_loop().time() + 3600
 
         except Exception:
             log.exception("collab_poll_failed", extra={"event": "collab_poll_failed"})

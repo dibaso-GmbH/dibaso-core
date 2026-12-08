@@ -1,9 +1,14 @@
 """Notification fan-out and push delivery in the job worker against a migrated Postgres."""
 
 import uuid
+from datetime import timedelta
 
 import pytest
-from job_worker.collaboration_jobs import fanout_notification_event
+from job_worker.collaboration_jobs import (
+    deliver_push_notifications,
+    expire_delivery_attempts,
+    fanout_notification_event,
+)
 
 pytestmark = pytest.mark.integration
 
@@ -51,3 +56,47 @@ async def test_linked_group_member_gets_inbox_row(migrated_pool):
             "SELECT principal_id FROM collab.notification_inbox WHERE event_id = $1", event_id
         )
     assert [r["principal_id"] for r in rows] == [member]
+
+
+async def _inbox(conn, tenant: uuid.UUID) -> uuid.UUID:
+    event_id = await _event(conn, tenant, None)
+    return await conn.fetchval(
+        "INSERT INTO collab.notification_inbox (tenant_id, principal_id, event_id) VALUES ($1, $2, $3) RETURNING inbox_id",
+        tenant,
+        uuid.uuid4(),
+        event_id,
+    )
+
+
+async def test_push_delivery_marks_delivered_and_records_attempt(migrated_pool):
+    tenant = uuid.uuid4()
+    async with migrated_pool.acquire() as conn:
+        inbox_id = await _inbox(conn, tenant)
+
+    assert await deliver_push_notifications(migrated_pool, tenant) == 1
+
+    async with migrated_pool.acquire() as conn:
+        state = await conn.fetchval(
+            "SELECT delivery_state FROM collab.notification_inbox WHERE inbox_id = $1", inbox_id
+        )
+        attempts = await conn.fetch(
+            "SELECT channel, status FROM collab.notification_delivery_attempt WHERE inbox_id = $1",
+            inbox_id,
+        )
+    assert state == "DELIVERED"
+    assert [tuple(a) for a in attempts] == [("push", "OK")]
+
+
+async def test_expire_delivery_attempts_keeps_recent_ones(migrated_pool):
+    async with migrated_pool.acquire() as conn:
+        inbox_id = await _inbox(conn, uuid.uuid4())
+        await conn.executemany(
+            "INSERT INTO collab.notification_delivery_attempt (inbox_id, channel, status, created_at)"
+            " VALUES ($1, 'push', 'OK', now() - make_interval(days => $2))",
+            [(inbox_id, 31), (inbox_id, 1)],
+        )
+
+    assert await expire_delivery_attempts(migrated_pool, timedelta(days=30)) == 1
+
+    async with migrated_pool.acquire() as conn:
+        assert await conn.fetchval("SELECT count(*) FROM collab.notification_delivery_attempt") == 1

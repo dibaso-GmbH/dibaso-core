@@ -62,7 +62,7 @@ The exact dispatch mechanism is not yet implemented. Candidates:
 The collaboration foundation is implemented in `collaboration_jobs.py`:
 - **Fan-out**: polls `collab.notification_event` for unprocessed events, resolves recipients via group membership, and inserts `notification_inbox` rows (idempotent via `ON CONFLICT DO NOTHING`)
 - **Push delivery**: polls pending inbox items and marks them `DELIVERED`
-- **Cleanup**: expires old delivery attempts older than a configurable threshold
+- **Cleanup**: once an hour, deletes delivery attempts older than `DIBASO_COLLAB_ATTEMPT_RETENTION_DAYS` (default: 30)
 
 The poll loop runs alongside the heartbeat loop via `collab_poll_loop()` in `main.py`. Poll interval is controlled by `DIBASO_COLLAB_POLL_SECONDS` (default: 5s).
 

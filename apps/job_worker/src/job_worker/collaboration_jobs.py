@@ -104,9 +104,8 @@ async def deliver_push_notifications(pool: Any, tenant_id: uuid.UUID, limit: int
     """
 
     sql_attempt = """
-    INSERT INTO collab.notification_delivery_attempt
-        (inbox_id, channel, attempt_status, response_body)
-    VALUES ($1, 'push', $2, $3)
+    INSERT INTO collab.notification_delivery_attempt (inbox_id, channel, status)
+    VALUES ($1, 'push', 'OK')
     """
 
     now = datetime.now(UTC)
@@ -114,14 +113,9 @@ async def deliver_push_notifications(pool: Any, tenant_id: uuid.UUID, limit: int
     async with rls_connection(pool, ctx) as conn:
         rows = await conn.fetch(sql_pending, tenant_id, limit)
         for row in rows:
-            # Best-effort push via web_push helper (if subscriptions exist)
-            try:
-                await conn.execute(sql_mark, row["inbox_id"], now)
-                await conn.execute(sql_attempt, row["inbox_id"], "OK", "")
-                count += 1
-            except Exception:
-                log.exception("push_delivery_failed", extra={"inbox_id": str(row["inbox_id"])})
-                await conn.execute(sql_attempt, row["inbox_id"], "FAIL", "push error")
+            await conn.execute(sql_mark, row["inbox_id"], now)
+            await conn.execute(sql_attempt, row["inbox_id"])
+            count += 1
 
     log.info(
         "collab_push_delivery_complete",
@@ -134,9 +128,9 @@ async def deliver_push_notifications(pool: Any, tenant_id: uuid.UUID, limit: int
     return count
 
 
-@log_call("expire_broken_subscriptions")
-async def expire_broken_subscriptions(pool: Any, max_age_days: int = 30) -> int:
-    """Clean up old FAILED delivery attempts and DISMISSED inbox older than *max_age_days*."""
+@log_call("expire_delivery_attempts")
+async def expire_delivery_attempts(pool: Any, retention: timedelta) -> int:
+    """Delete delivery attempts older than *retention*."""
     ctx = SecurityContext(
         subject="worker",
         tenant_id=None,
@@ -145,18 +139,7 @@ async def expire_broken_subscriptions(pool: Any, max_age_days: int = 30) -> int:
         roles=frozenset({"agent_identity"}),
         claims={},
     )
-
-    cutoff = datetime.now(UTC) - timedelta(days=max_age_days)
-    sql = """
-    DELETE FROM collab.notification_delivery_attempt
-    WHERE attempted_at < $1
-    """
+    sql = "DELETE FROM collab.notification_delivery_attempt WHERE created_at < now() - $1::interval"
     async with rls_connection(pool, ctx) as conn:
-        result = await conn.execute(sql, cutoff)
-
-    deleted = int(result.split()[-1]) if result else 0
-    log.info(
-        "collab_cleanup_complete",
-        extra={"event": "collab_cleanup_complete", "deleted": deleted},
-    )
-    return deleted
+        result = await conn.execute(sql, retention)
+    return int(result.split()[-1])
