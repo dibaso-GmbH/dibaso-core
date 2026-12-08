@@ -134,6 +134,18 @@ async def seed_place_aliases(pg_env):
 
 
 @pytest.fixture
+async def seed_reference_addresses(pg_env, tmp_path):
+    """Load the CH sample reference addresses through the real importer."""
+    from dibaso_address import importer, sources
+
+    conn = await pg_env.connect()
+    try:
+        await importer.load(conn, "CH", await sources.fetch("CH", "sample", tmp_path))
+    finally:
+        await conn.close()
+
+
+@pytest.fixture
 def dev_auth_headers(monkeypatch):
     """Enable simple dev auth mode and provide a helper for request headers."""
     monkeypatch.setenv("DIBASO_AUTH_MODE", "dev")

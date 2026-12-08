@@ -127,24 +127,24 @@ class TestGivenNameFactor:
 
 
 class TestAddressScoring:
-    def test_exact_hash(self):
-        result = score_address("abc123", "GENEVE", "1204", "CH", "abc123", "GENEVE", "1204", "CH")
+    def test_same_address(self):
+        result = score_address(True, "GENEVE", "1204", "CH", "GENEVE", "1204", "CH")
         assert result.score == 1.0
 
     def test_same_city_postal(self):
-        result = score_address("abc", "GENEVE", "1204", "CH", "xyz", "GENEVE", "1204", "CH")
+        result = score_address(False, "GENEVE", "1204", "CH", "GENEVE", "1204", "CH")
         assert result.score == 0.8
 
     def test_same_city_diff_postal(self):
-        result = score_address("abc", "GENEVE", "1204", "CH", "xyz", "GENEVE", "1205", "CH")
+        result = score_address(False, "GENEVE", "1204", "CH", "GENEVE", "1205", "CH")
         assert result.score == 0.5
 
     def test_same_country_only(self):
-        result = score_address("abc", "GENEVE", "1204", "CH", "xyz", "ZURICH", "8001", "CH")
+        result = score_address(False, "GENEVE", "1204", "CH", "ZURICH", "8001", "CH")
         assert result.score == 0.2
 
     def test_no_overlap(self):
-        result = score_address("abc", "GENEVE", "1204", "CH", "xyz", "BERLIN", "10115", "DE")
+        result = score_address(False, "GENEVE", "1204", "CH", "BERLIN", "10115", "DE")
         assert result.score == 0.0
 
 

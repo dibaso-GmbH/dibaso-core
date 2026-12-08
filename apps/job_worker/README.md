@@ -6,7 +6,7 @@
 ## Purpose
 `job_worker` is a **scaffold** for the framework-side background execution surface. It is the right place for scheduled jobs, long-running tasks, and maintenance work that should not run on synchronous API request paths.
 
-> **Implementation status:** Runs a heartbeat loop and a collaboration event poll loop.
+> **Implementation status:** Runs a heartbeat loop, a collaboration event poll loop, the workflow loops and the reference address load loop.
 > **Roadmap:** Will gain ontology compile/projection jobs in Phase 3 (Semantic Foundation) and more mature job patterns in Phase 6 (Advanced Agent Platform). See `ROADMAP.md`.
 
 ## Responsibilities
@@ -66,9 +66,14 @@ The collaboration foundation is implemented in `collaboration_jobs.py`:
 
 The poll loop runs alongside the heartbeat loop via `collab_poll_loop()` in `main.py`. Poll interval is controlled by `DIBASO_COLLAB_POLL_SECONDS` (default: 5s).
 
+### Reference addresses (plan 192)
+
+`reference_address_loop()` (`reference_address_jobs.py`) loads each country in `DIBASO_REFERENCE_ADDRESS_SOURCES` through `dibaso_address` every `DIBASO_REFERENCE_ADDRESS_INTERVAL_S` seconds (default: 1 day). No configured sources means the loop only sleeps; a failing country is logged and the others still load.
+
 ## Depends on
 - `libs/dibaso_common`
 - `libs/dibaso_collaboration`
+- `libs/dibaso_address`
 - workflow tables in the framework schema
 
 ## Related docs

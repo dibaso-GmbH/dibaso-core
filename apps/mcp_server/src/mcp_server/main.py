@@ -25,7 +25,7 @@ from dibaso_common.security.security_context import SecurityContext
 from dibaso_common.service_availability import ServiceDescriptor, ServiceRegistry
 from dibaso_common.settings import get_bool, get_setting
 from dibaso_enterprise_core_client import EnterpriseCoreClient, EnterpriseCoreConfig
-from dibaso_examples.master_data import create_or_merge_contact, force_create_contact
+from dibaso_examples.master_data import create_or_merge_contact, force_create_contact, locate
 from dibaso_examples.rust_hooks import _canonical_token, _cologne_phonetic
 from dibaso_workflows import control as workflow_control
 from dibaso_workflows.contracts.statuses import TaskStatus
@@ -297,12 +297,7 @@ async def customer_preview_create(
         "street_line": norm.street_line,
     }
     async with rls_connection(_pool, sec) as conn:
-        # catalog: mdm.location/lookup_by_hash
-        loc = await conn.fetchrow(
-            "SELECT location_id FROM mdm.location WHERE tenant_id = $1 AND address_hash = $2",
-            sec.tenant_id,
-            norm.address_hash,
-        )
+        _, loc = await locate(conn, sec.tenant_id, norm, street_line)
         # catalog: mdm.person/lookup_by_name_key
         person = await conn.fetchrow(
             "SELECT party_id FROM mdm.person WHERE tenant_id = $1 AND full_name_key = $2",

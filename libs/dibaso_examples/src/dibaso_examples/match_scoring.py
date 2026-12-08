@@ -214,17 +214,16 @@ def _given_name_factor(
 
 
 def score_address(
-    input_address_hash: str,
+    same_address: bool,
     input_city: str,
     input_postal: str,
     input_country: str,
-    candidate_address_hash: str,
     candidate_city: str,
     candidate_postal: str,
     candidate_country: str,
 ) -> AddressScore:
-    """Score how well two addresses match."""
-    if input_address_hash == candidate_address_hash:
+    """Score how well two addresses match; *same_address* means both are one location."""
+    if same_address:
         return AddressScore(score=1.0)
     if input_city == candidate_city and input_postal == candidate_postal:
         return AddressScore(score=0.8)

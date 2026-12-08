@@ -37,10 +37,11 @@ async def test_master_data_clean_slate_creates_party_and_location(pg_env):
         await conn.close()
 
 
-@pytest.mark.xfail(strict=True, reason="_devel/192_address_identity.yaml P2")
 @pytest.mark.integration
 @pytest.mark.asyncio
-async def test_master_data_known_address_links_existing_location(pg_env, seed_place_aliases):
+async def test_master_data_known_address_links_existing_location(
+    pg_env, seed_place_aliases, seed_reference_addresses
+):
     tenant_id = uuid.uuid4()
     conn = await pg_env.connect()
     try:
@@ -117,10 +118,11 @@ async def test_master_data_similar_name_new_address_requires_review(pg_env, seed
         await conn.close()
 
 
-@pytest.mark.xfail(strict=True, reason="_devel/192_address_identity.yaml P2")
 @pytest.mark.integration
 @pytest.mark.asyncio
-async def test_master_data_swiss_acid_test_finds_existing_match(pg_env, seed_place_aliases):
+async def test_master_data_swiss_acid_test_finds_existing_match(
+    pg_env, seed_place_aliases, seed_reference_addresses
+):
     tenant_id = uuid.uuid4()
     conn = await pg_env.connect()
     try:

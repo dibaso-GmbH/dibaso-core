@@ -14,6 +14,7 @@ members = [
   "libs/dibaso_common",
   "libs/dibaso_rust_bindings",
   "libs/dibaso_testkit",
+  "libs/dibaso_address",
   "libs/dibaso_ai_runtime",
   "libs/dibaso_ui_runtime",
   "libs/dibaso_examples",

@@ -23,6 +23,7 @@ root_packages =
     dibaso_query_introspection
     dibaso_enterprise_core_client
     dibaso_enterprise_core_contracts
+    dibaso_address
     dibaso_examples
 include_external_packages = False
 
@@ -41,6 +42,7 @@ source_modules =
     dibaso_query_introspection
     dibaso_enterprise_core_client
     dibaso_enterprise_core_contracts
+    dibaso_address
 forbidden_modules =
     dibaso_examples
 

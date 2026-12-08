@@ -112,10 +112,11 @@ async def test_stewardship_duplicate_detection_via_rest(pg_pool, tenant_seed, de
 # ── Flagship workflow: existing match via REST ───────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="_devel/192_address_identity.yaml P2")
 @pytest.mark.integration
 @pytest.mark.asyncio
-async def test_stewardship_existing_match_via_rest(pg_pool, tenant_seed, dev_auth_headers):
+async def test_stewardship_existing_match_via_rest(
+    pg_pool, tenant_seed, dev_auth_headers, seed_reference_addresses
+):
     """Same name + same address returns EXISTING_MATCH_FOUND."""
     tenant_id = uuid.uuid4()
     await tenant_seed(tenant_id)
@@ -245,11 +246,10 @@ async def test_stewardship_hitl_chat_flow(pg_pool, tenant_seed, dev_auth_headers
 # ── Flagship workflow: address collision (linked existing location) ──────────
 
 
-@pytest.mark.xfail(strict=True, reason="_devel/192_address_identity.yaml P2")
 @pytest.mark.integration
 @pytest.mark.asyncio
 async def test_stewardship_address_collision_links_existing_location(
-    pg_pool, tenant_seed, dev_auth_headers
+    pg_pool, tenant_seed, dev_auth_headers, seed_reference_addresses
 ):
     """Different person at the same normalized address links to the existing location."""
     tenant_id = uuid.uuid4()

@@ -41,6 +41,27 @@ for the full discipline and how to format an entry.
 
 ## Entries
 
+### 2026-12-08 — An identifier normaliser merged distinct house numbers; only the full register showed it
+
+- **Author:** Claude session.
+- **Task:** Plan 192 P2: normalise street lines so they resolve to official address ids.
+- **Artifact(s):** [libs/dibaso_address/src/dibaso_address/street.py](libs/dibaso_address/src/dibaso_address/street.py),
+  [_devel/192_address_identity.yaml](_devel/192_address_identity.yaml).
+- **What was wrong:** `house_number` turned every non-alphanumeric character into a space and then
+  removed spaces, so "1.1" (an annex number) became "11" and collided with the real No. 11
+  (23,779 false ambiguities in the Swiss register). `street_key` also consumed every street-type
+  word, so "Rue du Chemin-de-Fer" lost "CHEMIN".
+- **Why it happened:** the normaliser was written for the spellings in the unit tests ("12 b",
+  "1a"); a rule that deletes characters was not checked for what it merges.
+- **Impact if shipped:** distinct addresses would be unresolvable or, worse, treated as one
+  location in master data.
+- **What will be done better next time:** any normaliser that feeds an identity is run over the
+  full real dataset before it ships, comparing collision counts before and after; deleting
+  separators between digits is never allowed.
+- **Repo guardrails added:** unit cases "Klybeckstrasse 1.1" / "11" and "Rue du Chemin-de-Fer" in
+  [tests/unit/test_address_street.py](tests/unit/test_address_street.py); the real-data check is a
+  rule in [libs/dibaso_address/AGENT_CHECKLIST.md](libs/dibaso_address/AGENT_CHECKLIST.md).
+
 ### 2026-12-08 — Integration tests that never ran hid invented schema and broken SQL
 
 - **Author:** earlier AI sessions (code and tests); found by a Claude session (plan 191 B0).

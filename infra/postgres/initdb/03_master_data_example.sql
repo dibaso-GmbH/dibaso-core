@@ -89,6 +89,7 @@ CREATE TABLE IF NOT EXISTS mdm.location (
   street_line text NOT NULL,
   normalized_json jsonb NOT NULL,
   address_hash text NOT NULL,
+  address_ref text NULL,
   norm_version integer NULL DEFAULT 1,
   created_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (tenant_id, location_id),
@@ -96,6 +97,7 @@ CREATE TABLE IF NOT EXISTS mdm.location (
 );
 
 CREATE INDEX IF NOT EXISTS idx_location_address_hash ON mdm.location (tenant_id, address_hash);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_location_address_ref ON mdm.location (tenant_id, address_ref) WHERE address_ref IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS mdm.party_location (
   tenant_id uuid NOT NULL,
@@ -143,6 +145,40 @@ CREATE TABLE IF NOT EXISTS mdm.semantic_place_alias (
 );
 CREATE INDEX IF NOT EXISTS idx_place_alias_upper ON mdm.semantic_place_alias (UPPER(alias));
 CREATE INDEX IF NOT EXISTS idx_place_alias_place ON mdm.semantic_place_alias (place_id);
+
+-- Official reference addresses, global (plan 192, migration 0013)
+CREATE TABLE IF NOT EXISTS mdm.ref_address_load (
+    load_id bigserial PRIMARY KEY,
+    country char(2) NOT NULL,
+    source_kind text NOT NULL,
+    source text NOT NULL,
+    licence text NOT NULL,
+    as_of timestamptz NOT NULL DEFAULT now(),
+    address_count integer NOT NULL,
+    retired_count integer NOT NULL
+);
+CREATE TABLE IF NOT EXISTS mdm.ref_address (
+    country char(2) NOT NULL,
+    ref_address_id text NOT NULL,
+    ref_street_id text NOT NULL,
+    house_number text NOT NULL,
+    postcode text NOT NULL,
+    locality text NOT NULL,
+    municipality_code text NOT NULL,
+    status text NOT NULL,
+    retired_at timestamptz,
+    load_id bigint NOT NULL REFERENCES mdm.ref_address_load (load_id),
+    PRIMARY KEY (country, ref_address_id)
+);
+CREATE INDEX IF NOT EXISTS idx_ref_address_lookup
+    ON mdm.ref_address (country, postcode, house_number);
+CREATE TABLE IF NOT EXISTS mdm.ref_street_name (
+    country char(2) NOT NULL,
+    ref_street_id text NOT NULL,
+    name text NOT NULL,
+    street_key text NOT NULL,
+    PRIMARY KEY (country, ref_street_id, name)
+);
 
 -- Tenant isolation via RLS
 ALTER TABLE mdm.party ENABLE ROW LEVEL SECURITY;

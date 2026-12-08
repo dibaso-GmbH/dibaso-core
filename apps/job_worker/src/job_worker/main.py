@@ -35,6 +35,7 @@ _collab_poll_task: asyncio.Task | None = None
 _wf_trigger_task: asyncio.Task | None = None
 _wf_task_loop_task: asyncio.Task | None = None
 _wf_timeout_task: asyncio.Task | None = None
+_ref_address_task: asyncio.Task | None = None
 
 
 def _demo_cpu_work(n: int) -> int:
@@ -190,7 +191,8 @@ async def lifespan(app: FastAPI):
         _collab_poll_task, \
         _wf_trigger_task, \
         _wf_task_loop_task, \
-        _wf_timeout_task
+        _wf_timeout_task, \
+        _ref_address_task
     dsn = load_database_dsn()
     _pool = await create_pool(dsn, min_size=1, max_size=5)
     _heartbeat_task = asyncio.create_task(heartbeat_loop(), name="worker-heartbeat")
@@ -200,6 +202,7 @@ async def lifespan(app: FastAPI):
     # that couples the workflow engine to dibaso_composition (plan 170 C1).
     from dibaso_composition.workflow_steps import register_handlers as register_extension_steps
 
+    from job_worker.reference_address_jobs import reference_address_loop
     from job_worker.workflow_jobs import (
         workflow_ready_task_loop,
         workflow_timeout_sweeper_loop,
@@ -229,6 +232,9 @@ async def lifespan(app: FastAPI):
     _wf_timeout_task = asyncio.create_task(
         workflow_timeout_sweeper_loop(_pool), name="worker-wf-timeout"
     )
+    _ref_address_task = asyncio.create_task(
+        reference_address_loop(_pool), name="worker-reference-addresses"
+    )
     try:
         yield
     finally:
@@ -238,6 +244,7 @@ async def lifespan(app: FastAPI):
             _wf_trigger_task,
             _wf_task_loop_task,
             _wf_timeout_task,
+            _ref_address_task,
         ):
             if task:
                 task.cancel()

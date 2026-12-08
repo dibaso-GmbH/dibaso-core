@@ -127,6 +127,7 @@
   "MASTER_DATA_INVALID_MESSAGE": "Nachrichtenformat nicht erkannt. Beispiel: 'Neuen Kontakt erstellen Rainer Meyer, Rhonestrasse 14, 1204 Genf, CH'",
   "MASTER_DATA_NOT_FOUND": "Datensatz nicht gefunden.",
   "MASTER_DATA_REPORT_NOT_FOUND": "Berichtsauftrag nicht gefunden.",
+  "REFERENCE_ADDRESS_COUNTRY_UNKNOWN": "Kein Referenzadressen-Anbieter für Land {country}.",
 
   "QC_ENTRY_NOT_FOUND": "Abfragekatalog-Eintrag {catalog_id} nicht gefunden.",
   "QC_FORBIDDEN_WRITE": "Abfragespezifikation '{query_key}' enthält verbotene Schreiboperation: {operation}.",
