@@ -2,7 +2,7 @@
 
 This file indexes all `README.md` files in the repository and summarizes what each one contains so humans and agents can quickly understand how the repo is documented.
 
-**Generated:** 2026-12-08 22:02 UTC
+**Generated:** 2026-12-08 22:07 UTC
 
 ## Maintenance contract
 
@@ -654,7 +654,7 @@ This file indexes all `README.md` files in the repository and summarizes what ea
 ### [scripts/skill_extractor/README.md](scripts/skill_extractor/README.md)
 - **Title:** Skill Extractor Swarm
 - **Audience:** humans and AI agents
-- **Last reviewed:** 2026-05-28
+- **Last reviewed:** 2026-12-08
 - **Summary:** Governed repository-analysis pipeline that extracts machine-readable agent skills (tools) from the dibaso-core codebase. Every extracted capability carries **implementation status**, **phase status**, **scope classification**, and **confidence** metadata — ensuring no hallucinated, stale, or unsafe tools are emitted.
 - **Key sections:** Purpose, Architecture, Multi-catalog output, Quick start, CLI options, Examples, …
 - **Use this file for:** utility script index and usage guide

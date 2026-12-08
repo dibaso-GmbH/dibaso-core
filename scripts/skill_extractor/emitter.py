@@ -1,24 +1,12 @@
-"""Schema emitter — format classified findings into tool schemas."""
-
-from __future__ import annotations
+"""Turn classified findings into OpenAI, Anthropic or MCP tool schemas with JSON Schema parameters."""
 
 import ast
-import json
 from typing import Any
 
-from .models import (
-    ClassifiedFinding,
-    ExtractionReport,
-    FindingKind,
-    Parameter,
-    ToolSchema,
-)
+from .models import ClassifiedFinding, FindingKind, ImplementationStatus, Parameter, ToolSchema
 
-# ---------------------------------------------------------------------------
-# Recursive type-annotation → JSON Schema mapping
-# ---------------------------------------------------------------------------
-
-_SIMPLE_TYPE_MAP: dict[str, str] = {
+FORMATS = ("openai_tool_schema", "anthropic_tool_schema", "mcp_tool_descriptor")
+_SIMPLE_TYPES = {
     "str": "string",
     "string": "string",
     "text": "string",
@@ -31,458 +19,150 @@ _SIMPLE_TYPE_MAP: dict[str, str] = {
     "bytes": "string",
 }
 
-_RUST_TYPE_MAP: dict[str, str] = {
-    "&str": "string",
-    "String": "string",
-    "i32": "integer",
-    "i64": "integer",
-    "u32": "integer",
-    "u64": "integer",
-    "usize": "integer",
-    "f32": "number",
-    "f64": "number",
-    "bool": "boolean",
-}
+
+def _subscript_schema(node: ast.Subscript) -> dict[str, Any]:
+    base = getattr(node.value, "id", None) or getattr(node.value, "attr", "")
+    low = base.lower()
+    items = node.slice.elts if isinstance(node.slice, ast.Tuple) else None
+    if base == "Optional":
+        return _node_schema(node.slice)
+    if low in ("list", "set", "frozenset"):
+        inner = _node_schema(node.slice)
+        schema: dict[str, Any] = {"type": "array"}
+        if low != "list":
+            schema["uniqueItems"] = True
+        return schema | ({"items": inner} if inner else {})
+    if low == "dict":
+        value = _node_schema(items[1]) if items and len(items) == 2 else {}
+        return {"type": "object"} | ({"additionalProperties": value} if value else {})
+    if low == "tuple" and items is not None:
+        schemas = [_node_schema(e) for e in items]
+        return {
+            "type": "array",
+            "prefixItems": schemas,
+            "minItems": len(schemas),
+            "maxItems": len(schemas),
+        }
+    if low == "tuple":
+        return {"type": "array", "items": _node_schema(node.slice)}
+    if base == "Literal":
+        values = [e.value for e in items or [node.slice] if isinstance(e, ast.Constant)]
+        if not values:
+            return {"type": "string"}
+        if all(isinstance(v, str) for v in values):
+            return {"type": "string", "enum": values}
+        if all(isinstance(v, int) for v in values):
+            return {"type": "integer", "enum": values}
+        return {"enum": values}
+    if base == "Union" and items is not None:
+        non_null = [s for s in map(_node_schema, items) if s.get("type") != "null"]
+        return non_null[0] if len(non_null) == 1 else {"oneOf": non_null}
+    if base == "Union":
+        return _node_schema(node.slice)
+    return {"type": "object", "description": f"Type: {base}"}
 
 
-def _ast_node_to_schema(node: ast.expr) -> dict[str, Any]:
-    """Recursively convert an AST expression node to a JSON Schema fragment."""
-
-    # --- Name: str, int, SomeModel, Any, ... ---
+def _node_schema(node: ast.expr) -> dict[str, Any]:
     if isinstance(node, ast.Name):
         low = node.id.lower()
-        if low in _SIMPLE_TYPE_MAP:
-            schema: dict[str, Any] = {"type": _SIMPLE_TYPE_MAP[low]}
-            if low == "bytes":
-                schema["format"] = "byte"
-            return schema
+        if low in _SIMPLE_TYPES:
+            return {"type": _SIMPLE_TYPES[low]} | ({"format": "byte"} if low == "bytes" else {})
         if "uuid" in low:
             return {"type": "string", "format": "uuid"}
-        if node.id == "Any":
-            return {}
-        # Custom model / class name
-        return {"type": "object", "description": f"Type: {node.id}"}
-
-    # --- Constant None ---
+        return {} if node.id == "Any" else {"type": "object", "description": f"Type: {node.id}"}
     if isinstance(node, ast.Constant) and node.value is None:
         return {"type": "null"}
-
-    # --- BinOp: X | Y  (PEP 604 unions) ---
     if isinstance(node, ast.BinOp) and isinstance(node.op, ast.BitOr):
-        left = _ast_node_to_schema(node.left)
-        right = _ast_node_to_schema(node.right)
+        left, right = _node_schema(node.left), _node_schema(node.right)
         if right.get("type") == "null":
             return left
-        if left.get("type") == "null":
-            return right
-        return {"oneOf": [left, right]}
-
-    # --- Subscript: list[X], dict[K,V], Optional[X], Literal[...], ... ---
+        return right if left.get("type") == "null" else {"oneOf": [left, right]}
     if isinstance(node, ast.Subscript):
-        base_name = ""
-        if isinstance(node.value, ast.Name):
-            base_name = node.value.id
-        elif isinstance(node.value, ast.Attribute):
-            base_name = node.value.attr
-        base_lower = base_name.lower()
-
-        # Optional[X]
-        if base_name == "Optional":
-            return _ast_node_to_schema(node.slice)
-
-        # list[X]
-        if base_lower == "list":
-            inner = _ast_node_to_schema(node.slice)
-            s: dict[str, Any] = {"type": "array"}
-            if inner:
-                s["items"] = inner
-            return s
-
-        # dict[K, V]
-        if base_lower == "dict":
-            s = {"type": "object"}
-            if isinstance(node.slice, ast.Tuple) and len(node.slice.elts) == 2:
-                val_schema = _ast_node_to_schema(node.slice.elts[1])
-                if val_schema:
-                    s["additionalProperties"] = val_schema
-            return s
-
-        # tuple[X, Y, ...]
-        if base_lower == "tuple":
-            if isinstance(node.slice, ast.Tuple):
-                items = [_ast_node_to_schema(e) for e in node.slice.elts]
-                return {
-                    "type": "array",
-                    "prefixItems": items,
-                    "minItems": len(items),
-                    "maxItems": len(items),
-                }
-            inner = _ast_node_to_schema(node.slice)
-            return {"type": "array", "items": inner}
-
-        # set[X] / frozenset[X]
-        if base_lower in ("set", "frozenset"):
-            inner = _ast_node_to_schema(node.slice)
-            s = {"type": "array", "uniqueItems": True}
-            if inner:
-                s["items"] = inner
-            return s
-
-        # Literal['a', 'b', ...]
-        if base_name == "Literal":
-            values: list[Any] = []
-            if isinstance(node.slice, ast.Tuple):
-                for elt in node.slice.elts:
-                    if isinstance(elt, ast.Constant):
-                        values.append(elt.value)
-            elif isinstance(node.slice, ast.Constant):
-                values.append(node.slice.value)
-            if values:
-                if all(isinstance(v, str) for v in values):
-                    return {"type": "string", "enum": values}
-                if all(isinstance(v, int) for v in values):
-                    return {"type": "integer", "enum": values}
-                return {"enum": values}
-            return {"type": "string"}
-
-        # Union[X, Y]
-        if base_name == "Union":
-            if isinstance(node.slice, ast.Tuple):
-                schemas = [_ast_node_to_schema(e) for e in node.slice.elts]
-                non_null = [sc for sc in schemas if sc.get("type") != "null"]
-                if len(non_null) == 1:
-                    return non_null[0]
-                return {"oneOf": non_null}
-            return _ast_node_to_schema(node.slice)
-
-        # Generic model: SomeModel[X]
-        return {"type": "object", "description": f"Type: {base_name}"}
-
-    # --- Attribute: module.Type (e.g. asyncpg.Pool) ---
+        return _subscript_schema(node)
     if isinstance(node, ast.Attribute):
         return {"type": "object", "description": f"Type: {ast.unparse(node)}"}
-
-    # Fallback
     return {"type": "string"}
 
 
-def _annotation_to_schema(annotation: str) -> dict[str, Any]:
-    """Convert a Python/Rust type annotation string into a JSON Schema fragment.
-
-    Recursively parses generic types (e.g. ``list[dict[str, Any]]``) into
-    nested JSON Schema with ``items`` / ``additionalProperties``.
-    """
+def _annotation_schema(annotation: str) -> dict[str, Any]:
+    """Python annotations via the AST; unparsable (Rust) ones by prefix."""
     ann = annotation.strip()
     if not ann:
         return {"type": "string"}
-
-    # Try Python AST parse first
     try:
-        tree = ast.parse(ann, mode="eval")
-        return _ast_node_to_schema(tree.body)
+        return _node_schema(ast.parse(ann, mode="eval").body)
     except SyntaxError:
-        pass
-
-    # Fallback for Rust types and unparseable annotations
-    if ann in _RUST_TYPE_MAP:
-        return {"type": _RUST_TYPE_MAP[ann]}
-    ann_lower = ann.lower()
-    if ann_lower in _SIMPLE_TYPE_MAP:
-        return {"type": _SIMPLE_TYPE_MAP[ann_lower]}
-    if ann_lower.startswith("vec<"):
-        return {"type": "array"}
-    if ann_lower.startswith("hashmap"):
-        return {"type": "object"}
-    if "uuid" in ann_lower:
-        return {"type": "string", "format": "uuid"}
-    return {"type": "string"}
+        low = ann.lower()
+        if low.startswith("vec<"):
+            return {"type": "array"}
+        if low.startswith("hashmap"):
+            return {"type": "object"}
+        return {"type": "string", "format": "uuid"} if "uuid" in low else {"type": "string"}
 
 
-def _build_parameters_schema(params: list[Parameter]) -> dict[str, Any]:
-    """Build a JSON Schema properties dict from parameters."""
-    properties: dict[str, Any] = {}
-    required: list[str] = []
-
-    for p in params:
-        prop = _annotation_to_schema(p.annotation)
-        if p.description:
-            prop["description"] = p.description
-        elif p.annotation:
-            prop["description"] = f"Type: {p.annotation}"
-        properties[p.name] = prop
-        if p.default is None:
-            required.append(p.name)
-
-    return {
-        "type": "object",
-        "properties": properties,
-        "required": required,
-    }
+def _property(p: Parameter) -> dict[str, Any]:
+    description = p.description or (f"Type: {p.annotation}" if p.annotation else "")
+    return _annotation_schema(p.annotation) | ({"description": description} if description else {})
 
 
-def _build_model_schema(fields: list[Parameter]) -> dict[str, Any]:
-    """Build a JSON Schema from Pydantic model fields."""
-    properties: dict[str, Any] = {}
-    required: list[str] = []
-
-    for f in fields:
-        prop = _annotation_to_schema(f.annotation)
-        if f.annotation:
-            prop["description"] = f"Type: {f.annotation}"
-        properties[f.name] = prop
-        if f.default is None:
-            required.append(f.name)
-
-    return {
-        "type": "object",
-        "properties": properties,
-        "required": required,
-    }
-
-
-def _build_description(cf: ClassifiedFinding) -> str:
-    """Build a human-readable description for a tool schema."""
+def _description(cf: ClassifiedFinding) -> str:
     f = cf.finding
-    parts: list[str] = []
-
-    if f.docstring:
-        # Use first line of docstring
-        first_line = f.docstring.split("\n")[0].strip()
-        parts.append(first_line)
-
-    if f.kind == FindingKind.FASTAPI_ROUTE and f.http_method and f.http_path:
-        parts.append(f"[{f.http_method} {f.http_path}]")
-
-    if f.kind == FindingKind.MCP_TOOL:
-        parts.append("[MCP Tool]")
-
-    if f.kind == FindingKind.PYDANTIC_MODEL:
-        parts.append(f"[Data Model — {len(f.model_fields)} fields]")
-
-    if f.kind in (FindingKind.RUST_PYFUNCTION, FindingKind.RUST_PYMETHODS):
-        parts.append("[Rust/PyO3 binding]")
-
-    if f.kind == FindingKind.CLI_SCRIPT:
-        lang = "Shell" if f.source_file.endswith(".sh") else "Python"
-        parts.append(f"[CLI Script — {lang}]")
-
-    if not parts:
-        parts.append(f"Extracted from {f.source_file}:{f.line_number}")
-
-    return " ".join(parts)
+    lang = "Shell" if f.source_file.endswith(".sh") else "Python"
+    tag = {
+        FindingKind.FASTAPI_ROUTE: f"[{f.http_method} {f.http_path}]" if f.http_path else "",
+        FindingKind.MCP_TOOL: "[MCP Tool]",
+        FindingKind.PYDANTIC_MODEL: f"[Data Model — {len(f.parameters)} fields]",
+        FindingKind.RUST_PYFUNCTION: "[Rust/PyO3 binding]",
+        FindingKind.RUST_PYMETHODS: "[Rust/PyO3 binding]",
+        FindingKind.CLI_SCRIPT: f"[CLI Script — {lang}]",
+    }.get(f.kind, "")
+    parts = [p for p in (f.docstring.split("\n")[0].strip(), tag) if p]
+    return " ".join(parts) or f"Extracted from {f.source_file}:{f.line_number}"
 
 
 def _tool_name(cf: ClassifiedFinding, pattern: str) -> str:
-    """Generate a tool name from the naming pattern.
-
-    Includes the source module to disambiguate tools with the same function
-    name found in different files (e.g., health in core_api vs agent_api).
-    """
-    # CLI scripts use their declared name directly — role_id already namespaces them
-    if cf.finding.kind == FindingKind.CLI_SCRIPT:
-        name = pattern.replace("<role_id>", cf.finding.role_id)
-        name = name.replace("<function_name>", cf.finding.name)
-        return name
-
-    # Extract module name from source path:
-    # "apps/core_api/src/core_api/main.py" -> "core_api__main"
-    # "libs/dibaso_examples/src/dibaso_examples/master_data.py" -> "dibaso_examples__master_data"
-    import posixpath
-
-    src_file = cf.finding.source_file
-    stem = posixpath.splitext(posixpath.basename(src_file))[0]
-    # Walk up to find the package directory name
-    parts = src_file.replace("\\", "/").split("/")
-    # Find the last directory before the filename that isn't "src"
-    module_parts: list[str] = []
-    for p in reversed(parts[:-1]):
-        if p == "src":
-            break
-        module_parts.insert(0, p)
-    module_prefix = "__".join(module_parts) if module_parts else stem
-    # For __init__.py, use just the package name
-    if stem == "__init__":
-        func_part = module_prefix
-    else:
-        func_part = f"{module_prefix}__{stem}__{cf.finding.name}"
-
-    name = pattern.replace("<role_id>", cf.finding.role_id)
-    name = name.replace("<function_name>", func_part if "__" in func_part else cf.finding.name)
-    return name
+    """CLI scripts keep their name; others get <package path after src>__<module>__<name>."""
+    f = cf.finding
+    function = f.name
+    if f.kind != FindingKind.CLI_SCRIPT:
+        *dirs, filename = f.source_file.split("/")
+        stem = filename.rsplit(".", 1)[0]
+        while "src" in dirs:
+            dirs = dirs[dirs.index("src") + 1 :]
+        module = "__".join(dirs) or stem
+        qualified = module if stem == "__init__" else f"{module}__{stem}__{f.name}"
+        function = qualified if "__" in qualified else f.name
+    return pattern.replace("<role_id>", f.role_id).replace("<function_name>", function)
 
 
-def _metadata(cf: ClassifiedFinding) -> dict[str, str]:
-    return {
-        "implementation_status": cf.implementation_status.value,
-        "phase_status": cf.phase_status.value,
-        "scope": cf.scope.value,
-        "confidence": cf.confidence.value,
-        "source_file": cf.finding.source_file,
-        "line_number": str(cf.finding.line_number),
-        "kind": cf.finding.kind.value,
-    }
-
-
-def emit_tool_schemas(
-    classified: list[ClassifiedFinding],
-    naming_pattern: str = "<role_id>__<function_name>",
-) -> list[ToolSchema]:
-    """Convert classified findings into ToolSchema objects."""
-    schemas: list[ToolSchema] = []
-
-    for cf in classified:
-        f = cf.finding
-        name = _tool_name(cf, naming_pattern)
-        description = _build_description(cf)
-
-        if f.kind == FindingKind.PYDANTIC_MODEL:
-            params = _build_model_schema(f.model_fields)
-        else:
-            params = _build_parameters_schema(f.parameters)
-
-        schemas.append(
-            ToolSchema(
-                name=name,
-                description=description,
-                parameters=params.get("properties", {}),
-                required=params.get("required", []),
-                metadata=_metadata(cf),
-            )
-        )
-
-    return schemas
-
-
-# ---------------------------------------------------------------------------
-# Output formatters
-# ---------------------------------------------------------------------------
-
-
-def format_openai(schema: ToolSchema) -> dict[str, Any]:
-    """Format a ToolSchema as an OpenAI function tool definition."""
-    return {
-        "type": "function",
-        "function": {
-            "name": schema.name,
-            "description": schema.description,
-            "parameters": {
-                "type": "object",
-                "properties": schema.parameters,
-                "required": schema.required,
+def emit_tool_schemas(classified: list[ClassifiedFinding], naming_pattern: str) -> list[ToolSchema]:
+    return [
+        ToolSchema(
+            name=_tool_name(cf, naming_pattern),
+            description=_description(cf),
+            parameters={p.name: _property(p) for p in cf.finding.parameters},
+            required=[p.name for p in cf.finding.parameters if p.default is None],
+            metadata={
+                "implementation_status": ImplementationStatus.IMPLEMENTED.value,
+                "phase_status": cf.phase_status.value,
+                "scope": cf.scope.value,
+                "confidence": cf.confidence.value,
+                "source_file": cf.finding.source_file,
+                "line_number": str(cf.finding.line_number),
+                "kind": cf.finding.kind.value,
             },
-        },
-        "metadata": schema.metadata,
-    }
-
-
-def format_anthropic(schema: ToolSchema) -> dict[str, Any]:
-    """Format a ToolSchema as an Anthropic tool definition."""
-    return {
-        "name": schema.name,
-        "description": schema.description,
-        "input_schema": {
-            "type": "object",
-            "properties": schema.parameters,
-            "required": schema.required,
-        },
-        "metadata": schema.metadata,
-    }
-
-
-def format_mcp(schema: ToolSchema) -> dict[str, Any]:
-    """Format a ToolSchema as an MCP tool descriptor."""
-    return {
-        "name": schema.name,
-        "description": schema.description,
-        "inputSchema": {
-            "type": "object",
-            "properties": schema.parameters,
-            "required": schema.required,
-        },
-        "metadata": schema.metadata,
-    }
-
-
-_FORMATTERS = {
-    "openai_tool_schema": format_openai,
-    "anthropic_tool_schema": format_anthropic,
-    "mcp_tool_descriptor": format_mcp,
-}
-
-
-def emit_formatted(
-    schemas: list[ToolSchema],
-    output_format: str,
-) -> list[dict[str, Any]]:
-    """Format all schemas in the requested output format."""
-    formatter = _FORMATTERS.get(output_format)
-    if not formatter:
-        raise ValueError(
-            f"Unknown output format: {output_format!r}. Available: {', '.join(_FORMATTERS)}"
         )
-    return [formatter(s) for s in schemas]
+        for cf in classified
+    ]
 
 
-# ---------------------------------------------------------------------------
-# Report generation
-# ---------------------------------------------------------------------------
-
-
-def build_report_dict(report: ExtractionReport) -> dict[str, Any]:
-    """Serialize an ExtractionReport to a JSON-compatible dict."""
-    return {
-        "summary": {
-            "roles_used": report.roles_used,
-            "files_scanned_count": len(report.files_scanned),
-            "tools_extracted_count": len(report.tools_extracted),
-            "tools_rejected_count": len(report.tools_rejected),
-            "tools_flagged_count": len(report.tools_flagged),
-            "schemas_emitted_count": len(report.schemas_emitted),
-        },
-        "phase_summary": report.phase_summary,
-        "scope_summary": report.scope_summary,
-        "confidence_summary": report.confidence_summary,
-        "stale_excluded": report.stale_excluded,
-        "files_scanned": report.files_scanned,
-        "tools_rejected": [
-            {
-                "name": pr.finding.name,
-                "source": pr.finding.source_file,
-                "reason": pr.reject_reason,
-            }
-            for pr in report.tools_rejected
-        ],
-        "tools_flagged": [
-            {
-                "name": cf.finding.name,
-                "source": cf.finding.source_file,
-                "reason": cf.reject_reason,
-                "verdict": cf.policy_verdict.value,
-            }
-            for cf in report.tools_flagged
-        ],
-    }
-
-
-def write_output(
-    schemas: list[dict[str, Any]],
-    report: dict[str, Any],
-    output_dir: str,
-    output_format: str,
-) -> tuple[str, str]:
-    """Write schemas and report to JSON files. Returns (schemas_path, report_path)."""
-    from pathlib import Path
-
-    out = Path(output_dir)
-    out.mkdir(parents=True, exist_ok=True)
-
-    schemas_path = out / f"tools_{output_format}.json"
-    report_path = out / "extraction_report.json"
-
-    with open(schemas_path, "w") as fh:
-        json.dump(schemas, fh, indent=2)
-
-    with open(report_path, "w") as fh:
-        json.dump(report, fh, indent=2)
-
-    return str(schemas_path), str(report_path)
+def format_schema(s: ToolSchema, output_format: str) -> dict[str, Any]:
+    params = {"type": "object", "properties": s.parameters, "required": s.required}
+    if output_format == "openai_tool_schema":
+        return {
+            "type": "function",
+            "function": {"name": s.name, "description": s.description, "parameters": params},
+            "metadata": s.metadata,
+        }
+    key = "input_schema" if output_format == "anthropic_tool_schema" else "inputSchema"
+    return {"name": s.name, "description": s.description, key: params, "metadata": s.metadata}

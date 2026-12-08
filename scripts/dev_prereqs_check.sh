@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Exit 1 unless every local prerequisite tool (docker, uv, Rust, Node, opa, cosign, syft, ...) is on PATH.
 set -euo pipefail
 
 ok=0
@@ -45,7 +46,6 @@ need_cmd node "Install Node.js 22+ (for UI work)"
 need_cmd npm "Install npm (usually bundled with Node.js packages)"
 need_cmd corepack "Enable Corepack for pnpm: corepack enable"
 
-# Extension trust pipeline (plan 165 Phase G): policy + supply-chain tooling.
 need_cmd opa "Install OPA (admission policy): scripts/install_supply_chain_tools.sh"
 need_cmd cosign "Install cosign (artifact signing): scripts/install_supply_chain_tools.sh"
 need_cmd syft "Install syft (CycloneDX SBOM): scripts/install_supply_chain_tools.sh"
