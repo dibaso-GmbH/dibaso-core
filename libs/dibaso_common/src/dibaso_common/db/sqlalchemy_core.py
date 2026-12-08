@@ -197,7 +197,12 @@ biz_workflow_definition = Table(
         nullable=False,
         info=_info("SHA-256 hash of definition_yaml (immutable)"),
     ),
-    Column("source_kind", Text, nullable=False, info=_info("Origin: CORE, EXTENSION, or TENANT")),
+    Column(
+        "source_kind",
+        Text,
+        nullable=False,
+        info=_info("Origin: CORE, EXTENSION, TENANT, or PLATFORM"),
+    ),
     Column(
         "source_ref",
         Text,

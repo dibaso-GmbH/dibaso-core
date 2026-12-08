@@ -11,5 +11,6 @@ applyTo: "libs/dibaso_workflows/**,apps/core_api/src/core_api/workflow_api.py,ap
 - Engine-neutral types live in `contracts/engine.py` (`CompiledSnapshot`, `TaskInput`, `TaskResult`, `EventProjection`, `SignalEnvelope`, `SubmitEnvelope`, `RunStateEnvelope`); use them at the scheduler / executor / HTTP boundary so a future Temporal adapter is a drop-in.
 - A new `task_kind` needs an entry in `NATIVE_SUPPORTED_TASK_KINDS` and an executor in `executors/`.
 - Start, approve, rewind and resume live in `dibaso_workflows.control` and the launcher, shared by core_api REST and the MCP server. Never re-implement run/approval SQL in a caller.
+- `PLATFORM` definitions (`extension-approval`) are seeded by `dibaso_composition` and started only with `start_workflow_run(..., platform=True)`; the generic start (REST, MCP) never sees them. `platform_only` system steps and `auto_approve` act only in `PLATFORM` runs; clients cannot create `PLATFORM` definitions.
 - Timer/retry tests (when written per `AGENT_TEST_MODE`) MUST use the `native_time_skipping` fixture from `dibaso_workflows.testing` (FrozenClock + FixedJitter).
 - Spec: [libs/dibaso_workflows/README.md](../../libs/dibaso_workflows/README.md). Skill: [docs/agents/skills/workflow_engine_pattern.md](../../docs/agents/skills/workflow_engine_pattern.md).

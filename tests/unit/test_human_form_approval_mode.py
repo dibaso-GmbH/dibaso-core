@@ -34,34 +34,30 @@ async def test_explicit_input_mode_waits_for_input():
     assert result.waiting_status == TaskStatus.WAITING_INPUT.value
 
 
-@pytest.mark.asyncio
-async def test_auto_approve_completes_with_system_decision():
-    task = {
+def _auto_approve_task(auto_approve: bool, source_kind: str) -> dict:
+    return {
         "node_key": "approve",
+        "source_kind": source_kind,
         "input_json": build_task_input_envelope(
             task_kind="human_form",
             mapping={"mode": "approval"},
-            run_input={"auto_approve": True},
+            run_input={"auto_approve": auto_approve},
         ),
     }
-    result = await HumanFormExecutor().execute(task, {}, {}, None, None)
+
+
+@pytest.mark.asyncio
+async def test_auto_approve_completes_with_system_decision_in_platform_runs():
+    result = await HumanFormExecutor().execute(
+        _auto_approve_task(True, "PLATFORM"), {}, {}, None, None
+    )
     assert result.waiting_status is None
-    assert result.output_json == {
-        "decision": "approved",
-        "decided_by": "SYSTEM",
-        "auto": True,
-    }
+    assert result.output_json == {"decision": "approved", "decided_by": "SYSTEM", "auto": True}
 
 
 @pytest.mark.asyncio
-async def test_auto_approve_false_still_waits():
-    task = {
-        "node_key": "approve",
-        "input_json": build_task_input_envelope(
-            task_kind="human_form",
-            mapping={"mode": "approval"},
-            run_input={"auto_approve": False},
-        ),
-    }
+@pytest.mark.parametrize(("auto_approve", "source_kind"), [(False, "PLATFORM"), (True, "CORE")])
+async def test_auto_approve_waits_unless_platform(auto_approve, source_kind):
+    task = _auto_approve_task(auto_approve, source_kind)
     result = await HumanFormExecutor().execute(task, {}, {}, None, None)
     assert result.waiting_status == TaskStatus.WAITING_APPROVAL.value

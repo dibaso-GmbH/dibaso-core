@@ -30,6 +30,7 @@ from dibaso_common.errors import AppError
 from dibaso_common.observability import log_call
 from dibaso_common.security.security_context import SecurityContext
 
+from dibaso_workflows.contracts.statuses import SourceKind
 from dibaso_workflows.executors.base import ExecutorResult, TaskExecutor
 
 
@@ -43,15 +44,13 @@ class SystemStepHandler(Protocol):
 
 
 _REGISTRY: dict[str, Callable[..., Awaitable[dict]]] = {}
+_PLATFORM_ONLY: set[str] = set()
 
 
-def register_system_step(purpose: str, handler: Callable[..., Awaitable[dict]]) -> None:
-    """Register a system-step handler under ``purpose``.
-
-    Re-registering the same purpose overwrites the previous handler (idempotent
-    startup wiring). Handlers must be ``async`` and accept keyword-only
-    ``task_input``, ``pool`` and ``ctx``.
-    """
+def register_system_step(
+    purpose: str, handler: Callable[..., Awaitable[dict]], *, platform_only: bool = False
+) -> None:
+    """Register ``handler`` under ``purpose``; ``platform_only`` handlers run in PLATFORM runs only."""
     if not purpose or not isinstance(purpose, str):
         raise AppError("WF_SYSTEM_STEP_PURPOSE_MISSING")
     if not callable(handler):
@@ -60,11 +59,16 @@ def register_system_step(purpose: str, handler: Callable[..., Awaitable[dict]]) 
             meta={"purpose": purpose, "available": sorted(_REGISTRY)},
         )
     _REGISTRY[purpose] = handler
+    if platform_only:
+        _PLATFORM_ONLY.add(purpose)
+    else:
+        _PLATFORM_ONLY.discard(purpose)
 
 
 def clear_system_steps() -> None:
     """Remove all registered handlers (test helper)."""
     _REGISTRY.clear()
+    _PLATFORM_ONLY.clear()
 
 
 def registered_purposes() -> list[str]:
@@ -101,6 +105,8 @@ class SystemStepExecutor(TaskExecutor):
                 meta={"purpose": purpose, "available": sorted(_REGISTRY)},
             )
 
+        if purpose in _PLATFORM_ONLY and task.get("source_kind") != SourceKind.PLATFORM:
+            raise AppError("WF_SYSTEM_STEP_PLATFORM_ONLY", meta={"purpose": purpose})
         result = handler(task_input=envelope, pool=pool, ctx=ctx)
         if inspect.isawaitable(result):
             result = await result

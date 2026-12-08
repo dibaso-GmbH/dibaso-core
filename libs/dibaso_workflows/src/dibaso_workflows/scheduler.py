@@ -42,15 +42,17 @@ async def claim_ready_tasks(
     Uses SELECT FOR UPDATE SKIP LOCKED so parallel workers do not clash.
     """
     sql = """
-    SELECT task_id, run_id, node_key, status, actor_kind, assignee_kind,
-           assignee_ref, attempt, max_attempts, retry_policy_json,
-           timeout_seconds, input_json, tenant_id
-    FROM workflow.biz_task_instance
-    WHERE status = ANY($2::text[])
-      AND (retry_at IS NULL OR retry_at <= now())
-    ORDER BY priority DESC, created_at ASC
+    SELECT t.task_id, t.run_id, t.node_key, t.status, t.actor_kind, t.assignee_kind,
+           t.assignee_ref, t.attempt, t.max_attempts, t.retry_policy_json,
+           t.timeout_seconds, t.input_json, t.tenant_id, d.source_kind
+    FROM workflow.biz_task_instance t
+    JOIN workflow.biz_workflow_run r ON r.run_id = t.run_id
+    JOIN workflow.biz_workflow_definition d ON d.workflow_id = r.workflow_id
+    WHERE t.status = ANY($2::text[])
+      AND (t.retry_at IS NULL OR t.retry_at <= now())
+    ORDER BY t.priority DESC, t.created_at ASC
     LIMIT $1
-    FOR UPDATE SKIP LOCKED
+    FOR UPDATE OF t SKIP LOCKED
     """
     async with rls_connection(pool, ctx) as conn:
         rows = await conn.fetch(sql, limit, [TaskStatus.QUEUED, TaskStatus.RETRY_WAIT])

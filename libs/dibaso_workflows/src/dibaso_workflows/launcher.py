@@ -24,6 +24,7 @@ from dibaso_common.security.security_context import SecurityContext
 
 from dibaso_workflows.compiler import compile as compile_workflow
 from dibaso_workflows.contracts.engine import build_task_input_envelope
+from dibaso_workflows.contracts.statuses import SourceKind
 from dibaso_workflows.scheduler import emit_run_event
 
 
@@ -50,8 +51,9 @@ async def start_workflow_run(
     idempotency_key: str | None = None,
     primary_resource_urn: str | None = None,
     created_by: str | None = None,
+    platform: bool = False,
 ) -> StartedRun:
-    """Start the latest enabled definition for ``slug``.
+    """Start the latest enabled definition for ``slug``; PLATFORM definitions only when ``platform``.
 
     Resolves the definition, honours ``idempotency_key`` (returning the
     existing run when present), compiles the YAML, inserts the run row and the
@@ -62,11 +64,11 @@ async def start_workflow_run(
     sql_def = """
     SELECT workflow_id, slug, version, definition_yaml
     FROM workflow.biz_workflow_definition
-    WHERE slug = $1 AND enabled = true
+    WHERE slug = $1 AND tenant_id = $2 AND enabled = true AND (source_kind = $3) = $4
     ORDER BY version_ordinal DESC LIMIT 1
     """
     async with rls_connection(pool, ctx) as conn:
-        def_row = await conn.fetchrow(sql_def, slug)
+        def_row = await conn.fetchrow(sql_def, slug, ctx.tenant_id, SourceKind.PLATFORM, platform)
     if not def_row:
         raise AppError("WF_DEFINITION_NOT_FOUND", meta={"slug": slug})
 

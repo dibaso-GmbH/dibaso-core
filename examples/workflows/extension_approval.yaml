@@ -8,7 +8,7 @@ metadata:
     approval, then staged and broad activation. Human approval is reachable
     only after all deterministic gates pass.
   owner: platform
-  source_kind: CORE
+  source_kind: PLATFORM
   enabled: true
 
 inputs_schema:

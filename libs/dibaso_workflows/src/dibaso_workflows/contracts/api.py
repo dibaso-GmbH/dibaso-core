@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -14,7 +15,7 @@ class WorkflowDefinitionCreateRequest(BaseModel):
     slug: str
     version: str
     definition_yaml: str
-    source_kind: str = "CORE"
+    source_kind: Literal["CORE", "EXTENSION", "TENANT"] = "CORE"
     source_ref: str | None = None
     schedule_json: dict | None = None
     enabled: bool = True
