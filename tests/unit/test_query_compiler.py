@@ -69,6 +69,18 @@ class TestCompileSpec:
         except AppError as e:
             assert e.code == "QC_FORBIDDEN_WRITE"
 
+    def test_write_split_by_newline_rejected(self):
+        spec = QuerySpecV1(
+            query_key="test.widget/delete",
+            table_fqn="test.widget",
+            sql_template="SELECT 1;\nDELETE\nFROM test.widget",
+        )
+        try:
+            compile_spec(spec, SNAPSHOT_ID)
+            raise AssertionError("Should have raised AppError")
+        except AppError as e:
+            assert e.code == "QC_FORBIDDEN_WRITE"
+
     def test_classification_preserved(self):
         spec = QuerySpecV1(
             query_key="mdm.person/detail",

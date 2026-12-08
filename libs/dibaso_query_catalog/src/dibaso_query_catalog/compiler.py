@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from pathlib import Path
 from uuid import UUID
 
@@ -12,6 +13,7 @@ from dibaso_common.errors import AppError
 from dibaso_query_contracts.models import BundleMode, QueryContract
 from dibaso_query_contracts.specs import QuerySpecV1
 
+_WRITE_SQL = re.compile(r"\b(INSERT|UPDATE|DELETE|DROP|ALTER|TRUNCATE)\s", re.IGNORECASE)
 
 def _sha256(text: str) -> str:
     return hashlib.sha256(text.encode()).hexdigest()
@@ -51,13 +53,12 @@ def compile_spec(
     sql = spec.sql_template.strip()
 
     # D8: Read-only contracts only
-    upper_sql = sql.upper()
-    for forbidden in ("INSERT ", "UPDATE ", "DELETE ", "DROP ", "ALTER ", "TRUNCATE "):
-        if forbidden in upper_sql:
-            raise AppError(
-                "QC_FORBIDDEN_WRITE",
-                meta={"query_key": spec.query_key, "operation": forbidden.strip()},
-            )
+    write = _WRITE_SQL.search(sql)
+    if write:
+        raise AppError(
+            "QC_FORBIDDEN_WRITE",
+            meta={"query_key": spec.query_key, "operation": write.group(1).upper()},
+        )
 
     return QueryContract(
         effective_snapshot_id=effective_snapshot_id,
