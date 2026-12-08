@@ -1,5 +1,6 @@
 """Comments and annotations survive the round trip through their jsonb columns."""
 
+import json
 import uuid
 
 import pytest
@@ -56,3 +57,18 @@ async def test_comment_mentions_and_annotation_selector_round_trip(migrated_pool
     assert [a.target_selector_json for a in await get_annotations(migrated_pool, ctx, URN)] == [
         {"exact": "hi"}
     ]
+
+    async with migrated_pool.acquire() as conn:
+        events = await conn.fetch(
+            "SELECT type, subject, resource_urn, actor_principal_id, data_json"
+            " FROM collab.notification_event ORDER BY time"
+        )
+    assert [tuple(e)[:4] for e in events] == [
+        (f"collab.{kind}.created", f"notification.collab.{kind}_created", URN, ctx.principal_id)
+        for kind in ("thread", "comment", "annotation")
+    ]
+    assert json.loads(events[1]["data_json"]) == {
+        "thread_id": str(thread.thread_id),
+        "comment_id": str(comment.comment_id),
+        "mentions": [mention],
+    }

@@ -1,4 +1,4 @@
-"""Notification fan-out and push delivery in the job worker against a migrated Postgres."""
+"""Notification flow against a migrated Postgres: fan-out, push, cleanup, migration 0017, inbox and SSE."""
 
 import uuid
 from dataclasses import replace
@@ -157,7 +157,7 @@ async def test_push_delivery_marks_delivered_and_records_attempt(migrated_pool):
     async with migrated_pool.acquire() as conn:
         inbox_id = await _inbox(conn, tenant)
 
-    assert await deliver_push_notifications(migrated_pool, tenant) == 1
+    assert await deliver_push_notifications(migrated_pool) == 1
 
     async with migrated_pool.acquire() as conn:
         state = await conn.fetchval(
@@ -211,11 +211,13 @@ async def test_inbox_reads_and_writes_only_the_callers_rows(migrated_pool):
     assert [i.inbox_id for i in await get_inbox(migrated_pool, _ctx(tenant, bob))] == [bob_row]
     await mark_inbox_read(migrated_pool, _ctx(tenant, bob), alice_row)
     await dismiss_inbox(migrated_pool, _ctx(uuid.uuid4(), alice), alice_row)
+    await mark_inbox_read(migrated_pool, _ctx(tenant, bob), bob_row)
     async with migrated_pool.acquire() as conn:
-        state = await conn.fetchval(
-            "SELECT delivery_state FROM collab.notification_inbox WHERE inbox_id = $1", alice_row
+        rows = await conn.fetch(
+            "SELECT delivery_state, read_at IS NOT NULL FROM collab.notification_inbox ORDER BY inbox_id = $1",
+            alice_row,
         )
-    assert state == "PENDING"
+    assert [tuple(r) for r in rows] == [("READ", True), ("PENDING", False)]
 
 
 async def test_stream_sends_unnamed_messages_for_new_inbox_rows(migrated_pool):

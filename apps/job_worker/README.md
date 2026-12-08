@@ -61,10 +61,10 @@ The exact dispatch mechanism is not yet implemented. Candidates:
 
 The collaboration foundation is implemented in `collaboration_jobs.py`:
 - **Fan-out**: takes up to 100 events with `fanned_out_at IS NULL`, gives every member of the groups linked to the event's resource (except the actor) one `notification_inbox` row and stamps `fanned_out_at`, in one statement; events without recipients are stamped too, and the unique (tenant, principal, event) key keeps retries free of duplicates
-- **Push delivery**: polls pending inbox items and marks them `DELIVERED`
+- **Push delivery**: marks up to 100 pending inbox rows `DELIVERED` and records a `push` attempt for each; no Web Push message is sent yet
 - **Cleanup**: once an hour, deletes delivery attempts older than `DIBASO_COLLAB_ATTEMPT_RETENTION_DAYS` (default: 30)
 
-The poll loop runs alongside the heartbeat loop via `collab_poll_loop()` in `main.py`. Poll interval is controlled by `DIBASO_COLLAB_POLL_SECONDS` (default: 5s).
+The poll loop runs alongside the heartbeat loop via `collab_poll_loop()` in `collaboration_jobs.py`. Poll interval is controlled by `DIBASO_COLLAB_POLL_SECONDS` (default: 5s).
 
 ### Reference addresses (plan 192)
 
