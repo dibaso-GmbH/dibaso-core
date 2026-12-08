@@ -617,6 +617,7 @@ dependencies = [
     { name = "dibaso-common" },
     { name = "dibaso-enterprise-core-contracts" },
     { name = "httpx" },
+    { name = "pydantic" },
 ]
 
 [package.metadata]
@@ -625,6 +626,7 @@ requires-dist = [
     { name = "dibaso-common", editable = "libs/dibaso_common" },
     { name = "dibaso-enterprise-core-contracts", editable = "libs/dibaso_enterprise_core_contracts" },
     { name = "httpx", specifier = ">=0.27" },
+    { name = "pydantic", specifier = ">=2.7" },
 ]
 
 [[package]]
@@ -647,7 +649,6 @@ dependencies = [
     { name = "dibaso-enterprise-core-client" },
     { name = "dibaso-enterprise-core-contracts" },
     { name = "fastapi" },
-    { name = "httpx" },
     { name = "uvicorn", extra = ["standard"] },
 ]
 
@@ -657,7 +658,6 @@ requires-dist = [
     { name = "dibaso-enterprise-core-client", editable = "libs/dibaso_enterprise_core_client" },
     { name = "dibaso-enterprise-core-contracts", editable = "libs/dibaso_enterprise_core_contracts" },
     { name = "fastapi", specifier = ">=0.110" },
-    { name = "httpx", specifier = ">=0.27" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.30" },
 ]
 

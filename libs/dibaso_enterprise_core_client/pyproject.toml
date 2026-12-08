@@ -8,6 +8,7 @@ license = { text = "Apache-2.0" }
 authors = [{ name = "dibaso GmbH" }]
 dependencies = [
   "httpx>=0.27",
+  "pydantic>=2.7",
   "dibaso-enterprise-core-contracts>=0.1.0",
   "dibaso-common>=0.1.0",
   "dibaso-ai-runtime>=0.1.0",
