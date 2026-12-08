@@ -1,10 +1,7 @@
 import type { RequestHandler } from './$types';
 import { proxyBackend } from '$lib/server/backend';
 
-const handler: RequestHandler = async (event) => {
-  const path = `/${event.params.path}`;
-  return proxyBackend(event, path);
-};
+const handler: RequestHandler = (event) => proxyBackend(event, `/${event.params.path}${event.url.search}`);
 
 export const GET = handler;
 export const POST = handler;

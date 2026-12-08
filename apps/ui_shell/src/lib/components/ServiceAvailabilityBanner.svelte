@@ -1,12 +1,11 @@
 <script lang="ts">
-  import { serviceAvailability, isEnterpriseCoreAvailable, isEnterpriseCoreEnabled } from '$lib/stores/serviceAvailability';
+  import { serviceAvailability } from '$lib/stores/serviceAvailability';
 
-  const state = $derived($serviceAvailability);
-  const ecAvailable = $derived($isEnterpriseCoreAvailable);
-  const ecEnabled = $derived($isEnterpriseCoreEnabled);
+  const ec = $derived($serviceAvailability.services.enterprise_core);
+  const ecEnabled = $derived(ec?.enabled ?? true);
 </script>
 
-{#if state.loaded && !ecAvailable}
+{#if $serviceAvailability.loaded && !ec?.healthy}
   <div class="ec-banner" class:ec-banner-info={!ecEnabled} role="alert">
     <span class="ec-banner-icon">{ecEnabled ? '⚠' : 'ℹ'}</span>
     <span class="ec-banner-text">

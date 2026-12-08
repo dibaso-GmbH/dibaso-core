@@ -1,5 +1,7 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { resolveBackendAuthHeaders } from '../../src/lib/server/backend';
+import { GET as proxyGet } from '../../src/routes/api/backend/[...path]/+server';
+import { fetchServiceAvailability } from '../../src/lib/stores/serviceAvailability';
 
 const ORIGINAL_ENV = { ...process.env };
 
@@ -40,5 +42,22 @@ describe('resolveBackendAuthHeaders', () => {
     expect(resolved['x-dibaso-scopes']).toBe('openid profile dibaso:write');
     expect(resolved['x-dibaso-tenant-group-id']).toBe('00000000-0000-0000-0000-000000000099');
     expect(resolved['x-dibaso-tenant-ids']).toContain('00000000-0000-0000-0000-000000000002');
+  });
+});
+
+describe('/api/backend proxy', () => {
+  it('forwards the query string to core-api', async () => {
+    const fetch = vi.fn(async () => new Response('[]', { headers: { 'content-type': 'application/json' } }));
+    const url = new URL('http://ui.test/api/backend/v1/collab/comments?thread_id=t1');
+    await proxyGet({ fetch, url, params: { path: 'v1/collab/comments' }, request: new Request(url), locals: {} } as never);
+    expect(fetch.mock.calls[0][0]).toMatch(/\/v1\/collab\/comments\?thread_id=t1$/);
+  });
+
+  it('serves service diagnostics to the browser through the proxy', async () => {
+    const fetch = vi.fn(async () => new Response('{"services":{}}', { headers: { 'content-type': 'application/json' } }));
+    vi.stubGlobal('fetch', fetch);
+    await fetchServiceAvailability();
+    vi.unstubAllGlobals();
+    expect(fetch.mock.calls[0][0]).toBe('/api/backend/diagnostics/services');
   });
 });

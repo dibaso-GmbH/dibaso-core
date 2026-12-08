@@ -38,8 +38,7 @@
   }
 
   onMount(() => {
-    const apiBase = import.meta.env.VITE_DIBASO_API_BASE_URL ?? '';
-    fetchServiceAvailability(apiBase);
+    fetchServiceAvailability();
     // Keep <html lang dir> in sync after client-side navigation / locale change.
     const loc = data?.locale ?? 'en-US';
     document.documentElement.lang = langOf(loc);
