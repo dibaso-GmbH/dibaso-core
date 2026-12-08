@@ -1,88 +1,42 @@
-"""Centralized settings loader for dibaso services.
-
-Reads ``settings.toml`` once per process and caches the result.
-Every value can be overridden by an equally-named environment variable.
-
-Usage::
-
-    from dibaso_common.settings import get_setting
-
-    log_level = get_setting("DIBASO_LOG_LEVEL", "INFO")
-    keycloak_url = get_setting("KEYCLOAK_URL", "http://keycloak:8080")
-"""
-
-from __future__ import annotations
+"""Settings lookup: environment variable first, then ``settings.toml`` (read once per process), then the default."""
 
 import os
 import tomllib
-from pathlib import Path
 from typing import Any
 
+_SETTINGS: dict[str, str] | None = None
 
-def _load_toml() -> dict[str, Any]:
-    path_str = os.getenv("DIBASO_SETTINGS", "settings.toml")
-    path = Path(path_str)
-    if not path.exists():
-        return {}
+
+def load_toml() -> dict[str, Any]:
+    """The whole ``settings.toml`` at ``DIBASO_SETTINGS``; empty when missing or unreadable."""
     try:
-        with open(path, "rb") as f:
+        with open(os.getenv("DIBASO_SETTINGS", "settings.toml"), "rb") as f:
             return tomllib.load(f)
-    except Exception:
+    except OSError, ValueError:
         return {}
-
-
-# Cached once per process.
-_SETTINGS: dict[str, Any] | None = None
 
 
 def _flat_settings() -> dict[str, str]:
-    """Return a flat dict mapping env-var-style keys to string values.
+    """``FIELD`` -> value for every field of every table except ``[database]`` and ``[ai]``.
 
-    Walks all ``[section]`` tables in settings.toml and uppercases each
-    field name to produce the matching env-var key.  Section names are
-    purely organisational — only the field name determines the key.
-
-    The ``[database]`` and ``[ai]`` sections are skipped because they
-    have their own dedicated loaders with different key conventions
-    (``load_database_dsn()`` and the AI runtime config respectively).
-
-    Example::
-
-        [keycloak]
-        keycloak_url = "http://keycloak:8080"
-
-        → {"KEYCLOAK_URL": "http://keycloak:8080"}
+    Section names are ignored: ``[keycloak] keycloak_url`` becomes ``KEYCLOAK_URL``. The two skipped
+    sections have their own loaders (``load_database_dsn`` and the AI runtime config).
     """
     global _SETTINGS
-    if _SETTINGS is not None:
-        return _SETTINGS
-
-    data = _load_toml()
-    flat: dict[str, str] = {}
-    # Sections with their own dedicated loaders — skip.
-    skip_sections = {"database", "ai"}
-    for key, value in data.items():
-        if isinstance(value, dict):
-            if key in skip_sections:
-                continue
-            for subkey, subval in value.items():
-                if isinstance(subval, dict):
-                    continue
-                flat[subkey.upper()] = str(subval)
-        else:
-            flat[key.upper()] = str(value)
-    _SETTINGS = flat
-    return flat
+    if _SETTINGS is None:
+        _SETTINGS = {}
+        for key, value in load_toml().items():
+            if not isinstance(value, dict):
+                _SETTINGS[key.upper()] = str(value)
+            elif key not in {"database", "ai"}:
+                _SETTINGS.update(
+                    {sub.upper(): str(v) for sub, v in value.items() if not isinstance(v, dict)}
+                )
+    return _SETTINGS
 
 
 def get_setting(env_name: str, default: str = "") -> str:
-    """Return the value of *env_name* from the environment or settings.toml.
-
-    Resolution order (highest wins):
-      1. Environment variable *env_name*
-      2. Matching key in settings.toml (section_field → SECTION_FIELD)
-      3. *default*
-    """
+    """Environment variable *env_name*, else the settings.toml field whose upper-cased name matches, else *default*."""
     env_value = os.environ.get(env_name)
     if env_value is not None:
         return env_value
@@ -90,30 +44,18 @@ def get_setting(env_name: str, default: str = "") -> str:
 
 
 def get_bool(env_name: str, default: bool = False) -> bool:
-    """Return a boolean setting."""
-    val = get_setting(env_name, str(default).lower())
-    return val.strip().lower() in {"1", "true", "yes", "on"}
+    return get_setting(env_name, str(default).lower()).strip().lower() in {"1", "true", "yes", "on"}
 
 
 def get_int(env_name: str, default: int = 0) -> int:
-    """Return an integer setting."""
-    val = get_setting(env_name, str(default))
     try:
-        return int(val)
-    except ValueError, TypeError:
+        return int(get_setting(env_name, str(default)))
+    except ValueError:
         return default
 
 
 def get_float(env_name: str, default: float = 0.0) -> float:
-    """Return a float setting."""
-    val = get_setting(env_name, str(default))
     try:
-        return float(val)
-    except ValueError, TypeError:
+        return float(get_setting(env_name, str(default)))
+    except ValueError:
         return default
-
-
-def reload_settings() -> None:
-    """Force-reload settings from disk (useful for tests)."""
-    global _SETTINGS
-    _SETTINGS = None

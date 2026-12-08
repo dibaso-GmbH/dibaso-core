@@ -1,10 +1,9 @@
-from __future__ import annotations
+"""Startup check that refuses dev auth or disabled audience checks outside local/dev/test."""
 
 from ..settings import get_setting
 
 
 def enforce_safe_auth_configuration() -> None:
-    """Refuse obviously unsafe auth settings outside local/test environments."""
     if get_setting("DIBASO_ALLOW_INSECURE_AUTH", "false").lower() == "true":
         return
 

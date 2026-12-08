@@ -7,7 +7,7 @@ import pytest
 from dibaso_common.service_availability import ServiceDescriptor, ServiceRegistry
 from dibaso_enterprise_core_client import EnterpriseCoreClient, EnterpriseCoreConfig
 from dibaso_enterprise_core_contracts import CapabilityName
-from enterprise_core_mock import app as mock_app
+from enterprise_core_mock.main import app as mock_app
 
 
 @pytest.fixture(autouse=True)

@@ -1,4 +1,4 @@
-from __future__ import annotations
+"""Root logging setup: one JSON line per record, rendered by the Rust formatter, with redacted payloads."""
 
 import json
 import logging
@@ -19,8 +19,6 @@ class DibasoJsonFormatter(logging.Formatter):
 
     def format(self, record: logging.LogRecord) -> str:
         ctx = current_request_context()
-
-        # Prepare payload
         extra_payload = getattr(record, "payload", None)
         payload_str = None
         if isinstance(extra_payload, dict):
@@ -29,12 +27,7 @@ class DibasoJsonFormatter(logging.Formatter):
                 mode=self._cfg.log_redaction_mode,
                 preview_chars=self._cfg.log_safe_preview_chars,
             )
-            # Serialize individually to pass as string, avoiding PyO3 mapping overhead
             payload_str = json.dumps(redacted, ensure_ascii=False)
-
-        exc_str = None
-        if record.exc_info:
-            exc_str = self.formatException(record.exc_info)
 
         return dibaso_rust.format_json_log_record(
             timestamp=datetime.now(UTC).isoformat(),
@@ -53,7 +46,7 @@ class DibasoJsonFormatter(logging.Formatter):
             status_code=getattr(record, "status_code", None),
             duration_ms=getattr(record, "duration_ms", None),
             payload=payload_str,
-            exc_info=exc_str,
+            exc_info=self.formatException(record.exc_info) if record.exc_info else None,
         )
 
 

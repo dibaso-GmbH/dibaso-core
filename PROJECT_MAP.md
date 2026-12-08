@@ -15,8 +15,10 @@ Auto-generated AST-derived index of every Python module. Run
 - **`test_agent_tool_allowlist.py`** — H1 — agent_tool allowlist guard (fail closed, nothing executed).
 - **`test_agent_tool_budget.py`** — H1 — agent_tool budget cut-off (fail closed).
 - **`test_agent_tool_executor.py`** — H1 — agent_tool bounded tool-calling executor.
-- **`test_ai_error_classification.py`** — Defines: test_error_factory_codes
-- **`test_ai_runtime_openai_compatible.py`** — Defines: test_openai_compatible_provider_from_mock_app
+- **`test_ai_error_classification.py`** — Defines: test_every_ai_code_is_in_the_catalog, test_ai_error_reads_the_table
+- **`test_ai_runtime_config.py`** — AI runtime config: env over settings.toml [ai] over the model registry over defaults.
+- **`test_ai_runtime_openai_compatible.py`** — Defines: test_openai_compatible_provider_from_mock_app, _provider, _call, test_upstream_failure_codes, test_malformed_body
+- **`test_ai_runtime_service.py`** — AIRuntimeService resilience: retry, circuit breaker, fallback exhaustion, cancelled streams.
 - **`test_ai_runtime_tool_contract.py`** — H0 — AI runtime tool-calling contract.
 - **`test_ai_step_executor.py`** — Unit tests for AIStepExecutor — uses the in-process vLLM-compatible mock.
 - **`test_app_error_locale_envelopes.py`** — Plan 160 E3 — locale-aware AppError envelope tests.
@@ -38,7 +40,7 @@ Auto-generated AST-derived index of every Python module. Run
 - **`test_customer_writer_rename.py`** — Plan 100 P2 — argument-validation tests for `_CustomerWriter` and
 - **`test_deadlines.py`** — Defines: test_deadline_expires_when_no_time_left, test_deadline_remaining_decreases, test_deadline_with_large_budget
 - **`test_delete_immutability.py`** — Plan 100 P5: delete-path audit/notification immutability invariants.
-- **`test_error_code_catalog_coverage.py`** — Guardrail: every ``AppError("CODE")`` raised in libs/ or apps/ must have a
+- **`test_error_code_catalog_coverage.py`** — Guardrail: every ``AppError("CODE")`` raised and every ``AdmissionReason("CODE")``
 - **`test_error_message_contributors.py`** — Tests for composed AppError message catalog contributors (plan 030).
 - **`test_error_messages.py`** — Tests for error message resolution with locale fallback.
 - **`test_event_envelope.py`** — Unit tests for dibaso_common.eventing (EventEnvelope + EventCategory).
@@ -93,7 +95,7 @@ Auto-generated AST-derived index of every Python module. Run
 - **`test_ui_runtime_bootstrap.py`** — Unit tests for dibaso_ui_runtime.bootstrap and __init__ exports.
 - **`test_ui_runtime_core.py`** — Unit tests for the generic dibaso_ui_runtime primitives.
 - **`test_ui_runtime_edge_cases.py`** — Additional edge-case unit tests for dibaso_ui_runtime utilities.
-- **`test_ui_runtime_status_codes.py`** — Unit tests for app_error_status_code on plan-010 codes.
+- **`test_ui_runtime_status_codes.py`** — Pins the HTTP status app_error_status_code returns for every code in en.json and the plan-010 codes.
 - **`test_web_push.py`** — Defines: test_generate_vapid_keypair_returns_browser_and_server_material, test_normalize_push_subscription_rejects_missing_keys, test_build_web_push_payload_uses_default_data_and_assets, test_send_web_push_message_marks_410_as_expired, test_send_web_push_message_raises_when_pywebpush_is_missing
 - **`test_workflow_cel_typed_context.py`** — A0 unit tests — typed CEL context (FIT-GAP-02). No eval/exec.
 - **`test_workflow_contracts.py`** — Unit tests for workflow contracts: statuses, DSL, and API DTOs.
@@ -152,7 +154,7 @@ Auto-generated AST-derived index of every Python module. Run
 - **`test_customer_linkedin_extension_chat_preview.py`** — Defines: test_customer_linkedin_from_prompt_returns_preview
 - **`test_customer_linkedin_extension_migration.py`** — Defines: test_customer_linkedin_example_includes_real_alembic_revision
 - **`test_customer_master_data_stewardship_api.py`** — Integration tests for the Customer Master Data Stewardship flagship workflow — API paths.
-- **`test_customer_master_data_stewardship_mcp.py`** — Integration tests for the Customer Master Data Stewardship flagship workflow — MCP paths.
+- **`test_customer_master_data_stewardship_mcp.py`** — Customer master-data stewardship through the MCP tools, called as the MCP server runs them.
 - **`test_customer_notes_extension_api.py`** — Defines: test_customer_notes_spec_endpoint_returns_generated_artifacts
 - **`test_customer_notes_extension_chat_preview.py`** — Defines: test_customer_notes_from_prompt_returns_preview
 - **`test_customer_notes_extension_migration.py`** — Defines: test_customer_notes_example_includes_real_alembic_revision
@@ -162,6 +164,7 @@ Auto-generated AST-derived index of every Python module. Run
 - **`test_customer_vendor_bank_accounts_extension_migration.py`** — Defines: test_customer_vendor_bank_accounts_example_includes_real_alembic_revision
 - **`test_enterprise_core_capabilities.py`** — Integration tests — capability probe and ServiceRegistry.
 - **`test_enterprise_core_graceful_degradation.py`** — Integration tests — graceful degradation when Enterprise Core is unavailable.
+- **`test_enterprise_core_mock_context.py`** — Integration — the Enterprise Core mock builds its RAG context from a real dibaso schema.
 - **`test_enterprise_core_mock_integration.py`** — Integration tests — Enterprise Core mock + client end-to-end.
 - **`test_entity_identifier_alias_ddl.py`** — DDL sanity tests for ui.entity_identifier_alias.
 - **`test_error_envelope_redaction.py`** — Defines: test_error_envelope_does_not_leak_api_key, test_error_envelope_has_request_id
@@ -174,7 +177,7 @@ Auto-generated AST-derived index of every Python module. Run
 - **`test_master_data_api.py`** — Defines: test_master_data_fastapi_endpoint_creates_contact
 - **`test_master_data_chat_hitl.py`** — Defines: test_master_data_chat_hitl_duplicate_review_flow
 - **`test_master_data_example.py`** — Defines: test_master_data_clean_slate_creates_party_and_location, test_master_data_known_address_links_existing_location, test_master_data_similar_name_new_address_requires_review, test_master_data_swiss_acid_test_finds_existing_match
-- **`test_mcp_workflow_tools_integration.py`** — Integration tests for the MCP workflow tools against real Postgres.
+- **`test_mcp_workflow_tools_integration.py`** — MCP workflow tools against real Postgres: same invariants as core_api REST, and the approve_task gate end to end.
 - **`test_metrics_endpoints.py`** — Defines: test_metrics_endpoint_available, test_mcp_metrics_route_declared_if_dependency_missing
 - **`test_query_catalog_db.py`** — Query catalog against Postgres, called the way its callers call it.
 - **`test_request_context_headers.py`** — Defines: test_health_returns_request_headers_and_metrics_endpoint_available
@@ -386,11 +389,7 @@ Auto-generated AST-derived index of every Python module. Run
 
 ## `libs/dibaso_enterprise_core_client/src/dibaso_enterprise_core_client`
 
-- **`__init__.py`** — dibaso_enterprise_core_client — Canonical typed client for Enterprise Core.
-- **`client.py`** — Enterprise Core typed client with resilience primitives.
-- **`config.py`** — Configuration for Enterprise Core client.
-- **`errors.py`** — Client-specific error types.
-- **`testing.py`** — Test helpers for Enterprise Core client.
+- **`__init__.py`** — dibaso_enterprise_core_client — Canonical typed client for Enterprise Core, with circuit breaker and trace propagation.
 
 ## `libs/dibaso_composition/src/dibaso_composition`
 
@@ -467,95 +466,93 @@ Auto-generated AST-derived index of every Python module. Run
 
 ## `libs/dibaso_common/src/dibaso_common`
 
-- **`__init__.py`** — _(no module docstring or top-level definitions)_
-- **`errors.py`** — Defines: AppError, _request_locale, app_error_status_code, app_error_handler, unhandled_exception_handler
-- **`http_security.py`** — Shared HTTP security middleware for HTTPS-aware FastAPI services.
-- **`jsonx.py`** — Defines: dumps, loads
-- **`logging.py`** — _(no module docstring or top-level definitions)_
-- **`matching.py`** — Rust-backed fuzzy matching primitives (R02).
-- **`optional_deps.py`** — Defines: _MissingAsyncpgPool, _MissingAsyncpgConnection, _MissingAsyncpgRecord, _missing_create_pool, _MissingWebPushException
-- **`otel.py`** — _(no module docstring or top-level definitions)_
-- **`phonetic.py`** — Python facade for Rust-backed phonetic encoders (R01).
-- **`responses.py`** — _(no module docstring or top-level definitions)_
-- **`settings.py`** — Centralized settings loader for dibaso services.
+- **`__init__.py`** — Shared infrastructure for dibaso services: security context, RLS, errors, i18n and observability.
+- **`errors.py`** — AppError, its HTTP status mapping and the FastAPI handlers that render the localised error envelope.
+- **`http_security.py`** — HTTPS redirect, trusted hosts and HSTS for services behind the TLS-terminating Caddy, configured once at startup.
+- **`jsonx.py`** — JSON through orjson: non-string keys allowed, naive datetimes serialised as UTC.
+- **`matching.py`** — Fuzzy string matching backed by Rust, with Python fallbacks as the parity oracle.
+- **`optional_deps.py`** — Re-exports asyncpg and pywebpush; both are declared dependencies of dibaso-common, so no fallback is needed.
+- **`phonetic.py`** — Phonetic encoders (Soundex, Metaphone, Cologne) backed by Rust, with Python fallbacks as the parity oracle.
+- **`responses.py`** — Default FastAPI response class; FastAPI >= 0.111 serialises via Pydantic, so ORJSONResponse is not needed.
+- **`settings.py`** — Settings lookup: environment variable first, then ``settings.toml`` (read once per process), then the default.
 
 ## `libs/dibaso_common/src/dibaso_common/ui_messages`
 
-- **`__init__.py`** — UI label catalog resolver.
+- **`__init__.py`** — UI label catalog (entity titles, field labels, dialog text: everything user-visible that is not an AppError).
 
 ## `libs/dibaso_common/src/dibaso_common/service_availability`
 
-- **`__init__.py`** — Service availability abstraction for dibaso-core.
-- **`cache.py`** — TTL-based cache for service probe results.
+- **`__init__.py`** — Registry of external services (health, capabilities, availability); a new service only needs a ServiceDescriptor.
+- **`cache.py`** — Thread-safe TTL cache of service probe results.
 - **`models.py`** — Service availability models.
-- **`policy.py`** — Feature-gate helpers for service-dependent routes.
-- **`probe.py`** — Generic service probing.
-- **`registry.py`** — Service registry — singleton for service availability tracking.
+- **`policy.py`** — Feature gates for routes that depend on an external service.
+- **`probe.py`** — Health and capability probe of one external service over HTTP.
+- **`registry.py`** — Process-wide registry of external services and their cached availability.
 
 ## `libs/dibaso_common/src/dibaso_common/security`
 
-- **`__init__.py`** — _(no module docstring or top-level definitions)_
-- **`deps.py`** — Defines: _parse_uuid, _split_tokens, _parse_uuid_list, _scopes_from_claims, _roles_from_claims
-- **`guardrails.py`** — Defines: enforce_safe_auth_configuration
-- **`keycloak.py`** — Defines: KeycloakConfig, _OidcCache, _select_jwk, decode_and_verify_jwt
-- **`keycloak_account.py`** — Defines: KeycloakAccountLinks, keycloak_account_links
-- **`keycloak_admin.py`** — Backend-only Keycloak Admin adapter.
-- **`rate_limit.py`** — Tiny in-process rate limiter — asyncio leaky-bucket keyed by an arbitrary
-- **`security_context.py`** — Defines: SecurityContext
+- **`__init__.py`** — Security context, auth dependencies and Keycloak adapters.
+- **`deps.py`** — FastAPI dependencies that build the SecurityContext from a Keycloak JWT (or dev headers) and gate roles.
+- **`guardrails.py`** — Startup check that refuses dev auth or disabled audience checks outside local/dev/test.
+- **`keycloak.py`** — Keycloak RS256 JWT verification against the realm JWKS (cached for ten minutes).
+- **`keycloak_account.py`** — User-facing Keycloak account console links for the configured realm.
+- **`keycloak_admin.py`** — Backend-only Keycloak Admin REST adapter for ``apps/core_api/settings_api.py``.
+- **`rate_limit.py`** — In-process sliding-window rate limiter keyed by string, e.g. per principal for Keycloak action e-mails.
+- **`security_context.py`** — The validated caller of a request, built from Keycloak JWT claims or dev headers.
 
 ## `libs/dibaso_common/src/dibaso_common/runtime`
 
-- **`__init__.py`** — _(no module docstring or top-level definitions)_
-- **`executors.py`** — Defines: cpu_executor
-- **`free_threading.py`** — Defines: ThreadingMode, detect_threading_mode, explain_threading_mode, is_free_threaded
+- **`__init__.py`** — Interpreter threading mode and the CPU executor chosen from it.
+- **`executors.py`** — Executor for CPU-bound work.
+- **`free_threading.py`** — Detects a free-threaded (GIL-optional) interpreter build and whether the GIL is on at runtime.
 
 ## `libs/dibaso_common/src/dibaso_common/ownership`
 
-- **`__init__.py`** — Ownership and namespace governance for runtime text.
-- **`prefix_registry.py`** — Framework vs extension key/code ownership registry (plan 160 E1).
+- **`__init__.py`** — Which UI label keys and AppError codes the framework owns and which prefixes each extension declares.
+- **`catalog.py`** — Locale-keyed text catalog: bundled ``<locale>.json`` base files plus extension entries that carry their owner.
+- **`prefix_registry.py`** — Framework-reserved key/code prefixes and the registry of prefixes extensions own (plan 160 E1).
 
 ## `libs/dibaso_common/src/dibaso_common/observability`
 
-- **`__init__.py`** — _(no module docstring or top-level definitions)_
-- **`audit.py`** — Defines: make_audit_payload, write_audit_event
-- **`config.py`** — Defines: ObservabilityConfig, load_observability_config
-- **`context.py`** — Defines: RequestContext, new_request_id, new_trace_id, new_span_id, _hash_value
-- **`logging.py`** — Defines: DibasoJsonFormatter, configure_logging
-- **`metrics.py`** — Defines: record_http_request, record_ai_request, record_ai_retry, record_ai_fallback, set_ai_circuit_open
-- **`middleware.py`** — Defines: RequestContextMiddleware
-- **`operators.py`** — Async-call duration logging operator.
-- **`redaction.py`** — Defines: _mask_text, redact_value, redact_mapping
-- **`testing.py`** — Defines: reset_observability_context
-- **`tracing.py`** — Defines: TraceContext, init_tracing, extract_or_create_trace_context, build_traceparent, get_current_trace_id
+- **`__init__.py`** — Logging, metrics, tracing, redaction and request correlation shared by every service.
+- **`audit.py`** — Audit-log writer that stamps the current request and trace ids into the payload.
+- **`config.py`** — Observability settings read once per service from settings.toml and the environment.
+- **`context.py`** — Per-request correlation context (request, trace and span ids) held in a context variable.
+- **`logging.py`** — Root logging setup: one JSON line per record, rendered by the Rust formatter, with redacted payloads.
+- **`metrics.py`** — Prometheus metrics shared by every service and the recorders that update them.
+- **`middleware.py`** — Middleware that binds request/trace ids, echoes them in response headers and records HTTP metrics.
+- **`operators.py`** — ``log_call`` and ``logged_block``: structured ``<event>.start`` / ``.end`` / ``.error`` records with duration.
+- **`redaction.py`** — Masks or drops values under sensitive keys before they reach logs, spans or error envelopes.
+- **`tracing.py`** — OpenTelemetry setup, W3C traceparent handling and redacted spans.
 
 ## `libs/dibaso_common/src/dibaso_common/notifications`
 
-- **`__init__.py`** — _(no module docstring or top-level definitions)_
-- **`web_push.py`** — Defines: _b64url_no_padding, WebPushConfig, generate_vapid_keypair, normalize_push_subscription, build_web_push_payload
+- **`__init__.py`** — Web Push delivery for collaboration notifications.
+- **`web_push.py`** — Web Push (VAPID) configuration, subscription validation, payload building and delivery.
 
 ## `libs/dibaso_common/src/dibaso_common/locale`
 
-- **`__init__.py`** — Locale registry and configuration for dibaso-core.
-- **`formatters.py`** — Locale-aware formatting utilities.
+- **`__init__.py`** — Locale registry: a code such as ``de-DE`` selects the message language and the regional formats.
+- **`formatters.py`** — Dates, numbers and currency in the conventions of a locale code, e.g. ``format_number(1234.5, "de-DE")`` -> ``1.234,5``.
 
 ## `libs/dibaso_common/src/dibaso_common/eventing`
 
-- **`__init__.py`** — Platform eventing primitives.
-- **`categories.py`** — Platform-wide event categories.
+- **`__init__.py`** — Platform event envelope and categories.
+- **`categories.py`** — Coarse categories that route and filter platform events; event types live in their libraries.
 - **`envelope.py`** — CloudEvents-inspired platform event envelope.
 
 ## `libs/dibaso_common/src/dibaso_common/error_messages`
 
-- **`__init__.py`** — Error message resolution from locale-specific translation files.
+- **`__init__.py`** — AppError message templates: ``<locale>.json`` in this directory plus extension-registered catalogs.
 
 ## `libs/dibaso_common/src/dibaso_common/db`
 
-- **`__init__.py`** — _(no module docstring or top-level definitions)_
-- **`pool.py`** — Defines: PostgresDsn, _load_database_section, load_database_dsn, create_pool, fetch_one
-- **`rls.py`** — Defines: rls_connection
+- **`__init__.py`** — Postgres pool, RLS connection and SQLAlchemy metadata.
+- **`pool.py`** — Postgres DSN from ``DATABASE_*`` env vars over the ``[database]`` table of settings.toml, and the asyncpg pool.
+- **`rls.py`** — RLS connection: one transaction whose ``app.*`` settings carry the caller's tenant, principal, roles and scopes.
 - **`sql.py`** — PostgreSQL identifier quoting for SQL built from code constants or catalog metadata.
 - **`sqlalchemy_collab.py`** — SQLAlchemy Core table definitions for the Collaboration Foundation.
-- **`sqlalchemy_core.py`** — Defines: _info, _TENANT_ID, _PK_UUID, _CREATED_AT, _UPDATED_AT
+- **`sqlalchemy_core.py`** — SQLAlchemy Core metadata of the framework tables, read by Alembic and the query-catalog introspection.
 
 ## `libs/dibaso_collaboration/src/dibaso_collaboration`
 
@@ -572,21 +569,19 @@ Auto-generated AST-derived index of every Python module. Run
 
 ## `libs/dibaso_ai_runtime/src/dibaso_ai_runtime`
 
-- **`__init__.py`** — _(no module docstring or top-level definitions)_
-- **`circuit.py`** — Defines: CircuitState, CircuitBreakerRegistry
-- **`concurrency.py`** — Defines: ConcurrencyRegistry
-- **`config.py`** — Defines: AIRuntimeConfig, _json_env, _load_registry_config, _load_settings_toml, load_ai_runtime_config
-- **`deadlines.py`** — Defines: Deadline, deadline_from_request
-- **`errors.py`** — Defines: AIRuntimeError, ai_timeout, ai_rate_limited, ai_upstream_5xx, ai_auth_failed
-- **`models.py`** — Defines: AIChatMessage, AIToolSpec, AIToolCall, DeadlineBudget, RetryPolicy
-- **`openai_compatible.py`** — Defines: _serialise_tool, _serialise_tool_choice, _parse_tool_calls, build_http_client, OpenAICompatibleProvider
-- **`policy.py`** — Defines: AIResiliencePolicy
-- **`provider_base.py`** — Defines: AIProvider
-- **`retry.py`** — Defines: retry_async
-- **`runtime_service.py`** — Defines: AIRuntimeService, build_default_runtime_service
-- **`streaming.py`** — Defines: monitored_stream
-- **`telemetry.py`** — Defines: payload_hash, measure_ai_request, record_first_token, record_fallback
-- **`testing.py`** — Defines: provider_from_asgi_app
+- **`__init__.py`** — Public API of the AI runtime: AIRuntimeService, request/response models, policies, config.
+- **`circuit.py`** — Circuit breaker per (provider, model, operation): closed, open after failures, half-open.
+- **`concurrency.py`** — Concurrency limit per (provider, model, operation): queue for a slot or reject when full.
+- **`config.py`** — AI runtime config: DIBASO_AI_* env > settings.toml [ai] > model registry > defaults.
+- **`deadlines.py`** — Per-call time budget from deadline_ms; spent budget raises AI_DEADLINE_EXCEEDED.
+- **`errors.py`** — AI error codes: one table gives retryability and HTTP status, the catalog gives the text.
+- **`models.py`** — Request, response and resilience models of the AI runtime, incl. the tool-calling contract.
+- **`openai_compatible.py`** — OpenAI-compatible chat and streaming over httpx; upstream failures become AI error codes.
+- **`policy.py`** — Resilience policy bundle an AIRuntimeService applies to every call.
+- **`provider_base.py`** — Provider contract behind AIRuntimeService: chat, optionally streaming chat.
+- **`retry.py`** — Jittered exponential backoff; an AIRuntimeError is retried only when it is retryable.
+- **`runtime_service.py`** — AIRuntimeService: the one entry for LLM calls (circuit, concurrency, retry, fallback, stream).
+- **`testing.py`** — Test helper: an OpenAI-compatible provider served in-process by an ASGI app.
 
 ## `libs/dibaso_address/src/dibaso_address`
 
@@ -613,23 +608,24 @@ Auto-generated AST-derived index of every Python module. Run
 
 ## `apps/mocks/enterprise_core_mock/src/enterprise_core_mock`
 
-- **`__init__.py`** — Enterprise Core mock service — FastAPI app.
+- **`__init__.py`** — _(no module docstring or top-level definitions)_
 - **`context_builder.py`** — Context builder for the Enterprise Core RAG mock.
-- **`main.py`** — Module entrypoint for uvicorn: ``enterprise_core_mock.main:app``.
+- **`main.py`** — Enterprise Core mock service — FastAPI app; the DB pool is created lazily and closed on shutdown.
 - **`prompts.py`** — Strict RAG-style system prompt template for the Enterprise Core mock.
-- **`routes.py`** — Enterprise Core mock — FastAPI routes.
+- **`routes.py`** — Enterprise Core mock — contract routes on seed data and vLLM-backed RAG routes; `X-Mock-Error-Mode` simulates failures.
 - **`seed.py`** — Deterministic seed data for the Enterprise Core mock.
 - **`vllm_rag_client.py`** — Thin async client for the on-prem vLLM OpenAI-compatible endpoint.
 
 ## `apps/mcp_server/tests`
 
-- **`test_mcp_server_auth_helpers.py`** — Defines: _RequestContext, _Context, test_ctx_security_uses_dev_context_when_access_token_missing, test_ctx_security_prefers_authorization_header_from_context, test_try_extract_bearer_from_ctx_handles_missing_metadata
-- **`test_mcp_workflow_tools.py`** — Unit tests for the MCP workflow tools and MCP error-result convention.
+- **`test_mcp_http_security.py`** — HTTP layer of the MCP server: operator-allowed hosts reach the MCP transport, shared HTTP security applies.
+- **`test_mcp_server_auth_helpers.py`** — Security context of an MCP tool call: bearer token and locale come from the HTTP request.
+- **`test_mcp_workflow_tools.py`** — MCP tools without Docker: the approve_task gate (docs/architecture/mcp_task_approval_gate.md) and error dicts instead of raised errors.
 
 ## `apps/mcp_server/src/mcp_server`
 
 - **`__init__.py`** — _(no module docstring or top-level definitions)_
-- **`main.py`** — Defines: _try_extract_bearer_from_ctx, _ctx_security, mcp_task_approval_enabled, _mcp_error, _mcp_error_from
+- **`main.py`** — MCP server: master-data and workflow tools over the deterministic core; tools return error dicts, never raise.
 
 ## `apps/job_worker/src/job_worker`
 
@@ -643,12 +639,12 @@ Auto-generated AST-derived index of every Python module. Run
 ## `apps/enterprise_core_gateway/src/enterprise_core_gateway`
 
 - **`__init__.py`** — _(no module docstring or top-level definitions)_
-- **`main.py`** — Defines: lifespan, _get_client, health, metrics, capabilities
+- **`main.py`** — enterprise_core_gateway — optional authenticated facade that delegates to EnterpriseCoreClient.
 
 ## `apps/edge_gateway/src/edge_gateway`
 
 - **`__init__.py`** — _(no module docstring or top-level definitions)_
-- **`main.py`** — Defines: lifespan, health, metrics, dispatch, main
+- **`main.py`** — edge_gateway — scaffold for the edge/robotics integration surface; dispatch is a stub.
 
 ## `apps/core_api/tests`
 
@@ -698,6 +694,7 @@ Auto-generated AST-derived index of every Python module. Run
 
 - **`test_agent_api_health.py`** — Defines: test_health
 - **`test_ai_demo_gate.py`** — Demo routes: off unless DIBASO_ENABLE_DEMO_ENDPOINTS, authenticated when on.
+- **`test_ai_error_envelope.py`** — AI runtime errors answer with their HTTP status and the catalog message in the request locale.
 
 ## `apps/agent_api/src/agent_api`
 
