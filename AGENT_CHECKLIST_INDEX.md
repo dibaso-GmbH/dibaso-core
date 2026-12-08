@@ -2,7 +2,7 @@
 
 This file indexes all `AGENT_CHECKLIST.md` files in the repository and summarizes what each one contains so agents can quickly locate the right checklist for a given component.
 
-**Generated:** 2026-12-08 22:12 UTC
+**Generated:** 2026-12-08 22:18 UTC
 
 ## Maintenance contract
 
@@ -195,7 +195,7 @@ This file indexes all `AGENT_CHECKLIST.md` files in the repository and summarize
 ### [libs/dibaso_ui_runtime/AGENT_CHECKLIST.md](libs/dibaso_ui_runtime/AGENT_CHECKLIST.md)
 - **Title:** dibaso_ui_runtime — AGENT CHECKLIST
 - **Audience:** AI coding agents first, humans second.
-- **Last reviewed:** 2026-05-18
+- **Last reviewed:** 2026-12-08
 - **Summary:** `libs/dibaso_ui_runtime` is the **only** home for the framework-level generic entity UI runtime. It owns: - `EntityRegistry` and registration interfaces (`SchemaProvider`,
 - **Key sections:** Purpose, Before making changes, Cross-cutting rules, After making changes, Related docs
 - **Use this file for:** shared library guide describing abstractions and intended consumers
