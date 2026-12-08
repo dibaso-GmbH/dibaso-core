@@ -1,4 +1,4 @@
-from __future__ import annotations
+"""Session routes: the caller's principal, tenancy, roles, scopes and feature flags."""
 
 from dibaso_common.observability import log_call
 from dibaso_common.security.deps import get_security_context

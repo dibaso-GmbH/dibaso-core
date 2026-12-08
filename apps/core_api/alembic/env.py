@@ -1,6 +1,8 @@
-from __future__ import annotations
+"""Alembic environment for the core schema (version table ``alembic_version_core``)."""
 
 import os
+import subprocess
+import sys
 from logging.config import fileConfig
 
 from alembic import context
@@ -18,15 +20,13 @@ if config.config_file_name is not None:
 def get_url() -> str:
     url = os.getenv("DIBASO_ALEMBIC_DATABASE_URL") or config.get_main_option("sqlalchemy.url")
     if not url:
-        # Fall back to settings.toml / POSTGRES_* env vars
         url = load_database_dsn().to_url()
     return to_sync_sqlalchemy_url(url)
 
 
 def run_migrations_offline() -> None:
-    url = get_url()
     context.configure(
-        url=url,
+        url=get_url(),
         target_metadata=target_metadata,
         literal_binds=True,
         compare_type=True,
@@ -52,11 +52,7 @@ def run_migrations_online() -> None:
         with context.begin_transaction():
             context.run_migrations()
 
-    # Optional: recompile query catalog after migration
     if os.getenv("DIBASO_AUTO_COMPILE_CATALOG", "").lower() in ("1", "true", "yes"):
-        import subprocess
-        import sys
-
         subprocess.run(
             [sys.executable, "scripts/generate_query_catalog.py", "--database-url", get_url()],
             check=False,

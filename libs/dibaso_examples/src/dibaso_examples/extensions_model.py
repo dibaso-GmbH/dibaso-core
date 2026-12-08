@@ -1,4 +1,4 @@
-from __future__ import annotations
+"""Deterministic ordering and conflict detection for field/UI/tool extension manifests in the preview examples."""
 
 from collections import defaultdict
 from dataclasses import asdict, dataclass, field
@@ -11,7 +11,6 @@ ConflictSeverity = Literal["ERROR", "WARNING"]
 
 @dataclass(slots=True)
 class ExtensionPatch:
-    patch_id: str
     extension_id: str
     kind: PatchKind
     target: dict[str, Any]
@@ -75,7 +74,6 @@ def _tool_signature(patch: ExtensionPatch) -> tuple[Any, ...]:
 def detect_extension_conflicts(manifests: list[ExtensionManifest]) -> list[ExtensionConflict]:
     conflicts: list[ExtensionConflict] = []
 
-    # Field collisions: same entity+field but incompatible storage/typing => hard conflict.
     seen_fields: dict[tuple[str, str], tuple[tuple[Any, ...], str]] = {}
     for manifest in manifests:
         for patch in manifest.patches:
@@ -100,7 +98,6 @@ def detect_extension_conflicts(manifests: list[ExtensionManifest]) -> list[Exten
             else:
                 seen_fields[key] = (sig, manifest.extension_id)
 
-    # UI anchor collisions: same control key on same page section => hard conflict.
     seen_controls: dict[tuple[str, str, str], str] = {}
     shared_anchors: defaultdict[tuple[str, str, str, str], list[dict[str, Any]]] = defaultdict(list)
     for manifest in manifests:
@@ -164,7 +161,6 @@ def detect_extension_conflicts(manifests: list[ExtensionManifest]) -> list[Exten
                 )
             )
 
-    # Tool conflicts: same tool field patched incompatibly.
     seen_tool_fields: dict[tuple[str, str], tuple[tuple[Any, ...], str]] = {}
     for manifest in manifests:
         for patch in manifest.patches:
