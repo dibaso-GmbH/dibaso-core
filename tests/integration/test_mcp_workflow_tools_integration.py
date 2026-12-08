@@ -1,20 +1,4 @@
-"""Integration tests for the MCP workflow tools against real Postgres.
-
-Proves the MCP surface now enforces the SAME invariants as the core_api REST
-routes (both call ``dibaso_workflows.control``), and that the MCP task-approval
-gate (docs/architecture/mcp_task_approval_gate.md) holds end-to-end:
-
-- flag OFF (default): ``approve_task`` changes nothing in the database;
-- flag ON: self-approval is still forbidden when the run requires a distinct
-  approver; a distinct human approval records the decision (with
-  ``channel='mcp'``), appends ``TASK_APPROVED`` and resumes the run;
-- ``start_workflow`` honours idempotency and emits ``RUN_STARTED`` once;
-- ``rewind_run`` bumps the revision and appends ``RUN_REWOUND``.
-
-Requires Docker + Alembic.
-"""
-
-from __future__ import annotations
+"""MCP workflow tools against real Postgres: same invariants as core_api REST, and the approve_task gate end to end."""
 
 import json
 import uuid
@@ -33,7 +17,7 @@ from dibaso_common.db.rls import rls_connection
 from dibaso_common.security.security_context import SecurityContext
 from dibaso_workflows.contracts.engine import build_task_input_envelope
 
-pytestmark = [pytest.mark.integration, pytest.mark.asyncio]
+pytestmark = pytest.mark.integration
 
 _APPROVAL_YAML = yaml.dump(
     {
@@ -118,7 +102,6 @@ async def migrated_pg(pg_env, monkeypatch):
 
 @pytest.fixture
 def mcp_as(monkeypatch, migrated_pg):
-    """Point the MCP module at the test pool and act as a given principal."""
     monkeypatch.setattr(mcp_main, "_pool", migrated_pg)
 
     def _act(sec: SecurityContext) -> None:
@@ -269,7 +252,6 @@ async def test_distinct_human_approval_records_decision_and_resumes(
         assert data["channel"] == "mcp"
         assert data["reason"] == "looks good"
 
-        # Run resumed immediately: the gateway routed to promote, not quarantine.
         nodes = {
             r["node_key"]
             for r in await conn.fetch(
@@ -282,7 +264,7 @@ async def test_distinct_human_approval_records_decision_and_resumes(
 
 async def test_start_workflow_is_idempotent_and_emits_run_started_once(migrated_pg, mcp_as):
     tenant_id = uuid.uuid4()
-    await _seed(migrated_pg, tenant_id)  # creates the 'appr' definition
+    await _seed(migrated_pg, tenant_id)
     alice = _ctx(tenant_id, "alice")
     mcp_as(alice)
 
@@ -328,25 +310,19 @@ async def test_rewind_and_status(migrated_pg, mcp_as):
     missing = await mcp_main.get_workflow_status(_McpCtx(), run_id=str(uuid.uuid4()))
     assert missing["error_code"] == "MCP_RUN_NOT_FOUND"
 
-    # Regression: rewinding an already-materialized node used to collide with
-    # uq_biz_task_instance_node_iteration. The requeue is a new iteration.
     async with rls_connection(migrated_pg, alice) as conn:
         rows = await conn.fetch(
             "SELECT iteration, status FROM workflow.biz_task_instance "
             "WHERE run_id=$1 AND node_key='admission' ORDER BY iteration",
             run_id,
         )
-    # Existing rewind semantics: the prior instance (even COMPLETED) is marked
-    # CANCELED; the requeue is the next iteration.
     assert [(r["iteration"], r["status"]) for r in rows] == [(0, "CANCELED"), (1, "QUEUED")]
 
-    # A second rewind of the same node keeps working.
     again = await mcp_main.rewind_run(_McpCtx(), run_id=str(run_id), from_node_key="admission")
     assert again["run_revision"] == out["run_revision"] + 1
 
 
 async def test_rest_rewind_uses_same_fixed_path(migrated_pg):
-    """core_api's REST route delegates to the same control function."""
     from core_api.workflow_api import rewind_run as rest_rewind_run
     from dibaso_workflows.contracts.api import RunRewindRequest
 

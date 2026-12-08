@@ -31,10 +31,12 @@ with the Customer Master Data Stewardship flagship flow for example-driven testi
 | POST | `/v1/search` | Search documents |
 | POST | `/v1/documents/ingest` | Ingest document |
 | GET | `/v1/evidence/{document_id}` | Retrieve evidence |
+| POST | `/v1/rag/answer` | vLLM answer grounded in DB context (`DATABASE_URL`, optional `X-Tenant-Id`) |
+| POST | `/v1/rag/refine` | vLLM query refinement using the `mdm` schema |
 
 ## Error modes
 
-Use the `X-Mock-Error-Mode` header to simulate failures:
+Use the `X-Mock-Error-Mode` header on any `/v1/*` route to simulate failures:
 
 | Mode | Behavior |
 |------|----------|

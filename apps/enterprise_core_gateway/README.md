@@ -59,6 +59,9 @@ docker build -f apps/enterprise_core_gateway/Dockerfile -t dibaso/enterprise-cor
 - `/v1/documents/ingest` — delegates to `EnterpriseCoreClient.ingest()`
 - `/v1/evidence/{document_id}` — delegates to `EnterpriseCoreClient.evidence()`
 
+Client errors become the `AppError` envelope through one exception handler (upstream 403 → 403
+`EC_CAPABILITY_DENIED`, 404 → 404 `NOT_FOUND`, 5xx → 503 `EC_SERVICE_UNAVAILABLE`).
+
 ## Depends on
 - `libs/dibaso_enterprise_core_client` — typed client for Enterprise Core
 - `libs/dibaso_enterprise_core_contracts` — shared DTOs

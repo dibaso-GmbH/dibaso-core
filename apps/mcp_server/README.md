@@ -1,7 +1,7 @@
 # mcp_server
 
 **Audience:** humans and AI agents  
-**Last reviewed:** 2026-11-23
+**Last reviewed:** 2026-12-08
 
 ## Purpose
 `mcp_server` exposes a Model Context Protocol (MCP) surface on top of dibaso backend capabilities so external AI tools and IDEs can talk to the framework through a standard interface.
@@ -20,7 +20,7 @@
 ## Local usage
 Run locally:
 ```bash
-uvicorn mcp_server.main:app --host 0.0.0.0 --port 8030
+python -m mcp_server.main   # serves asgi_app on :8030
 ```
 
 Build image:
@@ -31,7 +31,7 @@ docker build -f apps/mcp_server/Dockerfile -t dibaso/mcp-server:local .
 ## Key endpoints
 - `/health`
 - `/metrics`
-- `MCP streamable HTTP root`
+- `/mcp` (MCP streamable HTTP, stateless, JSON responses)
 
 ## Registered tools
 
@@ -57,11 +57,16 @@ core_api REST routes, so MCP and REST enforce identical invariants. Errors are
 returned as `{"error_code", "error", "request_id", "trace_id"}` dicts, never
 raised (see `docs/development/error-handling-rules.md` §4).
 
+Auth: the bearer token comes from the HTTP `Authorization` header of the MCP
+request; the optional `access_token` tool argument is used only when that header
+carries no bearer token. Error messages follow the request's `Accept-Language`.
+
 ## Configuration
 
 | Setting | Default | Effect |
 |---------|---------|--------|
 | `DIBASO_MCP_ALLOW_TASK_APPROVAL` | `0` (off) | Lets `approve_task` approve workflow tasks. While off, it returns `MCP_TASK_APPROVAL_DISABLED`. `list_pending_approvals` reports the state as `approval_via_mcp_enabled`. |
+| `DIBASO_ALLOWED_HOSTS` | empty | Host names accepted by `TrustedHostMiddleware` and by the MCP transport's DNS-rebinding check, in addition to `localhost`/`127.0.0.1`/`[::1]`. Set it to the public MCP host (e.g. `mcp.<domain>`) behind Caddy, or `/mcp` answers 421. |
 
 Set it in the MCP server's environment (`.env` for Docker Compose) or as
 `dibaso_mcp_allow_task_approval` in `settings.toml`. Restart the server after
@@ -92,8 +97,7 @@ MCP tool without updating the decision record.
 A machine-readable catalog is available at [public_catalog.json](public_catalog.json).
 
 ## Depends on
-- `libs/dibaso_common`
-- `apps/core_api`
+- `libs/dibaso_common`, `libs/dibaso_workflows`, `libs/dibaso_collaboration`, `libs/dibaso_examples`
 - MCP-compatible clients
 
 ## Related docs
