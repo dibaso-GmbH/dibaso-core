@@ -15,7 +15,7 @@ from dibaso_enterprise_core_contracts import (
     DocumentIngestRequest,
     SearchRequest,
 )
-from enterprise_core_mock import app as mock_app
+from enterprise_core_mock.main import app as mock_app
 from fastapi.testclient import TestClient
 
 

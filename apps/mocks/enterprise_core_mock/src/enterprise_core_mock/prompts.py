@@ -6,8 +6,6 @@ a small, parseable JSON envelope so the omnibar/UX gets predictable
 output.
 """
 
-from __future__ import annotations
-
 RAG_SYSTEM_PROMPT = """You are emulating a RAG (retrieval-augmented generation) system that
 is part of the dibaso Enterprise Core service. Your task is to answer
 the user's natural-language question using ONLY the structured context
@@ -46,10 +44,6 @@ Output rules:
 """
 
 
-def build_user_prompt(*, query: str, context_text: str) -> str:
-    """Compose the user message for the answer endpoint."""
-    return f"USER QUESTION:\n{query}\n\nCONTEXT:\n{context_text}\n"
+RAG_USER_PROMPT = "USER QUESTION:\n{query}\n\nCONTEXT:\n{context}\n"
 
-
-def build_refine_user_prompt(*, query: str, schema_summary_text: str) -> str:
-    return f"ORIGINAL QUERY:\n{query}\n\nSCHEMA HINTS:\n{schema_summary_text}\n"
+REFINE_USER_PROMPT = "ORIGINAL QUERY:\n{query}\n\nSCHEMA HINTS:\n{schema}\n"
