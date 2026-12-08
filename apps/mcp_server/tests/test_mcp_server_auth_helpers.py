@@ -45,7 +45,9 @@ async def test_ctx_security_uses_dev_context_without_token(monkeypatch) -> None:
     ("headers", "subject"),
     [({"authorization": "Bearer header-token"}, "header-token"), ({}, "arg-token")],
 )
-async def test_ctx_security_prefers_http_bearer_over_access_token(keycloak, headers, subject) -> None:
+async def test_ctx_security_prefers_http_bearer_over_access_token(
+    keycloak, headers, subject
+) -> None:
     sec = await _ctx_security(_Ctx(headers), access_token="arg-token")
     assert sec.subject == subject
 

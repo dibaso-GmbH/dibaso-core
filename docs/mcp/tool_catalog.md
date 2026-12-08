@@ -16,7 +16,8 @@ These tools implement the public flagship workflow for customer contact manageme
 Errors are returned as `{"error_code", "error", "request_id", "trace_id"}`
 (see [Error results](#error-results)). Codes used here: `DB_NOT_READY`,
 `MCP_QUERY_EMPTY`, `MCP_MISSING_TENANT`, `MCP_INVALID_DECISION`,
-`MCP_HITL_NOT_FOUND`, `MCP_HITL_ALREADY_RESOLVED`.
+`VALIDATION_INVALID_REQUEST` (`response_id` is not a UUID), `MCP_HITL_NOT_FOUND`,
+`MCP_HITL_ALREADY_RESOLVED`.
 
 ### `customer_search`
 
@@ -150,7 +151,7 @@ Resolve a pending HITL duplicate review.
 ```
 
 **Notes:**
-- Only valid when the referenced `hitl_request` has `status=PENDING`.
+- Only valid when the referenced `hitl_request` has `status=PENDING`; the status change claims the request, so concurrent calls resolve it once.
 - `create_new_at_new_location` forces creation of a new party; `cancel` rejects the request.
 
 ---

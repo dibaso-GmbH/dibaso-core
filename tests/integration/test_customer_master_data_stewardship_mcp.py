@@ -4,6 +4,8 @@ Exercises customer_search, customer_preview_create, customer_commit_create,
 and customer_resolve_duplicate MCP tools, called directly as the MCP server runs them.
 """
 
+import asyncio
+import contextlib
 import uuid
 
 import mcp_server.main as mcp_main
@@ -139,3 +141,38 @@ async def test_mcp_customer_resolve_duplicate(pg_pool, mcp_tenant, decision, sta
 
     assert resolve_result["status"] == status
     assert (resolve_result["party_id"] is not None) is creates_party
+
+
+@pytest.mark.integration
+async def test_mcp_customer_resolve_duplicate_resolves_once(pg_pool, mcp_tenant, monkeypatch):
+    await _seed_meier(pg_pool, mcp_tenant.tenant_id)
+    commit_result = await mcp_main.customer_commit_create(_McpCtx(), **_MEYER)
+    arrived: list[None] = []
+    both_arrived = asyncio.Event()
+    force_create = mcp_main.force_create_contact
+
+    async def _rendezvous(*args, **kwargs):
+        arrived.append(None)
+        if len(arrived) == 2:
+            both_arrived.set()
+        with contextlib.suppress(TimeoutError):
+            await asyncio.wait_for(both_arrived.wait(), 1)
+        return await force_create(*args, **kwargs)
+
+    monkeypatch.setattr(mcp_main, "force_create_contact", _rendezvous)
+
+    results = await asyncio.gather(
+        *(
+            mcp_main.customer_resolve_duplicate(
+                _McpCtx(),
+                response_id=commit_result["response_id"],
+                decision="create_new_at_new_location",
+            )
+            for _ in range(2)
+        )
+    )
+
+    assert sorted(r.get("status") or r["error_code"] for r in results) == [
+        "MCP_HITL_ALREADY_RESOLVED",
+        "created",
+    ]

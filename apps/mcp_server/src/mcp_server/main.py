@@ -392,31 +392,33 @@ async def customer_resolve_duplicate(
     global _pool
     if _pool is None:
         return _mcp_error("DB_NOT_READY")
-    if decision not in ("create_new_at_new_location", "cancel"):
+    hitl_status = {"create_new_at_new_location": "APPROVED", "cancel": "REJECTED"}.get(decision)
+    if hitl_status is None:
         return _mcp_error("MCP_INVALID_DECISION", decision=decision)
     sec = await _ctx_security(ctx, access_token)
     if sec.tenant_id is None:
         return _mcp_error("MCP_MISSING_TENANT", sec)
+    rid = _parse_uuid(response_id, "response_id", sec)
+    if isinstance(rid, dict):
+        return rid
 
     async with rls_connection(_pool, sec) as conn:
-        # catalog: workflow.hitl_request/lookup_by_response_id
         row = await conn.fetchrow(
-            "SELECT payload, status FROM workflow.hitl_request WHERE tenant_id = $1 AND response_id = $2",
+            "UPDATE workflow.hitl_request SET status = $3"
+            " WHERE tenant_id = $1 AND response_id = $2 AND status = 'PENDING' RETURNING payload",
             sec.tenant_id,
-            response_id,
+            rid,
+            hitl_status,
         )
-        if not row:
-            return _mcp_error("MCP_HITL_NOT_FOUND", sec, response_id=response_id)
-        if row["status"] != "PENDING":
-            return _mcp_error("MCP_HITL_ALREADY_RESOLVED", sec, response_id=response_id)
-
-        if decision == "cancel":
-            # WRITE — not catalog-managed
-            await conn.execute(
-                "UPDATE workflow.hitl_request SET status = 'REJECTED' WHERE tenant_id = $1 AND response_id = $2",
+        if row is None:
+            known = await conn.fetchval(
+                "SELECT 1 FROM workflow.hitl_request WHERE tenant_id = $1 AND response_id = $2",
                 sec.tenant_id,
-                response_id,
+                rid,
             )
+            code = "MCP_HITL_ALREADY_RESOLVED" if known else "MCP_HITL_NOT_FOUND"
+            return _mcp_error(code, sec, response_id=response_id)
+        if decision == "cancel":
             return {
                 "status": "cancelled",
                 "party_id": None,
@@ -424,23 +426,21 @@ async def customer_resolve_duplicate(
                 "request_id": current_request_id(),
                 "trace_id": current_trace_id(),
             }
-
-        payload = json.loads(row["payload"]) if isinstance(row["payload"], str) else row["payload"]
+        payload = json.loads(row["payload"])
         result = await force_create_contact(
             conn,
             tenant_id=sec.tenant_id,
-            first_name=payload["first_name"],
-            last_name=payload["last_name"],
-            street_line=payload["street_line"],
-            postal_code=payload["postal_code"],
-            city=payload["city"],
-            country_code=payload["country_code"],
-        )
-        # WRITE — not catalog-managed
-        await conn.execute(
-            "UPDATE workflow.hitl_request SET status = 'APPROVED' WHERE tenant_id = $1 AND response_id = $2",
-            sec.tenant_id,
-            response_id,
+            **{
+                k: payload[k]
+                for k in (
+                    "first_name",
+                    "last_name",
+                    "street_line",
+                    "postal_code",
+                    "city",
+                    "country_code",
+                )
+            },
         )
     return {
         "status": "created",

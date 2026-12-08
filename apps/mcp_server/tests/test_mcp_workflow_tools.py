@@ -204,9 +204,10 @@ async def test_start_workflow_unknown_slug_maps_to_mcp_code(exploding_pool, dev_
         ("get_workflow_status", {"run_id": "bad"}),
         ("rewind_run", {"run_id": "bad", "from_node_key": "n"}),
         ("add_workflow_comment", {"run_id": "bad", "body_markdown": "x"}),
+        ("customer_resolve_duplicate", {"response_id": "bad", "decision": "cancel"}),
     ],
 )
-async def test_run_tools_reject_malformed_run_id(tool, kwargs, exploding_pool, dev_auth):
+async def test_tools_reject_malformed_ids(tool, kwargs, exploding_pool, dev_auth):
     dev_auth("HUMAN")
     out = await getattr(m, tool)(_Ctx(), **kwargs)
     assert out["error_code"] == "VALIDATION_INVALID_REQUEST"
