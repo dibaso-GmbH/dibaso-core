@@ -1,67 +1,31 @@
-<!--
-  ColumnChooser — generic entity UI runtime (plan 100 P4)
-
-  Renders a checkbox list of columns from the entity's list-view schema
-  and persists per-user preferences via /v1/ui/preferences/{entity}/{view}.
-  Reset uses DELETE on the same endpoint (sparse-override sentinel —
-  empty payload is NOT a reset per docs/agents/skills/entity_ui_runtime_pattern.md).
-
-  DOM assertions:
-    [data-testid="column-chooser"]     wrapper
-    [data-testid="col-{key}"]          one per column (input[type=checkbox])
-    [data-testid="column-chooser-reset"] reset button
--->
+<!-- Column visibility checklist for a list view: saves the user's preference; reset deletes it so the role defaults apply again. -->
 <script lang="ts">
-  import { apiPost } from '$lib/api/client';
-  import { loadBundle, makeT, tSync, type T } from '$lib/ui/i18n';
+  import { apiDelete, apiPost } from '$lib/api/client';
+  import { t } from '$lib/stores/i18n';
 
-  type Column = { key: string; label: string };
-  let { entity, viewKey = 'default', columns, visible, locale = 'en', onChange }: {
+  let { entity, columns, visible, onChange }: {
     entity: string;
-    viewKey?: string;
-    columns: Column[];
+    columns: { key: string; label: string }[];
     visible: string[];
-    locale?: string;
     onChange: (visible: string[]) => void;
   } = $props();
 
+  const path = $derived(`/v1/ui/preferences/${entity}/default`);
   let busy = $state(false);
-  let t: T = $state((k: string, p: Record<string, unknown> = {}) => tSync(locale, k, p));
-  $effect(() => { loadBundle(locale).then((b) => { t = makeT(b); }); });
 
-  async function persist(next: string[]) {
+  async function save(request: () => Promise<unknown>, next: string[]) {
     busy = true;
     try {
-      await apiPost(
-        `/v1/ui/preferences/${entity}/${viewKey}`,
-        { preferences: { visibleColumns: next } },
-        'PUT'
-      );
+      await request();
       onChange(next);
     } finally {
       busy = false;
     }
   }
 
-  async function toggle(key: string) {
-    const next = visible.includes(key)
-      ? visible.filter((k) => k !== key)
-      : [...visible, key];
-    await persist(next);
-  }
-
-  async function reset() {
-    busy = true;
-    try {
-      await fetch(`/api/backend/v1/ui/preferences/${entity}/${viewKey}`, {
-        method: 'DELETE',
-        credentials: 'include'
-      });
-      // The caller is responsible for reloading defaults from /role-profiles.
-      onChange([]);
-    } finally {
-      busy = false;
-    }
+  function toggle(key: string) {
+    const next = visible.includes(key) ? visible.filter((k) => k !== key) : [...visible, key];
+    save(() => apiPost(path, { preferences: { visibleColumns: next } }, 'PUT'), next);
   }
 </script>
 
@@ -82,13 +46,8 @@
       </li>
     {/each}
   </ul>
-  <button
-    type="button"
-    data-testid="column-chooser-reset"
-    onclick={reset}
-    disabled={busy}
-  >
-    {t('ui.choose.reset')}
+  <button type="button" data-testid="column-chooser-reset" onclick={() => save(() => apiDelete(path), [])} disabled={busy}>
+    {$t('ui.choose.reset')}
   </button>
 </div>
 

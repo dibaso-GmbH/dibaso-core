@@ -6,6 +6,7 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
+    "@dibaso/formatting": "workspace:*",
     "svelte": "^5.60.0"
   }
 }
