@@ -162,6 +162,7 @@ Auto-generated AST-derived index of every Python module. Run
 - **`test_customer_vendor_bank_accounts_extension_migration.py`** — Defines: test_customer_vendor_bank_accounts_example_includes_real_alembic_revision
 - **`test_enterprise_core_capabilities.py`** — Integration tests — capability probe and ServiceRegistry.
 - **`test_enterprise_core_graceful_degradation.py`** — Integration tests — graceful degradation when Enterprise Core is unavailable.
+- **`test_enterprise_core_mock_context.py`** — Integration — the Enterprise Core mock builds its RAG context from a real dibaso schema.
 - **`test_enterprise_core_mock_integration.py`** — Integration tests — Enterprise Core mock + client end-to-end.
 - **`test_entity_identifier_alias_ddl.py`** — DDL sanity tests for ui.entity_identifier_alias.
 - **`test_error_envelope_redaction.py`** — Defines: test_error_envelope_does_not_leak_api_key, test_error_envelope_has_request_id
@@ -386,11 +387,7 @@ Auto-generated AST-derived index of every Python module. Run
 
 ## `libs/dibaso_enterprise_core_client/src/dibaso_enterprise_core_client`
 
-- **`__init__.py`** — dibaso_enterprise_core_client — Canonical typed client for Enterprise Core.
-- **`client.py`** — Enterprise Core typed client with resilience primitives.
-- **`config.py`** — Configuration for Enterprise Core client.
-- **`errors.py`** — Client-specific error types.
-- **`testing.py`** — Test helpers for Enterprise Core client.
+- **`__init__.py`** — dibaso_enterprise_core_client — Canonical typed client for Enterprise Core, with circuit breaker and trace propagation.
 
 ## `libs/dibaso_composition/src/dibaso_composition`
 
@@ -613,11 +610,11 @@ Auto-generated AST-derived index of every Python module. Run
 
 ## `apps/mocks/enterprise_core_mock/src/enterprise_core_mock`
 
-- **`__init__.py`** — Enterprise Core mock service — FastAPI app.
+- **`__init__.py`** — _(no module docstring or top-level definitions)_
 - **`context_builder.py`** — Context builder for the Enterprise Core RAG mock.
-- **`main.py`** — Module entrypoint for uvicorn: ``enterprise_core_mock.main:app``.
+- **`main.py`** — Enterprise Core mock service — FastAPI app; the DB pool is created lazily and closed on shutdown.
 - **`prompts.py`** — Strict RAG-style system prompt template for the Enterprise Core mock.
-- **`routes.py`** — Enterprise Core mock — FastAPI routes.
+- **`routes.py`** — Enterprise Core mock — contract routes on seed data and vLLM-backed RAG routes; `X-Mock-Error-Mode` simulates failures.
 - **`seed.py`** — Deterministic seed data for the Enterprise Core mock.
 - **`vllm_rag_client.py`** — Thin async client for the on-prem vLLM OpenAI-compatible endpoint.
 
@@ -643,12 +640,12 @@ Auto-generated AST-derived index of every Python module. Run
 ## `apps/enterprise_core_gateway/src/enterprise_core_gateway`
 
 - **`__init__.py`** — _(no module docstring or top-level definitions)_
-- **`main.py`** — Defines: lifespan, _get_client, health, metrics, capabilities
+- **`main.py`** — enterprise_core_gateway — optional authenticated facade that delegates to EnterpriseCoreClient.
 
 ## `apps/edge_gateway/src/edge_gateway`
 
 - **`__init__.py`** — _(no module docstring or top-level definitions)_
-- **`main.py`** — Defines: lifespan, health, metrics, dispatch, main
+- **`main.py`** — edge_gateway — scaffold for the edge/robotics integration surface; dispatch is a stub.
 
 ## `apps/core_api/tests`
 
