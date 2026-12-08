@@ -11,7 +11,9 @@ Events that already have inbox rows count as fanned out.
 
 ``collab.principal_link_types`` returns the link type of the given principals. It is SECURITY
 DEFINER because the self-access policy of ``platform.principal_party_link`` hides other
-principals from ``dibaso_app``, and the mention check needs exactly that.
+principals from ``dibaso_app``, and the mention check needs exactly that. Only ``dibaso_app`` may
+execute it. It is not scoped to the caller's tenant: no table on this head records a principal's
+tenant, and the link row has none.
 """
 
 from alembic import op
@@ -45,6 +47,12 @@ def upgrade() -> None:
             LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog
             AS $$ SELECT l.principal_id, l.link_type FROM platform.principal_party_link l
                   WHERE l.principal_id = ANY(principal_ids) $$;
+        REVOKE ALL ON FUNCTION collab.principal_link_types(uuid[]) FROM PUBLIC;
+        DO $$ BEGIN
+            IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'dibaso_app') THEN
+                GRANT EXECUTE ON FUNCTION collab.principal_link_types(uuid[]) TO dibaso_app;
+            END IF;
+        END $$;
     """)
 
 

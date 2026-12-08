@@ -78,6 +78,21 @@ async def test_external_principal_cannot_be_mentioned_in_internal_thread(app_poo
     assert (await add_comment_with_event(app_pool, _ctx("HUMAN"), mention(shared))).mentions_json
 
 
+async def test_principal_link_types_is_not_executable_without_a_grant(migrated_pool):
+    role = f"collab_probe_{uuid.uuid4().hex[:8]}"
+    async with migrated_pool.acquire() as conn:
+        await conn.execute(f"CREATE ROLE {role} NOLOGIN")
+        try:
+            await conn.execute(f"GRANT USAGE ON SCHEMA collab TO {role}")
+            async with conn.transaction():
+                await conn.execute(f"SET LOCAL ROLE {role}")
+                with pytest.raises(asyncpg.InsufficientPrivilegeError):
+                    await conn.fetch("SELECT * FROM collab.principal_link_types($1)", [TENANT])
+        finally:
+            await conn.execute(f"DROP OWNED BY {role}")
+            await conn.execute(f"DROP ROLE {role}")
+
+
 async def test_thread_cannot_be_wider_than_its_resource(app_pool, migrated_pool):
     async with migrated_pool.acquire() as conn:
         group_id = await conn.fetchval(
