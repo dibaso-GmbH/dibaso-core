@@ -1,4 +1,4 @@
-from __future__ import annotations
+"""Circuit breaker per (provider, model, operation): closed, open after failures, half-open."""
 
 import logging
 import time
@@ -18,12 +18,18 @@ class CircuitState:
 
 
 class CircuitBreakerRegistry:
-    def __init__(self, *, service_name: str = "unknown") -> None:
+    def __init__(self, *, service_name: str) -> None:
         self._states: dict[tuple[str, str, str], CircuitState] = {}
         self._service_name = service_name
 
-    def key(self, provider_alias: str, model_alias: str, operation: str) -> tuple[str, str, str]:
-        return (provider_alias, model_alias, operation)
+    def _publish(self, provider_alias: str, model_alias: str, operation: str, open_: bool) -> None:
+        set_ai_circuit_open(
+            service=self._service_name,
+            provider_alias=provider_alias,
+            model_alias=model_alias,
+            operation=operation,
+            value=open_,
+        )
 
     def allow(
         self,
@@ -33,24 +39,15 @@ class CircuitBreakerRegistry:
         *,
         half_open_max_trials: int = 1,
     ) -> bool:
-        key = self.key(provider_alias, model_alias, operation)
-        state = self._states.get(key)
+        state = self._states.get((provider_alias, model_alias, operation))
         if state is None:
             return True
-        now = time.monotonic()
         if state.state == "open":
-            if state.opened_until <= now:
-                state.state = "half_open"
-                state.half_open_trials = 0
-                set_ai_circuit_open(
-                    service=self._service_name,
-                    provider_alias=provider_alias,
-                    model_alias=model_alias,
-                    operation=operation,
-                    value=False,
-                )
-            else:
+            if state.opened_until > time.monotonic():
                 return False
+            state.state = "half_open"
+            state.half_open_trials = 0
+            self._publish(provider_alias, model_alias, operation, False)
         if state.state == "half_open":
             if state.half_open_trials >= half_open_max_trials:
                 return False
@@ -58,14 +55,8 @@ class CircuitBreakerRegistry:
         return True
 
     def record_success(self, provider_alias: str, model_alias: str, operation: str) -> None:
-        self._states[self.key(provider_alias, model_alias, operation)] = CircuitState()
-        set_ai_circuit_open(
-            service=self._service_name,
-            provider_alias=provider_alias,
-            model_alias=model_alias,
-            operation=operation,
-            value=False,
-        )
+        self._states[(provider_alias, model_alias, operation)] = CircuitState()
+        self._publish(provider_alias, model_alias, operation, False)
 
     def record_failure(
         self,
@@ -73,22 +64,15 @@ class CircuitBreakerRegistry:
         model_alias: str,
         operation: str,
         *,
-        threshold: int = 3,
-        open_seconds: float = 30.0,
+        threshold: int,
+        open_seconds: float,
     ) -> None:
-        key = self.key(provider_alias, model_alias, operation)
-        state = self._states.setdefault(key, CircuitState())
+        state = self._states.setdefault((provider_alias, model_alias, operation), CircuitState())
         state.failures += 1
         if state.failures >= threshold:
             state.state = "open"
             state.opened_until = time.monotonic() + open_seconds
-            set_ai_circuit_open(
-                service=self._service_name,
-                provider_alias=provider_alias,
-                model_alias=model_alias,
-                operation=operation,
-                value=True,
-            )
+            self._publish(provider_alias, model_alias, operation, True)
             log.warning(
                 "ai_circuit_open",
                 extra={

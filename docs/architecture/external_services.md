@@ -27,7 +27,7 @@ Every external service integration follows the same four-layer pattern:
 │  (libs/dibaso_*_    │
 │   contracts)        │
 ├─────────────────────┤
-│    Typed Client     │  httpx client with resilience (retry, circuit, deadline)
+│    Typed Client     │  httpx client with resilience (circuit breaker)
 │  (libs/dibaso_*_    │  Propagates x-request-id, traceparent
 │   client)           │
 ├─────────────────────┤

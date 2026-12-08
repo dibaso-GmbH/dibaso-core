@@ -4,16 +4,14 @@ import asyncio
 from contextlib import asynccontextmanager
 from typing import Any
 
-from dibaso_ai_runtime.errors import AIRuntimeError
+from dibaso_ai_runtime.errors import AI_ERRORS, AIRuntimeError
 from dibaso_common.db.pool import create_pool, load_database_dsn
 from dibaso_common.db.rls import rls_connection
-from dibaso_common.errors import AppError, register_exception_handlers
+from dibaso_common.errors import AppError, app_error_handler, register_exception_handlers
 from dibaso_common.http_security import configure_http_security
 from dibaso_common.observability import (
     RequestContextMiddleware,
     configure_logging,
-    current_request_id,
-    current_trace_id,
     init_tracing,
     log_call,
     metrics_response,
@@ -98,23 +96,8 @@ register_exception_handlers(app)
 
 
 async def _ai_runtime_error_handler(request: Request, exc: AIRuntimeError) -> JSONResponse:
-    request_id = (
-        getattr(getattr(request, "state", object()), "request_id", None) or current_request_id()
-    )
-    trace_id = getattr(getattr(request, "state", object()), "trace_id", None) or current_trace_id()
-    body = {
-        "error": {
-            "code": exc.code,
-            "message": exc.message,
-            "request_id": request_id,
-            "trace_id": trace_id,
-        }
-    }
-    response = JSONResponse(status_code=500, content=body)
-    if request_id:
-        response.headers["x-request-id"] = request_id
-    if trace_id:
-        response.headers["x-dibaso-trace-id"] = trace_id
+    response = await app_error_handler(request, AppError(exc.code))
+    response.status_code = AI_ERRORS[exc.code][1]
     return response
 
 

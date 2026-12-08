@@ -1,3 +1,5 @@
+"""Public API of the AI runtime: AIRuntimeService, request/response models, policies, config."""
+
 from .config import AIRuntimeConfig, load_ai_runtime_config
 from .errors import AIRuntimeError
 from .models import (
@@ -10,7 +12,6 @@ from .models import (
     AIUsage,
     CircuitPolicy,
     ConcurrencyPolicy,
-    DeadlineBudget,
     FallbackChain,
     FallbackTarget,
     RetryPolicy,
@@ -33,7 +34,6 @@ __all__ = [
     "RetryPolicy",
     "CircuitPolicy",
     "ConcurrencyPolicy",
-    "DeadlineBudget",
     "FallbackChain",
     "FallbackTarget",
     "AIToolSpec",

@@ -14,22 +14,22 @@
       "observability_ai_runtime",
       "ux_ui_performance"
     ],
-    "files_scanned_count": 676,
-    "tools_extracted_count": 269,
+    "files_scanned_count": 670,
+    "tools_extracted_count": 265,
     "tools_rejected_count": 3,
     "tools_flagged_count": 6,
-    "schemas_emitted_count": 275
+    "schemas_emitted_count": 271
   },
   "phase_summary": {
-    "phase_implemented": 275
+    "phase_implemented": 271
   },
   "scope_summary": {
-    "public_framework": 244,
+    "public_framework": 240,
     "public_example": 26,
     "public_contract": 5
   },
   "confidence_summary": {
-    "high": 145,
+    "high": 141,
     "medium": 130
   },
   "stale_excluded": [
@@ -419,8 +419,6 @@
     "libs/dibaso_ai_runtime/src/dibaso_ai_runtime/provider_base.py",
     "libs/dibaso_ai_runtime/src/dibaso_ai_runtime/retry.py",
     "libs/dibaso_ai_runtime/src/dibaso_ai_runtime/runtime_service.py",
-    "libs/dibaso_ai_runtime/src/dibaso_ai_runtime/streaming.py",
-    "libs/dibaso_ai_runtime/src/dibaso_ai_runtime/telemetry.py",
     "libs/dibaso_ai_runtime/src/dibaso_ai_runtime/testing.py",
     "libs/dibaso_collaboration/AGENT_CHECKLIST.md",
     "libs/dibaso_collaboration/README.md",
@@ -549,10 +547,6 @@
     "libs/dibaso_enterprise_core_client/AGENT_CHECKLIST.md",
     "libs/dibaso_enterprise_core_client/README.md",
     "libs/dibaso_enterprise_core_client/src/dibaso_enterprise_core_client/__init__.py",
-    "libs/dibaso_enterprise_core_client/src/dibaso_enterprise_core_client/client.py",
-    "libs/dibaso_enterprise_core_client/src/dibaso_enterprise_core_client/config.py",
-    "libs/dibaso_enterprise_core_client/src/dibaso_enterprise_core_client/errors.py",
-    "libs/dibaso_enterprise_core_client/src/dibaso_enterprise_core_client/testing.py",
     "libs/dibaso_enterprise_core_contracts/AGENT_CHECKLIST.md",
     "libs/dibaso_enterprise_core_contracts/README.md",
     "libs/dibaso_enterprise_core_contracts/src/dibaso_enterprise_core_contracts/__init__.py",
@@ -770,7 +764,7 @@
     }
   ],
   "catalog_summary": {
-    "tools": 275,
+    "tools": 271,
     "components": 44,
     "resources": 97,
     "prompts": 6

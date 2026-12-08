@@ -12,7 +12,7 @@ from dibaso_enterprise_core_contracts import (
     SearchResponse,
     ServiceVersion,
 )
-from enterprise_core_mock import app
+from enterprise_core_mock.main import app
 from fastapi.testclient import TestClient
 
 

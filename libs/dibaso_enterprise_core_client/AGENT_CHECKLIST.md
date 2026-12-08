@@ -15,7 +15,7 @@ for dibaso-core applications to access the external Enterprise Core service.
 
 ## Required outputs for non-trivial changes
 - Update contract-compliance tests if request/response shapes change
-- Verify resilience behavior (retry, circuit breaker, deadline)
+- Verify resilience behavior (circuit breaker, error mapping)
 - Update mock service if new endpoints are added
 
 ## Never do this
