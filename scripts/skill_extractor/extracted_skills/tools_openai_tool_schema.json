@@ -23,7 +23,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "apps/agent_api/src/agent_api/main.py",
-      "line_number": "50",
+      "line_number": "48",
       "kind": "pydantic_model"
     }
   },
@@ -59,7 +59,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "apps/agent_api/src/agent_api/main.py",
-      "line_number": "54",
+      "line_number": "52",
       "kind": "pydantic_model"
     }
   },
@@ -87,7 +87,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/agent_api/src/agent_api/main.py",
-      "line_number": "197",
+      "line_number": "180",
       "kind": "fastapi_route"
     }
   },
@@ -2624,7 +2624,7 @@
     "type": "function",
     "function": {
       "name": "doc_enforcer__dibaso_ai_runtime__models__AIToolSpec",
-      "description": "JSON-schema-described tool advertised to the model (OpenAI-compatible). [Data Model \u2014 7 fields]",
+      "description": "[Data Model \u2014 7 fields]",
       "parameters": {
         "type": "object",
         "properties": {
@@ -2668,7 +2668,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_ai_runtime/src/dibaso_ai_runtime/models.py",
-      "line_number": "19",
+      "line_number": "17",
       "kind": "pydantic_model"
     }
   },
@@ -2676,7 +2676,7 @@
     "type": "function",
     "function": {
       "name": "doc_enforcer__dibaso_ai_runtime__models__AIToolCall",
-      "description": "A tool invocation requested by the model in its response. [Data Model \u2014 3 fields]",
+      "description": "[Data Model \u2014 3 fields]",
       "parameters": {
         "type": "object",
         "properties": {
@@ -2705,33 +2705,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_ai_runtime/src/dibaso_ai_runtime/models.py",
-      "line_number": "31",
-      "kind": "pydantic_model"
-    }
-  },
-  {
-    "type": "function",
-    "function": {
-      "name": "doc_enforcer__dibaso_ai_runtime__models__DeadlineBudget",
-      "description": "[Data Model \u2014 1 fields]",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "total_ms": {
-            "type": "integer",
-            "description": "Type: int"
-          }
-        },
-        "required": []
-      }
-    },
-    "metadata": {
-      "implementation_status": "implemented",
-      "phase_status": "phase_implemented",
-      "scope": "public_framework",
-      "confidence": "high",
-      "source_file": "libs/dibaso_ai_runtime/src/dibaso_ai_runtime/models.py",
-      "line_number": "39",
+      "line_number": "27",
       "kind": "pydantic_model"
     }
   },
@@ -2769,7 +2743,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_ai_runtime/src/dibaso_ai_runtime/models.py",
-      "line_number": "43",
+      "line_number": "33",
       "kind": "pydantic_model"
     }
   },
@@ -2803,7 +2777,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_ai_runtime/src/dibaso_ai_runtime/models.py",
-      "line_number": "50",
+      "line_number": "40",
       "kind": "pydantic_model"
     }
   },
@@ -2837,7 +2811,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_ai_runtime/src/dibaso_ai_runtime/models.py",
-      "line_number": "56",
+      "line_number": "46",
       "kind": "pydantic_model"
     }
   },
@@ -2870,7 +2844,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_ai_runtime/src/dibaso_ai_runtime/models.py",
-      "line_number": "61",
+      "line_number": "51",
       "kind": "pydantic_model"
     }
   },
@@ -2900,7 +2874,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_ai_runtime/src/dibaso_ai_runtime/models.py",
-      "line_number": "66",
+      "line_number": "56",
       "kind": "pydantic_model"
     }
   },
@@ -2983,7 +2957,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_ai_runtime/src/dibaso_ai_runtime/models.py",
-      "line_number": "70",
+      "line_number": "60",
       "kind": "pydantic_model"
     }
   },
@@ -3017,7 +2991,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_ai_runtime/src/dibaso_ai_runtime/models.py",
-      "line_number": "84",
+      "line_number": "72",
       "kind": "pydantic_model"
     }
   },
@@ -3083,7 +3057,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_ai_runtime/src/dibaso_ai_runtime/models.py",
-      "line_number": "90",
+      "line_number": "78",
       "kind": "pydantic_model"
     }
   },
@@ -3117,7 +3091,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_ai_runtime/src/dibaso_ai_runtime/models.py",
-      "line_number": "103",
+      "line_number": "90",
       "kind": "pydantic_model"
     }
   },

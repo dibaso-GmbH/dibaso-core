@@ -14,22 +14,22 @@
       "observability_ai_runtime",
       "ux_ui_performance"
     ],
-    "files_scanned_count": 682,
-    "tools_extracted_count": 272,
+    "files_scanned_count": 677,
+    "tools_extracted_count": 271,
     "tools_rejected_count": 3,
     "tools_flagged_count": 6,
-    "schemas_emitted_count": 278
+    "schemas_emitted_count": 277
   },
   "phase_summary": {
-    "phase_implemented": 278
+    "phase_implemented": 277
   },
   "scope_summary": {
-    "public_framework": 247,
+    "public_framework": 246,
     "public_example": 26,
     "public_contract": 5
   },
   "confidence_summary": {
-    "high": 148,
+    "high": 147,
     "medium": 130
   },
   "stale_excluded": [
@@ -310,8 +310,6 @@
     "examples/customer_master_data_pack/deployment/prod_promotion.plan.json",
     "examples/customer_master_data_pack/tests/suite_manifest.json",
     "examples/customer_master_data_stewardship/README.md",
-    "examples/customer_master_data_stewardship/tests/__pycache__/test_workflow_api.cpython-312.pyc",
-    "examples/customer_master_data_stewardship/tests/__pycache__/test_workflow_api.cpython-314.pyc",
     "examples/customer_master_data_stewardship/tests/test_workflow_api.py",
     "examples/customer_master_data_stewardship/tests/test_workflow_ui.md",
     "examples/customer_notes_extension/README.md",
@@ -421,8 +419,6 @@
     "libs/dibaso_ai_runtime/src/dibaso_ai_runtime/provider_base.py",
     "libs/dibaso_ai_runtime/src/dibaso_ai_runtime/retry.py",
     "libs/dibaso_ai_runtime/src/dibaso_ai_runtime/runtime_service.py",
-    "libs/dibaso_ai_runtime/src/dibaso_ai_runtime/streaming.py",
-    "libs/dibaso_ai_runtime/src/dibaso_ai_runtime/telemetry.py",
     "libs/dibaso_ai_runtime/src/dibaso_ai_runtime/testing.py",
     "libs/dibaso_collaboration/AGENT_CHECKLIST.md",
     "libs/dibaso_collaboration/README.md",
@@ -717,7 +713,6 @@
     "scripts/smoke_test.sh",
     "scripts/verify_artifact.py",
     "scripts/verify_skill_registry.py",
-    "settings.toml",
     "tests/unit/test_match_scoring.py"
   ],
   "tools_rejected": [
@@ -776,7 +771,7 @@
     }
   ],
   "catalog_summary": {
-    "tools": 278,
+    "tools": 277,
     "components": 44,
     "resources": 97,
     "prompts": 6
