@@ -5,6 +5,7 @@ All functions use ``rls_connection(pool, ctx)`` for tenant isolation.
 
 from __future__ import annotations
 
+import json
 import uuid
 from datetime import UTC, datetime
 from typing import Any
@@ -82,8 +83,6 @@ def _thread_from_row(row: Any) -> ThreadResponse:
 async def create_comment(
     pool: Any, ctx: SecurityContext, request: CommentCreateRequest
 ) -> CommentResponse:
-    import json
-
     mentions_json = json.dumps([str(m) for m in request.mentions])
     sql = """
     INSERT INTO collab.comment (thread_id, parent_comment_id, author_principal_id, body_markdown, mentions_json)
@@ -123,7 +122,7 @@ def _comment_from_row(row: Any) -> CommentResponse:
         parent_comment_id=row["parent_comment_id"],
         author_principal_id=row["author_principal_id"],
         body_markdown=row["body_markdown"],
-        mentions_json=row["mentions_json"] if row["mentions_json"] else [],
+        mentions_json=json.loads(row["mentions_json"]),
         is_system_generated=row["is_system_generated"],
         edited_at=row["edited_at"],
         created_at=row["created_at"],
@@ -138,8 +137,6 @@ def _comment_from_row(row: Any) -> CommentResponse:
 async def create_annotation(
     pool: Any, ctx: SecurityContext, request: AnnotationCreateRequest
 ) -> AnnotationResponse:
-    import json
-
     sql = """
     INSERT INTO collab.annotation (tenant_id, resource_urn, thread_id, author_principal_id,
                                    body_markdown, target_selector_json, selector_type)
@@ -182,9 +179,9 @@ def _annotation_from_row(row: Any) -> AnnotationResponse:
         thread_id=row["thread_id"],
         author_principal_id=row["author_principal_id"],
         body_markdown=row["body_markdown"],
-        target_selector_json=row["target_selector_json"] if row["target_selector_json"] else {},
+        target_selector_json=json.loads(row["target_selector_json"]),
         selector_type=row["selector_type"],
-        state_json=row["state_json"],
+        state_json=json.loads(row["state_json"] or "null"),
         created_at=row["created_at"],
         updated_at=row["updated_at"],
     )
@@ -266,8 +263,6 @@ async def create_notification_event(
     data_json: dict | None = None,
     trace_id: str | None = None,
 ) -> uuid.UUID:
-    import json
-
     sql = """
     INSERT INTO collab.notification_event
         (tenant_id, type, source, subject, resource_urn, actor_principal_id, data_json, trace_id)

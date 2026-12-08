@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 from collections.abc import AsyncIterator
 from typing import Any
 
@@ -53,7 +54,7 @@ async def collaboration_event_stream(
                 tenant_id=row["tenant_id"],
                 resource_urn=row["resource_urn"],
                 actor_principal_id=row["actor_principal_id"],
-                data=row["data_json"] if isinstance(row["data_json"], dict) else {},
+                data=json.loads(row["data_json"]),
                 subject=row["subject"],
             )
             yield f"event: {envelope.type}\ndata: {serialize_envelope(envelope)}\nid: {envelope.event_id}\n\n"

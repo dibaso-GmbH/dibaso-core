@@ -103,8 +103,13 @@ async def create_annotation_with_event(
     request: AnnotationCreateRequest,
 ) -> AnnotationResponse:
     """Validate selector, create annotation, and emit a notification event."""
-    validate_selector(request.selector_type, request.target_selector_json)
-
+    request = request.model_copy(
+        update={
+            "target_selector_json": validate_selector(
+                request.selector_type, request.target_selector_json
+            )
+        }
+    )
     annotation = await create_annotation(pool, ctx, request)
 
     envelope = annotation_created_event(
