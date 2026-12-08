@@ -466,95 +466,93 @@ Auto-generated AST-derived index of every Python module. Run
 
 ## `libs/dibaso_common/src/dibaso_common`
 
-- **`__init__.py`** — _(no module docstring or top-level definitions)_
-- **`errors.py`** — Defines: AppError, _request_locale, app_error_status_code, app_error_handler, unhandled_exception_handler
-- **`http_security.py`** — Shared HTTP security middleware for HTTPS-aware FastAPI services.
-- **`jsonx.py`** — Defines: dumps, loads
-- **`logging.py`** — _(no module docstring or top-level definitions)_
-- **`matching.py`** — Rust-backed fuzzy matching primitives (R02).
-- **`optional_deps.py`** — Defines: _MissingAsyncpgPool, _MissingAsyncpgConnection, _MissingAsyncpgRecord, _missing_create_pool, _MissingWebPushException
-- **`otel.py`** — _(no module docstring or top-level definitions)_
-- **`phonetic.py`** — Python facade for Rust-backed phonetic encoders (R01).
-- **`responses.py`** — _(no module docstring or top-level definitions)_
-- **`settings.py`** — Centralized settings loader for dibaso services.
+- **`__init__.py`** — Shared infrastructure for dibaso services: security context, RLS, errors, i18n and observability.
+- **`errors.py`** — AppError, its HTTP status mapping and the FastAPI handlers that render the localised error envelope.
+- **`http_security.py`** — HTTPS redirect, trusted hosts and HSTS for services behind the TLS-terminating Caddy, configured once at startup.
+- **`jsonx.py`** — JSON through orjson: non-string keys allowed, naive datetimes serialised as UTC.
+- **`matching.py`** — Fuzzy string matching backed by Rust, with Python fallbacks as the parity oracle.
+- **`optional_deps.py`** — Re-exports asyncpg and pywebpush; both are declared dependencies of dibaso-common, so no fallback is needed.
+- **`phonetic.py`** — Phonetic encoders (Soundex, Metaphone, Cologne) backed by Rust, with Python fallbacks as the parity oracle.
+- **`responses.py`** — Default FastAPI response class; FastAPI >= 0.111 serialises via Pydantic, so ORJSONResponse is not needed.
+- **`settings.py`** — Settings lookup: environment variable first, then ``settings.toml`` (read once per process), then the default.
 
 ## `libs/dibaso_common/src/dibaso_common/ui_messages`
 
-- **`__init__.py`** — UI label catalog resolver.
+- **`__init__.py`** — UI label catalog (entity titles, field labels, dialog text: everything user-visible that is not an AppError).
 
 ## `libs/dibaso_common/src/dibaso_common/service_availability`
 
-- **`__init__.py`** — Service availability abstraction for dibaso-core.
-- **`cache.py`** — TTL-based cache for service probe results.
+- **`__init__.py`** — Registry of external services (health, capabilities, availability); a new service only needs a ServiceDescriptor.
+- **`cache.py`** — Thread-safe TTL cache of service probe results.
 - **`models.py`** — Service availability models.
-- **`policy.py`** — Feature-gate helpers for service-dependent routes.
-- **`probe.py`** — Generic service probing.
-- **`registry.py`** — Service registry — singleton for service availability tracking.
+- **`policy.py`** — Feature gates for routes that depend on an external service.
+- **`probe.py`** — Health and capability probe of one external service over HTTP.
+- **`registry.py`** — Process-wide registry of external services and their cached availability.
 
 ## `libs/dibaso_common/src/dibaso_common/security`
 
-- **`__init__.py`** — _(no module docstring or top-level definitions)_
-- **`deps.py`** — Defines: _parse_uuid, _split_tokens, _parse_uuid_list, _scopes_from_claims, _roles_from_claims
-- **`guardrails.py`** — Defines: enforce_safe_auth_configuration
-- **`keycloak.py`** — Defines: KeycloakConfig, _OidcCache, _select_jwk, decode_and_verify_jwt
-- **`keycloak_account.py`** — Defines: KeycloakAccountLinks, keycloak_account_links
-- **`keycloak_admin.py`** — Backend-only Keycloak Admin adapter.
-- **`rate_limit.py`** — Tiny in-process rate limiter — asyncio leaky-bucket keyed by an arbitrary
-- **`security_context.py`** — Defines: SecurityContext
+- **`__init__.py`** — Security context, auth dependencies and Keycloak adapters.
+- **`deps.py`** — FastAPI dependencies that build the SecurityContext from a Keycloak JWT (or dev headers) and gate roles.
+- **`guardrails.py`** — Startup check that refuses dev auth or disabled audience checks outside local/dev/test.
+- **`keycloak.py`** — Keycloak RS256 JWT verification against the realm JWKS (cached for ten minutes).
+- **`keycloak_account.py`** — User-facing Keycloak account console links for the configured realm.
+- **`keycloak_admin.py`** — Backend-only Keycloak Admin REST adapter for ``apps/core_api/settings_api.py``.
+- **`rate_limit.py`** — In-process sliding-window rate limiter keyed by string, e.g. per principal for Keycloak action e-mails.
+- **`security_context.py`** — The validated caller of a request, built from Keycloak JWT claims or dev headers.
 
 ## `libs/dibaso_common/src/dibaso_common/runtime`
 
-- **`__init__.py`** — _(no module docstring or top-level definitions)_
-- **`executors.py`** — Defines: cpu_executor
-- **`free_threading.py`** — Defines: ThreadingMode, detect_threading_mode, explain_threading_mode, is_free_threaded
+- **`__init__.py`** — Interpreter threading mode and the CPU executor chosen from it.
+- **`executors.py`** — Executor for CPU-bound work.
+- **`free_threading.py`** — Detects a free-threaded (GIL-optional) interpreter build and whether the GIL is on at runtime.
 
 ## `libs/dibaso_common/src/dibaso_common/ownership`
 
-- **`__init__.py`** — Ownership and namespace governance for runtime text.
-- **`prefix_registry.py`** — Framework vs extension key/code ownership registry (plan 160 E1).
+- **`__init__.py`** — Which UI label keys and AppError codes the framework owns and which prefixes each extension declares.
+- **`catalog.py`** — Locale-keyed text catalog: bundled ``<locale>.json`` base files plus extension entries that carry their owner.
+- **`prefix_registry.py`** — Framework-reserved key/code prefixes and the registry of prefixes extensions own (plan 160 E1).
 
 ## `libs/dibaso_common/src/dibaso_common/observability`
 
-- **`__init__.py`** — _(no module docstring or top-level definitions)_
-- **`audit.py`** — Defines: make_audit_payload, write_audit_event
-- **`config.py`** — Defines: ObservabilityConfig, load_observability_config
-- **`context.py`** — Defines: RequestContext, new_request_id, new_trace_id, new_span_id, _hash_value
-- **`logging.py`** — Defines: DibasoJsonFormatter, configure_logging
-- **`metrics.py`** — Defines: record_http_request, record_ai_request, record_ai_retry, record_ai_fallback, set_ai_circuit_open
-- **`middleware.py`** — Defines: RequestContextMiddleware
-- **`operators.py`** — Async-call duration logging operator.
-- **`redaction.py`** — Defines: _mask_text, redact_value, redact_mapping
-- **`testing.py`** — Defines: reset_observability_context
-- **`tracing.py`** — Defines: TraceContext, init_tracing, extract_or_create_trace_context, build_traceparent, get_current_trace_id
+- **`__init__.py`** — Logging, metrics, tracing, redaction and request correlation shared by every service.
+- **`audit.py`** — Audit-log writer that stamps the current request and trace ids into the payload.
+- **`config.py`** — Observability settings read once per service from settings.toml and the environment.
+- **`context.py`** — Per-request correlation context (request, trace and span ids) held in a context variable.
+- **`logging.py`** — Root logging setup: one JSON line per record, rendered by the Rust formatter, with redacted payloads.
+- **`metrics.py`** — Prometheus metrics shared by every service and the recorders that update them.
+- **`middleware.py`** — Middleware that binds request/trace ids, echoes them in response headers and records HTTP metrics.
+- **`operators.py`** — ``log_call`` and ``logged_block``: structured ``<event>.start`` / ``.end`` / ``.error`` records with duration.
+- **`redaction.py`** — Masks or drops values under sensitive keys before they reach logs, spans or error envelopes.
+- **`tracing.py`** — OpenTelemetry setup, W3C traceparent handling and redacted spans.
 
 ## `libs/dibaso_common/src/dibaso_common/notifications`
 
-- **`__init__.py`** — _(no module docstring or top-level definitions)_
-- **`web_push.py`** — Defines: _b64url_no_padding, WebPushConfig, generate_vapid_keypair, normalize_push_subscription, build_web_push_payload
+- **`__init__.py`** — Web Push delivery for collaboration notifications.
+- **`web_push.py`** — Web Push (VAPID) configuration, subscription validation, payload building and delivery.
 
 ## `libs/dibaso_common/src/dibaso_common/locale`
 
-- **`__init__.py`** — Locale registry and configuration for dibaso-core.
-- **`formatters.py`** — Locale-aware formatting utilities.
+- **`__init__.py`** — Locale registry: a code such as ``de-DE`` selects the message language and the regional formats.
+- **`formatters.py`** — Dates, numbers and currency in the conventions of a locale code, e.g. ``format_number(1234.5, "de-DE")`` -> ``1.234,5``.
 
 ## `libs/dibaso_common/src/dibaso_common/eventing`
 
-- **`__init__.py`** — Platform eventing primitives.
-- **`categories.py`** — Platform-wide event categories.
+- **`__init__.py`** — Platform event envelope and categories.
+- **`categories.py`** — Coarse categories that route and filter platform events; event types live in their libraries.
 - **`envelope.py`** — CloudEvents-inspired platform event envelope.
 
 ## `libs/dibaso_common/src/dibaso_common/error_messages`
 
-- **`__init__.py`** — Error message resolution from locale-specific translation files.
+- **`__init__.py`** — AppError message templates: ``<locale>.json`` in this directory plus extension-registered catalogs.
 
 ## `libs/dibaso_common/src/dibaso_common/db`
 
-- **`__init__.py`** — _(no module docstring or top-level definitions)_
-- **`pool.py`** — Defines: PostgresDsn, _load_database_section, load_database_dsn, create_pool, fetch_one
-- **`rls.py`** — Defines: rls_connection
+- **`__init__.py`** — Postgres pool, RLS connection and SQLAlchemy metadata.
+- **`pool.py`** — Postgres DSN from ``DATABASE_*`` env vars over the ``[database]`` table of settings.toml, and the asyncpg pool.
+- **`rls.py`** — RLS connection: one transaction whose ``app.*`` settings carry the caller's tenant, principal, roles and scopes.
 - **`sql.py`** — PostgreSQL identifier quoting for SQL built from code constants or catalog metadata.
 - **`sqlalchemy_collab.py`** — SQLAlchemy Core table definitions for the Collaboration Foundation.
-- **`sqlalchemy_core.py`** — Defines: _info, _TENANT_ID, _PK_UUID, _CREATED_AT, _UPDATED_AT
+- **`sqlalchemy_core.py`** — SQLAlchemy Core metadata of the framework tables, read by Alembic and the query-catalog introspection.
 
 ## `libs/dibaso_collaboration/src/dibaso_collaboration`
 
