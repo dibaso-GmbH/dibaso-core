@@ -152,7 +152,7 @@ Auto-generated AST-derived index of every Python module. Run
 - **`test_customer_linkedin_extension_chat_preview.py`** — Defines: test_customer_linkedin_from_prompt_returns_preview
 - **`test_customer_linkedin_extension_migration.py`** — Defines: test_customer_linkedin_example_includes_real_alembic_revision
 - **`test_customer_master_data_stewardship_api.py`** — Integration tests for the Customer Master Data Stewardship flagship workflow — API paths.
-- **`test_customer_master_data_stewardship_mcp.py`** — Integration tests for the Customer Master Data Stewardship flagship workflow — MCP paths.
+- **`test_customer_master_data_stewardship_mcp.py`** — Customer master-data stewardship through the MCP tools, called as the MCP server runs them.
 - **`test_customer_notes_extension_api.py`** — Defines: test_customer_notes_spec_endpoint_returns_generated_artifacts
 - **`test_customer_notes_extension_chat_preview.py`** — Defines: test_customer_notes_from_prompt_returns_preview
 - **`test_customer_notes_extension_migration.py`** — Defines: test_customer_notes_example_includes_real_alembic_revision
@@ -175,7 +175,7 @@ Auto-generated AST-derived index of every Python module. Run
 - **`test_master_data_api.py`** — Defines: test_master_data_fastapi_endpoint_creates_contact
 - **`test_master_data_chat_hitl.py`** — Defines: test_master_data_chat_hitl_duplicate_review_flow
 - **`test_master_data_example.py`** — Defines: test_master_data_clean_slate_creates_party_and_location, test_master_data_known_address_links_existing_location, test_master_data_similar_name_new_address_requires_review, test_master_data_swiss_acid_test_finds_existing_match
-- **`test_mcp_workflow_tools_integration.py`** — Integration tests for the MCP workflow tools against real Postgres.
+- **`test_mcp_workflow_tools_integration.py`** — MCP workflow tools against real Postgres: same invariants as core_api REST, and the approve_task gate end to end.
 - **`test_metrics_endpoints.py`** — Defines: test_metrics_endpoint_available, test_mcp_metrics_route_declared_if_dependency_missing
 - **`test_query_catalog_db.py`** — Query catalog against Postgres, called the way its callers call it.
 - **`test_request_context_headers.py`** — Defines: test_health_returns_request_headers_and_metrics_endpoint_available
@@ -620,13 +620,14 @@ Auto-generated AST-derived index of every Python module. Run
 
 ## `apps/mcp_server/tests`
 
-- **`test_mcp_server_auth_helpers.py`** — Defines: _RequestContext, _Context, test_ctx_security_uses_dev_context_when_access_token_missing, test_ctx_security_prefers_authorization_header_from_context, test_try_extract_bearer_from_ctx_handles_missing_metadata
-- **`test_mcp_workflow_tools.py`** — Unit tests for the MCP workflow tools and MCP error-result convention.
+- **`test_mcp_http_security.py`** — HTTP layer of the MCP server: operator-allowed hosts reach the MCP transport, shared HTTP security applies.
+- **`test_mcp_server_auth_helpers.py`** — Security context of an MCP tool call: bearer token and locale come from the HTTP request.
+- **`test_mcp_workflow_tools.py`** — MCP tools without Docker: the approve_task gate (docs/architecture/mcp_task_approval_gate.md) and error dicts instead of raised errors.
 
 ## `apps/mcp_server/src/mcp_server`
 
 - **`__init__.py`** — _(no module docstring or top-level definitions)_
-- **`main.py`** — Defines: _try_extract_bearer_from_ctx, _ctx_security, mcp_task_approval_enabled, _mcp_error, _mcp_error_from
+- **`main.py`** — MCP server: master-data and workflow tools over the deterministic core; tools return error dicts, never raise.
 
 ## `apps/job_worker/src/job_worker`
 

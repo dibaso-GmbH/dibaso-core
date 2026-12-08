@@ -1,7 +1,7 @@
 # MCP Tool Catalog
 
 **Audience:** developers, integrators, AI agents  
-**Last reviewed:** 2026-11-23
+**Last reviewed:** 2026-12-08
 
 ## Purpose
 
@@ -16,7 +16,8 @@ These tools implement the public flagship workflow for customer contact manageme
 Errors are returned as `{"error_code", "error", "request_id", "trace_id"}`
 (see [Error results](#error-results)). Codes used here: `DB_NOT_READY`,
 `MCP_QUERY_EMPTY`, `MCP_MISSING_TENANT`, `MCP_INVALID_DECISION`,
-`MCP_HITL_NOT_FOUND`, `MCP_HITL_ALREADY_RESOLVED`.
+`VALIDATION_INVALID_REQUEST` (`response_id` is not a UUID), `MCP_HITL_NOT_FOUND`,
+`MCP_HITL_ALREADY_RESOLVED`.
 
 ### `customer_search`
 
@@ -25,7 +26,7 @@ Search contacts by name or city within the current tenant.
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
 | `query` | `string` | yes | Fuzzy name or city search term |
-| `access_token` | `string` | no | Bearer token (extracted from MCP context if absent) |
+| `access_token` | `string` | no | Bearer token; used only when the MCP HTTP request has no `Authorization: Bearer` header (all tools) |
 
 **Output:**
 ```json
@@ -69,7 +70,7 @@ Dry-run contact creation to detect duplicates and preview address normalization.
 **Output:**
 ```json
 {
-  "outcome": "created | existing_match | duplicate_requires_review",
+  "outcome": "created | existing_address | existing_match | duplicate_requires_review",
   "party_id": "uuid | null",
   "normalized_address": {
     "country_code": "string",
@@ -87,6 +88,7 @@ Dry-run contact creation to detect duplicates and preview address normalization.
 - Does **not** create any database records.
 - Address normalization uses the Rust normalizer when available, with Python fallback.
 - The `outcome` field indicates what would happen if `customer_commit_create` is called.
+- `existing_address`: the address is known but no contact with this name; a commit links the new contact to that location (`merged`).
 
 ---
 
@@ -149,7 +151,7 @@ Resolve a pending HITL duplicate review.
 ```
 
 **Notes:**
-- Only valid when the referenced `hitl_request` has `status=PENDING`.
+- Only valid when the referenced `hitl_request` has `status=PENDING`; the status change claims the request, so concurrent calls resolve it once.
 - `create_new_at_new_location` forces creation of a new party; `cancel` rejects the request.
 
 ---
