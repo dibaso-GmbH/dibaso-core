@@ -1,10 +1,10 @@
 import type { PageServerLoad } from './$types';
+import { backendJson } from '$lib/server/backend';
 
-export const load: PageServerLoad = async ({ fetch }) => {
-	const res = await fetch('/api/v1/workflows?page=1&page_size=50');
-	if (!res.ok) {
-		return { workflows: [], error: `Failed to load workflows: ${res.status}` };
+export const load: PageServerLoad = async (event) => {
+	try {
+		return { workflows: await backendJson(event, '/v1/workflows?page=1&page_size=50') };
+	} catch {
+		return { workflows: [], failed: true };
 	}
-	const workflows = await res.json();
-	return { workflows };
 };

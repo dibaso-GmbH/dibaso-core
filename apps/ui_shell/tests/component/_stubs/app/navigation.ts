@@ -10,3 +10,6 @@ export function afterNavigate(_cb: (nav: unknown) => void) {
 export function goto(_url: string) {
   return Promise.resolve();
 }
+export function invalidateAll() {
+  return Promise.resolve();
+}

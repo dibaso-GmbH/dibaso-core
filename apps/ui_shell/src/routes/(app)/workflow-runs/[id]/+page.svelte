@@ -1,12 +1,25 @@
 <script lang="ts">
+	import { invalidateAll } from '$app/navigation';
+	import { apiPost } from '$lib/api/client';
 	import { t } from '$lib/stores/i18n';
 	let { data } = $props();
+	let error = $state('');
+
+	async function act(taskId: string, action: 'approve' | 'submit') {
+		error = '';
+		try {
+			await apiPost(`/v1/workflow-tasks/${taskId}/${action}`, {});
+			await invalidateAll();
+		} catch (e) {
+			error = (e as Error).message;
+		}
+	}
 </script>
 
 <h1>{$t('workflow.run.title')}</h1>
 
-{#if data.error}
-	<p class="error">{data.error}</p>
+{#if error}
+	<p class="error">{error}</p>
 {/if}
 
 {#if data.run}
@@ -54,14 +67,9 @@
 							<td>{task.ended_at ? new Date(task.ended_at).toLocaleString() : '—'}</td>
 							<td>
 								{#if task.status === 'WAITING_APPROVAL'}
-									<form method="POST" action="/api/v1/workflow-tasks/{task.task_id}/approve">
-										<button type="submit">{$t('workflow.task.action.approve')}</button>
-									</form>
-								{/if}
-								{#if task.status === 'WAITING_INPUT'}
-									<form method="POST" action="/api/v1/workflow-tasks/{task.task_id}/submit">
-										<button type="submit">{$t('workflow.task.action.submit')}</button>
-									</form>
+									<button type="button" data-testid="task-action" onclick={() => act(task.task_id, 'approve')}>{$t('workflow.task.action.approve')}</button>
+								{:else if task.status === 'WAITING_INPUT'}
+									<button type="button" data-testid="task-action" onclick={() => act(task.task_id, 'submit')}>{$t('workflow.task.action.submit')}</button>
 								{/if}
 							</td>
 						</tr>
