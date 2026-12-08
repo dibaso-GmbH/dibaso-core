@@ -3,7 +3,7 @@ from __future__ import annotations
 from dibaso_common.errors import AppError
 from dibaso_common.observability import log_call
 from dibaso_common.optional_deps import asyncpg
-from dibaso_common.security.deps import get_security_context, require_any_role
+from dibaso_common.security.deps import get_security_context, require_extension_activation_role
 from dibaso_common.security.security_context import SecurityContext
 from dibaso_workflows.launcher import start_workflow_run
 from fastapi import APIRouter, Depends, Query
@@ -17,7 +17,7 @@ router = APIRouter(prefix="/v1/extensions", tags=["extensions"])
 
 _pool: asyncpg.Pool | None = None
 
-COMPOSITION_ACTIVATION_DEP = require_any_role("platform_admin", "tenant_admin", "extension_admin")
+COMPOSITION_ACTIVATION_DEP = require_extension_activation_role()
 
 
 def set_pool(pool: asyncpg.Pool) -> None:
