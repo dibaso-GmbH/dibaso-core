@@ -97,12 +97,17 @@ User                            core_api                     PostgreSQL (mdm)
   ├─ POST /contacts ──────────────►│                              │
   │                                │── normalize ────────────────►│
   │                                │◄─ same name_key + same       │
-  │                                │   address_hash ──────────────│
+  │                                │   location ──────────────────│
   │◄── EXISTING_MATCH_FOUND ───────│                              │
   │    {existing_party_id}         │                              │
 ```
 
 ### Ambiguity cases
+"Same address" means the same location: the same official reference address (`address_ref`, e.g.
+`CH:101456133`, resolved by `libs/dibaso_address` from the country's address register, so
+"Rhonestrasse 14, 1204 Genf" equals "Rue du Rhône 14, 1204 Genève"), otherwise the same
+`address_hash`.
+
 1. **Same name, different address** → `POSSIBLE_DUPLICATE_REVIEW_REQUIRED` → HITL
 2. **Same address, different name** → `CREATED_NEW_PARTY_LINKED_EXISTING_LOCATION` (auto-resolve)
 3. **Same name + same address** → `EXISTING_MATCH_FOUND` (no write)

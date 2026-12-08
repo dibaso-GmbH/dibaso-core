@@ -136,6 +136,7 @@
   "MASTER_DATA_INVALID_MESSAGE": "Message format not understood. Example: 'Create new contact Rainer Meyer, Rhonestrasse 14, 1204 Genf, CH'",
   "MASTER_DATA_NOT_FOUND": "Record not found.",
   "MASTER_DATA_REPORT_NOT_FOUND": "Report job not found.",
+  "REFERENCE_ADDRESS_COUNTRY_UNKNOWN": "No reference address provider for country {country}.",
 
   "QC_ENTRY_NOT_FOUND": "Query catalog entry {catalog_id} not found.",
   "QC_FORBIDDEN_WRITE": "Query spec '{query_key}' contains forbidden write operation: {operation}.",

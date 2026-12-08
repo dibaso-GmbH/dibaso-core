@@ -4,6 +4,7 @@ requires-python = "==3.14.*"
 
 [manifest]
 members = [
+    "dibaso-address",
     "dibaso-agent-api",
     "dibaso-ai-runtime",
     "dibaso-collaboration",
@@ -406,6 +407,23 @@ wheels = [
 ]
 
 [[package]]
+name = "dibaso-address"
+version = "0.1.0"
+source = { editable = "libs/dibaso_address" }
+dependencies = [
+    { name = "asyncpg" },
+    { name = "dibaso-common" },
+    { name = "httpx" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "asyncpg", specifier = ">=0.30" },
+    { name = "dibaso-common", editable = "libs/dibaso_common" },
+    { name = "httpx", specifier = ">=0.27" },
+]
+
+[[package]]
 name = "dibaso-agent-api"
 version = "0.1.0"
 source = { editable = "apps/agent_api" }
@@ -674,6 +692,7 @@ version = "0.1.0"
 source = { editable = "libs/dibaso_examples" }
 dependencies = [
     { name = "asyncpg" },
+    { name = "dibaso-address" },
     { name = "dibaso-common" },
     { name = "dibaso-ui-runtime" },
     { name = "fastapi" },
@@ -689,6 +708,7 @@ rust = [
 [package.metadata]
 requires-dist = [
     { name = "asyncpg", specifier = ">=0.29.0" },
+    { name = "dibaso-address", editable = "libs/dibaso_address" },
     { name = "dibaso-common", editable = "libs/dibaso_common" },
     { name = "dibaso-rust-bindings", marker = "extra == 'rust'", editable = "libs/dibaso_rust_bindings" },
     { name = "dibaso-ui-runtime", editable = "libs/dibaso_ui_runtime" },
@@ -704,6 +724,7 @@ version = "0.1.0"
 source = { editable = "apps/job_worker" }
 dependencies = [
     { name = "asyncpg" },
+    { name = "dibaso-address" },
     { name = "dibaso-collaboration" },
     { name = "dibaso-common" },
     { name = "dibaso-composition" },
@@ -715,6 +736,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "asyncpg", specifier = ">=0.30" },
+    { name = "dibaso-address", editable = "libs/dibaso_address" },
     { name = "dibaso-collaboration", editable = "libs/dibaso_collaboration" },
     { name = "dibaso-common", editable = "libs/dibaso_common" },
     { name = "dibaso-composition", editable = "libs/dibaso_composition" },

@@ -1,0 +1,40 @@
+"""Resolve a postal address to its official reference: ``"<CC>:<ref_address_id>"`` or None.
+
+Candidates share country, postcode, house number and ``street_key`` and are not retired. Several
+distinct addresses are narrowed first to those whose official street name equals the input, then
+to those in the input locality; a narrowing that keeps nothing is skipped. Exactly one address
+left resolves; none or several stay unresolved (the caller keeps the address hash).
+"""
+
+from __future__ import annotations
+
+import asyncpg
+
+from dibaso_address.street import canonical, split_street_line, street_key
+
+
+def _narrow(rows: list[asyncpg.Record], field: str, value: str) -> list[asyncpg.Record]:
+    return [r for r in rows if canonical(r[field]) == canonical(value)] or rows
+
+
+async def resolve(
+    conn: asyncpg.Connection, country: str, postcode: str, locality: str, street_line: str
+) -> str | None:
+    street, number = split_street_line(street_line)
+    rows = await conn.fetch(
+        """
+        SELECT a.ref_address_id, a.locality, n.name
+        FROM mdm.ref_address a
+        JOIN mdm.ref_street_name n ON n.country = a.country AND n.ref_street_id = a.ref_street_id
+        WHERE a.country = $1 AND a.postcode = $2 AND a.house_number = $3 AND n.street_key = $4
+          AND a.retired_at IS NULL
+        """,
+        country,
+        postcode,
+        number,
+        street_key(street),
+    )
+    ids = {
+        r["ref_address_id"] for r in _narrow(_narrow(rows, "name", street), "locality", locality)
+    }
+    return f"{country}:{ids.pop()}" if len(ids) == 1 else None

@@ -56,7 +56,9 @@ phases:
         - "City exonyms are data-driven (semantic_place_alias); the stewardship API tests need the seed_place_aliases fixture like test_master_data_api (setup only, expectations unchanged)."
       plan: "_devel/192_address_identity.yaml (PROPOSED): research and design; Q6/Q7 answered there by the user's request for research 2026-12-03."
       result: "User 2026-12-08: merge B0 with the 6 matching tests as strict xfail pointing at plan 192 (P1 given names: 2, P2 address identity: 4). Local: integration 93 passed, 2 skipped, 6 xfailed; unit 1072 passed."
-    todo: "Gate on the integration-docker skip count so a hollow required check fails (LESSONS_LEARNED 2026-12-08)."
+    todo:
+      - "Gate on the integration-docker skip count so a hollow required check fails (LESSONS_LEARNED 2026-12-08)."
+      - "lint-imports never checks anything: the config errors out ('include_external_packages=True when there are external forbidden modules') and CI hides it with continue-on-error. With include_external_packages = True (found 2026-12-08, plan 192 P2) the only break is pre-existing: dibaso_composition.activator imports dibaso_examples.extension_pipeline (l.14) and dibaso_examples.sqlalchemy_models (l.640). Fix the config, move that wiring to the composition root, drop continue-on-error."
   C_dependabot:
     - "Close the 12 superseded and duplicate PRs with a one-line reason (Q2). Done 2026-12-03."
     - "Minor PRs: merge when green (user)."

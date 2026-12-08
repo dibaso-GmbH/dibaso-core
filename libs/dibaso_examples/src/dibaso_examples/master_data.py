@@ -5,6 +5,7 @@ import uuid
 from dataclasses import dataclass
 from typing import Literal
 
+from dibaso_address.resolver import resolve
 from dibaso_common.errors import AppError
 from dibaso_common.observability import current_request_id, current_trace_id, log_call
 from dibaso_common.optional_deps import asyncpg
@@ -111,6 +112,21 @@ async def _load_place_aliases(conn: asyncpg.Connection) -> dict[str, str]:
     return _place_alias_cache
 
 
+async def locate(
+    conn: asyncpg.Connection, tenant_id: uuid.UUID, norm: ContactNormalization, street_line: str
+) -> tuple[str | None, asyncpg.Record | None]:
+    address_ref = await resolve(conn, norm.country_code, norm.postal_code, norm.city, street_line)
+    # catalog: mdm.location/lookup_by_identity
+    location = await conn.fetchrow(
+        "SELECT location_id FROM mdm.location"
+        " WHERE tenant_id = $1 AND (address_ref = $2 OR address_hash = $3)",
+        tenant_id,
+        address_ref,
+        norm.address_hash,
+    )
+    return address_ref, location
+
+
 @log_call("create_or_merge_contact")
 async def create_or_merge_contact(
     conn: asyncpg.Connection,
@@ -137,26 +153,27 @@ async def create_or_merge_contact(
     )
     normalized = _normalized_address_dict(norm)
     config = MatchConfig.from_dict(match_config)
+    _, location = await locate(conn, tenant_id, norm, street_line)
 
-    # Tier 1: Exact normalized match (full_name_key + address_hash)
+    # Tier 1: Exact normalized match (full_name_key + location)
     # catalog: mdm.person/search_phonetic
     exact_match = await conn.fetchrow(
         """
         SELECT p.party_id, p.full_name_key,
                p.surname_norm, p.surname_cologne, p.given_name_tokens,
-               l.address_hash, l.city, l.postal_code, l.country_code,
+               l.city, l.postal_code, l.country_code,
                l.location_id
         FROM mdm.person p
         JOIN mdm.party_location pl ON pl.tenant_id = p.tenant_id AND pl.party_id = p.party_id AND pl.valid_to IS NULL
         JOIN mdm.location l ON l.tenant_id = pl.tenant_id AND l.location_id = pl.location_id
         WHERE p.tenant_id = $1
           AND p.full_name_key = $2
-          AND l.address_hash = $3
+          AND l.location_id = $3
         LIMIT 1
         """,
         tenant_id,
         norm.full_name_key,
-        norm.address_hash,
+        location["location_id"] if location else None,
     )
     if exact_match:
         return UpsertResult(
@@ -180,7 +197,7 @@ async def create_or_merge_contact(
         """
         SELECT p.party_id, p.full_name_key, p.surname_norm, p.surname_cologne,
                p.given_name_tokens,
-               l.address_hash, l.city, l.postal_code, l.country_code,
+               l.city, l.postal_code, l.country_code,
                l.location_id
         FROM mdm.person p
         LEFT JOIN mdm.party_location pl ON pl.tenant_id = p.tenant_id AND pl.party_id = p.party_id AND pl.valid_to IS NULL
@@ -215,11 +232,10 @@ async def create_or_merge_contact(
         )
 
         addr_sc = score_address(
-            input_address_hash=norm.address_hash,
+            same_address=location is not None and cand["location_id"] == location["location_id"],
             input_city=norm.city,
             input_postal=norm.postal_code,
             input_country=norm.country_code,
-            candidate_address_hash=cand["address_hash"] or "",
             candidate_city=cand["city"] or "",
             candidate_postal=cand["postal_code"] or "",
             candidate_country=cand["country_code"] or "",
@@ -280,13 +296,6 @@ async def create_or_merge_contact(
             )
 
     # No match above min_similarity — create new
-    # catalog: mdm.location/lookup_by_hash
-    location = await conn.fetchrow(
-        "SELECT location_id FROM mdm.location WHERE tenant_id = $1 AND address_hash = $2",
-        tenant_id,
-        norm.address_hash,
-    )
-
     if location:
         return await force_create_contact(
             conn,
@@ -341,13 +350,7 @@ async def force_create_contact(
         place_aliases=place_aliases,
     )
     normalized = _normalized_address_dict(norm)
-
-    # catalog: mdm.location/lookup_by_hash
-    location = await conn.fetchrow(
-        "SELECT location_id FROM mdm.location WHERE tenant_id = $1 AND address_hash = $2",
-        tenant_id,
-        norm.address_hash,
-    )
+    address_ref, location = await locate(conn, tenant_id, norm, street_line)
 
     party_id = uuid.uuid4()
     # WRITE — not catalog-managed
@@ -393,9 +396,10 @@ async def force_create_contact(
         await conn.execute(
             """
             INSERT INTO mdm.location
-                (tenant_id, location_id, country_code, postal_code, city, street_line, normalized_json, address_hash)
+                (tenant_id, location_id, country_code, postal_code, city, street_line,
+                 normalized_json, address_hash, address_ref)
             VALUES
-                ($1, $2, $3, $4, $5, $6, $7::jsonb, $8)
+                ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9)
             """,
             tenant_id,
             location_id,
@@ -405,6 +409,7 @@ async def force_create_contact(
             norm.street_line,
             json.dumps(normalized),
             norm.address_hash,
+            address_ref,
         )
         message = "Created a new contact and a new normalized location."
         outcome = "CREATED_NEW_PARTY_NEW_LOCATION"
