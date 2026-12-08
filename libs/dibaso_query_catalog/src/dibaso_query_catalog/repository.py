@@ -1,5 +1,6 @@
-"""Async repository for platform.query_catalog and its audit trail."""
+"""platform.query_catalog access and audit trail; every load verifies sql_text against sha256."""
 
+import hashlib
 import json
 from uuid import UUID
 
@@ -10,6 +11,10 @@ from dibaso_query_contracts.models import QueryContract
 
 
 def _row_to_contract(row: asyncpg.Record) -> QueryContract:
+    if hashlib.sha256(row["sql_text"].encode()).hexdigest() != row["sha256"]:
+        raise AppError(
+            "QC_INTEGRITY_ERROR", meta={"detail": f"SHA-256 mismatch for {row['query_key']}"}
+        )
     return QueryContract.model_validate(
         dict(row) | {k: json.loads(row[k]) for k in ("param_spec", "required_capabilities")}
     )

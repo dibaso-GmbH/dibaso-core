@@ -1,10 +1,8 @@
-"""Resolve approved query contracts at runtime, cached, with a SHA-256 check on every DB load."""
+"""Resolve approved query contracts at runtime through a snapshot-keyed cache."""
 
-import hashlib
 from uuid import UUID
 
 import asyncpg
-from dibaso_common.errors import AppError
 from dibaso_common.observability import log_call
 
 from .cache import QueryCache
@@ -24,11 +22,6 @@ class RuntimeLoader:
             contract = await load_query(self._pool, snapshot_id, query_key)
             if not contract:
                 raise KeyError(f"No approved query contract {query_key} in snapshot {snapshot_id}")
-            if hashlib.sha256(contract.sql_text.encode()).hexdigest() != contract.sha256:
-                raise AppError(
-                    "QC_INTEGRITY_ERROR",
-                    meta={"detail": f"SHA-256 mismatch for {query_key}"},
-                )
             self._cache.put(contract)
         return contract.sql_text, contract.param_spec
 

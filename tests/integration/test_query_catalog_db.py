@@ -72,6 +72,10 @@ async def test_approved_contract_resolves_and_tampering_is_rejected(pg_pool):
     )
 
     await pg_pool.execute("UPDATE platform.query_catalog SET sql_text = 'SELECT 2'")
-    with pytest.raises(AppError) as exc:
-        await RuntimeLoader(pg_pool).resolve(spec.query_key, snapshot_id)
-    assert exc.value.code == "QC_INTEGRITY_ERROR"
+    for load in (
+        RuntimeLoader(pg_pool).resolve(spec.query_key, snapshot_id),
+        RuntimeLoader(pg_pool).warmup(snapshot_id),
+    ):
+        with pytest.raises(AppError) as exc:
+            await load
+        assert exc.value.code == "QC_INTEGRITY_ERROR"
