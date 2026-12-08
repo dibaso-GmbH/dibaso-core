@@ -63,6 +63,8 @@
   "AI_DEADLINE_EXCEEDED": "KI-Zeitbudget erschöpft.",
   "AI_CANCELLED": "KI-Anfrage abgebrochen.",
   "AI_NO_FALLBACK_AVAILABLE": "Kein KI-Ausweichziel verfügbar.",
+  "AI_CONCURRENCY_REJECTED": "KI-Parallelitätslimit überschritten.",
+  "AI_UPSTREAM_TRANSPORT": "KI-Anbieter-Transportfehler.",
   "AI_INVALID_API_KEY": "Ungültiger API-Schlüssel.",
   "AI_UPSTREAM_UNAVAILABLE": "Upstream nicht verfügbar.",
   "EC_SERVICE_UNAVAILABLE": "Enterprise-Core-Dienst ist nicht verfügbar.",

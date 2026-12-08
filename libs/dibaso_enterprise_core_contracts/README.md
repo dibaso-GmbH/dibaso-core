@@ -20,7 +20,7 @@ ORPRA.AI Enterprise Core RAG service.
 
 - Request/response DTOs for search, document ingestion, and evidence retrieval
 - Capability probe models
-- Error envelope DTOs
+- Boundary error types (`EnterpriseCoreBoundaryError` and subclasses, `code` = AppError code)
 - Service version and health response models
 
 ## What does NOT live here

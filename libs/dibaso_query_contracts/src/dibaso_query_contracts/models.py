@@ -1,13 +1,9 @@
 """Core data models and enumerations for the query catalog system."""
 
-from __future__ import annotations
-
 from enum import StrEnum
 from uuid import UUID
 
 from pydantic import BaseModel, Field
-
-# ── Enumerations ─────────────────────────────────────────────────────────────
 
 
 class QueryClass(StrEnum):
@@ -39,12 +35,6 @@ class BundleMode(StrEnum):
     MANAGED_RELEASE = "MANAGED_RELEASE"
 
 
-class ApprovalMethod(StrEnum):
-    AUTO_RULE = "AUTO_RULE"
-    DETERMINISTIC_CHECK = "DETERMINISTIC_CHECK"
-    HUMAN_HITL = "HUMAN_HITL"
-
-
 class FieldClassification(StrEnum):
     PUBLIC = "PUBLIC"
     INTERNAL = "INTERNAL"
@@ -67,12 +57,7 @@ class MaskingPolicy(StrEnum):
     REDACT = "REDACT"
 
 
-# ── Catalog entry models ────────────────────────────────────────────────────
-
-
 class ColumnCatalogEntry(BaseModel):
-    """A single column's metadata in the compiled catalog."""
-
     effective_snapshot_id: UUID
     table_fqn: str
     column_name: str
@@ -89,8 +74,6 @@ class ColumnCatalogEntry(BaseModel):
 
 
 class RelationshipCatalogEntry(BaseModel):
-    """A declared join path between two tables."""
-
     effective_snapshot_id: UUID
     relationship_id: str
     source_table_fqn: str
@@ -102,20 +85,15 @@ class RelationshipCatalogEntry(BaseModel):
     description: str = ""
 
 
-# ── Query spec and contract models ──────────────────────────────────────────
-
-
 class QuerySpec(BaseModel):
-    """Source-controlled query specification (input to the compiler)."""
+    """Source-controlled query (compiler input); join_paths are relationship_ids."""
 
-    query_key: str = Field(..., description="Unique key, e.g. mdm.person/search_phonetic")
+    query_key: str
     query_class: QueryClass = QueryClass.LOOKUP
-    table_fqn: str = Field(..., description="Primary table fully qualified name")
-    sql_template: str = Field(..., description="SQL template with $N placeholders")
+    table_fqn: str
+    sql_template: str
     param_spec: list[dict] = Field(default_factory=list)
-    join_paths: list[str] = Field(
-        default_factory=list, description="Declared relationship_ids used in JOINs"
-    )
+    join_paths: list[str] = Field(default_factory=list)
     classification: FieldClassification = FieldClassification.INTERNAL
     visibility_scope: VisibilityScope = VisibilityScope.TENANT_PUBLIC
     required_capabilities: list[str] = Field(default_factory=list)
@@ -125,7 +103,7 @@ class QuerySpec(BaseModel):
 
 
 class QueryContract(BaseModel):
-    """Compiled, snapshot-aware read contract (output of the compiler)."""
+    """Compiled, snapshot-bound read contract stored in platform.query_catalog."""
 
     catalog_id: UUID | None = None
     effective_snapshot_id: UUID
@@ -134,8 +112,8 @@ class QueryContract(BaseModel):
     query_class: QueryClass = QueryClass.LOOKUP
     sql_text: str
     param_spec: list[dict] = Field(default_factory=list)
-    sha256: str = Field(..., description="SHA-256 of sql_text")
-    query_revision_hash: str = Field(..., description="SHA-256 of full spec + metadata")
+    sha256: str
+    query_revision_hash: str
     owner_kind: OwnerKind = OwnerKind.CORE
     owner_id: str | None = None
     projection_mode: ProjectionMode = ProjectionMode.LIVE_CORE_READ

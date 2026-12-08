@@ -34,17 +34,16 @@ direct and gateway-routed access.
 
 ## Resilience
 
-The client reuses primitives from `dibaso_ai_runtime`:
-- `RetryPolicy` — configurable retry with exponential backoff and jitter
-- `CircuitBreakerRegistry` — circuit breaker per operation
-- `Deadline` — deadline budget propagation
+The client reuses `CircuitBreakerRegistry` from `dibaso_ai_runtime` (one circuit per
+operation; timeouts, connection errors and 5xx count as failures). It does not retry and
+sends no upstream credentials. Error mapping: `docs/architecture/enterprise_core_integration.md`.
 
 ## Usage
 
 ```python
 from dibaso_enterprise_core_client import EnterpriseCoreClient, EnterpriseCoreConfig
 
-config = EnterpriseCoreConfig()  # reads from DIBASO_ENTERPRISE_CORE_* env vars
+config = EnterpriseCoreConfig.from_env()  # reads DIBASO_ENTERPRISE_CORE_* settings
 client = EnterpriseCoreClient(config)
 
 # Health check

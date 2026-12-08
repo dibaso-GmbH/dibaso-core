@@ -1,7 +1,5 @@
 """CRUD for platform.environment_reference."""
 
-from __future__ import annotations
-
 from typing import Any
 
 import asyncpg
@@ -9,18 +7,12 @@ from dibaso_common.observability import log_call
 
 
 @log_call("get_reference")
-async def get_reference(
-    pool: asyncpg.Pool,
-    key: str,
-    environment: str = "default",
-) -> str | None:
-    """Get the value of an environment reference."""
-    row = await pool.fetchrow(
+async def get_reference(pool: asyncpg.Pool, key: str, environment: str = "default") -> str | None:
+    return await pool.fetchval(
         "SELECT value FROM platform.environment_reference WHERE reference_key = $1 AND environment = $2",
         key,
         environment,
     )
-    return row["value"] if row else None
 
 
 @log_call("set_reference")
@@ -33,7 +25,6 @@ async def set_reference(
     *,
     description: str = "",
 ) -> None:
-    """Set an environment reference (upsert)."""
     await pool.execute(
         """INSERT INTO platform.environment_reference
            (reference_key, environment, reference_type, value, description)
@@ -50,11 +41,7 @@ async def set_reference(
 
 
 @log_call("list_references")
-async def list_references(
-    pool: asyncpg.Pool,
-    environment: str = "default",
-) -> list[dict[str, Any]]:
-    """List all environment references for an environment."""
+async def list_references(pool: asyncpg.Pool, environment: str = "default") -> list[dict[str, Any]]:
     rows = await pool.fetch(
         """SELECT reference_key, environment, reference_type, value, description
            FROM platform.environment_reference

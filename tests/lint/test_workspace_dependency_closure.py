@@ -28,6 +28,8 @@ import tomllib
 from importlib.metadata import packages_distributions
 from pathlib import Path
 
+import pytest
+
 REPO = Path(__file__).resolve().parents[2]
 
 # (importing file relative to repo, imported top-level module) -> reason
@@ -165,3 +167,22 @@ def _imports_of_file(path: Path):
                 yield path, a.name.split(".")[0]
         elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
             yield path, node.module.split(".")[0]
+
+
+@pytest.mark.parametrize(
+    "package",
+    ["dibaso-query-contracts", "dibaso-query-catalog", "dibaso-query-introspection"],
+)
+def test_package_declares_its_own_imports(package: str):
+    packages, member_dirs = _load()
+    owner = _top_level_owner(member_dirs)
+    dist_of = packages_distributions()
+    declared = {package} | {_norm(d["name"]) for d in packages[package].get("dependencies", [])}
+    undeclared = {
+        top
+        for _, top in _imports(member_dirs[package])
+        if top not in sys.stdlib_module_names
+        and not ({owner[top]} if top in owner else {_norm(d) for d in dist_of.get(top, [top])})
+        & declared
+    }
+    assert not undeclared, f"{package} imports undeclared {sorted(undeclared)}"
