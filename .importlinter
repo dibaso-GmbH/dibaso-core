@@ -59,6 +59,7 @@ ignore_imports =
     core_api.main -> dibaso_examples
     core_api.main -> dibaso_examples.**
     agent_api.main -> dibaso_examples.**
+    job_worker.main -> dibaso_examples.**
     mcp_server.main -> dibaso_examples.**
 
 [importlinter:contract:examples-must-not-import-app-internals]

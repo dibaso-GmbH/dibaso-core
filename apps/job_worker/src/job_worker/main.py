@@ -25,6 +25,8 @@ from dibaso_common.runtime.free_threading import explain_threading_mode
 from dibaso_common.security.guardrails import enforce_safe_auth_configuration
 from dibaso_common.security.security_context import SecurityContext
 from dibaso_common.settings import get_setting
+from dibaso_composition.activator import set_example_metadata
+from dibaso_examples.sqlalchemy_models import metadata as example_metadata
 from fastapi import FastAPI
 
 SERVICE_NAME = "job-worker"
@@ -259,6 +261,7 @@ app = FastAPI(
     default_response_class=DEFAULT_JSON_RESPONSE_CLASS, title="dibaso Job Worker", lifespan=lifespan
 )
 register_exception_handlers(app)
+set_example_metadata(example_metadata)
 app.add_middleware(RequestContextMiddleware, service_name=SERVICE_NAME)
 configure_http_security(app)
 
