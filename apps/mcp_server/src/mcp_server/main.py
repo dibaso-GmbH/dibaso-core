@@ -41,6 +41,9 @@ from starlette.routing import Mount, Route
 SERVICE_NAME = "mcp-server"
 
 mcp = FastMCP("dibaso-mvp", stateless_http=True, json_response=True)
+mcp.settings.transport_security.allowed_hosts += [
+    h.strip() for h in get_setting("DIBASO_ALLOWED_HOSTS", "").split(",") if h.strip()
+]
 _pool = None
 _ec_client: EnterpriseCoreClient | None = None
 
