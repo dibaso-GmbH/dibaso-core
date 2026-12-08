@@ -52,7 +52,7 @@
                 {@const field = fieldMap.get(key) as FieldSchema}
                 <label class="field" data-testid={`field-${key}`}>
                   <span class="label">
-                    {resolveLabel(t, field.labelKey, field.label)}{#if !field.editable} <em>(read-only)</em>{/if}
+                    {resolveLabel(t, field.labelKey, field.label)}{#if !field.editable} <em>{t('renderer.editable.read_only')}</em>{/if}
                   </span>
                   {#if field.editable}
                     {#if field.type === 'text'}

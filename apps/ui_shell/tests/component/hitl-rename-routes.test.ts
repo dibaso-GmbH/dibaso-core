@@ -15,7 +15,7 @@ const json = (body: unknown) =>
   new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } });
 
 function stubFetch(route: (url: string) => unknown) {
-  const fetch = vi.fn(async (url: string) => json(route(url)));
+  const fetch = vi.fn<typeof globalThis.fetch>(async (url) => json(route(String(url))));
   vi.stubGlobal('fetch', fetch);
   return fetch;
 }
@@ -35,8 +35,8 @@ function render<P extends Record<string, unknown>>(component: never, props: P) {
 
 const posts = (fetch: ReturnType<typeof stubFetch>) =>
   fetch.mock.calls
-    .filter(([, init]) => (init as RequestInit | undefined)?.method === 'POST')
-    .map(([url, init]) => [url, JSON.parse(String((init as RequestInit).body))]);
+    .filter(([, init]) => init?.method === 'POST')
+    .map(([url, init]) => [url, JSON.parse(String(init?.body))]);
 
 beforeAll(() => hydrateI18n({ locale: 'en-US', bundle: catalog('en') }));
 
@@ -47,7 +47,7 @@ afterEach(() => {
 
 describe('BUG-12 HITL routes', () => {
   it('agent proxy forwards to agent-api', async () => {
-    const fetch = vi.fn(async () => json([]));
+    const fetch = vi.fn<typeof globalThis.fetch>(async () => json([]));
     const url = new URL('http://ui.test/api/backend/agent/v1/examples/master-data/hitl/pending');
     await agentProxy({ fetch, url, params: { path: 'v1/examples/master-data/hitl/pending' }, request: new Request(url), locals: {} } as never);
     expect(fetch.mock.calls[0][0]).toMatch(/:8020\/v1\/examples\/master-data\/hitl\/pending$/);

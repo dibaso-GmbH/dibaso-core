@@ -1,7 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { apiGet, apiPost } from '$lib/api/client';
-  import { t } from '$lib/stores/i18n';
+  import { formatDateTime } from '@dibaso/formatting';
+  import { locale, t } from '$lib/stores/i18n';
 
   interface HitlItem {
     response_id: string;
@@ -53,7 +54,7 @@
         <li class="hitl-card">
           <div class="hitl-meta">
             <strong>{item.payload?.first_name ?? ''} {item.payload?.last_name ?? ''}</strong>
-            <span class="timestamp">{new Date(item.created_at).toLocaleString()}</span>
+            <span class="timestamp">{formatDateTime(item.created_at, $locale)}</span>
           </div>
           {#if item.payload?.street_line}
             <div class="hitl-detail">{item.payload.street_line}</div>

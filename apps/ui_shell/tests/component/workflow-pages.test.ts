@@ -13,7 +13,7 @@ const json = (body: unknown) =>
   new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } });
 
 function serverEvent(params: Record<string, string> = {}) {
-  const fetch = vi.fn(async () => json({ run: { run_id: 'r1' }, tasks: [], events: [] }));
+  const fetch = vi.fn<typeof globalThis.fetch>(async () => json({ run: { run_id: 'r1' }, tasks: [], events: [] }));
   return { fetch, params, locals: { backendAuthHeaders: { 'x-dibaso-tenant-id': 't1' } } };
 }
 
@@ -42,7 +42,7 @@ describe('BUG-11 workflow pages', () => {
     const target = document.body.appendChild(document.createElement('div'));
     const page = mount(WorkflowsPage, {
       target,
-      props: { data: { workflows: [{ workflow_id: 'w1', slug: 'wf', version: '1', enabled: true, source_kind: 'CORE', created_at: '2026-12-08T10:00:00Z' }] } }
+      props: { data: { workflows: [{ workflow_id: 'w1', slug: 'wf', version: '1', enabled: true, source_kind: 'CORE', created_at: '2026-12-08T10:00:00Z' }] } } as never
     });
     expect(target.querySelectorAll('tbody tr').length).toBe(1);
     expect(target.querySelector('a[href*="/runs"]')).toBeNull();
@@ -53,7 +53,7 @@ describe('BUG-11 workflow pages', () => {
     ['WAITING_APPROVAL', 'approve'],
     ['WAITING_INPUT', 'submit']
   ])('%s task posts JSON to /api/backend/v1/workflow-tasks/{id}/%s', async (status, action) => {
-    const fetch = vi.fn(async () => json({ status: 'COMPLETED' }));
+    const fetch = vi.fn<typeof globalThis.fetch>(async () => json({ status: 'COMPLETED' }));
     vi.stubGlobal('fetch', fetch);
     const target = document.body.appendChild(document.createElement('div'));
     const page = mount(RunPage, {

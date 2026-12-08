@@ -89,7 +89,7 @@
     {/if}
 
     <footer class="actions">
-      <button type="button" data-testid="rename-cancel" onclick={onClose} disabled={busy}>{$t('common.cancel')}</button>
+      <button type="button" data-testid="rename-cancel" onclick={onClose} disabled={busy}>{$t('common.action.cancel')}</button>
       <button
         type="button"
         data-testid="rename-commit"

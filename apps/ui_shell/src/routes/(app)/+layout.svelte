@@ -7,7 +7,7 @@
   import { goto } from '$app/navigation';
   import { apiPost, apiGet } from '$lib/api/client';
   import { toRoute } from '$lib/utils/routeResolver';
-  import { t } from '$lib/stores/i18n';
+  import { locale, t } from '$lib/stores/i18n';
 
   let { children } = $props();
 
@@ -104,6 +104,7 @@
       emptyLabel={$t('omnibar.history.empty')}
       {historyItems}
       {showHistory}
+      locale={$locale}
     />
   </div>
   {@render children()}

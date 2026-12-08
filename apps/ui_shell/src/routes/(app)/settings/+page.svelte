@@ -89,9 +89,8 @@
     message = '';
     error = '';
     try {
-      const result = await apiPost('/v1/me/settings/email-change/verify-status', {});
-      const status = result?.status ?? $t('common.unknown');
-      message = $t('page.settings.toast.email_status', { status });
+      const { status } = await apiPost('/v1/me/settings/email-change/verify-status', {});
+      message = $t(`page.settings.toast.email_status_${status}`);
     } catch (e) {
       error = e instanceof Error ? e.message : $t('page.settings.error.email_status');
     }

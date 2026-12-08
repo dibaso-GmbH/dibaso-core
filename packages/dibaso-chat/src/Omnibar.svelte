@@ -1,9 +1,11 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
+  import { formatDateTime } from '@dibaso/formatting';
   export let placeholder = 'Search, command, or chat…'; // i18n-ignore: framework-agnostic default; host overrides via prop
   export let value = '';
   export let historyItems: Array<{ log_id: string; created_at: string; original_query: string }> = [];
   export let showHistory = false;
+  export let locale = 'en-US';
   // Overridable labels — the host passes localized strings; English
   // defaults keep the package usable standalone.
   export let goLabel = 'Go'; // i18n-ignore: framework-agnostic default; host overrides via prop
@@ -57,7 +59,7 @@
             <li>
               <button class="history-item" data-testid="omnibar-history-item" on:click={() => onSelectHistory(item.original_query)}>
                 <span class="query">{item.original_query}</span>
-                <time class="ts">{new Date(item.created_at).toLocaleString()}</time>
+                <time class="ts">{formatDateTime(item.created_at, locale)}</time>
               </button>
             </li>
           {/each}

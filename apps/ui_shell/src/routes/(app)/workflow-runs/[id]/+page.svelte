@@ -1,9 +1,12 @@
 <script lang="ts">
+	import { formatDateTime } from '@dibaso/formatting';
 	import { invalidateAll } from '$app/navigation';
 	import { apiPost } from '$lib/api/client';
-	import { t } from '$lib/stores/i18n';
+	import { locale, t } from '$lib/stores/i18n';
 	let { data } = $props();
 	let error = $state('');
+	const when = (iso: string | null) => (iso ? formatDateTime(iso, $locale) : '—');
+	const status = (value: string) => $t(`ui.workflow.status.${value}`);
 
 	async function act(taskId: string, action: 'approve' | 'submit') {
 		error = '';
@@ -29,11 +32,11 @@
 			<dt>{$t('workflow.run.field.run_id')}</dt>
 			<dd>{data.run.run_id}</dd>
 			<dt>{$t('workflow.run.field.status')}</dt>
-			<dd>{data.run.status}</dd>
+			<dd>{status(data.run.status)}</dd>
 			<dt>{$t('workflow.run.field.started')}</dt>
-			<dd>{data.run.started_at ? new Date(data.run.started_at).toLocaleString() : '—'}</dd>
+			<dd>{when(data.run.started_at)}</dd>
 			<dt>{$t('workflow.run.field.ended')}</dt>
-			<dd>{data.run.ended_at ? new Date(data.run.ended_at).toLocaleString() : '—'}</dd>
+			<dd>{when(data.run.ended_at)}</dd>
 			<dt>{$t('workflow.run.field.trigger')}</dt>
 			<dd>{data.run.trigger_kind}</dd>
 			<dt>{$t('workflow.run.field.revision')}</dt>
@@ -47,7 +50,7 @@
 			<table>
 				<thead>
 					<tr>
-						<th>Node</th>
+						<th>{$t('workflow.run.tasks.col.node')}</th>
 						<th>{$t('workflow.run.tasks.col.status')}</th>
 						<th>{$t('workflow.run.tasks.col.actor')}</th>
 						<th>{$t('workflow.run.tasks.col.attempt')}</th>
@@ -57,14 +60,14 @@
 					</tr>
 				</thead>
 				<tbody>
-					{#each data.tasks as task}
+					{#each data.tasks as task (task.task_id)}
 						<tr>
 							<td>{task.node_key}</td>
-							<td>{task.status}</td>
+							<td>{status(task.status)}</td>
 							<td>{task.actor_kind}</td>
 							<td>{task.attempt}</td>
-							<td>{task.started_at ? new Date(task.started_at).toLocaleString() : '—'}</td>
-							<td>{task.ended_at ? new Date(task.ended_at).toLocaleString() : '—'}</td>
+							<td>{when(task.started_at)}</td>
+							<td>{when(task.ended_at)}</td>
 							<td>
 								{#if task.status === 'WAITING_APPROVAL'}
 									<button type="button" data-testid="task-action" onclick={() => act(task.task_id, 'approve')}>{$t('workflow.task.action.approve')}</button>
@@ -85,15 +88,15 @@
 		<h2>{$t('workflow.run.timeline.title')}</h2>
 		{#if data.events.length > 0}
 			<ul>
-				{#each data.events as event}
+				{#each data.events as event (event.event_id)}
 					<li>
 						<strong>{event.event_type}</strong>
 						{#if event.from_status}
-							{event.from_status} → {event.to_status}
+							{status(event.from_status)} → {status(event.to_status)}
 						{/if}
 						<span class="meta">
-							{new Date(event.created_at).toLocaleString()}
-							{#if event.actor}by {event.actor}{/if}
+							{when(event.created_at)}
+							{#if event.actor}{$t('workflow.run.timeline.by', { actor: event.actor })}{/if}
 						</span>
 					</li>
 				{/each}

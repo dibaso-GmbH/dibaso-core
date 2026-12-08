@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { t } from '$lib/stores/i18n';
+	import { formatDate } from '@dibaso/formatting';
+	import { locale, t } from '$lib/stores/i18n';
 	let { data } = $props();
 </script>
 
@@ -25,9 +26,9 @@
 				<tr>
 					<td>{wf.slug}</td>
 					<td>{wf.version}</td>
-					<td>{wf.enabled ? '✅' : '❌'}</td>
+					<td>{$t(wf.enabled ? 'common.yes' : 'common.no')}</td>
 					<td>{wf.source_kind}</td>
-					<td>{new Date(wf.created_at).toLocaleDateString()}</td>
+					<td>{formatDate(wf.created_at, $locale)}</td>
 				</tr>
 			{/each}
 		</tbody>
