@@ -1,7 +1,7 @@
 # Skill Extractor Swarm
 
 **Audience:** humans and AI agents
-**Last reviewed:** 2026-05-28
+**Last reviewed:** 2026-12-08
 
 ## Purpose
 
@@ -19,9 +19,8 @@ Every extracted capability carries **implementation status**, **phase status**, 
         ▼                           ▼
   ┌──────────┐              ┌──────────────┐
   │  config   │              │  preflight   │  Step 0: Repo cartographer
-  │  loader   │              │  (cached by  │  Discovers components, parses
-  └────┬─────┘              │  git HEAD)   │  ROADMAP.md phases, finds docs
-       │                     └──────┬───────┘
+  │  (YAML)   │              │              │  Discovers components
+  └────┬─────┘              └──────┬───────┘
        │                            │
        ▼                            ▼
   ┌─────────────────────────────────────┐
@@ -76,7 +75,6 @@ python -m scripts.skill_extractor --verbose
 | `--format FORMAT` | `openai_tool_schema` | Output format: `openai_tool_schema`, `anthropic_tool_schema`, `mcp_tool_descriptor` |
 | `--output-dir DIR` | `scripts/skill_extractor/extracted_skills/` | Directory for output files |
 | `--include-planned` | off | Include planned/future capabilities (flagged for review) |
-| `--force-preflight` | off | Force preflight refresh (ignore git HEAD cache) |
 | `--json` | off | Emit schemas + report to stdout as JSON |
 | `--verbose` | off | Show detailed progress, rejections, and flags |
 
@@ -103,7 +101,7 @@ End-to-end walkthrough for extracting all tools in Anthropic/Claude format, revi
 ### 1. Full extraction
 
 ```bash
-python3 -m scripts.skill_extractor --format anthropic_tool_schema --verbose --force-preflight
+python3 -m scripts.skill_extractor --format anthropic_tool_schema --verbose
 ```
 
 Expected output:
@@ -212,12 +210,10 @@ The resulting `claude_tools.json` can be passed directly as the `tools` array in
 
 ### 7. Re-run after code changes
 
-```bash
-# After committing new code (cache auto-invalidates)
-python3 -m scripts.skill_extractor --format anthropic_tool_schema
+Every run scans the working tree, committed or not:
 
-# After uncommitted edits (force cache refresh)
-python3 -m scripts.skill_extractor --format anthropic_tool_schema --force-preflight
+```bash
+python3 -m scripts.skill_extractor --format anthropic_tool_schema
 ```
 
 ## Specialist roles
@@ -226,7 +222,7 @@ python3 -m scripts.skill_extractor --format anthropic_tool_schema --force-prefli
 
 | Role | Purpose |
 |---|---|
-| `repo_cartographer` | Builds the active repo map, discovers components, parses ROADMAP.md phases |
+| `repo_cartographer` | Builds the active repo map, discovers components |
 | `external_service_boundary` | Detects proprietary boundaries, prevents false extraction from scaffolds |
 
 ### Domain (extractors)
@@ -306,13 +302,13 @@ Written to `scripts/skill_extractor/extracted_skills/extraction_report.json`. Co
 
 | Module | Responsibility |
 |---|---|
-| `models.py` | Dataclass models — enums, RawFinding, ClassifiedFinding, ToolSchema, RepoMap, ExtractionReport |
-| `config.py` | YAML config loader — parses roles, policies, phases, scopes from the swarm config |
-| `preflight.py` | Repo cartographer — component discovery, ROADMAP.md phase parsing, source-of-truth doc inventory, git HEAD caching |
+| `models.py` | Dataclass models — enums, RawFinding, ClassifiedFinding, ToolSchema, RepoMap, catalog entries |
+| `preflight.py` | Repo cartographer — component discovery and git HEAD |
 | `scanner.py` | AST extraction — Python (routes, tools, models, exports) + Rust (#[pyfunction], #[pymethods]) |
 | `policy.py` | Safety policy — blocklist enforcement, classification, labeling |
-| `emitter.py` | Schema formatting — OpenAI/Anthropic/MCP output, report serialization |
-| `__main__.py` | CLI orchestrator — 6-step pipeline |
+| `emitter.py` | Schema formatting — OpenAI/Anthropic/MCP output |
+| `component_catalog.py`, `resource_catalog.py`, `prompt_catalog.py` | Catalog generators |
+| `__main__.py` | CLI orchestrator — reads the YAML config, runs the pipeline, writes report, catalogs and source map |
 
 ## Dependencies
 
@@ -336,31 +332,21 @@ When the repo evolves, the extractor may need updates. Here is a checklist:
 2. Set accurate `target_files` globs following the `apps/<name>/src/<name>/` and `libs/<name>/src/<name>/` conventions.
 3. The pipeline will pick it up automatically — no Python code changes needed.
 
-### When the ROADMAP.md format changes
-
-- The phase parser in `preflight.py` (`_parse_phase_status`) matches `### Phase X ...` headings followed by `**Status:** emoji text`. If the heading or status format changes, update the regex.
-
 ### When scaffold apps become real implementations
 
-- Remove the app name from `_SCAFFOLD_APPS` in `policy.py` so its findings are no longer flagged for human review.
+- Remove the app name from `SCAFFOLD_APPS` in `policy.py` so its findings are no longer flagged for human review.
 
 ### When the extraction policy evolves
 
-- Blocklist paths: update `_BLOCKLIST_PATH_PATTERNS` in `policy.py`.
+- Blocklist paths: update `_BLOCKLIST` in `policy.py`.
 - Future-phase keywords: update `_FUTURE_KEYWORDS` in `policy.py`.
-- Human-review patterns: update `_HUMAN_REVIEW_SQL` or add new patterns in `policy.py`.
+- Human-review patterns: update `_SQL_MUTATION` or add new patterns in `policy.py`.
 
 ### When new output formats are needed
 
-- Add a new formatter function in `emitter.py` following the pattern of `format_openai`, `format_anthropic`, `format_mcp`.
-- Register it in `_FORMATTERS`.
-- Add it to the CLI `--format` choices in `__main__.py`.
-
-### Cache invalidation
-
-The preflight caches results in `.skill_extractor_cache.json` keyed by git HEAD. Use `--force-preflight` to bypass the cache when debugging or after manual file changes that didn't involve a commit.
+- Add the format name to `FORMATS` and its shape to `format_schema` in `emitter.py`.
 
 ## Related docs
 
 - `scripts/verify_skill_registry.py` — freshness checker for extracted skills
-- `ROADMAP.md` — phase status referenced during extraction
+- `ROADMAP.md` — phase status (the component phases in `component_catalog.py` follow it)

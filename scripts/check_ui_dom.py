@@ -1,92 +1,68 @@
 #!/usr/bin/env python3
-"""Live-stack UI DOM probe — curl + HTMLParser based.
+"""Live-stack SSR probe: fetch UI pages and count data-testid attributes on real elements (html.parser).
 
-This is the *live* complement to the Vitest SSR smoke suite at
-``apps/ui_shell/tests/component/ssr-smoke.test.ts``. The Vitest suite
-exercises components in isolation via Svelte 5's ``svelte/server``
-``render()`` and proves the components emit the right testid hooks.
-This script proves the *running stack* (SvelteKit + core_api) ships
-those hooks to the browser by fetching the actual HTTP response and
-parsing the HTML.
+Evidence for SSR-rendered structure only (mode toggle, action buttons, links), not for hydration or
+client-only behaviour; use Playwright (tests/e2e/ui/) for that. See
+docs/agents/skills/ui_rendering_verification.md.
 
-Why not just curl + grep? Because grep cannot distinguish a testid in a
-script tag from one in the live DOM. ``html.parser`` walks the tree
-and counts attributes on real elements only.
+    .venv/bin/python3 scripts/check_ui_dom.py [--base-url http://127.0.0.1:4173]
 
-Why not Playwright? Playwright is the right tool but requires
-``npx playwright install chromium`` (~120 MB) and a browser launchable
-under CI. This script is a zero-install fallback that produces
-*partial* DOM evidence — enough to claim "the SSR response contains
-the expected hooks" but **not** enough to claim "the page hydrated and
-the grid filled with data". For that, use Playwright
-(``tests/e2e/ui/ui_smoke.spec.ts``).
-
-Per docs/agents/skills/ui_rendering_verification.md this script counts
-as evidence for SSR-rendered structural claims (mode toggle, action
-buttons, navigation links). It does NOT count as evidence for
-client-only behaviour (AG-Grid rows, $effect-driven fetches, dialog
-state transitions). Be honest about which lane each assertion lives in.
-
-Usage::
-
-    .venv/bin/python3 scripts/check_ui_dom.py
-    .venv/bin/python3 scripts/check_ui_dom.py --base-url http://127.0.0.1:4173
-
-Exits 0 on success, 1 on any probe failure, 2 if the stack is
-unreachable (so CI can distinguish "stack down" from "real regression").
+Exit 0 all probes pass, 1 a probe failed, 2 the UI shell is unreachable.
 """
-
-from __future__ import annotations
 
 import argparse
 import sys
 import urllib.error
 import urllib.request
-from collections.abc import Iterable
+from collections import Counter
 from html.parser import HTMLParser
+
+PROBES = [
+    (
+        "/e/customer/list",
+        "customer list (SSR shell)",
+        ["list-header", "mode-badge", "toggle-mode", "create-new"],
+    ),
+    (
+        "/e/customer/list?mode=edit",
+        "customer list (edit mode)",
+        ["list-header", "mode-badge", "toggle-mode"],
+    ),
+]
 
 
 class TestIdCounter(HTMLParser):
-    """Counts ``data-testid`` attribute values across all elements."""
-
     def __init__(self) -> None:
         super().__init__()
-        self.counts: dict[str, int] = {}
-        self.prefix_counts: dict[str, int] = {}
+        self.counts: Counter[str] = Counter()
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        for name, value in attrs:
-            if name == "data-testid" and value:
-                self.counts[value] = self.counts.get(value, 0) + 1
-                # Also bucket by leading prefix up to the first dash.
-                prefix = value.split("-", 1)[0]
-                self.prefix_counts[prefix] = self.prefix_counts.get(prefix, 0) + 1
+        self.counts.update(value for name, value in attrs if name == "data-testid" and value)
 
 
-def fetch(url: str, *, timeout: float = 10.0) -> tuple[int, str]:
+def fetch(url: str) -> tuple[int, str]:
+    """(status, body); status -1 when unreachable."""
     try:
-        with urllib.request.urlopen(url, timeout=timeout) as r:
+        with urllib.request.urlopen(url, timeout=10.0) as r:
             return r.status, r.read().decode("utf-8", errors="replace")
     except urllib.error.HTTPError as e:
-        return e.code, e.read().decode("utf-8", errors="replace") if hasattr(e, "read") else ""
+        return e.code, e.read().decode("utf-8", errors="replace")
     except (urllib.error.URLError, ConnectionResetError) as e:
         return -1, str(e)
 
 
-def probe(base_url: str, path: str, must_have: Iterable[str]) -> tuple[bool, str]:
-    url = f"{base_url.rstrip('/')}{path}"
-    status, body = fetch(url)
+def probe(base_url: str, path: str, must_have: list[str]) -> tuple[bool, str]:
+    status, body = fetch(f"{base_url.rstrip('/')}{path}")
     if status == -1:
         return False, f"UNREACHABLE: {body}"
     if status >= 400:
         return False, f"HTTP {status}"
     parser = TestIdCounter()
     parser.feed(body)
-    missing = [tid for tid in must_have if parser.counts.get(tid, 0) == 0]
+    missing = [tid for tid in must_have if not parser.counts[tid]]
     if missing:
-        details = ", ".join(missing)
-        present = sorted(parser.counts.keys())[:8]
-        return False, f"missing testid(s): {details} (present sample: {present})"
+        sample = sorted(parser.counts)[:8]
+        return False, f"missing testid(s): {', '.join(missing)} (present sample: {sample})"
     found = {tid: parser.counts[tid] for tid in must_have}
     return True, f"HTTP {status} testids={found}"
 
@@ -94,39 +70,16 @@ def probe(base_url: str, path: str, must_have: Iterable[str]) -> tuple[bool, str
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--base-url", default="http://127.0.0.1:4173")
-    args = ap.parse_args()
-
-    base = args.base_url
-
-    # Pre-flight: is the SvelteKit shell up at all?
-    status, _ = fetch(f"{base}/")
-    if status == -1:
+    base = ap.parse_args().base_url
+    if fetch(f"{base}/")[0] == -1:
         print(f"UI shell unreachable at {base} — start dev-fast first.", file=sys.stderr)
         return 2
-
-    probes: list[tuple[str, str, list[str]]] = [
-        # path, label, required testids
-        (
-            "/e/customer/list",
-            "customer list (SSR shell)",
-            ["list-header", "mode-badge", "toggle-mode", "create-new"],
-        ),
-        (
-            "/e/customer/list?mode=edit",
-            "customer list (edit mode)",
-            ["list-header", "mode-badge", "toggle-mode"],
-        ),
-    ]
-
     failures = 0
-    for path, label, ids in probes:
+    for path, label, ids in PROBES:
         ok, detail = probe(base, path, ids)
-        marker = "PASS" if ok else "FAIL"
-        print(f"[{marker}] {label} {path} — {detail}")
-        if not ok:
-            failures += 1
-
-    return 0 if failures == 0 else 1
+        print(f"[{'PASS' if ok else 'FAIL'}] {label} {path} — {detail}")
+        failures += not ok
+    return 1 if failures else 0
 
 
 if __name__ == "__main__":

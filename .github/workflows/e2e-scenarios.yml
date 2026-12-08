@@ -1,13 +1,6 @@
-# End-to-end scenario runner — see _devel/080_e2e_scenario_test_plan.yaml
-# and _devel/110_repo_quality_governance_plan.yaml P2.
-#
-# Boots dev-fast, configures the vLLM mock provider so the AI scenarios
-# can run without GPU, executes tests/e2e/run_scenarios.py, and uploads
-# tests/e2e/last_run.json as a CI artifact.
-#
-# Manual runs only (plan 181 P0-S1, $0 compute budget) until regular CI is
-# green. Marked `continue-on-error` during the bring-up window.
-
+# End-to-end scenarios, manual runs only (plan 181 P0-S1): boots dev-fast with the vLLM mock provider, runs
+# tests/e2e/run_scenarios.py and the UI DOM probes, uploads last_run.json and the Playwright report.
+# Chromium runs as the CI user; Playwright target URLs come only from playwright.config.ts, never from PR input.
 name: e2e-scenarios
 
 on:
@@ -20,7 +13,7 @@ jobs:
   scenarios:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    continue-on-error: true   # remove once suite is stable (see plan 110 P2)
+    continue-on-error: true
 
     env:
       DIBASO_AI_DEMO_MOCK: "1"
@@ -44,14 +37,11 @@ jobs:
         uses: astral-sh/setup-uv@0c5e2b8115b80b4c7c5ddf6ffdd634974642d182  # v5.4.1
 
       - name: Sync workspace
-        run: uv sync --frozen || uv sync
+        run: uv sync --frozen
 
       - name: Boot dev-fast stack
         run: |
-          cp .env.example .env || true
-          # Plan 120 P9 — print cold-boot elapsed seconds so CI logs
-          # surface dev-fast bring-up regressions (grep marker:
-          # `dev-fast-up-elapsed=`).
+          cp .env.example .env
           START_TS=$(date +%s)
           ./scripts/dev_fast_up.sh
           END_TS=$(date +%s)
@@ -96,30 +86,24 @@ jobs:
           path: tests/e2e/last_run.json
           if-no-files-found: warn
 
-      # ── UI DOM probes (plan 110 P6 + plan 120 P3) ────────────────────
-      # Run AFTER scenarios pass so we know the stack is healthy. Two
-      # tiers of evidence:
-      #   1. Curl + HTMLParser (zero-install, SSR-shell evidence).
-      #   2. Playwright (browser, client-only evidence — grid rows,
-      #      hydration, dialog interaction).
       - name: Curl-based DOM probe
         if: success()
         continue-on-error: true
         run: .venv/bin/python scripts/check_ui_dom.py
 
-      - name: Set up Node 20
+      - name: Set up Node 22
         if: success()
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0
         with:
-          node-version: "20"
+          node-version: "22"
 
       - name: Install pnpm
         if: success()
-        run: corepack enable && corepack prepare pnpm@latest --activate
+        run: corepack enable
 
       - name: Install pnpm deps
         if: success()
-        run: pnpm install --frozen-lockfile || pnpm install
+        run: pnpm install --frozen-lockfile
 
       - name: Install Playwright Chromium
         if: success()
@@ -130,20 +114,14 @@ jobs:
       - name: Fallback to system google-chrome if Playwright install failed
         if: steps.pw_install.outcome == 'failure'
         run: |
-          echo "Plan 120 P9 — playwright chromium install failed; "\
-               "falling back to apt google-chrome via DIBASO_PW_CHANNEL=chrome."
           sudo apt-get update -y && sudo apt-get install -y google-chrome-stable || true
           echo "DIBASO_PW_CHANNEL=chrome" >> "$GITHUB_ENV"
 
-      # SECURITY: chromium runs as the CI user. Playwright spec files
-      # must never load arbitrary URLs from PR-provided env. All target
-      # URLs live in playwright.config.ts and resolve to
-      # DIBASO_UI_BASE_URL (default 127.0.0.1:4173).
       - name: Run Playwright DOM suite
         if: success()
         continue-on-error: true
         env:
-          DIBASO_SKIP_ENSURE: "1"   # dev-fast already up from earlier step
+          DIBASO_SKIP_ENSURE: "1"
         run: pnpm exec playwright test --config playwright.config.ts
 
       - name: Upload Playwright report

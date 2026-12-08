@@ -10,12 +10,11 @@ from scripts.skill_extractor.component_catalog import (
     _determine_phase,
     _determine_scope,
     _determine_status,
-    _read_readme_purpose,
     _validation_command,
     generate_component_catalog,
 )
-from scripts.skill_extractor.config import SwarmConfig
 from scripts.skill_extractor.models import ComponentInfo, RepoMap
+from scripts.skill_extractor.resource_catalog import first_paragraph
 
 
 def _make_comp(name: str, kind: str, **kwargs) -> ComponentInfo:
@@ -26,35 +25,26 @@ def _make_comp(name: str, kind: str, **kwargs) -> ComponentInfo:
         has_readme=kwargs.get("has_readme", False),
         has_agent_checklist=kwargs.get("has_agent_checklist", False),
         has_source=kwargs.get("has_source", False),
-        source_files=kwargs.get("source_files", []),
     )
 
 
 def _make_repo_map(components: list[ComponentInfo]) -> RepoMap:
-    return RepoMap(
-        git_head="abc123",
-        components=components,
-        phase_status={"phase_0": "signed_off", "phase_1": "signed_off"},
-    )
-
-
-def _make_config() -> SwarmConfig:
-    return SwarmConfig(name="test", version="1.0.0", description="test")
+    return RepoMap(git_head="abc123", components=components)
 
 
 class TestReadmePurpose:
     def test_extracts_first_paragraph(self, tmp_path):
         readme = tmp_path / "README.md"
         readme.write_text("# My Lib\n\nDoes stuff.\n\nMore details here.\n")
-        assert _read_readme_purpose(readme) == "Does stuff."
+        assert first_paragraph(readme) == "Does stuff."
 
     def test_empty_readme(self, tmp_path):
         readme = tmp_path / "README.md"
         readme.write_text("# My Lib\n\n")
-        assert _read_readme_purpose(readme) == ""
+        assert first_paragraph(readme) == ""
 
     def test_missing_readme(self, tmp_path):
-        assert _read_readme_purpose(tmp_path / "README.md") == ""
+        assert first_paragraph(tmp_path / "README.md") == ""
 
 
 class TestDetermineScope:
@@ -140,9 +130,7 @@ class TestAllComponentKinds:
             _make_comp("customer_notes", "example", has_source=True),
             _make_comp("postgres", "infra", has_source=True),
         ]
-        repo_map = _make_repo_map(components)
-        config = _make_config()
-        entries = generate_component_catalog(repo_map, config, tmp_path)
+        entries = generate_component_catalog(_make_repo_map(components), tmp_path)
         assert len(entries) == 6
         types = {e.component_type for e in entries}
         assert types == {"app", "lib", "package", "crate", "example", "infra"}
@@ -157,7 +145,5 @@ class TestRealRepo:
         from scripts.skill_extractor.preflight import run_preflight
 
         repo_root = Path.cwd()
-        repo_map = run_preflight(repo_root)
-        config = _make_config()
-        entries = generate_component_catalog(repo_map, config, repo_root)
+        entries = generate_component_catalog(run_preflight(repo_root), repo_root)
         assert len(entries) >= 15, f"Expected >= 15 components, got {len(entries)}"

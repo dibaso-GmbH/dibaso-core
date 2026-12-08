@@ -1,96 +1,76 @@
-# ==========================================================
-# Global options
-# ==========================================================
+# TLS-terminating reverse proxy: one wildcard site for *.DIBASO_DOMAIN, TLS_MODE static (mounted wildcard cert) or dynamic (ACME DNS-01).
 {
-    # auto_https is off because we explicitly configure tls per site block.
-    # In static mode we use mkcert/offline certs; in dynamic mode we configure
-    # DNS-01 via the tls_dynamic snippet. Either way Caddy should not attempt
-    # its default ACME flow.
-    auto_https off
+	auto_https disable_redirects
 }
 
-# ==========================================================
-# TLS SNIPPETS — selected at parse time via import tls_{env.TLS_MODE}
-# ==========================================================
-
-# --- Dynamic: Let's Encrypt via DNS-01 ---
-(tls_dynamic) {
-    tls {
-        dns {env.DNS_PROVIDER} {env.DNS_API_TOKEN}
-    }
-}
-
-# --- Static: offline/commercial/mkcert certificates ---
 (tls_static) {
-    tls /certs/local/{args[0]}.crt /certs/local/{args[0]}.key
+	tls /certs/local/{$DIBASO_DOMAIN}.crt /certs/local/{$DIBASO_DOMAIN}.key
 }
 
-# ==========================================================
-# HTTP → HTTPS redirect (all hostnames)
-# ==========================================================
-http://*.{env.DIBASO_DOMAIN} {
-    redir https://{host}{uri} permanent
+(tls_dynamic) {
+	tls {
+		import dns_{$DNS_PROVIDER}
+	}
 }
 
-# ==========================================================
-# MAIN WILDCARD BLOCK — per-service routing
-# ==========================================================
-*.{env.DIBASO_DOMAIN} {
-    import tls_{env.TLS_MODE} {host}
-    encode gzip zstd
+(dns_hetzner) {
+	dns hetzner {env.DNS_API_TOKEN}
+}
 
-    @app host app.{env.DIBASO_DOMAIN}
-    handle @app {
-        reverse_proxy ui-shell:4173
-    }
+(dns_scaleway) {
+	dns scaleway {
+		secret_key {env.DNS_API_TOKEN}
+		organization_id {env.SCW_ORGANIZATION_ID}
+	}
+}
 
-    @auth host auth.{env.DIBASO_DOMAIN}
-    handle @auth {
-        reverse_proxy keycloak:8080 {
-            header_up X-Forwarded-Proto https
-            header_up X-Forwarded-Host {host}
-            header_up X-Forwarded-Port 443
-        }
-    }
+(proxied) {
+	reverse_proxy {args[0]} {
+		header_up X-Forwarded-Proto https
+		header_up X-Forwarded-Host {host}
+		header_up X-Forwarded-Port 443
+	}
+}
 
-    @api host api.{env.DIBASO_DOMAIN}
-    handle @api {
-        reverse_proxy core-api:8010 {
-            header_up X-Forwarded-Proto https
-            header_up X-Forwarded-Host {host}
-            header_up X-Forwarded-Port 443
-        }
-    }
+http://*.{$DIBASO_DOMAIN} {
+	redir https://{host}{uri} permanent
+}
 
-    @agent host agent.{env.DIBASO_DOMAIN}
-    handle @agent {
-        reverse_proxy agent-api:8020 {
-            header_up X-Forwarded-Proto https
-            header_up X-Forwarded-Host {host}
-            header_up X-Forwarded-Port 443
-        }
-    }
+*.{$DIBASO_DOMAIN} {
+	import tls_{$TLS_MODE}
+	encode gzip zstd
 
-    @mcp host mcp.{env.DIBASO_DOMAIN}
-    handle @mcp {
-        reverse_proxy mcp-server:8030 {
-            header_up X-Forwarded-Proto https
-            header_up X-Forwarded-Host {host}
-            header_up X-Forwarded-Port 443
-        }
-    }
+	@app host app.{$DIBASO_DOMAIN}
+	handle @app {
+		reverse_proxy ui-shell:4173
+	}
 
-    @knowledge host knowledge.{env.DIBASO_DOMAIN}
-    handle @knowledge {
-        reverse_proxy knowledge-service:8040 {
-            header_up X-Forwarded-Proto https
-            header_up X-Forwarded-Host {host}
-            header_up X-Forwarded-Port 443
-        }
-    }
+	@auth host auth.{$DIBASO_DOMAIN}
+	handle @auth {
+		import proxied keycloak:8080
+	}
 
-    # Fallback: return 421 for unrecognized subdomains
-    handle {
-        respond "Unknown host" 421
-    }
+	@api host api.{$DIBASO_DOMAIN}
+	handle @api {
+		import proxied core-api:8010
+	}
+
+	@agent host agent.{$DIBASO_DOMAIN}
+	handle @agent {
+		import proxied agent-api:8020
+	}
+
+	@mcp host mcp.{$DIBASO_DOMAIN}
+	handle @mcp {
+		import proxied mcp-server:8030
+	}
+
+	@knowledge host knowledge.{$DIBASO_DOMAIN}
+	handle @knowledge {
+		import proxied enterprise-core-gateway:8040
+	}
+
+	handle {
+		respond "Unknown host" 421
+	}
 }

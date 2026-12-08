@@ -1,5 +1,6 @@
+//! Structured log record serialised as one JSON line; `payload` and `exc_info` are omitted when absent.
+
 use serde::Serialize;
-use serde_json::json;
 
 #[derive(Serialize)]
 pub struct LogRecord<'a> {
@@ -25,5 +26,5 @@ pub struct LogRecord<'a> {
 }
 
 pub fn format_json_log(record: &LogRecord) -> String {
-    serde_json::to_string(record).unwrap()
+    serde_json::to_string(record).expect("a log record always serialises")
 }

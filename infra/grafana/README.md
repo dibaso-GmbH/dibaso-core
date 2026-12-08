@@ -16,7 +16,7 @@ This directory contains Grafana dashboard definitions for the framework's local 
 
 ## How dashboards are provisioned
 
-Dashboards are provisioned automatically when the Grafana container starts as part of the `full` compose profile. The compose stack mounts this directory into Grafana's provisioning path.
+They are not provisioned yet: the `full` compose profile mounts this directory at `/var/lib/grafana/dashboards`, but no dashboard provider or Prometheus datasource is configured. Add a Prometheus datasource (`http://prometheus:9090`, set as default) and import the JSON files by hand.
 
 To start Grafana locally:
 
@@ -26,7 +26,7 @@ docker compose -f compose/docker-compose.yml --profile full up -d grafana
 
 ## Relationship to observability plan
 
-These dashboards visualize the metrics exported by the OpenTelemetry Collector (`infra/otel/`) and scraped by Prometheus (`infra/prometheus/`). They are part of the observability stack described in `docs/architecture/observability_ai_runtime.md`.
+These dashboards visualize the metrics Prometheus (`infra/prometheus/`) scrapes from each service's `/metrics` endpoint. They are part of the observability stack described in `docs/architecture/observability_ai_runtime.md`.
 
 ## Related docs
 
