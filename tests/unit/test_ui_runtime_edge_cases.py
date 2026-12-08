@@ -24,7 +24,6 @@ from dibaso_ui_runtime import (
     validate_patch,
 )
 from dibaso_ui_runtime.captcha_service import CaptchaChallenge
-from dibaso_ui_runtime.schema_provider import assert_field_known
 
 # ── canonical_json ────────────────────────────────────────────────────
 
@@ -121,14 +120,6 @@ def test_validator_passes_null_value_for_nullable_field() -> None:
 def test_validator_empty_patch_is_noop() -> None:
     schema = _schema({"kind": "regex", "value": "^X$"})
     validate_patch(schema, {})
-
-
-def test_assert_field_known_raises_on_missing() -> None:
-    schema = {"fields": [{"key": "a"}]}
-    assert_field_known(schema, "a")
-    with pytest.raises(AppError) as exc:
-        assert_field_known(schema, "b")
-    assert exc.value.code == "ENTITY_UNKNOWN_FIELD"
 
 
 # ── default_card_view ─────────────────────────────────────────────────

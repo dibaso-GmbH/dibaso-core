@@ -1,6 +1,4 @@
-"""Generic omnibar HTTP surface — plan 120 P6."""
-
-from __future__ import annotations
+"""HTTP surface of the omnibar: history, clear history, resolve."""
 
 from dibaso_common.observability import log_call
 from dibaso_common.security.deps import get_security_context
@@ -9,8 +7,6 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
 
 from .omnibar import OmnibarService
-
-__all__ = ["build_omnibar_router"]
 
 
 class OmnibarRequest(BaseModel):

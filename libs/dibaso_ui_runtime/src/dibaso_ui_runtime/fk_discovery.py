@@ -1,11 +1,4 @@
-"""FK deferrability discovery via pg_constraint.
-
-Used at registration time when a plugin sets pk_rename_enabled=True.
-Discovers every FK pointing at the plugin's table; refuses registration
-if any are not deferrable, unless DIBASO_SKIP_FK_DEFERRABILITY_CHECK=1.
-"""
-
-from __future__ import annotations
+"""FK children of a table from pg_constraint, for PK renames: they must be deferrable, and append-only history tables are never rewritten (old ids resolve through ``ui.entity_identifier_alias``)."""
 
 import logging
 import os
@@ -15,24 +8,8 @@ from dibaso_common.errors import AppError
 from dibaso_common.observability import log_call
 from dibaso_common.optional_deps import asyncpg
 
-__all__ = [
-    "APPEND_ONLY_TABLES",
-    "FkChild",
-    "discover_fk_children",
-    "discover_fk_children_for_rewrite",
-    "ensure_deferrable_fks",
-]
-
 log = logging.getLogger("dibaso.fk_discovery")
 
-# Plan 120 P4 — canonical append-only history tables.
-#
-# These tables hold immutable references that MUST NOT be rewritten by
-# any PK-rename path. Old ids are resolved at read time via
-# ``ui.entity_identifier_alias`` instead. This set is the single source
-# of truth so plugin authors cannot accidentally omit a table from
-# their skip list. Extending this set requires a deliberate review and
-# an accompanying alias-resolution path.
 APPEND_ONLY_TABLES: frozenset[tuple[str, str]] = frozenset(
     {
         ("audit", "event_log"),
@@ -102,13 +79,7 @@ async def discover_fk_children(
 async def discover_fk_children_for_rewrite(
     conn: asyncpg.Connection, parent_schema: str, parent_table: str
 ) -> list[FkChild]:
-    """Like :func:`discover_fk_children`, with append-only tables removed.
-
-    Use this from any PK-rewrite path so the caller cannot accidentally
-    mutate ``audit.event_log`` / ``collab.notification_event`` rows.
-    Old-id resolution for those tables goes through
-    ``ui.entity_identifier_alias`` instead.
-    """
+    """FK children without the append-only history tables; use this from any PK-rewrite path."""
     children = await discover_fk_children(conn, parent_schema, parent_table)
     return [c for c in children if (c.child_schema, c.child_table) not in APPEND_ONLY_TABLES]
 
@@ -117,20 +88,20 @@ async def discover_fk_children_for_rewrite(
 async def ensure_deferrable_fks(
     conn: asyncpg.Connection, parent_schema: str, parent_table: str
 ) -> list[FkChild]:
+    """Raise unless every FK child is deferrable; ``DIBASO_SKIP_FK_DEFERRABILITY_CHECK=1`` only warns."""
     children = await discover_fk_children(conn, parent_schema, parent_table)
-    bypass = os.environ.get("DIBASO_SKIP_FK_DEFERRABILITY_CHECK") == "1"
     bad = [c for c in children if not c.deferrable]
-    if bad and not bypass:
+    if not bad:
+        return children
+    if os.environ.get("DIBASO_SKIP_FK_DEFERRABILITY_CHECK") != "1":
         raise AppError(
-            "PK_RENAME_FK_NOT_DEFERRABLE",
-            meta={"constraint_name": bad[0].constraint_name},
+            "PK_RENAME_FK_NOT_DEFERRABLE", meta={"constraint_name": bad[0].constraint_name}
         )
-    if bad and bypass:
-        log.warning(
-            "FK deferrability check bypassed for %s.%s — %d non-deferrable: %s",
-            parent_schema,
-            parent_table,
-            len(bad),
-            [c.constraint_name for c in bad],
-        )
+    log.warning(
+        "FK deferrability check bypassed for %s.%s — %d non-deferrable: %s",
+        parent_schema,
+        parent_table,
+        len(bad),
+        [c.constraint_name for c in bad],
+    )
     return children

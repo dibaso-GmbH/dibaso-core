@@ -83,7 +83,7 @@ def patched_delete(monkeypatch):
     async def fake_notif(pool, ctx, **kwargs):
         notif_calls.append(kwargs)
 
-    async def fake_discover(*, ctx, conn, principal_table, pk_values, pk_column):
+    async def fake_discover(*, conn, principal_table, pk_values, pk_column):
         return [], {
             "autoDelete": 0,
             "detach": 0,
@@ -261,9 +261,7 @@ async def test_delete_error_messages_fill_their_placeholders(patched_delete, mon
     import dibaso_ui_runtime.delete_service as ds
 
     async def blocked(**_kwargs):
-        node = ds.CascadeNode(
-            "mdm.contract", "mdm.contract", "entity.contract.title_plural", "blocker", 3
-        )
+        node = ds.CascadeNode("mdm.contract", "entity.contract.title_plural", "blocker", 3)
         return [node], {"autoDelete": 0, "detach": 0, "blockers": 3, "historyPreserved": 0}
 
     reg = DeleteEntityRegistration(

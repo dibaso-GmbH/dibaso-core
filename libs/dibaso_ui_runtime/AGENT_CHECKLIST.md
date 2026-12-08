@@ -1,7 +1,7 @@
 # dibaso_ui_runtime — AGENT CHECKLIST
 
 - **Audience:** AI coding agents first, humans second.
-- **Last reviewed:** 2026-05-18
+- **Last reviewed:** 2026-12-08
 
 ## Purpose
 
@@ -49,7 +49,8 @@ generic entity UI runtime. It owns:
 
 ## After making changes
 
-- Run `.venv/bin/python -m pytest libs/dibaso_ui_runtime`.
+- Run `.venv/bin/python -m pytest tests/unit/test_ui_runtime*.py tests/contracts/test_ui_runtime_router.py -q`
+  and, with Docker, `tests/integration/test_ui_runtime*.py tests/integration/test_customer_ui_plugin.py`.
 - Run `ruff` on the package.
 - Confirm every new error code is in both locale files.
 - If you discovered a non-trivial AI error during the work, add an

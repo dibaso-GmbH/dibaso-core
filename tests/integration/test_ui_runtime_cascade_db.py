@@ -23,7 +23,10 @@ async def test_missing_history_table_leaves_the_transaction_usable(pg_pool, tena
     )
     async with rls_connection(pg_pool, ctx) as conn:
         roots, totals = await discover_cascade(
-            ctx=ctx, conn=conn, principal_table="mdm.party", pk_values=[str(uuid.uuid4())]
+            conn=conn,
+            principal_table="mdm.party",
+            pk_values=[str(uuid.uuid4())],
+            pk_column="party_id",
         )
         assert await conn.fetchval("SELECT 1") == 1
     assert roots

@@ -1,21 +1,9 @@
-"""SchemaProvider ABC.
-
-A plugin returns the EntitySchema / ListViewSchema / CardViewSchema /
-RoleProfile artefacts as plain dicts (JSON-compatible). The runtime
-performs only structural checks (presence of ``entity``, ``fields``,
-``primaryKey``); deep validation lives in ``dibaso-ui-contracts`` Zod
-schemas on the TypeScript side.
-"""
-
-from __future__ import annotations
+"""SchemaProvider protocol: a plugin returns its entity schema, list view, card view and role profile as JSON-compatible dicts."""
 
 from typing import Any, Protocol
 
-from dibaso_common.errors import AppError
 from dibaso_common.observability import log_call
 from dibaso_common.security.security_context import SecurityContext
-
-__all__ = ["SchemaProvider"]
 
 
 class SchemaProvider(Protocol):
@@ -32,10 +20,3 @@ class SchemaProvider(Protocol):
 
     @log_call("role_profile")
     async def role_profile(self, ctx: SecurityContext, view_key: str) -> dict[str, Any]: ...
-
-
-def assert_field_known(schema: dict[str, Any], field: str) -> None:
-    """Raise ENTITY_UNKNOWN_FIELD if *field* is not in *schema*."""
-    fields = {f["key"] for f in schema.get("fields", [])}
-    if field not in fields:
-        raise AppError("ENTITY_UNKNOWN_FIELD", meta={"field": field})
