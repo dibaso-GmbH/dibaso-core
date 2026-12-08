@@ -23,7 +23,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "apps/agent_api/src/agent_api/main.py",
-      "line_number": "51",
+      "line_number": "50",
       "kind": "pydantic_model"
     }
   },
@@ -59,7 +59,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "apps/agent_api/src/agent_api/main.py",
-      "line_number": "55",
+      "line_number": "54",
       "kind": "pydantic_model"
     }
   },
@@ -87,7 +87,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/agent_api/src/agent_api/main.py",
-      "line_number": "202",
+      "line_number": "197",
       "kind": "fastapi_route"
     }
   },
@@ -172,10 +172,15 @@
           "n": {
             "type": "integer",
             "description": "Type: int"
+          },
+          "_ctx": {
+            "type": "object",
+            "description": "Type: SecurityContext"
           }
         },
         "required": [
-          "n"
+          "n",
+          "_ctx"
         ]
       }
     },
@@ -656,7 +661,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "apps/agent_api/src/agent_api/ai_runtime_demo.py",
-      "line_number": "26",
+      "line_number": "36",
       "kind": "pydantic_model"
     }
   },
@@ -684,7 +689,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/agent_api/src/agent_api/ai_runtime_demo.py",
-      "line_number": "66",
+      "line_number": "74",
       "kind": "fastapi_route"
     }
   },
@@ -712,7 +717,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/agent_api/src/agent_api/ai_runtime_demo.py",
-      "line_number": "83",
+      "line_number": "89",
       "kind": "fastapi_route"
     }
   },
@@ -2149,7 +2154,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/workflow_api.py",
-      "line_number": "68",
+      "line_number": "69",
       "kind": "fastapi_route"
     }
   },
@@ -2176,7 +2181,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/workflow_api.py",
-      "line_number": "121",
+      "line_number": "122",
       "kind": "fastapi_route"
     }
   },
@@ -2208,7 +2213,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/workflow_api.py",
-      "line_number": "193",
+      "line_number": "194",
       "kind": "fastapi_route"
     }
   },
@@ -2240,7 +2245,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/workflow_api.py",
-      "line_number": "223",
+      "line_number": "224",
       "kind": "fastapi_route"
     }
   },
@@ -2272,7 +2277,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/workflow_api.py",
-      "line_number": "262",
+      "line_number": "263",
       "kind": "fastapi_route"
     }
   },
@@ -2304,7 +2309,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/workflow_api.py",
-      "line_number": "301",
+      "line_number": "302",
       "kind": "fastapi_route"
     }
   },
@@ -2336,7 +2341,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/workflow_api.py",
-      "line_number": "323",
+      "line_number": "324",
       "kind": "fastapi_route"
     }
   },
@@ -2368,7 +2373,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/workflow_api.py",
-      "line_number": "341",
+      "line_number": "342",
       "kind": "fastapi_route"
     }
   },
@@ -2400,7 +2405,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/workflow_api.py",
-      "line_number": "408",
+      "line_number": "409",
       "kind": "fastapi_route"
     }
   },
@@ -2432,7 +2437,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/workflow_api.py",
-      "line_number": "448",
+      "line_number": "449",
       "kind": "fastapi_route"
     }
   },
@@ -2464,7 +2469,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "apps/core_api/src/core_api/workflow_api.py",
-      "line_number": "502",
+      "line_number": "500",
       "kind": "fastapi_route"
     }
   },
@@ -4708,7 +4713,7 @@
     "type": "function",
     "function": {
       "name": "doc_enforcer__dibaso_composition__api__ActivateRequest",
-      "description": "[Data Model \u2014 4 fields]",
+      "description": "[Data Model \u2014 2 fields]",
       "parameters": {
         "type": "object",
         "properties": {
@@ -4717,14 +4722,6 @@
             "description": "Type: str"
           },
           "bundle_version": {
-            "type": "string",
-            "description": "Type: str | None"
-          },
-          "tenant_id": {
-            "type": "string",
-            "description": "Type: str | None"
-          },
-          "activated_by": {
             "type": "string",
             "description": "Type: str | None"
           }
@@ -4768,7 +4765,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_composition/src/dibaso_composition/api.py",
-      "line_number": "42",
+      "line_number": "40",
       "kind": "fastapi_route"
     }
   },
@@ -4796,7 +4793,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_composition/src/dibaso_composition/api.py",
-      "line_number": "61",
+      "line_number": "59",
       "kind": "fastapi_route"
     }
   },
@@ -4834,7 +4831,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_composition/src/dibaso_composition/api.py",
-      "line_number": "79",
+      "line_number": "77",
       "kind": "fastapi_route"
     }
   },
@@ -4867,7 +4864,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_composition/src/dibaso_composition/api.py",
-      "line_number": "101",
+      "line_number": "99",
       "kind": "fastapi_route"
     }
   },
@@ -4895,7 +4892,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_composition/src/dibaso_composition/api.py",
-      "line_number": "115",
+      "line_number": "113",
       "kind": "fastapi_route"
     }
   },

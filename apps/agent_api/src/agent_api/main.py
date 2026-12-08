@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import asyncio
-import os
 from contextlib import asynccontextmanager
 from typing import Any
 
@@ -127,11 +126,7 @@ app.include_router(customer_notes_redesign_router)
 app.include_router(customer_linkedin_redesign_router)
 app.include_router(customer_bundle_redesign_router)
 app.include_router(customer_vendor_bank_accounts_redesign_router)
-
-# Demo endpoints are gated behind DIBASO_ENABLE_DEMO_ENDPOINTS.
-# In production, leave this unset or set to '0' to hide demo routes.
-if os.getenv("DIBASO_ENABLE_DEMO_ENDPOINTS", "1").strip() in {"1", "true", "True"}:
-    app.include_router(ai_runtime_demo_router)
+app.include_router(ai_runtime_demo_router)
 
 
 @app.get("/health")

@@ -15,6 +15,7 @@ from dibaso_common.errors import AppError
 from dibaso_common.observability import log_call, start_named_span
 from dibaso_common.security.deps import get_security_context
 from dibaso_common.security.security_context import SecurityContext
+from dibaso_common.settings import get_setting
 from dibaso_workflows import control as workflow_control
 from dibaso_workflows.compiler import compile as compile_workflow
 from dibaso_workflows.contracts.api import (
@@ -478,17 +479,14 @@ async def retry_task(
 
 
 def _verify_callback_signature(request: TaskCallbackRequest) -> None:
-    """Verify the HMAC signature of a robot callback when a secret is configured.
-
-    The signed message is ``f"{sequence_token}.{kind}"``. If no
-    ``DIBASO_ROBOT_CALLBACK_SECRET`` is set (dev), signature is not required.
-    """
+    """HMAC over ``f"{sequence_token}.{kind}"``; only dev auth mode may run without a secret."""
     import hmac
-    import os
 
-    secret = os.environ.get("DIBASO_ROBOT_CALLBACK_SECRET")
+    secret = get_setting("DIBASO_ROBOT_CALLBACK_SECRET")
     if not secret:
-        return
+        if get_setting("DIBASO_AUTH_MODE", "keycloak").strip().lower() == "dev":
+            return
+        raise AppError("WF_ROBOT_CALLBACK_SIGNATURE_INVALID", meta={"reason": "secret_unset"})
     if not request.signature:
         raise AppError("WF_ROBOT_CALLBACK_SIGNATURE_INVALID", meta={"reason": "missing"})
     message = f"{request.sequence_token}.{request.kind}".encode()
