@@ -105,7 +105,7 @@ The **deterministic zone** (everything inside the dashed box on the diagram abov
 | `executors/`                            | Per-`task_kind` executors (`human_form`, `ai_step`, `system_step`, `agent_tool`, `robot_call`, `external_call`). `get_executor()` raises `AppError("WF_UNKNOWN_TASK_KIND")` for an unregistered kind; the compiler rejects kinds outside `NATIVE_SUPPORTED_TASK_KINDS` with `WF_TASK_KIND_UNSUPPORTED`. |
 | `notifications.py`                      | Indirection to `dibaso_collaboration` — no direct push/email                                     |
 | `launcher.py`                           | `start_workflow_run()`: the single run-start path (definition lookup, idempotency, root task envelope, `RUN_STARTED`) |
-| `control.py`                            | Control-plane operations shared by every surface (core_api REST **and** the MCP server): `start_run` (launcher + collab thread), `approve_task` (segregation of duties, decision record, resume), `reject_task`, `rewind_run`, `resume_run`, `materialize_run`, `recompute_run_status`. Surface-specific policy, such as the MCP approval opt-in ([mcp_task_approval_gate.md](../../docs/architecture/mcp_task_approval_gate.md)), stays in the surface. |
+| `control.py`                            | Control-plane operations shared by every surface (core_api REST **and** the MCP server): `start_run` (launcher + collab thread), `approve_task` (segregation of duties, decision record, resume), `reject_task`, both recording the HITL decision metric, `rewind_run`, `resume_run`, `materialize_run`, `recompute_run_status`. Surface-specific policy, such as the MCP approval opt-in ([mcp_task_approval_gate.md](../../docs/architecture/mcp_task_approval_gate.md)), stays in the surface. |
 
 ---
 
