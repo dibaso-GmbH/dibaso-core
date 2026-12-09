@@ -23,6 +23,15 @@ owner: claude-code session (awaiting user approval)
 defers: "_devel/180_ui_shell_backend_routing_and_branch_sync.yaml (until P2 done)"
 state_2026_12_09: "P0 done (Actions, ruleset with 8 required checks, security stack). Repo public since 2026-12-09, so the P0 budget decision is moot. APACHE_2_0_REMINDER checked that day: no third-party Semgrep rule was ever committed (history holds only .semgrep/rules/python-guardrails.*). P1-P2 done (#88); P3-P7 parked in plan 196."
 
+next_2026_12_09:
+  decision: "User 2026-12-09: no full symbol and reference index of the code, and the skills in docs/agents/skills/ stay. The contract graph grows only by edges that text search and imports cannot see, each one a gate. P4, P6 and the first P8 item leave the parked list of plan 196; P3, P5 and P7 stay parked."
+  order: "P8 query pointer (AGENTS.md, with this amendment) -> P4a -> Q3 -> P4b -> P6"
+  why:
+    - "539 Python files, 59k lines, named imports: text search answers symbol questions here. A full index pays on a frozen codebase where text search is measured to fail; this code changes daily, and every generated index needs a drift gate (LESSONS_LEARNED 2026-12-03, 2026-12-08)."
+    - "Of the 26 LESSONS_LEARNED entries about 7 ask 'who else calls, writes or reads this' (2026-11-23 MCP SQL copy, 2026-12-08 security fix scoped to the audited entry points, 2026-05-29 snapshot nothing reads). The rest are test realism, stale environments, runtime behaviour and design intent, which no graph answers."
+    - "Skills hold intent (which rule, and why); the graph holds facts (who serves, who writes). Neither replaces the other."
+    - "Resolving Python references without type inference (Depends, string dispatch) gives wrong edges, and a wrong edge stated as fact is worse than a gap. References and call hierarchy are left to a language server; none is configured, and that is not part of this plan."
+
 # ─────────────────────────────────────────────────────────────────────────────
 critical_findings:
 
@@ -111,12 +120,18 @@ design:
       check: "A table is written only by modules declared as its owners in topology.yaml."
       would_have_caught: ["MCP tools re-implementing approve/rewind SQL (commit 2dc0515)"]
       current_state: >
-        From read-only grep: workflow.biz_task_instance is written by
-        core_api/workflow_api, job_worker/workflow_jobs, dibaso_workflows
-        control/launcher/scheduler. workflow.biz_workflow_run is also written by
-        dibaso_composition/api. workflow.hitl_request by agent_api, mcp_server
-        and dibaso_examples/ui_action_flows. These go into the baseline; owner
-        declarations are a user decision (Q3).
+        Measured 2026-12-09 on main (5479e33), grep on single-line literal SQL
+        outside tests and alembic. workflow.* is written by 7 files outside
+        libs/dibaso_workflows: core_api/workflow_api (biz_task_instance,
+        biz_workflow_run, biz_workflow_definition), job_worker/workflow_jobs
+        (biz_task_instance, biz_workflow_run; the raw-SQL run creation of plan
+        196 B14), dibaso_composition/api (biz_workflow_run),
+        dibaso_composition/workflow_definitions (biz_workflow_definition),
+        mcp_server/main (hitl_request), dibaso_examples/master_data_chat and
+        ui_action_flows (hitl_request; ui_action_flows also report_job).
+        collab.notification_event and notification_inbox are written by
+        dibaso_collaboration/repository and job_worker/collaboration_jobs.
+        These go into the baseline; owner declarations are a user decision (Q3).
     CG-INFRA-001:
       check: "Every Python service Dockerfile follows the template: COPY crates, COPY Cargo.toml, uv sync --frozen --package <its package>."
       would_have_caught: ["COPY crates fixed in 1 of 6 Dockerfiles; mock using pip (commit e716ba6)"]
@@ -126,6 +141,7 @@ design:
     CG-DOC-001:
       check: "The @mcp.tool() set (AST) == tool names in apps/mcp_server/public_catalog.json == `### <tool>` headings in docs/mcp/tool_catalog.md."
       would_have_caught: ["MCP docs listing 6 of 12 tools (commit d102c7c)"]
+      current_state: "Measured 2026-12-09 on main (5479e33): 12 tools in the code, 12 in public_catalog.json, 12 headings in tool_catalog.md, the same names. No test or script compares them, so the rule starts with an empty baseline."
 
   explicitly_not_covered:  # needs a running system; see P8 / open item O2
     - "Build-time env semantics (VITE_*), CORS"
@@ -288,19 +304,27 @@ phases:  # one commit per phase, one file at a time; nothing run by Claude unles
       - "scripts/contract_graph/extract_packages.py + rules_packages.py"
       - "tests/lint/test_workspace_dependency_closure.py: becomes a thin call into the tool, or is removed (Q2)"
 
-  P4_data_ownership:
-    commit: "feat(contracts): table write ownership (CG-DATA-001)"
-    files:
-      - "scripts/contract_graph/extract_sql_writes.py + rules_data.py"
-      - "contracts/topology.yaml: table owners per Q3; current multi-writers go into the baseline"
+  P4_data_ownership:  # next (next_2026_12_09), in two commits so that the facts do not wait for Q3
+    P4a:
+      commit: "feat(contracts): module -WRITES-> table edges"
+      files:
+        - "scripts/contract_graph/extract_sql_writes.py: INSERT / UPDATE / DELETE targets in Python string literals (AST, so multi-line SQL is read); a non-literal table name is reported, not skipped"
+        - "tests/unit/test_contract_graph.py: fixture cases for the extractor"
+      result: "`query <schema.table>` lists every writer. No rule, no owner, no baseline change."
+    P4b:
+      needs: "Q3"
+      commit: "feat(contracts): table write ownership (CG-DATA-001)"
+      files:
+        - "scripts/contract_graph/rules_data.py"
+        - "contracts/topology.yaml: table owners per Q3; current multi-writers go into the baseline"
 
   P5_infra:
     commit: "feat(contracts): Dockerfile template + compose !reset rules (CG-INFRA-001/002)"
     files: ["scripts/contract_graph/extract_infra.py + rules_infra.py"]
 
-  P6_docs:
+  P6_docs:  # after P4 (next_2026_12_09)
     commit: "feat(contracts): MCP tool catalog consistency (CG-DOC-001)"
-    files: ["scripts/contract_graph/extract_mcp.py + rules_docs.py"]
+    files: ["scripts/contract_graph/extract_mcp.py + rules_docs.py", "tests/unit/test_contract_graph.py: fixture cases"]
 
   P7_ci_and_review:
     commit: "ci: contract-graph required job, graph snapshot freshness, code owners for contracts/"
@@ -312,7 +336,7 @@ phases:  # one commit per phase, one file at a time; nothing run by Claude unles
       - "docs/agents/COMMANDS.md (does not exist yet; CLAUDE.md already points to it): contract-graph commands"
 
   P8_optional_followups:
-    - "Agent use: document read-only `contract_graph query` (e.g. 'who serves /v1/x', 'who writes table y') as the first lookup instead of loading large docs. Research supports small, targeted context over long context files."
+    - "Agent use: document read-only `contract_graph query` (e.g. 'who serves /v1/x', 'who writes table y') as the first lookup instead of loading large docs. Research supports small, targeted context over long context files. Done 2026-12-09 for routes (AGENTS.md, 'Locate code'); tables follow with P4a."
     - "Measured pilot: replay bugs from LESSONS_LEARNED with and without the query tool (only if the user asks for an evaluation)."
     - "Separate plan: make e2e-scenarios and lint-imports required (remove continue-on-error) once CI is green. That covers the runtime class the static graph cannot see."
 
@@ -339,6 +363,7 @@ open_questions:
     or define differently?
   Q4: "Snapshot contracts/graph.json committed (reviewable diffs, freshness check), or CI artifact only (no diffs)? Recommendation: committed."
   Q5: "Should plan 180 stay deferred until P2 is done, as recommended?"
+  Q6: "`contract_graph check` runs in no CI job (P7 is parked), so CG-DATA-001 and CG-DOC-001 would hold only where someone runs them locally. Add the check step of P7 (no snapshot, no CODEOWNERS change) right after P6? Recommendation: yes."
 
 done_when:
   - "P0 completed by the user (Actions enabled, ruleset requiring ci / contract-graph)."

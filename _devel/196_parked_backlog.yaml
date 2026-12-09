@@ -56,7 +56,7 @@ items:
 
   other_plans:
     plan_191: "_devel/191_post_ci_cleanup.yaml: remaining phases and Q4 (see the plan's status)."
-    plan_181: "_devel/181_contract_graph_ci_gates.yaml: P3_packages to P7_ci_and_review (P1, P2 done in #88), P8 optional."
+    plan_181: "_devel/181_contract_graph_ci_gates.yaml: P3_packages, P5_infra, P7_ci_and_review (P1, P2 done in #88), P8 optional. P4 and P6 are scheduled again in that plan (next_2026_12_09)."
     plan_180: "_devel/180_ui_shell_backend_routing_and_branch_sync.yaml: C_unified_approvals, D_demo_workflow_seed (A, B done in #94), open items O1-O3."
     plan_130: "_devel/130_native_vs_temporal.yaml: all phases PROPOSED; heartbeat/sweep part done in B14 (#91)."
     plan_195: "Q3 (freeze ROADMAP phases 3/4/6/7) and Q4 (second flagship) are asked once 181, 191, 192 and 193 are done."
