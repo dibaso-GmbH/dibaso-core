@@ -3,2392 +3,2392 @@
   source_file: apps/agent_api/README.md
   source_line: 0
   source_priority_rank: 4
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: components
   entry_id: apps/core_api
   source_file: apps/core_api/README.md
   source_line: 0
   source_priority_rank: 4
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: components
   entry_id: apps/edge_gateway
   source_file: apps/edge_gateway/README.md
   source_line: 0
   source_priority_rank: 4
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: components
   entry_id: apps/enterprise_core_gateway
   source_file: apps/enterprise_core_gateway/README.md
   source_line: 0
   source_priority_rank: 4
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: components
   entry_id: apps/job_worker
   source_file: apps/job_worker/README.md
   source_line: 0
   source_priority_rank: 4
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: components
   entry_id: apps/mcp_server
   source_file: apps/mcp_server/README.md
   source_line: 0
   source_priority_rank: 4
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: components
   entry_id: apps/mocks
   source_file: ''
   source_line: 0
   source_priority_rank: 4
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: components
   entry_id: apps/ui_shell
   source_file: apps/ui_shell/README.md
   source_line: 0
   source_priority_rank: 4
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: components
   entry_id: crates/dibaso_rust_core
   source_file: crates/dibaso_rust_core/README.md
   source_line: 0
   source_priority_rank: 4
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: components
   entry_id: examples/customer_bundle_extension
   source_file: examples/customer_bundle_extension/README.md
   source_line: 0
   source_priority_rank: 4
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: components
   entry_id: examples/customer_linkedin_extension
   source_file: examples/customer_linkedin_extension/README.md
   source_line: 0
   source_priority_rank: 4
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: components
   entry_id: examples/customer_master_data_pack
   source_file: examples/customer_master_data_pack/README.md
   source_line: 0
   source_priority_rank: 4
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: components
   entry_id: examples/customer_master_data_stewardship
   source_file: examples/customer_master_data_stewardship/README.md
   source_line: 0
   source_priority_rank: 4
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: components
   entry_id: examples/customer_notes_extension
   source_file: examples/customer_notes_extension/README.md
   source_line: 0
   source_priority_rank: 4
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: components
   entry_id: examples/customer_vendor_bank_accounts_extension
   source_file: examples/customer_vendor_bank_accounts_extension/README.md
   source_line: 0
   source_priority_rank: 4
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: components
   entry_id: examples/workflows
   source_file: examples/workflows/README.md
   source_line: 0
   source_priority_rank: 4
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: components
   entry_id: infra/ai
   source_file: infra/ai/README.md
   source_line: 0
   source_priority_rank: 4
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: components
   entry_id: infra/caddy
   source_file: infra/caddy/README.md
   source_line: 0
   source_priority_rank: 4
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: components
   entry_id: infra/garage
   source_file: infra/garage/README.md
   source_line: 0
   source_priority_rank: 4
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: components
   entry_id: infra/grafana
   source_file: infra/grafana/README.md
   source_line: 0
   source_priority_rank: 4
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: components
   entry_id: infra/keycloak
   source_file: infra/keycloak/README.md
   source_line: 0
   source_priority_rank: 4
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: components
   entry_id: infra/otel
   source_file: infra/otel/README.md
   source_line: 0
   source_priority_rank: 4
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: components
   entry_id: infra/postgres
   source_file: infra/postgres/README.md
   source_line: 0
   source_priority_rank: 4
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: components
   entry_id: infra/prometheus
   source_file: infra/prometheus/README.md
   source_line: 0
   source_priority_rank: 4
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: components
   entry_id: libs/dibaso_address
   source_file: libs/dibaso_address/README.md
   source_line: 0
   source_priority_rank: 4
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: components
   entry_id: libs/dibaso_ai_runtime
   source_file: libs/dibaso_ai_runtime/README.md
   source_line: 0
   source_priority_rank: 4
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: components
   entry_id: libs/dibaso_collaboration
   source_file: libs/dibaso_collaboration/README.md
   source_line: 0
   source_priority_rank: 4
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: components
   entry_id: libs/dibaso_common
   source_file: libs/dibaso_common/README.md
   source_line: 0
   source_priority_rank: 4
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: components
   entry_id: libs/dibaso_composition
   source_file: libs/dibaso_composition/README.md
   source_line: 0
   source_priority_rank: 4
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: components
   entry_id: libs/dibaso_enterprise_core_client
   source_file: libs/dibaso_enterprise_core_client/README.md
   source_line: 0
   source_priority_rank: 4
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: components
   entry_id: libs/dibaso_enterprise_core_contracts
   source_file: libs/dibaso_enterprise_core_contracts/README.md
   source_line: 0
   source_priority_rank: 4
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: components
   entry_id: libs/dibaso_examples
   source_file: libs/dibaso_examples/README.md
   source_line: 0
   source_priority_rank: 4
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: components
   entry_id: libs/dibaso_query_catalog
   source_file: libs/dibaso_query_catalog/README.md
   source_line: 0
   source_priority_rank: 4
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: components
   entry_id: libs/dibaso_query_contracts
   source_file: libs/dibaso_query_contracts/README.md
   source_line: 0
   source_priority_rank: 4
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: components
   entry_id: libs/dibaso_query_introspection
   source_file: libs/dibaso_query_introspection/README.md
   source_line: 0
   source_priority_rank: 4
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: components
   entry_id: libs/dibaso_rust_bindings
   source_file: libs/dibaso_rust_bindings/README.md
   source_line: 0
   source_priority_rank: 4
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: components
   entry_id: libs/dibaso_testkit
   source_file: libs/dibaso_testkit/README.md
   source_line: 0
   source_priority_rank: 4
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: components
   entry_id: libs/dibaso_ui_runtime
   source_file: libs/dibaso_ui_runtime/README.md
   source_line: 0
   source_priority_rank: 4
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: components
   entry_id: libs/dibaso_workflows
   source_file: libs/dibaso_workflows/README.md
   source_line: 0
   source_priority_rank: 4
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: components
   entry_id: packages/dibaso-chat
   source_file: packages/dibaso-chat/README.md
   source_line: 0
   source_priority_rank: 4
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: components
   entry_id: packages/dibaso-formatting
   source_file: packages/dibaso-formatting/README.md
   source_line: 0
   source_priority_rank: 4
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: components
   entry_id: packages/dibaso-grid
   source_file: packages/dibaso-grid/README.md
   source_line: 0
   source_priority_rank: 4
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: components
   entry_id: packages/dibaso-ui-contracts
   source_file: packages/dibaso-ui-contracts/README.md
   source_line: 0
   source_priority_rank: 4
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: components
   entry_id: packages/dibaso-ui-renderer
   source_file: packages/dibaso-ui-renderer/README.md
   source_line: 0
   source_priority_rank: 4
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: prompts
   entry_id: add_customer_linkedin
   source_file: docs/agents/examples/add_customer_linkedin_prompt.md
   source_line: 0
   source_priority_rank: 8
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: prompts
   entry_id: add_customer_list_column
   source_file: docs/agents/examples/add_customer_list_column_prompt.md
   source_line: 0
   source_priority_rank: 8
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: prompts
   entry_id: add_customer_notes
   source_file: docs/agents/examples/add_customer_notes_prompt.md
   source_line: 0
   source_priority_rank: 8
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: prompts
   entry_id: add_party_bank_accounts
   source_file: docs/agents/examples/add_party_bank_accounts_prompt.md
   source_line: 0
   source_priority_rank: 8
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: prompts
   entry_id: create_customer_master_data_bundle
   source_file: docs/agents/examples/create_customer_master_data_bundle_prompt.md
   source_line: 0
   source_priority_rank: 8
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: prompts
   entry_id: customer_master_data_stewardship
   source_file: docs/agents/examples/customer_master_data_stewardship_prompt.md
   source_line: 0
   source_priority_rank: 8
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: AGENT_CHECKLIST_INDEX.md
   source_file: AGENT_CHECKLIST_INDEX.md
   source_line: 0
   source_priority_rank: 2
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: README.md
   source_file: README.md
   source_line: 0
   source_priority_rank: 2
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: README_INDEX.md
   source_file: README_INDEX.md
   source_line: 0
   source_priority_rank: 2
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: ROADMAP.md
   source_file: ROADMAP.md
   source_line: 0
   source_priority_rank: 1
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: TECHNICAL_README.md
   source_file: TECHNICAL_README.md
   source_line: 0
   source_priority_rank: 3
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: apps/agent_api/AGENT_CHECKLIST.md
   source_file: apps/agent_api/AGENT_CHECKLIST.md
   source_line: 0
   source_priority_rank: 5
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: apps/agent_api/README.md
   source_file: apps/agent_api/README.md
   source_line: 0
   source_priority_rank: 4
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: apps/core_api/AGENT_CHECKLIST.md
   source_file: apps/core_api/AGENT_CHECKLIST.md
   source_line: 0
   source_priority_rank: 5
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: apps/core_api/README.md
   source_file: apps/core_api/README.md
   source_line: 0
   source_priority_rank: 4
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: apps/edge_gateway/AGENT_CHECKLIST.md
   source_file: apps/edge_gateway/AGENT_CHECKLIST.md
   source_line: 0
   source_priority_rank: 5
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: apps/edge_gateway/README.md
   source_file: apps/edge_gateway/README.md
   source_line: 0
   source_priority_rank: 4
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: apps/enterprise_core_gateway/AGENT_CHECKLIST.md
   source_file: apps/enterprise_core_gateway/AGENT_CHECKLIST.md
   source_line: 0
   source_priority_rank: 5
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: apps/enterprise_core_gateway/README.md
   source_file: apps/enterprise_core_gateway/README.md
   source_line: 0
   source_priority_rank: 4
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: apps/job_worker/AGENT_CHECKLIST.md
   source_file: apps/job_worker/AGENT_CHECKLIST.md
   source_line: 0
   source_priority_rank: 5
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: apps/job_worker/README.md
   source_file: apps/job_worker/README.md
   source_line: 0
   source_priority_rank: 4
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: apps/mcp_server/AGENT_CHECKLIST.md
   source_file: apps/mcp_server/AGENT_CHECKLIST.md
   source_line: 0
   source_priority_rank: 5
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: apps/mcp_server/README.md
   source_file: apps/mcp_server/README.md
   source_line: 0
   source_priority_rank: 4
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: apps/ui_shell/AGENT_CHECKLIST.md
   source_file: apps/ui_shell/AGENT_CHECKLIST.md
   source_line: 0
   source_priority_rank: 5
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: apps/ui_shell/README.md
   source_file: apps/ui_shell/README.md
   source_line: 0
   source_priority_rank: 4
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: docs/agents/agent_extension_contract.json
   source_file: docs/agents/agent_extension_contract.json
   source_line: 0
   source_priority_rank: 8
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: docs/agents/checklists/add_action_workflow.yaml
   source_file: docs/agents/checklists/add_action_workflow.yaml
   source_line: 0
   source_priority_rank: 5
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: docs/agents/checklists/add_bank_account_extension.yaml
   source_file: docs/agents/checklists/add_bank_account_extension.yaml
   source_line: 0
   source_priority_rank: 5
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: docs/agents/checklists/add_field.yaml
   source_file: docs/agents/checklists/add_field.yaml
   source_line: 0
   source_priority_rank: 5
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: docs/agents/checklists/add_view_component.yaml
   source_file: docs/agents/checklists/add_view_component.yaml
   source_line: 0
   source_priority_rank: 5
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: docs/agents/checklists/collaboration_foundation.yaml
   source_file: docs/agents/checklists/collaboration_foundation.yaml
   source_line: 0
   source_priority_rank: 5
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: docs/agents/checklists/compose_bundle.yaml
   source_file: docs/agents/checklists/compose_bundle.yaml
   source_line: 0
   source_priority_rank: 5
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: docs/agents/checklists/skill_registry_generation.yaml
   source_file: docs/agents/checklists/skill_registry_generation.yaml
   source_line: 0
   source_priority_rank: 5
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: docs/agents/extension_playbook.md
   source_file: docs/agents/extension_playbook.md
   source_line: 0
   source_priority_rank: 8
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: docs/architecture/business_workflows.md
   source_file: docs/architecture/business_workflows.md
   source_line: 0
   source_priority_rank: 8
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: docs/architecture/ccf_extension_migrations.md
   source_file: docs/architecture/ccf_extension_migrations.md
   source_line: 0
   source_priority_rank: 8
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: docs/architecture/collaboration_foundation.md
   source_file: docs/architecture/collaboration_foundation.md
   source_line: 0
   source_priority_rank: 8
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: docs/architecture/collaboration_foundation_validation.md
   source_file: docs/architecture/collaboration_foundation_validation.md
   source_line: 0
   source_priority_rank: 8
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: docs/architecture/core_composition_framework.md
   source_file: docs/architecture/core_composition_framework.md
   source_line: 0
   source_priority_rank: 8
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: docs/architecture/ddl_parity_report.md
   source_file: docs/architecture/ddl_parity_report.md
   source_line: 0
   source_priority_rank: 8
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: docs/architecture/enterprise_core_integration.md
   source_file: docs/architecture/enterprise_core_integration.md
   source_line: 0
   source_priority_rank: 8
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: docs/architecture/extension_activation_runtime.md
   source_file: docs/architecture/extension_activation_runtime.md
   source_line: 0
   source_priority_rank: 8
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: docs/architecture/extension_composition_performance.md
   source_file: docs/architecture/extension_composition_performance.md
   source_line: 0
   source_priority_rank: 8
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: docs/architecture/extension_delivery_pipeline.md
   source_file: docs/architecture/extension_delivery_pipeline.md
   source_line: 0
   source_priority_rank: 8
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: docs/architecture/extensions_model.md
   source_file: docs/architecture/extensions_model.md
   source_line: 0
   source_priority_rank: 8
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: docs/architecture/external_services.md
   source_file: docs/architecture/external_services.md
   source_line: 0
   source_priority_rank: 8
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: docs/architecture/github_devops_policy.md
   source_file: docs/architecture/github_devops_policy.md
   source_line: 0
   source_priority_rank: 8
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: docs/architecture/mcp_task_approval_gate.md
   source_file: docs/architecture/mcp_task_approval_gate.md
   source_line: 0
   source_priority_rank: 8
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: docs/architecture/mcp_tool_schemas.md
   source_file: docs/architecture/mcp_tool_schemas.md
   source_line: 0
   source_priority_rank: 8
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: docs/architecture/modular_migrations.md
   source_file: docs/architecture/modular_migrations.md
   source_line: 0
   source_priority_rank: 8
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: docs/architecture/observability_ai_runtime.md
   source_file: docs/architecture/observability_ai_runtime.md
   source_line: 0
   source_priority_rank: 8
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: docs/architecture/phase0_hardening.md
   source_file: docs/architecture/phase0_hardening.md
   source_line: 0
   source_priority_rank: 8
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: docs/architecture/phase0_signoff_blockers.md
   source_file: docs/architecture/phase0_signoff_blockers.md
   source_line: 0
   source_priority_rank: 8
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: docs/architecture/query_catalog.md
   source_file: docs/architecture/query_catalog.md
   source_line: 0
   source_priority_rank: 8
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: docs/architecture/query_generation_policy.md
   source_file: docs/architecture/query_generation_policy.md
   source_line: 0
   source_priority_rank: 8
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: docs/architecture/sql_inventory.md
   source_file: docs/architecture/sql_inventory.md
   source_line: 0
   source_priority_rank: 8
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: docs/architecture/ui_flow_spec.md
   source_file: docs/architecture/ui_flow_spec.md
   source_line: 0
   source_priority_rank: 8
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: docs/architecture/ui_shell_spec.md
   source_file: docs/architecture/ui_shell_spec.md
   source_line: 0
   source_priority_rank: 8
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: examples/customer_bundle_extension/README.md
   source_file: examples/customer_bundle_extension/README.md
   source_line: 0
   source_priority_rank: 4
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: examples/customer_linkedin_extension/README.md
   source_file: examples/customer_linkedin_extension/README.md
   source_line: 0
   source_priority_rank: 4
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: examples/customer_linkedin_extension/extension.manifest.json
   source_file: examples/customer_linkedin_extension/extension.manifest.json
   source_line: 0
   source_priority_rank: 7
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: examples/customer_master_data_pack/README.md
   source_file: examples/customer_master_data_pack/README.md
   source_line: 0
   source_priority_rank: 4
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: examples/customer_master_data_stewardship/README.md
   source_file: examples/customer_master_data_stewardship/README.md
   source_line: 0
   source_priority_rank: 4
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: examples/customer_notes_extension/README.md
   source_file: examples/customer_notes_extension/README.md
   source_line: 0
   source_priority_rank: 4
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: examples/customer_notes_extension/extension.manifest.json
   source_file: examples/customer_notes_extension/extension.manifest.json
   source_line: 0
   source_priority_rank: 7
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: examples/customer_vendor_bank_accounts_extension/README.md
   source_file: examples/customer_vendor_bank_accounts_extension/README.md
   source_line: 0
   source_priority_rank: 4
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: examples/customer_vendor_bank_accounts_extension/extension.manifest.json
   source_file: examples/customer_vendor_bank_accounts_extension/extension.manifest.json
   source_line: 0
   source_priority_rank: 7
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: examples/workflows/README.md
   source_file: examples/workflows/README.md
   source_line: 0
   source_priority_rank: 4
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: libs/dibaso_address/AGENT_CHECKLIST.md
   source_file: libs/dibaso_address/AGENT_CHECKLIST.md
   source_line: 0
   source_priority_rank: 5
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: libs/dibaso_address/README.md
   source_file: libs/dibaso_address/README.md
   source_line: 0
   source_priority_rank: 4
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: libs/dibaso_ai_runtime/AGENT_CHECKLIST.md
   source_file: libs/dibaso_ai_runtime/AGENT_CHECKLIST.md
   source_line: 0
   source_priority_rank: 5
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: libs/dibaso_ai_runtime/README.md
   source_file: libs/dibaso_ai_runtime/README.md
   source_line: 0
   source_priority_rank: 4
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: libs/dibaso_collaboration/AGENT_CHECKLIST.md
   source_file: libs/dibaso_collaboration/AGENT_CHECKLIST.md
   source_line: 0
   source_priority_rank: 5
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: libs/dibaso_collaboration/README.md
   source_file: libs/dibaso_collaboration/README.md
   source_line: 0
   source_priority_rank: 4
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: libs/dibaso_common/AGENT_CHECKLIST.md
   source_file: libs/dibaso_common/AGENT_CHECKLIST.md
   source_line: 0
   source_priority_rank: 5
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: libs/dibaso_common/README.md
   source_file: libs/dibaso_common/README.md
   source_line: 0
   source_priority_rank: 4
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: libs/dibaso_composition/AGENT_CHECKLIST.md
   source_file: libs/dibaso_composition/AGENT_CHECKLIST.md
   source_line: 0
   source_priority_rank: 5
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: libs/dibaso_composition/README.md
   source_file: libs/dibaso_composition/README.md
   source_line: 0
   source_priority_rank: 4
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: libs/dibaso_enterprise_core_client/AGENT_CHECKLIST.md
   source_file: libs/dibaso_enterprise_core_client/AGENT_CHECKLIST.md
   source_line: 0
   source_priority_rank: 5
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: libs/dibaso_enterprise_core_client/README.md
   source_file: libs/dibaso_enterprise_core_client/README.md
   source_line: 0
   source_priority_rank: 4
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: libs/dibaso_enterprise_core_contracts/AGENT_CHECKLIST.md
   source_file: libs/dibaso_enterprise_core_contracts/AGENT_CHECKLIST.md
   source_line: 0
   source_priority_rank: 5
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: libs/dibaso_enterprise_core_contracts/README.md
   source_file: libs/dibaso_enterprise_core_contracts/README.md
   source_line: 0
   source_priority_rank: 4
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: libs/dibaso_examples/AGENT_CHECKLIST.md
   source_file: libs/dibaso_examples/AGENT_CHECKLIST.md
   source_line: 0
   source_priority_rank: 5
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: libs/dibaso_examples/README.md
   source_file: libs/dibaso_examples/README.md
   source_line: 0
   source_priority_rank: 4
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: libs/dibaso_query_catalog/AGENT_CHECKLIST.md
   source_file: libs/dibaso_query_catalog/AGENT_CHECKLIST.md
   source_line: 0
   source_priority_rank: 5
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: libs/dibaso_query_catalog/README.md
   source_file: libs/dibaso_query_catalog/README.md
   source_line: 0
   source_priority_rank: 4
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: libs/dibaso_query_catalog/query_specs/core_inventory.yaml
   source_file: libs/dibaso_query_catalog/query_specs/core_inventory.yaml
   source_line: 0
   source_priority_rank: 7
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: libs/dibaso_query_catalog/query_specs/mdm_location.yaml
   source_file: libs/dibaso_query_catalog/query_specs/mdm_location.yaml
   source_line: 0
   source_priority_rank: 7
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: libs/dibaso_query_catalog/query_specs/mdm_party.yaml
   source_file: libs/dibaso_query_catalog/query_specs/mdm_party.yaml
   source_line: 0
   source_priority_rank: 7
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: libs/dibaso_query_catalog/query_specs/mdm_person.yaml
   source_file: libs/dibaso_query_catalog/query_specs/mdm_person.yaml
   source_line: 0
   source_priority_rank: 7
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: libs/dibaso_query_catalog/query_specs/workflow_hitl.yaml
   source_file: libs/dibaso_query_catalog/query_specs/workflow_hitl.yaml
   source_line: 0
   source_priority_rank: 7
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: libs/dibaso_query_contracts/AGENT_CHECKLIST.md
   source_file: libs/dibaso_query_contracts/AGENT_CHECKLIST.md
   source_line: 0
   source_priority_rank: 5
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: libs/dibaso_query_contracts/README.md
   source_file: libs/dibaso_query_contracts/README.md
   source_line: 0
   source_priority_rank: 4
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: libs/dibaso_query_introspection/AGENT_CHECKLIST.md
   source_file: libs/dibaso_query_introspection/AGENT_CHECKLIST.md
   source_line: 0
   source_priority_rank: 5
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: libs/dibaso_query_introspection/README.md
   source_file: libs/dibaso_query_introspection/README.md
   source_line: 0
   source_priority_rank: 4
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: libs/dibaso_rust_bindings/AGENT_CHECKLIST.md
   source_file: libs/dibaso_rust_bindings/AGENT_CHECKLIST.md
   source_line: 0
   source_priority_rank: 5
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: libs/dibaso_rust_bindings/README.md
   source_file: libs/dibaso_rust_bindings/README.md
   source_line: 0
   source_priority_rank: 4
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: libs/dibaso_testkit/AGENT_CHECKLIST.md
   source_file: libs/dibaso_testkit/AGENT_CHECKLIST.md
   source_line: 0
   source_priority_rank: 5
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: libs/dibaso_testkit/README.md
   source_file: libs/dibaso_testkit/README.md
   source_line: 0
   source_priority_rank: 4
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: libs/dibaso_ui_runtime/AGENT_CHECKLIST.md
   source_file: libs/dibaso_ui_runtime/AGENT_CHECKLIST.md
   source_line: 0
   source_priority_rank: 5
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: libs/dibaso_ui_runtime/README.md
   source_file: libs/dibaso_ui_runtime/README.md
   source_line: 0
   source_priority_rank: 4
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: libs/dibaso_workflows/AGENT_CHECKLIST.md
   source_file: libs/dibaso_workflows/AGENT_CHECKLIST.md
   source_line: 0
   source_priority_rank: 5
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: resources
   entry_id: libs/dibaso_workflows/README.md
   source_file: libs/dibaso_workflows/README.md
   source_line: 0
   source_priority_rank: 4
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: AIChatMessage
   source_file: libs/dibaso_ai_runtime/src/dibaso_ai_runtime/models.py
   source_line: 10
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: AIChatRequest
   source_file: libs/dibaso_ai_runtime/src/dibaso_ai_runtime/models.py
   source_line: 60
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: AIChatResponse
   source_file: libs/dibaso_ai_runtime/src/dibaso_ai_runtime/models.py
   source_line: 78
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: AIDemoRequest
   source_file: apps/agent_api/src/agent_api/ai_runtime_demo.py
   source_line: 36
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: AIStreamChunk
   source_file: libs/dibaso_ai_runtime/src/dibaso_ai_runtime/models.py
   source_line: 90
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: AITaskBudget
   source_file: libs/dibaso_workflows/src/dibaso_workflows/contracts/dsl.py
   source_line: 25
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: AIToolCall
   source_file: libs/dibaso_ai_runtime/src/dibaso_ai_runtime/models.py
   source_line: 27
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: AIToolSpec
   source_file: libs/dibaso_ai_runtime/src/dibaso_ai_runtime/models.py
   source_line: 17
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: AIUsage
   source_file: libs/dibaso_ai_runtime/src/dibaso_ai_runtime/models.py
   source_line: 72
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: ActivateRequest
   source_file: libs/dibaso_composition/src/dibaso_composition/api.py
   source_line: 35
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: AnnotationCreateRequest
   source_file: libs/dibaso_collaboration/src/dibaso_collaboration/contracts.py
   source_line: 58
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: AnnotationResponse
   source_file: libs/dibaso_collaboration/src/dibaso_collaboration/contracts.py
   source_line: 67
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: BundlePromptRequest
   source_file: libs/dibaso_examples/src/dibaso_examples/extension_previews.py
   source_line: 486
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: CapabilityProbeResponse
   source_file: libs/dibaso_enterprise_core_contracts/src/dibaso_enterprise_core_contracts/__init__.py
   source_line: 63
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: CapabilityProbeResult
   source_file: libs/dibaso_common/src/dibaso_common/service_availability/models.py
   source_line: 23
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: CapabilitySet
   source_file: libs/dibaso_enterprise_core_contracts/src/dibaso_enterprise_core_contracts/__init__.py
   source_line: 27
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: CaptchaAnswer
   source_file: libs/dibaso_ui_runtime/src/dibaso_ui_runtime/models.py
   source_line: 12
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: ChatCreateRequest
   source_file: libs/dibaso_examples/src/dibaso_examples/master_data_chat.py
   source_line: 48
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: ChatCreateResponse
   source_file: libs/dibaso_examples/src/dibaso_examples/master_data_chat.py
   source_line: 52
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: ChatRequest
   source_file: apps/agent_api/src/agent_api/main.py
   source_line: 42
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: ChatResolveRequest
   source_file: libs/dibaso_examples/src/dibaso_examples/master_data_chat.py
   source_line: 62
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: ChatResponse
   source_file: apps/agent_api/src/agent_api/main.py
   source_line: 46
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: CircuitPolicy
   source_file: libs/dibaso_ai_runtime/src/dibaso_ai_runtime/models.py
   source_line: 40
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: ColumnCatalogEntry
   source_file: libs/dibaso_query_contracts/src/dibaso_query_contracts/models.py
   source_line: 60
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: CommentCreateRequest
   source_file: libs/dibaso_collaboration/src/dibaso_collaboration/contracts.py
   source_line: 38
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: CommentResponse
   source_file: libs/dibaso_collaboration/src/dibaso_collaboration/contracts.py
   source_line: 45
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: ConcurrencyPolicy
   source_file: libs/dibaso_ai_runtime/src/dibaso_ai_runtime/models.py
   source_line: 46
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: ContactCreateRequest
   source_file: libs/dibaso_examples/src/dibaso_examples/master_data.py
-  source_line: 46
+  source_line: 53
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: ContactCreateResponse
   source_file: libs/dibaso_examples/src/dibaso_examples/master_data.py
-  source_line: 55
+  source_line: 62
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: DeleteCommitRequest
   source_file: libs/dibaso_ui_runtime/src/dibaso_ui_runtime/models.py
   source_line: 21
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: DeletePreviewRequest
   source_file: libs/dibaso_ui_runtime/src/dibaso_ui_runtime/models.py
   source_line: 17
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: DocumentIngestRequest
   source_file: libs/dibaso_enterprise_core_contracts/src/dibaso_enterprise_core_contracts/__init__.py
   source_line: 91
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: DocumentIngestResponse
   source_file: libs/dibaso_enterprise_core_contracts/src/dibaso_enterprise_core_contracts/__init__.py
   source_line: 98
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: Edge
   source_file: libs/dibaso_workflows/src/dibaso_workflows/contracts/dsl.py
   source_line: 110
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: EmailChangeRequest
   source_file: apps/core_api/src/core_api/settings_api.py
   source_line: 70
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: EnterpriseCoreConfig
   source_file: libs/dibaso_enterprise_core_client/src/dibaso_enterprise_core_client/__init__.py
   source_line: 42
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: EventEnvelope
   source_file: libs/dibaso_common/src/dibaso_common/eventing/envelope.py
   source_line: 17
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: EvidenceItem
   source_file: libs/dibaso_enterprise_core_contracts/src/dibaso_enterprise_core_contracts/__init__.py
   source_line: 103
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: EvidenceResponse
   source_file: libs/dibaso_enterprise_core_contracts/src/dibaso_enterprise_core_contracts/__init__.py
   source_line: 111
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: FallbackChain
   source_file: libs/dibaso_ai_runtime/src/dibaso_ai_runtime/models.py
   source_line: 56
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: FallbackTarget
   source_file: libs/dibaso_ai_runtime/src/dibaso_ai_runtime/models.py
   source_line: 51
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: GatewayNode
   source_file: libs/dibaso_workflows/src/dibaso_workflows/contracts/dsl.py
   source_line: 75
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: HealthResponse
   source_file: libs/dibaso_enterprise_core_contracts/src/dibaso_enterprise_core_contracts/__init__.py
   source_line: 21
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: HitlApproveRequest
   source_file: libs/dibaso_examples/src/dibaso_examples/master_data_chat.py
   source_line: 74
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: HitlDecision
   source_file: libs/dibaso_examples/src/dibaso_examples/ui_action_flows.py
   source_line: 48
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: HitlListItem
   source_file: libs/dibaso_examples/src/dibaso_examples/master_data_chat.py
   source_line: 67
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: HitlRejectRequest
   source_file: libs/dibaso_examples/src/dibaso_examples/master_data_chat.py
   source_line: 78
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: InboxItemResponse
   source_file: libs/dibaso_collaboration/src/dibaso_collaboration/contracts.py
   source_line: 81
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: JobRequest
   source_file: apps/job_worker/src/job_worker/contracts.py
   source_line: 66
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: JobResult
   source_file: apps/job_worker/src/job_worker/contracts.py
   source_line: 83
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: ListRequest
   source_file: libs/dibaso_examples/src/dibaso_examples/_customer_sql.py
   source_line: 63
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: OmnibarExecuteRequest
   source_file: libs/dibaso_examples/src/dibaso_examples/ui_action_flows.py
   source_line: 38
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: OmnibarRequest
   source_file: libs/dibaso_ui_runtime/src/dibaso_ui_runtime/omnibar_router.py
   source_line: 12
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: OutputSchemaRef
   source_file: libs/dibaso_workflows/src/dibaso_workflows/contracts/dsl.py
   source_line: 35
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: PlanRequest
   source_file: libs/dibaso_composition/src/dibaso_composition/api.py
   source_line: 30
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: PreferencesPutPayload
   source_file: libs/dibaso_ui_runtime/src/dibaso_ui_runtime/models.py
   source_line: 8
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: PromptRequest
   source_file: libs/dibaso_examples/src/dibaso_examples/extension_previews.py
   source_line: 480
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: PushSubscriptionKeys
   source_file: apps/core_api/src/core_api/push_api.py
   source_line: 45
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: PushSubscriptionRegistration
   source_file: apps/core_api/src/core_api/push_api.py
   source_line: 50
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: PushTestNotificationRequest
   source_file: apps/core_api/src/core_api/push_api.py
   source_line: 60
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: QueryContract
   source_file: libs/dibaso_query_contracts/src/dibaso_query_contracts/models.py
   source_line: 105
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: QuerySpec
   source_file: libs/dibaso_query_contracts/src/dibaso_query_contracts/models.py
   source_line: 88
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: RelationshipCatalogEntry
   source_file: libs/dibaso_query_contracts/src/dibaso_query_contracts/models.py
   source_line: 76
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: RenameBusinessKeyRequest
   source_file: libs/dibaso_ui_runtime/src/dibaso_ui_runtime/models.py
   source_line: 27
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: RenamePkRequest
   source_file: libs/dibaso_ui_runtime/src/dibaso_ui_runtime/models.py
   source_line: 32
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: ReportJobCreate
   source_file: libs/dibaso_examples/src/dibaso_examples/ui_action_flows.py
   source_line: 43
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: RetryPolicy
   source_file: libs/dibaso_ai_runtime/src/dibaso_ai_runtime/models.py
   source_line: 33
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: RetryPolicy
   source_file: libs/dibaso_workflows/src/dibaso_workflows/contracts/dsl.py
   source_line: 9
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: RunRewindRequest
   source_file: libs/dibaso_workflows/src/dibaso_workflows/contracts/api.py
   source_line: 68
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: ScheduleConfig
   source_file: libs/dibaso_workflows/src/dibaso_workflows/contracts/dsl.py
   source_line: 118
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: SearchRequest
   source_file: libs/dibaso_enterprise_core_contracts/src/dibaso_enterprise_core_contracts/__init__.py
   source_line: 71
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: SearchResponse
   source_file: libs/dibaso_enterprise_core_contracts/src/dibaso_enterprise_core_contracts/__init__.py
   source_line: 85
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: SearchResult
   source_file: libs/dibaso_enterprise_core_contracts/src/dibaso_enterprise_core_contracts/__init__.py
   source_line: 77
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: ServiceAvailabilitySnapshot
   source_file: libs/dibaso_common/src/dibaso_common/service_availability/models.py
   source_line: 31
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: ServiceDescriptor
   source_file: libs/dibaso_common/src/dibaso_common/service_availability/models.py
   source_line: 17
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: ServiceVersion
   source_file: libs/dibaso_enterprise_core_contracts/src/dibaso_enterprise_core_contracts/__init__.py
   source_line: 15
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: SettingsPreferencesPatch
   source_file: apps/core_api/src/core_api/settings_api.py
   source_line: 63
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: SubworkflowNode
   source_file: libs/dibaso_workflows/src/dibaso_workflows/contracts/dsl.py
   source_line: 94
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: TaskApproveRequest
   source_file: libs/dibaso_workflows/src/dibaso_workflows/contracts/api.py
   source_line: 54
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: TaskCallbackRequest
   source_file: libs/dibaso_workflows/src/dibaso_workflows/contracts/api.py
   source_line: 78
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: TaskNode
   source_file: libs/dibaso_workflows/src/dibaso_workflows/contracts/dsl.py
   source_line: 54
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: TaskRejectRequest
   source_file: libs/dibaso_workflows/src/dibaso_workflows/contracts/api.py
   source_line: 59
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: TaskRetryRequest
   source_file: libs/dibaso_workflows/src/dibaso_workflows/contracts/api.py
   source_line: 74
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: TaskSubmitRequest
   source_file: libs/dibaso_workflows/src/dibaso_workflows/contracts/api.py
   source_line: 64
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: ThreadCreateRequest
   source_file: libs/dibaso_collaboration/src/dibaso_collaboration/contracts.py
   source_line: 17
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: ThreadResponse
   source_file: libs/dibaso_collaboration/src/dibaso_collaboration/contracts.py
   source_line: 25
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: TimeoutPolicy
   source_file: libs/dibaso_workflows/src/dibaso_workflows/contracts/dsl.py
   source_line: 19
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: TimerNode
   source_file: libs/dibaso_workflows/src/dibaso_workflows/contracts/dsl.py
   source_line: 86
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: ToolBudget
   source_file: libs/dibaso_workflows/src/dibaso_workflows/contracts/dsl.py
   source_line: 42
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: WorkflowDefinitionCreateRequest
   source_file: libs/dibaso_workflows/src/dibaso_workflows/contracts/api.py
   source_line: 10
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: WorkflowDefinitionDSL
   source_file: libs/dibaso_workflows/src/dibaso_workflows/contracts/dsl.py
   source_line: 126
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: WorkflowDefinitionResponse
   source_file: libs/dibaso_workflows/src/dibaso_workflows/contracts/api.py
   source_line: 20
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: WorkflowRunResponse
   source_file: libs/dibaso_workflows/src/dibaso_workflows/contracts/api.py
   source_line: 40
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: WorkflowRunStartRequest
   source_file: libs/dibaso_workflows/src/dibaso_workflows/contracts/api.py
   source_line: 33
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: activate
   source_file: libs/dibaso_composition/src/dibaso_composition/api.py
   source_line: 115
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: add_workflow_comment
   source_file: apps/mcp_server/src/mcp_server/main.py
   source_line: 557
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: ai_demo_chat
   source_file: apps/agent_api/src/agent_api/ai_runtime_demo.py
   source_line: 74
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: ai_demo_stream
   source_file: apps/agent_api/src/agent_api/ai_runtime_demo.py
   source_line: 89
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: approve_hitl
   source_file: libs/dibaso_examples/src/dibaso_examples/master_data_chat.py
   source_line: 287
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: approve_task
   source_file: apps/mcp_server/src/mcp_server/main.py
   source_line: 485
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: approve_task
   source_file: apps/core_api/src/core_api/workflow_api.py
   source_line: 271
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: available_locales
   source_file: libs/dibaso_common/src/dibaso_common/ui_messages/__init__.py
   source_line: 36
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: backfill_phonetic_columns
   source_file: scripts/backfill_phonetic_columns.py
   source_line: 1
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: batch_encode_phonetic
   source_file: libs/dibaso_rust_bindings/src/lib.rs
   source_line: 129
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: bootstrap_local
   source_file: scripts/bootstrap_local.sh
   source_line: 1
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: cancel_run
   source_file: apps/core_api/src/core_api/workflow_api.py
   source_line: 215
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: canonical_json
   source_file: libs/dibaso_rust_bindings/src/lib.rs
   source_line: 164
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: capabilities
   source_file: apps/enterprise_core_gateway/src/enterprise_core_gateway/main.py
   source_line: 96
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: chat
   source_file: apps/agent_api/src/agent_api/main.py
   source_line: 166
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: chat_create_contact
   source_file: libs/dibaso_examples/src/dibaso_examples/master_data_chat.py
   source_line: 85
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: chat_resolve_contact
   source_file: libs/dibaso_examples/src/dibaso_examples/master_data_chat.py
   source_line: 169
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: check_inventory_levels
   source_file: apps/mcp_server/src/mcp_server/main.py
   source_line: 100
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: check_lockfiles
   source_file: scripts/check_lockfiles.py
   source_line: 1
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: clear_owner
   source_file: libs/dibaso_common/src/dibaso_common/error_messages/__init__.py
   source_line: 36
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: clear_owner
   source_file: libs/dibaso_common/src/dibaso_common/ui_messages/__init__.py
   source_line: 49
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: clear_registered_catalogs
   source_file: libs/dibaso_common/src/dibaso_common/ui_messages/__init__.py
   source_line: 45
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: clear_registered_messages
   source_file: libs/dibaso_common/src/dibaso_common/error_messages/__init__.py
   source_line: 32
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: collab_stream
   source_file: apps/core_api/src/core_api/collaboration_api.py
   source_line: 155
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: cpu_demo
   source_file: apps/core_api/src/core_api/main.py
   source_line: 269
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: create_annotation
   source_file: apps/core_api/src/core_api/collaboration_api.py
   source_line: 98
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: create_comment
   source_file: apps/core_api/src/core_api/collaboration_api.py
   source_line: 76
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: create_record
   source_file: libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py
   source_line: 203
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: create_report_job
   source_file: libs/dibaso_examples/src/dibaso_examples/ui_action_flows.py
   source_line: 104
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: create_thread
   source_file: apps/core_api/src/core_api/collaboration_api.py
   source_line: 54
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: create_workflow
   source_file: apps/core_api/src/core_api/workflow_api.py
   source_line: 81
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: customer_bundle_from_prompts
   source_file: libs/dibaso_examples/src/dibaso_examples/extension_previews.py
   source_line: 556
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: customer_bundle_spec
   source_file: libs/dibaso_examples/src/dibaso_examples/extension_previews.py
   source_line: 516
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: customer_commit_create
   source_file: apps/mcp_server/src/mcp_server/main.py
   source_line: 259
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: customer_linkedin_from_prompt
   source_file: libs/dibaso_examples/src/dibaso_examples/extension_previews.py
   source_line: 535
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: customer_linkedin_spec
   source_file: libs/dibaso_examples/src/dibaso_examples/extension_previews.py
   source_line: 504
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: customer_notes_from_prompt
   source_file: libs/dibaso_examples/src/dibaso_examples/extension_previews.py
   source_line: 522
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: customer_notes_spec
   source_file: libs/dibaso_examples/src/dibaso_examples/extension_previews.py
   source_line: 498
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: customer_preview_create
   source_file: apps/mcp_server/src/mcp_server/main.py
   source_line: 203
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: customer_resolve_duplicate
   source_file: apps/mcp_server/src/mcp_server/main.py
   source_line: 322
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: customer_search
   source_file: apps/mcp_server/src/mcp_server/main.py
   source_line: 150
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: customer_vendor_bank_accounts_from_prompt
   source_file: libs/dibaso_examples/src/dibaso_examples/extension_previews.py
   source_line: 546
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: customer_vendor_bank_accounts_spec
   source_file: libs/dibaso_examples/src/dibaso_examples/extension_previews.py
   source_line: 510
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: delete_batch
   source_file: libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py
   source_line: 283
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: delete_preferences
   source_file: libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py
   source_line: 156
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: delete_preview
   source_file: libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py
   source_line: 237
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: delete_record
   source_file: libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py
   source_line: 256
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: dev_fast_up
   source_file: scripts/dev_fast_up.sh
   source_line: 1
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: dev_prereqs_check
   source_file: scripts/dev_prereqs_check.sh
   source_line: 1
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: dev_secure_up
   source_file: scripts/dev_secure_up.sh
   source_line: 1
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: diagnostics_services
   source_file: apps/core_api/src/core_api/main.py
   source_line: 168
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: dismiss
   source_file: apps/core_api/src/core_api/collaboration_api.py
   source_line: 143
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: dispatch
   source_file: apps/edge_gateway/src/edge_gateway/main.py
   source_line: 58
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: download_libpostal_data
   source_file: scripts/download_libpostal_data.sh
   source_line: 1
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: email_change_verify_status
   source_file: apps/core_api/src/core_api/settings_api.py
   source_line: 388
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: encode_cologne
   source_file: libs/dibaso_rust_bindings/src/lib.rs
   source_line: 124
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: encode_metaphone
   source_file: libs/dibaso_rust_bindings/src/lib.rs
   source_line: 119
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: encode_soundex
   source_file: libs/dibaso_rust_bindings/src/lib.rs
   source_line: 114
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: etag_sha256
   source_file: libs/dibaso_rust_bindings/src/lib.rs
   source_line: 169
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: evidence
   source_file: apps/enterprise_core_gateway/src/enterprise_core_gateway/main.py
   source_line: 118
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: generate_local_tls
   source_file: scripts/generate_local_tls.sh
   source_line: 1
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: generate_query_catalog
   source_file: scripts/generate_query_catalog.py
   source_line: 1
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: generate_readme_index
   source_file: scripts/generate_readme_index.py
   source_line: 1
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: generate_unpaid_invoice_report
   source_file: apps/mcp_server/src/mcp_server/main.py
   source_line: 121
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: generate_vapid_keys
   source_file: scripts/generate_vapid_keys.py
   source_line: 1
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: get_bundle
   source_file: libs/dibaso_composition/src/dibaso_composition/api.py
   source_line: 79
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: get_card_view
   source_file: libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py
   source_line: 87
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: get_demo_token
   source_file: scripts/get_demo_token.sh
   source_line: 1
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: get_executor
   source_file: libs/dibaso_workflows/src/dibaso_workflows/executors/__init__.py
   source_line: 29
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: get_inventory
   source_file: apps/core_api/src/core_api/main.py
   source_line: 187
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: get_list_view
   source_file: libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py
   source_line: 76
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: get_locale_config
   source_file: libs/dibaso_common/src/dibaso_common/locale/__init__.py
   source_line: 73
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: get_preferences
   source_file: libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py
   source_line: 131
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: get_public_key
   source_file: apps/core_api/src/core_api/push_api.py
   source_line: 73
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: get_report_job
   source_file: libs/dibaso_examples/src/dibaso_examples/ui_action_flows.py
   source_line: 138
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: get_role_profile
   source_file: libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py
   source_line: 107
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: get_run
   source_file: apps/core_api/src/core_api/workflow_api.py
   source_line: 176
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: get_schema
   source_file: libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py
   source_line: 66
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: get_session
   source_file: libs/dibaso_examples/src/dibaso_examples/session_api.py
   source_line: 13
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: get_session_claims
   source_file: libs/dibaso_examples/src/dibaso_examples/session_api.py
   source_line: 37
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: get_settings
   source_file: apps/core_api/src/core_api/settings_api.py
   source_line: 142
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: get_ui_labels
   source_file: libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py
   source_line: 372
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: get_workflow_status
   source_file: apps/mcp_server/src/mcp_server/main.py
   source_line: 423
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: hitl_approve
   source_file: libs/dibaso_examples/src/dibaso_examples/ui_action_flows.py
   source_line: 165
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: hitl_reject
   source_file: libs/dibaso_examples/src/dibaso_examples/ui_action_flows.py
   source_line: 197
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: import_geonames_aliases
   source_file: scripts/import_geonames_aliases.py
   source_line: 1
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: ingest_document
   source_file: apps/enterprise_core_gateway/src/enterprise_core_gateway/main.py
   source_line: 110
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: issue_captcha
   source_file: libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py
   source_line: 347
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: jaro_winkler
   source_file: libs/dibaso_rust_bindings/src/lib.rs
   source_line: 139
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: language_for_locale
   source_file: libs/dibaso_common/src/dibaso_common/locale/__init__.py
   source_line: 69
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: levenshtein
   source_file: libs/dibaso_rust_bindings/src/lib.rs
   source_line: 134
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: levenshtein_similarity
   source_file: libs/dibaso_rust_bindings/src/lib.rs
   source_line: 144
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: list_annotations
   source_file: apps/core_api/src/core_api/collaboration_api.py
   source_line: 109
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: list_bundles
   source_file: libs/dibaso_composition/src/dibaso_composition/api.py
   source_line: 61
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: list_codes
   source_file: libs/dibaso_common/src/dibaso_common/error_messages/__init__.py
   source_line: 60
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: list_comments
   source_file: apps/core_api/src/core_api/collaboration_api.py
   source_line: 87
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: list_inbox
   source_file: apps/core_api/src/core_api/collaboration_api.py
   source_line: 120
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: list_packages
   source_file: libs/dibaso_composition/src/dibaso_composition/api.py
   source_line: 42
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: list_pending_approvals
   source_file: apps/mcp_server/src/mcp_server/main.py
   source_line: 459
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: list_pending_hitl
   source_file: libs/dibaso_examples/src/dibaso_examples/master_data_chat.py
   source_line: 259
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: list_records
   source_file: libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py
   source_line: 168
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: list_threads
   source_file: apps/core_api/src/core_api/collaboration_api.py
   source_line: 65
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: list_workflows
   source_file: apps/core_api/src/core_api/workflow_api.py
   source_line: 56
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: load_catalog
   source_file: libs/dibaso_common/src/dibaso_common/ui_messages/__init__.py
   source_line: 32
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: mark_read
   source_file: apps/core_api/src/core_api/collaboration_api.py
   source_line: 131
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: merged_catalog
   source_file: libs/dibaso_common/src/dibaso_common/ui_messages/__init__.py
   source_line: 66
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: omnibar_execute
   source_file: libs/dibaso_examples/src/dibaso_examples/ui_action_flows.py
   source_line: 55
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: omnibar_history
   source_file: libs/dibaso_ui_runtime/src/dibaso_ui_runtime/omnibar_router.py
   source_line: 23
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: omnibar_history_clear
   source_file: libs/dibaso_ui_runtime/src/dibaso_ui_runtime/omnibar_router.py
   source_line: 32
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: omnibar_resolve
   source_file: libs/dibaso_ui_runtime/src/dibaso_ui_runtime/omnibar_router.py
   source_line: 39
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: owner_of
   source_file: libs/dibaso_common/src/dibaso_common/error_messages/__init__.py
   source_line: 40
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: owner_of
   source_file: libs/dibaso_common/src/dibaso_common/ui_messages/__init__.py
   source_line: 54
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: ownership_map
   source_file: libs/dibaso_common/src/dibaso_common/ui_messages/__init__.py
   source_line: 58
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: package_release
   source_file: scripts/package_release.py
   source_line: 1
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: parse_accept_language
   source_file: libs/dibaso_common/src/dibaso_common/locale/__init__.py
   source_line: 88
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: patch_record
   source_file: libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py
   source_line: 218
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: plan_bundle
   source_file: libs/dibaso_composition/src/dibaso_composition/api.py
   source_line: 101
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: post_i18n_miss
   source_file: libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py
   source_line: 414
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: project_workflow_events
   source_file: libs/dibaso_rust_bindings/src/lib.rs
   source_line: 212
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: put_preferences
   source_file: libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py
   source_line: 142
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: read_record
   source_file: libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py
   source_line: 179
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: register_catalog
   source_file: libs/dibaso_common/src/dibaso_common/ui_messages/__init__.py
   source_line: 40
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: register_customer_core_capsule
   source_file: libs/dibaso_examples/src/dibaso_examples/__init__.py
   source_line: 18
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: register_messages
   source_file: libs/dibaso_common/src/dibaso_common/error_messages/__init__.py
   source_line: 27
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: register_push_subscription
   source_file: apps/core_api/src/core_api/push_api.py
   source_line: 86
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: register_ui_entities
   source_file: libs/dibaso_examples/src/dibaso_examples/__init__.py
   source_line: 26
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: registered_catalogs
   source_file: libs/dibaso_common/src/dibaso_common/ui_messages/__init__.py
   source_line: 62
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: registered_messages
   source_file: libs/dibaso_common/src/dibaso_common/error_messages/__init__.py
   source_line: 44
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: reject_hitl
   source_file: libs/dibaso_examples/src/dibaso_examples/master_data_chat.py
   source_line: 300
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: reject_task
   source_file: apps/core_api/src/core_api/workflow_api.py
   source_line: 289
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: remove_push_subscription
   source_file: apps/core_api/src/core_api/push_api.py
   source_line: 166
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: rename_business_key
   source_file: libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py
   source_line: 312
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: rename_pk
   source_file: libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py
   source_line: 328
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: request_email_change
   source_file: apps/core_api/src/core_api/settings_api.py
   source_line: 313
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: request_locale
   source_file: libs/dibaso_common/src/dibaso_common/locale/__init__.py
   source_line: 98
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: request_password_reset
   source_file: apps/core_api/src/core_api/settings_api.py
   source_line: 253
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: resolve
   source_file: libs/dibaso_common/src/dibaso_common/ui_messages/__init__.py
   source_line: 75
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: resolve_alias
   source_file: libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py
   source_line: 359
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: resolve_message
   source_file: libs/dibaso_common/src/dibaso_common/error_messages/__init__.py
   source_line: 48
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: retry_task
   source_file: apps/core_api/src/core_api/workflow_api.py
   source_line: 341
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: rewind_run
   source_file: apps/mcp_server/src/mcp_server/main.py
   source_line: 527
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: rewind_run
   source_file: apps/core_api/src/core_api/workflow_api.py
   source_line: 252
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: robot_callback
   source_file: apps/core_api/src/core_api/workflow_api.py
   source_line: 390
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: sandbox_scan_source
   source_file: libs/dibaso_rust_bindings/src/lib.rs
   source_line: 175
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: score_candidates
   source_file: libs/dibaso_rust_bindings/src/lib.rs
   source_line: 149
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: search
   source_file: apps/enterprise_core_gateway/src/enterprise_core_gateway/main.py
   source_line: 102
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: send_test_push_notification
   source_file: apps/core_api/src/core_api/push_api.py
   source_line: 187
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: smoke_test
   source_file: scripts/smoke_test.sh
   source_line: 1
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: start_run
   source_file: apps/core_api/src/core_api/workflow_api.py
   source_line: 146
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: start_workflow
   source_file: apps/mcp_server/src/mcp_server/main.py
   source_line: 386
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: submit_task
   source_file: apps/core_api/src/core_api/workflow_api.py
   source_line: 303
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: sum_squares
   source_file: libs/dibaso_rust_bindings/src/lib.rs
   source_line: 15
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: top_k_candidates
   source_file: libs/dibaso_rust_bindings/src/lib.rs
   source_line: 154
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: unpaid_invoices
   source_file: apps/core_api/src/core_api/main.py
   source_line: 218
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: update_preferences
   source_file: apps/core_api/src/core_api/settings_api.py
   source_line: 203
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: upsert_contact
   source_file: libs/dibaso_examples/src/dibaso_examples/master_data.py
-  source_line: 559
+  source_line: 683
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: verify_artifact
   source_file: scripts/verify_artifact.py
   source_line: 1
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'
 - catalog: tools
   entry_id: verify_skill_registry
   source_file: scripts/verify_skill_registry.py
   source_line: 1
   source_priority_rank: 6
-  extraction_timestamp: '2026-12-09T13:57:57.640660+00:00'
+  extraction_timestamp: '2026-12-09T14:17:26.710248+00:00'

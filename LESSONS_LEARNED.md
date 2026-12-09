@@ -51,6 +51,16 @@ for the full discipline and how to format an entry.
 - **Impact if shipped:** A second orchestrator with its own format, evidence and way to decide human tasks; segregation of duties kept in two places; decisions outside the engine's history.
 - **What will be done better next time:** Before designing anything that orders steps, waits or decides, write it as a workflow definition first. Name what the engine lacks instead of building beside it.
 - **Repo guardrails added:** Invariant in [AGENTS.md](AGENTS.md); scope and first section of [workflow_engine_pattern.md](docs/agents/skills/workflow_engine_pattern.md); "Why the platform has a workflow engine" in the [engine README](libs/dibaso_workflows/README.md); a line in [extensions.instructions.md](.github/instructions/extensions.instructions.md). No mechanical check.
+### 2026-12-09 — Plan 192 P6: "RLS scopes the join" was wrong on the worker path
+
+- **Author:** Claude session (plan 192 P6 design), caught by the implementing Claude session.
+- **Task:** Let `dibaso_address.resolver.resolve()` match through a tenant-scoped `mdm.street_alias`.
+- **Artifact(s):** [_devel/192_address_identity.yaml](_devel/192_address_identity.yaml) (P6 facts and D2), [libs/dibaso_address/src/dibaso_address/resolver.py](libs/dibaso_address/src/dibaso_address/resolver.py).
+- **What was wrong:** The design said that resolve() "runs on the tenant's connection, so a tenant table under RLS can join in", and it put no tenant predicate in the alias subquery. However, the backfill that calls resolve() runs in `job_worker` as `dibaso_worker`, which has BYPASSRLS, and the integration tests connect as superuser. On those paths the policy filters nothing, so one tenant's alias would have resolved another tenant's addresses.
+- **Why it happened:** The design reasoned from the policy definition and not from the role that actually runs the query. Plan 192 P5 had already recorded that the worker connects as `dibaso_worker`, but the P6 design did not apply that fact.
+- **Impact if shipped:** Cross-tenant data influence: a tenant's steward-approved alias would have changed address identity for every tenant processed by the worker.
+- **What will be done better next time:** Code that runs in `job_worker` or under a superuser test pool filters by tenant explicitly (`tenant_id = auth.current_tenant_id()` or a bound `$n`). RLS is defence in depth there, not the filter. A test that checks for a cross-tenant leak runs as the bypassing role.
+- **Repo guardrails added:** `tests/integration/test_address_identity.py::test_street_alias_resolves_for_its_tenant_only` (superuser connection, two tenants).
 
 ### 2026-12-09 — Plan 193 wave 3: stale environments, parallel migration numbers, and circling
 

@@ -68,7 +68,7 @@ The poll loop runs alongside the heartbeat loop via `collab_poll_loop()` in `col
 
 ### Reference addresses (plan 192)
 
-`reference_address_loop()` (`reference_address_jobs.py`) loads each country in `DIBASO_REFERENCE_ADDRESS_SOURCES` through `dibaso_address` every `DIBASO_REFERENCE_ADDRESS_INTERVAL_S` seconds (default: 1 day); a failing country is logged and the others still load. After the loads of a cycle it runs the address-ref backfill that `main.py` passes in (`dibaso_examples.master_data.backfill_address_refs`); its reviews are `address-ref-review` workflow runs, applied by the platform-only system step `apply_address_ref_review` registered in `main.py`.
+`reference_address_loop()` (`reference_address_jobs.py`) loads each country in `DIBASO_REFERENCE_ADDRESS_SOURCES` through `dibaso_address` every `DIBASO_REFERENCE_ADDRESS_INTERVAL_S` seconds (default: 1 day); a failing country is logged and the others still load. After the loads of a cycle it runs the address-ref backfill that `main.py` passes in (`dibaso_examples.master_data.backfill_address_refs`); its reviews are `address-ref-review` workflow runs, applied by the platform-only system step `apply_address_ref_review` registered in `main.py`. With `DIBASO_ADDRESS_ALIAS_PROPOSALS_PER_CYCLE` > 0 the backfill also starts `street-alias-review` runs (plan 192 P6); their `ai_step` runs in this worker through `AIRuntimeService`, and the platform-only system steps `check_street_alias_proposal` and `apply_street_alias` are registered in `main.py` too.
 
 ## Depends on
 - `libs/dibaso_common`

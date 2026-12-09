@@ -150,3 +150,26 @@ async def test_bank_tables_are_tenant_isolated(pg_env, alembic_cfg, migrated_poo
         )
         == 0
     )
+
+
+@pytest.mark.integration
+async def test_street_alias_is_tenant_isolated(pg_env, alembic_cfg, migrated_pool):
+    insert = (
+        "INSERT INTO mdm.street_alias (tenant_id, country, alias_key, ref_street_id, created_by)"
+        " VALUES ($1, 'CH', 'STREET:RODANO', '10115978', 'steward')"
+    )
+    tenant_a, tenant_b = uuid.uuid4(), uuid.uuid4()
+    conn = await asyncpg.connect(pg_env.app_dsn)
+    try:
+        for tenant in (tenant_a, tenant_b):
+            await conn.execute("SELECT set_config('app.tenant_id', $1, false)", str(tenant))
+            await conn.execute(insert, tenant)
+        await conn.execute("SELECT set_config('app.tenant_id', $1, false)", str(tenant_a))
+        assert await conn.fetch("SELECT tenant_id FROM mdm.street_alias") == [(tenant_a,)]
+        with pytest.raises(asyncpg.InsufficientPrivilegeError, match="row-level security"):
+            await conn.execute(insert, uuid.uuid4())
+    finally:
+        await conn.close()
+
+    command.downgrade(alembic_cfg, "0020")
+    assert await migrated_pool.fetchval("SELECT to_regclass('mdm.street_alias')") is None
