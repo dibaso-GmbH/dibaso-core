@@ -2,7 +2,7 @@
 
 This file indexes all `AGENT_CHECKLIST.md` files in the repository and summarizes what each one contains so agents can quickly locate the right checklist for a given component.
 
-**Generated:** 2026-12-09 14:17 UTC
+**Generated:** 2026-12-09 16:57 UTC
 
 ## Maintenance contract
 
@@ -10,7 +10,7 @@ This file indexes all `AGENT_CHECKLIST.md` files in the repository and summarize
 - Regenerate it whenever a `AGENT_CHECKLIST.md` is added, removed, renamed, or materially changed.
 - Recommended repo implementation: run this generator in a pre-commit hook and in CI, and fail the build if the generated file differs from the checked-in copy.
 
-**Indexed AGENT_CHECKLIST.md count:** 30
+**Indexed AGENT_CHECKLIST.md count:** 31
 
 ## Apps
 
@@ -126,6 +126,14 @@ This file indexes all `AGENT_CHECKLIST.md` files in the repository and summarize
 - **Last reviewed:** 2026-03-19
 - **Summary:** Guard rails and mandatory checks for changes to dibaso_composition — the Core Composition Framework (CCF) handling extension discovery, conflict detection, ordering, and activation planning.
 - **Key sections:** Purpose, Read before changing anything, Required outputs for non-trivial changes, Validation steps, Stop conditions, Required docs/artifacts to update, …
+- **Use this file for:** shared library guide describing abstractions and intended consumers
+
+### [libs/dibaso_einvoice/AGENT_CHECKLIST.md](libs/dibaso_einvoice/AGENT_CHECKLIST.md)
+- **Title:** Agent Checklist — dibaso_einvoice
+- **Audience:** AI agents first, humans second
+- **Last reviewed:** 2026-12-09
+- **Summary:** Guard rails for e-invoices (plan 198).
+- **Key sections:** Purpose, Stop conditions, Guardrails, See also
 - **Use this file for:** shared library guide describing abstractions and intended consumers
 
 ### [libs/dibaso_enterprise_core_client/AGENT_CHECKLIST.md](libs/dibaso_enterprise_core_client/AGENT_CHECKLIST.md)
@@ -262,7 +270,7 @@ This file indexes all `AGENT_CHECKLIST.md` files in the repository and summarize
 
 ## Metadata compliance
 
-All 30 files have the required metadata fields. ✅
+All 31 files have the required metadata fields. ✅
 ## Suggested automation
 
 1. Add this script as `scripts/generate_readme_index.py`.

@@ -363,6 +363,19 @@
   - libs/dibaso_composition/src/dibaso_composition/__init__.py
   validation_command: uv run pytest tests/ -k dibaso_composition
   source_file: libs/dibaso_composition/README.md
+- component_id: libs/dibaso_einvoice
+  component_type: lib
+  path: libs/dibaso_einvoice
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-12-09'
+  implementation_scope: public_framework
+  implementation_status: implemented
+  phase: phase_2
+  has_readme: true
+  has_agent_checklist: true
+  stable_surfaces:
+  - libs/dibaso_einvoice/src/dibaso_einvoice/__init__.py
+  validation_command: uv run pytest tests/ -k dibaso_einvoice
+  source_file: libs/dibaso_einvoice/README.md
 - component_id: libs/dibaso_enterprise_core_client
   component_type: lib
   path: libs/dibaso_enterprise_core_client

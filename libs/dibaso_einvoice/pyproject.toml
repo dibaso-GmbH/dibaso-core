@@ -1,0 +1,26 @@
+[project]
+name = "dibaso-einvoice"
+version = "0.1.0"
+description = "E-invoices (plan 198): EN 16931 model, XRechnung UBL reader and plausibility checks."
+readme = "README.md"
+requires-python = ">=3.14"
+license = { text = "Apache-2.0" }
+authors = [{ name = "dibaso GmbH" }]
+dependencies = [
+  "defusedxml>=0.7.1",
+  "dibaso-common>=0.1.0",
+  "pydantic>=2.7",
+]
+
+[tool.uv.sources]
+dibaso-common = { workspace = true }
+
+[build-system]
+requires = ["setuptools>=70"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
