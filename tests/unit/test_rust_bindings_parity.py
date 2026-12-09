@@ -147,6 +147,8 @@ class TestContactNormalization:
             ("Hans", "Mueller-Luedenscheid", "", "HANS", "MUELLER LUEDENSCHEID"),
             ("Ursula", "von der Leyen", "", "URSULA", "VON DER LEYEN"),
             ("", "Prof. Dr. Anna Weber", "PROF DR", "", "ANNA WEBER"),
+            ("Dr. M.", "Weber", "DR", "M", "WEBER"),
+            ("M.", "Dupont", "", "M", "DUPONT"),
             ("Madonna", "", "", "", "MADONNA"),
             ("", "", "", "", ""),
         ],
