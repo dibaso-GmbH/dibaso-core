@@ -160,7 +160,7 @@ Contact normalization uses a hybrid phonetic architecture:
 | `dibaso_query_catalog` | Query compiler, catalog writer, and validation |
 | `dibaso_workflows` | Business workflow engine: YAML DSL, DAG compiler, runtime, scheduler, executors, notifications |
 
-**Planned (Phase 3) — `implementation_status: planned_only`:**
+**Not scheduled (Phase 3, plan 195) — `implementation_status: planned_only`:**
 
 | Library | Purpose |
 |---------|---------|
@@ -338,7 +338,7 @@ See `_devel/006_collaboration_foundation_implementation.yaml` for the full plan.
 
 ---
 
-## Semantic Engine (Phase 3 — planned)
+## Semantic Engine (Phase 3 — not scheduled)
 
 The Semantic Engine adds a TBox/ABox semantic layer on top of the deterministic core:
 

@@ -40,4 +40,4 @@ Guard rails for address identity from official reference data (plan 192).
 ## See also
 
 - `libs/dibaso_address/README.md`
-- `_devel/192_address_identity.yaml`
+- `_devel/archive/192_address_identity.yaml`
