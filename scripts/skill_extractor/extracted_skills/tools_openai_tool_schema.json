@@ -1520,7 +1520,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/workflow_api.py",
-      "line_number": "69",
+      "line_number": "56",
       "kind": "fastapi_route"
     }
   },
@@ -1547,7 +1547,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/workflow_api.py",
-      "line_number": "122",
+      "line_number": "81",
       "kind": "fastapi_route"
     }
   },
@@ -1579,7 +1579,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/workflow_api.py",
-      "line_number": "194",
+      "line_number": "146",
       "kind": "fastapi_route"
     }
   },
@@ -1611,7 +1611,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/workflow_api.py",
-      "line_number": "224",
+      "line_number": "176",
       "kind": "fastapi_route"
     }
   },
@@ -1643,7 +1643,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/workflow_api.py",
-      "line_number": "263",
+      "line_number": "215",
       "kind": "fastapi_route"
     }
   },
@@ -1675,7 +1675,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/workflow_api.py",
-      "line_number": "302",
+      "line_number": "252",
       "kind": "fastapi_route"
     }
   },
@@ -1707,7 +1707,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/workflow_api.py",
-      "line_number": "324",
+      "line_number": "271",
       "kind": "fastapi_route"
     }
   },
@@ -1739,7 +1739,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/workflow_api.py",
-      "line_number": "342",
+      "line_number": "289",
       "kind": "fastapi_route"
     }
   },
@@ -1771,7 +1771,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/workflow_api.py",
-      "line_number": "409",
+      "line_number": "303",
       "kind": "fastapi_route"
     }
   },
@@ -1803,7 +1803,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/workflow_api.py",
-      "line_number": "449",
+      "line_number": "341",
       "kind": "fastapi_route"
     }
   },
@@ -1811,7 +1811,7 @@
     "type": "function",
     "function": {
       "name": "doc_enforcer__core_api__workflow_api__robot_callback",
-      "description": "Resume a WAITING_CALLBACK task from an asynchronous robot/external reply. [POST /workflow-tasks/{task_id}/callback]",
+      "description": "Resume a WAITING_CALLBACK task from a signed robot reply matching the dispatch ``sequence_token``. [POST /workflow-tasks/{task_id}/callback]",
       "parameters": {
         "type": "object",
         "properties": {
@@ -1835,7 +1835,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "apps/core_api/src/core_api/workflow_api.py",
-      "line_number": "500",
+      "line_number": "390",
       "kind": "fastapi_route"
     }
   },
@@ -6969,7 +6969,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_workflows/src/dibaso_workflows/contracts/api.py",
-      "line_number": "14",
+      "line_number": "10",
       "kind": "pydantic_model"
     }
   },
@@ -7041,7 +7041,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_workflows/src/dibaso_workflows/contracts/api.py",
-      "line_number": "24",
+      "line_number": "20",
       "kind": "pydantic_model"
     }
   },
@@ -7079,7 +7079,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_workflows/src/dibaso_workflows/contracts/api.py",
-      "line_number": "40",
+      "line_number": "33",
       "kind": "pydantic_model"
     }
   },
@@ -7152,79 +7152,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_workflows/src/dibaso_workflows/contracts/api.py",
-      "line_number": "47",
-      "kind": "pydantic_model"
-    }
-  },
-  {
-    "type": "function",
-    "function": {
-      "name": "doc_enforcer__dibaso_workflows__contracts__api__TaskInstanceResponse",
-      "description": "[Data Model \u2014 11 fields]",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "task_id": {
-            "type": "object",
-            "description": "Type: uuid.UUID"
-          },
-          "run_id": {
-            "type": "object",
-            "description": "Type: uuid.UUID"
-          },
-          "node_key": {
-            "type": "string",
-            "description": "Type: str"
-          },
-          "status": {
-            "type": "string",
-            "description": "Type: str"
-          },
-          "actor_kind": {
-            "type": "string",
-            "description": "Type: str"
-          },
-          "assignee_kind": {
-            "type": "string",
-            "description": "Type: str | None"
-          },
-          "assignee_ref": {
-            "type": "string",
-            "description": "Type: str | None"
-          },
-          "priority": {
-            "type": "integer",
-            "description": "Type: int"
-          },
-          "attempt": {
-            "type": "integer",
-            "description": "Type: int"
-          },
-          "started_at": {
-            "type": "object",
-            "description": "Type: datetime | None"
-          },
-          "ended_at": {
-            "type": "object",
-            "description": "Type: datetime | None"
-          }
-        },
-        "required": [
-          "task_id",
-          "run_id",
-          "node_key",
-          "status",
-          "actor_kind"
-        ]
-      }
-    },
-    "metadata": {
-      "implementation_status": "implemented",
-      "phase_status": "phase_implemented",
-      "scope": "public_framework",
-      "confidence": "high",
-      "source_file": "libs/dibaso_workflows/src/dibaso_workflows/contracts/api.py",
-      "line_number": "64",
+      "line_number": "40",
       "kind": "pydantic_model"
     }
   },
@@ -7254,7 +7182,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_workflows/src/dibaso_workflows/contracts/api.py",
-      "line_number": "78",
+      "line_number": "54",
       "kind": "pydantic_model"
     }
   },
@@ -7284,7 +7212,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_workflows/src/dibaso_workflows/contracts/api.py",
-      "line_number": "83",
+      "line_number": "59",
       "kind": "pydantic_model"
     }
   },
@@ -7310,7 +7238,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_workflows/src/dibaso_workflows/contracts/api.py",
-      "line_number": "88",
+      "line_number": "64",
       "kind": "pydantic_model"
     }
   },
@@ -7346,7 +7274,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_workflows/src/dibaso_workflows/contracts/api.py",
-      "line_number": "92",
+      "line_number": "68",
       "kind": "pydantic_model"
     }
   },
@@ -7367,7 +7295,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_workflows/src/dibaso_workflows/contracts/api.py",
-      "line_number": "98",
+      "line_number": "74",
       "kind": "pydantic_model"
     }
   },
@@ -7375,7 +7303,7 @@
     "type": "function",
     "function": {
       "name": "doc_enforcer__dibaso_workflows__contracts__api__TaskCallbackRequest",
-      "description": "Asynchronous robot/external callback that resumes a WAITING_CALLBACK task. [Data Model \u2014 7 fields]",
+      "description": "Robot callback resuming a WAITING_CALLBACK task; ``sequence_token`` must match the dispatch token. [Data Model \u2014 7 fields]",
       "parameters": {
         "type": "object",
         "properties": {
@@ -7419,7 +7347,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_workflows/src/dibaso_workflows/contracts/api.py",
-      "line_number": "102",
+      "line_number": "78",
       "kind": "pydantic_model"
     }
   },
@@ -7464,7 +7392,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_workflows/src/dibaso_workflows/contracts/dsl.py",
-      "line_number": "13",
+      "line_number": "9",
       "kind": "pydantic_model"
     }
   },
@@ -7490,7 +7418,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_workflows/src/dibaso_workflows/contracts/dsl.py",
-      "line_number": "23",
+      "line_number": "19",
       "kind": "pydantic_model"
     }
   },
@@ -7498,7 +7426,7 @@
     "type": "function",
     "function": {
       "name": "doc_enforcer__dibaso_workflows__contracts__dsl__AITaskBudget",
-      "description": "Per-task budget for AI calls (deterministic, audit-friendly). [Data Model \u2014 5 fields]",
+      "description": "[Data Model \u2014 5 fields]",
       "parameters": {
         "type": "object",
         "properties": {
@@ -7532,7 +7460,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_workflows/src/dibaso_workflows/contracts/dsl.py",
-      "line_number": "29",
+      "line_number": "25",
       "kind": "pydantic_model"
     }
   },
@@ -7540,7 +7468,7 @@
     "type": "function",
     "function": {
       "name": "doc_enforcer__dibaso_workflows__contracts__dsl__OutputSchemaRef",
-      "description": "JSON-schema contract enforced on AI structured outputs. [Data Model \u2014 2 fields]",
+      "description": "[Data Model \u2014 2 fields]",
       "parameters": {
         "type": "object",
         "properties": {
@@ -7565,7 +7493,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_workflows/src/dibaso_workflows/contracts/dsl.py",
-      "line_number": "41",
+      "line_number": "35",
       "kind": "pydantic_model"
     }
   },
@@ -7573,7 +7501,7 @@
     "type": "function",
     "function": {
       "name": "doc_enforcer__dibaso_workflows__contracts__dsl__ToolBudget",
-      "description": "Per-task budget for an agent_tool tool-calling loop. [Data Model \u2014 5 fields]",
+      "description": "Bounds of an agent_tool loop; exceeding any fails closed with WF_AGENT_TOOL_BUDGET_EXCEEDED. [Data Model \u2014 5 fields]",
       "parameters": {
         "type": "object",
         "properties": {
@@ -7613,7 +7541,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_workflows/src/dibaso_workflows/contracts/dsl.py",
-      "line_number": "50",
+      "line_number": "42",
       "kind": "pydantic_model"
     }
   },
@@ -7706,7 +7634,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_workflows/src/dibaso_workflows/contracts/dsl.py",
-      "line_number": "69",
+      "line_number": "54",
       "kind": "pydantic_model"
     }
   },
@@ -7766,7 +7694,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_workflows/src/dibaso_workflows/contracts/dsl.py",
-      "line_number": "98",
+      "line_number": "75",
       "kind": "pydantic_model"
     }
   },
@@ -7806,7 +7734,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_workflows/src/dibaso_workflows/contracts/dsl.py",
-      "line_number": "109",
+      "line_number": "86",
       "kind": "pydantic_model"
     }
   },
@@ -7854,7 +7782,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_workflows/src/dibaso_workflows/contracts/dsl.py",
-      "line_number": "117",
+      "line_number": "94",
       "kind": "pydantic_model"
     }
   },
@@ -7891,7 +7819,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_workflows/src/dibaso_workflows/contracts/dsl.py",
-      "line_number": "136",
+      "line_number": "110",
       "kind": "pydantic_model"
     }
   },
@@ -7925,7 +7853,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_workflows/src/dibaso_workflows/contracts/dsl.py",
-      "line_number": "147",
+      "line_number": "118",
       "kind": "pydantic_model"
     }
   },
@@ -7933,7 +7861,7 @@
     "type": "function",
     "function": {
       "name": "doc_enforcer__dibaso_workflows__contracts__dsl__WorkflowDefinitionDSL",
-      "description": "Root model for a workflow definition YAML document. [Data Model \u2014 5 fields]",
+      "description": "[Data Model \u2014 5 fields]",
       "parameters": {
         "type": "object",
         "properties": {
@@ -7978,7 +7906,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_workflows/src/dibaso_workflows/contracts/dsl.py",
-      "line_number": "158",
+      "line_number": "126",
       "kind": "pydantic_model"
     }
   },
