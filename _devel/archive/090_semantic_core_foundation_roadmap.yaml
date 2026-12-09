@@ -1,7 +1,9 @@
 schema_version: "2.0"
 id: "dibaso-090-semantic-engine-foundation"
 title: "090 — Semantic Engine Foundation (Phase 3.5)"
-status: "proposed"
+status: "SUPERSEDED"
+superseded_by: "_devel/195_mission_realignment.yaml"
+closed: "2026-12-09: ROADMAP phase 3 is not scheduled (plan 195 Q3). Revive with a new plan once the north-star scenario is green."
 owner: "future_agents_and_human_contributors"
 last_reviewed: "2026-03-20"
 spec_version_notes: >

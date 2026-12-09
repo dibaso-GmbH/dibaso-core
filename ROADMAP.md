@@ -11,8 +11,8 @@ The north star, its measure and the current status are defined once, in [README.
 
 Work is steered on two tracks:
 
-- **The loop:** a plain-language request becomes an agent-authored extension, deterministic gates decide, and it goes live in a tenant. Phase 0 carries it; the open steps are phase C of [_devel/195_mission_realignment.yaml](_devel/195_mission_realignment.yaml).
-- **Business content:** domains that run a real process end to end on the platform. The first is party and address identity ([_devel/192_address_identity.yaml](_devel/192_address_identity.yaml)); see "Business content" below.
+- **The loop:** a plain-language request becomes an agent-authored extension, deterministic gates decide, and it goes live in a tenant. Phase 0 carries it; the open steps are phase C of [_devel/195_mission_realignment.yaml](_devel/195_mission_realignment.yaml), worked in the order of its `priorities` list.
+- **Business content:** domains that run a real process end to end on the platform. The first is party and address identity ([_devel/archive/192_address_identity.yaml](_devel/archive/192_address_identity.yaml)); see "Business content" below.
 
 > The current repository state is the **baseline** for all future work. Historical Phase 0 (Foundation and packaging) and Phase 1 (Headless deterministic core + MCP MVP) are complete and archived in `docs/history/`. Active phases below start from what is not yet finished.
 
@@ -226,8 +226,8 @@ Scope:
 ---
 
 ### Business content — Party and address identity
-**Status:** 🟡 In progress
-**Plan:** [_devel/192_address_identity.yaml](_devel/192_address_identity.yaml)
+**Status:** 🟢 First slice delivered
+**Plan:** [_devel/archive/192_address_identity.yaml](_devel/archive/192_address_identity.yaml)
 
 The first business domain built for real use instead of as a demo: one party and one location per real-world person, company and address.
 
@@ -235,21 +235,48 @@ The first business domain built for real use instead of as a demo: one party and
 - phonetic tier for given names in duplicate scoring (`libs/dibaso_examples/src/dibaso_examples/match_scoring.py`)
 - `libs/dibaso_address` — country-pluggable reference-address resolver: source interface (sample / open / licensed), import job, resolver, `address_ref` on `mdm.location`
 - providers for Switzerland, Austria, France and Czechia on sample data with switchable open sources; Germany on a synthetic mock of a licensed source
+- backfill of existing locations, with steward merge reviews as a business workflow
+- optional AI street-alias proposals, each approved by a steward
 
 **Remaining**
-- Germany against the licensed file
-- backfill of existing locations with steward merge reviews
-- optional AI alias proposals approved by a steward
 - move the domain out of `dibaso_examples` into a named domain package (plan 195, phase D)
+- Germany against the licensed file, once it is bought (plan 196)
 
 **Change log**
 - **2026-12-09:** Added to the roadmap (plan 195); the work started 2026-12-03.
 
 ---
 
+### Phase 5 — Master Data Entity Resolution  
+**Status:** ⚪ Planned
+
+Scope:
+- golden-record clustering and merge workflows
+- `same_as` linkage resolution across semantic nodes
+- confidence-scored entity matching
+- human-in-the-loop review for ambiguous matches
+- integration with Semantic Engine ABox and provenance
+
+**Prerequisites**
+- Phase 3 Semantic Foundation must be complete (ABox, same_as placeholders, provenance); Phase 3 is not scheduled, so entity resolution grows as business content above
+
+**Current state (as of 2026-03-25)**
+- `semantic.same_as` table is planned in Phase 3 as a placeholder
+- no golden-record clustering exists yet; deterministic duplicate scoring and address identity are built outside the Semantic Engine, see "Business content" above (checked 2026-12-09)
+
+**Change log**
+- **2026-03-20:** Originally added as Phase 4.5.
+- **2026-03-25:** Renumbered as Phase 5 during roadmap baseline reset.
+
+---
+
+## Not scheduled
+
+Phases 3, 4, 6 and 7 are not scheduled (plan 195, 2026-12-09): no new platform subsystem starts before the north-star scenario is green. Their scope stays here as a record.
+
 ### Phase 3 — Semantic Foundation  
-**Status:** ⚪ Planned  
-**Planning artifact:** `_devel/090_semantic_core_foundation_roadmap.yaml`
+**Status:** ⚪ Not scheduled  
+**Planning artifact:** `_devel/archive/090_semantic_core_foundation_roadmap.yaml`
 
 Scope:
 - TBox/ontology registry backed by PostgreSQL, authorable in LinkML YAML
@@ -297,7 +324,7 @@ Scope:
 ---
 
 ### Phase 4 — Wasm Skills Runtime  
-**Status:** ⚪ Planned
+**Status:** ⚪ Not scheduled
 
 Scope:
 - skill registry
@@ -315,31 +342,8 @@ Scope:
 
 ---
 
-### Phase 5 — Master Data Entity Resolution  
-**Status:** ⚪ Planned
-
-Scope:
-- golden-record clustering and merge workflows
-- `same_as` linkage resolution across semantic nodes
-- confidence-scored entity matching
-- human-in-the-loop review for ambiguous matches
-- integration with Semantic Engine ABox and provenance
-
-**Prerequisites**
-- Phase 3 Semantic Foundation must be complete (ABox, same_as placeholders, provenance)
-
-**Current state (as of 2026-03-25)**
-- `semantic.same_as` table is planned in Phase 3 as a placeholder
-- no golden-record clustering exists yet; deterministic duplicate scoring and address identity are built outside the Semantic Engine, see "Business content" above (checked 2026-12-09)
-
-**Change log**
-- **2026-03-20:** Originally added as Phase 4.5.
-- **2026-03-25:** Renumbered as Phase 5 during roadmap baseline reset.
-
----
-
 ### Phase 6 — Advanced Agent Platform  
-**Status:** ⚪ Planned
+**Status:** ⚪ Not scheduled
 
 Scope:
 - heartbeat automation
@@ -360,7 +364,7 @@ Scope:
 ---
 
 ### Phase 7 — Vertical Domain Packs and Edge Execution  
-**Status:** ⚪ Planned
+**Status:** ⚪ Not scheduled
 
 Scope:
 - public and private business-domain packs on top of the framework
@@ -392,6 +396,6 @@ If you are changing:
 - observability/AI runtime → also read `docs/architecture/observability_ai_runtime.md`
 - UI shell → also read `docs/architecture/ui_shell_spec.md` and `docs/architecture/ui_flow_spec.md`
 - external service boundaries → also read `docs/architecture/external_services.md` and `docs/architecture/enterprise_core_integration.md`
-- semantic engine → also read `_devel/090_semantic_core_foundation_roadmap.yaml` and `docs/semantic/` (once created)
+- semantic engine → also read `_devel/archive/090_semantic_core_foundation_roadmap.yaml` and `docs/semantic/` (once created)
 
 ---

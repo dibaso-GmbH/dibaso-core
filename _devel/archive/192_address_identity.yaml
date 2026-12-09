@@ -10,7 +10,8 @@
 #
 # Research 2026-12-03 and 2026-12-08 (sources in the chat). Nothing built or run.
 
-status: IN_PROGRESS
+status: DONE
+closed: "2026-12-09 by plan 195 priorities: P1-P6 done; P4b waits for the DATAFACTORY purchase and is parked in plan 196."
 approved: "User 2026-12-08: general design approved (Q1); Germany uses Deutsche Post Direkt DATAFACTORY, bought later, so everything is built and tested against sample and mock data first (Q2); B0 merged with the 6 matching tests as strict xfail (Q3)."
 created: 2026-12-03
 revised: 2026-12-09

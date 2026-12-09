@@ -5,7 +5,7 @@
 
 Address identity from official reference data. A postal address resolves to `"<CC>:<official id>"`
 (e.g. `CH:101456133`, the federal building address id EGAID), so "Rhonestrasse 14, 1204 Genf" and
-"Rue du Rhône 14, 1204 Genève" are one location. Plan: `_devel/192_address_identity.yaml`.
+"Rue du Rhône 14, 1204 Genève" are one location. Plan: `_devel/archive/192_address_identity.yaml`.
 
 ## Purpose
 

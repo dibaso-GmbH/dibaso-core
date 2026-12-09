@@ -2,7 +2,7 @@
 
 This file indexes all `README.md` files in the repository and summarizes what each one contains so humans and agents can quickly understand how the repo is documented.
 
-**Generated:** 2026-12-09 15:29 UTC
+**Generated:** 2026-12-09 16:31 UTC
 
 ## Maintenance contract
 
@@ -655,7 +655,7 @@ This file indexes all `README.md` files in the repository and summarizes what ea
 - **Title:** Contract graph
 - **Audience:** humans and AI agents
 - **Last reviewed:** 2026-12-09
-- **Summary:** Deterministic check of cross-boundary contracts (plan `_devel/181_contract_graph_ci_gates.yaml`). It extracts facts from the code (FastAPI routes, UI calls and links, SvelteKit pages) without network, Docker or Node, and compares them with the human-owned manifest `contracts/topology.yaml`. Known violations sit in `contracts/baseline.json`, which may only shrink.
+- **Summary:** Deterministic check of cross-boundary contracts (plan `_devel/archive/181_contract_graph_ci_gates.yaml`). It extracts facts from the code (FastAPI routes, UI calls and links, SvelteKit pages) without network, Docker or Node, and compares them with the human-owned manifest `contracts/topology.yaml`. Known violations sit in `contracts/baseline.json`, which may only shrink.
 - **Key sections:** Purpose, Commands, Rules, Model, Baseline, Known limits, …
 - **Use this file for:** utility script index and usage guide
 

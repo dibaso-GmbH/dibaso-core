@@ -1,4 +1,4 @@
-# Desired GitHub settings to close Phase 0 of _devel/181_contract_graph_ci_gates.yaml.
+# Desired GitHub settings to close Phase 0 of _devel/archive/181_contract_graph_ci_gates.yaml.
 #
 # Applied by scripts/github_admin/apply_github_settings.py, run by a repository
 # admin with an authenticated GitHub CLI (`gh auth status`; scopes `repo` and

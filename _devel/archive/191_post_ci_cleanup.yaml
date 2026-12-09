@@ -3,10 +3,10 @@
 # State read 2026-12-03 from main (7470ff2), open PRs and the security reports.
 # Nothing built or run while writing this plan.
 
-status: IN_PROGRESS
+status: DONE
 decisions: "User 2026-12-03: Q1 close #47 and redo (closed). Q2 close the 12 superseded/duplicate Dependabot PRs (closed). Q3 local runs allowed and made the rule: AGENTS.md rule 2 and COMMANDS.md \"Before every push\" (local gates before any push, every test mode). Q4 no quick workaround for the free-threaded image: find the proper solution."
 created: 2026-12-03
-state_2026_12_09: "C Dependabot (grouped, plan 194), D frontend (#93, #97), E Ruff S blocking (#89), F containers uid 10001 + HEALTHCHECKs (#92, verified on a test stack), backend majors (#95) done. Q4 free-threaded parked (plan 193 D9). Rest parked in plan 196."
+state_2026_12_09: "C Dependabot (grouped, plan 194), D frontend (#93, #97), E Ruff S blocking (#89), F containers uid 10001 + HEALTHCHECKs (#92, verified on a test stack), backend majors (#95) done. Q4 free-threaded parked (plan 193 D9). Rest parked in plan 196. Closed 2026-12-09 by plan 195 priorities."
 replaces:
   done: ["182", "183", "186", "187", "189"]
   superseded: ["184", "185", "188", "190"]

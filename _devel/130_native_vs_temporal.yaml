@@ -1,7 +1,8 @@
 schema_version: "2.0"
 id: "dibaso-130-native-vs-temporal"
 title: "130 — Native dibaso_workflows vs Temporal: long-term engine strategy and migration gates"
-status: "IN_PROGRESS"
+status: "OPEN"
+state_2026_12_09: "Dormant reference, kept at the top level because code and migration 0008 cite this path. The engine stays native (plan 197 D4); P3 runs only when the tripwire of plan 197 engine_assessment fires. The open_followups are covered by plan 197 P3 (execution loop into dibaso_workflows) or parked in plan 196 B14."
 owner: "platform_team"
 last_reviewed: "2026-05-28"
 related:

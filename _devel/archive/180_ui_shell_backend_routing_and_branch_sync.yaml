@@ -9,8 +9,8 @@
 # run while writing this plan. I have not observed the rendered DOM beyond the
 # user's screenshot. Verification is incomplete.
 
-status: IN_PROGRESS
-state_2026_12_09: "A and B done (#94). C, D and O1-O3 parked in plan 196."
+status: DONE
+state_2026_12_09: "A and B done (#94). Closed 2026-12-09 by plan 195 priorities: C, D and O2 are part of 195 C5; O1 and O3 are parked in plan 196."
 created: 2026-11-25
 revised: 2026-11-25   # rev 2: user answers to Q1-Q5 incorporated
 owner: claude-code session (awaiting user approval of phases A-D)
