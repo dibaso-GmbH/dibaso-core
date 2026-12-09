@@ -9,7 +9,7 @@
     <p>{$t('panel.evidence.empty')}</p>
   {:else}
     <ul>
-      {#each evidence as item}
+      {#each evidence as item, i (i)}
         <li><strong>{item.title}</strong>{#if item.summary}<br />{item.summary}{/if}</li>
       {/each}
     </ul>
