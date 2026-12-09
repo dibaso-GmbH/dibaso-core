@@ -222,9 +222,9 @@ async def test_rejected_run_is_unsuccessful_after_quarantine(migrated_pg):
             run_id,
             json.dumps({"quarantined": True}),
         )
-    from core_api.workflow_api import _resume_run
+    from dibaso_workflows.control import resume_run
 
-    await _resume_run(pool, ctx, run_id, tenant_id)
+    await resume_run(pool, ctx, run_id, tenant_id)
 
     async with rls_connection(pool, ctx) as conn:
         status = await conn.fetchval(

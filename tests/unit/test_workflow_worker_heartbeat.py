@@ -51,7 +51,7 @@ async def test_ready_task_loop_heartbeats_while_the_executor_runs(monkeypatch):
         "get_executor": lambda _kind: _Slow(),
         "complete_task": _noop,
         "emit_run_event": _noop,
-        "_materialize_downstream": _noop,
+        "materialize_run": _noop,
         "_update_run_status": _noop,
     }.items():
         monkeypatch.setattr(workflow_jobs, name, fake)
