@@ -200,7 +200,7 @@ CREATE TABLE IF NOT EXISTS mdm.street_alias (
     ref_street_id text NOT NULL,
     created_by text NOT NULL,
     created_at timestamptz NOT NULL DEFAULT now(),
-    PRIMARY KEY (tenant_id, country, alias_key)
+    PRIMARY KEY (tenant_id, country, alias_key, ref_street_id)
 );
 
 -- Tenant isolation via RLS

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import uuid
 
 import pytest
@@ -25,14 +26,14 @@ RHONE = "10115978"
 
 class _FakeService:
     def __init__(self) -> None:
-        self.answer = {"ref_street_id": RHONE, "reason": "Rodano is the Italian name of the Rhône."}
+        self.answer: dict | None = None
         self.requests: list = []
 
     async def chat(self, request):
         self.requests.append(request)
-        return AIChatResponse(
-            provider_alias="fake", model_alias="fake", content=json.dumps(self.answer)
-        )
+        first = re.search(r'"ref_street_id": "(\w+)"', request.messages[-1].content)[1]
+        answer = self.answer or {"ref_street_id": first, "reason": "The only street there."}
+        return AIChatResponse(provider_alias="fake", model_alias="fake", content=json.dumps(answer))
 
 
 @pytest.fixture
@@ -63,7 +64,7 @@ async def ctx(migrated_pool):
     return ctx
 
 
-async def _contact(pool, ctx, last_name: str, street_line: str) -> str:
+async def _contact(pool, ctx, last_name: str, street_line: str, postal_code: str = "1204") -> str:
     async with rls_connection(pool, ctx) as conn:
         result = await master_data.create_or_merge_contact(
             conn,
@@ -71,7 +72,7 @@ async def _contact(pool, ctx, last_name: str, street_line: str) -> str:
             first_name="Anna",
             last_name=last_name,
             street_line=street_line,
-            postal_code="1204",
+            postal_code=postal_code,
             city="Ginevra",
             country_code="CH",
         )
@@ -230,3 +231,23 @@ async def test_postcode_with_too_many_candidates_is_skipped(
 
     await master_data.backfill_address_refs(migrated_pool)
     assert await _proposals(migrated_pool, ctx) == []
+
+
+async def test_one_alias_key_maps_to_a_street_per_postcode(migrated_pool, ctx, service, tmp_path):
+    pool = migrated_pool
+    await _load(pool, tmp_path)
+    rhone = await _contact(pool, ctx, "Rossi", "Via del Rodano 14")
+    lausanne = await _contact(pool, ctx, "Bianchi", "Via del Rodano 15", "1201")
+
+    await master_data.backfill_address_refs(pool)
+    proposals = await _proposals(pool, ctx)
+    assert sorted(p["input"]["postcode"] for p in proposals) == ["1201", "1204"]
+    for proposal in proposals:
+        assert await _decide(pool, ctx, proposal["run_id"], approve_task) == "COMPLETED"
+    assert sorted(await _aliases(pool, ctx)) == [
+        ("STREET:RODANO", "10106513"),
+        ("STREET:RODANO", RHONE),
+    ]
+
+    await master_data.backfill_address_refs(pool)
+    assert (await _ref(pool, rhone), await _ref(pool, lausanne)) == (GENEVA, "CH:101485303")

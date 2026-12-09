@@ -4928,7 +4928,7 @@
       "scope": "public_example",
       "confidence": "medium",
       "source_file": "libs/dibaso_examples/src/dibaso_examples/master_data.py",
-      "line_number": "682",
+      "line_number": "683",
       "kind": "fastapi_route"
     }
   },

@@ -4,8 +4,8 @@ Revision ID: 0021
 Revises: 0020
 Create Date: 2026-12-09
 
-Maps a tenant's street key (``street_key`` of an unresolved street line) to an official street, so
-``dibaso_address.resolver.resolve`` matches it. Tenant RLS like 0019; dibaso_app and dibaso_worker
+Maps a tenant's street key (``street_key`` of an unresolved street line) to official streets, so
+``dibaso_address.resolver.resolve`` matches it; one key may name a different street in each postcode. Tenant RLS like 0019; dibaso_app and dibaso_worker
 hold DML through the mdm default privileges of initdb. Idempotent, because initdb 03 creates the
 same table on fresh volumes.
 """
@@ -28,7 +28,7 @@ def upgrade() -> None:
             ref_street_id text NOT NULL,
             created_by text NOT NULL,
             created_at timestamptz NOT NULL DEFAULT now(),
-            PRIMARY KEY (tenant_id, country, alias_key)
+            PRIMARY KEY (tenant_id, country, alias_key, ref_street_id)
         )
         """
     )

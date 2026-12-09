@@ -525,7 +525,7 @@ async def _propose_street_aliases(pool: asyncpg.Pool, ctx: SecurityContext, limi
     """Start up to ``limit`` new street-alias reviews for the tenant's locations unresolved since the latest load.
 
     A location that resolves now (it waits in a merge review) or whose postcode has no or more than
-    ``_MAX_ALIAS_CANDIDATES`` official street names is skipped; one run per alias key and load.
+    ``_MAX_ALIAS_CANDIDATES`` official street names is skipped; one run per postcode, alias key and load.
     """
     definition_yaml = (default_examples_dir() / "workflows" / "street_alias_review.yaml").read_text(
         encoding="utf-8"
@@ -581,7 +581,8 @@ async def _propose_street_aliases(pool: asyncpg.Pool, ctx: SecurityContext, limi
                     "candidates": [dict(c) for c in candidates],
                 },
                 trigger_kind="SYSTEM",
-                idempotency_key=f"{_ALIAS_SLUG}:{ctx.tenant_id}:{country}:{alias_key}:{as_of.isoformat()}",
+                idempotency_key=f"{_ALIAS_SLUG}:{ctx.tenant_id}:{country}:{postcode}:{alias_key}:"
+                f"{as_of.isoformat()}",
                 platform=True,
             )
             started += not run.reused
