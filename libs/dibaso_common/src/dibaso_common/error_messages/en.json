@@ -243,5 +243,6 @@
   "EINVOICE_NOT_RECOGNISED": "No e-invoice format recognised (root element {root}); expected XRechnung in UBL syntax.",
   "EINVOICE_FORMAT_UNSUPPORTED": "The e-invoice format {format} is not supported yet; XRechnung in UBL syntax is.",
   "EINVOICE_VALIDATOR_UNAVAILABLE": "The KoSIT validator cannot be reached.",
-  "EINVOICE_VALIDATOR_FAILED": "The KoSIT validator could not process the e-invoice (HTTP {status})."
+  "EINVOICE_VALIDATOR_FAILED": "The KoSIT validator could not process the e-invoice (HTTP {status}).",
+  "EINVOICE_DOCUMENT_NOT_FOUND": "E-invoice document {document_id} not found."
 }

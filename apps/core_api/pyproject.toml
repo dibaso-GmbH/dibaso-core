@@ -7,6 +7,7 @@ dependencies = [
   "fastapi>=0.165.2",
   "uvicorn[standard]>=0.30",
   "dibaso-common>=0.1.0",
+  "dibaso-einvoice>=0.1.0",
   "dibaso-examples>=0.1.0",
   "dibaso-composition>=0.1.0",
   "dibaso-enterprise-core-client>=0.1.0",
@@ -20,6 +21,7 @@ dependencies = [
 
 [tool.uv.sources]
 dibaso-common = { workspace = true }
+dibaso-einvoice = { workspace = true }
 dibaso-examples = { workspace = true }
 dibaso-composition = { workspace = true }
 dibaso-enterprise-core-client = { workspace = true }

@@ -14,23 +14,23 @@
       "observability_ai_runtime",
       "ux_ui_performance"
     ],
-    "files_scanned_count": 658,
-    "tools_extracted_count": 250,
+    "files_scanned_count": 661,
+    "tools_extracted_count": 252,
     "tools_rejected_count": 4,
     "tools_flagged_count": 5,
-    "schemas_emitted_count": 255
+    "schemas_emitted_count": 257
   },
   "phase_summary": {
-    "phase_implemented": 255
+    "phase_implemented": 257
   },
   "scope_summary": {
-    "public_framework": 213,
+    "public_framework": 215,
     "public_example": 37,
     "public_contract": 5
   },
   "confidence_summary": {
     "high": 123,
-    "medium": 118,
+    "medium": 120,
     "low": 14
   },
   "stale_excluded": [
@@ -70,6 +70,7 @@
     "apps/core_api/alembic/versions/0019_bank_tables_rls.py",
     "apps/core_api/alembic/versions/0020_location_address_ref_checked_at.py",
     "apps/core_api/alembic/versions/0021_street_alias.py",
+    "apps/core_api/alembic/versions/0022_einvoice.py",
     "apps/core_api/alembic/versions/20260226_0001_add_notes_to_customer_profile_ext.py",
     "apps/core_api/alembic/versions/20260226_0002_add_linkedin_profile_url_to_customer_profile_ext.py",
     "apps/core_api/alembic/versions/20260226_0003_create_party_bank_accounts_tables.py",
@@ -377,6 +378,7 @@
     "infra/postgres/initdb/02_demo_schema.sql",
     "infra/postgres/initdb/03_master_data_example.sql",
     "infra/postgres/initdb/04_customer_role_example.sql",
+    "infra/postgres/initdb/05_einvoice.sql",
     "infra/postgres/initdb/90_demo_seed.sql",
     "infra/postgres/initdb/91_demo_seed_more_customers.sql",
     "infra/postgres/initdb/99_grants.sql",
@@ -538,6 +540,7 @@
     "libs/dibaso_einvoice/src/dibaso_einvoice/__init__.py",
     "libs/dibaso_einvoice/src/dibaso_einvoice/checks.py",
     "libs/dibaso_einvoice/src/dibaso_einvoice/detect.py",
+    "libs/dibaso_einvoice/src/dibaso_einvoice/inbound.py",
     "libs/dibaso_einvoice/src/dibaso_einvoice/model.py",
     "libs/dibaso_einvoice/src/dibaso_einvoice/payment_terms.py",
     "libs/dibaso_einvoice/src/dibaso_einvoice/ubl.py",
@@ -752,7 +755,7 @@
     }
   ],
   "catalog_summary": {
-    "tools": 255,
+    "tools": 257,
     "components": 46,
     "resources": 99,
     "prompts": 6

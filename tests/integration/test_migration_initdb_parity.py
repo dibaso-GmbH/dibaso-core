@@ -6,7 +6,7 @@ from alembic import command
 
 pytestmark = pytest.mark.integration
 
-_SCHEMAS = ["auth", "workflow", "platform", "audit", "collab", "core", "mdm", "ui"]
+_SCHEMAS = ["auth", "workflow", "platform", "audit", "collab", "core", "mdm", "ui", "einvoice"]
 
 _INITDB_BEFORE_0018 = """
 DROP POLICY extension_activation_tenant_isolation ON platform.extension_activation;

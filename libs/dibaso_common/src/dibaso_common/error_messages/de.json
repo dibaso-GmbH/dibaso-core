@@ -221,5 +221,6 @@
   "EINVOICE_NOT_RECOGNISED": "Kein E-Rechnungsformat erkannt (Wurzelelement {root}); erwartet wird eine XRechnung in UBL-Syntax.",
   "EINVOICE_FORMAT_UNSUPPORTED": "Das E-Rechnungsformat {format} wird noch nicht unterstützt; unterstützt wird XRechnung in UBL-Syntax.",
   "EINVOICE_VALIDATOR_UNAVAILABLE": "Der KoSIT-Validator ist nicht erreichbar.",
-  "EINVOICE_VALIDATOR_FAILED": "Der KoSIT-Validator konnte die E-Rechnung nicht verarbeiten (HTTP {status})."
+  "EINVOICE_VALIDATOR_FAILED": "Der KoSIT-Validator konnte die E-Rechnung nicht verarbeiten (HTTP {status}).",
+  "EINVOICE_DOCUMENT_NOT_FOUND": "E-Rechnungsdokument {document_id} nicht gefunden."
 }

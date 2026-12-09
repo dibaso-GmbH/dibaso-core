@@ -1,0 +1,98 @@
+metadata:
+  slug: einvoice-inbound
+  version: 0.1.0
+  name: "Inbound E-Invoice"
+  description: >-
+    Receipt of an archived inbound e-invoice (plan 198 E1a). A system step
+    validates it with the KoSIT validator, a system step matches the seller
+    to one organization by VAT ID. A valid invoice of a known supplier is
+    accepted; any other goes to an accounts payable review, whose decision
+    is recorded. The archived document itself never changes.
+  owner: platform
+  source_kind: PLATFORM
+  enabled: true
+
+inputs_schema:
+  type: object
+  required: [document_id]
+  properties:
+    document_id: { type: string }
+  additionalProperties: false
+
+nodes:
+  - node_type: task
+    node_key: validate
+    task_kind: system_step
+    actor_kind: SYSTEM
+    input_mapping:
+      purpose: einvoice.validate
+
+  - node_type: task
+    node_key: match
+    task_kind: system_step
+    actor_kind: SYSTEM
+    input_mapping:
+      purpose: einvoice.match_supplier
+
+  - node_type: gateway
+    node_key: clean_gate
+    gateway_type: if
+    condition_cel: "validate.accepted == true && match.matched == true"
+
+  - node_type: task
+    node_key: accept
+    task_kind: system_step
+    actor_kind: SYSTEM
+    input_mapping:
+      purpose: einvoice.decide
+      outcome: accepted
+
+  - node_type: task
+    node_key: review
+    task_kind: human_form
+    actor_kind: HUMAN
+    assignee_kind: ROLE
+    assignee_ref: accounts_payable
+    input_mapping:
+      mode: approval
+
+  - node_type: gateway
+    node_key: decision_gate
+    gateway_type: if
+    condition_cel: "review.decision == 'approved'"
+
+  - node_type: task
+    node_key: accept_reviewed
+    task_kind: system_step
+    actor_kind: SYSTEM
+    input_mapping:
+      purpose: einvoice.decide
+      outcome: accepted
+
+  - node_type: task
+    node_key: reject
+    task_kind: system_step
+    actor_kind: SYSTEM
+    input_mapping:
+      purpose: einvoice.decide
+      outcome: rejected
+
+edges:
+  - from_node: validate
+    to_node: match
+  - from_node: match
+    to_node: clean_gate
+  - from_node: clean_gate
+    to_node: accept
+    condition_cel: "validate.accepted == true && match.matched == true"
+  - from_node: clean_gate
+    to_node: review
+    condition_cel: "!(validate.accepted == true && match.matched == true)"
+  - from_node: review
+    to_node: decision_gate
+  - from_node: decision_gate
+    to_node: accept_reviewed
+    condition_cel: "review.decision == 'approved'"
+  - from_node: decision_gate
+    to_node: reject
+    condition_cel: "review.decision != 'approved'"

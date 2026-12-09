@@ -10,6 +10,7 @@ Bootstrap SQL files for local development and framework-owned base schema setup.
 - `00_extensions.sql`
 - `01_base.sql`
 - `02_demo_schema.sql`
+- `05_einvoice.sql` (append-only e-invoice archive, same as Alembic `0022`)
 - `90_demo_seed.sql`
 
 ## Usage notes

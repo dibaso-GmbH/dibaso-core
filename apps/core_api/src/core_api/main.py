@@ -28,6 +28,8 @@ from dibaso_common.settings import get_setting
 from dibaso_composition import ExtensionI18nRuntime, ExtensionUiRuntime
 from dibaso_composition.api import router as composition_router
 from dibaso_composition.api import set_pool as set_composition_pool
+from dibaso_einvoice.inbound import router as einvoice_router
+from dibaso_einvoice.inbound import set_pool as set_einvoice_pool
 from dibaso_enterprise_core_client import EnterpriseCoreClient, EnterpriseCoreConfig
 from dibaso_examples import register_ui_entities
 from dibaso_examples.extension_previews import router as extension_previews_router
@@ -96,6 +98,7 @@ async def lifespan(app: FastAPI):
         set_collaboration_pool,
         set_settings_pool,
         set_workflow_pool,
+        set_einvoice_pool,
     ):
         set_pool(_pool)
 
@@ -149,6 +152,7 @@ app.include_router(push_router)
 app.include_router(collaboration_router)
 app.include_router(settings_router)
 app.include_router(workflow_router)
+app.include_router(einvoice_router)
 
 
 @app.get("/health")

@@ -50,6 +50,7 @@ Auto-generated AST-derived index of every Python module. Run
 - **`0019_bank_tables_rls.py`** — Tenant RLS on the bank-account tables of revision 20260226_0003 (plan 193)
 - **`0020_location_address_ref_checked_at.py`** — mdm.location.address_ref_checked_at (plan 192 P5)
 - **`0021_street_alias.py`** — mdm.street_alias: steward-approved street spellings per tenant (plan 192 P6)
+- **`0022_einvoice.py`** — einvoice.document and einvoice.event: the append-only e-invoice archive (plan 198 E1a)
 - **`20260226_0001_add_notes_to_customer_profile_ext.py`** — add notes column to mdm.customer_profile_ext
 - **`20260226_0002_add_linkedin_profile_url_to_customer_profile_ext.py`** — add linkedin_profile_url column to mdm.customer_profile_ext
 - **`20260226_0003_create_party_bank_accounts_tables.py`** — create party bank accounts tables
@@ -330,6 +331,7 @@ Auto-generated AST-derived index of every Python module. Run
 - **`__init__.py`** — E-invoice formats (plan 198): decode an inbound XRechnung (UBL) into the EN 16931 model with plausibility findings.
 - **`checks.py`** — Plausibility checks on the decoded invoice.
 - **`detect.py`** — Safe parsing and format recognition of an inbound e-invoice: XRechnung UBL Invoice and CreditNote, also inside a Peppol SBDH envelope; CII and PDF are recognised and refused.
+- **`inbound.py`** — Inbound e-invoices (plan 198 E1a): receipt into the append-only archive, its routes and the einvoice-inbound system steps.
 - **`model.py`** — Pydantic model of an XRechnung invoice (EN 16931 semantic model + XRechnung 3.0 extension).
 - **`payment_terms.py`** — BT-20 Zahlungsbedingungen: Skonto lines in the XRechnung syntax (BR-DE-18).
 - **`ubl.py`** — Reader for XRechnung in UBL 2.1 syntax (Invoice and CreditNote).
@@ -532,7 +534,7 @@ Auto-generated AST-derived index of every Python module. Run
 
 ## `tests/integration`
 
-- **`conftest.py`** — Integration fixtures that need the service apps: ``ui_app`` mounts the UI runtime, ``migrated_pool`` is a pool on a database at Alembic head.
+- **`conftest.py`** — Integration fixtures: ``ui_app`` mounts the UI runtime, ``migrated_pool`` is a pool on a database at Alembic head, ``validator_url`` serves the KoSIT validator container.
 - **`test_address_identity.py`** — Defines: test_resolve, test_reload_retires_missing_rows, test_street_alias_resolves_for_its_tenant_only
 - **`test_address_ref_backfill.py`** — Address-ref backfill after a reference load and the steward review it opens (plan 192 P5).
 - **`test_ai_runtime_demo_api.py`** — agent_api AI demo chat answers through the OpenAI-compatible offline mock.
@@ -557,6 +559,7 @@ Auto-generated AST-derived index of every Python module. Run
 - **`test_customer_notes_extension_migration.py`** — Defines: test_customer_notes_example_includes_real_alembic_revision
 - **`test_customer_ui_plugin.py`** — Integration tests for the customer_ui_plugin against a live DB.
 - **`test_customer_vendor_bank_accounts_extension_migration.py`** — Defines: test_customer_vendor_bank_accounts_example_includes_real_alembic_revision
+- **`test_einvoice_inbound.py`** — Inbound e-invoice receipt (plan 198 E1a): archive once, KoSIT validation, supplier match by VAT ID, review, and an archive the app role cannot change.
 - **`test_einvoice_validator.py`** — KoSIT validator container (infra/kosit) through dibaso_einvoice.validate: the recorded verdicts of the test suite hold live, a missing buyer reference is rejected, faults are AppErrors.
 - **`test_enterprise_core_capabilities.py`** — Integration tests — capability probe and ServiceRegistry.
 - **`test_enterprise_core_graceful_degradation.py`** — Integration tests — graceful degradation when Enterprise Core is unavailable.

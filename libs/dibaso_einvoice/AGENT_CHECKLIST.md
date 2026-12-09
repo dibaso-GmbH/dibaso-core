@@ -12,6 +12,11 @@ Guard rails for e-invoices (plan 198).
   and, where plan 198 says so, a human decision. The decoder's findings never replace the validator.
 - Never parse invoice XML with `xml.etree` directly; input goes through `detect.parse_invoice`
   (size limit, defusedxml, no DOCTYPE or entities).
+- `einvoice.document` and `einvoice.event` stay append-only: no UPDATE or DELETE grant, no code
+  that changes a stored row; a new state is a new event. Schema changes go to an Alembic migration
+  and `infra/postgres/initdb/05_einvoice.sql` alike.
+- Never import `dibaso_examples`; the supplier match reads `mdm.organization` by SQL until the
+  party package leaves the examples (plan 195 B1).
 - Never edit a KoSIT test-suite file in `tests/fixtures/einvoice/kosit/`; new cases are variants
   in the test module or new hand-made files whose validator result is recorded.
 
