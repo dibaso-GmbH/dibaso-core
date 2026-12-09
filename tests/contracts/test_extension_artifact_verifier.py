@@ -85,11 +85,17 @@ def test_verifier_rejects_provenance_digest_mismatch(tmp_path: Path):
     assert any("artifact_digest mismatch" in f for f in result.failures)
 
 
-def test_verifier_rejects_non_allow_admission(tmp_path: Path):
+def test_verifier_rejects_denied_admission(tmp_path: Path):
     artifact = _build(tmp_path, verdict="DENY")
     result = verify_capsule(artifact, production=False)
     assert not result.ok
-    assert any("admission verdict is not ALLOW" in f for f in result.failures)
+    assert any("admission verdict is DENY" in f for f in result.failures)
+
+
+def test_verifier_accepts_warn_admission(tmp_path: Path, monkeypatch):
+    monkeypatch.setenv("DIBASO_EXTENSION_DEV_MODE", "1")
+    result = verify_capsule(_build(tmp_path, verdict="WARN"), production=False)
+    assert result.ok, result.failures
 
 
 def test_dev_mode_allows_unsigned_only_with_env(tmp_path: Path, monkeypatch):

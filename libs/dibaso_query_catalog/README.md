@@ -1,25 +1,22 @@
 # dibaso_query_catalog
 
 **Audience:** humans and AI agents
-**Last reviewed:** 2026-05-28
+**Last reviewed:** 2026-12-09
 
-Query catalog compiler, repository, runtime loader, and snapshot-aware cache.
+Query catalog compiler, catalog writer, and validation. The catalog is compiled and stored but not yet used at runtime.
 
 ## Purpose
 
 This library implements the core query catalog pipeline:
 
 - **Compiler** (`compiler.py`): Turns `QuerySpec` definitions into compiled `QueryContract` entries stored in `platform.query_catalog`.
-- **Repository** (`repository.py`): Async CRUD for `platform.query_catalog` and `platform.query_catalog_audit`.
-- **Runtime Loader** (`runtime_loader.py`): High-level API for resolving queries at runtime with SHA-256 integrity checks.
-- **Cache** (`cache.py`): In-process snapshot-aware cache keyed by `(snapshot_id, query_key)`.
+- **Repository** (`repository.py`): Inserts compiled contracts into `platform.query_catalog`.
 - **Validation** (`validation.py`): Join safety, classification gates, and deterministic approval rules.
-- **Env Reference** (`env_reference.py`): CRUD for `platform.environment_reference`.
 
 ## Dependencies
 
 - `dibaso-query-contracts` — Pydantic models and enums
-- `dibaso-common` — Database utilities, SQLAlchemy metadata
+- `dibaso-common` — errors and observability
 - `asyncpg` — Async PostgreSQL driver
 
 ## Related docs

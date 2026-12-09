@@ -1,24 +1,4 @@
-"""Ephemeral gVisor-gated Docker sandbox (plan 170 H3) — executor/boundary
-layer, NOT the deterministic zone.
-
-Untrusted AI-generated commands NEVER run as raw host shell access and NEVER run
-in-process in the job_worker. The core architecture is EPHEMERAL DOCKER
-CONTAINERS GATED BY gVISOR (the self-hosted default): the worker talks to a
-LOCAL Docker daemon, but because standard containers share the host kernel,
-every untrusted execution is wrapped with gVisor (``runtime='runsc'``) so the
-container's syscalls are intercepted and sandboxed away from the host kernel.
-
-Lifecycle (see plan 170 H3): trigger -> container spawning (digest-pinned
-minimal image) -> kernel isolation (runtime='runsc', fail-closed if absent) ->
-hard bounding & lockdown (read-only root, single writable tmp mount,
-nano_cpus/mem_limit/pids_limit, network_disabled, cap_drop ALL, no-new-
-privileges, non-root) -> teardown (capture tail, remove in finally).
-
-The runner is injectable (the :class:`SandboxRunner` Protocol) so unit/contract
-tests run WITHOUT Docker via :class:`FakeSandboxRunner`.
-"""
-
-from __future__ import annotations
+"""Ephemeral gVisor-gated Docker sandbox (plan 170 H3), executor layer, not the deterministic zone."""
 
 import contextlib
 from dataclasses import dataclass, field
@@ -29,21 +9,17 @@ from dibaso_common.errors import AppError
 
 @dataclass(frozen=True, slots=True)
 class SandboxRunSpec:
-    """The fully-locked-down spec for a single ephemeral sandbox run.
-
-    Every field is an explicit hardening control; the DockerSandboxRunner passes
-    these through to the Docker Python SDK. Tests assert against this spec.
-    """
+    """The fully-locked-down spec for a single ephemeral sandbox run."""
 
     image: str
     argv: list[str]
-    runtime: str = "runsc"  # gVisor; fail-closed if not registered.
+    runtime: str = "runsc"
     network_disabled: bool = True
     read_only: bool = True
     cap_drop: tuple[str, ...] = ("ALL",)
     security_opt: tuple[str, ...] = ("no-new-privileges",)
-    user: str = "65534:65534"  # nobody:nogroup, non-root.
-    nano_cpus: int = 500_000_000  # 0.5 CPU
+    user: str = "65534:65534"
+    nano_cpus: int = 500_000_000
     mem_limit: str = "256m"
     pids_limit: int = 64
     workspace_tmp_mount: str = "/workspace"
@@ -83,12 +59,7 @@ def _tail(text: str) -> tuple[str, bool]:
 
 
 class DockerSandboxRunner:
-    """Runs an ephemeral, gVisor-gated Docker container via the Docker SDK.
-
-    Fails closed: if Docker is unreachable OR the ``runsc`` runtime is not
-    registered, raises ``WF_AGENT_SHELL_SANDBOX_FAILED`` rather than running on
-    the host ``runc`` runtime.
-    """
+    """Runs an ephemeral, gVisor-gated Docker container via the Docker SDK."""
 
     def __init__(self, *, runtime_name: str = "runsc", docker_client=None) -> None:
         self._runtime_name = runtime_name
@@ -124,7 +95,6 @@ class DockerSandboxRunner:
         import time
 
         if not self.runtime_available():
-            # Fail closed — NEVER fall back to the host runc runtime.
             raise AppError("WF_AGENT_SHELL_SANDBOX_FAILED", meta={"reason": "runsc_not_registered"})
 
         client = self._client_or_fail()
@@ -133,7 +103,7 @@ class DockerSandboxRunner:
         try:
             container = client.containers.run(
                 image=spec.image,
-                command=spec.argv,  # argv list — NEVER a shell string.
+                command=spec.argv,
                 runtime=spec.runtime,
                 network_disabled=spec.network_disabled,
                 read_only=spec.read_only,
@@ -170,10 +140,7 @@ class DockerSandboxRunner:
 
 
 class FakeSandboxRunner:
-    """In-memory sandbox runner for unit/contract tests (no Docker).
-
-    Records the run-spec it was given so tests can assert the lockdown config.
-    """
+    """In-memory sandbox runner for unit/contract tests (no Docker)."""
 
     def __init__(
         self,
@@ -198,7 +165,7 @@ class FakeSandboxRunner:
         if not self._runsc_available:
             raise AppError("WF_AGENT_SHELL_SANDBOX_FAILED", meta={"reason": "runsc_not_registered"})
         if self._raise_timeout:
-            self.removed = True  # teardown still runs in finally
+            self.removed = True
             raise AppError("WF_AGENT_SHELL_TIMEOUT", meta={"wall_ms": spec.wall_ms})
         self.removed = True
         return self._result

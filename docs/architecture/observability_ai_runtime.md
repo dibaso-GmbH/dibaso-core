@@ -80,6 +80,8 @@ All services expose `/metrics` in Prometheus exposition format.
 | `dibaso_hitl_requests_total` | Counter | service, kind, status |
 | `dibaso_hitl_decision_duration_seconds` | Histogram | service, kind, decision |
 
+`dibaso_workflows` records both with `service=dibaso-workflows`, `kind=workflow_task`: a `human_form` approval gate counts a request (`status=WAITING_APPROVAL`), and `control.approve_task` / `control.reject_task` observe the seconds since the task was created (`decision=approved|rejected`). The "HITL Requests" panel in `infra/grafana/dashboards/http-overview.json` plots the counter.
+
 ### Other Metrics
 | Metric | Type | Labels |
 |--------|------|--------|
@@ -147,7 +149,7 @@ AIChatRequest → AIRuntimeService
 ```
 
 ### Deadlines
-Every request carries `deadline_ms`. Each attempt starts its own `Deadline` of that length and needs at least 50 ms of it before the HTTP call; retries do not share one budget.
+Every request carries `deadline_ms`. `AIRuntimeService.chat` starts one `Deadline` that covers every retry and every fallback model; each attempt gets only the time left and needs at least 50 ms of it, otherwise it fails with `AI_DEADLINE_EXCEEDED` without calling the provider. The HTTP timeout of an attempt is `min(DIBASO_AI_TIMEOUT_SECONDS, time left)`.
 
 ### Retries
 `retry_async` implements jittered exponential backoff:
@@ -167,7 +169,7 @@ Semaphore-based limits with **queue** (await slot) or **reject** (immediate erro
 Configured via `model-registry.yaml` or `DIBASO_AI_FALLBACKS` env var. On primary failure, the service iterates fallback targets (skipping same-provider duplicates).
 
 ### Streaming
-`AIRuntimeService.stream_chat` records first-token latency. No retry after output starts. `asyncio.CancelledError` is trapped to record circuit failure on client disconnect.
+`AIRuntimeService.stream_chat` records first-token latency and sends the same `max_tokens`, `temperature` and tools as `chat`. `dibaso_ai_tokens_total` counts the `usage` of a chat response, and of a stream only when the provider sends `usage` in a chunk. No retry after output starts. `asyncio.CancelledError` is trapped to record circuit failure on client disconnect.
 
 ## Model Registry
 

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { t } from '$lib/stores/i18n';
+  import { t } from '#lib/stores/i18n.ts';
   let { data } = $props();
 </script>
 

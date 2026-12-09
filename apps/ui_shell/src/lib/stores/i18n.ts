@@ -1,8 +1,8 @@
 // Active locale and label bundle (GET /v1/ui/labels/{locale}?scope=active, hydrated from SSR) behind the $t translator; misses are reported to i18n-miss telemetry; setLocale with an unchanged locale and ETag is a no-op.
 
 import { derived, get, writable } from 'svelte/store';
-import { apiGet } from '$lib/api/client';
-import { recordMissingKey } from '$lib/i18n/missTelemetry';
+import { apiGet } from '#lib/api/client.ts';
+import { recordMissingKey } from '#lib/i18n/missTelemetry.ts';
 
 type Bundle = Record<string, string>;
 type Labels = { locale: string; bundle: Bundle; snapshotId?: string | null; bundleEtag?: string | null };

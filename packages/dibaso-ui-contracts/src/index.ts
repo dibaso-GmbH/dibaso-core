@@ -72,7 +72,7 @@ type CascadeNodeInput = Omit<CascadeNodeOutput, 'children'> & {
   children?: CascadeNodeInput[];
 };
 
-export const CascadeNode: z.ZodType<CascadeNodeOutput, z.ZodTypeDef, CascadeNodeInput> = z.lazy(() => z.object({
+export const CascadeNode: z.ZodType<CascadeNodeOutput, CascadeNodeInput> = z.lazy(() => z.object({
   entityKey: z.string(),
   tableName: z.string(),
   labelKey: z.string(),

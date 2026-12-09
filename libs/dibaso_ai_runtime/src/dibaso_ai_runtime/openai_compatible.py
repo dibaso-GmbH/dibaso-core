@@ -51,16 +51,17 @@ class OpenAICompatibleProvider(AIProvider):
         self._timeout_seconds = timeout_seconds
 
     @asynccontextmanager
-    async def _session(self, request: AIChatRequest, deadline: Deadline):
-        client = self._client or httpx.AsyncClient(
-            base_url=self._base_url,
-            timeout=httpx.Timeout(
-                min(self._timeout_seconds, max(0.1, deadline.remaining_seconds()))
-            ),
-            limits=self._limits,
+    async def _session(self, request: AIChatRequest):
+        deadline = Deadline(total_ms=request.deadline_ms)
+        deadline.ensure_remaining(
+            provider_alias=request.provider_alias,
+            model_alias=request.model_alias,
+            operation=request.operation,
+            minimum_seconds=0.05,
         )
+        client = self._client or httpx.AsyncClient(base_url=self._base_url, limits=self._limits)
         try:
-            yield client
+            yield client, min(self._timeout_seconds, deadline.remaining_seconds())
         except httpx.TimeoutException as exc:
             raise _error("AI_TIMEOUT", request) from exc
         except httpx.TransportError as exc:
@@ -69,9 +70,7 @@ class OpenAICompatibleProvider(AIProvider):
             if client is not self._client:
                 await client.aclose()
 
-    @log_call("chat")
-    async def chat(self, request: AIChatRequest) -> AIChatResponse:
-        deadline = Deadline(total_ms=request.deadline_ms)
+    def _payload(self, request: AIChatRequest) -> dict:
         payload = {
             "model": self._model_name,
             "messages": [m.model_dump(exclude_none=True) for m in request.messages],
@@ -98,18 +97,16 @@ class OpenAICompatibleProvider(AIProvider):
                 choice = {"type": "function", "function": {"name": choice["name"]}}
             if choice is not None:
                 payload["tool_choice"] = choice
-        deadline.ensure_remaining(
-            provider_alias=request.provider_alias,
-            model_alias=request.model_alias,
-            operation=request.operation,
-            minimum_seconds=0.05,
-        )
-        async with self._session(request, deadline) as client:
+        return payload
+
+    @log_call("chat")
+    async def chat(self, request: AIChatRequest) -> AIChatResponse:
+        async with self._session(request) as (client, timeout):
             response = await client.post(
                 "chat/completions",
                 headers=self._headers,
-                json=payload,
-                timeout=max(0.1, deadline.remaining_seconds()),
+                json=self._payload(request),
+                timeout=timeout,
             )
             _raise_for_status(response.status_code, request)
             body = response.json()
@@ -146,21 +143,15 @@ class OpenAICompatibleProvider(AIProvider):
         )
 
     async def stream_chat(self, request: AIChatRequest) -> AsyncIterator[AIStreamChunk]:
-        deadline = Deadline(total_ms=request.deadline_ms)
-        payload = {
-            "model": self._model_name,
-            "messages": [m.model_dump() for m in request.messages],
-            "stream": True,
-        }
         first = True
-        async with self._session(request, deadline) as client:
+        async with self._session(request) as (client, timeout):
             try:
                 async with client.stream(
                     "POST",
                     "chat/completions",
                     headers=self._headers,
-                    json=payload,
-                    timeout=max(0.1, deadline.remaining_seconds()),
+                    json={**self._payload(request), "stream": True},
+                    timeout=timeout,
                 ) as response:
                     _raise_for_status(response.status_code, request)
                     async for line in response.aiter_lines():
@@ -170,8 +161,15 @@ class OpenAICompatibleProvider(AIProvider):
                         if line.strip() == "[DONE]":
                             yield AIStreamChunk(done=True)
                             break
-                        delta = json.loads(line)["choices"][0]["delta"].get("content", "")
-                        yield AIStreamChunk(content=delta, first_token=first and bool(delta))
+                        data = json.loads(line)
+                        usage = data.get("usage")
+                        choices = data["choices"] or ([{"delta": {}}] if usage else [])
+                        delta = choices[0]["delta"].get("content", "")
+                        yield AIStreamChunk(
+                            content=delta,
+                            first_token=first and bool(delta),
+                            usage=AIUsage.model_validate(usage) if usage else None,
+                        )
                         first = False
             except AIRuntimeError, httpx.TransportError:
                 raise

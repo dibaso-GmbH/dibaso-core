@@ -13,6 +13,7 @@ from typing import Any
 
 from dibaso_common.db.rls import rls_connection
 from dibaso_common.errors import AppError
+from dibaso_common.observability import record_hitl_decision
 from dibaso_common.security.security_context import SecurityContext
 
 from dibaso_workflows.compiler import compile as compile_workflow
@@ -189,7 +190,7 @@ async def _decide(
     UPDATE workflow.biz_task_instance
     SET status = $4, ended_at = $2, output_json = $3
     WHERE task_id = $1 AND status = $5
-    RETURNING run_id, node_key, tenant_id, collab_thread_id
+    RETURNING run_id, node_key, tenant_id, collab_thread_id, created_at
     """
     async with rls_connection(pool, ctx) as conn:
         row = await conn.fetchrow(
@@ -197,6 +198,12 @@ async def _decide(
         )
     if not row:
         raise AppError("WF_TASK_NOT_FOUND", meta={"state": TaskStatus.WAITING_APPROVAL.value})
+    record_hitl_decision(
+        service="dibaso-workflows",
+        kind="workflow_task",
+        decision=decision["decision"],
+        duration_seconds=(now - row["created_at"]).total_seconds(),
+    )
 
     await emit_run_event(
         pool,

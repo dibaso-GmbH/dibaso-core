@@ -23,6 +23,10 @@ BEGIN
     CREATE ROLE dibaso_app NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE
       LOGIN PASSWORD 'dibaso_app';
   END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'dibaso_worker') THEN
+    CREATE ROLE dibaso_worker NOSUPERUSER BYPASSRLS NOCREATEDB NOCREATEROLE
+      LOGIN PASSWORD 'dibaso_worker';
+  END IF;
 END
 $$;
 
@@ -292,6 +296,10 @@ CREATE TABLE IF NOT EXISTS platform.extension_activation (
 CREATE INDEX IF NOT EXISTS idx_extension_activation_workflow_run
   ON platform.extension_activation (workflow_run_id)
   WHERE workflow_run_id IS NOT NULL;
+
+ALTER TABLE platform.extension_activation ENABLE ROW LEVEL SECURITY;
+CREATE POLICY extension_activation_tenant_isolation ON platform.extension_activation
+  USING (tenant_id IS NULL OR tenant_id = auth.current_tenant_id());
 
 -- APPEND-ONLY approval ledger (plan 170 B1). INSERT-only; never UPDATE/DELETE.
 CREATE TABLE IF NOT EXISTS platform.extension_approval_event (

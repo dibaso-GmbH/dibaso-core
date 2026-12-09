@@ -2,11 +2,11 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { QueryClient, QueryClientProvider } from '@tanstack/svelte-query';
-  import ServiceAvailabilityBanner from '$lib/components/ServiceAvailabilityBanner.svelte';
-  import { flush as flushI18nMiss } from '$lib/i18n/missTelemetry';
-  import { hydrateI18n, locale, setLocale } from '$lib/stores/i18n';
-  import { fetchServiceAvailability } from '$lib/stores/serviceAvailability';
-  import '$lib/styles.css';
+  import ServiceAvailabilityBanner from '#lib/components/ServiceAvailabilityBanner.svelte';
+  import { flush as flushI18nMiss } from '#lib/i18n/missTelemetry.ts';
+  import { hydrateI18n, locale, setLocale } from '#lib/stores/i18n.ts';
+  import { fetchServiceAvailability } from '#lib/stores/serviceAvailability.ts';
+  import '#lib/styles.css';
 
   let { data, children } = $props();
 

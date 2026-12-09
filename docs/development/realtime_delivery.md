@@ -78,7 +78,7 @@ Web Push requires HTTPS (or `localhost` for development):
 |-----------|----------|------|
 | Push API | `apps/core_api/src/core_api/push_api.py` | Subscription CRUD (`/v1/notifications/push`) |
 | VAPID delivery | `libs/dibaso_common/src/dibaso_common/notifications/web_push.py` | Server-side push via `pywebpush` |
-| Service worker | `apps/ui_shell/src/service-worker.ts` | Push event listener in the browser |
+| Service worker | `apps/ui_shell/src/service-worker/index.ts` | Push event listener in the browser |
 | UI opt-in panel | `apps/ui_shell/src/lib/components/PushNotificationPanel.svelte` | User-facing subscription toggle |
 
 ---
