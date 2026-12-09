@@ -1,11 +1,11 @@
 <script lang="ts">
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { GridRenderer } from '@dibaso/grid';
-  import { apiPost } from '$lib/api/client';
+  import { apiPost } from '#lib/api/client.ts';
   import { goto } from '$app/navigation';
   import { resolveLabel } from '@dibaso/ui-renderer';
-  import DeleteDialog from '$lib/ui/DeleteDialog.svelte';
-  import { t } from '$lib/stores/i18n';
+  import DeleteDialog from '#lib/ui/DeleteDialog.svelte';
+  import { t } from '#lib/stores/i18n.ts';
 
   let { data } = $props();
   const queryClient = useQueryClient();
@@ -49,7 +49,7 @@
     const url = next === 'edit'
       ? `/e/${data.entity}/list?mode=edit`
       : `/e/${data.entity}/list`;
-    goto(url, { invalidateAll: true });
+    goto(url, { refreshAll: true });
   }
 
   function gotoCard(pk: string) {
@@ -60,7 +60,7 @@
     showDeleteDialog = false;
     selectedRows = [];
     queryClient.invalidateQueries({ queryKey: ['ui-list', data.entity] });
-    goto(`/e/${data.entity}/list${data.mode === 'edit' ? '?mode=edit' : ''}`, { invalidateAll: true });
+    goto(`/e/${data.entity}/list${data.mode === 'edit' ? '?mode=edit' : ''}`, { refreshAll: true });
   }
 </script>
 

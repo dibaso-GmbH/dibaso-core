@@ -21,6 +21,6 @@ WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=4173
 COPY --from=build /app/apps/ui_shell/build ./build
-RUN npm install --omit=dev @sveltejs/kit@2
+RUN npm install --omit=dev @sveltejs/kit@3
 EXPOSE 4173
 CMD ["node", "build"]

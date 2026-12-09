@@ -1,5 +1,5 @@
-import { browser } from '$app/environment';
-import { apiDelete, apiGet, apiPost } from '$lib/api/client';
+import { browser } from '$app/env';
+import { apiDelete, apiGet, apiPost } from '#lib/api/client.ts';
 
 export type PushPermissionState = NotificationPermission | 'unsupported';
 

@@ -1,8 +1,8 @@
 <script lang="ts">
   import { CardRenderer, EditableCardRenderer } from '@dibaso/ui-renderer';
-  import { apiPost } from '$lib/api/client';
+  import { apiPost } from '#lib/api/client.ts';
   import { goto } from '$app/navigation';
-  import { t } from '$lib/stores/i18n';
+  import { t } from '#lib/stores/i18n.ts';
 
   let { data } = $props();
 
@@ -11,12 +11,12 @@
     const url = next === 'edit'
       ? `/e/${data.entity}/${data.id}?mode=edit`
       : `/e/${data.entity}/${data.id}`;
-    goto(url, { invalidateAll: true });
+    goto(url, { refreshAll: true });
   }
 
   async function onSave(patch: Record<string, unknown>) {
     await apiPost(`/v1/ui/data/${data.entity}/${data.id}`, patch, 'PATCH');
-    await goto(`/e/${data.entity}/${data.id}`, { invalidateAll: true });
+    await goto(`/e/${data.entity}/${data.id}`, { refreshAll: true });
   }
 </script>
 
