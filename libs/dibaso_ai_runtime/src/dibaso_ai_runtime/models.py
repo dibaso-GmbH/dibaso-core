@@ -91,3 +91,4 @@ class AIStreamChunk(BaseModel):
     content: str = ""
     done: bool = False
     first_token: bool = False
+    usage: AIUsage | None = None
