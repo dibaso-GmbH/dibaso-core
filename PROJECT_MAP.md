@@ -463,6 +463,15 @@ Auto-generated AST-derived index of every Python module. Run
 - **`verify_artifact.py`** — Verify a release zip: required files and docs, no banned paths, manifest count, real lockfiles, compose services, v0.1.0 notes.
 - **`verify_skill_registry.py`** — Regenerate the skill registry into a temp dir; exit 1 on drift from or invalid entries in the checked-in catalogs.
 
+## `scripts/contract_graph`
+
+- **`__init__.py`** — Contract graph (plan 181): extracted repo facts checked against contracts/topology.yaml, ratcheted by contracts/baseline.json.
+- **`__main__.py`** — Contract graph CLI (plan 181).
+- **`extract_py_routes.py`** — Extract FastAPI routes per service by AST: route decorators, include_router chains and the
+- **`extract_ui_calls.py`** — Extract UI HTTP calls, navigation links (goto, href), SvelteKit pages and SvelteKit endpoints by
+- **`model.py`** — Contract graph model: nodes, edges and violations with deterministic JSON serialisation.
+- **`rules_routes.py`** — Route rules: CG-ROUTE-001 (a UI call reaches a route of the service its proxy prefix targets),
+
 ## `scripts/github_admin`
 
 - **`apply_github_settings.py`** — Apply declarative GitHub repository settings (plan 181, Phase 0).
@@ -631,6 +640,7 @@ Auto-generated AST-derived index of every Python module. Run
 - **`test_component_catalog.py`** — Unit tests for the component catalog generator.
 - **`test_composition_observability.py`** — Unit tests for Phase 2 composition/activation observability (B3).
 - **`test_concurrency_limits.py`** — Defines: test_concurrency_reject_mode_rejects_when_full
+- **`test_contract_graph.py`** — Unit tests for the contract graph extractors and route rules (plan 181 P1/P2) on small fixtures.
 - **`test_core_composition_framework.py`** — Defines: test_customer_master_data_bundle_discovery_is_versioned, test_customer_master_data_bundle_plan_is_deterministic, test_composition_plan_has_no_hard_conflicts_for_builtin_bundle, test_bundle_validation_requires_version_pin, test_discover_packages_rejects_duplicate_versioned_manifests
 - **`test_customer_sql_query_builder.py`** — Defines: test_customer_list_queries_honor_sort_filter_and_pagination, test_customer_list_queries_support_or_filter_groups
 - **`test_customer_ui_plugin_policy.py`** — Unit tests for the customer_ui_plugin policy + plugin assembly.

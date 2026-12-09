@@ -2,7 +2,7 @@
 
 This file indexes all `README.md` files in the repository and summarizes what each one contains so humans and agents can quickly understand how the repo is documented.
 
-**Generated:** 2026-12-09 08:10 UTC
+**Generated:** 2026-12-09 08:22 UTC
 
 ## Maintenance contract
 
@@ -11,7 +11,7 @@ This file indexes all `README.md` files in the repository and summarizes what ea
 - Recommended repo implementation: run this generator in a pre-commit hook and in CI, and fail the build if the generated file differs from the checked-in copy.
 - Prefer a small, consistent metadata block in every README: `Audience`, `Last reviewed`, `Purpose`, `Responsibilities / What lives here`, `Related docs`, and `Phase relevance` where applicable.
 
-**Indexed README.md count:** 96
+**Indexed README.md count:** 97
 
 ## Root
 
@@ -649,6 +649,14 @@ This file indexes all `README.md` files in the repository and summarizes what ea
 - **Last reviewed:** 2026-05-28
 - **Summary:** This directory contains operational helper scripts for local development, release packaging, artifact verification, lockfile checks, and convenience tooling.
 - **Key sections:** Purpose, Important scripts, CI usage, Required preflight, Rule, Related docs
+- **Use this file for:** utility script index and usage guide
+
+### [scripts/contract_graph/README.md](scripts/contract_graph/README.md)
+- **Title:** Contract graph
+- **Audience:** humans and AI agents
+- **Last reviewed:** 2026-12-09
+- **Summary:** Deterministic check of cross-boundary contracts (plan `_devel/181_contract_graph_ci_gates.yaml`). It extracts facts from the code (FastAPI routes, UI calls and links, SvelteKit pages) without network, Docker or Node, and compares them with the human-owned manifest `contracts/topology.yaml`. Known violations sit in `contracts/baseline.json`, which may only shrink.
+- **Key sections:** Purpose, Commands, Rules, Model, Baseline, Known limits, …
 - **Use this file for:** utility script index and usage guide
 
 ### [scripts/skill_extractor/README.md](scripts/skill_extractor/README.md)
