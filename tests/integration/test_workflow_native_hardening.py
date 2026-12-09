@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import uuid
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
@@ -22,14 +23,20 @@ from alembic.config import Config
 from dibaso_common.db.rls import rls_connection
 from dibaso_common.security.security_context import SecurityContext
 from dibaso_workflows.compiler import compile as compile_workflow
+from dibaso_workflows.contracts.dsl import RetryPolicy
 from dibaso_workflows.contracts.engine import format_event_key
+from dibaso_workflows.contracts.statuses import TaskStatus
 from dibaso_workflows.scheduler import (
     claim_ready_tasks,
     emit_run_event,
+    fail_task,
     is_run_cancellation_requested,
     materialize_next_tasks,
     request_run_cancellation,
+    start_task_attempt,
 )
+
+pytest_plugins = ["dibaso_workflows.testing"]
 
 _LINEAR_YAML = yaml.dump(
     {
@@ -118,6 +125,22 @@ async def _seed_run(pool, tenant_id: uuid.UUID) -> tuple[uuid.UUID, uuid.UUID]:
             workflow_id,
         )
     return workflow_id, run_id
+
+
+async def _seed_tasks(pool, tenant_id, run_id, policies: dict) -> dict:
+    async with rls_connection(pool, _ctx(tenant_id)) as conn:
+        return {
+            key: await conn.fetchval(
+                "INSERT INTO workflow.biz_task_instance "
+                "(tenant_id, run_id, node_key, status, actor_kind, retry_policy_json, created_by) "
+                "VALUES ($1, $2, $3, 'QUEUED', 'SYSTEM', $4, 't') RETURNING task_id",
+                tenant_id,
+                run_id,
+                f"n{key}",
+                policy,
+            )
+            for key, policy in policies.items()
+        }
 
 
 @pytest.mark.integration
@@ -264,20 +287,30 @@ async def test_concurrent_claimers_never_share_a_task(migrated_pg):
     tenant_id = uuid.uuid4()
     _, run_id = await _seed_run(pool, tenant_id)
     ctx = _ctx(tenant_id)
-    async with rls_connection(pool, ctx) as conn:
-        queued = [
-            await conn.fetchval(
-                "INSERT INTO workflow.biz_task_instance "
-                "(tenant_id, run_id, node_key, status, actor_kind, created_by) "
-                "VALUES ($1, $2, $3, 'QUEUED', 'SYSTEM', 't') RETURNING task_id",
-                tenant_id,
-                run_id,
-                f"n{i}",
-            )
-            for i in range(10)
-        ]
+    queued = list((await _seed_tasks(pool, tenant_id, run_id, dict.fromkeys(range(10)))).values())
 
     claims = await asyncio.gather(*(claim_ready_tasks(pool, ctx, limit=4) for _ in range(5)))
     claimed = [t["task_id"] for c in claims for t in c]
     assert sorted(claimed) == sorted(queued)
     assert await claim_ready_tasks(pool, ctx, limit=10) == []
+
+
+@pytest.mark.integration
+@pytest.mark.asyncio
+async def test_fail_task_retries_with_the_stored_policy(migrated_pg, native_time_skipping):
+    _, pool = migrated_pg
+    clock, jitter = native_time_skipping
+    tenant_id = uuid.uuid4()
+    _, run_id = await _seed_run(pool, tenant_id)
+    ctx = _ctx(tenant_id)
+    tasks = await _seed_tasks(pool, tenant_id, run_id, {"r": RetryPolicy().model_dump_json()})
+    await start_task_attempt(pool, ctx, task_id=tasks["r"], tenant_id=tenant_id)
+
+    status = await fail_task(pool, ctx, tasks["r"], "boom", clock=clock, jitter=jitter)
+
+    assert status == TaskStatus.RETRY_WAIT
+    async with rls_connection(pool, ctx) as conn:
+        row = await conn.fetchrow(
+            "SELECT status, retry_at FROM workflow.biz_task_instance WHERE task_id = $1", tasks["r"]
+        )
+    assert (row["status"], row["retry_at"]) == ("RETRY_WAIT", clock.now() + timedelta(seconds=5))

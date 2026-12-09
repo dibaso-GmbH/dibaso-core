@@ -178,7 +178,7 @@ async def fail_task(
     retry_policy_json = row["retry_policy_json"]
 
     if attempt < max_attempts and retry_policy_json:
-        policy = RetryPolicy(**retry_policy_json)
+        policy = RetryPolicy.model_validate_json(retry_policy_json)
         retry_at = compute_retry_at(policy, attempt, now=now, jitter=jitter)
         new_status = TaskStatus.RETRY_WAIT
         sql_update = """
