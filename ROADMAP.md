@@ -247,6 +247,14 @@ The first business domain built for real use instead of as a demo: one party and
 
 ---
 
+### Business content — E-Rechnung in & out
+**Status:** ⚪ Planned (second flagship, decided 2026-12-09)
+**Plan:** [_devel/198_e_rechnung.yaml](_devel/198_e_rechnung.yaml)
+
+Receive, validate, archive and issue EN 16931 e-invoices (XRechnung, ZUGFeRD), with a DATEV export and bank statement matching, on top of the party data. The KoSIT validator is the gate; the format's legal changes up to 2035 exercise the upgrade gate of the loop.
+
+---
+
 ### Phase 5 — Master Data Entity Resolution  
 **Status:** ⚪ Planned
 

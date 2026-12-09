@@ -16,6 +16,7 @@ decisions:
   - "User 2026-12-09: Q2 all business content that is in the repo today is public; further domains are decided one by one."
   - "User 2026-12-09: Q3 and Q4 are deferred; ask again once the work in flight (plans 181, 191, 192, 193) is finished."
   - "User 2026-12-09, later: 'analyse all pending plans, we are drifting; merge and change the priority as you see fit'. Result: `priorities` below. Q3 applied as recommended under that mandate (ROADMAP phases 3, 4, 6, 7 not scheduled, plan 090 archived). Plans 180, 181, 191, 192, 193, 194 archived; their open rest is in plan 196."
+  - "User 2026-12-09, after the ten-year research below: re-cut accepted; Q4 answered with 'E-Rechnung in & out' on top of the party data (plan 198), building on the owner's existing e-invoicing code."
 
 summary: >
   The repo has built the gates of the north star but not the thing they gate,
@@ -107,7 +108,7 @@ north_star:
     becomes a live extension in one tenant, passing every gate with no manual
     wiring, and a deliberately harmful request is denied. Time from request to
     live is reported.
-  second_axis: "Business content: the number of domains that run a real process end to end on the platform, starting with party and address identity."
+  second_axis: "Business content: standard business scenarios that stay green across every change and every platform upgrade, and one pilot firm that receives and issues valid e-invoices on dibaso (was: number of domains, changed 2026-12-09)."
 
 phases:
   A_one_north_star:
@@ -133,33 +134,45 @@ phases:
     scope: "Every new plan carries `serves: loop | business | maintenance` and one sentence on how it moves the measure; scripts/check_devel_plans.py rejects a plan without it (own approval). Whether new platform subsystems wait for C6 is Q3."
 
 priorities:
-  diagnosis:
-    - "Thirteen files in _devel, six marked in progress, one moving. Finished plans stayed open, and their rest was parked twice (in the plan and in 196)."
-    - "Since this plan set 'C1-C3 first', no C step has started. Work went to plan 192 P5/P6 (business track, intended) and to plan 197, eight phases for C3 alone: its gate (P5) needs C1, and its next step (P0) is a notification feature."
-    - "Nothing produces an extension yet (C4), so every gate still has nothing to gate. Each plan grows a prerequisite before its goal (192 P6 D0, 197 P0 and P3)."
+  research_2026_12_09:
+    method: "Six research tracks (incumbents, AI agents, EU/DACH regulation, Mittelstand demand, moats when code is cheap, repo capability map); only likely bets count."
+    likely:
+      - "Extension authoring by AI is a commodity by about 2027 (SAP Joule, Business Central agents, Odoo, generic coding agents)."
+      - "Deterministic gates stay necessary: prompt injection unsolved, LLM judges over-score, AI-written code raises delivery instability."
+      - "Dated law sets the business agenda: German e-invoice receipt since 2025, issuance 2027/2028, ViDA 2030, GoBD XML original kept 8 years, CRA from 2027, software under strict product liability (PLD)."
+      - "Mittelstand firms buy through references, partners and DATEV; their worst-rated ERP pain is release upgrades and customisation."
+    verdict: "The first re-cut spent the loop on the commodity (authoring agent, request UI) before the business proof, gated a system with no transactional record, and left the upgrade half of the north star out of scope."
   rules:
     - "One loop item in flight, plus at most one business and one maintenance item. Everything else waits in this list or in plan 196."
-    - "Thin loop end to end first, then deeper gates: a gate is worth something once something passes through it."
+    - "Business proof before authoring: a gate is worth something once it guards a process a company would lose."
     - "A prerequisite found on the way joins the item or goes to plan 196; it gets its own plan only with approval."
-    - "No new platform subsystem until C6 is green (Q3)."
+    - "No new platform subsystem unless a flagship scenario needs it (Q3, reworded 2026-12-09)."
   loop:
-    L0: "C0 (new): the north-star scenario (positive and denied case) as a test that runs now and fails, strict xfail per missing step, as plan 191 B0 steered plan 192. Each item below removes an xfail. Integration test with a declared model output or e2e on the dev stack: decided in its plan."
-    L1: "C1: the hermetic_preview step runs HermeticPreviewRunner. Plan 196 B15 promote retry and FRAMEWORK_OWNED_OBJECTS join if they are in the way."
-    L2: "C4: the authoring agent drafts into DraftWorkspace through AIRuntimeService. First plan 196 B14: agent_tool on the DB path."
-    L3: "C5: request-a-change entry and gate trail in the UI shell; includes plan 180 C (approvals list), D (demo workflow seed), O2 (run list)."
-    checkpoint: "After L3 a request goes live on the dev stack through admission, preview and human approval; both cases of C0 pass outside production."
-    L4: "C3 = plan 197 in the order P1, P2, P3, P0, P4, P5. Plan 197 stays approved; its start moves behind L3."
-    L5: "C2: build, sign and verify the capsule, so a production activation can pass."
-    L6: "C6: the C0 scenario becomes a required check; _devel/070 and 080 move to tests/e2e/. Then plan 197 P6, P7."
+    L0: "C0: the north-star scenario as a business scenario on the party domain, runs now and fails with a strict xfail per missing step: a rule change ('EU business customers carry a valid VAT ID') goes live; a harmful change that breaks a standard dedupe scenario is denied; an upgrade case is a strict xfail until L8."
+    L1: "C1: the hermetic_preview step runs HermeticPreviewRunner in a disposable database. Plan 196 B15 promote retry and FRAMEWORK_OWNED_OBJECTS join if they are in the way."
+    L2: "Plan 197 P1-P3: scenario contract, party business steps, the engine runs scenarios in CI. Ahead of authoring."
+    L3: "C4, thin: an API and MCP tool that submit an extension draft into DraftWorkspace, plus a small reference author through AIRuntimeService. Any customer or partner agent can author; dibaso owns the gate. First plan 196 B14: agent_tool on the DB path."
+    L4: "C5: request-a-change entry and gate trail in the UI shell; includes plan 180 C (approvals list), D (demo workflow seed), O2 (run list)."
+    L5: "C3 rest: plan 197 P0 (role-based decider, compliance work: AI Act Art 26 oversight), P4, P5."
+    L6: "C2: build, sign and verify the capsule, so a production activation can pass."
+    L7: "C6: the L0 scenario is a required check; _devel/070 and 080 move to tests/e2e/. Then plan 197 P6, P7."
+    L8: "Upgrade gate (new): before a platform upgrade, every tenant's extension scenarios and the standard suite run on the new version; a new failure blocks it. Promoted from plan 197 follow_up_not_in_scope."
   business:
-    B1: "Phase D: party and address identity move out of dibaso_examples into a named domain package. Before plan 197 P2, whose steps move with the domain."
-    B2: "Second flagship (Q4), chosen by the user."
+    B1: "Phase D, short: party and address identity move out of dibaso_examples into a named domain package. Before plan 197 P2, whose steps move with the domain."
+    B2: "Plan 198 'E-Rechnung in & out' (Q4), starts now beside the loop: E1 receive and validate, E2 order to invoice and issue, E3 DATEV export, E4 bank statement matching. Its standard scenarios feed plan 197 and the upgrade gate."
   maintenance:
-    M1: "Phase E: check_devel_plans.py requires `serves:` on new plans."
-    M2: "Plan 196 B14 timer and subworkflow nodes: reject them in the compiler until a case needs them; a run that completes without running them hides a defect (plan 197 F10, F12)."
-    M3: "Dependabot: majors one at a time (#40 starlette, #20 cryptography); grouped minors and #84-#86 when green."
-    M4: "Plan 196 W1, then the rest of B14 and B16, by severity."
-  not_scheduled: "ROADMAP phases 3, 4, 6, 7 (plan 090 archived); contract graph P3-P7 (plan 181); Temporal (plan 130, unless the tripwire of plan 197 fires)."
+    M1: "Engine correctness, raised from routine: reject timer and subworkflow nodes in the compiler (plan 197 F10, F12), tenant-scoped workflow worker, fencing in complete_task, and the workflow.hitl_request / report_job tables that migration 0004 drops while MCP and example routes still write to them (found by reading, verify first)."
+    M2: "Operations a partner can run: backup and restore with a restore test, production Keycloak profile, upgrade runbook across versions, tenant administration."
+    M3: "Phase E: check_devel_plans.py requires `serves:` on new plans."
+    M4: "Dependabot: majors one at a time (#40 starlette, #20 cryptography); grouped minors and #84-#86 when green. Then plan 196 W1 and the rest of B14 and B16."
+  not_build:
+    - "A deep in-house coding agent or agent framework."
+    - "A Peppol access point (use a certified partner) and a German general ledger (export to DATEV)."
+    - "HR, payroll or credit-scoring extensions shipped by dibaso (AI Act high-risk provider duties)."
+    - "Agent-payment protocols and cross-company A2A business flows."
+    - "A BI engine or a full DMS; metered per-agent AI pricing; a pitch as SAP core replacement."
+    - "Kubernetes or HA before backup and restore work."
+  not_scheduled: "ROADMAP phases 3, 4, 6, 7 (plan 090 archived); contract graph P3-P7 (plan 181); Temporal (plan 130, unless the tripwire of plan 197 fires). Idle OpenSearch and the edge_gateway stub are candidates for removal (plan 196)."
 
 open_questions:
-  Q4: "Asked 2026-12-09 (deferred earlier the same day). Which business process should be the second flagship after master data? This is the place where the user's know-how sets the direction."
+  Q4_answered: "2026-12-09: 'E-Rechnung in & out' on top of the party data, plan 198. Was: Which business process should be the second flagship after master data? This is the place where the user's know-how sets the direction."
