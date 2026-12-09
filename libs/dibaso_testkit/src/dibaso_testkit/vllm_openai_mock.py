@@ -1,226 +1,121 @@
-from __future__ import annotations
+"""Offline OpenAI-compatible (vLLM) mock: chat, streaming, tool calls, embeddings and failure modes.
+
+``mode``: ok, rate_limit_429, upstream_5xx, malformed_json, timeout, slow_first_token, stream_abort,
+tool_call (call the first tool once, then answer ``done:<tool result>``), tool_loop_forever.
+"""
 
 import asyncio
 import hashlib
 import json
-from collections.abc import Callable
 from typing import Any
 
-from dibaso_common.observability import log_call
 from fastapi import FastAPI, Header, HTTPException
 from fastapi.responses import JSONResponse, StreamingResponse
 
-
-def _deterministic_vector(text: str, dim: int = 8) -> list[float]:
-    digest = hashlib.sha256(text.encode("utf-8")).digest()
-    vals = []
-    for i in range(dim):
-        b = digest[i]
-        vals.append(round((b / 255.0) * 2.0 - 1.0, 6))
-    return vals
+_ERRORS = {"rate_limit_429": (429, "Rate limited"), "upstream_5xx": (503, "Upstream unavailable")}
 
 
-def create_vllm_openai_mock_app(
-    *,
-    chat_handler: Callable[[str], str] | None = None,
-    embedding_dim: int = 8,
-    required_api_key: str | None = "test-key",
-    mode: str = "ok",
-) -> FastAPI:
+def _completion(model: str, message: dict[str, Any], tokens: tuple[int, int]) -> dict[str, Any]:
+    return {
+        "id": "chatcmpl-mock",
+        "object": "chat.completion",
+        "created": 1735689600,
+        "model": model,
+        "choices": [
+            {
+                "index": 0,
+                "message": {"role": "assistant", **message},
+                "finish_reason": "tool_calls" if "tool_calls" in message else "stop",
+            }
+        ],
+        "usage": {
+            "prompt_tokens": tokens[0],
+            "completion_tokens": tokens[1],
+            "total_tokens": sum(tokens),
+        },
+    }
+
+
+def _tool_call(name: str, arguments: str) -> dict[str, Any]:
+    call = {
+        "id": "call_mock",
+        "type": "function",
+        "function": {"name": name, "arguments": arguments},
+    }
+    return {"content": None, "tool_calls": [call]}
+
+
+def create_vllm_openai_mock_app(*, required_api_key: str = "test-key", mode: str = "ok") -> FastAPI:
     app = FastAPI()
 
-    def _check_auth(authorization: str | None) -> None:
-        if required_api_key is None:
-            return
-        expected = f"Bearer {required_api_key}"
-        if authorization != expected:
+    def check_auth(authorization: str | None) -> None:
+        if authorization != f"Bearer {required_api_key}":
             raise HTTPException(status_code=401, detail="Invalid API key")
 
     @app.get("/v1/models")
-    @log_call("models")
     async def models(authorization: str | None = Header(default=None)) -> dict[str, Any]:
-        _check_auth(authorization)
-        return {
-            "object": "list",
-            "data": [{"id": "mock-model", "object": "model", "owned_by": "dibaso-testkit"}],
-        }
+        check_auth(authorization)
+        return {"object": "list", "data": [{"id": "mock-model", "object": "model"}]}
 
     @app.post("/v1/chat/completions")
-    @log_call("chat_completions")
-    async def chat_completions(
-        body: dict[str, Any], authorization: str | None = Header(default=None)
-    ):
-        _check_auth(authorization)
+    async def chat_completions(body: dict[str, Any], authorization: str | None = Header(None)):
+        check_auth(authorization)
         model = body.get("model", "mock-model")
         messages = body.get("messages", [])
-        stream = bool(body.get("stream", False))
-        local_mode = body.get("mock_mode", mode)
-        if local_mode == "rate_limit_429":
-            raise HTTPException(status_code=429, detail="Rate limited")
-        if local_mode == "upstream_5xx":
-            raise HTTPException(status_code=503, detail="Upstream unavailable")
-        if local_mode == "malformed_json":
-            return JSONResponse(content="not-json", media_type="application/json")
-        if local_mode == "timeout":
+        tools = body.get("tools") or []
+        tool_name = tools[0]["function"]["name"] if tools else "echo"
+        tool_results = [m.get("content") or "" for m in messages if m.get("role") == "tool"]
+        if mode in _ERRORS:
+            raise HTTPException(*_ERRORS[mode])
+        if mode == "malformed_json":
+            return JSONResponse(content="not-json")
+        if mode == "timeout":
             await asyncio.sleep(2.0)
-        if local_mode == "tool_loop_forever":
-            # Always request a tool call, never finalise — exercises the
-            # agent_tool budget cut-off (WF_AGENT_TOOL_BUDGET_EXCEEDED).
-            tools = body.get("tools") or []
-            first = tools[0] if tools else {}
-            fn = (first.get("function") or {}) if isinstance(first, dict) else {}
-            tool_name = fn.get("name") or first.get("name", "echo")
-            return {
-                "id": "chatcmpl-mock-loop",
-                "object": "chat.completion",
-                "created": 1735689600,
-                "model": model,
-                "choices": [
-                    {
-                        "index": 0,
-                        "message": {
-                            "role": "assistant",
-                            "content": None,
-                            "tool_calls": [
-                                {
-                                    "id": "call_loop",
-                                    "type": "function",
-                                    "function": {
-                                        "name": tool_name,
-                                        "arguments": '{"value": "again"}',
-                                    },
-                                }
-                            ],
-                        },
-                        "finish_reason": "tool_calls",
-                    }
-                ],
-                "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2},
-            }
-        if local_mode == "tool_call":
-            # Function-calling loop: on the first turn (no tool result yet) ask
-            # the model to call the first advertised tool; once a tool-role
-            # message has been fed back, return a final content turn.
-            has_tool_result = any(m.get("role") == "tool" for m in messages)
-            tools = body.get("tools") or []
-            if not has_tool_result and tools:
-                first = tools[0]
-                fn = (first.get("function") or {}) if isinstance(first, dict) else {}
-                tool_name = (
-                    body.get("mock_force_tool_name") or fn.get("name") or first.get("name", "echo")
-                )
-                tool_args = body.get("mock_tool_arguments") or '{"value": "ping"}'
-                return {
-                    "id": "chatcmpl-mock-tool-0001",
-                    "object": "chat.completion",
-                    "created": 1735689600,
-                    "model": model,
-                    "choices": [
-                        {
-                            "index": 0,
-                            "message": {
-                                "role": "assistant",
-                                "content": None,
-                                "tool_calls": [
-                                    {
-                                        "id": "call_mock_0001",
-                                        "type": "function",
-                                        "function": {"name": tool_name, "arguments": tool_args},
-                                    }
-                                ],
-                            },
-                            "finish_reason": "tool_calls",
-                        }
-                    ],
-                    "usage": {"prompt_tokens": 12, "completion_tokens": 6, "total_tokens": 18},
-                }
-            tool_result = ""
-            for msg in reversed(messages):
-                if msg.get("role") == "tool":
-                    tool_result = msg.get("content", "") or ""
-                    break
-            final = body.get("mock_final_content") or f"done:{tool_result}"
-            return {
-                "id": "chatcmpl-mock-tool-0002",
-                "object": "chat.completion",
-                "created": 1735689600,
-                "model": model,
-                "choices": [
-                    {
-                        "index": 0,
-                        "message": {"role": "assistant", "content": final},
-                        "finish_reason": "stop",
-                    }
-                ],
-                "usage": {"prompt_tokens": 14, "completion_tokens": 7, "total_tokens": 21},
-            }
-        last_text = ""
-        for msg in reversed(messages):
-            content = msg.get("content", "")
-            if isinstance(content, str):
-                last_text = content
-                break
-        output = f"mock:{last_text}" if chat_handler is None else chat_handler(last_text)
-        if stream:
+        if mode == "tool_loop_forever":
+            return _completion(model, _tool_call(tool_name, '{"value": "again"}'), (1, 1))
+        if mode == "tool_call" and tools and not tool_results:
+            return _completion(model, _tool_call(tool_name, '{"value": "ping"}'), (12, 6))
+        if mode == "tool_call":
+            done = f"done:{tool_results[-1] if tool_results else ''}"
+            return _completion(model, {"content": done}, (14, 7))
+        texts = (m.get("content", "") for m in reversed(messages))
+        output = f"mock:{next((t for t in texts if isinstance(t, str)), '')}"
+        if not body.get("stream"):
+            return _completion(model, {"content": output}, (10, 5))
 
-            async def _stream():
-                if local_mode == "slow_first_token":
-                    await asyncio.sleep(0.5)
-                yield (
-                    "data: "
-                    + json.dumps({"choices": [{"delta": {"content": output[:4]}}]})
-                    + "\n\n"
-                )
-                if local_mode == "stream_abort":
-                    raise RuntimeError("stream aborted")
-                yield (
-                    "data: "
-                    + json.dumps({"choices": [{"delta": {"content": output[4:]}}]})
-                    + "\n\n"
-                )
-                yield "data: [DONE]\n\n"
+        async def stream():
+            if mode == "slow_first_token":
+                await asyncio.sleep(0.5)
+            yield f"data: {json.dumps({'choices': [{'delta': {'content': output[:4]}}]})}\n\n"
+            if mode == "stream_abort":
+                raise RuntimeError("stream aborted")
+            yield f"data: {json.dumps({'choices': [{'delta': {'content': output[4:]}}]})}\n\n"
+            yield "data: [DONE]\n\n"
 
-            return StreamingResponse(_stream(), media_type="text/event-stream")
-        return {
-            "id": "chatcmpl-mock-0001",
-            "object": "chat.completion",
-            "created": 1735689600,
-            "model": model,
-            "choices": [
-                {
-                    "index": 0,
-                    "message": {"role": "assistant", "content": output},
-                    "finish_reason": "stop",
-                }
-            ],
-            "usage": {"prompt_tokens": 10, "completion_tokens": 5, "total_tokens": 15},
-        }
+        return StreamingResponse(stream(), media_type="text/event-stream")
 
     @app.post("/v1/embeddings")
-    @log_call("embeddings")
     async def embeddings(
-        body: dict[str, Any], authorization: str | None = Header(default=None)
+        body: dict[str, Any], authorization: str | None = Header(None)
     ) -> dict[str, Any]:
-        _check_auth(authorization)
-        model = body.get("model", "mock-embedding-model")
-        input_ = body.get("input", "")
-        inputs = [str(x) for x in input_] if isinstance(input_, list) else [str(input_)]
-        data = [
-            {
-                "object": "embedding",
-                "index": i,
-                "embedding": _deterministic_vector(text, embedding_dim),
-            }
-            for i, text in enumerate(inputs)
-        ]
+        check_auth(authorization)
+        raw = body.get("input", "")
+        inputs = [str(x) for x in raw] if isinstance(raw, list) else [str(raw)]
+        tokens = sum(len(t.split()) for t in inputs)
         return {
             "object": "list",
-            "model": model,
-            "data": data,
-            "usage": {
-                "prompt_tokens": sum(len(t.split()) for t in inputs),
-                "total_tokens": sum(len(t.split()) for t in inputs),
-            },
+            "model": body.get("model", "mock-embedding-model"),
+            "data": [
+                {
+                    "object": "embedding",
+                    "index": i,
+                    "embedding": [
+                        round(b / 255 * 2 - 1, 6) for b in hashlib.sha256(t.encode()).digest()[:8]
+                    ],
+                }
+                for i, t in enumerate(inputs)
+            ],
+            "usage": {"prompt_tokens": tokens, "total_tokens": tokens},
         }
 
     return app
