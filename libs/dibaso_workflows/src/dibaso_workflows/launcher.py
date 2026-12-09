@@ -23,7 +23,7 @@ from dibaso_common.observability import log_call
 from dibaso_common.security.security_context import SecurityContext
 
 from dibaso_workflows.compiler import compile as compile_workflow
-from dibaso_workflows.contracts.engine import build_task_input_envelope
+from dibaso_workflows.contracts.engine import build_task_input_envelope, task_mapping
 from dibaso_workflows.contracts.statuses import SourceKind
 from dibaso_workflows.scheduler import emit_run_event
 
@@ -120,12 +120,9 @@ async def start_workflow_run(
     actor_kind = getattr(root_node, "actor_kind", "SYSTEM")
     assignee_kind = getattr(root_node, "assignee_kind", None)
     assignee_ref = getattr(root_node, "assignee_ref", None)
-    input_mapping = getattr(root_node, "input_mapping", None)
-    task_kind = getattr(root_node, "task_kind", "system_step")
-
     root_input_json = build_task_input_envelope(
-        task_kind=task_kind,
-        mapping=dict(input_mapping) if input_mapping else {},
+        task_kind=getattr(root_node, "task_kind", "system_step"),
+        mapping=task_mapping(root_node),
         run_input=input_json or {},
         upstream={},
     )

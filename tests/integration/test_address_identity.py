@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import uuid
+
 import pytest
 from dibaso_address import importer, resolver, sources
 
@@ -79,5 +81,25 @@ async def test_reload_retires_missing_rows(pg_env, seed_reference_addresses, tmp
         assert await resolver.resolve(conn, "CH", "2947", "Charmoille", "Miserez 127") == (
             "CH:101086922"
         )
+    finally:
+        await conn.close()
+
+
+async def test_street_alias_resolves_for_its_tenant_only(pg_env, seed_reference_addresses):
+    tenant, other = uuid.uuid4(), uuid.uuid4()
+    conn = await pg_env.connect()
+    try:
+        await conn.execute(
+            "INSERT INTO mdm.street_alias (tenant_id, country, alias_key, ref_street_id, created_by)"
+            " VALUES ($1, 'CH', 'STREET:RODANO', '10115978', 'steward')",
+            tenant,
+        )
+        found = {}
+        for current in (tenant, other):
+            await conn.execute("SELECT set_config('app.tenant_id', $1, false)", str(current))
+            found[current] = await resolver.resolve(
+                conn, "CH", "1204", "Ginevra", "Via del Rodano 14"
+            )
+        assert found == {tenant: "CH:101456133", other: None}
     finally:
         await conn.close()

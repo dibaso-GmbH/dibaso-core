@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import abc
+import json
 from dataclasses import dataclass
 from typing import Any
 
@@ -32,3 +33,9 @@ class TaskExecutor(abc.ABC):
     ) -> ExecutorResult:
         """Execute a task and return the result."""
         ...
+
+
+def task_envelope(task: dict) -> dict[str, Any]:
+    """The task's canonical ``{task_kind, mapping, run_input, upstream}`` envelope (stored as JSON text or dict)."""
+    envelope = task.get("input_json") or {}
+    return json.loads(envelope) if isinstance(envelope, str) else envelope

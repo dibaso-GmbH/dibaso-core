@@ -1,0 +1,107 @@
+metadata:
+  slug: street-alias-review
+  version: 0.1.0
+  name: "Street Alias Review"
+  description: >-
+    AI proposal of an official street for a location the address-ref
+    backfill could not resolve (plan 192 P6). The AI step only proposes;
+    a system step keeps the proposal only if it names one of the listed
+    candidates, a steward approves it, and a system step stores the
+    tenant's street alias. A rejected or invalid proposal changes nothing.
+  owner: platform
+  source_kind: PLATFORM
+  enabled: true
+
+inputs_schema:
+  type: object
+  required: [country, postcode, locality, street_line, alias_key, candidates]
+  properties:
+    country: { type: string }
+    postcode: { type: string }
+    locality: { type: string }
+    street_line: { type: string }
+    alias_key: { type: string }
+    candidates:
+      type: array
+      items:
+        type: object
+        required: [ref_street_id, name]
+  additionalProperties: false
+
+nodes:
+  - node_type: task
+    node_key: propose
+    task_kind: ai_step
+    actor_kind: AGENT
+    ai_budget:
+      max_tokens: 256
+      deadline_ms: 60000
+      max_repair_attempts: 2
+      temperature: 0.0
+    output_schema:
+      name: StreetAliasProposal
+      json_schema:
+        type: object
+        required: [ref_street_id, reason]
+        properties:
+          ref_street_id: { type: [string, "null"] }
+          reason: { type: string }
+        additionalProperties: false
+    input_mapping:
+      system: >-
+        You match a street as written in a postal address to one official street of
+        the same postcode. Pick the candidate that names the same street (another
+        language, a former name or a spelling variant) and give its ref_street_id
+        with a one-sentence reason. If no candidate is clearly the same street,
+        answer null.
+      user: >-
+        Address: {{ run.input_json.street_line }}, {{ run.input_json.postcode }}
+        {{ run.input_json.locality }} ({{ run.input_json.country }}).
+        Candidates: {{ run.input_json.candidates }}
+
+  - node_type: task
+    node_key: check
+    task_kind: system_step
+    actor_kind: SYSTEM
+    input_mapping:
+      purpose: check_street_alias_proposal
+
+  - node_type: gateway
+    node_key: valid_gate
+    gateway_type: if
+    condition_cel: "check.valid == true"
+
+  - node_type: task
+    node_key: review
+    task_kind: human_form
+    actor_kind: HUMAN
+    assignee_kind: ROLE
+    assignee_ref: master_data_steward
+    input_mapping:
+      mode: approval
+
+  - node_type: gateway
+    node_key: decision_gate
+    gateway_type: if
+    condition_cel: "review.decision == 'approved'"
+
+  - node_type: task
+    node_key: apply
+    task_kind: system_step
+    actor_kind: SYSTEM
+    input_mapping:
+      purpose: apply_street_alias
+
+edges:
+  - from_node: propose
+    to_node: check
+  - from_node: check
+    to_node: valid_gate
+  - from_node: valid_gate
+    to_node: review
+    condition_cel: "check.valid == true"
+  - from_node: review
+    to_node: decision_gate
+  - from_node: decision_gate
+    to_node: apply
+    condition_cel: "review.decision == 'approved'"

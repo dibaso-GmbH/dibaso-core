@@ -16,6 +16,7 @@ FRAMEWORK_OWNED_OBJECTS: frozenset[str] = frozenset(
         "mdm.ref_street_name",
         "mdm.semantic_place",
         "mdm.semantic_place_alias",
+        "mdm.street_alias",
         "platform.column_catalog",
         "platform.environment_reference",
         "platform.extension_activation",

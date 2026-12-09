@@ -33,12 +33,14 @@ async def test_ai_step_live_smoke() -> None:
         task={
             "node_key": "live_smoke",
             "input_json": {
-                "system": "You are a terse assistant. Reply with exactly one word.",
-                "user": "Reply with the single word: pong",
-                "provider_alias": os.getenv("DIBASO_AI_PROVIDER_ALIAS", "vllm_remote"),
-                "model_alias": os.getenv("DIBASO_AI_MODEL_ALIAS"),
+                "mapping": {
+                    "system": "You are a terse assistant. Reply with exactly one word.",
+                    "user": "Reply with the single word: pong",
+                    "provider_alias": os.getenv("DIBASO_AI_PROVIDER_ALIAS", "vllm_remote"),
+                    "model_alias": os.getenv("DIBASO_AI_MODEL_ALIAS"),
+                    "ai_budget": {"max_tokens": 8, "deadline_ms": 60000, "temperature": 0.0},
+                }
             },
-            "ai_budget": {"max_tokens": 8, "deadline_ms": 60000, "temperature": 0.0},
         },
         run={},
         context={},
@@ -74,17 +76,19 @@ async def test_ai_step_live_structured_extract() -> None:
         task={
             "node_key": "live_extract",
             "input_json": {
-                "system": "Extract structured company facts from the user's text.",
-                "user": text,
-                "provider_alias": os.getenv("DIBASO_AI_PROVIDER_ALIAS", "vllm_remote"),
-                "model_alias": os.getenv("DIBASO_AI_MODEL_ALIAS"),
-                "output_schema": schema,
-            },
-            "ai_budget": {
-                "max_tokens": 256,
-                "deadline_ms": 90000,
-                "max_repair_attempts": 2,
-                "temperature": 0.0,
+                "mapping": {
+                    "system": "Extract structured company facts from the user's text.",
+                    "user": text,
+                    "provider_alias": os.getenv("DIBASO_AI_PROVIDER_ALIAS", "vllm_remote"),
+                    "model_alias": os.getenv("DIBASO_AI_MODEL_ALIAS"),
+                    "output_schema": schema,
+                    "ai_budget": {
+                        "max_tokens": 256,
+                        "deadline_ms": 90000,
+                        "max_repair_attempts": 2,
+                        "temperature": 0.0,
+                    },
+                }
             },
         },
         run={},
