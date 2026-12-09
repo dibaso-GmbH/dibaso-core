@@ -14,7 +14,6 @@ from dibaso_common.errors import AppError
 from dibaso_common.observability import log_call
 from dibaso_common.optional_deps import asyncpg
 from dibaso_common.ownership.prefix_registry import is_framework_ui_key
-from dibaso_examples.extension_pipeline import STANDARD_TEST_SUITE
 
 from .admission import ExtensionAdmissionInput, evaluate_admission
 from .admission.contract import ArtifactFacts as AdmissionArtifactFacts
@@ -57,6 +56,35 @@ from .sql_classifier import SqlClassifier
 from .validator import validate_bundle, validate_package
 
 logger = logging.getLogger(__name__)
+
+STANDARD_TEST_SUITE = [
+    {
+        "name": "framework_rls_isolation",
+        "type": "integration",
+        "source": "tests/integration/test_rls_isolation.py",
+        "description": "Verify tenant isolation remains intact under PostgreSQL RLS.",
+    },
+    {
+        "name": "framework_inventory_scenario",
+        "type": "integration",
+        "source": "tests/integration/test_inventory_scenario.py",
+        "description": "Verify the reference inventory process scenario still balances correctly.",
+    },
+    {
+        "name": "framework_master_data_duplicate_detection",
+        "type": "integration",
+        "source": "tests/integration/test_master_data_example.py",
+        "description": "Verify deduplicated party/location behaviour remains stable.",
+    },
+]
+
+_example_metadata = None
+
+
+def set_example_metadata(metadata) -> None:
+    """Domain SQLAlchemy metadata for the post-activation catalog recompile; the composition root sets it."""
+    global _example_metadata
+    _example_metadata = metadata
 
 
 class ActivationStatus(str, Enum):
@@ -554,13 +582,12 @@ async def execute_activation(
         if os.environ.get("DIBASO_AUTO_COMPILE_CATALOG", "").lower() in ("1", "true", "yes"):
             try:
                 from dibaso_common.db.sqlalchemy_core import metadata as _fw_meta
-                from dibaso_examples.sqlalchemy_models import metadata as _ex_meta
                 from dibaso_query_introspection.compile_catalog import compile_catalog as _cc
 
                 await _cc(
                     conn,
                     framework_metadata=_fw_meta,
-                    example_metadata=_ex_meta,
+                    example_metadata=_example_metadata,
                     snapshot_id=snapshot_id,
                 )
                 logger.info(

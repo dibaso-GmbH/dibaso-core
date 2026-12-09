@@ -13,6 +13,7 @@ dependencies = [
   "dibaso-workflows>=0.1.0",
   # extension approval system_steps, agent web tools, shell sandbox (main.py lifespan)
   "dibaso-composition>=0.1.0",
+  "dibaso-examples>=0.1.0",
   # local: dibaso-common
 ]
 
@@ -22,6 +23,7 @@ dibaso-common = { workspace = true }
 dibaso-collaboration = { workspace = true }
 dibaso-workflows = { workspace = true }
 dibaso-composition = { workspace = true }
+dibaso-examples = { workspace = true }
 
 [build-system]
 requires = ["setuptools>=70"]

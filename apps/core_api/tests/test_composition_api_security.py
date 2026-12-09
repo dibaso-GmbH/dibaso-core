@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 import httpx
 import pytest
 from core_api.main import app

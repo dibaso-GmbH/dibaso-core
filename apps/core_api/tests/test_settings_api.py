@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 
@@ -25,8 +23,6 @@ class FakeConn:
 
 
 class FakeAdmin:
-    """In-memory KeycloakAdminClient stand-in for unit tests."""
-
     def __init__(self, *, fail_with: Exception | None = None) -> None:
         self.execute_calls: list[dict[str, object]] = []
         self.update_email_calls: list[dict[str, str]] = []

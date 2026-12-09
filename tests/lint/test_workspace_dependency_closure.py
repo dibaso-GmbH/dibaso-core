@@ -39,17 +39,9 @@ _ALLOWED: dict[tuple[str, str], str] = {
         "pytest",
     ): "pytest fixture module; only imported by test suites",
     (
-        "libs/dibaso_examples/src/dibaso_examples/__init__.py",
-        "dibaso_composition",
-    ): "function-level import; dibaso_composition depends on dibaso_examples (cycle)",
-    (
         "apps/agent_api/src/agent_api/ai_runtime_demo.py",
         "dibaso_testkit",
     ): "opt-in DIBASO_AI_DEMO_MOCK path; guarded, raises AI_DEMO_TESTKIT_MISSING",
-    (
-        "libs/dibaso_composition/src/dibaso_composition/activator.py",
-        "dibaso_query_introspection",
-    ): "DIBASO_AUTO_COMPILE_CATALOG-gated and wrapped in try/except",
 }
 
 

@@ -1,0 +1,27 @@
+# 194 — CI signal: no always-red job, grouped Dependabot updates, blocking Rust build
+#
+# State read 2026-12-09 from main, the Actions API and the ruleset.
+
+status: DONE
+created: 2026-12-09
+decisions: "User 2026-12-09: repo made public (Actions minutes free); do S1, S5, S6. Selective triggering (S2-S4) dropped: it trades checks for minutes that no longer cost anything."
+
+state:
+  trigger: "3,000 included Actions minutes used up on 2026-12-08 while the repo was private; release-verify on #72 refused by billing."
+  free_threaded_smoke: "Fails on every run (no psycopg-binary cp314t wheel, plan 191 Q4), not required, ~10 of ~22 job minutes and the longest job of every run."
+  rust_bindings: "Required but continue-on-error, so a broken Rust build reports success. Green on the last 15 runs."
+  dependabot: "pip, npm and cargo open one PR per package; ~20 in December, each a CI run and a lockfile conflict for the others."
+
+steps:
+  S1_free_threaded: "free-threaded-smoke moves from ci.yml to free-threaded.yml, workflow_dispatch only. It returns to PR CI once the image builds (plan 191 Q4)."
+  S5_dependabot: "Minor and patch updates grouped per ecosystem, weekly; major updates stay one PR each. Security updates are unaffected."
+  S6_rust_blocking: "Drop continue-on-error from rust-bindings."
+
+dropped:
+  S2_no_push_rerun: "Kept: with strict up-to-date checks off, the run on main catches two PRs that pass alone and break together."
+  S3_drafts: "No saving left; early feedback on drafts is worth more."
+  S4_paths: "Cross-links (Python tests read frontend files, catalogs generated from Markdown, the release zip covers nearly every file) make a path map fragile; a missed path merges a broken change green. Revisit only if minutes cost money again."
+
+result: "#76 merged 2026-12-09. free-threaded-smoke no longer runs on PRs; rust-bindings blocking; Dependabot opened grouped PRs #77 (cargo), #78 (npm), #82 (python) the same day."
+
+done_when: "No PR run contains free-threaded-smoke; a failing Rust build fails the required rust-bindings check; Dependabot opens grouped minor/patch PRs."
