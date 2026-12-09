@@ -1,10 +1,10 @@
 # Platform overview & how to work here
 
-> **Audience:** AI agents and contributors | **Last reviewed:** 2026-12-01
+> **Audience:** AI agents and contributors | **Last reviewed:** 2026-12-09
 >
 > Rules: [AGENTS.md](../../AGENTS.md). This file is on-demand reference.
 
-On-prem-first framework for business systems that change themselves safely under rules. **North star: LLMs propose; deterministic gates or a human decide** — in the **product** (AI-authored extensions and agentic workflow steps take effect only through deterministic platform gates) and for **you**: use the repo's guidance system (skills, checklists, lessons log, skill registry).
+On-prem-first framework for business systems that change themselves safely under rules. North star, measure and status: [README.md](../../README.md#north-star). **Working invariant: LLMs propose; deterministic gates or a human decide** — in the **product** (AI-authored extensions and agentic workflow steps take effect only through deterministic platform gates) and for **you**: use the repo's guidance system (skills, checklists, lessons log, skill registry).
 
 ## Layout
 ```
