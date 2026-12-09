@@ -2,7 +2,7 @@
 
 This file indexes all `README.md` files in the repository and summarizes what each one contains so humans and agents can quickly understand how the repo is documented.
 
-**Generated:** 2026-12-09 08:47 UTC
+**Generated:** 2026-12-09 10:02 UTC
 
 ## Maintenance contract
 
@@ -198,8 +198,8 @@ This file indexes all `README.md` files in the repository and summarizes what ea
 ### [libs/dibaso_query_catalog/README.md](libs/dibaso_query_catalog/README.md)
 - **Title:** dibaso_query_catalog
 - **Audience:** humans and AI agents
-- **Last reviewed:** 2026-05-28
-- **Summary:** This library implements the core query catalog pipeline: - **Compiler** (`compiler.py`): Turns `QuerySpec` definitions into compiled `QueryContract` entries stored in `platform.query_catalog`. - **Repository** (`repository.py`): Async CRUD for `platform.query_catalog` and `platform.query_catalog_audit`.
+- **Last reviewed:** 2026-12-09
+- **Summary:** This library implements the core query catalog pipeline: - **Compiler** (`compiler.py`): Turns `QuerySpec` definitions into compiled `QueryContract` entries stored in `platform.query_catalog`. - **Repository** (`repository.py`): Inserts compiled contracts into `platform.query_catalog`.
 - **Key sections:** Purpose, Dependencies, Related docs
 - **Use this file for:** shared library guide describing abstractions and intended consumers
 

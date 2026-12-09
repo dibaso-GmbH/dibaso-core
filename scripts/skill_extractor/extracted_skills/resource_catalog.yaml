@@ -164,7 +164,7 @@
 - resource_id: libs/dibaso_query_catalog/README.md
   resource_type: doc
   path: libs/dibaso_query_catalog/README.md
-  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-12-09'
   source_priority_rank: 4
   audience: both
 - resource_id: libs/dibaso_query_contracts/README.md
@@ -575,9 +575,10 @@
 - resource_id: docs/architecture/query_catalog.md
   resource_type: doc
   path: docs/architecture/query_catalog.md
-  purpose: The query catalog is a snapshot-aware, compiled registry of read-only SQL
-    contracts. Every SELECT that leaves the application boundary is described by a
-    `QueryContract` entry in `platform.query_catalog`, tied to an immutable `extension_snapshot`.
+  purpose: 'The query catalog is a snapshot-aware, compiled registry of read-only
+    SQL contracts. Each `QueryContract` entry in `platform.query_catalog` is tied
+    to an immutable `extension_snapshot`. The catalog is compiled and stored but not
+    yet used at runtime: services still run their own SQL.'
   source_priority_rank: 8
   audience: both
 - resource_id: docs/architecture/query_generation_policy.md
