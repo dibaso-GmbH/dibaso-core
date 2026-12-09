@@ -1,18 +1,18 @@
 # Standard Suite Runner
 
 **Audience:** developers, contributors, AI agents  
-**Last reviewed:** 2026-03-20
+**Last reviewed:** 2026-12-08
 
 ## Purpose
 
-Document the manifest-driven test suite runner that lives in `libs/dibaso_testkit/src/dibaso_testkit/suite_runner/`. This runner executes framework, extension, and bundle test suites defined by JSON manifests and produces structured results suitable for DB persistence and reporting.
+Document the manifest-driven test suite runner that lives in `libs/dibaso_testkit/src/dibaso_testkit/suite_runner/`. This runner executes framework, extension, and bundle test suites defined by JSON manifests and produces structured results (`SuiteResult.to_dict()` is JSON-ready).
 
 ## Why a manifest-driven runner
 
 Extension and bundle tests were previously executed ad-hoc via manual pytest invocations. The suite runner provides:
 
 - **One canonical mechanism** to run all test suites from manifests
-- **Structured results** (pass/fail per test, duration, output) suitable for DB persistence
+- **Structured results** (pass/fail per test, duration, output)
 - **Suite types** — framework, extension, and bundle suites are distinguishable
 - **Activation gating** — the activation runner (B2) uses suite results to gate activation
 
@@ -90,22 +90,6 @@ print(f"Suite passed: {result.passed}")
 print(f"Stats: {result.passed_count}/{result.total} passed")
 ```
 
-### Persist results
-
-```python
-from dibaso_testkit.suite_runner import persist_suite_result
-
-test_run_id = await persist_suite_result(conn, plan_id=plan_id, suite_result=result)
-```
-
-### Human-readable output
-
-```python
-from dibaso_testkit.suite_runner import format_suite_result_text
-
-print(format_suite_result_text(result))
-```
-
 ## Result structure
 
 The `SuiteResult` object provides:
@@ -121,15 +105,6 @@ The `SuiteResult` object provides:
 | `skipped_count` | int | Skipped tests |
 | `duration_seconds` | float | Total suite duration |
 | `results` | list[TestResult] | Per-test results |
-
-## DB persistence
-
-Results are stored in `platform.extension_test_run` with columns:
-- `test_run_id` (UUID)
-- `plan_id` (UUID, references extension_plan)
-- `suite_name` (string)
-- `status` (PASSED/FAILED)
-- `results_json` (JSONB, full SuiteResult)
 
 ## Extension test manifests
 

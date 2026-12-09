@@ -8,19 +8,11 @@ the chance to wave it through), and the destructive DDL must never run.
 Requires Docker + Alembic.
 """
 
-from __future__ import annotations
-
 import json
 import uuid
 from pathlib import Path
 
 import pytest
-
-alembic = pytest.importorskip("alembic")
-asyncpg = pytest.importorskip("asyncpg")
-
-from alembic import command
-from alembic.config import Config
 from dibaso_common.db.rls import rls_connection
 from dibaso_common.errors import AppError
 from dibaso_common.security.security_context import SecurityContext
@@ -51,19 +43,6 @@ def _ctx(tenant_id: uuid.UUID) -> SecurityContext:
         roles=frozenset({"platform_admin"}),
         claims={},
     )
-
-
-@pytest.fixture
-async def migrated_pool(pg_env, monkeypatch):
-    cfg = Config(str(REPO_ROOT / "apps" / "core_api" / "alembic.ini"))
-    cfg.set_main_option("script_location", str(REPO_ROOT / "apps" / "core_api" / "alembic"))
-    monkeypatch.setenv("DIBASO_ALEMBIC_DATABASE_URL", pg_env.dsn)
-    command.upgrade(cfg, "head")
-    pool = await asyncpg.create_pool(pg_env.dsn, min_size=1, max_size=4)
-    try:
-        yield pool
-    finally:
-        await pool.close()
 
 
 def _task_kind(task: dict) -> str:
@@ -126,7 +105,6 @@ async def test_destructive_extension_denied_before_human_approval(migrated_pool)
     pool = migrated_pool
     ctx = _ctx(uuid.uuid4())
 
-    # Real admission facts from the destructive fixture — admission must DENY.
     plan = build_plan(BAD_BUNDLE, "1.0.0", examples_dir=FIXTURES)
     assert (plan.admission or {}).get("verdict") == "DENY"
 
@@ -200,14 +178,12 @@ async def test_destructive_extension_denied_before_human_approval(migrated_pool)
         )
         tenant_exists = await conn.fetchval("SELECT to_regclass('platform.tenant') IS NOT NULL")
 
-    # Admission denied; the human approval node was NEVER created.
     assert states.get("static_admission") == "COMPLETED"
     assert "human_approval" not in states
     assert states.get("quarantine") == "COMPLETED"
     assert admission["decision"] == "DENY"
     assert "EXT_DESTRUCTIVE_MIGRATION" in (admission["reason"] or "")
     assert act_status == "DENIED"
-    # The destructive DROP never executed.
     assert tenant_exists is True
 
 
