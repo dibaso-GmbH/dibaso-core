@@ -79,6 +79,38 @@ class TestSqlalchemyScan:
         assert rel.target_column == "widget_id"
         assert rel.cardinality == "many_to_one"
 
+    @pytest.mark.parametrize(
+        ("fk_column", "extra", "cardinality"),
+        [
+            ({}, [], "many_to_one"),
+            ({"index": True}, [], "many_to_one"),
+            ({}, [sa.Index("ix", "parent_id", "id", unique=True)], "many_to_one"),
+            ({"unique": True}, [], "one_to_one"),
+            ({"index": True, "unique": True}, [], "one_to_one"),
+            ({}, [sa.UniqueConstraint("parent_id")], "one_to_one"),
+            ({"primary_key": True}, [], "one_to_one"),
+        ],
+    )
+    def test_cardinality_follows_fk_uniqueness(self, fk_column, extra, cardinality):
+        meta = MetaData()
+        Table("parent", meta, Column("id", Text, primary_key=True, info=_info("PK")))
+        Table(
+            "child",
+            meta,
+            Column("id", Text, info=_info("Id")),
+            Column(
+                "parent_id",
+                Text,
+                sa.ForeignKey("parent.id"),
+                nullable=False,
+                info=_info("FK"),
+                **fk_column,
+            ),
+            *extra,
+        )
+        _, rels = scan_metadata(meta, uuid4())
+        assert [r.cardinality for r in rels] == [cardinality]
+
     def test_missing_info_raises_error(self):
         meta = MetaData()
         Table(

@@ -95,7 +95,7 @@ The framework treats change as a first-class lifecycle: extension packages, bund
 For AI-authored extensions, this layer is also the production safety boundary. Agents may create draft capsules, but admission must be deterministic: manifest schema validation, package dependency resolution, namespace ownership, SQL migration classification, RLS/schema isolation, MCP capability limits, extension-owned required-mode e2e scenarios, platform conformance tests, provenance/signature verification, and snapshot-scoped activation.
 
 ### Query catalog layer
-All SQL reads flow through a compiled, snapshot-aware **query catalog**. The `dibaso_query_introspection` library scans SQLAlchemy metadata and extension manifests to produce a column/relationship catalog. The `dibaso_query_catalog` library compiles YAML query specs into `QueryContract` objects with SHA-256 integrity hashes, join-safety validation, and deterministic approval rules. A runtime loader with in-process cache resolves queries by `(snapshot_id, query_key)`. SQL writes remain inline and are explicitly annotated `# WRITE — not catalog-managed`.
+The snapshot-aware **query catalog** describes read queries as compiled contracts. The `dibaso_query_introspection` library scans SQLAlchemy metadata and extension manifests to produce a column/relationship catalog. The `dibaso_query_catalog` library compiles YAML query specs into `QueryContract` objects with SHA-256 hashes, join-safety validation, and deterministic approval rules, and stores them in `platform.query_catalog`. The catalog is compiled and stored but not yet used at runtime: services still run their own SQL.
 
 ### Observability and AI runtime
 Request correlation (`x-request-id`, trace propagation), metrics, JSON logging, audit trace binding, and AI runtime policies (retries, deadlines, circuit breaking, concurrency guards, fallback strategies). Central to the framework's credibility as a safe agent-ready runtime.
@@ -157,7 +157,7 @@ Contact normalization uses a hybrid phonetic architecture:
 | `dibaso_testkit` | Disposable Postgres environments, RLS-aware fixtures, API/DB assertion helpers |
 | `dibaso_query_contracts` | Shared Pydantic models, enums, and query spec types for the query catalog |
 | `dibaso_query_introspection` | SQLAlchemy/extension metadata scanning, column/relationship catalog compilation |
-| `dibaso_query_catalog` | Query compiler, runtime loader, cache, validation, and env references |
+| `dibaso_query_catalog` | Query compiler, catalog writer, and validation |
 | `dibaso_workflows` | Business workflow engine: YAML DSL, DAG compiler, runtime, scheduler, executors, notifications |
 
 **Planned (Phase 3) — `implementation_status: planned_only`:**

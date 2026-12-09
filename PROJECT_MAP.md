@@ -347,12 +347,9 @@ Auto-generated AST-derived index of every Python module. Run
 
 ## `libs/dibaso_query_catalog/src/dibaso_query_catalog`
 
-- **`__init__.py`** — dibaso_query_catalog — Compiler, repository, loader, and cache for the query catalog.
-- **`cache.py`** — Query contract cache keyed by (snapshot_id, query_key); snapshots are immutable, so no TTL.
+- **`__init__.py`** — dibaso_query_catalog — Compiler, catalog writer, and validation for the query catalog.
 - **`compiler.py`** — Compile source-controlled query specs into read-only QueryContract entries.
-- **`env_reference.py`** — CRUD for platform.environment_reference.
-- **`repository.py`** — platform.query_catalog access and audit trail; every load verifies sql_text against sha256.
-- **`runtime_loader.py`** — Resolve approved query contracts at runtime through a snapshot-keyed cache.
+- **`repository.py`** — Store compiled query contracts in platform.query_catalog.
 - **`validation.py`** — Join safety, classification gates, and deterministic approval rules.
 
 ## `libs/dibaso_query_contracts/src/dibaso_query_contracts`
@@ -694,7 +691,6 @@ Auto-generated AST-derived index of every Python module. Run
 - **`test_pseudo_locale.py`** — Unit tests for the en-XA QA pseudo-locale (plan 165 F0).
 - **`test_query_compiler.py`** — Tests for the query catalog compiler.
 - **`test_query_introspection.py`** — Tests for the query introspection pipeline.
-- **`test_query_runtime.py`** — Tests for the snapshot-keyed query contract cache.
 - **`test_query_validation.py`** — Tests for query validation (join safety and approval rules).
 - **`test_resource_prompt_catalog.py`** — Unit tests for resource and prompt catalog generators.
 - **`test_retry_policy.py`** — Defines: test_retry_async_retries_retryable
