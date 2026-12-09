@@ -38,6 +38,7 @@ services:
       - ../infra/keycloak/realm-export:/opt/keycloak/data/import:ro
 
   garage:
+    profiles: ["storage"]
     image: ${GARAGE_IMAGE:-dxflrs/garage:v2.2.0}
     environment:
       RUST_LOG: info
@@ -54,6 +55,7 @@ services:
       retries: 30
 
   garage-bootstrap:
+    profiles: ["storage"]
     build:
       context: ..
       dockerfile: infra/garage/Dockerfile.bootstrap
@@ -105,8 +107,6 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-      garage-bootstrap:
-        condition: service_completed_successfully
     restart: "no"
 
   core-api:
@@ -131,8 +131,6 @@ services:
         condition: service_started
       core-api-migrator:
         condition: service_completed_successfully
-      garage-bootstrap:
-        condition: service_completed_successfully
     expose: ["8010"]
 
   agent-api:
@@ -153,8 +151,6 @@ services:
     depends_on:
       core-api:
         condition: service_started
-      garage-bootstrap:
-        condition: service_completed_successfully
     expose: ["8020"]
 
   mcp-server:
@@ -175,8 +171,6 @@ services:
     depends_on:
       core-api:
         condition: service_started
-      garage-bootstrap:
-        condition: service_completed_successfully
     expose: ["8030"]
 
   job-worker:
@@ -198,8 +192,6 @@ services:
     depends_on:
       core-api:
         condition: service_started
-      garage-bootstrap:
-        condition: service_completed_successfully
     expose: ["8060"]
 
   edge-gateway:
@@ -219,8 +211,6 @@ services:
     depends_on:
       core-api:
         condition: service_started
-      garage-bootstrap:
-        condition: service_completed_successfully
     expose: ["8050"]
 
   opensearch:
@@ -253,8 +243,6 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-      garage-bootstrap:
-        condition: service_completed_successfully
     expose: ["8040"]
 
   enterprise-core-mock:

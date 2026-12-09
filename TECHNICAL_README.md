@@ -123,7 +123,7 @@ Contact normalization uses a hybrid phonetic architecture:
 | Frontend | SvelteKit 5 (runes), AG Grid | Dynamic metadata-driven UI shell |
 | Database | PostgreSQL 17, Alembic | Business truth, multi-tenant RLS |
 | Identity | Keycloak | Authentication, coarse authorization |
-| Object storage | Garage (S3-compatible) | Document / attachment storage |
+| Object storage (planned) | Garage (S3-compatible) | Document / attachment storage; no service uses it yet, compose profile `storage` |
 | Observability | OpenTelemetry, Prometheus, Grafana | Traces, metrics, dashboards |
 | AI runtime | OpenAI-compatible providers, vLLM | LLM provider abstraction |
 | Packaging | Docker (one image per service), `uv`, `pnpm` | Build and deployment |
@@ -180,7 +180,7 @@ Contact normalization uses a hybrid phonetic architecture:
 
 ### Infrastructure (`infra/`)
 
-PostgreSQL (with RLS), Keycloak, Garage (S3), OpenTelemetry Collector, Prometheus, Grafana, Caddy (reverse proxy / TLS).
+PostgreSQL (with RLS), Keycloak, Garage (S3, planned, compose profile `storage`), OpenTelemetry Collector, Prometheus, Grafana, Caddy (reverse proxy / TLS).
 
 ---
 
