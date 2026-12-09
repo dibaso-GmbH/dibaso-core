@@ -842,11 +842,15 @@ name = "dibaso-party"
 version = "0.1.0"
 source = { editable = "libs/dibaso_party" }
 dependencies = [
+    { name = "dibaso-address" },
     { name = "dibaso-common" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "dibaso-common", editable = "libs/dibaso_common" }]
+requires-dist = [
+    { name = "dibaso-address", editable = "libs/dibaso_address" },
+    { name = "dibaso-common", editable = "libs/dibaso_common" },
+]
 
 [[package]]
 name = "dibaso-query-catalog"
