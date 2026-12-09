@@ -1,10 +1,9 @@
-from __future__ import annotations
+"""RLS connection: one transaction whose ``app.*`` settings carry the caller's tenant, principal, roles and scopes."""
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from dibaso_common.observability import log_call
-
+from ..observability import log_call
 from ..observability.tracing import start_named_span
 from ..optional_deps import asyncpg
 from ..security.security_context import SecurityContext
@@ -15,10 +14,7 @@ from ..security.security_context import SecurityContext
 async def rls_connection(
     pool: asyncpg.Pool, ctx: SecurityContext
 ) -> AsyncIterator[asyncpg.Connection]:
-    """Acquire a Postgres connection and bind RLS session variables for the transaction.
-
-    This uses SET LOCAL so values are scoped to the current transaction.
-    """
+    """Acquire a connection and bind the RLS settings with ``set_config(..., true)`` (transaction-local)."""
     async with pool.acquire() as conn, conn.transaction():
         with start_named_span(
             "db.rls.bind",

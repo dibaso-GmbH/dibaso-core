@@ -1,14 +1,13 @@
+<!-- Customer create form with explicit fields (primary key and address are not schema-editable); opens the new card on success. -->
 <script lang="ts">
   import { goto } from '$app/navigation';
-  import { apiPost } from '$lib/api/client';
-  import { t } from '$lib/stores/i18n';
+  import { resolve } from '$app/paths';
+  import { apiPost } from '#lib/api/client.ts';
+  import { t } from '#lib/stores/i18n.ts';
 
   let { data } = $props();
 
-  // Customer create form ── deliberately explicit (the schema only
-  // marks a few fields as `editable`; for create we also need the
-  // primary key + address).
-  let form: Record<string, string> = {
+  let form: Record<string, string> = $state({
     customer_no: '',
     first_name: '',
     last_name: '',
@@ -17,9 +16,9 @@
     postal_code: '',
     city: '',
     country_code: ''
-  };
-  let saving = false;
-  let error: string | null = null;
+  });
+  let saving = $state(false);
+  let error: string | null = $state(null);
 
   async function submit(e: Event) {
     e.preventDefault();
@@ -28,11 +27,7 @@
     try {
       const created = await apiPost(`/v1/ui/data/${data.entity}`, form);
       const partyId = created?.record?.party_id;
-      if (partyId) {
-        await goto(`/e/${data.entity}/${partyId}`, { invalidateAll: true });
-      } else {
-        await goto(`/e/${data.entity}/list`, { invalidateAll: true });
-      }
+      await goto(partyId ? resolve(`e/${data.entity}/${partyId}`) : resolve(`e/${data.entity}/list`), { refreshAll: true });
     } catch (err) {
       error = (err as Error).message ?? $t('entity.error.create_failed');
     } finally {
@@ -46,7 +41,7 @@
   <span class="mode-badge" data-testid="mode-badge" data-mode="create">{$t('entity.mode.creating')}</span>
 </header>
 
-<form class="edit-card" data-testid="new-form" on:submit={submit}>
+<form class="edit-card" data-testid="new-form" onsubmit={submit}>
   <fieldset>
     <legend>{$t('entity.section.identity')}</legend>
     <label data-testid="field-customer_no">

@@ -9,6 +9,8 @@ created: 2026-12-08
 decisions:
   - "User 2026-12-08: AGENT_TEST_MODE on for plan 193; branch refactor/193-senior-minimal-code."
   - "User 2026-12-08: plan approved, Q1-Q8 as recommended. Q1 runtime pools as dibaso_app, job_worker gets its own BYPASSRLS role. Q2 Docker integration suite and dev stack allowed per batch. Q3 libs/dibaso_address excluded until 192 is DONE. Q4 move PLAN.md live items into plans, then delete it. Q5 WARN goes to human approval; DENY stays final. Q6 delete dead config and dead ui_messages keys. Q7 remove `from __future__ import annotations` per batch. Q8 S0 security fixes as separate fix/ PRs first."
+  - "User 2026-12-08: wave 1 PRs #60-#66 merged; wave 2 approved with new batch B17 (infra/, .github/workflows/, Makefile). #59 held until verified on a fresh dev stack."
+  - "User 2026-12-09: wave 2 merged (#67-#75). Repo made public (Actions minutes free; plan 194). Wave 3 started with B14 and B15 as parallel agents; B16 waits for #59. Agents clean up their worktrees, scratch and Docker build output (AGENTS.md, #81)."
 keeps: ["191", "192"]
 
 principles:
@@ -267,12 +269,19 @@ bugs:
     evidence: "SELECT ... FOR UPDATE SKIP LOCKED inside rls_connection, which commits and releases the connection on return; start_task_attempt sets RUNNING in a later transaction."
     why: "The row lock ends before the claim is recorded: two workers can claim and run the same task."
     fix: "Claim with one UPDATE ... SET status = 'RUNNING' WHERE task_id IN (SELECT ... FOR UPDATE SKIP LOCKED) RETURNING ...; found while fixing BUG-02 (PR #58)."
+  - id: BUG-30
+    severity: medium
+    status: confirmed
+    where: "libs/dibaso_workflows/src/dibaso_workflows/scheduler.py:303,322-349 (sweep_stuck_heartbeats, heartbeat_task_attempt)"
+    evidence: "No job_worker loop calls sweep_stuck_heartbeats and no executor calls heartbeat_task_attempt; the sweep marks only the attempt FAILED, not the task."
+    why: "A task running when its worker crashes stays RUNNING forever unless it has a timeout."
+    fix: "B14: heartbeat from the executor loop, sweep from job_worker, fail or retry the task with the attempt; found by B1 (PR #60), also in plan 130 open items."
 
 batch_gates: "docs/agents/COMMANDS.md 'Before every push' on the changed files: ruff check + format --check, ruff --select S, opengrep, readme/checklist index --check, verify_skill_registry, generate_query_catalog --dry-run, check_lockfiles, doc denylist grep; generate_project_map.py when modules are added/removed; check_devel_plans.py when this plan changes. Every batch also runs its package tests listed below; integration tests need Docker (Q2)."
 batches:
   - id: S0
     branch: "fix/193-security from main"
-    prs: "#56 BUG-03, #57 BUG-04+19, #58 BUG-02, #59 BUG-01+22"
+    prs: "#56 BUG-03, #57 BUG-04+19, #58 BUG-02 merged; #59 BUG-01+22 held"
     scope: "BUG-01, 02, 03, 04, 19, 22 (behaviour changes, own PRs, before any style work)"
     steps:
       - "pool.py: app role; new revision for 0004/0005 policies and extension_* RLS; job_worker discovery role (BUG-01, 22)."
@@ -284,6 +293,7 @@ batches:
     tests: "tests/integration (all, Docker), tests/security, tests/unit/test_workflow_*.py, apps/core_api/tests, apps/agent_api/tests"
   - id: B1
     branch: "refactor/193-root"
+    prs: "#60 merged"
     scope: "BUG-28; repo-root scratch files; PLAN.md per Q4; .gitignore for last_run.json"
     read: []
     risk: low
@@ -291,6 +301,7 @@ batches:
     tests: "tests/lint"
   - id: B2
     branch: "refactor/193-query"
+    prs: "#61 merged"
     scope: "libs/dibaso_query_contracts, dibaso_query_catalog, dibaso_query_introspection: CompositeQuerySpec, configure_catalog, ERA001 gateway_scan.py:23; pyyaml/asyncpg declarations (BUG-18)"
     read: ["packaging-containers"]
     risk: low
@@ -298,6 +309,7 @@ batches:
     tests: "tests/unit/test_query_*.py tests/unit/*catalog*.py; make catalog-dry-run, catalog-audit; test_workspace_dependency_closure"
   - id: B3
     branch: "refactor/193-enterprise-core"
+    prs: "#64 merged"
     scope: "libs/dibaso_enterprise_core_contracts, _client, apps/enterprise_core_gateway, apps/mocks, apps/edge_gateway: ErrorEnvelope, CapabilityProbeRequest, EvidenceRequest, mock_enterprise_core_client, bundle_as_dict; 4 identical try/except AppError wrappers in gateway main.py:98-140 -> one dependency/exception handler"
     read: ["errors-localisation", "packaging-containers"]
     risk: low
@@ -305,6 +317,7 @@ batches:
     tests: "tests/contracts/test_enterprise_core_mock_contract.py, tests/integration/*ecore* *enterprise*"
   - id: B4
     branch: "refactor/193-scripts"
+    prs: "#69 merged"
     scope: "scripts/ (skill_extractor 48 banner lines, emitter.py ERA001 x7, preflight.py x2, generate_query_catalog.py 16 banners); scripts/security untouched except security_gate.py comments"
     read: []
     risk: low
@@ -312,6 +325,7 @@ batches:
     tests: "regenerate catalogs and diff to zero: python -m scripts.skill_extractor --catalogs all, verify_skill_registry, generate_readme_index --check, generate_project_map (output identical)"
   - id: B5
     branch: "refactor/193-testkit-tests"
+    prs: "#75 merged"
     scope: "libs/dibaso_testkit (declare dibaso_common, BUG-18; drop unused deps after check); shared test helpers in tests/conftest.py; tests/e2e/run_scenarios.py (905), tests/contracts/test_ui_runtime_router.py (913) parametrize near-duplicates; tests/load placeholder test_ai_runtime_load.py"
     read: ["packaging-containers"]
     risk: "low-medium: fixtures shared by all suites; pass/skip counts must not change"
@@ -319,6 +333,7 @@ batches:
     tests: "pytest -m 'not integration' and integration; compare collected/passed/skipped counts before and after"
   - id: B6
     branch: "refactor/193-common"
+    prs: "#65 (BUG-28 de.json, catalog entries) + #66 merged"
     scope: "libs/dibaso_common: errors.py status ladder -> table; error_messages: BUG-16/14/13 catalog entries, de.json one key per line; deps.require_extension_activation_role used by composition/api.py:20 instead of its copy; sqlalchemy_core unused selects/database_urls_from_env; settings.reload_settings; observability testing; settings.py:83 docstring; 515 docstring lines"
     read: ["errors-localisation", "packaging-containers"]
     risk: "medium: imported by every service"
@@ -326,6 +341,7 @@ batches:
     tests: "tests/unit/test_error*.py test_app_error*.py test_locale*.py test_settings*.py test_rls*.py, tests/lint, tests/contracts"
   - id: B7
     branch: "refactor/193-collaboration"
+    prs: "#73 merged"
     scope: "BUG-05, 06, 07, 10 first; libs/dibaso_collaboration (testing.py make_* unused, Group/ResourceLink contracts), apps/job_worker/collaboration_jobs.py; English event subjects -> keys (BUG-21 part)"
     read: ["errors-localisation"]
     risk: medium
@@ -333,6 +349,7 @@ batches:
     tests: "tests/unit/test_collab*.py, tests/integration/test_collab_security.py + new fan-out/push integration tests"
   - id: B8
     branch: "refactor/193-ui-runtime"
+    prs: "#72 merged"
     scope: "libs/dibaso_ui_runtime (504 docstring lines, router.py, cascade_discovery.py, omnibar.py, ui_overlay.py; keep every ctx dependency); README:26"
     read: ["entity-ui-runtime", "errors-localisation"]
     risk: medium
@@ -340,6 +357,7 @@ batches:
     tests: "tests/unit/test_ui_runtime*.py, tests/contracts/test_ui_runtime_router.py, tests/integration/test_customer_ui_plugin.py"
   - id: B9
     branch: "refactor/193-frontend"
+    prs: "#71 merged"
     scope: "BUG-11, 12, 21 (UI part); apps/ui_shell header comments (RenameDialog, SectionChooser, ColumnChooser, DirtyStateGuard), packages/*; dead ui_messages keys with grep proof"
     read: ["frontend-i18n", "ui-verification"]
     risk: "medium: needs DOM/screenshot evidence for every visible change"
@@ -347,6 +365,7 @@ batches:
     tests: "corepack pnpm -r test, check_no_hardcoded_strings.py, tests/lint/test_ui_messages_key_parity.py, playwright on the touched pages"
   - id: B10
     branch: "refactor/193-examples-apps"
+    prs: "#74 merged"
     scope: "libs/dibaso_examples (notes/linkedin/bank-accounts extension builders -> one table-driven builder; ERA001 _customer_sql.py, master_data.py; _rls_conn), examples/*, apps/agent_api (4 *_redesign routers -> one, auth + i18n), apps/core_api/src (non-workflow), BUG-17 imports, BUG-20, BUG-24"
     read: ["extensions", "entity-ui-runtime", "errors-localisation", "packaging-containers"]
     risk: medium
@@ -354,6 +373,7 @@ batches:
     tests: "tests/integration/test_customer_*.py, tests/unit/test_match_scoring.py test_master_data*.py, tests/lint/test_extension_*.py, apps/core_api/tests, apps/agent_api/tests, check_router_prefixes.py, lint-imports"
   - id: B11
     branch: "refactor/193-mcp"
+    prs: "#63 merged"
     scope: "apps/mcp_server main.py (5 ERA001, 786 lines), BUG-23 incl. 191 E outcome; docs/mcp/tool_catalog.md + public_catalog.json in the same PR"
     read: ["mcp-server", "errors-localisation"]
     risk: medium
@@ -361,6 +381,7 @@ batches:
     tests: "apps/mcp_server/tests, tests/integration/test_mcp_*.py test_customer_master_data_stewardship_mcp.py"
   - id: B12
     branch: "refactor/193-rust"
+    prs: "#67 merged"
     scope: "crates/dibaso_rust_core (lib.rs 941 lines, 24 banner lines, 232 comment lines), libs/dibaso_rust_bindings"
     read: ["rust-bindings", "packaging-containers"]
     risk: medium
@@ -368,6 +389,7 @@ batches:
     tests: "cargo test -p dibaso_rust_core, cargo clippy, tests/unit/test_*rust*.py, uv sync --all-packages"
   - id: B13
     branch: "refactor/193-ai-runtime"
+    prs: "#62 merged"
     scope: "BUG-16; libs/dibaso_ai_runtime errors.py 11 factories -> code table, ai_cancelled, payload_hash"
     read: ["ai-runtime-agentic"]
     risk: "medium-high: retry/fallback/circuit semantics"
@@ -375,6 +397,7 @@ batches:
     tests: "tests/unit/test_ai_*.py, tests/integration/test_ai_runtime_*.py, tests/security"
   - id: B14
     branch: "refactor/193-workflows"
+    prs: "agent running (2026-12-09)"
     scope: "BUG-13 (workflow part); libs/dibaso_workflows (runtime.py, replayer.py, scheduler.py, control.py, contracts/*: 711 docstring lines keep the DETERMINISTIC ZONE header), derive_run_outcome, SystemStepHandler; apps/core_api/workflow_api.py, apps/job_worker/workflow_jobs.py; README:120,263"
     read: ["workflow-engine", "ai-runtime-agentic"]
     risk: "high: scheduler/replay determinism"
@@ -382,6 +405,7 @@ batches:
     tests: "tests/unit/test_workflow_*.py, tests/contracts, tests/security, tests/integration/test_workflow_*.py, bench_workflow_projection only if projection code changes"
   - id: B15
     branch: "refactor/193-composition-policy"
+    prs: "agent running (2026-12-09)"
     scope: "BUG-08, 09, 13 (composition part), 14, 15 (after Q5), 25, 27; libs/dibaso_composition dead/test-only defs and duplicates listed in metrics; policy/extension_admission/admission.rego in lockstep with evaluator.py"
     read: ["extensions", "workflow-engine", "errors-localisation", "packaging-containers"]
     risk: "high: admission is a security gate; rego and Python change in the same commit"
@@ -389,11 +413,48 @@ batches:
     tests: "tests/contracts/test_extension_*.py, tests/security, tests/unit/test_extension*.py test_admission*.py test_migration*.py, tests/integration/test_core_composition_framework_api.py test_extension_activation_runner.py; live OPA parity when opa is installed"
   - id: B16
     branch: "refactor/193-migrations"
+    prs: "waits for #59 (its only new revisions are in #59 and #73)"
     scope: "No edits to existing revisions or initdb. Only the new revisions from S0/B7 (RLS policies, notification unique + fanned_out_at). Address (libs/dibaso_address) only after plan 192 closes (Q3)."
     read: ["packaging-containers"]
     risk: "high: schema"
     reduction: "0"
     tests: "pytest -m integration (fresh DB, alembic upgrade head), make catalog-audit"
+  - id: B17
+    branch: "refactor/193-infra-ci"
+    prs: "#68 merged"
+    scope: "infra/ (not initdb, see #59), .github/workflows/, Makefile: duplicated CI steps, dead targets, Caddy tls_mode (BUG-24 infra part), dashboards and rules for metrics never recorded, catalog-audit loop, free-threaded-smoke root cause (psycopg-binary wheel, plan 191)."
+    read: ["packaging-containers"]
+    risk: "medium: the 8 required check names and their PR triggers must not change"
+    reduction: "unknown (not audited in the survey)"
+    tests: "YAML parse, actionlint if installed, local run of every changed target, all required checks green"
+
+found_not_fixed:
+  note: "Reported by batch agents, left because the fix changes behaviour, belongs to a later batch or needs an owner decision. Owner = who decides."
+  owner_decision:
+    - "B2: dibaso_query_catalog RuntimeLoader, QueryCache, repository.py, env_reference.py, scan_extension_snapshot have no callers outside tests; ROADMAP.md:73 and TECHNICAL_README.md:98 call them shipped. Wire in or delete."
+    - "B2: sqlalchemy_scan.py gives every NOT NULL FK one_to_one; should depend on uniqueness."
+    - "B2: env_reference.set_reference ON CONFLICT (reference_key) overwrites other environments' values."
+    - "B2: the write-SQL check misses MERGE, CREATE, GRANT, COPY."
+    - "B3: dibaso_enterprise_core_client never retries (README and config claim it does; POST /v1/documents/ingest is not idempotent) and sends no upstream credentials (docs promise bearer in production)."
+    - "B6: HITL metrics (dibaso_common/observability/metrics.py:51,54) are on dashboards and in docs but never recorded."
+    - "B6: docs/development/error-handling-rules.md:115 maps *_FORBIDDEN to 403; the code (pinned by a test) gives 400 unless the code starts with AUTH_."
+    - "B13: DIBASO_AI_TIMEOUT_SECONDS has no effect (openai_compatible.py); each retry gets a fresh deadline_ms (runtime_service._call_chat_once); stream_chat ignores max_tokens/temperature/tools; token counts never recorded (dibaso_ai_tokens_total empty)."
+    - "B17 / plan 191 Q4: free-threaded-smoke has no clean fix: psycopg-binary has no cp314t wheel (apps/core_api/pyproject.toml:15 psycopg[binary]); choose psycopg[c], pure psycopg + libpq5, or wait for upstream (psycopg#1253). grpcio, google-re2, orjson, httptools, http-ece also lack cp314t wheels."
+    - "B17: Garage is used by no code in libs/ or apps/, yet every service waits for garage-bootstrap. Keep or drop."
+    - "B12: Rust strip_title never matches dotted or multi-word titles; normalize_contact takes the last word as surname (Mueller-Luedenscheid -> LUEDENSCHEID); metaphone leading X; redact.rs masks non-strings from JSON text while Python masks str(value). Changing these changes stored match keys."
+  later_batch:
+    - "B10: agent_api/ai_runtime_demo.py:105-108 stream errors sent as English str(exc); core_api/main.py:226 commented-out code."
+    - "B10: libs/dibaso_examples/rust_hooks.py _cologne_phonetic raises TypeError on a word ending in C."
+    - "B3 -> dibaso_common: errors.py:164 EC_CONNECTION_ERROR falls through to 400; enterprise_core_client/__init__.py:116 ReadError and other transport errors give 500."
+    - "B3 -> BUG-01 area: compose/docker-compose.yml:261 enterprise_core_mock connects as owner role dibaso; enterprise_core_mock/vllm_rag_client.py:32 hard-coded private vLLM IP."
+    - "B11 -> BUG-01: mcp_server get_workflow_status, list_pending_approvals, add_workflow_comment filter tenant only through RLS."
+    - "B11: ROADMAP.md:207 still says mcp_server uses the EC client and ServiceRegistry; docs/architecture/sql_inventory.md:20 names catalog ids that do not exist; dibaso_common/http_security.py:44 typed FastAPI but used with Starlette."
+    - "B12 -> B4/docs: scripts/download_libpostal_data.sh, docs/examples/master_data_address_management.md, docs/development/address_hash_migration.md mention the removed libpostal feature; Python docstrings claim the Rust batch calls release the GIL."
+    - "B12 -> B4: tools_anthropic_tool_schema.json is not rebuilt by --catalogs all and not checked by verify_skill_registry (stale Rust line numbers)."
+    - "B17 -> B10/#59: lint-imports is required but checks nothing (.importlinter errors, continue-on-error hides it); BUG-17."
+    - "B17 -> compose (#59 area): Grafana mounts dashboards without a provisioning provider or datasource; caddy service lacks SCW_ORGANIZATION_ID and passes SCW_SECRET_KEY/HETZNER_API_TOKEN the Caddyfile does not read."
+    - "B17 -> B4: scripts/bench_workflow_projection.py:64 tells users to run make rust-dev, which does not exist; docker-bake.hcl could be one matrix target."
+    - "B1: regenerating extraction_report.json in a clean worktree drops untracked __pycache__ and settings.toml entries the committed file has."
 
 coverage:
   read_in_full: "AGENTS.md, CLAUDE.md, docs/agents/skills/senior_minimal_code.md, docs/agents/PLATFORM.md, docs/agents/COMMANDS.md, _devel/191_post_ci_cleanup.yaml, LESSONS_LEARNED.md top 4 entries, dibaso_ai_runtime/errors.py, error_messages/__init__.py (first 170 lines), tests/unit/test_error_code_catalog_coverage.py; by audit sub-agents: admission.rego, admission/evaluator.py, contract.py, workflow_steps.py, composition/api.py, activator.py, migration_capsule.py, verifier.py, composition README, extension_approval.yaml, mcp_server/main.py, tool_catalog.md, public_catalog.json, mcp_tool_schemas.md, mcp_server README, settings.py, settings.toml.example, .env.example, docker-compose.yml + dev-fast, db/rls.py, db/pool.py, 99_grants.sql, ui_shell stores/i18n.ts, FieldRenderer.svelte, .importlinter, five .github/instructions files."

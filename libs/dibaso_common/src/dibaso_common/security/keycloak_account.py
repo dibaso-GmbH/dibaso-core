@@ -1,4 +1,4 @@
-from __future__ import annotations
+"""User-facing Keycloak account console links for the configured realm."""
 
 from dataclasses import dataclass
 
@@ -13,7 +13,6 @@ class KeycloakAccountLinks:
 
 
 def keycloak_account_links() -> KeycloakAccountLinks:
-    """Build user-facing Keycloak account URLs for the configured realm."""
     base = get_setting("KEYCLOAK_URL", "http://keycloak:8080").rstrip("/")
     realm = get_setting("KEYCLOAK_REALM", "dibaso")
     account = f"{base}/realms/{realm}/account"

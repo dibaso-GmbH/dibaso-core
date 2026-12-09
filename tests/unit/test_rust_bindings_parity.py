@@ -3,19 +3,23 @@
 from __future__ import annotations
 
 import hashlib
+import itertools
 import json
 import random
+from pathlib import Path
 
 import dibaso_rust
 from dibaso_common.matching import (
+    _py_jaro_winkler,
     jaro_winkler,
     levenshtein,
     levenshtein_similarity,
     score_candidates,
 )
 from dibaso_common.observability.redaction import redact_mapping
-from dibaso_common.phonetic import batch_encode, cologne, metaphone, soundex
+from dibaso_common.phonetic import _py_soundex, batch_encode, cologne, metaphone, soundex
 from dibaso_ui_runtime.etag import canonical_json, compute_etag
+from dibaso_workflows._sandbox_check import _scan_file_python
 from dibaso_workflows.replayer import _project_events_py, project_events
 
 
@@ -43,6 +47,11 @@ class TestPhonetic:
         individual = [cologne(n) for n in names]
         assert batched == individual
 
+    def test_python_soundex_fallback_matches_rust(self):
+        names = ["Ashcraft", "Tymczak", "Pfister", "Rubin", "Müller", "Öztürk", "Schwarz", "ßh"]
+        for name in names + _words():
+            assert _py_soundex(name) == dibaso_rust.encode_soundex(name), name
+
 
 # ── R02 matching ────────────────────────────────────────────────────────────
 class TestMatching:
@@ -64,6 +73,17 @@ class TestMatching:
         assert len(out) == 3
         idx_by_score = sorted(out, key=lambda t: -t[1])
         assert idx_by_score[0][0] == 0  # exact match is best
+
+    def test_python_jaro_winkler_fallback_matches_rust(self):
+        pairs = [("abcxyz", "abdwvu"), ("MARTHA", "MARHTA"), ("", ""), ("a", "")]
+        words = _words()
+        pairs += list(zip(words, reversed(words), strict=True))
+        for a, b in pairs:
+            assert abs(_py_jaro_winkler(a, b) - dibaso_rust.jaro_winkler(a, b)) < 1e-12, (a, b)
+
+
+def _words() -> list[str]:
+    return ["".join(p) for k in range(5) for p in itertools.product("ACDHRTWü", repeat=k)]
 
 
 # ── R03 canonical / etag ────────────────────────────────────────────────────
@@ -137,8 +157,8 @@ class TestWorkflowProjection:
                     "event_seq": i + 1,
                     "event_type": rng.choice(event_types),
                     "node_key": rng.choice(node_keys),
-                    "attempt_no": 0,
-                    "error_code": rng.choice([None, None, "E1"]),
+                    "attempt_no": rng.choice([0, None]),
+                    "error_code": rng.choice([None, "", "E1"]),
                 }
                 for i in range(n)
             ]
@@ -183,6 +203,12 @@ class TestSandboxScanner:
             ["open"],
         )
         assert len(raw) == 1
+
+    def test_flags_the_same_lines_as_the_ast_scan_for_multi_imports(self):
+        source = "import os, random as r\nimport json\nfrom random import choice\n"
+        raw = dibaso_rust.sandbox_scan_source(source, ["random"], [], [])
+        python = _scan_file_python(Path("x.py"), source)
+        assert [(v["line"], v["rule"]) for v in raw] == [(v.line, v.rule) for v in python]
 
     def test_does_not_flag_reopen(self):
         raw = dibaso_rust.sandbox_scan_source(

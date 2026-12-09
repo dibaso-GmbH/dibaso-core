@@ -66,7 +66,7 @@
 - component_id: apps/mcp_server
   component_type: app
   path: apps/mcp_server
-  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-11-23'
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-12-08'
   implementation_scope: public_framework
   implementation_status: implemented
   phase: phase_1
@@ -91,7 +91,7 @@
 - component_id: apps/ui_shell
   component_type: app
   path: apps/ui_shell
-  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-12-08'
   implementation_scope: public_framework
   implementation_status: implemented
   phase: phase_2
@@ -329,7 +329,7 @@
 - component_id: libs/dibaso_collaboration
   component_type: lib
   path: libs/dibaso_collaboration
-  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-12-08'
   implementation_scope: public_framework
   implementation_status: implemented
   phase: phase_2
@@ -347,8 +347,7 @@
   phase: phase_1
   has_readme: true
   has_agent_checklist: true
-  stable_surfaces:
-  - libs/dibaso_common/src/dibaso_common/__init__.py
+  stable_surfaces: []
   validation_command: uv run pytest tests/ -k dibaso_common
   source_file: libs/dibaso_common/README.md
 - component_id: libs/dibaso_composition
@@ -424,8 +423,7 @@
   phase: phase_2
   has_readme: true
   has_agent_checklist: true
-  stable_surfaces:
-  - libs/dibaso_query_contracts/src/dibaso_query_contracts/__init__.py
+  stable_surfaces: []
   validation_command: uv run pytest tests/ -k dibaso_query_contracts
   source_file: libs/dibaso_query_contracts/README.md
 - component_id: libs/dibaso_query_introspection
@@ -455,7 +453,7 @@
 - component_id: libs/dibaso_testkit
   component_type: lib
   path: libs/dibaso_testkit
-  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-12-08'
   implementation_scope: public_mock
   implementation_status: implemented
   phase: phase_1
@@ -496,7 +494,7 @@
 - component_id: packages/dibaso-chat
   component_type: package
   path: packages/dibaso-chat
-  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-12-08'
   implementation_scope: public_framework
   implementation_status: implemented
   phase: phase_2
@@ -508,7 +506,7 @@
 - component_id: packages/dibaso-formatting
   component_type: package
   path: packages/dibaso-formatting
-  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-12-08'
   implementation_scope: public_framework
   implementation_status: implemented
   phase: phase_2

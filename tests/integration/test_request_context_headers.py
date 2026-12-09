@@ -1,28 +1,13 @@
-from __future__ import annotations
-
-import os
-import sys
-from pathlib import Path
+"""core_api stamps x-request-id and traceparent on /health and /metrics responses."""
 
 import httpx
 import pytest
-
-ROOT = Path(__file__).resolve().parents[2]
-sys.path.extend(
-    [
-        str(ROOT / "apps" / "core_api" / "src"),
-        str(ROOT / "libs" / "dibaso_common" / "src"),
-        str(ROOT / "libs" / "dibaso_examples" / "src"),
-        str(ROOT / "libs" / "dibaso_composition" / "src"),
-    ]
-)
-
-os.environ.setdefault("DIBASO_AUTH_MODE", "dev")
 from core_api.main import app
 
 
 @pytest.mark.asyncio
-async def test_health_returns_request_headers_and_metrics_endpoint_available() -> None:
+async def test_health_returns_request_headers_and_metrics_endpoint_available(monkeypatch) -> None:
+    monkeypatch.setenv("DIBASO_AUTH_MODE", "dev")
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
         health = await client.get("/health")

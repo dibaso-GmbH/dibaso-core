@@ -22,7 +22,7 @@ These files establish the local dev baseline. They are not a replacement for ser
 | `dibaso_app` | `core-api`, `agent-api`, `mcp-server` | enforced |
 | `dibaso_worker` | `job-worker` (scans all tenants) | bypassed (`BYPASSRLS`) |
 
-`01_base.sql` creates the two login roles with dev passwords; `99_grants.sql` and Alembic `0016` grant them.
+`01_base.sql` creates the two login roles with dev passwords; `99_grants.sql` and Alembic `0018` grant them.
 A volume initialised before `dibaso_worker` existed needs it once, then a migrator run:
 `CREATE ROLE dibaso_worker NOSUPERUSER BYPASSRLS LOGIN PASSWORD '<password>';`.
 Production sets both passwords through `DATABASE_APP_PASSWORD` / `DATABASE_WORKER_PASSWORD`.

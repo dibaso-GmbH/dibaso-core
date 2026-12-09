@@ -6,8 +6,6 @@ Verifies that:
 * RLS scopes the table by tenant (cross-tenant lookups return None).
 """
 
-from __future__ import annotations
-
 import uuid
 
 import asyncpg
@@ -92,7 +90,7 @@ async def test_alias_rls_isolates_tenants(pg_env, tenant_seed) -> None:
     tenant_b = uuid.uuid4()
     await tenant_seed(tenant_a)
     await tenant_seed(tenant_b)
-    async with asyncpg.create_pool(pg_env.dsn, server_settings={"role": "dibaso_app"}) as pool:
+    async with asyncpg.create_pool(pg_env.app_dsn) as pool:
         svc = AliasService(pool)
         await svc.record(
             _ctx(tenant_a, uuid.uuid4()),

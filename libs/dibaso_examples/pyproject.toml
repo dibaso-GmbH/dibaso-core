@@ -8,10 +8,11 @@ license = { text = "Apache-2.0" }
 authors = [{ name = "dibaso GmbH" }]
 dependencies = [
   "asyncpg>=0.29.0",
-  "fastapi>=0.110",
+  "fastapi>=0.165.2",
   "pydantic>=2.8",
   "dibaso-address>=0.1.0",
   "dibaso-common>=0.1.0",
+  "dibaso-composition>=0.1.0",
   "dibaso-ui-runtime>=0.1.0",
   "sqlalchemy>=2.0",
 ]
@@ -22,6 +23,7 @@ rust = ["dibaso-rust-bindings>=0.1.0"]
 [tool.uv.sources]
 dibaso-address = { workspace = true }
 dibaso-common = { workspace = true }
+dibaso-composition = { workspace = true }
 dibaso-ui-runtime = { workspace = true }
 dibaso-rust-bindings = { workspace = true }
 

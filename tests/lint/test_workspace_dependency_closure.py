@@ -28,6 +28,8 @@ import tomllib
 from importlib.metadata import packages_distributions
 from pathlib import Path
 
+import pytest
+
 REPO = Path(__file__).resolve().parents[2]
 
 # (importing file relative to repo, imported top-level module) -> reason
@@ -37,17 +39,9 @@ _ALLOWED: dict[tuple[str, str], str] = {
         "pytest",
     ): "pytest fixture module; only imported by test suites",
     (
-        "libs/dibaso_examples/src/dibaso_examples/__init__.py",
-        "dibaso_composition",
-    ): "function-level import; dibaso_composition depends on dibaso_examples (cycle)",
-    (
         "apps/agent_api/src/agent_api/ai_runtime_demo.py",
         "dibaso_testkit",
     ): "opt-in DIBASO_AI_DEMO_MOCK path; guarded, raises AI_DEMO_TESTKIT_MISSING",
-    (
-        "libs/dibaso_composition/src/dibaso_composition/activator.py",
-        "dibaso_query_introspection",
-    ): "DIBASO_AUTO_COMPILE_CATALOG-gated and wrapped in try/except",
 }
 
 
@@ -165,3 +159,22 @@ def _imports_of_file(path: Path):
                 yield path, a.name.split(".")[0]
         elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
             yield path, node.module.split(".")[0]
+
+
+@pytest.mark.parametrize(
+    "package",
+    ["dibaso-query-contracts", "dibaso-query-catalog", "dibaso-query-introspection"],
+)
+def test_package_declares_its_own_imports(package: str):
+    packages, member_dirs = _load()
+    owner = _top_level_owner(member_dirs)
+    dist_of = packages_distributions()
+    declared = {package} | {_norm(d["name"]) for d in packages[package].get("dependencies", [])}
+    undeclared = {
+        top
+        for _, top in _imports(member_dirs[package])
+        if top not in sys.stdlib_module_names
+        and not ({owner[top]} if top in owner else {_norm(d) for d in dist_of.get(top, [top])})
+        & declared
+    }
+    assert not undeclared, f"{package} imports undeclared {sorted(undeclared)}"

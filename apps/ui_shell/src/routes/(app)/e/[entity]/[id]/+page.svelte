@@ -1,22 +1,19 @@
 <script lang="ts">
   import { CardRenderer, EditableCardRenderer } from '@dibaso/ui-renderer';
-  import { apiPost } from '$lib/api/client';
-  import { goto, invalidateAll } from '$app/navigation';
-  import { t } from '$lib/stores/i18n';
+  import { apiPost } from '#lib/api/client.ts';
+  import { goto } from '$app/navigation';
+  import { resolve } from '$app/paths';
+  import { t } from '#lib/stores/i18n.ts';
 
   let { data } = $props();
 
   function toggleMode() {
-    const next = data.mode === 'edit' ? 'view' : 'edit';
-    const url = next === 'edit'
-      ? `/e/${data.entity}/${data.id}?mode=edit`
-      : `/e/${data.entity}/${data.id}`;
-    goto(url, { invalidateAll: true });
+    goto(data.mode === 'edit' ? resolve(`e/${data.entity}/${data.id}`) : resolve(`e/${data.entity}/${data.id}?mode=edit`), { refreshAll: true });
   }
 
   async function onSave(patch: Record<string, unknown>) {
     await apiPost(`/v1/ui/data/${data.entity}/${data.id}`, patch, 'PATCH');
-    await goto(`/e/${data.entity}/${data.id}`, { invalidateAll: true });
+    await goto(resolve(`e/${data.entity}/${data.id}`), { refreshAll: true });
   }
 </script>
 
@@ -48,8 +45,6 @@
     cardViewSchema={data.cardViewSchema}
     record={data.payload.record}
     relations={data.payload.relations}
-    roleProfile={data.roleProfile}
-    userPrefs={data.userPrefs}
     t={$t}
   />
 {/if}

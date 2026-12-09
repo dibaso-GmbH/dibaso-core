@@ -1,50 +1,25 @@
+// Browser JSON client for the same-origin /api/backend proxy; non-2xx responses throw with the backend error message.
+
 export const API_BASE = '/api/backend';
 
-async function parseResponse(res: Response) {
+async function parse(res: Response) {
   if (res.status === 204) return null;
-  const contentType = res.headers.get('content-type') || '';
-  if (contentType.includes('application/json')) {
-    return res.json();
-  }
-  return res.text();
+  return (res.headers.get('content-type') || '').includes('application/json') ? res.json() : res.text();
 }
 
-async function apiRequest(path: string, init: RequestInit = {}) {
+async function apiRequest(path: string, method = 'GET', body?: unknown) {
   const res = await fetch(`${API_BASE}${path}`, {
+    method,
     credentials: 'same-origin',
-    ...init,
-    headers: {
-      ...(init.body ? { 'content-type': 'application/json' } : {}),
-      ...(init.headers || {})
-    }
+    ...(body === undefined ? {} : { body: JSON.stringify(body), headers: { 'content-type': 'application/json' } })
   });
   if (!res.ok) {
-    const detail = await parseResponse(res).catch(() => null);
-    const message =
-      typeof detail === 'string'
-        ? detail
-        : detail && typeof detail === 'object' && 'error' in detail && detail.error && typeof detail.error === 'object' && 'message' in detail.error
-          ? String(detail.error.message)
-          : `${res.status} ${res.statusText}`;
-    throw new Error(message);
+    const detail = await parse(res).catch(() => null);
+    throw new Error(typeof detail === 'string' ? detail : (detail?.error?.message ?? `${res.status} ${res.statusText}`));
   }
-  return parseResponse(res);
+  return parse(res);
 }
 
-export async function apiGet(path: string) {
-  return apiRequest(path);
-}
-
-export async function apiPost(path: string, body: unknown, method: 'POST' | 'PUT' | 'PATCH' = 'POST') {
-  return apiRequest(path, {
-    method,
-    body: JSON.stringify(body)
-  });
-}
-
-export async function apiDelete(path: string, body?: unknown) {
-  if (body === undefined) {
-    return apiRequest(path, { method: 'DELETE' });
-  }
-  return apiRequest(path, { method: 'DELETE', body: JSON.stringify(body) });
-}
+export const apiGet = (path: string) => apiRequest(path);
+export const apiPost = (path: string, body: unknown, method: 'POST' | 'PUT' | 'PATCH' = 'POST') => apiRequest(path, method, body);
+export const apiDelete = (path: string, body?: unknown) => apiRequest(path, 'DELETE', body);

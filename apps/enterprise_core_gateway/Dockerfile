@@ -14,25 +14,30 @@ WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
     curl \
-  && rm -rf /var/lib/apt/lists/*
+  && rm -rf /var/lib/apt/lists/* \
+  && groupadd --gid 10001 app \
+  && useradd --uid 10001 --gid 10001 --create-home --no-log-init app \
+  && mkdir -p /opt/cargo /opt/rustup \
+  && chown 10001:10001 /app /opt/cargo /opt/rustup \
+  && python -m pip install --no-cache-dir uv==0.13.13
 
-# Ensure PyO3/maturin builds work in containerized uv sync and test runs.
-RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | \
-  sh -s -- -y --profile minimal --default-toolchain stable && \
-  rustc --version && cargo --version
+COPY docker/python/install_rustup.sh /usr/local/bin/install_rustup.sh
+USER 10001:10001
+RUN sh /usr/local/bin/install_rustup.sh
 
-COPY pyproject.toml uv.lock /app/
-COPY settings.toml.example /app/settings.toml
-COPY infra/ai /app/infra/ai
-COPY libs /app/libs
-COPY apps /app/apps
-COPY examples /app/examples
-COPY crates /app/crates
-COPY Cargo.toml /app/Cargo.toml
-RUN python -m pip install --no-cache-dir -U uv && \
-    uv sync --frozen --package dibaso-enterprise-core-gateway
+COPY --chown=10001:10001 pyproject.toml uv.lock /app/
+COPY --chown=10001:10001 settings.toml.example /app/settings.toml
+COPY --chown=10001:10001 infra/ai /app/infra/ai
+COPY --chown=10001:10001 libs /app/libs
+COPY --chown=10001:10001 apps /app/apps
+COPY --chown=10001:10001 examples /app/examples
+COPY --chown=10001:10001 crates /app/crates
+COPY --chown=10001:10001 Cargo.toml /app/Cargo.toml
+RUN uv sync --frozen --package dibaso-enterprise-core-gateway
 
 FROM base AS runtime
+HEALTHCHECK --interval=5s --timeout=3s --start-period=30s --retries=5 \
+  CMD ["curl", "-f", "http://localhost:8040/health"]
 CMD ["uv", "run", "--package", "dibaso-enterprise-core-gateway", "python", "-m", "enterprise_core_gateway.main"]
 
 FROM base AS migrator

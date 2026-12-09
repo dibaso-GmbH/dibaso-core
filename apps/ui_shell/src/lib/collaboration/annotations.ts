@@ -1,7 +1,6 @@
-/**
- * Annotation request helpers for the Collaboration Foundation.
- */
-import { apiGet, apiPost } from '$lib/api/client';
+// Collaboration annotation requests (create, list by resource URN, selector payloads).
+
+import { apiGet, apiPost } from '#lib/api/client.ts';
 
 export interface AnnotationRequest {
   resource_urn: string;
@@ -34,7 +33,6 @@ export async function getAnnotations(resourceUrn: string): Promise<AnnotationRes
   return apiGet(`/v1/collab/annotations?resource_urn=${encodeURIComponent(resourceUrn)}`) as Promise<AnnotationResponse[]>;
 }
 
-/** Build a selector JSON payload for common types. */
 export function buildSelector(
   type: 'WHOLE_RESOURCE' | 'TEXT_QUOTE' | 'TEXT_POSITION',
   params: Record<string, unknown> = {},

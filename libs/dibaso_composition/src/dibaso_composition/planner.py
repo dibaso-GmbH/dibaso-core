@@ -1,4 +1,4 @@
-from __future__ import annotations
+"""Deterministic dependency order of the selected packages."""
 
 import logging
 from collections import defaultdict

@@ -6,8 +6,6 @@ subsystem-specific fields — those belong in the ``data`` dict or in typed
 wrappers defined by the consuming library (e.g. ``dibaso_collaboration``).
 """
 
-from __future__ import annotations
-
 import uuid
 from datetime import UTC, datetime
 
@@ -17,8 +15,6 @@ from dibaso_common.eventing.categories import EventCategory
 
 
 class EventEnvelope(BaseModel):
-    """Immutable platform event envelope."""
-
     model_config = ConfigDict(frozen=True)
 
     event_id: uuid.UUID = Field(default_factory=uuid.uuid4)
@@ -31,9 +27,7 @@ class EventEnvelope(BaseModel):
     visibility_scope: str | None = None
     actor_principal_id: uuid.UUID | None = None
     data: dict = Field(default_factory=dict)
-    occurred_at: datetime = Field(
-        default_factory=lambda: datetime.now(UTC),
-    )
+    occurred_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     trace_id: str | None = None
     request_id: str | None = None
 
@@ -52,7 +46,6 @@ def build_envelope(
     trace_id: str | None = None,
     request_id: str | None = None,
 ) -> EventEnvelope:
-    """Convenience factory for creating an envelope from keyword args."""
     return EventEnvelope(
         type=type,
         source=source,
@@ -69,10 +62,8 @@ def build_envelope(
 
 
 def serialize_envelope(envelope: EventEnvelope) -> str:
-    """Serialize an envelope to a JSON string (Pydantic v2)."""
     return envelope.model_dump_json()
 
 
 def deserialize_envelope(raw: str | bytes) -> EventEnvelope:
-    """Deserialize a JSON string back into an EventEnvelope."""
     return EventEnvelope.model_validate_json(raw)

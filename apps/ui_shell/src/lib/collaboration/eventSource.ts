@@ -1,10 +1,6 @@
-/**
- * SSE client wrapper for the Collaboration Foundation event stream.
- *
- * Provides typed event handling, reconnection with exponential backoff,
- * and lifecycle management.
- */
-import { API_BASE } from '$lib/api/client';
+// Collaboration SSE stream through the backend proxy: typed events, exponential-backoff reconnect (1 s to 30 s), returns a close function.
+
+import { API_BASE } from '#lib/api/client.ts';
 
 export interface CollabSSEEvent {
   type: string;
@@ -17,10 +13,6 @@ export type CollabEventHandler = (event: CollabSSEEvent) => void;
 const MAX_RETRY_MS = 30_000;
 const BASE_RETRY_MS = 1_000;
 
-/**
- * Connect to the collaboration event stream.
- * Returns a cleanup function to close the connection.
- */
 export function connectCollabStream(onEvent: CollabEventHandler): () => void {
   let eventSource: EventSource | null = null;
   let retryCount = 0;
@@ -42,7 +34,7 @@ export function connectCollabStream(onEvent: CollabEventHandler): () => void {
         const data = JSON.parse(msg.data);
         onEvent({ type: data.type ?? 'unknown', data, id: msg.lastEventId });
       } catch {
-        // Skip unparseable messages
+        return;
       }
     };
 

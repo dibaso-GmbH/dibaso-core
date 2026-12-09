@@ -5,7 +5,7 @@ description = "Shared collaboration library: contracts, repository, events, auth
 requires-python = ">=3.14,<3.15"
 dependencies = [
   "dibaso-common>=0.1.0",
-  "pydantic>=2.7",
+  "pydantic>=2.14.4",
   "asyncpg>=0.30",
 ]
 

@@ -22,8 +22,6 @@ Exit codes: 0 = done / nothing to do, 1 = a step failed or was refused,
 2 = configuration or environment error.
 """
 
-from __future__ import annotations
-
 import argparse
 import json
 import re
@@ -36,7 +34,7 @@ from typing import Any
 import yaml
 
 DEFAULT_CONFIG = Path(__file__).with_name("phase0_settings.yaml")
-ALLOWED_METHODS = frozenset({"GET", "PUT", "POST", "PATCH"})  # never DELETE (Rule 0)
+ALLOWED_METHODS = frozenset({"GET", "PUT", "POST", "PATCH"})
 CI_WORKFLOW_FILE = "ci.yml"
 
 
@@ -46,7 +44,6 @@ class Runner:
         self.apply = apply
         self.failures: list[str] = []
 
-    # ── GitHub API ──────────────────────────────────────────────────────────
     def gh_api(self, method: str, path: str, body: dict | None = None) -> tuple[int, Any]:
         """Call ``gh api``. Returns (status, data); status 200 means success."""
         if method not in ALLOWED_METHODS:
@@ -88,7 +85,6 @@ class Runner:
         print(f"  [{section}] ERROR {message}")
         self.failures.append(f"{section}: {message}")
 
-    # ── 1. Actions ──────────────────────────────────────────────────────────
     def actions(self, cfg: dict) -> None:
         base = f"/repos/{self.repo}/actions/permissions"
         status, cur = self.gh_api("GET", base)
@@ -110,7 +106,6 @@ class Runner:
             "can_approve_pull_request_reviews": bool(cfg["can_approve_pull_request_reviews"]),
         }
         if status != 200:
-            # Usually readable even while Actions is off; if not, set it after enabling.
             print(f"  [actions] note: cannot read {wf} yet (HTTP {status}); will set it")
             self.change("actions", f"workflow permissions -> {want}", "PUT", wf, want)
             return None
@@ -121,11 +116,10 @@ class Runner:
             print(f"  [actions] ok workflow permissions {have}")
         return None
 
-    # ── 2. Security (Dependabot) ────────────────────────────────────────────
     def security(self, cfg: dict) -> None:
         va = f"/repos/{self.repo}/vulnerability-alerts"
         if cfg.get("vulnerability_alerts"):
-            status, data = self.gh_api("GET", va)  # 204 (-> 200 here) enabled, 404 disabled
+            status, data = self.gh_api("GET", va)
             if status == 200:
                 print("  [security] ok Dependabot alerts enabled")
             elif status == 404:
@@ -143,7 +137,6 @@ class Runner:
             else:
                 self.fail("security", f"cannot read {asf}: {data}")
 
-    # ── Variables (create/update only) ──────────────────────────────────────
     def variables(self, cfg: dict) -> None:
         for name, value in (cfg or {}).items():
             path = f"/repos/{self.repo}/actions/variables/{name}"
@@ -164,7 +157,6 @@ class Runner:
             else:
                 self.fail("variables", f"cannot read {name}: {cur}")
 
-    # ── 3. Ruleset (create-only, CI-gated) ──────────────────────────────────
     def ruleset(self, cfg: dict) -> None:
         status, existing = self.gh_api("GET", f"/repos/{self.repo}/rulesets?per_page=100")
         if status != 200:

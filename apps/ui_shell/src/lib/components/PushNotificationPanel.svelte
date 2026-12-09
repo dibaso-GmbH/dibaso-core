@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { t } from '$lib/stores/i18n';
+  import { t } from '#lib/stores/i18n.ts';
   import {
     disablePushNotifications,
     enablePushNotifications,
@@ -9,7 +9,7 @@
     syncExistingPushSubscription,
     type PushPermissionState,
     type PushStatus
-  } from '$lib/pwa/push';
+  } from '#lib/pwa/push.ts';
 
   type ViewState = PushStatus & {
     busy: boolean;

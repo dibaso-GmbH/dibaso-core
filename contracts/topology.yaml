@@ -1,0 +1,39 @@
+# Declared contract topology (plan 181), human-owned: `python -m scripts.contract_graph check`
+# compares the facts it extracts from the code with what is declared here.
+# Router references are `<file>:<variable>`; a service without `app` serves no extracted routes.
+
+services:
+  core-api: {package: dibaso-core-api, port: 8010, app: "apps/core_api/src/core_api/main.py:app"}
+  agent-api: {package: dibaso-agent-api, port: 8020, app: "apps/agent_api/src/agent_api/main.py:app"}
+  mcp-server: {package: dibaso-mcp-server, port: 8030}
+  enterprise-core-gateway: {package: dibaso-enterprise-core-gateway, port: 8040, app: "apps/enterprise_core_gateway/src/enterprise_core_gateway/main.py:app"}
+  edge-gateway: {package: dibaso-edge-gateway, port: 8050, app: "apps/edge_gateway/src/edge_gateway/main.py:app"}
+  enterprise-core-mock: {package: dibaso-enterprise-core-mock, port: 8055, app: "apps/mocks/enterprise_core_mock/src/enterprise_core_mock/main.py:app"}
+  job-worker: {package: dibaso-job-worker, port: 8060, app: "apps/job_worker/src/job_worker/main.py:app"}
+  ui-shell: {package: "@dibaso/ui-shell", port: 4173}
+
+router_factories:
+  bootstrap_ui_runtime: "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py:router"
+  build_omnibar_router: "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/omnibar_router.py:router"
+
+ui:
+  service: ui-shell
+  routes: apps/ui_shell/src/routes
+  sources: [apps/ui_shell/src, packages]
+  exempt:
+    - apps/ui_shell/src/lib/api/client.ts
+    - apps/ui_shell/src/lib/server/backend.ts
+    - apps/ui_shell/src/service-worker.ts
+  proxies:
+    /api/backend/agent: agent-api
+    /api/backend: core-api
+  clients:
+    apiGet: {arg: 0, base: /api/backend, method: GET}
+    apiPost: {arg: 0, base: /api/backend, method: POST}
+    apiDelete: {arg: 0, base: /api/backend, method: DELETE}
+    backendJson: {arg: 1, service: core-api, method: GET}
+    fetch: {arg: 0, method: GET}
+    EventSource: {arg: 0, method: GET}
+    goto: {arg: 0}
+
+table_owners: {}

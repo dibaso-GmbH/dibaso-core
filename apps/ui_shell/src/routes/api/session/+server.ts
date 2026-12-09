@@ -1,5 +1,5 @@
 import type { RequestHandler } from './$types';
-import { backendJson } from '$lib/server/backend';
+import { backendJson } from '#lib/server/backend.ts';
 
 export const GET: RequestHandler = async (event) => {
   try {
@@ -19,7 +19,7 @@ export const GET: RequestHandler = async (event) => {
       }),
       { headers: { 'content-type': 'application/json' } }
     );
-  } catch (error) {
+  } catch {
     return new Response(
       JSON.stringify({
         authenticated: false,

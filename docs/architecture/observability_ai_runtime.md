@@ -147,12 +147,11 @@ AIChatRequest → AIRuntimeService
 ```
 
 ### Deadlines
-Every request carries `deadline_ms`. The `Deadline` class tracks remaining budget and enforces minimum remaining time before each attempt.
+Every request carries `deadline_ms`. Each attempt starts its own `Deadline` of that length and needs at least 50 ms of it before the HTTP call; retries do not share one budget.
 
 ### Retries
 `retry_async` implements jittered exponential backoff:
 - Respects `retryable` flag on errors
-- Consumes deadline budget (stops if insufficient time for delay)
 - Emits `dibaso_ai_retries_total` metric and structured retry log
 
 ### Circuit Breaker
@@ -168,7 +167,7 @@ Semaphore-based limits with **queue** (await slot) or **reject** (immediate erro
 Configured via `model-registry.yaml` or `DIBASO_AI_FALLBACKS` env var. On primary failure, the service iterates fallback targets (skipping same-provider duplicates).
 
 ### Streaming
-Streaming uses `monitored_stream` for first-token latency tracking. No retry after output starts. `asyncio.CancelledError` is trapped to record circuit failure on client disconnect.
+`AIRuntimeService.stream_chat` records first-token latency. No retry after output starts. `asyncio.CancelledError` is trapped to record circuit failure on client disconnect.
 
 ## Model Registry
 

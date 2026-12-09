@@ -49,10 +49,9 @@ DIBASO_ENTERPRISE_CORE_BASE_URL=http://enterprise-core-mock:8055
 
 # Or point to real service
 # DIBASO_ENTERPRISE_CORE_BASE_URL=https://enterprise-core.example.com
-
-# Auth mode: none (for mock/dev), bearer (for production)
-DIBASO_ENTERPRISE_CORE_AUTH_MODE=none
 ```
+
+The client sends no upstream credentials yet.
 
 ## Switching Between Mock and Real
 

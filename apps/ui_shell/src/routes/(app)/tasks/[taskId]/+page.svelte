@@ -1,36 +1,19 @@
 <script lang="ts">
-  import { apiPost } from '$lib/api/client';
-  import { t } from '$lib/stores/i18n';
+  import { apiPost } from '#lib/api/client.ts';
+  import { t } from '#lib/stores/i18n.ts';
   let { data } = $props();
 
-  let status = $state('awaiting_user_confirmation');
-  let message = $state($t('task.message.approval_required'));
+  let status = $state('WAITING_APPROVAL');
+  let message: string | null = $state(null);
   let busy = $state(false);
 
-  async function approve() {
+  async function decide(decision: 'approve' | 'reject') {
     busy = true;
     try {
-      const res = await apiPost('/v1/examples/master-data/hitl/approve', { responseId: data.taskId });
-      status = res.status ?? 'approved';
-      message = res.message ?? $t('task.message.contact_creation_approved');
+      status = (await apiPost(`/v1/hitl/${decision}`, { responseId: data.taskId })).status;
+      message = $t(decision === 'approve' ? 'page.tasks.toast.approved' : 'page.tasks.toast.rejected');
     } catch (e) {
-      message = e instanceof Error ? e.message : $t('task.action.approve_failed');
-    } finally {
-      busy = false;
-    }
-  }
-
-  async function reject() {
-    busy = true;
-    try {
-      const res = await apiPost('/v1/examples/master-data/hitl/reject', {
-        responseId: data.taskId,
-        reason: 'Rejected from UI shell'
-      });
-      status = res.status ?? 'rejected';
-      message = res.message ?? $t('task.message.contact_creation_rejected');
-    } catch (e) {
-      message = e instanceof Error ? e.message : $t('task.action.reject_failed');
+      message = (e as Error).message;
     } finally {
       busy = false;
     }
@@ -39,12 +22,12 @@
 
 <h1>{$t('task.title')}</h1>
 <p>{$t('task.field.response_id')}: <code>{data.taskId}</code></p>
-<p>{$t('task.field.status')}: <strong>{status}</strong></p>
-<p>{message}</p>
+<p>{$t('task.field.status')}: <strong>{$t(`ui.workflow.status.${status}`)}</strong></p>
+<p>{message ?? $t('task.message.approval_required')}</p>
 
-{#if status === 'awaiting_user_confirmation'}
+{#if status === 'WAITING_APPROVAL'}
   <div style="display:flex; gap:1rem;">
-    <button onclick={approve} disabled={busy}>{$t('task.action.approve')}</button>
-    <button onclick={reject} disabled={busy}>{$t('task.action.reject')}</button>
+    <button data-testid="task-approve" onclick={() => decide('approve')} disabled={busy}>{$t('task.action.approve')}</button>
+    <button data-testid="task-reject" onclick={() => decide('reject')} disabled={busy}>{$t('task.action.reject')}</button>
   </div>
 {/if}

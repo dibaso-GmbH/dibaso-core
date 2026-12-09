@@ -4,21 +4,17 @@ version = "0.1.0"
 description = "dibaso MCP server (headless ERP tools over MCP)."
 requires-python = ">=3.14,<3.15"
 dependencies = [
-  "mcp>=1.0.0",
-  "starlette>=0.37",
+  "mcp>=2.3",
+  "starlette>=1.10",
   "uvicorn[standard]>=0.30",
-  "msgspec>=0.19",
   "dibaso-common>=0.1.0",
-  "dibaso-enterprise-core-client>=0.1.0",
   "dibaso-workflows>=0.1.0",
   "dibaso-collaboration>=0.1.0",
   "dibaso-examples>=0.1.0",
-  # local: dibaso-common
 ]
 
 [tool.uv.sources]
 dibaso-common = { workspace = true }
-dibaso-enterprise-core-client = { workspace = true }
 dibaso-workflows = { workspace = true }
 dibaso-collaboration = { workspace = true }
 dibaso-examples = { workspace = true }

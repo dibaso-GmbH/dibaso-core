@@ -1,115 +1,64 @@
 """Join safety, classification gates, and deterministic approval rules."""
 
-from __future__ import annotations
-
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 from dibaso_query_contracts.models import (
     FieldClassification,
     QueryClass,
+    QuerySpec,
     RelationshipCatalogEntry,
 )
-from dibaso_query_contracts.specs import QuerySpecV1
 
 
-@dataclass
+@dataclass(frozen=True)
 class ValidationResult:
-    """Result of query spec validation."""
+    violations: list[str]
+    approval_method: str
 
-    passed: bool
-    violations: list[str] = field(default_factory=list)
-    approval_method: str = "PENDING"
-    depth_cost_total: int = 0
+    @property
+    def passed(self) -> bool:
+        return not self.violations
 
 
 def validate_spec(
-    spec: QuerySpecV1,
+    spec: QuerySpec,
     *,
     declared_relationships: dict[str, RelationshipCatalogEntry] | None = None,
-    max_join_depth: int = 3,
     is_first_financial_access: bool = False,
     prior_version_diff: str | None = None,
 ) -> ValidationResult:
-    """Validate a query spec against safety and classification rules.
-
-    Returns a ValidationResult with pass/fail, violations, and recommended
-    approval method.
-    """
-    violations: list[str] = []
+    """Approval method is REJECTED, HUMAN_HITL, AUTO_RULE or DETERMINISTIC_CHECK."""
     rels = declared_relationships or {}
-    depth_total = 0
-
-    # Rule 1: Every declared join_path must exist in relationship catalog
-    for path_id in spec.join_paths:
-        if path_id not in rels:
-            violations.append(f"Join path '{path_id}' not found in relationship catalog")
-        else:
-            depth_total += rels[path_id].depth_cost
-
-    # Rule 2: Depth cost check
-    if depth_total > max_join_depth:
-        violations.append(f"Total join depth {depth_total} exceeds max {max_join_depth}")
-
-    # Rule 3: Classification metadata must be present
-    if not spec.classification:
-        violations.append("Missing classification on query spec")
-
-    # Rule 4: Financial data requires capabilities
-    if (
-        spec.classification == FieldClassification.FINANCIAL_SENSITIVE
-        and not spec.required_capabilities
-    ):
+    financial = spec.classification == FieldClassification.FINANCIAL_SENSITIVE
+    expansion = spec.query_class == QueryClass.RELATIONSHIP_EXPANSION
+    depth = sum(rels[p].depth_cost for p in spec.join_paths if p in rels)
+    violations = [
+        f"Join path '{p}' not found in relationship catalog"
+        for p in spec.join_paths
+        if p not in rels
+    ]
+    if depth > 3:
+        violations.append(f"Total join depth {depth} exceeds max 3")
+    if financial and not spec.required_capabilities:
         violations.append("FINANCIAL_SENSITIVE query requires at least one required_capability")
-
-    # Rule 5: relationship_expansion must declare depth explicitly
-    if spec.query_class == QueryClass.RELATIONSHIP_EXPANSION and not spec.join_paths:
+    if expansion and not spec.join_paths:
         violations.append("relationship_expansion query must declare join_paths")
 
-    result = ValidationResult(
-        passed=len(violations) == 0,
-        violations=violations,
-        depth_cost_total=depth_total,
-    )
-
-    # Determine approval method
     if violations:
-        result.approval_method = "REJECTED"
-    else:
-        result.approval_method = _determine_approval(
-            spec,
-            depth_total=depth_total,
-            is_first_financial_access=is_first_financial_access,
-            prior_version_diff=prior_version_diff,
-        )
-
-    return result
-
-
-def _determine_approval(
-    spec: QuerySpecV1,
-    *,
-    depth_total: int,
-    is_first_financial_access: bool,
-    prior_version_diff: str | None,
-) -> str:
-    """Determine the approval method for a passing spec."""
-
-    # HUMAN_HITL conditions
-    if is_first_financial_access and spec.classification == FieldClassification.FINANCIAL_SENSITIVE:
-        return "HUMAN_HITL"
-    if spec.query_class == QueryClass.RELATIONSHIP_EXPANSION and depth_total > 2:
-        return "HUMAN_HITL"
-    if prior_version_diff == "structural":
-        return "HUMAN_HITL"
-
-    # AUTO_RULE conditions
-    if (
+        method = "REJECTED"
+    elif (
+        (is_first_financial_access and financial)
+        or (expansion and depth > 2)
+        or prior_version_diff == "structural"
+    ):
+        method = "HUMAN_HITL"
+    elif (
         spec.query_class in (QueryClass.LOOKUP, QueryClass.DETAIL, QueryClass.LIST)
         and not spec.join_paths
-        and spec.classification != FieldClassification.FINANCIAL_SENSITIVE
+        and not financial
         and prior_version_diff in (None, "additive")
     ):
-        return "AUTO_RULE"
-
-    # DETERMINISTIC_CHECK (default for safe joins)
-    return "DETERMINISTIC_CHECK"
+        method = "AUTO_RULE"
+    else:
+        method = "DETERMINISTIC_CHECK"
+    return ValidationResult(violations, method)

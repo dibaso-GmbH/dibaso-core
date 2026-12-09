@@ -1,4 +1,4 @@
-from __future__ import annotations
+"""Observability settings read once per service from settings.toml and the environment."""
 
 from dataclasses import dataclass
 

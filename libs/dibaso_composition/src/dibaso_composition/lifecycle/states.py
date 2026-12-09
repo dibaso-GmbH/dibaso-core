@@ -1,31 +1,4 @@
-"""Extension promotion lifecycle states + transition rules (plan 165 G4).
-
-This is the *promotion* lifecycle that gates an extension capsule from a draft
-authored by an agent all the way to a tenant-scoped active rollout, with
-explicit quarantine, disable, and rollback semantics. It is distinct from the
-low-level operational ``ActivationStatus`` used by the migration-execution
-runner.
-
-State graph::
-
-    DRAFT
-      └─(static validation + admission ALLOW)→ VALIDATED_STATIC
-            └─(hermetic preview passes)→ PREVIEW_TESTED
-                  └─(approval)→ APPROVED
-                        └─(canary)→ STAGED
-                              ├─(broad rollout)→ ACTIVE
-                              ├─(health breach)→ QUARANTINED
-                              └─(operator)→ DISABLED
-    ACTIVE ──(health breach)→ QUARANTINED
-    ACTIVE ──(operator disable)→ DISABLED
-    ACTIVE ──(rollback)→ ROLLED_BACK
-    QUARANTINED ──(operator)→ DISABLED | ROLLED_BACK
-    DISABLED ──(rollback)→ ROLLED_BACK
-
-``ROLLED_BACK`` is terminal.
-"""
-
-from __future__ import annotations
+"""Extension promotion lifecycle states + transition rules (plan 165 G4)."""
 
 from enum import Enum
 
@@ -44,7 +17,6 @@ class ExtensionLifecycleState(str, Enum):
 
 S = ExtensionLifecycleState
 
-# Allowed forward + recovery transitions. Anything not listed is rejected.
 ALLOWED_TRANSITIONS: dict[ExtensionLifecycleState, frozenset[ExtensionLifecycleState]] = {
     S.DRAFT: frozenset({S.VALIDATED_STATIC, S.DISABLED}),
     S.VALIDATED_STATIC: frozenset({S.PREVIEW_TESTED, S.DRAFT, S.DISABLED}),
@@ -54,11 +26,9 @@ ALLOWED_TRANSITIONS: dict[ExtensionLifecycleState, frozenset[ExtensionLifecycleS
     S.ACTIVE: frozenset({S.QUARANTINED, S.DISABLED, S.ROLLED_BACK}),
     S.QUARANTINED: frozenset({S.DISABLED, S.ROLLED_BACK, S.ACTIVE}),
     S.DISABLED: frozenset({S.ROLLED_BACK}),
-    S.ROLLED_BACK: frozenset(),  # terminal
+    S.ROLLED_BACK: frozenset(),
 }
 
-# States in which the extension's UI/i18n/MCP contributions are live to some
-# tenant set.
 RUNTIME_LIVE_STATES = frozenset({S.STAGED, S.ACTIVE})
 
 

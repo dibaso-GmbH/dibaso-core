@@ -1,7 +1,6 @@
 """Deterministic seed data for the Enterprise Core mock."""
 
-from __future__ import annotations
-
+from dibaso_common.errors import AppError
 from dibaso_enterprise_core_contracts import (
     DocumentIngestResponse,
     EvidenceItem,
@@ -10,7 +9,6 @@ from dibaso_enterprise_core_contracts import (
     SearchResult,
 )
 
-# Sample documents aligned with Customer Master Data Stewardship flow
 SEED_DOCUMENTS: dict[str, dict] = {
     "doc-001": {
         "title": "Customer Onboarding Policy v3",
@@ -66,56 +64,35 @@ SEED_EVIDENCE: dict[str, list[EvidenceItem]] = {
     ],
 }
 
-_next_doc_id = len(SEED_DOCUMENTS) + 1
 
-
-def search_documents(query: str, max_results: int = 10) -> SearchResponse:
-    """Search seed documents by simple substring match."""
-    query_lower = query.lower()
-    results = []
-    for doc_id, doc in SEED_DOCUMENTS.items():
-        title_match = query_lower in doc["title"].lower()
-        content_match = query_lower in doc["content"].lower()
-        if title_match or content_match:
-            score = 0.9 if title_match else 0.6
-            results.append(
-                SearchResult(
-                    document_id=doc_id,
-                    title=doc["title"],
-                    snippet=doc["content"][:200],
-                    score=score,
-                    metadata={"content_type": doc["content_type"]},
-                )
+def search_documents(query: str, max_results: int) -> SearchResponse:
+    """Case-insensitive substring match; title hits score 0.9, content-only hits 0.6."""
+    needle = query.lower()
+    results = sorted(
+        (
+            SearchResult(
+                document_id=doc_id,
+                title=doc["title"],
+                snippet=doc["content"][:200],
+                score=0.9 if needle in doc["title"].lower() else 0.6,
+                metadata={"content_type": doc["content_type"]},
             )
-    results.sort(key=lambda r: r.score, reverse=True)
-    return SearchResponse(
-        results=results[:max_results],
-        total_count=len(results),
-        query=query,
+            for doc_id, doc in SEED_DOCUMENTS.items()
+            if needle in doc["title"].lower() or needle in doc["content"].lower()
+        ),
+        key=lambda r: r.score,
+        reverse=True,
     )
+    return SearchResponse(results=results[:max_results], total_count=len(results), query=query)
 
 
-def ingest_document(
-    title: str, content: str, content_type: str, metadata: dict
-) -> DocumentIngestResponse:
-    """Accept a document for ingestion (seed store, no persistence)."""
-    global _next_doc_id
-    doc_id = f"doc-{_next_doc_id:03d}"
-    _next_doc_id += 1
-    SEED_DOCUMENTS[doc_id] = {
-        "title": title,
-        "content": content,
-        "content_type": content_type,
-    }
-    return DocumentIngestResponse(document_id=doc_id, status="accepted")
+def ingest_document(title: str, content: str, content_type: str) -> DocumentIngestResponse:
+    doc_id = f"doc-{len(SEED_DOCUMENTS) + 1:03d}"
+    SEED_DOCUMENTS[doc_id] = {"title": title, "content": content, "content_type": content_type}
+    return DocumentIngestResponse(document_id=doc_id)
 
 
-def get_evidence(document_id: str) -> EvidenceResponse | None:
-    """Retrieve evidence items for a document."""
-    items = SEED_EVIDENCE.get(document_id)
-    if items is None and document_id not in SEED_DOCUMENTS:
-        return None
-    return EvidenceResponse(
-        document_id=document_id,
-        items=items or [],
-    )
+def get_evidence(document_id: str) -> EvidenceResponse:
+    if document_id not in SEED_EVIDENCE and document_id not in SEED_DOCUMENTS:
+        raise AppError("EC_DOCUMENT_NOT_FOUND", meta={"document_id": document_id})
+    return EvidenceResponse(document_id=document_id, items=SEED_EVIDENCE.get(document_id, []))

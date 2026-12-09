@@ -1,11 +1,7 @@
-"""Enterprise Core mock — FastAPI routes."""
-
-from __future__ import annotations
+"""Enterprise Core mock — contract routes on seed data and vLLM-backed RAG routes; `X-Mock-Error-Mode` simulates failures."""
 
 import asyncio
-import logging
 
-import httpx
 from dibaso_common.errors import AppError
 from dibaso_common.observability import log_call
 from dibaso_enterprise_core_contracts import (
@@ -19,32 +15,33 @@ from dibaso_enterprise_core_contracts import (
     SearchResponse,
     ServiceVersion,
 )
-from fastapi import APIRouter, Header
+from fastapi import APIRouter, Depends, Header
 from pydantic import BaseModel, Field
 
 from .context_builder import build_context
-from .prompts import (
-    RAG_SYSTEM_PROMPT,
-    REFINE_SYSTEM_PROMPT,
-    build_refine_user_prompt,
-    build_user_prompt,
-)
+from .prompts import RAG_SYSTEM_PROMPT, RAG_USER_PROMPT, REFINE_SYSTEM_PROMPT, REFINE_USER_PROMPT
 from .seed import get_evidence, ingest_document, search_documents
-from .vllm_rag_client import VllmRagClient
+from .vllm_rag_client import complete
 
-log = logging.getLogger("enterprise_core_mock.routes")
+_ERROR_MODES = {
+    "unavailable": "EC_SERVICE_UNAVAILABLE",
+    "capability_denied": "EC_CAPABILITY_DENIED",
+}
+
+
+async def _simulate_error_mode(mode: str | None = Header(None, alias="X-Mock-Error-Mode")) -> None:
+    if mode == "timeout":
+        await asyncio.sleep(30)
+    elif mode in _ERROR_MODES:
+        raise AppError(_ERROR_MODES[mode], meta={"reason": "simulated"})
+
+
+def _tenant_id(x_tenant_id: str | None = Header(None, alias="X-Tenant-Id")) -> str | None:
+    return (x_tenant_id or "").strip() or None
+
 
 router = APIRouter()
-
-
-async def _check_error_mode(error_mode: str | None) -> None:
-    """Simulate error conditions based on header."""
-    if error_mode == "timeout":
-        await asyncio.sleep(30)
-    elif error_mode == "unavailable":
-        raise AppError("EC_SERVICE_UNAVAILABLE", meta={"reason": "simulated"})
-    elif error_mode == "capability_denied":
-        raise AppError("EC_CAPABILITY_DENIED", meta={"reason": "simulated"})
+simulated = APIRouter(dependencies=[Depends(_simulate_error_mode)])
 
 
 @router.get("/health")
@@ -59,62 +56,28 @@ async def version() -> ServiceVersion:
     return ServiceVersion(service="enterprise-core-mock", version="0.1.0", build="local")
 
 
-@router.get("/v1/capabilities")
+@simulated.get("/v1/capabilities")
 @log_call("capabilities")
-async def capabilities(
-    x_mock_error_mode: str | None = Header(None, alias="X-Mock-Error-Mode"),
-) -> CapabilitySet:
-    await _check_error_mode(x_mock_error_mode)
-    return CapabilitySet(
-        capabilities=[
-            CapabilityName.SEARCH,
-            CapabilityName.INGEST,
-            CapabilityName.EVIDENCE,
-            CapabilityName.SEMANTIC_SEARCH,
-        ],
-        version="0.2.0",
-    )
+async def capabilities() -> CapabilitySet:
+    return CapabilitySet(capabilities=list(CapabilityName), version="0.2.0")
 
 
-@router.post("/v1/search")
+@simulated.post("/v1/search")
 @log_call("search")
-async def search(
-    request: SearchRequest,
-    x_mock_error_mode: str | None = Header(None, alias="X-Mock-Error-Mode"),
-) -> SearchResponse:
-    await _check_error_mode(x_mock_error_mode)
+async def search(request: SearchRequest) -> SearchResponse:
     return search_documents(request.query, request.max_results)
 
 
-@router.post("/v1/documents/ingest")
+@simulated.post("/v1/documents/ingest")
 @log_call("ingest")
-async def ingest(
-    request: DocumentIngestRequest,
-    x_mock_error_mode: str | None = Header(None, alias="X-Mock-Error-Mode"),
-) -> DocumentIngestResponse:
-    await _check_error_mode(x_mock_error_mode)
-    return ingest_document(
-        title=request.title,
-        content=request.content,
-        content_type=request.content_type,
-        metadata=request.metadata,
-    )
+async def ingest(request: DocumentIngestRequest) -> DocumentIngestResponse:
+    return ingest_document(request.title, request.content, request.content_type)
 
 
-@router.get("/v1/evidence/{document_id}")
+@simulated.get("/v1/evidence/{document_id}")
 @log_call("evidence")
-async def evidence(
-    document_id: str,
-    x_mock_error_mode: str | None = Header(None, alias="X-Mock-Error-Mode"),
-) -> EvidenceResponse:
-    await _check_error_mode(x_mock_error_mode)
-    result = get_evidence(document_id)
-    if result is None:
-        raise AppError("EC_DOCUMENT_NOT_FOUND", meta={"document_id": document_id})
-    return result
-
-
-# ── RAG (vLLM-backed) ─────────────────────────────────────────────────
+async def evidence(document_id: str) -> EvidenceResponse:
+    return get_evidence(document_id)
 
 
 class RagAnswerRequest(BaseModel):
@@ -146,46 +109,20 @@ class RagRefineResponse(BaseModel):
     model: str
 
 
-def _resolve_tenant(header_value: str | None) -> str | None:
-    """The mock accepts an X-Tenant-Id header (sent by callers) so
-    that DB queries can be RLS-scoped."""
-    if header_value is None or not header_value.strip():
-        return None
-    return header_value.strip()
-
-
-@router.post("/v1/rag/answer", response_model=RagAnswerResponse)
+@simulated.post("/v1/rag/answer")
 @log_call("rag_answer")
 async def rag_answer(
-    request: RagAnswerRequest,
-    x_mock_error_mode: str | None = Header(None, alias="X-Mock-Error-Mode"),
-    x_tenant_id: str | None = Header(None, alias="X-Tenant-Id"),
+    request: RagAnswerRequest, tenant_id: str | None = Depends(_tenant_id)
 ) -> RagAnswerResponse:
-    await _check_error_mode(x_mock_error_mode)
-
-    tenant_id = _resolve_tenant(x_tenant_id)
     bundle = await build_context(
         query=request.query, tenant_id=tenant_id, max_records=request.max_records
     )
-    context_text = bundle.to_prompt_text(max_records=request.max_records)
-
-    client = VllmRagClient()
-    try:
-        result = await client.complete(
-            system=RAG_SYSTEM_PROMPT,
-            user=build_user_prompt(query=request.query, context_text=context_text),
-            max_tokens=request.max_tokens,
-            temperature=request.temperature,
-        )
-    except (httpx.HTTPError, RuntimeError) as exc:
-        log.warning(
-            "rag_vllm_failed", extra={"event": "rag_vllm_failed", "payload": {"error": str(exc)}}
-        )
-        raise AppError(
-            "EC_SERVICE_UNAVAILABLE",
-            meta={"detail": "vllm_unreachable", "provider_error": str(exc)[:200]},
-        ) from exc
-
+    result = await complete(
+        system=RAG_SYSTEM_PROMPT,
+        user=RAG_USER_PROMPT.format(query=request.query, context=bundle.to_prompt_text()),
+        max_tokens=request.max_tokens,
+        temperature=request.temperature,
+    )
     parsed = result.parsed or {}
     return RagAnswerResponse(
         answer=str(parsed.get("answer", result.raw_text[:300])),
@@ -200,46 +137,28 @@ async def rag_answer(
     )
 
 
-@router.post("/v1/rag/refine", response_model=RagRefineResponse)
+@simulated.post("/v1/rag/refine")
 @log_call("rag_refine")
 async def rag_refine(
-    request: RagRefineRequest,
-    x_mock_error_mode: str | None = Header(None, alias="X-Mock-Error-Mode"),
-    x_tenant_id: str | None = Header(None, alias="X-Tenant-Id"),
+    request: RagRefineRequest, tenant_id: str | None = Depends(_tenant_id)
 ) -> RagRefineResponse:
-    await _check_error_mode(x_mock_error_mode)
-
-    tenant_id = _resolve_tenant(x_tenant_id)
     bundle = await build_context(query=request.query, tenant_id=tenant_id, max_records=0)
-    schema_text = (
-        "\n".join(
-            f"- {t['table_name']}: {', '.join(c['column_name'] for c in t['columns'])}"
-            for t in bundle.schema_summary
-        )
-        or "(no schema)"
+    schema = "\n".join(
+        f"- {t['table_name']}: {', '.join(c['column_name'] for c in t['columns'])}"
+        for t in bundle.schema_summary
     )
-
-    client = VllmRagClient()
-    try:
-        result = await client.complete(
-            system=REFINE_SYSTEM_PROMPT,
-            user=build_refine_user_prompt(query=request.query, schema_summary_text=schema_text),
-            max_tokens=128,
-            temperature=0.0,
-        )
-    except (httpx.HTTPError, RuntimeError) as exc:
-        log.warning(
-            "refine_vllm_failed",
-            extra={"event": "refine_vllm_failed", "payload": {"error": str(exc)}},
-        )
-        raise AppError(
-            "EC_SERVICE_UNAVAILABLE",
-            meta={"detail": "vllm_unreachable", "provider_error": str(exc)[:200]},
-        ) from exc
-
+    result = await complete(
+        system=REFINE_SYSTEM_PROMPT,
+        user=REFINE_USER_PROMPT.format(query=request.query, schema=schema or "(no schema)"),
+        max_tokens=128,
+        temperature=0.0,
+    )
     parsed = result.parsed or {}
     return RagRefineResponse(
         refined_query=str(parsed.get("refined_query", request.query)),
         rationale=str(parsed.get("rationale", "no_change")),
         model=result.model,
     )
+
+
+router.include_router(simulated)

@@ -405,8 +405,7 @@ agent_system:
         - "Functions managing the Python GIL safely"
         - "Python wrapper modules that call into Rust bindings"
       implemented_focus:
-        - "cologne_phonetic (Rust: crates/dibaso_rust_core/src/lib.rs)"
-        - "postal_normalize (Rust: crates/dibaso_rust_core/src/postal_normalize.rs)"
+        - "cologne (Rust: crates/dibaso_rust_core/src/phonetic.rs)"
         - "_cologne_phonetic Python wrapper (libs/dibaso_examples/src/dibaso_examples/rust_hooks.py)"
         - "_canonical_token Python wrapper"
         - "GeoNames alias resolver class"
@@ -510,13 +509,11 @@ agent_system:
         - "registry.py — extension registry"
         - "observability.py — activation observability"
         - "migrator.py — extension SQL migration"
-        - "rollback.py — activation rollback"
         - "api.py — CCF public API surface"
       planned_focus:
         - "Extension migration state tracking (platform.extension_migration_state)"
         - "Managed vs unmanaged bundle semantics"
       internal_only_do_not_extract:
-        - "rollback.py internals (error recovery, not a public capability)"
         - "merger.py internal diff algorithms"
         - "snapshot.py internal state management"
 
@@ -562,7 +559,6 @@ agent_system:
         - "libs/dibaso_examples/src/dibaso_examples/rust_hooks.py"
         - "libs/dibaso_examples/src/dibaso_examples/sqlalchemy_models.py"
         - "crates/dibaso_rust_core/src/lib.rs"
-        - "crates/dibaso_rust_core/src/postal_normalize.rs"
         - "scripts/import_geonames_aliases.py"
         - "scripts/backfill_phonetic_columns.py"
         - "apps/core_api/alembic/versions/20260320_0007_add_phonetic_columns_to_person.py"
@@ -578,7 +574,7 @@ agent_system:
         - "Contact normalization pipelines (canonical_token, surname_norm, given_names_norm)"
         - "Phonetic column backfill and migration tools"
       implemented_focus:
-        - "cologne_phonetic in Rust (crates/dibaso_rust_core/src/lib.rs)"
+        - "cologne in Rust (crates/dibaso_rust_core/src/phonetic.rs)"
         - "_cologne_phonetic Python wrapper (rust_hooks.py)"
         - "_canonical_token Python wrapper (rust_hooks.py)"
         - "Daitch-Mokotoff trigger in PostgreSQL (initdb + migration 0007)"
@@ -588,7 +584,7 @@ agent_system:
         - "master_data.py: 5-tier matching pipeline with phonetic shortlist"
         - "mcp_server customer_search with surname_cologne + daitch_mokotoff + city ILIKE"
       planned_focus:
-        - "postal_normalize Rust module (partially implemented)"
+        - "libpostal street normalisation (deferred, not implemented)"
       exclude_names:
         - "check_inventory_levels"
         - "generate_unpaid_invoice_report"
@@ -623,8 +619,6 @@ agent_system:
         - "deadlines.py — request deadline enforcement"
         - "retry.py — retry strategies"
         - "concurrency.py — concurrency limits"
-        - "streaming.py — streaming response handling"
-        - "telemetry.py — trace/span instrumentation"
         - "openai_compatible.py — OpenAI-compatible provider"
         - "provider_base.py — provider abstraction"
         - "runtime_service.py — AIRuntimeService orchestrator"

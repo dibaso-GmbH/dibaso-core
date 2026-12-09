@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { CardViewSchema, EntitySchema, RoleProfile, UserViewPreferences } from '@dibaso/ui-contracts';
+  import type { CardViewSchema, EntitySchema } from '@dibaso/ui-contracts';
   import SectionRenderer from './SectionRenderer.svelte';
   import ComponentRenderer from './ComponentRenderer.svelte';
   import { resolveLabel, identityTranslator, type Translator } from './labelResolver';
@@ -8,8 +8,6 @@
   export let cardViewSchema: CardViewSchema;
   export let record: Record<string, unknown>;
   export let relations: Record<string, unknown> = {};
-  export let roleProfile: RoleProfile | null = null;
-  export let userPrefs: UserViewPreferences | null = null;
   export let t: Translator = identityTranslator;
 </script>
 
@@ -19,17 +17,17 @@
     <p>{cardViewSchema.header.subtitleFields.map((f) => record[f]).filter(Boolean).join(' · ')}</p>
   </header>
   <div class="tabs">
-    {#each cardViewSchema.tabs as tab}
+    {#each cardViewSchema.tabs as tab (tab.key)}
       <section class="tab">
         <h2>{resolveLabel(t, tab.titleKey, tab.title)}</h2>
         <div class="sections">
-          {#each tab.sections ?? [] as section}
+          {#each tab.sections ?? [] as section (section.key)}
             <SectionRenderer {entitySchema} {section} {record} {relations} {t} />
           {/each}
         </div>
         {#if tab.components}
           <div class="components">
-            {#each tab.components as component}
+            {#each tab.components as component (component.key)}
               <ComponentRenderer {component} {relations} {t} />
             {/each}
           </div>

@@ -1,21 +1,14 @@
 <script lang="ts">
-  import { serviceAvailability, isEnterpriseCoreAvailable, isEnterpriseCoreEnabled } from '$lib/stores/serviceAvailability';
+  import { t } from '#lib/stores/i18n.ts';
+  import { serviceAvailability } from '#lib/stores/serviceAvailability.ts';
 
-  const state = $derived($serviceAvailability);
-  const ecAvailable = $derived($isEnterpriseCoreAvailable);
-  const ecEnabled = $derived($isEnterpriseCoreEnabled);
+  const ec = $derived($serviceAvailability.enterprise_core);
 </script>
 
-{#if state.loaded && !ecAvailable}
-  <div class="ec-banner" class:ec-banner-info={!ecEnabled} role="alert">
-    <span class="ec-banner-icon">{ecEnabled ? '⚠' : 'ℹ'}</span>
-    <span class="ec-banner-text">
-      {#if !ecEnabled}
-        Enterprise Core is disabled by configuration — features that depend on it are inactive.
-      {:else}
-        Enterprise Core is currently unavailable — some features may be limited.
-      {/if}
-    </span>
+{#if ec && !ec.healthy}
+  <div class="ec-banner" class:ec-banner-info={!ec.enabled} role="alert">
+    <span class="ec-banner-icon">{ec.enabled ? '⚠' : 'ℹ'}</span>
+    <span class="ec-banner-text">{$t(ec.enabled ? 'banner.enterprise_core.unavailable' : 'banner.enterprise_core.disabled')}</span>
   </div>
 {/if}
 

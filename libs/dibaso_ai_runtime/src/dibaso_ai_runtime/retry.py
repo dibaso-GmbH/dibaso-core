@@ -1,4 +1,4 @@
-from __future__ import annotations
+"""Jittered exponential backoff; an AIRuntimeError is retried only when it is retryable."""
 
 import asyncio
 import logging
@@ -11,25 +11,28 @@ from .errors import AIRuntimeError
 from .models import RetryPolicy
 
 log = logging.getLogger("dibaso.ai.retry")
+_jitter = random.SystemRandom()
+
+
+def _backoff(policy: RetryPolicy, idx: int) -> float:
+    delay = min(policy.max_delay_seconds, policy.base_delay_seconds * (2**idx))
+    return delay * (0.5 + _jitter.random()) if policy.jitter else delay
 
 
 @log_call("retry_async")
-async def retry_async(
-    fn: Callable[[], Awaitable[object]],
+async def retry_async[T](
+    fn: Callable[[], Awaitable[T]],
     *,
     policy: RetryPolicy,
     service: str,
     provider_alias: str,
     model_alias: str,
     operation: str,
-    deadline_remaining: Callable[[], float] | None = None,
-) -> object:
-    last_exc: Exception | None = None
+) -> T:
     for idx in range(policy.max_attempts):
         try:
             return await fn()
         except AIRuntimeError as exc:
-            last_exc = exc
             if not exc.retryable or idx + 1 >= policy.max_attempts:
                 raise
             record_ai_retry(
@@ -38,11 +41,7 @@ async def retry_async(
                 model_alias=model_alias,
                 operation=operation,
             )
-            delay = min(policy.max_delay_seconds, policy.base_delay_seconds * (2**idx))
-            if policy.jitter:
-                delay = delay * (0.5 + random.random())
-            if deadline_remaining is not None and deadline_remaining() <= delay:
-                raise
+            delay = _backoff(policy, idx)
             log.info(
                 "ai_retry_attempt",
                 extra={
@@ -62,16 +61,7 @@ async def retry_async(
                 attributes={"ai.retry.attempt": idx + 1, "ai.retry.delay_s": round(delay, 3)},
             ):
                 await asyncio.sleep(delay)
-        except Exception as exc:  # pragma: no cover
-            last_exc = exc
+        except Exception:
             if idx + 1 >= policy.max_attempts:
                 raise
-            delay = min(policy.max_delay_seconds, policy.base_delay_seconds * (2**idx))
-            if policy.jitter:
-                delay = delay * (0.5 + random.random())
-            if deadline_remaining is not None and deadline_remaining() <= delay:
-                raise
-            await asyncio.sleep(delay)
-    if last_exc:
-        raise last_exc
-    raise RuntimeError("retry_async exhausted without result")
+            await asyncio.sleep(_backoff(policy, idx))

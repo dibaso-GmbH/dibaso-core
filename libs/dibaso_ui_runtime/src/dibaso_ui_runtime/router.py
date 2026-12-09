@@ -1,10 +1,4 @@
-"""FastAPI router factory mounting /v1/ui generic routes.
-
-The router is created once with a Registry + Pool. Plugins must have
-been registered before bootstrap is called.
-"""
-
-from __future__ import annotations
+"""FastAPI router factory for the generic ``/v1/ui`` entity routes; plugins register on the shared registry before requests arrive."""
 
 from collections.abc import Awaitable, Callable
 from typing import Any
@@ -24,7 +18,7 @@ from fastapi import APIRouter, Body, Depends, Header, Request, Response
 from .alias_service import AliasService
 from .captcha_service import CaptchaService
 from .default_card_view import build_default_card_view
-from .delete_service import DeleteService
+from .delete_service import DeleteEntityRegistration, DeleteService
 from .etag import compute_etag
 from .models import (
     DeleteCommitRequest,
@@ -40,15 +34,13 @@ from .registry import EntityRegistry
 from .ui_overlay import UiDiffOverlay
 from .validators import validate_patch
 
-__all__ = ["build_router"]
-
 
 def build_router(
     *,
     pool: asyncpg.Pool,
     registry: EntityRegistry,
     captcha: CaptchaService | None = None,
-    delete_service: Any | None = None,
+    delete_service: DeleteService | None = None,
     ui_overlay: UiDiffOverlay | None = None,
     active_snapshot_resolver: Callable[[str | None], Awaitable[str | None]] | None = None,
 ) -> APIRouter:
@@ -60,28 +52,15 @@ def build_router(
     alias = AliasService(pool)
     captcha = captcha or CaptchaService()
     delete_service = delete_service or DeleteService(token_store=PreviewTokenStore(), pool=pool)
-    # Plan 165 E0: per-IP throttle for the i18n-miss telemetry sink (60/min).
     _i18n_miss_limiter = RateLimiter(max_events=60, window_seconds=60.0)
 
-    def _delete_registration(entity: str):
+    def _delete_registration(entity: str) -> DeleteEntityRegistration:
         return registry.require_capability(entity, capability="delete", attribute="delete")
 
-    def _confirmation_text(delete_reg: Any, locale: str | None, count: int) -> str:
-        key = (
-            delete_reg.title_plural_key
-            if count != 1 and delete_reg.title_plural_key
-            else delete_reg.title_key
-        )
+    def _confirmation_text(delete_reg: DeleteEntityRegistration, locale: str, count: int) -> str:
+        key = delete_reg.title_key_for(count)
         return resolve_ui_message(key, locale) if key else delete_reg.entity_key
 
-    def _header_etags(if_match: str | None) -> list[str]:
-        if not if_match:
-            return []
-        return [part.strip() for part in if_match.split(",") if part.strip()]
-
-    # ------------------------------------------------------------------
-    # Schema + Views
-    # ------------------------------------------------------------------
     @router.get("/entities/{entity}/schema")
     @log_call("get_schema")
     async def get_schema(
@@ -134,9 +113,6 @@ def build_router(
         reg.policy.authorize_list(ctx)
         return await reg.schema_provider.role_profile(ctx, view_key)
 
-    # ------------------------------------------------------------------
-    # Preferences
-    # ------------------------------------------------------------------
     async def _defaults(ctx: SecurityContext, entity: str, view_key: str) -> dict[str, Any]:
         reg = registry.get(entity)
         try:
@@ -187,9 +163,6 @@ def build_router(
         await prefs.delete(ctx, entity, view_key)
         return Response(status_code=204)
 
-    # ------------------------------------------------------------------
-    # Data
-    # ------------------------------------------------------------------
     @router.post("/data/{entity}/list")
     @log_call("list_records")
     async def list_records(
@@ -259,9 +232,6 @@ def build_router(
         record = await writer.patch_record(ctx, pk, payload, if_match)
         return {"record": record, "_etag": compute_etag(record), "evaluatedConditions": {}}
 
-    # ------------------------------------------------------------------
-    # Delete
-    # ------------------------------------------------------------------
     @router.post("/data/{entity}/delete-preview")
     @log_call("delete_preview")
     async def delete_preview(
@@ -279,7 +249,7 @@ def build_router(
             pk_values=payload.pk_values,
             confirmation_text=_confirmation_text(delete_reg, ctx.locale, len(payload.pk_values)),
         )
-        return result.to_dict() if hasattr(result, "to_dict") else result
+        return result.to_dict()
 
     @router.delete("/data/{entity}/{pk}")
     @log_call("delete_record")
@@ -294,18 +264,15 @@ def build_router(
         reg = registry.get(entity)
         delete_reg = _delete_registration(entity)
         reg.policy.authorize_delete(ctx, pk)
-        etags = payload.if_match or _header_etags(if_match)
         preview_token = payload.preview_token or preview_token_header
         if not preview_token:
-            raise AppError(
-                "ENTITY_DELETE_PREVIEW_EXPIRED",
-                meta={"entity_key": entity},
-            )
+            raise AppError("ENTITY_DELETE_PREVIEW_EXPIRED", meta={"entity_key": entity})
         return await delete_service.commit(
             ctx=ctx,
             registration=delete_reg,
             pk_values=[pk],
-            if_match_etags=etags,
+            if_match_etags=payload.if_match
+            or [part.strip() for part in (if_match or "").split(",") if part.strip()],
             preview_token=preview_token,
             confirmation_text=payload.confirmation_text,
             expected_confirmation_text=_confirmation_text(delete_reg, ctx.locale, 1),
@@ -329,10 +296,7 @@ def build_router(
         for pk in pk_values:
             reg.policy.authorize_delete(ctx, pk)
         if not commit.preview_token:
-            raise AppError(
-                "ENTITY_DELETE_PREVIEW_EXPIRED",
-                meta={"entity_key": entity},
-            )
+            raise AppError("ENTITY_DELETE_PREVIEW_EXPIRED", meta={"entity_key": entity})
         return await delete_service.commit(
             ctx=ctx,
             registration=delete_reg,
@@ -343,9 +307,6 @@ def build_router(
             expected_confirmation_text=_confirmation_text(delete_reg, ctx.locale, len(pk_values)),
         )
 
-    # ------------------------------------------------------------------
-    # Rename
-    # ------------------------------------------------------------------
     @router.post("/data/{entity}/{pk}/rename-business-key")
     @log_call("rename_business_key")
     async def rename_business_key(
@@ -360,9 +321,7 @@ def build_router(
         )
         reg.policy.authorize_rename_business_key(ctx, pk)
         captcha.verify(payload.captcha.challenge_id, payload.captcha.answer)
-        result = await rename.rename_business_key(ctx, pk, payload.new_value)
-        # Caller is responsible for recording alias rows if needed.
-        return result
+        return await rename.rename_business_key(ctx, pk, payload.new_value)
 
     @router.post("/data/{entity}/{pk}/rename-pk")
     @log_call("rename_pk")
@@ -383,9 +342,6 @@ def build_router(
         captcha.verify(payload.captcha_2.challenge_id, payload.captcha_2.answer)
         return await rename.rename_pk(ctx, pk, payload.new_pk)
 
-    # ------------------------------------------------------------------
-    # CAPTCHA + alias
-    # ------------------------------------------------------------------
     @router.get("/security/captcha/math")
     @log_call("issue_captcha")
     async def issue_captcha(
@@ -405,15 +361,12 @@ def build_router(
         old_id: str,
         ctx: SecurityContext = Depends(get_security_context),
     ) -> dict[str, Any]:
-        registry.get(entity)  # validate entity is known
+        registry.get(entity)
         result = await alias.resolve(ctx, entity=entity, old_value=old_id)
         if result is None:
             raise AppError("NOT_FOUND", meta={"entity": entity, "pk": old_id})
         return result
 
-    # ------------------------------------------------------------------
-    # i18n catalog (frontend bundle source — plan 140)
-    # ------------------------------------------------------------------
     @router.get("/labels/{locale}", response_model=None)
     @log_call("get_ui_labels")
     async def get_ui_labels(
@@ -424,89 +377,38 @@ def build_router(
         if_none_match: str | None = Header(default=None, alias="If-None-Match"),
         x_tenant_id: str | None = Header(default=None, alias="X-Dibaso-Tenant-Id"),
     ) -> dict[str, Any] | Response:
-        """Return the merged UI label catalog for ``locale``.
-
-        Response shape::
-
-            {
-              "locale": "de",
-              "scope": "page.",
-              "keys": {"page.settings.title": "Einstellungen", ...},
-              "ownership": {"page.settings.title": "framework", ...}  # when requested
-            }
-
-        * ``scope`` filters the returned keys to a key-prefix (e.g.
-          ``page.`` or ``customer_notes.``), letting the frontend fetch only
-          the slice it needs. The special value ``active`` is NOT a prefix:
-          it returns the full active-snapshot catalog (framework + every
-          currently-activated extension) and stamps the response with a
-          deterministic ``snapshot_id`` / ``X-Dibaso-Snapshot`` header so the
-          client can revalidate against the active bundle version.
-        * ``include_ownership=true`` adds an ``{key: owner}`` map so the UI /
-          tooling can attribute every label to the framework or an extension.
-        * A strong ``ETag`` is computed from the catalog slice; a matching
-          ``If-None-Match`` short-circuits to ``304 Not Modified``.
-
-        The frontend (``apps/ui_shell/src/lib/i18n``) consumes this and
-        caches it per-(locale, scope).
-        """
-        # Plan 165 F0: ``en-XA`` is a derived QA pseudo-locale, not a stored
-        # catalog. Build it deterministically from the English base so QA can
-        # spot hardcoded strings, truncation, and broken interpolation.
-        if is_pseudo_locale(locale):
-            keys = pseudo_localize(merged_ui_catalog("en"))
-        else:
-            keys = merged_ui_catalog(locale)
-        active_scope = scope == "active"
-        if scope and not active_scope:
+        """Merged labels for ``locale``; ``scope`` is a key prefix except ``active`` (full catalog plus snapshot id)."""
+        pseudo = is_pseudo_locale(locale)
+        catalog_locale = "en" if pseudo else locale
+        keys = merged_ui_catalog(catalog_locale)
+        if pseudo:
+            keys = pseudo_localize(keys)
+        if scope and scope != "active":
             keys = {k: v for k, v in keys.items() if k.startswith(scope)}
-
-        ownership: dict[str, str] = {}
-        if include_ownership:
-            full_ownership = ui_ownership_map("en" if is_pseudo_locale(locale) else locale)
-            ownership = {k: full_ownership.get(k, "unknown") for k in keys}
-
         etag_source: dict[str, Any] = {"locale": locale, "scope": scope or "", "keys": keys}
         if include_ownership:
-            etag_source["ownership"] = ownership
+            owners = ui_ownership_map(catalog_locale)
+            etag_source["ownership"] = {k: owners.get(k, "unknown") for k in keys}
         etag = f'"{compute_etag(etag_source)}"'
-
-        # The active-snapshot bundle version. When an ``active_snapshot_resolver``
-        # is wired (plan 165 G5/D2), the snapshot_id is the tenant's actually-active
-        # ``effective_version`` resolved from ``platform.extension_activation``; this
-        # makes label/view responses snapshot-scoped per tenant. Without a resolver
-        # (e.g. process-global dev/test wiring) we fall back to a deterministic
-        # content hash over the merged catalog.
-        snapshot_id: str | None = None
-        if active_scope:
+        snapshot_id = None
+        if scope == "active":
             if active_snapshot_resolver is not None:
                 snapshot_id = await active_snapshot_resolver(x_tenant_id)
             if snapshot_id is None:
                 snapshot_id = compute_etag({"locale": locale, "keys": keys})
-
-        if if_none_match and if_none_match.strip() == etag:
-            not_modified = Response(status_code=304)
-            not_modified.headers["ETag"] = etag
-            not_modified.headers["Cache-Control"] = "public, max-age=60"
-            if snapshot_id:
-                not_modified.headers["X-Dibaso-Snapshot"] = snapshot_id
-            return not_modified
-
-        response.headers["ETag"] = etag
-        response.headers["Cache-Control"] = "public, max-age=60"
+        headers = {"ETag": etag, "Cache-Control": "public, max-age=60"}
         if snapshot_id:
-            response.headers["X-Dibaso-Snapshot"] = snapshot_id
+            headers["X-Dibaso-Snapshot"] = snapshot_id
+        if if_none_match and if_none_match.strip() == etag:
+            return Response(status_code=304, headers=headers)
+        response.headers.update(headers)
         body: dict[str, Any] = {"locale": locale, "scope": scope, "keys": keys}
         if snapshot_id:
-            body["snapshot_id"] = snapshot_id
-            body["bundle_etag"] = etag
+            body |= {"snapshot_id": snapshot_id, "bundle_etag": etag}
         if include_ownership:
-            body["ownership"] = ownership
+            body["ownership"] = etag_source["ownership"]
         return body
 
-    # ------------------------------------------------------------------
-    # i18n missing-key telemetry sink (plan 165 E0)
-    # ------------------------------------------------------------------
     @router.post("/telemetry/i18n-miss", status_code=202)
     @log_call("post_i18n_miss_telemetry")
     async def post_i18n_miss(
@@ -514,21 +416,6 @@ def build_router(
         events: list[dict[str, Any]] = Body(..., embed=True),
         ctx: SecurityContext = Depends(get_security_context),
     ) -> dict[str, Any]:
-        """Record frontend i18n missing-key events.
-
-        Body shape::
-
-            {"events": [
-              {"key": "page.x", "locale": "de", "owner_expected": "framework",
-               "snapshot_id": "...", "request_id": "..."}
-            ]}
-
-        Each event increments the ``dibaso_i18n_missing_key_total{owner,locale}``
-        Prometheus counter and is appended to ``audit.event_log`` as
-        ``i18n.missing_key``. Owner attribution is resolved from the live
-        ownership map (falling back to the client-declared ``owner_expected``).
-        The endpoint is rate-limited to 60 requests/min per client IP.
-        """
         client_ip = request.client.host if request.client else "unknown"
         try:
             await _i18n_miss_limiter.check(client_ip)

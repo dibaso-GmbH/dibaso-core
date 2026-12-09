@@ -1,7 +1,5 @@
 """Extension promotion lifecycle (plan 165 G4)."""
 
-from __future__ import annotations
-
 from .machine import (
     ROLLBACK_LEAVE_DORMANT,
     ROLLBACK_MANUAL_REQUIRED,

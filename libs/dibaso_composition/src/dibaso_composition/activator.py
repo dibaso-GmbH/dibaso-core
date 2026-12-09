@@ -1,31 +1,28 @@
-from __future__ import annotations
+"""Builds activation plans and runs a staged activation: migrations, test-run rows, snapshot publication."""
 
 import json
 import logging
 import os
+import time
 import uuid
 from enum import Enum
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
 from dibaso_common.errors import AppError
 from dibaso_common.observability import log_call
 from dibaso_common.optional_deps import asyncpg
-from dibaso_examples.extension_pipeline import STANDARD_TEST_SUITE
+from dibaso_common.ownership.prefix_registry import is_framework_ui_key
 
 from .admission import ExtensionAdmissionInput, evaluate_admission
-from .admission.contract import (
-    ArtifactFacts as AdmissionArtifactFacts,
-)
-from .admission.contract import (
-    LifecycleFacts as AdmissionLifecycleFacts,
-)
-from .admission.contract import (
-    SqlFacts as AdmissionSqlFacts,
-)
-from .admission.contract import (
-    TestFacts as AdmissionTestFacts,
-)
+from .admission.contract import ArtifactFacts as AdmissionArtifactFacts
+from .admission.contract import I18nFacts as AdmissionI18nFacts
+from .admission.contract import McpFacts as AdmissionMcpFacts
+from .admission.contract import SqlFacts as AdmissionSqlFacts
+from .admission.contract import TestFacts as AdmissionTestFacts
+from .agent_web_tools import platform_egress_allowlist
+from .artifact.capsule import payload_files
 from .conflict_detector import detect_conflicts
 from .framework_objects import FRAMEWORK_OWNED_OBJECTS, is_schema_placement_allowed
 from .merger import merge_effective_snapshot
@@ -59,6 +56,35 @@ from .sql_classifier import SqlClassifier
 from .validator import validate_bundle, validate_package
 
 logger = logging.getLogger(__name__)
+
+STANDARD_TEST_SUITE = [
+    {
+        "name": "framework_rls_isolation",
+        "type": "integration",
+        "source": "tests/integration/test_rls_isolation.py",
+        "description": "Verify tenant isolation remains intact under PostgreSQL RLS.",
+    },
+    {
+        "name": "framework_inventory_scenario",
+        "type": "integration",
+        "source": "tests/integration/test_inventory_scenario.py",
+        "description": "Verify the reference inventory process scenario still balances correctly.",
+    },
+    {
+        "name": "framework_master_data_duplicate_detection",
+        "type": "integration",
+        "source": "tests/integration/test_master_data_example.py",
+        "description": "Verify deduplicated party/location behaviour remains stable.",
+    },
+]
+
+_example_metadata = None
+
+
+def set_example_metadata(metadata) -> None:
+    """Domain SQLAlchemy metadata for the post-activation catalog recompile; the composition root sets it."""
+    global _example_metadata
+    _example_metadata = metadata
 
 
 class ActivationStatus(str, Enum):
@@ -117,10 +143,6 @@ def _build_plan_impl(
     ]
     snapshot = merge_effective_snapshot(ordered_pkgs)
 
-    # --- Phase B: package-model dependency resolution ---------------------
-    # Resolve hard dependency edges (depends/pre_depends) against the full
-    # discovered candidate set; missing hard deps become blocking conflicts,
-    # and declared conflicts/breaks raise typed planner errors.
     resolution = resolve_dependencies(ordered_pkgs, list(packages.values()))
     for target in resolution.missing:
         hard.append(
@@ -132,22 +154,24 @@ def _build_plan_impl(
             )
         )
 
-    # --- Phase B: parser-based migration classification + ownership -------
-    # Replaces the legacy token-grep classifier. ``load_migration_capsules``
-    # verifies each migration's checksum (EXT_MIGRATION_DRIFT on tamper) and
-    # rejects mutation of framework-owned objects (EXT_MIGRATION_FORBIDDEN_REF).
-    # An ownership ledger detects cross-extension migration-id and created-table
-    # collisions deterministically at plan time.
     classifier = SqlClassifier()
     ledger = OwnershipLedger()
     framework_objects = set(FRAMEWORK_OWNED_OBJECTS)
     migration_items: list[dict[str, Any]] = []
     migration_classes: list[str] = []
+    migration_sql: dict[str, str] = {}
     for pkg in ordered_pkgs:
-        nodes = load_migration_capsules(
-            pkg, framework_objects=framework_objects, classifier=classifier
-        )
+        try:
+            nodes = load_migration_capsules(
+                pkg, framework_objects=framework_objects, classifier=classifier
+            )
+        except AppError as exc:
+            hard.append(Conflict("ERROR", exc.code, exc.message, dict(exc.meta or {})))
+            continue
         for node in nodes:
+            sql_text = Path(node.path).read_text()
+            rel = os.path.relpath(node.path, pkg.root_dir)
+            migration_sql[f"{node.extension_id}/{rel}"] = sql_text
             try:
                 ledger.record(
                     extension_id=node.extension_id,
@@ -156,9 +180,7 @@ def _build_plan_impl(
                     artifact_key=node.id,
                     checksum=node.checksum,
                 )
-                # db-object ownership uses CREATEd tables only: field
-                # extensions legitimately ALTER the shared extension table.
-                for obj in classifier.created_objects(Path(node.path).read_text()):
+                for obj in classifier.created_objects(sql_text):
                     if not is_schema_placement_allowed(obj, extension_id=node.extension_id):
                         raise AppError(
                             "EXT_SCHEMA_ISOLATION",
@@ -184,7 +206,6 @@ def _build_plan_impl(
                         details={"migration": node.id, **(exc.meta or {})},
                     )
                 )
-            rel = os.path.relpath(node.path, pkg.root_dir)
             migration_items.append(
                 {
                     "extension_id": node.extension_id,
@@ -199,20 +220,10 @@ def _build_plan_impl(
         all(cls == "ADDITIVE_SAFE" for cls in migration_classes) if migration_classes else True
     )
 
-    # --- Phase F1: zero-in-process-execution enforcement ------------------
-    # Extension capsules describe data + declarative artifacts only. Arbitrary
-    # in-process Python is banned: any ``.py`` file inside a selected capsule
-    # is a hard activation failure (compute must run out-of-process behind a
-    # declared MCP endpoint, never imported into the platform). Vendored
-    # third-party trees and bytecode caches are not capsule-authored code and
-    # are excluded from the scan.
-    _PY_SCAN_EXCLUDES = {".venv", "venv", "node_modules", "__pycache__", ".git", "dist", "build"}
     for pkg in ordered_pkgs:
         root = Path(pkg.root_dir)
-        for py_file in root.rglob("*.py"):
+        for py_file in (p for p in payload_files(root) if p.suffix == ".py"):
             rel_parts = py_file.relative_to(root).parts
-            if any(part in _PY_SCAN_EXCLUDES for part in rel_parts):
-                continue
             hard.append(
                 Conflict(
                     severity="ERROR",
@@ -236,9 +247,8 @@ def _build_plan_impl(
     for pkg in ordered_pkgs:
         tests_ref = pkg.artifacts.get("tests")
         if tests_ref:
-            p = Path(pkg.root_dir) / tests_ref
             try:
-                payload = json.loads(p.read_text())
+                payload = pkg.artifact_json(tests_ref)
             except Exception:
                 payload = {"source": tests_ref}
             extension_tests.append(
@@ -253,17 +263,12 @@ def _build_plan_impl(
         {"extension_id": pkg.extension_id, "version": pkg.version} for pkg in ordered_pkgs
     ]
 
-    # --- Phase G1: policy-as-code admission decision ----------------------
-    # Project the plan-level facts onto the admission input contract and run
-    # the REAL OPA policy (or its deterministic Python mirror). The verdict is
-    # advisory at plan time; promotion APIs require verdict==ALLOW for the
-    # exact artifact being promoted.
     admission_codes = {c.code for c in hard}
     admission_input = ExtensionAdmissionInput(
         extension_id=bundle.bundle_id,
         version=bundle.version,
         sql=AdmissionSqlFacts(
-            has_destructive=any(cls == "DESTRUCTIVE" for cls in migration_classes),
+            has_destructive=any(cls in {"DESTRUCTIVE", "UNKNOWN"} for cls in migration_classes),
             has_backfill=any(
                 cls in {"BACKFILL", "ADDITIVE_REQUIRES_BACKFILL"} for cls in migration_classes
             ),
@@ -285,9 +290,27 @@ def _build_plan_impl(
             count=len(extension_tests),
             e2e_count=sum(1 for pkg in ordered_pkgs if pkg.artifacts.get("e2e_scenarios")),
         ),
-        lifecycle=AdmissionLifecycleFacts(has_uninstall_path=True),
+        i18n=AdmissionI18nFacts(namespace_collisions=_namespace_collisions(ordered_pkgs)),
+        mcp=AdmissionMcpFacts(
+            egress_hosts=sorted(
+                {
+                    host
+                    for pkg in ordered_pkgs
+                    for ep in pkg.mcp_endpoints
+                    for host in [
+                        *ep.get("egress_allowlist", []),
+                        urlparse(ep.get("url", "")).hostname,
+                    ]
+                    if host
+                }
+            ),
+            egress_allowlist=sorted(platform_egress_allowlist()),
+        ),
     )
     admission_decision = evaluate_admission(admission_input)
+    requires_hitl = (
+        sensitive or bool(hard) or not additive_only or admission_decision.verdict != "ALLOW"
+    )
     admission_payload = {
         "verdict": admission_decision.verdict,
         "denies": [{"code": r.code, "message": r.message} for r in admission_decision.denies],
@@ -313,47 +336,44 @@ def _build_plan_impl(
             "all_tests_must_pass": True,
         },
         snapshot=snapshot,
-        requires_hitl=sensitive or bool(hard) or not additive_only,
-        auto_promote_eligible=auto_promote,
+        requires_hitl=requires_hitl,
+        auto_promote_eligible=auto_promote and not requires_hitl,
         admission=admission_payload,
         admission_facts=admission_input.to_input_document(),
+        migration_sql=migration_sql,
+    )
+
+
+def _namespace_collisions(packages: list[ExtensionPackage]) -> list[str]:
+    owners: dict[str, str] = {}
+    return sorted(
+        {
+            prefix
+            for pkg in packages
+            for prefix in (pkg.artifacts.get("i18n") or {}).get("namespace_prefixes", [])
+            if is_framework_ui_key(prefix)
+            or owners.setdefault(prefix, pkg.extension_id) != pkg.extension_id
+        }
     )
 
 
 async def _insert_test_runs(conn: asyncpg.Connection, plan: ActivationPlan) -> list[dict[str, Any]]:
+    suites = [
+        (
+            str(case.get("name") or "framework_standard_suite"),
+            {"kind": "standard_suite_case", "case": case, "status": "QUEUED"},
+        )
+        for case in plan.test_plan.get("standard_suite", [])
+    ] + [
+        (
+            f"extension:{test['extension_id']}@{test['extension_version']}",
+            {"kind": "extension_suite", "suite": test, "status": "QUEUED"},
+        )
+        for test in plan.test_plan.get("extension_tests", [])
+    ]
     test_runs: list[dict[str, Any]] = []
-
-    for test_case in plan.test_plan.get("standard_suite", []):
+    for suite_name, payload in suites:
         test_run_id = str(uuid.uuid4())
-        payload = {
-            "kind": "standard_suite_case",
-            "case": test_case,
-            "status": "QUEUED",
-        }
-        await conn.execute(
-            """
-            INSERT INTO platform.extension_test_run(test_run_id, plan_id, suite_name, status, results_json)
-            VALUES($1::uuid, $2::uuid, $3, 'QUEUED', $4::jsonb)
-            """,
-            test_run_id,
-            plan.plan_id,
-            str(test_case.get("name") or "framework_standard_suite"),
-            json.dumps(payload),
-        )
-        test_runs.append(
-            {"test_run_id": test_run_id, "suite_name": payload["case"]["name"], "status": "QUEUED"}
-        )
-
-    for extension_test in plan.test_plan.get("extension_tests", []):
-        test_run_id = str(uuid.uuid4())
-        suite_name = (
-            f"extension:{extension_test['extension_id']}@{extension_test['extension_version']}"
-        )
-        payload = {
-            "kind": "extension_suite",
-            "suite": extension_test,
-            "status": "QUEUED",
-        }
         await conn.execute(
             """
             INSERT INTO platform.extension_test_run(test_run_id, plan_id, suite_name, status, results_json)
@@ -365,7 +385,6 @@ async def _insert_test_runs(conn: asyncpg.Connection, plan: ActivationPlan) -> l
             json.dumps(payload),
         )
         test_runs.append({"test_run_id": test_run_id, "suite_name": suite_name, "status": "QUEUED"})
-
     return test_runs
 
 
@@ -443,12 +462,11 @@ async def activate_bundle(
     }
 
 
-async def _update_activation_status(
+async def update_activation_status(
     conn: asyncpg.Connection,
     activation_id: str,
     status: ActivationStatus,
 ) -> None:
-    """Persist an activation state transition."""
     await conn.execute(
         """
         UPDATE platform.extension_activation
@@ -473,177 +491,103 @@ async def execute_activation(
     sql_loader: dict[str, str] | None = None,
     suite_runner: Any | None = None,
 ) -> dict[str, Any]:
-    """Execute a full activation: migrations → test suite → snapshot publication.
-
-    This is the Phase 2 activation runner.  It transitions the activation through
-    APPLYING → ACTIVE (on success) or APPLYING → FAILED (on error).
-
-    Args:
-        conn: asyncpg connection (caller manages transaction boundaries).
-        plan: The ActivationPlan built by ``build_plan``.
-        activation_result: The dict returned by ``activate_bundle``.
-        sql_loader: Optional mapping of migration file paths to SQL text.
-        suite_runner: Optional callable ``(plan) -> SuiteResult`` for test
-            execution.  When ``None``, tests are skipped (useful for
-            environments without pytest/subprocess access).
-
-    Returns:
-        A summary dict with final status, migration result, test result,
-        and snapshot publication status.
-
-    Rollback / deactivation policy
-    --------------------------------
-    - If migrations fail, the activation is marked FAILED.  The caller should
-      roll back the enclosing transaction so that partially applied DDL is
-      reverted.
-    - If tests fail, the activation is marked FAILED and no snapshot is
-      published.  Already-applied migrations remain (they are additive-safe by
-      design) but the snapshot is NOT promoted, so runtime consumers continue
-      using the previous active snapshot.
-    - Deactivation of a previously ACTIVE bundle should be done by publishing
-      a new snapshot that excludes the bundle, or by setting the activation
-      status to a future DEACTIVATED state (not yet implemented).
-    """
-    import time as _time
-
+    """Execute a full activation: migrations → test suite → snapshot publication."""
     activation_id = activation_result["activation_id"]
     snapshot_id = activation_result["snapshot_id"]
-    _start = _time.monotonic()
+    start = time.monotonic()
+    migration_result: dict[str, Any] | None = None
+    tests_passed: bool | None = None
+
+    async def finish(status: ActivationStatus, failure: str, **result: Any) -> dict[str, Any]:
+        await update_activation_status(conn, activation_id, status)
+        log_activation_transition(activation_id, plan.bundle_id, status.value)
+        if failure:
+            record_activation_failure(plan.bundle_id, failure)
+        else:
+            record_activation_attempt(plan.bundle_id, status.value)
+        record_activation_duration(plan.bundle_id, time.monotonic() - start)
+        return {
+            "activation_id": activation_id,
+            "status": status.value,
+            "migrations_executed": True,
+            "migration_result": migration_result,
+            "tests_passed": tests_passed,
+            "snapshot_published": False,
+            "applied_to_runtime": False,
+            **result,
+        }
 
     with activation_span(activation_id, plan.bundle_id):
-        # Transition to APPLYING
-        await _update_activation_status(conn, activation_id, ActivationStatus.APPLYING)
+        await update_activation_status(conn, activation_id, ActivationStatus.APPLYING)
         log_activation_transition(activation_id, plan.bundle_id, ActivationStatus.APPLYING.value)
         record_activation_attempt(plan.bundle_id, ActivationStatus.APPLYING.value)
 
-        # --- Step 1: Execute migrations ---
-        migration_result: dict[str, Any] | None = None
         try:
             with migration_span(activation_id, plan.bundle_id):
-                migration_result = await execute_migration_plan(
-                    conn,
-                    plan.migration_plan,
-                    sql_loader=sql_loader,
-                )
-                if not migration_result["success"]:
-                    await _update_activation_status(conn, activation_id, ActivationStatus.FAILED)
-                    log_activation_transition(
-                        activation_id, plan.bundle_id, ActivationStatus.FAILED.value
+                async with conn.transaction():
+                    migration_result = await execute_migration_plan(
+                        conn, plan.migration_plan, sql_loader=sql_loader
                     )
-                    record_activation_failure(plan.bundle_id, "migration")
-                    record_activation_duration(plan.bundle_id, _time.monotonic() - _start)
-                    return {
-                        "activation_id": activation_id,
-                        "status": ActivationStatus.FAILED.value,
-                        "migrations_executed": False,
-                        "migration_result": migration_result,
-                        "tests_passed": None,
-                        "snapshot_published": False,
-                        "applied_to_runtime": False,
-                    }
         except Exception:
-            logger.exception(
-                "activation_migration_failed",
-                extra={"activation_id": activation_id},
+            logger.exception("activation_migration_failed", extra={"activation_id": activation_id})
+            return await finish(
+                ActivationStatus.FAILED, "migration_exception", migrations_executed=False
             )
-            await _update_activation_status(conn, activation_id, ActivationStatus.FAILED)
-            log_activation_transition(activation_id, plan.bundle_id, ActivationStatus.FAILED.value)
-            record_activation_failure(plan.bundle_id, "migration_exception")
-            record_activation_duration(plan.bundle_id, _time.monotonic() - _start)
-            return {
-                "activation_id": activation_id,
-                "status": ActivationStatus.FAILED.value,
-                "migrations_executed": False,
-                "migration_result": None,
-                "tests_passed": None,
-                "snapshot_published": False,
-                "applied_to_runtime": False,
-            }
+        if not migration_result["success"]:
+            return await finish(ActivationStatus.FAILED, "migration", migrations_executed=False)
 
-        # --- Step 2: Run test suite ---
-        tests_passed: bool | None = None
-        test_result: Any = None
         if suite_runner is not None:
+            test_result: Any = None
             with suite_run_span(activation_id, plan.bundle_id):
-                _suite_start = _time.monotonic()
+                suite_start = time.monotonic()
                 try:
                     test_result = suite_runner(plan)
                     tests_passed = bool(getattr(test_result, "passed", test_result))
                 except Exception:
                     logger.exception(
-                        "activation_suite_run_failed",
-                        extra={"activation_id": activation_id},
+                        "activation_suite_run_failed", extra={"activation_id": activation_id}
                     )
                     tests_passed = False
-                record_suite_run_duration(plan.bundle_id, _time.monotonic() - _suite_start)
-
+                record_suite_run_duration(plan.bundle_id, time.monotonic() - suite_start)
             if not tests_passed:
-                await _update_activation_status(conn, activation_id, ActivationStatus.FAILED)
-                log_activation_transition(
-                    activation_id, plan.bundle_id, ActivationStatus.FAILED.value
+                return await finish(
+                    ActivationStatus.FAILED,
+                    "suite_run",
+                    test_result=getattr(test_result, "to_dict", lambda: None)(),
                 )
-                record_activation_failure(plan.bundle_id, "suite_run")
-                record_activation_duration(plan.bundle_id, _time.monotonic() - _start)
-                return {
-                    "activation_id": activation_id,
-                    "status": ActivationStatus.FAILED.value,
-                    "migrations_executed": True,
-                    "migration_result": migration_result,
-                    "tests_passed": False,
-                    "test_result": getattr(test_result, "to_dict", lambda: None)(),
-                    "snapshot_published": False,
-                    "applied_to_runtime": False,
-                }
-        else:
-            # No suite runner provided — skip tests
-            tests_passed = True
 
-        # --- Step 3: Publish snapshot ---
         try:
             with snapshot_publish_span(activation_id, plan.bundle_id, snapshot_id):
-                snapshot_pub = await publish_snapshot(
-                    conn,
-                    snapshot_id,
-                    plan.bundle_id,
-                    plan.bundle_version,
-                    activation_id=activation_id,
-                )
+                async with conn.transaction():
+                    snapshot_pub = await publish_snapshot(
+                        conn,
+                        snapshot_id,
+                        plan.bundle_id,
+                        plan.bundle_version,
+                        activation_id=activation_id,
+                    )
         except Exception:
             logger.exception(
-                "activation_snapshot_publish_failed",
-                extra={"activation_id": activation_id},
+                "activation_snapshot_publish_failed", extra={"activation_id": activation_id}
             )
-            await _update_activation_status(conn, activation_id, ActivationStatus.FAILED)
-            log_activation_transition(activation_id, plan.bundle_id, ActivationStatus.FAILED.value)
-            record_activation_failure(plan.bundle_id, "snapshot_publish")
-            record_activation_duration(plan.bundle_id, _time.monotonic() - _start)
-            return {
-                "activation_id": activation_id,
-                "status": ActivationStatus.FAILED.value,
-                "migrations_executed": True,
-                "migration_result": migration_result,
-                "tests_passed": tests_passed,
-                "snapshot_published": False,
-                "applied_to_runtime": False,
-            }
+            return await finish(ActivationStatus.FAILED, "snapshot_publish")
 
-        # --- Success: mark ACTIVE ---
-        await _update_activation_status(conn, activation_id, ActivationStatus.ACTIVE)
-        log_activation_transition(activation_id, plan.bundle_id, ActivationStatus.ACTIVE.value)
-        record_activation_attempt(plan.bundle_id, ActivationStatus.ACTIVE.value)
-        record_activation_duration(plan.bundle_id, _time.monotonic() - _start)
-
-        # --- Step 4: Recompile query catalog for the new snapshot ---
+        result = await finish(
+            ActivationStatus.ACTIVE,
+            "",
+            snapshot_published=True,
+            snapshot_result=snapshot_pub,
+            applied_to_runtime=True,
+        )
         if os.environ.get("DIBASO_AUTO_COMPILE_CATALOG", "").lower() in ("1", "true", "yes"):
             try:
                 from dibaso_common.db.sqlalchemy_core import metadata as _fw_meta
-                from dibaso_examples.sqlalchemy_models import metadata as _ex_meta
                 from dibaso_query_introspection.compile_catalog import compile_catalog as _cc
 
                 await _cc(
                     conn,
                     framework_metadata=_fw_meta,
-                    example_metadata=_ex_meta,
+                    example_metadata=_example_metadata,
                     snapshot_id=snapshot_id,
                 )
                 logger.info(
@@ -657,13 +601,4 @@ async def execute_activation(
                     extra={"snapshot_id": snapshot_id},
                 )
 
-        return {
-            "activation_id": activation_id,
-            "status": ActivationStatus.ACTIVE.value,
-            "migrations_executed": True,
-            "migration_result": migration_result,
-            "tests_passed": tests_passed,
-            "snapshot_published": True,
-            "snapshot_result": snapshot_pub,
-            "applied_to_runtime": True,
-        }
+        return result

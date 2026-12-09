@@ -5,8 +5,6 @@ These tables mirror the DDL in Alembic migration 0003 and share the
 pipeline sees them alongside framework tables.
 """
 
-from __future__ import annotations
-
 import sqlalchemy as sa
 from sqlalchemy import Column, DateTime, Table, Text, func
 from sqlalchemy.dialects.postgresql import JSONB, UUID
@@ -20,8 +18,6 @@ from dibaso_common.db.sqlalchemy_core import (
     _info,
     metadata,
 )
-
-# ── platform.principal_party_link ────────────────────────────────────────────
 
 principal_party_link = Table(
     "principal_party_link",
@@ -62,7 +58,6 @@ principal_party_link = Table(
     schema="platform",
 )
 
-# ── collab.group ─────────────────────────────────────────────────────────────
 
 collab_group = Table(
     "group",
@@ -126,7 +121,6 @@ collab_group = Table(
     schema="collab",
 )
 
-# ── collab.group_membership ──────────────────────────────────────────────────
 
 collab_group_membership = Table(
     "group_membership",
@@ -163,7 +157,6 @@ collab_group_membership = Table(
     schema="collab",
 )
 
-# ── collab.resource_link ─────────────────────────────────────────────────────
 
 collab_resource_link = Table(
     "resource_link",
@@ -221,7 +214,6 @@ collab_resource_link = Table(
     schema="collab",
 )
 
-# ── collab.thread ────────────────────────────────────────────────────────────
 
 collab_thread = Table(
     "thread",
@@ -282,7 +274,6 @@ collab_thread = Table(
     schema="collab",
 )
 
-# ── collab.comment ───────────────────────────────────────────────────────────
 
 collab_comment = Table(
     "comment",
@@ -347,7 +338,6 @@ collab_comment = Table(
     schema="collab",
 )
 
-# ── collab.annotation ────────────────────────────────────────────────────────
 
 collab_annotation = Table(
     "annotation",
@@ -405,7 +395,6 @@ collab_annotation = Table(
     schema="collab",
 )
 
-# ── collab.notification_event ────────────────────────────────────────────────
 
 collab_notification_event = Table(
     "notification_event",
@@ -443,10 +432,15 @@ collab_notification_event = Table(
         info=_info("Event timestamp"),
     ),
     Column("trace_id", Text, nullable=True, info=_info("OpenTelemetry trace ID")),
+    Column(
+        "fanned_out_at",
+        DateTime(timezone=True),
+        nullable=True,
+        info=_info("Timestamp when the job worker fanned the event out to inboxes"),
+    ),
     schema="collab",
 )
 
-# ── collab.notification_inbox ────────────────────────────────────────────────
 
 collab_notification_inbox = Table(
     "notification_inbox",
@@ -495,10 +489,12 @@ collab_notification_inbox = Table(
         server_default=func.now(),
         info=_UPDATED_AT(),
     ),
+    sa.UniqueConstraint(
+        "tenant_id", "principal_id", "event_id", name="notification_inbox_recipient_event_key"
+    ),
     schema="collab",
 )
 
-# ── collab.notification_delivery_attempt ─────────────────────────────────────
 
 collab_notification_delivery_attempt = Table(
     "notification_delivery_attempt",

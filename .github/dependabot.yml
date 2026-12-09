@@ -1,6 +1,6 @@
 # Dependabot configuration for dibaso-core.
-# Updates are grouped to reduce PR noise from SHA-pinned actions.
-# Policy: auto-merge patch/minor updates that pass CI; major updates require manual review.
+# Weekly; minor and patch updates come as one PR per ecosystem, majors one PR each (plan 194 S5).
+# Security updates ignore the schedule.
 version: 2
 
 updates:
@@ -16,12 +16,15 @@ updates:
     commit-message:
       prefix: "ci"
 
-  # Python (pip/pyproject) — root workspace
-  - package-ecosystem: pip
+  # Python — uv workspace (pyproject.toml + uv.lock)
+  - package-ecosystem: uv
     directory: /
     schedule:
       interval: weekly
       day: monday
+    groups:
+      python-minor-patch:
+        update-types: [minor, patch]
     commit-message:
       prefix: "deps(python)"
 
@@ -31,6 +34,9 @@ updates:
     schedule:
       interval: weekly
       day: monday
+    groups:
+      npm-minor-patch:
+        update-types: [minor, patch]
     commit-message:
       prefix: "deps(npm)"
 
@@ -40,6 +46,9 @@ updates:
     schedule:
       interval: weekly
       day: monday
+    groups:
+      cargo-minor-patch:
+        update-types: [minor, patch]
     commit-message:
       prefix: "deps(cargo)"
 

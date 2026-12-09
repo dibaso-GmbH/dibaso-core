@@ -40,13 +40,16 @@ Map these required status check names to the CI workflows:
 
 | Required Check Name | Workflow / Job |
 |---------------------|----------------|
-| `ci / ci-python / lint-and-tests` | `reusable-python-ci.yml` → `lint-and-tests` |
-| `ci / ci-python / integration-docker` | `reusable-python-ci.yml` → `integration-docker` |
-| `ci / ci-frontend / frontend` | `reusable-frontend-ci.yml` → `frontend` |
-| `ci / ci-release-build / release-verify` | `reusable-release-build.yml` → `release-verify` |
+| `ci-python / lint-and-tests` | `reusable-python-ci.yml` → `lint-and-tests` |
+| `ci-python / integration-docker` | `reusable-python-ci.yml` → `integration-docker` |
+| `ci-frontend / frontend` | `reusable-frontend-ci.yml` → `frontend` |
+| `ci-release-build / release-verify` | `reusable-release-build.yml` → `release-verify` |
+| `rust-bindings` | `ci.yml` → `rust-bindings` |
+| `devel-taxonomy` | `ci.yml` → `devel-taxonomy` |
+| `lint-imports` | `ci.yml` → `lint-imports` (import-linter step continue-on-error) |
+| `scan` | `security.yml` → `scan` |
 
-> **Advisory jobs** (not required): `rust-bindings`, `free-threaded-smoke`.
-> These are allowed to fail without blocking merges.
+> **Not required:** `free-threaded-smoke` in `free-threaded.yml`, run by hand until the cp314t image builds.
 
 > **Important**: If you rename workflow files or job keys, update rulesets
 > to match. The stop condition is: never change required-check names

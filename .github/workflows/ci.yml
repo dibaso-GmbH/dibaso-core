@@ -1,13 +1,6 @@
-# Top-level CI orchestrator.
-# Delegates to reusable workflows for Python, frontend, and release-build.
-#
-# Required-check mapping (for rulesets / merge queue):
-#   ci / ci-python / lint-and-tests
-#   ci / ci-python / integration-docker
-#   ci / ci-frontend / frontend
-#   ci / ci-release-build / release-verify
-#   ci / rust-bindings          (advisory — continue-on-error)
-#   ci / free-threaded-smoke    (advisory — not a required check)
+# CI orchestrator. The main ruleset requires ci-python / lint-and-tests, ci-python / integration-docker,
+# ci-frontend / frontend, ci-release-build / release-verify, rust-bindings, devel-taxonomy and lint-imports
+# (plus scan from security.yml); keep these job names. The free-threaded smoke build runs by hand (free-threaded.yml).
 name: ci
 
 on:
@@ -20,36 +13,29 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-# Top-level least-privilege default; individual jobs/reusable workflows
-# declare their own permissions where needed.
 permissions:
   contents: read
 
 jobs:
-  # ── Python lint, unit tests, contract tests, doc checks, integration ──
   ci-python:
     uses: ./.github/workflows/reusable-python-ci.yml
     permissions:
       contents: read
 
-  # ── Frontend typecheck, lint, test ──
   ci-frontend:
     uses: ./.github/workflows/reusable-frontend-ci.yml
     permissions:
       contents: read
 
-  # ── Release zip build + docker compose validation ──
   ci-release-build:
     needs: [ci-python, ci-frontend]
     uses: ./.github/workflows/reusable-release-build.yml
     permissions:
       contents: read
 
-  # ── Rust bindings (advisory — allowed to fail) ──
   rust-bindings:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    continue-on-error: true  # Advisory: Rust bindings may require toolchain updates.
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5  # v4.3.1
         with:
@@ -72,20 +58,6 @@ jobs:
           cd libs/dibaso_rust_bindings
           maturin develop --release
 
-  # ── Free-threaded Python smoke (advisory) ──
-  free-threaded-smoke:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5  # v4.3.1
-        with:
-          persist-credentials: false
-      - name: Build free-threaded image
-        run: docker buildx bake -f docker-bake.hcl core-api-runtime-ft
-      - name: Smoke inspect baked target
-        run: echo "Built core-api-runtime-ft successfully"
-
-  # ── _devel/ planning taxonomy lint (plan 110 P1) ──
   devel-taxonomy:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -101,26 +73,11 @@ jobs:
         run: python -m pip install --upgrade pyyaml
       - name: Lint _devel/ plans
         run: python scripts/check_devel_plans.py
-
-      # Plan 120 P7 — guard against duplicate FastAPI prefixes
-      # at lint time (complements the runtime collision_guard).
       - name: Lint router prefixes
         run: python scripts/check_router_prefixes.py
-
-      # Plan 120 P5 — fail CI if a UI .svelte file regresses to a
-      # hardcoded English string (mark exceptions with // i18n-ignore).
       - name: Lint UI hardcoded strings
         run: python scripts/check_no_hardcoded_strings.py
 
-  # ── Import-linter (plan 100 P7 follow-up) ──
-  #
-  # Enforces architectural boundaries declared in `.importlinter`:
-  #   * Framework libs (dibaso_common, dibaso_ui_runtime, ...) must not
-  #     import dibaso_examples.
-  #   * dibaso_examples must not import apps.* (core_api, agent_api,
-  #     mcp_server, ...).
-  # Failing builds catch the canonical "extension reaches into framework"
-  # and "framework couples to example plugin" regressions early.
   lint-imports:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -139,8 +96,4 @@ jobs:
       - name: Install import-linter
         run: uv pip install import-linter
       - name: Run import-linter
-        # During the bring-up window this job is informational. Promote to
-        # required-status once the catalog of legitimate cross-imports has
-        # been cleared. Tracked in plan 100 P7 follow-up.
-        continue-on-error: true
         run: uv run lint-imports

@@ -1,8 +1,11 @@
 <script lang="ts">
   import { onMount, onDestroy } from 'svelte';
-  import { apiGet, apiPost } from '$lib/api/client';
-  import { connectCollabStream, type CollabSSEEvent } from '$lib/collaboration/eventSource';
-  import { t } from '$lib/stores/i18n';
+  import { apiGet, apiPost } from '#lib/api/client.ts';
+  import { connectCollabStream, type CollabSSEEvent } from '#lib/collaboration/eventSource.ts';
+  import { t } from '#lib/stores/i18n.ts';
+  import { resolve } from '$app/paths';
+
+  const RUN_URN = 'urn:dibaso:workflow:run:';
 
   interface InboxItem {
     inbox_id: string;
@@ -90,8 +93,8 @@
             <li class:unread={item.delivery_state === 'PENDING'}>
               <div class="item-body">
                 <span class="subject">{item.event_subject ?? item.event_type ?? $t('notification.center.fallback_subject')}</span>
-                {#if item.event_resource_urn}
-                  <a href="/e/{item.event_resource_urn}" class="resource-link">{$t('notification.center.action.open')}</a>
+                {#if item.event_resource_urn?.startsWith(RUN_URN)}
+                  <a href={resolve(`workflow-runs/${item.event_resource_urn.slice(RUN_URN.length)}`)} class="resource-link">{$t('notification.center.action.open')}</a>
                 {/if}
               </div>
               <div class="item-actions">

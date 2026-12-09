@@ -61,13 +61,13 @@
 - resource_id: apps/mcp_server/README.md
   resource_type: doc
   path: apps/mcp_server/README.md
-  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-11-23'
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-12-08'
   source_priority_rank: 4
   audience: both
 - resource_id: apps/ui_shell/README.md
   resource_type: doc
   path: apps/ui_shell/README.md
-  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-12-08'
   source_priority_rank: 4
   audience: both
 - resource_id: examples/customer_bundle_extension/README.md
@@ -128,7 +128,7 @@
 - resource_id: libs/dibaso_collaboration/README.md
   resource_type: doc
   path: libs/dibaso_collaboration/README.md
-  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-12-08'
   source_priority_rank: 4
   audience: both
 - resource_id: libs/dibaso_common/README.md
@@ -188,7 +188,7 @@
 - resource_id: libs/dibaso_testkit/README.md
   resource_type: doc
   path: libs/dibaso_testkit/README.md
-  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-12-08'
   source_priority_rank: 4
   audience: both
 - resource_id: libs/dibaso_ui_runtime/README.md
@@ -540,8 +540,8 @@
 - resource_id: docs/architecture/mcp_tool_schemas.md
   resource_type: doc
   path: docs/architecture/mcp_tool_schemas.md
-  purpose: '> Phase 1 MCP tool contract for the flagship customer master-data stewardship
-    workflow.'
+  purpose: The input and output schemas of every MCP tool live in [docs/mcp/tool_catalog.md](../mcp/tool_catalog.md);
+    the machine-readable copy is [apps/mcp_server/public_catalog.json](../../apps/mcp_server/public_catalog.json).
   source_priority_rank: 8
   audience: both
 - resource_id: docs/architecture/modular_migrations.md

@@ -1,101 +1,59 @@
+<!-- App chrome: top nav, omnibar (resolve to an entity route, else execute as report/HITL/search) and the right-hand drawers. -->
 <script lang="ts">
-  import AppShell from '$lib/components/AppShell.svelte';
-  import EvidenceDrawer from '$lib/components/EvidenceDrawer.svelte';
-  import ApprovalDrawer from '$lib/components/ApprovalDrawer.svelte';
-  import PushNotificationPanel from '$lib/components/PushNotificationPanel.svelte';
+  import AppShell from '#lib/components/AppShell.svelte';
+  import EvidenceDrawer from '#lib/components/EvidenceDrawer.svelte';
+  import ApprovalDrawer from '#lib/components/ApprovalDrawer.svelte';
+  import PushNotificationPanel from '#lib/components/PushNotificationPanel.svelte';
   import { Omnibar } from '@dibaso/chat';
   import { goto } from '$app/navigation';
-  import { apiPost, apiGet } from '$lib/api/client';
-  import { toRoute } from '$lib/utils/routeResolver';
-  import { t } from '$lib/stores/i18n';
+  import { resolve } from '$app/paths';
+  import { apiPost, apiGet } from '#lib/api/client.ts';
+  import { locale, t } from '#lib/stores/i18n.ts';
+  import type { OmnibarResolution } from '@dibaso/ui-contracts';
 
   let { children } = $props();
 
   let historyItems: Array<{ log_id: string; created_at: string; original_query: string }> = $state([]);
   let showHistory = $state(false);
 
-  async function loadHistory() {
-    try {
-      const res = await apiGet('/v1/ui/omnibar/history?limit=30');
-      historyItems = res.rows ?? [];
-    } catch {
-      historyItems = [];
-    }
-  }
-
-  async function onOmnibarSubmit(event: CustomEvent<{ query: string }>) {
+  async function submit(event: CustomEvent<{ query: string }>) {
     const q = event.detail.query;
-    if (!q) return;
     showHistory = false;
-
-    const resolution = await apiPost('/v1/ui/omnibar/resolve', { query: q });
-    const route = toRoute(resolution);
-    if (route) {
-      await goto(route);
-      return;
-    }
-
-    const execution = await apiPost('/v1/ui/omnibar/execute', {
-      query: q,
-      context: { currentRoute: window.location.pathname }
-    });
-
-    if (execution.mode === 'report' && execution.payload?.reportKey) {
-      const job = await apiPost('/v1/report-jobs', execution.payload);
-      await goto(`/reports/${job.jobId}`);
-      return;
-    }
-
-    if (execution.mode === 'hitl' && execution.payload?.responseId) {
-      await goto(`/tasks/${execution.payload.responseId}`);
-      return;
-    }
-
-    if (execution.mode === 'chat') {
-      await goto(`/search?q=${encodeURIComponent(q)}`);
-      return;
-    }
-
-    await goto(`/search?q=${encodeURIComponent(q)}`);
+    if (!q) return;
+    const { intent, entity, targetId, mode }: OmnibarResolution = await apiPost('/v1/ui/omnibar/resolve', { query: q });
+    const search = mode === 'edit' ? '?mode=edit' : '';
+    if (entity && intent === 'navigate_create') return goto(resolve(`e/${entity}/new`));
+    if (entity && intent === 'navigate_card' && targetId) return goto(resolve(`e/${entity}/${targetId}${search}`));
+    if (entity && intent === 'navigate_list') return goto(resolve(`e/${entity}/list${search}`));
+    const { mode: execMode, payload } = await apiPost('/v1/ui/omnibar/execute', { query: q, context: { currentRoute: window.location.pathname } });
+    if (execMode === 'report' && payload?.reportKey) return goto(resolve(`reports/${(await apiPost('/v1/report-jobs', payload)).jobId}`));
+    if (execMode === 'hitl' && payload?.responseId) return goto(resolve(`tasks/${payload.responseId}`));
+    return goto(resolve(`search?q=${encodeURIComponent(q)}`));
   }
 
-  async function onToggleHistory() {
+  async function toggleHistory() {
     showHistory = !showHistory;
-    if (showHistory) {
-      await loadHistory();
-    }
+    if (showHistory) historyItems = await apiGet('/v1/ui/omnibar/history?limit=30').then((res) => res.rows ?? [], () => []);
   }
 
-  async function onClearHistory() {
+  async function clearHistory() {
     await apiPost('/v1/ui/omnibar/history/clear', {});
     historyItems = [];
     showHistory = false;
-  }
-
-  async function onSelectHistory(event: CustomEvent<{ query: string }>) {
-    showHistory = false;
-    const q = event.detail?.query;
-    if (!q) return;
-    // Auto-submit the selected history query through the normal resolve flow.
-    const resolution = await apiPost('/v1/ui/omnibar/resolve', { query: q });
-    const route = toRoute(resolution);
-    if (route) {
-      await goto(route);
-    }
   }
 </script>
 
 <AppShell>
   <div slot="top" class="topbar-shell">
     <nav class="topnav" aria-label={$t('nav.home')}>
-      <a href="/workflows">{$t('nav.workflows')}</a>
-      <a href="/settings">{$t('nav.settings')}</a>
+      <a href={resolve('workflows')}>{$t('nav.workflows')}</a>
+      <a href={resolve('settings')}>{$t('nav.settings')}</a>
     </nav>
     <Omnibar
-      on:submit={onOmnibarSubmit}
-      on:toggleHistory={onToggleHistory}
-      on:clearHistory={onClearHistory}
-      on:selectHistory={onSelectHistory}
+      on:submit={submit}
+      on:toggleHistory={toggleHistory}
+      on:clearHistory={clearHistory}
+      on:selectHistory={submit}
       placeholder={$t('omnibar.placeholder')}
       goLabel={$t('omnibar.go')}
       historyTitle={$t('omnibar.history.title')}
@@ -104,6 +62,7 @@
       emptyLabel={$t('omnibar.history.empty')}
       {historyItems}
       {showHistory}
+      locale={$locale}
     />
   </div>
   {@render children()}

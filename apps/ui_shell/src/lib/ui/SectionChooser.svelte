@@ -1,73 +1,35 @@
-<!--
-  SectionChooser — generic entity UI runtime (plan 100 P4)
-
-  Re-orders card-view sections and persists the order via
-  /v1/ui/preferences/{entity}/{view} (sparse-override storage).
-  Drag-to-reorder is a future increment; this iteration ships
-  Up/Down buttons for accessibility and deterministic Vitest assertions.
-
-  DOM assertions:
-    [data-testid="section-chooser"]            wrapper
-    [data-testid="section-{key}"]              one per section row
-    [data-testid="section-up-{key}"]           move-up button
-    [data-testid="section-down-{key}"]         move-down button
-    [data-testid="section-chooser-reset"]      reset button
--->
+<!-- Card section order with up/down buttons: saves the user's preference; reset deletes it so the role defaults apply again. -->
 <script lang="ts">
-  import { apiPost } from '$lib/api/client';
-  import { loadBundle, makeT, tSync, type T } from '$lib/ui/i18n';
+  import { apiDelete, apiPost } from '#lib/api/client.ts';
+  import { t } from '#lib/stores/i18n.ts';
 
-  type Section = { key: string; label: string };
-  let { entity, viewKey = 'default', sections, order, locale = 'en', onChange }: {
+  let { entity, sections, order, onChange }: {
     entity: string;
-    viewKey?: string;
-    sections: Section[];
+    sections: { key: string; label: string }[];
     order: string[];
-    locale?: string;
     onChange: (order: string[]) => void;
   } = $props();
 
+  const path = $derived(`/v1/ui/preferences/${entity}/default`);
   let busy = $state(false);
-  let t: T = $state((k: string, p: Record<string, unknown> = {}) => tSync(locale, k, p));
-  $effect(() => { loadBundle(locale).then((b) => { t = makeT(b); }); });
 
-  function move(idx: number, delta: -1 | 1) {
-    const next = [...order];
-    const target = idx + delta;
-    if (target < 0 || target >= next.length) return;
-    [next[idx], next[target]] = [next[target], next[idx]];
-    persist(next);
-  }
-
-  async function persist(next: string[]) {
+  async function save(request: () => Promise<unknown>, next: string[]) {
     busy = true;
     try {
-      await apiPost(
-        `/v1/ui/preferences/${entity}/${viewKey}`,
-        { preferences: { sectionOrder: next } },
-        'PUT'
-      );
+      await request();
       onChange(next);
     } finally {
       busy = false;
     }
   }
 
-  async function reset() {
-    busy = true;
-    try {
-      await fetch(`/api/backend/v1/ui/preferences/${entity}/${viewKey}`, {
-        method: 'DELETE',
-        credentials: 'include'
-      });
-      onChange([]);
-    } finally {
-      busy = false;
-    }
+  function move(idx: number, delta: -1 | 1) {
+    const next = [...order];
+    [next[idx], next[idx + delta]] = [next[idx + delta], next[idx]];
+    save(() => apiPost(path, { preferences: { sectionOrder: next } }, 'PUT'), next);
   }
 
-  const labelFor = (key: string) =>
-    sections.find((s) => s.key === key)?.label ?? key;
+  const labelFor = (key: string) => sections.find((s) => s.key === key)?.label ?? key;
 </script>
 
 <div class="section-chooser" data-testid="section-chooser">
@@ -80,24 +42,21 @@
           data-testid={`section-up-${key}`}
           onclick={() => move(idx, -1)}
           disabled={busy || idx === 0}
-          aria-label={t('ui.section.move_up', { label: labelFor(key) })}
+          aria-label={$t('ui.section.move_up', { label: labelFor(key) })}
         >↑</button>
         <button
           type="button"
           data-testid={`section-down-${key}`}
           onclick={() => move(idx, 1)}
           disabled={busy || idx === order.length - 1}
-          aria-label={t('ui.section.move_down', { label: labelFor(key) })}
+          aria-label={$t('ui.section.move_down', { label: labelFor(key) })}
         >↓</button>
       </li>
     {/each}
   </ul>
-  <button
-    type="button"
-    data-testid="section-chooser-reset"
-    onclick={reset}
-    disabled={busy}
-  >{t('ui.choose.reset')}</button>
+  <button type="button" data-testid="section-chooser-reset" onclick={() => save(() => apiDelete(path), [])} disabled={busy}>
+    {$t('ui.choose.reset')}
+  </button>
 </div>
 
 <style>
