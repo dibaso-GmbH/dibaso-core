@@ -4,13 +4,14 @@
 # Read-only: nothing edited except this file; only `ruff check` (no --fix) and `pytest --collect-only` ran.
 # Bugs marked confirmed were traced in code; suspected ones need a test or the owner's intent first.
 
-status: IN_PROGRESS
+status: DONE
 created: 2026-12-08
 decisions:
   - "User 2026-12-08: AGENT_TEST_MODE on for plan 193; branch refactor/193-senior-minimal-code."
   - "User 2026-12-08: plan approved, Q1-Q8 as recommended. Q1 runtime pools as dibaso_app, job_worker gets its own BYPASSRLS role. Q2 Docker integration suite and dev stack allowed per batch. Q3 libs/dibaso_address excluded until 192 is DONE. Q4 move PLAN.md live items into plans, then delete it. Q5 WARN goes to human approval; DENY stays final. Q6 delete dead config and dead ui_messages keys. Q7 remove `from __future__ import annotations` per batch. Q8 S0 security fixes as separate fix/ PRs first."
   - "User 2026-12-08: wave 1 PRs #60-#66 merged; wave 2 approved with new batch B17 (infra/, .github/workflows/, Makefile). #59 held until verified on a fresh dev stack."
   - "User 2026-12-09: wave 2 merged (#67-#75). Repo made public (Actions minutes free; plan 194). Wave 3 started with B14 and B15 as parallel agents; B16 waits for #59. Agents clean up their worktrees, scratch and Docker build output (AGENTS.md, #81)."
+  - "User 2026-12-09: wave 3 merged (B14 #91, B15 #96, B16 #103); #59 verified on a separate test stack and merged as 0018. Owner decisions D1-D11 accepted as recommended: #99 (D1-D4), #100 (D8), #101 (D6, D7), #102 (D11), #98 (D10); D5 closed (no retries, no token until a real upstream); D9 free-threaded parked (check quarterly). Bank tables RLS as 0019 (#104). Plan closed; everything left is parked in plan 196."
 keeps: ["191", "192"]
 
 principles:
@@ -397,7 +398,7 @@ batches:
     tests: "tests/unit/test_ai_*.py, tests/integration/test_ai_runtime_*.py, tests/security"
   - id: B14
     branch: "refactor/193-workflows"
-    prs: "agent running (2026-12-09)"
+    prs: "#91 merged"
     scope: "BUG-13 (workflow part); libs/dibaso_workflows (runtime.py, replayer.py, scheduler.py, control.py, contracts/*: 711 docstring lines keep the DETERMINISTIC ZONE header), derive_run_outcome, SystemStepHandler; apps/core_api/workflow_api.py, apps/job_worker/workflow_jobs.py; README:120,263"
     read: ["workflow-engine", "ai-runtime-agentic"]
     risk: "high: scheduler/replay determinism"
@@ -405,7 +406,7 @@ batches:
     tests: "tests/unit/test_workflow_*.py, tests/contracts, tests/security, tests/integration/test_workflow_*.py, bench_workflow_projection only if projection code changes"
   - id: B15
     branch: "refactor/193-composition-policy"
-    prs: "agent running (2026-12-09)"
+    prs: "#96 merged"
     scope: "BUG-08, 09, 13 (composition part), 14, 15 (after Q5), 25, 27; libs/dibaso_composition dead/test-only defs and duplicates listed in metrics; policy/extension_admission/admission.rego in lockstep with evaluator.py"
     read: ["extensions", "workflow-engine", "errors-localisation", "packaging-containers"]
     risk: "high: admission is a security gate; rego and Python change in the same commit"
@@ -413,7 +414,7 @@ batches:
     tests: "tests/contracts/test_extension_*.py, tests/security, tests/unit/test_extension*.py test_admission*.py test_migration*.py, tests/integration/test_core_composition_framework_api.py test_extension_activation_runner.py; live OPA parity when opa is installed"
   - id: B16
     branch: "refactor/193-migrations"
-    prs: "waits for #59 (its only new revisions are in #59 and #73)"
+    prs: "#103 merged; bank tables RLS #104"
     scope: "No edits to existing revisions or initdb. Only the new revisions from S0/B7 (RLS policies, notification unique + fanned_out_at). Address (libs/dibaso_address) only after plan 192 closes (Q3)."
     read: ["packaging-containers"]
     risk: "high: schema"
@@ -429,7 +430,7 @@ batches:
     tests: "YAML parse, actionlint if installed, local run of every changed target, all required checks green"
 
 found_not_fixed:
-  note: "Reported by batch agents, left because the fix changes behaviour, belongs to a later batch or needs an owner decision. Owner = who decides."
+  note: "Open items moved to _devel/196_parked_backlog.yaml on 2026-12-09; decided ones closed by #98-#102. Reported by batch agents, left because the fix changes behaviour, belongs to a later batch or needs an owner decision. Owner = who decides."
   owner_decision:
     - "B2: dibaso_query_catalog RuntimeLoader, QueryCache, repository.py, env_reference.py, scan_extension_snapshot have no callers outside tests; ROADMAP.md:73 and TECHNICAL_README.md:98 call them shipped. Wire in or delete."
     - "B2: sqlalchemy_scan.py gives every NOT NULL FK one_to_one; should depend on uniqueness."

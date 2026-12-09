@@ -41,6 +41,26 @@ for the full discipline and how to format an entry.
 
 ## Entries
 
+### 2026-12-09 — Plan 193 wave 3: stale environments, parallel migration numbers, and circling
+
+- **Author:** Claude session (plan 193 waves 2-3), caught by CI, by the session and by the user.
+- **Task:** Update, verify and merge about 20 plan 193 PRs while batch agents worked in parallel.
+- **Artifact(s):** [apps/core_api/alembic/versions/0018_rls_app_roles.py](apps/core_api/alembic/versions/0018_rls_app_roles.py), [apps/ui_shell/tests/component/](apps/ui_shell/tests/component/), [_devel/196_parked_backlog.yaml](_devel/196_parked_backlog.yaml).
+- **What was wrong:**
+  1. Local gates ran in the shared `.venv`, which still had mcp 1.x and an old Rust build. #95 failed with `ModuleNotFoundError: mcp.server.mcpserver` and was misread as a code fault.
+  2. Even after a per-branch `uv sync`, uv reused a cached `dibaso-rust-bindings` wheel, so Rust parity tests on #102 tested the old crate.
+  3. Two branches each wrote "the next" Alembic revision (#59's 0016 and #73's 0017, both on 0014). Merging both gave two heads.
+  4. Component tests imported `$lib/...`. svelte-check under SvelteKit 3 does not resolve `$lib` in `tests/`, so ci-frontend failed after the kit upgrade (#94).
+  5. Each finished batch turned its findings into a new round of PRs and decisions, and the session never closed the plan. The user had to say "you are circling".
+- **Why it happened:** The session assumed that one environment matches every branch, and that a migration number picked at branch time stays free. It treated every finding as work for now instead of something to record.
+- **Impact if shipped:** Wrong local verdicts (false failures and false passes on Rust parity). A broken `alembic upgrade head`. Plans that never reach DONE.
+- **What will be done better next time:**
+  1. Verify each branch in its own venv synced from that branch's lockfile, with `--reinstall-package dibaso-rust-bindings`.
+  2. Take the migration number right before merge, against `origin/main`, and check for a single head.
+  3. Frontend tests use relative imports.
+  4. A plan closes when its scope is merged. New findings go to a backlog plan, not into the current one.
+- **Repo guardrails added:** [tests/integration/test_migration_initdb_parity.py](tests/integration/test_migration_initdb_parity.py) (#103) runs `upgrade head` on a fresh DB. Backlog: [_devel/196_parked_backlog.yaml](_devel/196_parked_backlog.yaml). No guardrail yet for venv drift.
+
 ### 2026-12-09 — Repo analysis and a new plan made on a local branch 181 commits behind main
 
 - **Author:** Claude session, caught by the same session before anything was pushed.
