@@ -59,5 +59,5 @@ Copilot loads `.github/instructions/*.instructions.md` automatically; **Claude C
 
 ## On demand
 - `docs/agents/COMMANDS.md` (commands, gates, test gating), `docs/agents/PLATFORM.md` (layout, capabilities, workflow, planning).
-- Locate code: `PROJECT_MAP.md`, `scripts/skill_extractor/extracted_skills/component_catalog.yaml`. Skills: the matching file in `docs/agents/skills/`. Components: their `README.md` and `AGENT_CHECKLIST.md`.
+- Locate code: `PROJECT_MAP.md`, `scripts/skill_extractor/extracted_skills/component_catalog.yaml`. Who serves or calls a route: `.venv/bin/python -m scripts.contract_graph query <text>`. Skills: the matching file in `docs/agents/skills/`. Components: their `README.md` and `AGENT_CHECKLIST.md`.
 - Truth order: code > `ROADMAP.md` > component README > docs. Ignore `*_archive/` and `_devel/archive/`; `_devel/` holds plans.

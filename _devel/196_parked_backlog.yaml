@@ -58,7 +58,11 @@ items:
     source: "Plans archived 2026-12-09 by plan 195 priorities; their open rest is listed here."
     plan_192_P4b: "Germany against the licensed DATAFACTORY file, once bought (_devel/archive/192_address_identity.yaml P4b)."
     plan_191: "Dependabot majors one at a time (pulled as M3); svelte-check and ESLint steps blocking; free-threaded image (D9, quarterly)."
-    plan_181: "Contract graph P3-P7 (packages, table ownership, infra, MCP docs, own CI job), P8 optional. Not scheduled: tooling, plan 195 Q3."
+    plan_181:
+      open: "Contract graph P3-P7 (packages, table ownership, infra, MCP docs, own CI job), P8 optional. Not scheduled: tooling, plan 195 Q3."
+      scope_2026_12_09: "User decision: no full symbol and reference index of the code, and the skills in docs/agents/skills/ stay. The graph grows only by edges that text search and imports cannot see, each one a gate. About 7 of the 26 LESSONS_LEARNED entries ask 'who else calls, writes or reads this'; the rest are test realism, stale environments, runtime behaviour and design intent, which no graph answers."
+      when_pulled: "P4 first, in two steps: module -WRITES-> table edges shown by `contract_graph query` (facts, no decision needed), then the ownership rule CG-DATA-001 (needs the owner decision, 181 Q3). Then P6, and the check step of P7, because `contract_graph check` runs in no CI job."
+      measured_2026_12_09: "On main 5479e33, single-line literal SQL outside tests and alembic: workflow.* is written by 7 files outside libs/dibaso_workflows (core_api/workflow_api, job_worker/workflow_jobs, dibaso_composition api and workflow_definitions, mcp_server/main, dibaso_examples master_data_chat and ui_action_flows), among them the hitl_request and report_job writers of plan 195 M1. The 12 MCP tools match public_catalog.json and tool_catalog.md, and nothing checks that (CG-DOC-001)."
     plan_180: "O1 Enterprise Core emulation; O3 raw toLocale* dates in workflows page and ApprovalDrawer. C, D and O2 are part of plan 195 C5."
     plan_130: "Grafana dashboards and runbook for stuck tasks; signal/submit/state routes; in-flight run migration V1 -> V2; workflow SQL on SQLAlchemy Core. The execution loop moves with plan 197 P3."
     e2e_specs: "_devel/070 and 080 are the data of tests/e2e/run_scenarios.py, not plans: move them to tests/e2e/ with plan 195 C6."
