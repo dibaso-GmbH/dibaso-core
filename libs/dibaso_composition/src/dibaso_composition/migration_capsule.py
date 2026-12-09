@@ -1,16 +1,4 @@
-"""Migration capsule loader (plan 160 E2b).
-
-Reads ``artifacts.migrations`` from an extension manifest, resolves each
-migration's SQL file relative to the package root, classifies it with the
-parser-based :class:`SqlClassifier`, computes a stable checksum, and verifies
-the manifest-declared checksum (if any) matches — raising
-``EXT_MIGRATION_DRIFT`` on mismatch.
-
-It also rejects any migration that would mutate a framework-owned object
-(``EXT_MIGRATION_FORBIDDEN_REF``).
-"""
-
-from __future__ import annotations
+"""Migration capsule loader (plan 160 E2b)."""
 
 from pathlib import Path
 from typing import Any
@@ -27,7 +15,6 @@ def _load_migration_specs(package: ExtensionPackage) -> list[dict[str, Any]]:
     artifacts = package.artifacts or {}
     migrations = artifacts.get("migrations")
     if migrations is None:
-        # Backward-compat: a single legacy ``sql_migration`` entry.
         legacy = artifacts.get("sql_migration")
         if legacy:
             return [{"id": package.version, "path": legacy, "phase": "expand"}]
@@ -52,11 +39,11 @@ def load_migration_capsules(
         sql_path = (root / rel).resolve()
         if not sql_path.exists():
             raise AppError(
-                "EXT_MIGRATION_FORBIDDEN_REF",
+                "EXT_MIGRATION_SQL_NOT_FOUND",
                 meta={
                     "owner": package.extension_id,
-                    "migration": spec.get("id", rel),
-                    "detail": f"missing SQL file {rel}",
+                    "artifact_key": spec.get("id", rel),
+                    "path": rel,
                 },
             )
         sql_text = sql_path.read_text()
@@ -68,7 +55,7 @@ def load_migration_capsules(
                 "EXT_MIGRATION_DRIFT",
                 meta={
                     "owner": package.extension_id,
-                    "migration": spec.get("id", rel),
+                    "artifact_key": spec.get("id", rel),
                     "declared": declared,
                     "computed": checksum,
                 },
@@ -83,8 +70,8 @@ def load_migration_capsules(
                 "EXT_MIGRATION_FORBIDDEN_REF",
                 meta={
                     "owner": package.extension_id,
-                    "migration": spec.get("id", rel),
-                    "objects": ", ".join(forbidden),
+                    "artifact_key": spec.get("id", rel),
+                    "object": ", ".join(forbidden),
                 },
             )
 

@@ -1,7 +1,6 @@
 # CI orchestrator. The main ruleset requires ci-python / lint-and-tests, ci-python / integration-docker,
 # ci-frontend / frontend, ci-release-build / release-verify, rust-bindings, devel-taxonomy and lint-imports
 # (plus scan from security.yml); keep these job names. The free-threaded smoke build runs by hand (free-threaded.yml).
-# The lint-imports step is advisory (continue-on-error) until .importlinter is fixed (plan 191 B).
 name: ci
 
 on:

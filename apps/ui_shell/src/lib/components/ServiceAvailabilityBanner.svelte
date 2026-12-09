@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { t } from '$lib/stores/i18n';
-  import { serviceAvailability } from '$lib/stores/serviceAvailability';
+  import { t } from '#lib/stores/i18n.ts';
+  import { serviceAvailability } from '#lib/stores/serviceAvailability.ts';
 
   const ec = $derived($serviceAvailability.services.enterprise_core);
   const ecEnabled = $derived(ec?.enabled ?? true);

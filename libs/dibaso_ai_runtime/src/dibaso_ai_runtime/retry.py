@@ -11,11 +11,12 @@ from .errors import AIRuntimeError
 from .models import RetryPolicy
 
 log = logging.getLogger("dibaso.ai.retry")
+_jitter = random.SystemRandom()
 
 
 def _backoff(policy: RetryPolicy, idx: int) -> float:
     delay = min(policy.max_delay_seconds, policy.base_delay_seconds * (2**idx))
-    return delay * (0.5 + random.random()) if policy.jitter else delay
+    return delay * (0.5 + _jitter.random()) if policy.jitter else delay
 
 
 @log_call("retry_async")

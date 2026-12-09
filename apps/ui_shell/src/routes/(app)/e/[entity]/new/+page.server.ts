@@ -1,5 +1,5 @@
 import type { PageServerLoad } from './$types';
-import { backendJson } from '$lib/server/backend';
+import { backendJson } from '#lib/server/backend.ts';
 
 export const load: PageServerLoad = async (event) => {
   const entity = event.params.entity;

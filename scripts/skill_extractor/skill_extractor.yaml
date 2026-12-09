@@ -509,13 +509,11 @@ agent_system:
         - "registry.py — extension registry"
         - "observability.py — activation observability"
         - "migrator.py — extension SQL migration"
-        - "rollback.py — activation rollback"
         - "api.py — CCF public API surface"
       planned_focus:
         - "Extension migration state tracking (platform.extension_migration_state)"
         - "Managed vs unmanaged bundle semantics"
       internal_only_do_not_extract:
-        - "rollback.py internals (error recovery, not a public capability)"
         - "merger.py internal diff algorithms"
         - "snapshot.py internal state management"
 

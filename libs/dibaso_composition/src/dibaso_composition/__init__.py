@@ -1,3 +1,5 @@
+"""Extension composition: package discovery, activation planning and execution, runtime i18n/UI loading."""
+
 from .activator import ActivationStatus, activate_bundle, build_plan, execute_activation
 from .api import router, set_pool
 from .i18n_loader import load_extension_i18n, unload_extension_i18n

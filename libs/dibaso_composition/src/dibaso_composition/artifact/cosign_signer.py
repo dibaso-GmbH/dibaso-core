@@ -1,17 +1,4 @@
-"""Cosign (Sigstore) signing/verification for capsule artifacts (plan 165 G3).
-
-Uses the real ``cosign`` binary for keyed blob signing/verification. Keyless
-(Fulcio/Rekor) signing requires reachable OIDC infrastructure and is selected
-by the build pipeline when available; for offline/on-prem builds a local
-key-pair is used. AI authoring agents never hold signing keys — signing is a
-platform-owned build step.
-
-All functions are thin subprocess wrappers. ``COSIGN_PASSWORD`` is honoured for
-encrypted private keys (empty string for the unencrypted dev key-pairs used in
-tests).
-"""
-
-from __future__ import annotations
+"""Cosign (Sigstore) signing/verification for capsule artifacts (plan 165 G3)."""
 
 import os
 import shutil
@@ -30,10 +17,7 @@ def _env(password: str | None) -> dict[str, str]:
 
 
 def cosign_generate_keypair(out_dir: str | Path, *, password: str = "") -> tuple[Path, Path]:
-    """Generate an unencrypted-by-default cosign key-pair in *out_dir*.
-
-    Returns ``(private_key_path, public_key_path)``.
-    """
+    """Generate an unencrypted-by-default cosign key-pair in *out_dir*."""
 
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
@@ -73,7 +57,6 @@ def cosign_sign_blob(
         timeout=120,
         check=True,
     )
-    # cosign prints the base64 signature to stdout (may include log lines on stderr).
     return proc.stdout.strip()
 
 

@@ -122,6 +122,9 @@ def test_cross_extension_key_collision_raises(tmp_path: Path) -> None:
     with pytest.raises(AppError) as exc:
         load_extension_i18n(pkg_b)
     assert exc.value.code == "EXT_I18N_COLLISION"
+    assert exc.value.message == (
+        "Extension ext.b i18n key shared.title collides with an existing owner ext.a."
+    )
 
 
 def test_deactivation_removes_extension_catalog_from_merged_bundle(tmp_path: Path) -> None:

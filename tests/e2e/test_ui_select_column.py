@@ -98,11 +98,9 @@ console.log('::RESULT::' + JSON.stringify({{
 await b.close();
 process.exit(0);
 """
-    tmp = Path("/tmp/dibaso_select_probe.mjs")
-    tmp.write_text(script)
-
     proc = subprocess.run(
-        ["timeout", "60", node, str(tmp)],
+        ["timeout", "60", node, "--input-type=module"],
+        input=script,
         capture_output=True,
         text=True,
         timeout=120,

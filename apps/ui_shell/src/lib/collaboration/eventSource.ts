@@ -1,6 +1,6 @@
 // Collaboration SSE stream through the backend proxy: typed events, exponential-backoff reconnect (1 s to 30 s), returns a close function.
 
-import { API_BASE } from '$lib/api/client';
+import { API_BASE } from '#lib/api/client.ts';
 
 export interface CollabSSEEvent {
   type: string;

@@ -17,7 +17,12 @@ async def test_timeout_raises_and_tears_down():
     try:
         with pytest.raises(AppError, match="WF_AGENT_SHELL_TIMEOUT"):
             await invoke_agent_tool(
-                "shell.run", arguments={"command": "cat"}, tenant_id="t1", ctx=None, pool=None
+                "shell.run",
+                node="n",
+                arguments={"command": "cat"},
+                tenant_id="t1",
+                ctx=None,
+                pool=None,
             )
         # Teardown (container removal) ran even on timeout.
         assert runner.removed is True
