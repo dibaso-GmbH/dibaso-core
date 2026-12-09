@@ -7,6 +7,7 @@ cancellation gate.
 
 from __future__ import annotations
 
+import asyncio
 import uuid
 from pathlib import Path
 
@@ -23,6 +24,7 @@ from dibaso_common.security.security_context import SecurityContext
 from dibaso_workflows.compiler import compile as compile_workflow
 from dibaso_workflows.contracts.engine import format_event_key
 from dibaso_workflows.scheduler import (
+    claim_ready_tasks,
     emit_run_event,
     is_run_cancellation_requested,
     materialize_next_tasks,
@@ -253,3 +255,29 @@ async def test_cancellation_blocks_new_task_materialization(migrated_pg):
 
     inserted = await materialize_next_tasks(pool, ctx, run_id, tenant_id, compiled)
     assert inserted == []
+
+
+@pytest.mark.integration
+@pytest.mark.asyncio
+async def test_concurrent_claimers_never_share_a_task(migrated_pg):
+    _, pool = migrated_pg
+    tenant_id = uuid.uuid4()
+    _, run_id = await _seed_run(pool, tenant_id)
+    ctx = _ctx(tenant_id)
+    async with rls_connection(pool, ctx) as conn:
+        queued = [
+            await conn.fetchval(
+                "INSERT INTO workflow.biz_task_instance "
+                "(tenant_id, run_id, node_key, status, actor_kind, created_by) "
+                "VALUES ($1, $2, $3, 'QUEUED', 'SYSTEM', 't') RETURNING task_id",
+                tenant_id,
+                run_id,
+                f"n{i}",
+            )
+            for i in range(10)
+        ]
+
+    claims = await asyncio.gather(*(claim_ready_tasks(pool, ctx, limit=4) for _ in range(5)))
+    claimed = [t["task_id"] for c in claims for t in c]
+    assert sorted(claimed) == sorted(queued)
+    assert await claim_ready_tasks(pool, ctx, limit=10) == []

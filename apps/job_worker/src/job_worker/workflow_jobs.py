@@ -168,9 +168,8 @@ async def workflow_ready_task_loop(pool: Any) -> None:
             with start_named_span(
                 "worker.wf_ready_tasks", attributes={"service.name": "job-worker"}
             ):
-                tasks = await claim_ready_tasks(pool, _WORKER_CTX, limit=10)
-
-                for task in tasks:
+                while claimed := await claim_ready_tasks(pool, _WORKER_CTX, limit=1):
+                    task = claimed[0]
                     ctx = SecurityContext(
                         subject="worker",
                         tenant_id=task["tenant_id"],
