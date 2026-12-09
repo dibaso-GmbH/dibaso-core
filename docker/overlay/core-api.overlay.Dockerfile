@@ -8,7 +8,7 @@
 #
 # Build: docker build -f docker/overlay/core-api.overlay.Dockerfile -t dibaso/core-api:local .
 FROM dibaso/core-api:local
-COPY libs /app/libs
-COPY apps /app/apps
-COPY examples /app/examples
-COPY infra/ai /app/infra/ai
+COPY --chown=10001:10001 libs /app/libs
+COPY --chown=10001:10001 apps /app/apps
+COPY --chown=10001:10001 examples /app/examples
+COPY --chown=10001:10001 infra/ai /app/infra/ai
