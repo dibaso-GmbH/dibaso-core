@@ -7,6 +7,6 @@
   },
   "dependencies": {
     "@dibaso/formatting": "workspace:*",
-    "svelte": "^5.60.0"
+    "svelte": "^5.60.2"
   }
 }
