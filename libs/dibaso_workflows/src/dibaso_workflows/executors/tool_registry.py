@@ -59,11 +59,14 @@ def register_agent_tool(spec: ToolSpec, handler: ToolHandler) -> None:
     _REGISTRY[spec.name] = RegisteredTool(spec=spec, handler=handler)
 
 
-def get_agent_tool(name: str) -> RegisteredTool:
+def get_agent_tool(name: str, *, node: str) -> RegisteredTool:
     """Resolve a registered tool. Fails closed if unknown."""
     tool = _REGISTRY.get(name)
     if tool is None:
-        raise AppError("WF_AGENT_TOOL_NOT_ALLOWED", meta={"tool": name, "reason": "not_registered"})
+        raise AppError(
+            "WF_AGENT_TOOL_NOT_ALLOWED",
+            meta={"node": node, "tool": name, "reason": "not_registered"},
+        )
     return tool
 
 
@@ -98,6 +101,7 @@ def _validate(data: Any, schema: dict[str, Any] | None) -> None:
 async def invoke_agent_tool(
     name: str,
     *,
+    node: str,
     arguments: dict[str, Any],
     tenant_id: str,
     ctx: SecurityContext,
@@ -108,13 +112,13 @@ async def invoke_agent_tool(
     Argument/output validation is enforced here (not in the handler) so every
     tool result is schema-checked before it re-enters the model context.
     """
-    tool = get_agent_tool(name)
+    tool = get_agent_tool(name, node=node)
     try:
         _validate(arguments, tool.spec.input_schema)
     except Exception as exc:
         raise AppError(
             "WF_AGENT_TOOL_NOT_ALLOWED",
-            meta={"tool": name, "reason": "invalid_arguments", "detail": str(exc)},
+            meta={"node": node, "tool": name, "reason": "invalid_arguments", "detail": str(exc)},
         ) from exc
 
     result = await tool.handler(arguments=arguments, tenant_id=tenant_id, ctx=ctx, pool=pool)
@@ -124,6 +128,6 @@ async def invoke_agent_tool(
     except Exception as exc:
         raise AppError(
             "WF_AGENT_OUTPUT_INVALID",
-            meta={"tool": name, "reason": "invalid_tool_output", "detail": str(exc)},
+            meta={"node": node, "tool": name, "reason": "invalid_tool_output", "detail": str(exc)},
         ) from exc
     return result

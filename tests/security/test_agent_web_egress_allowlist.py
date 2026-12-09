@@ -42,6 +42,7 @@ async def test_unallowlisted_host_is_forbidden():
     with pytest.raises(AppError, match="WF_AGENT_EGRESS_FORBIDDEN"):
         await invoke_agent_tool(
             "web.fetch",
+            node="n",
             arguments={"url": "https://evil.example.com/secret"},
             tenant_id="t1",
             ctx=None,
@@ -53,6 +54,7 @@ async def test_unallowlisted_host_is_forbidden():
 async def test_allowlisted_host_succeeds():
     result = await invoke_agent_tool(
         "web.fetch",
+        node="n",
         arguments={"url": "https://docs.allowed.internal/page"},
         tenant_id="t1",
         ctx=None,

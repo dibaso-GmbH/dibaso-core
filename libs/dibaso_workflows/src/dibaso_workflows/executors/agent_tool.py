@@ -119,7 +119,7 @@ class AgentToolExecutor(TaskExecutor):
         # allowlist (keep the exposed surface small for model accuracy).
         tool_specs: list[AIToolSpec] = []
         for name in sorted(allowed_tools):
-            rt = get_agent_tool(name)
+            rt = get_agent_tool(name, node=node_key)
             tool_specs.append(
                 AIToolSpec(
                     name=rt.spec.name,
@@ -219,7 +219,7 @@ class AgentToolExecutor(TaskExecutor):
                         },
                     ) from exc
 
-                spec = get_agent_tool(call.name).spec
+                spec = get_agent_tool(call.name, node=node_key).spec
                 if spec.capability == "mutating" or spec.requires_human_approval:
                     # The LLM proposes; a human decides. Mutating tools cannot
                     # run inline — they route through an A2 human_form approval.
@@ -236,6 +236,7 @@ class AgentToolExecutor(TaskExecutor):
                 tool_calls_made += 1
                 result = await invoke_agent_tool(
                     call.name,
+                    node=node_key,
                     arguments=arguments,
                     tenant_id=tenant_id,
                     ctx=ctx,
