@@ -325,6 +325,15 @@ Auto-generated AST-derived index of every Python module. Run
 - **`runner.py`** — Ephemeral gVisor-gated Docker sandbox (plan 170 H3), executor layer, not the deterministic zone.
 - **`shell_tool.py`** — ``shell.run`` agent tool (plan 170 H3) — argv-allowlisted, gVisor-sandboxed.
 
+## `libs/dibaso_einvoice/src/dibaso_einvoice`
+
+- **`__init__.py`** — E-invoice formats (plan 198): decode an inbound XRechnung (UBL) into the EN 16931 model with plausibility findings.
+- **`checks.py`** — Plausibility checks on the decoded invoice.
+- **`detect.py`** — Safe parsing and format recognition of an inbound e-invoice: XRechnung UBL Invoice and CreditNote, also inside a Peppol SBDH envelope; CII and PDF are recognised and refused.
+- **`model.py`** — Pydantic model of an XRechnung invoice (EN 16931 semantic model + XRechnung 3.0 extension).
+- **`payment_terms.py`** — BT-20 Zahlungsbedingungen: Skonto lines in the XRechnung syntax (BR-DE-18).
+- **`ubl.py`** — Reader for XRechnung in UBL 2.1 syntax (Invoice and CreditNote).
+
 ## `libs/dibaso_enterprise_core_client/src/dibaso_enterprise_core_client`
 
 - **`__init__.py`** — dibaso_enterprise_core_client — Canonical typed client for Enterprise Core, with circuit breaker and trace propagation.
@@ -658,6 +667,8 @@ Auto-generated AST-derived index of every Python module. Run
 - **`test_deadlines.py`** — Defines: test_deadline_expires_when_no_time_left, test_deadline_remaining_decreases, test_deadline_with_large_budget
 - **`test_delete_immutability.py`** — Plan 100 P5: delete-path audit/notification immutability invariants.
 - **`test_dev_stack_http_security.py`** — The example env and the dev-secure overlay let ui-shell call core-api at http://core-api:8010 (plan 193 BUG-20) and each image HEALTHCHECK reach its service on localhost (plan 191 F_containers).
+- **`test_einvoice_decoder.py`** — dibaso_einvoice decoder: input safety, EN 16931 mapping, and the same verdict as the KoSIT validator on its test suite and on faulty variants.
+- **`test_einvoice_payment_terms.py`** — dibaso_einvoice Skonto syntax of XRechnung payment terms (BR-DE-18).
 - **`test_error_code_catalog_coverage.py`** — Guardrail: every ``AppError("CODE")`` raised and every ``AdmissionReason("CODE")``
 - **`test_error_message_contributors.py`** — Tests for composed AppError message catalog contributors (plan 030).
 - **`test_error_messages.py`** — Tests for error message resolution with locale fallback.

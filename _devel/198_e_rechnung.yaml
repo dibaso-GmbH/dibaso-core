@@ -52,6 +52,9 @@ phases:
   E0_import:
     scope: "Bring the decoder into libs/dibaso_einvoice in repo style (header-only comments, Python 3.14, ruff, AppError codes in en/de); KoSIT fixtures with their NOTICE; validator container and a system step that calls it."
     depends_on: "Q1, Q2."
+    E0a_result: "2026-12-09, branch feat/198-e0-einvoice-format: format layer in libs/dibaso_einvoice (decode, to_dict, json_schema; model, UBL reader, checks, Skonto terms). Changes to the original: AppError codes EINVOICE_* (en, de) instead of German exceptions, defusedxml instead of the hand-written DOCTYPE scan, flat modules, no CLI, no unused options (strip_attachments, checks switch, source file). Tests: 45 KoSIT suite files and 4 hand-made invoices give the validator's rules and levels, 13 faulty variants too; full unit suite green."
+    E0b_open: "KoSIT validator container (daemon mode, pinned digest) and the validation system step."
+    finding_messages: "Findings carry German messages from the original. Before E1 shows them to a user, they become ui_messages keys per rule id (en, de) with the values as meta."
   E1_receive:
     scope: "Upload and API route for an inbound e-invoice; workflow: detect, decode, validate (KoSIT), match the supplier through the party duplicate scoring, archive; a rejected file or an unmatched or ambiguous supplier goes to a human_form review. CII and ZUGFeRD / Factur-X (PDF/A-3 attachment) reader filling the same model."
     later: "Inbound mailbox (IMAP) once the email integration exists (plan 195 M2 / product integration set)."

@@ -3895,6 +3895,84 @@
   {
     "type": "function",
     "function": {
+      "name": "doc_enforcer__decode",
+      "description": "Decode an e-invoice; raises AppError EINVOICE_* for input that is not a readable XRechnung UBL.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "string",
+            "format": "byte",
+            "description": "Type: bytes"
+          }
+        },
+        "required": [
+          "data"
+        ]
+      }
+    },
+    "metadata": {
+      "implementation_status": "implemented",
+      "phase_status": "phase_implemented",
+      "scope": "public_framework",
+      "confidence": "medium",
+      "source_file": "libs/dibaso_einvoice/src/dibaso_einvoice/__init__.py",
+      "line_number": "37",
+      "kind": "exported_function"
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "doc_enforcer__to_dict",
+      "description": "JSON-ready dict without None values and empty lists or objects.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object",
+            "description": "Type: DecodedInvoice"
+          }
+        },
+        "required": [
+          "result"
+        ]
+      }
+    },
+    "metadata": {
+      "implementation_status": "implemented",
+      "phase_status": "phase_implemented",
+      "scope": "public_framework",
+      "confidence": "medium",
+      "source_file": "libs/dibaso_einvoice/src/dibaso_einvoice/__init__.py",
+      "line_number": "59",
+      "kind": "exported_function"
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "doc_enforcer__json_schema",
+      "description": "Extracted from libs/dibaso_einvoice/src/dibaso_einvoice/__init__.py:66",
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      }
+    },
+    "metadata": {
+      "implementation_status": "implemented",
+      "phase_status": "phase_implemented",
+      "scope": "public_framework",
+      "confidence": "low",
+      "source_file": "libs/dibaso_einvoice/src/dibaso_einvoice/__init__.py",
+      "line_number": "66",
+      "kind": "exported_function"
+    }
+  },
+  {
+    "type": "function",
+    "function": {
       "name": "doc_enforcer__EnterpriseCoreConfig",
       "description": "[Data Model \u2014 5 fields]",
       "parameters": {

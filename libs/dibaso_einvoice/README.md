@@ -1,0 +1,33 @@
+# dibaso_einvoice
+
+**Audience:** humans and AI agents
+**Last reviewed:** 2026-12-09
+
+E-invoices for the second business flagship, "E-Rechnung in & out" (plan `_devel/198_e_rechnung.yaml`).
+Today: the format layer that reads an inbound XRechnung into the EN 16931 semantic model. The
+validation gate (KoSIT validator), archive, issuing, DATEV export and bank matching follow in
+plan 198 E0-E4.
+
+## Purpose
+
+- **Decode** (`decode(data)`): XRechnung 3.0 in UBL syntax, `Invoice` and `CreditNote`, also inside
+  a Peppol Standard Business Document; returns `DecodedInvoice` (decoder info, invoice, findings).
+  `to_dict` gives JSON without empty values; `json_schema()` describes it, with the BT/BG number,
+  the German XRechnung term and the cardinality on every key.
+- **Model** (`model.py`): syntax-neutral pydantic model of EN 16931 with the XRechnung extension
+  (sub-lines, third-party payments). Nothing is required, so an incomplete invoice still decodes;
+  amounts stay `Decimal` and serialize exactly as written.
+- **Checks** (`checks.py`, `payment_terms.py`): plausibility findings with the KoSIT rule ids
+  (BR-*, BR-CO-*, BR-DE-*, tax per category, decimals, Skonto syntax) and `DEC-*` findings of the
+  reader (unmapped elements, unreadable numbers). They are a reading aid; the KoSIT validator
+  decides validity.
+- **Input safety** (`detect.py`): oversize input, DOCTYPE and entity declarations (defusedxml) are
+  refused; CII, ZUGFeRD / Factur-X XML and PDF are recognised and refused until their reader exists.
+  Errors are `AppError` codes `EINVOICE_*`.
+
+## Tests
+
+`tests/unit/test_einvoice_decoder.py` decodes all 45 UBL invoices of the KoSIT XRechnung test
+suite and four hand-made invoices (`tests/fixtures/einvoice/`), checks the output against the
+JSON schema and requires the same rules and levels the KoSIT validator 1.6.3 reported for each
+file; faulty variants of the hand-made invoices must give the validator's verdict too.

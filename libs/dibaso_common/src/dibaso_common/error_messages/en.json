@@ -236,5 +236,10 @@
   "ENTITY_DELETE_HISTORY_PROTECTED": "Cannot delete from history table '{table}'.",
   "ENTITY_DELETE_SOFT_HARD_MISMATCH": "Soft-delete parent with hard-delete child cascade detected for '{entity}'.",
   "ENTITY_DELETE_CASCADE_TOO_DEEP": "Cascade depth limit exceeded ({max_depth}).",
-  "UI_LABEL_MISSING": "UI label '{key}' missing for locale '{locale}'."
+  "UI_LABEL_MISSING": "UI label '{key}' missing for locale '{locale}'.",
+  "EINVOICE_TOO_LARGE": "The e-invoice is larger than allowed ({size} > {max_bytes} bytes).",
+  "EINVOICE_UNSAFE_XML": "The e-invoice contains a DOCTYPE or entity declaration and is not read for security reasons.",
+  "EINVOICE_INVALID_XML": "The e-invoice is not valid XML: {detail}",
+  "EINVOICE_NOT_RECOGNISED": "No e-invoice format recognised (root element {root}); expected XRechnung in UBL syntax.",
+  "EINVOICE_FORMAT_UNSUPPORTED": "The e-invoice format {format} is not supported yet; XRechnung in UBL syntax is."
 }

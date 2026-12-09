@@ -214,5 +214,10 @@
   "ENTITY_DELETE_HISTORY_PROTECTED": "Aus Historientabelle '{table}' kann nicht gelöscht werden.",
   "ENTITY_DELETE_SOFT_HARD_MISMATCH": "Soft-Delete-Eltern mit Hard-Delete-Kind-Kaskade erkannt für '{entity}'.",
   "ENTITY_DELETE_CASCADE_TOO_DEEP": "Kaskaden-Tiefenlimit überschritten ({max_depth}).",
-  "UI_LABEL_MISSING": "UI-Label '{key}' fehlt für Gebietsschema '{locale}'."
+  "UI_LABEL_MISSING": "UI-Label '{key}' fehlt für Gebietsschema '{locale}'.",
+  "EINVOICE_TOO_LARGE": "Die E-Rechnung ist größer als erlaubt ({size} > {max_bytes} Bytes).",
+  "EINVOICE_UNSAFE_XML": "Die E-Rechnung enthält eine DOCTYPE- oder ENTITY-Deklaration und wird aus Sicherheitsgründen nicht gelesen.",
+  "EINVOICE_INVALID_XML": "Die E-Rechnung ist kein gültiges XML: {detail}",
+  "EINVOICE_NOT_RECOGNISED": "Kein E-Rechnungsformat erkannt (Wurzelelement {root}); erwartet wird eine XRechnung in UBL-Syntax.",
+  "EINVOICE_FORMAT_UNSUPPORTED": "Das E-Rechnungsformat {format} wird noch nicht unterstützt; unterstützt wird XRechnung in UBL-Syntax."
 }
