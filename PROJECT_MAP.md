@@ -629,6 +629,7 @@ Auto-generated AST-derived index of every Python module. Run
 - **`test_collab_contracts.py`** — Unit tests for dibaso_collaboration.contracts (Pydantic DTOs).
 - **`test_collab_selectors.py`** — Unit tests for dibaso_collaboration.selectors.
 - **`test_component_catalog.py`** — Unit tests for the component catalog generator.
+- **`test_compose_garage_optional.py`** — Garage starts only with the `storage` compose profile and no other service waits for it (plan 193 D10-A).
 - **`test_composition_observability.py`** — Unit tests for Phase 2 composition/activation observability (B3).
 - **`test_concurrency_limits.py`** — Defines: test_concurrency_reject_mode_rejects_when_full
 - **`test_core_composition_framework.py`** — Defines: test_customer_master_data_bundle_discovery_is_versioned, test_customer_master_data_bundle_plan_is_deterministic, test_composition_plan_has_no_hard_conflicts_for_builtin_bundle, test_bundle_validation_requires_version_pin, test_discover_packages_rejects_duplicate_versioned_manifests

@@ -1,11 +1,11 @@
 # Local compose stack
 
 **Audience:** humans and AI agents
-**Last reviewed:** 2026-05-28
+**Last reviewed:** 2026-12-09
 
 ## Purpose
 
-The compose stack defines the complete local development environment. Services are organized into a **basic** (default) profile and a **full** profile.
+The compose stack defines the complete local development environment. Services are organized into a **basic** (default) profile, a **full** profile and a **storage** profile for the planned Garage object storage.
 
 ## Validate first
 
@@ -14,6 +14,7 @@ Before using this compose file, validate it:
 ```bash
 docker compose -f compose/docker-compose.yml config --quiet
 docker compose -f compose/docker-compose.yml --profile full config --quiet
+docker compose -f compose/docker-compose.yml --profile storage config --quiet
 ```
 
 ## Host prerequisites (even with Docker)
@@ -76,16 +77,6 @@ Notes:
 
 ## Profiles and modes
 
-Garage image policy:
-- Compose pins Garage to a fixed Docker Hub tag by default: `dxflrs/garage:v2.2.0`.
-- Override with `GARAGE_IMAGE=...` if you need to test another version.
-- Prefer fixed tags over `latest`.
-
-Garage bootstrap defaults:
-- `GARAGE_ACCESS_KEY=GK0123456789abcdef01234567`
-- `GARAGE_SECRET_KEY=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef`
-- `GARAGE_BUCKET=dibaso-artifacts`
-
 ### Basic stack (default)
 
 ```bash
@@ -98,8 +89,6 @@ Starts the foundation services required for core development:
 |---------|------|
 | `postgres` | Primary relational database |
 | `keycloak` | Identity provider / auth bootstrap |
-| `garage` | S3-compatible object storage |
-| `garage-bootstrap` | Runs Garage CLI bootstrap: initializes layout, imports access key, creates bucket, and grants bucket/key permissions |
 | `otel-collector` | OpenTelemetry trace/metric collector |
 | `core-api-migrator` | Runs Alembic migrations before core-api starts |
 | `core-api` | Main backend API |
@@ -124,6 +113,29 @@ Adds observability, search, UI, and background processing services:
 | `job-worker` | Background task processing |
 | `edge-gateway` | Edge orchestration service |
 | `caddy` | TLS-terminating reverse proxy (dev-secure mode) |
+
+### Object storage (`--profile storage`, planned)
+
+No service stores or reads files in Garage yet, so it is opt-in and no service waits for it:
+
+```bash
+docker compose -f compose/docker-compose.yml --profile storage up -d --build
+```
+
+| Service | Role |
+|---------|------|
+| `garage` | S3-compatible object storage |
+| `garage-bootstrap` | Runs Garage CLI bootstrap: initializes layout, imports access key, creates bucket, and grants bucket/key permissions |
+
+Garage image policy:
+- Compose pins Garage to a fixed Docker Hub tag by default: `dxflrs/garage:v2.2.0`.
+- Override with `GARAGE_IMAGE=...` if you need to test another version.
+- Prefer fixed tags over `latest`.
+
+Garage bootstrap defaults (local dev only, public with the repository):
+- `GARAGE_ACCESS_KEY=GK0123456789abcdef01234567`
+- `GARAGE_SECRET_KEY=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef`
+- `GARAGE_BUCKET=dibaso-artifacts`
 
 ### Dev-fast mode
 
@@ -171,10 +183,10 @@ See `docs/development/local_dev_modes.md` for full prerequisites and setup instr
 ## Startup order
 
 - `core-api` depends on `core-api-migrator` completing successfully (ensures DB schema is up to date).
-- `garage-bootstrap` waits for Garage health and runs Garage CLI bootstrap idempotently:
+- With `--profile storage`, `garage-bootstrap` waits for Garage health and runs Garage CLI bootstrap idempotently:
    layout initialization (`layout assign` + `layout apply` for single-node),
    key import, bucket creation, and permission grants (`bucket allow`, `key allow --create-bucket`).
-- Backend services wait for `garage-bootstrap` to complete successfully before startup.
+   No other service waits for it.
 - Other service images may expose `migrator` targets for deployment uniformity even if they are currently no-ops.
 - `postgres` must be healthy before any migrator or API service starts.
 - `keycloak` must be ready before services that perform token validation.
@@ -190,7 +202,7 @@ to avoid peer-discovery and IPv6 issues. Keep this compose setup as local-dev or
 | Volume | Purpose |
 |--------|---------|
 | `postgres_data` | Persistent PostgreSQL data |
-| `garage_data` | Persistent Garage object storage |
+| `garage_data` | Persistent Garage object storage (`storage` profile) |
 | `caddy_data` | Caddy certificate storage |
 | `caddy_config` | Caddy runtime config |
 
