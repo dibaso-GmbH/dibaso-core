@@ -157,7 +157,7 @@ flash, and surfaces missing translations as a production signal:
   tenant's resolved `effective_version`; see
   [extension-authoring.md](extension-authoring.md).
 - **Missing-key telemetry.** The frontend translator queues a cache-miss event
-  (`$lib/i18n/missTelemetry.ts`) and flushes it to
+  (`#lib/i18n/missTelemetry.ts`) and flushes it to
   `POST /v1/ui/telemetry/i18n-miss` (rate-limited per IP). The backend records
   the `dibaso_i18n_missing_key_total{owner,locale}` Prometheus counter and an
   `i18n.missing_key` audit event, so untranslated keys are observable.

@@ -80,6 +80,24 @@ async def test_fallback_exhausted() -> None:
     assert (caught.value.code, caught.value.__cause__) == ("AI_NO_FALLBACK_AVAILABLE", primary)
 
 
+async def test_one_deadline_covers_retries_and_fallbacks() -> None:
+    seen = []
+
+    class SlowProvider:
+        async def chat(self, request):
+            seen.append((request.model_alias, request.deadline_ms))
+            await asyncio.sleep(0.15)
+            raise AIRuntimeError("AI_TIMEOUT", "t", retryable=True)
+
+    service = _service(
+        SlowProvider(), targets=[FallbackTarget(provider_alias="q", model_alias="n")]
+    )
+    with pytest.raises(AIRuntimeError):
+        await service.chat(REQUEST.model_copy(update={"deadline_ms": 400}))
+    assert [model for model, _ in seen] == ["m", "m", "m"]
+    assert seen[-1][1] <= 100
+
+
 async def test_cancelled_stream_aborts_and_opens_circuit() -> None:
     service = _service(FailingProvider(asyncio.CancelledError()), threshold=1)
     with pytest.raises(AIRuntimeError) as caught:

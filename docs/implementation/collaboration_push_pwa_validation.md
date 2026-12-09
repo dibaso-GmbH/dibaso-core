@@ -34,7 +34,7 @@ To reduce risk anyway, the new TypeScript helper modules and the service worker 
 Checked files:
 - `apps/ui_shell/src/lib/api/client.ts`
 - `apps/ui_shell/src/lib/pwa/push.ts`
-- `apps/ui_shell/src/service-worker.ts`
+- `apps/ui_shell/src/service-worker/index.ts`
 
 Result: passed.
 

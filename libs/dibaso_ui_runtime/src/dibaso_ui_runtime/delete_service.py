@@ -8,7 +8,7 @@ from typing import Any
 
 from dibaso_collaboration.repository import create_notification_event
 from dibaso_common.db.rls import rls_connection
-from dibaso_common.db.sql import quote_ident
+from dibaso_common.db.sql import ident_sql
 from dibaso_common.errors import AppError
 from dibaso_common.observability import log_call
 from dibaso_common.observability.audit import write_audit_event
@@ -232,19 +232,22 @@ class DeleteService:
                         "SELECT pg_advisory_xact_lock(hashtext($1))",
                         f"{registration.entity_key}:{pk}",
                     )
-                table = quote_ident(*registration.principal_table.split("."))
-                pk_col = quote_ident(registration.pk_column)
-                if registration.delete_mode == "soft":
-                    col = quote_ident(registration.soft_deleted_at_column)
-                    status = await conn.execute(
-                        f"UPDATE {table} SET {col} = now() "
-                        f"WHERE {pk_col} = ANY($1::uuid[]) AND {col} IS NULL",
-                        pk_values,
+                table = tuple(registration.principal_table.split("."))
+                sql = (
+                    ident_sql(
+                        "UPDATE {t} SET {c} = now() WHERE {pk} = ANY($1::uuid[]) AND {c} IS NULL",
+                        t=table,
+                        pk=registration.pk_column,
+                        c=registration.soft_deleted_at_column,
                     )
-                else:
-                    status = await conn.execute(
-                        f"DELETE FROM {table} WHERE {pk_col} = ANY($1::uuid[])", pk_values
+                    if registration.delete_mode == "soft"
+                    else ident_sql(
+                        "DELETE FROM {t} WHERE {pk} = ANY($1::uuid[])",
+                        t=table,
+                        pk=registration.pk_column,
                     )
+                )
+                status = await conn.execute(sql, pk_values)
                 for pk in pk_values:
                     await write_audit_event(
                         conn,

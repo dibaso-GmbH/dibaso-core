@@ -1,6 +1,6 @@
 // Missing-label telemetry: browser-only, de-duplicated per locale+key, batched (20 events or 5 s) to POST /v1/ui/telemetry/i18n-miss; failures are ignored.
 
-import { apiPost } from '$lib/api/client';
+import { apiPost } from '#lib/api/client.ts';
 
 type MissEvent = { key: string; locale: string; snapshot_id?: string };
 

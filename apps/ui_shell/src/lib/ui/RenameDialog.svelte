@@ -1,7 +1,7 @@
 <!-- Business-key or primary-key rename behind the ui-runtime math captcha (one challenge, two for a PK); the old identifier stays resolvable as an alias. -->
 <script lang="ts">
-  import { apiGet, apiPost } from '$lib/api/client';
-  import { t } from '$lib/stores/i18n';
+  import { apiGet, apiPost } from '#lib/api/client.ts';
+  import { t } from '#lib/stores/i18n.ts';
 
   let { entity, pk, currentBusinessKey, pkRenameEnabled = false, onClose, onRenamed }: {
     entity: string;

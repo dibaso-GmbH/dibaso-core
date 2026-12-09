@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { render } from 'svelte/server';
 
 import { catalog } from './_catalog';
-import { hydrateI18n } from '$lib/stores/i18n';
+import { hydrateI18n } from '#lib/stores/i18n.ts';
 import RunPage from '../../src/routes/(app)/workflow-runs/[id]/+page.svelte';
 
 const repo = fileURLToPath(new URL('../../../../', import.meta.url));

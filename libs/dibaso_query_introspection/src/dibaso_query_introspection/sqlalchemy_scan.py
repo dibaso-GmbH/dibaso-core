@@ -4,7 +4,7 @@ from uuid import UUID
 
 from dibaso_common.errors import AppError
 from dibaso_query_contracts.models import ColumnCatalogEntry, RelationshipCatalogEntry
-from sqlalchemy import MetaData
+from sqlalchemy import MetaData, PrimaryKeyConstraint, UniqueConstraint
 
 _REQUIRED_INFO_KEYS = frozenset(
     {
@@ -44,6 +44,11 @@ def scan_metadata(
                     }
                 )
             )
+        unique = {
+            frozenset(c.columns)
+            for c in (*table.constraints, *table.indexes)
+            if isinstance(c, UniqueConstraint | PrimaryKeyConstraint) or getattr(c, "unique", False)
+        }
         for constraint in table.foreign_key_constraints:
             for fk in constraint.elements:
                 source = f"{table.fullname}.{fk.parent.name}"
@@ -56,7 +61,9 @@ def scan_metadata(
                         source_column=fk.parent.name,
                         target_table_fqn=fk.column.table.fullname,
                         target_column=fk.column.name,
-                        cardinality="many_to_one" if fk.parent.nullable else "one_to_one",
+                        cardinality="one_to_one"
+                        if frozenset({fk.parent}) in unique
+                        else "many_to_one",
                         description=f"FK {source} → {target}",
                     )
                 )

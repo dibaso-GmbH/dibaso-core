@@ -22,4 +22,4 @@ This library scans metadata sources and produces `ColumnCatalogEntry` and `Relat
 ## Related docs
 
 - `libs/dibaso_query_contracts/README.md` — Pydantic models and enums
-- `libs/dibaso_query_catalog/README.md` — catalog compiler and runtime loader
+- `libs/dibaso_query_catalog/README.md` — catalog compiler

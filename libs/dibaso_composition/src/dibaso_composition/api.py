@@ -1,5 +1,6 @@
 """Composition HTTP API: list packages and bundles, plan and activate a bundle, promote an activation."""
 
+from dibaso_common.db.rls import rls_connection
 from dibaso_common.errors import AppError
 from dibaso_common.observability import log_call
 from dibaso_common.optional_deps import asyncpg
@@ -127,7 +128,7 @@ async def activate(
     tenant_id = str(ctx.tenant_id) if ctx.tenant_id else None
     activated_by = str(ctx.principal_id) if ctx.principal_id else None
 
-    async with _pool.acquire() as conn:
+    async with rls_connection(_pool, ctx) as conn:
         activation = await activate_bundle(
             conn, plan, tenant_id=tenant_id, activated_by=activated_by
         )
@@ -188,7 +189,7 @@ async def activate(
             meta={"activation_id": str(activation_id), "detail": str(e)},
         ) from e
 
-    async with _pool.acquire() as conn:
+    async with rls_connection(_pool, ctx) as conn:
         await conn.execute(
             """
             UPDATE platform.extension_activation

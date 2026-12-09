@@ -38,6 +38,7 @@ services:
       - ../infra/keycloak/realm-export:/opt/keycloak/data/import:ro
 
   garage:
+    profiles: ["storage"]
     image: ${GARAGE_IMAGE:-dxflrs/garage:v2.2.0}
     environment:
       RUST_LOG: info
@@ -54,6 +55,7 @@ services:
       retries: 30
 
   garage-bootstrap:
+    profiles: ["storage"]
     build:
       context: ..
       dockerfile: infra/garage/Dockerfile.bootstrap
@@ -105,8 +107,6 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-      garage-bootstrap:
-        condition: service_completed_successfully
     restart: "no"
 
   core-api:
@@ -118,6 +118,8 @@ services:
     env_file: ../.env
     environment:
       OTEL_SERVICE_NAME: core-api
+      DATABASE_USER: ${DATABASE_APP_USER:-dibaso_app}
+      DATABASE_PASSWORD: ${DATABASE_APP_PASSWORD:-dibaso_app}
       DIBASO_SETTINGS: /app/settings.toml
     volumes:
       - ../settings.toml.example:/app/settings.toml:ro
@@ -128,8 +130,6 @@ services:
       keycloak:
         condition: service_started
       core-api-migrator:
-        condition: service_completed_successfully
-      garage-bootstrap:
         condition: service_completed_successfully
     expose: ["8010"]
 
@@ -142,6 +142,8 @@ services:
     env_file: ../.env
     environment:
       OTEL_SERVICE_NAME: agent-api
+      DATABASE_USER: ${DATABASE_APP_USER:-dibaso_app}
+      DATABASE_PASSWORD: ${DATABASE_APP_PASSWORD:-dibaso_app}
       DIBASO_SETTINGS: /app/settings.toml
     volumes:
       - ../settings.toml.example:/app/settings.toml:ro
@@ -149,8 +151,6 @@ services:
     depends_on:
       core-api:
         condition: service_started
-      garage-bootstrap:
-        condition: service_completed_successfully
     expose: ["8020"]
 
   mcp-server:
@@ -162,6 +162,8 @@ services:
     env_file: ../.env
     environment:
       OTEL_SERVICE_NAME: mcp-server
+      DATABASE_USER: ${DATABASE_APP_USER:-dibaso_app}
+      DATABASE_PASSWORD: ${DATABASE_APP_PASSWORD:-dibaso_app}
       DIBASO_SETTINGS: /app/settings.toml
     volumes:
       - ../settings.toml.example:/app/settings.toml:ro
@@ -169,8 +171,6 @@ services:
     depends_on:
       core-api:
         condition: service_started
-      garage-bootstrap:
-        condition: service_completed_successfully
     expose: ["8030"]
 
   job-worker:
@@ -183,6 +183,8 @@ services:
     env_file: ../.env
     environment:
       OTEL_SERVICE_NAME: job-worker
+      DATABASE_USER: ${DATABASE_WORKER_USER:-dibaso_worker}
+      DATABASE_PASSWORD: ${DATABASE_WORKER_PASSWORD:-dibaso_worker}
       DIBASO_SETTINGS: /app/settings.toml
     volumes:
       - ../settings.toml.example:/app/settings.toml:ro
@@ -190,8 +192,6 @@ services:
     depends_on:
       core-api:
         condition: service_started
-      garage-bootstrap:
-        condition: service_completed_successfully
     expose: ["8060"]
 
   edge-gateway:
@@ -211,8 +211,6 @@ services:
     depends_on:
       core-api:
         condition: service_started
-      garage-bootstrap:
-        condition: service_completed_successfully
     expose: ["8050"]
 
   opensearch:
@@ -245,8 +243,6 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-      garage-bootstrap:
-        condition: service_completed_successfully
     expose: ["8040"]
 
   enterprise-core-mock:
@@ -279,6 +275,7 @@ services:
     image: dibaso/ui-shell:local
     environment:
       DIBASO_API_BASE_URL: http://core-api:8010
+      DIBASO_AGENT_API_BASE_URL: http://agent-api:8020
       VITE_DIBASO_API_BASE_URL: https://api.dibaso.test
     depends_on:
       core-api:
