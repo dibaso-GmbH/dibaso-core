@@ -2,7 +2,7 @@
 
 This file indexes all `README.md` files in the repository and summarizes what each one contains so humans and agents can quickly understand how the repo is documented.
 
-**Generated:** 2026-12-09 12:48 UTC
+**Generated:** 2026-12-09 12:49 UTC
 
 ## Maintenance contract
 
@@ -17,8 +17,8 @@ This file indexes all `README.md` files in the repository and summarizes what ea
 
 ### [README.md](README.md)
 - **Title:** dibaso-core (Apache 2.0)
-- **Audience:** Contributors, integrators, AI agents | **Last reviewed:** 2026-05-29
-- **Last reviewed:** 2026-05-29
+- **Audience:** Contributors, integrators, AI agents | **Last reviewed:** 2026-12-09
+- **Last reviewed:** 2026-12-09
 - **Summary:** dibaso-core is an open framework for building deterministic, agent-ready business applications. It provides metadata-driven UI, MCP-native tool surfaces, governed extension composition, and a fully self-hostable stack — so teams can ship business software that is safe to extend, safe for AI, and safe to run on-prem.
 - **Key sections:** North Star, Try it, Run And Test Locally, Purpose, Why this exists, What makes it different, …
 - **Use this file for:** repo entry point and high-level product/framework overview
@@ -356,7 +356,7 @@ This file indexes all `README.md` files in the repository and summarizes what ea
 ### [infra/postgres/initdb/README.md](infra/postgres/initdb/README.md)
 - **Title:** infra/postgres/initdb
 - **Audience:** operators, developers, and AI agents
-- **Last reviewed:** 2026-05-28
+- **Last reviewed:** 2026-12-09
 - **Summary:** Bootstrap SQL files for local development and framework-owned base schema setup.
 - **Key sections:** Purpose, Key files, Usage notes, Database roles, Safety rules, Related docs
 - **Use this file for:** infrastructure/operator guide for local stack components and runtime support
