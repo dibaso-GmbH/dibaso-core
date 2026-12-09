@@ -20,7 +20,7 @@
 # Facts were read on main (74f3368, 2026-12-09). Nothing was built. One fact
 # (F12) was checked with the engine's pure functions.
 
-status: PROPOSED
+status: OPEN
 created: 2026-12-09
 serves: loop
 moves_measure: >
@@ -43,6 +43,7 @@ decisions:
   D1_known_failures: "User 2026-12-09 (was Q1): a standard scenario that already fails on the current composition does not block. It is listed and a person approves it, in a node of the extension-approval workflow."
   D2_declared_decisions: "User 2026-12-09 (was Q2): the idea is sensible; it has to live in the workflow engine. Designed below as `declared_decisions`."
   D3_declared_proposals: "User 2026-12-09 (was Q3): yes, the same rule for models as for people, in the workflow engine."
+  D4_approved_native: "User 2026-12-09: plan approved, including the conditions of `declared_decisions`. The engine stays native; the tripwire of engine_assessment holds."
 
 facts:
   F1_preview_runs_nothing: "HermeticPreviewRunner creates an empty schema and a tenant row and seeds bare mdm.party rows; it does not apply the candidate composition and executes no scenario. Results are handed in by the caller (libs/dibaso_composition/src/dibaso_composition/preview/runner.py:29-104)."
@@ -134,7 +135,7 @@ engine_assessment:
     criteria_of_plan_130: "Promote for long timers, high signal frequency, deterministic replay as a requirement, in-flight versioning of orchestration code, high fan-out or operator-grade history inspection. This plan needs none of them."
     what_it_would_give: "Child workflows and a test environment with declared activity results."
     what_it_would_not: "The YAML DSL, human tasks, segregation of duties, PLATFORM definitions, CEL and RLS stay code of this repo, run as one interpreter workflow. It adds a stateful service to an on-prem-first product, and plan 130 lists Python 3.14 support as unverified; its spike (N7) was never run."
-    recommendation: "Stay native for this plan (Q1)."
+    decision: "Stay native for this plan (D4)."
     tripwire: "If scenarios turn out to need subworkflow nodes and timers or signals, run the spike of plan 130 before building them natively. Plan 130: no unbounded private Temporal."
 
 phases:
@@ -173,7 +174,4 @@ limits:
 follow_up_not_in_scope: "The same run answers the second half of the north star: before a platform upgrade, every tenant's stored extension scenarios and the standard suite run on the new version."
 
 changes_to_other_plans:
-  plan_195_C3: "Today: 'promote passes a suite runner, so extension and platform tests gate ACTIVE.' Proposed: 'the scenarios run in the preview on baseline and candidate (plan 197); promote requires that evidence and runs no test on the live tenant.'"
-
-open_questions:
-  Q1: "Engine: stay native for this plan (recommended, see engine_assessment), or run the Temporal spike of plan 130 first?"
+  plan_195_C3: "Was: 'promote passes a suite runner, so extension and platform tests gate ACTIVE.' Changed with the approval of this plan: 'the scenarios run in the preview on baseline and candidate (plan 197); promote requires that evidence and runs no test on the live tenant.'"
