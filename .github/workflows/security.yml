@@ -100,7 +100,7 @@ jobs:
 
       - name: hadolint
         continue-on-error: true
-        run: hadolint --format sarif apps/*/Dockerfile apps/mocks/*/Dockerfile docker/python/Dockerfile.* infra/*/Dockerfile.* > reports/hadolint.sarif || [ -s reports/hadolint.sarif ]
+        run: hadolint --format sarif apps/*/Dockerfile apps/mocks/*/Dockerfile docker/python/Dockerfile.* infra/*/Dockerfile infra/*/Dockerfile.* > reports/hadolint.sarif || [ -s reports/hadolint.sarif ]
 
       - name: Checkov (Dockerfiles)
         continue-on-error: true

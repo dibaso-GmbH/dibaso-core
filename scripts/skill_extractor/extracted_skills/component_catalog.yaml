@@ -262,6 +262,19 @@
   stable_surfaces: []
   validation_command: ''
   source_file: infra/keycloak/README.md
+- component_id: infra/kosit
+  component_type: infra
+  path: infra/kosit
+  purpose: '**Audience:** operators, developers, and AI agents **Last reviewed:**
+    2026-12-09'
+  implementation_scope: public_framework
+  implementation_status: implemented
+  phase: phase_0
+  has_readme: true
+  has_agent_checklist: false
+  stable_surfaces: []
+  validation_command: ''
+  source_file: infra/kosit/README.md
 - component_id: infra/otel
   component_type: infra
   path: infra/otel

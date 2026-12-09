@@ -14,7 +14,7 @@
       "observability_ai_runtime",
       "ux_ui_performance"
     ],
-    "files_scanned_count": 657,
+    "files_scanned_count": 658,
     "tools_extracted_count": 250,
     "tools_rejected_count": 4,
     "tools_flagged_count": 5,
@@ -541,6 +541,7 @@
     "libs/dibaso_einvoice/src/dibaso_einvoice/model.py",
     "libs/dibaso_einvoice/src/dibaso_einvoice/payment_terms.py",
     "libs/dibaso_einvoice/src/dibaso_einvoice/ubl.py",
+    "libs/dibaso_einvoice/src/dibaso_einvoice/validation.py",
     "libs/dibaso_enterprise_core_client/AGENT_CHECKLIST.md",
     "libs/dibaso_enterprise_core_client/README.md",
     "libs/dibaso_enterprise_core_client/src/dibaso_enterprise_core_client/__init__.py",
@@ -752,7 +753,7 @@
   ],
   "catalog_summary": {
     "tools": 255,
-    "components": 45,
+    "components": 46,
     "resources": 99,
     "prompts": 6
   }

@@ -219,5 +219,7 @@
   "EINVOICE_UNSAFE_XML": "Die E-Rechnung enthält eine DOCTYPE- oder ENTITY-Deklaration und wird aus Sicherheitsgründen nicht gelesen.",
   "EINVOICE_INVALID_XML": "Die E-Rechnung ist kein gültiges XML: {detail}",
   "EINVOICE_NOT_RECOGNISED": "Kein E-Rechnungsformat erkannt (Wurzelelement {root}); erwartet wird eine XRechnung in UBL-Syntax.",
-  "EINVOICE_FORMAT_UNSUPPORTED": "Das E-Rechnungsformat {format} wird noch nicht unterstützt; unterstützt wird XRechnung in UBL-Syntax."
+  "EINVOICE_FORMAT_UNSUPPORTED": "Das E-Rechnungsformat {format} wird noch nicht unterstützt; unterstützt wird XRechnung in UBL-Syntax.",
+  "EINVOICE_VALIDATOR_UNAVAILABLE": "Der KoSIT-Validator ist nicht erreichbar.",
+  "EINVOICE_VALIDATOR_FAILED": "Der KoSIT-Validator konnte die E-Rechnung nicht verarbeiten (HTTP {status})."
 }
