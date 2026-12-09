@@ -6,6 +6,7 @@
   import PushNotificationPanel from '#lib/components/PushNotificationPanel.svelte';
   import { Omnibar } from '@dibaso/chat';
   import { goto } from '$app/navigation';
+  import { resolve } from '$app/paths';
   import { apiPost, apiGet } from '#lib/api/client.ts';
   import { locale, t } from '#lib/stores/i18n.ts';
   import type { OmnibarResolution } from '@dibaso/ui-contracts';
@@ -15,25 +16,19 @@
   let historyItems: Array<{ log_id: string; created_at: string; original_query: string }> = $state([]);
   let showHistory = $state(false);
 
-  function routeFor({ intent, entity, targetId, mode }: OmnibarResolution): string | null {
-    const suffix = mode === 'edit' ? '?mode=edit' : '';
-    if (!entity) return null;
-    if (intent === 'navigate_create') return `/e/${entity}/new`;
-    if (intent === 'navigate_card' && targetId) return `/e/${entity}/${targetId}${suffix}`;
-    if (intent === 'navigate_list') return `/e/${entity}/list${suffix}`;
-    return null;
-  }
-
   async function submit(event: CustomEvent<{ query: string }>) {
     const q = event.detail.query;
     showHistory = false;
     if (!q) return;
-    const route = routeFor(await apiPost('/v1/ui/omnibar/resolve', { query: q }));
-    if (route) return goto(route);
-    const { mode, payload } = await apiPost('/v1/ui/omnibar/execute', { query: q, context: { currentRoute: window.location.pathname } });
-    if (mode === 'report' && payload?.reportKey) return goto(`/reports/${(await apiPost('/v1/report-jobs', payload)).jobId}`);
-    if (mode === 'hitl' && payload?.responseId) return goto(`/tasks/${payload.responseId}`);
-    return goto(`/search?q=${encodeURIComponent(q)}`);
+    const { intent, entity, targetId, mode }: OmnibarResolution = await apiPost('/v1/ui/omnibar/resolve', { query: q });
+    const search = mode === 'edit' ? '?mode=edit' : '';
+    if (entity && intent === 'navigate_create') return goto(resolve(`e/${entity}/new`));
+    if (entity && intent === 'navigate_card' && targetId) return goto(resolve(`e/${entity}/${targetId}${search}`));
+    if (entity && intent === 'navigate_list') return goto(resolve(`e/${entity}/list${search}`));
+    const { mode: execMode, payload } = await apiPost('/v1/ui/omnibar/execute', { query: q, context: { currentRoute: window.location.pathname } });
+    if (execMode === 'report' && payload?.reportKey) return goto(resolve(`reports/${(await apiPost('/v1/report-jobs', payload)).jobId}`));
+    if (execMode === 'hitl' && payload?.responseId) return goto(resolve(`tasks/${payload.responseId}`));
+    return goto(resolve(`search?q=${encodeURIComponent(q)}`));
   }
 
   async function toggleHistory() {
@@ -51,8 +46,8 @@
 <AppShell>
   <div slot="top" class="topbar-shell">
     <nav class="topnav" aria-label={$t('nav.home')}>
-      <a href="/workflows">{$t('nav.workflows')}</a>
-      <a href="/settings">{$t('nav.settings')}</a>
+      <a href={resolve('workflows')}>{$t('nav.workflows')}</a>
+      <a href={resolve('settings')}>{$t('nav.settings')}</a>
     </nav>
     <Omnibar
       on:submit={submit}
