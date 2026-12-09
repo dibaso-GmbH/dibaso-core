@@ -194,6 +194,13 @@ services:
         condition: service_started
     expose: ["8060"]
 
+  kosit-validator:
+    profiles: ["full"]
+    build:
+      context: ../infra/kosit
+    image: dibaso/kosit-validator:local
+    expose: ["8080"]
+
   edge-gateway:
     profiles: ["full"]
     build:

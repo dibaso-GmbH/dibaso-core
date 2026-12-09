@@ -642,6 +642,7 @@ source = { editable = "libs/dibaso_einvoice" }
 dependencies = [
     { name = "defusedxml" },
     { name = "dibaso-common" },
+    { name = "httpx" },
     { name = "pydantic" },
 ]
 
@@ -649,6 +650,7 @@ dependencies = [
 requires-dist = [
     { name = "defusedxml", specifier = ">=0.7.1" },
     { name = "dibaso-common", editable = "libs/dibaso_common" },
+    { name = "httpx", specifier = ">=0.29.0" },
     { name = "pydantic", specifier = ">=2.7" },
 ]
 

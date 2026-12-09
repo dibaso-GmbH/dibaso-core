@@ -2,7 +2,7 @@
 
 This file indexes all `README.md` files in the repository and summarizes what each one contains so humans and agents can quickly understand how the repo is documented.
 
-**Generated:** 2026-12-09 16:57 UTC
+**Generated:** 2026-12-09 17:10 UTC
 
 ## Maintenance contract
 
@@ -11,7 +11,7 @@ This file indexes all `README.md` files in the repository and summarizes what ea
 - Recommended repo implementation: run this generator in a pre-commit hook and in CI, and fail the build if the generated file differs from the checked-in copy.
 - Prefer a small, consistent metadata block in every README: `Audience`, `Last reviewed`, `Purpose`, `Responsibilities / What lives here`, `Related docs`, and `Phase relevance` where applicable.
 
-**Indexed README.md count:** 99
+**Indexed README.md count:** 100
 
 ## Root
 
@@ -343,6 +343,14 @@ This file indexes all `README.md` files in the repository and summarizes what ea
 - **Last reviewed:** 2026-05-28
 - **Summary:** Reference Keycloak realm/bootstrap assets for local and on-prem development. This directory provides the identity provider configuration used by the compose stack.
 - **Key sections:** Purpose, Key files, Realm export purpose, Local dev assumptions, Security warnings, Related docs
+- **Use this file for:** infrastructure/operator guide for local stack components and runtime support
+
+### [infra/kosit/README.md](infra/kosit/README.md)
+- **Title:** infra/kosit
+- **Audience:** operators, developers, and AI agents
+- **Last reviewed:** 2026-12-09
+- **Summary:** The KoSIT validator, the official checker for XRechnung (EN 16931), as an internal daemon for plan 198 (`_devel/198_e_rechnung.yaml`). It is the deterministic gate of every e-invoice: the dibaso_einvoice decoder's findings are a reading aid, this verdict decides.
+- **Key sections:** Purpose, Key files, Contract
 - **Use this file for:** infrastructure/operator guide for local stack components and runtime support
 
 ### [infra/otel/README.md](infra/otel/README.md)
@@ -695,11 +703,12 @@ This file indexes all `README.md` files in the repository and summarizes what ea
 
 ## Metadata compliance
 
-**6 file(s)** are missing one or more recommended metadata fields:
+**7 file(s)** are missing one or more recommended metadata fields:
 
 | File | Missing |
 |------|--------|
 | [examples/workflows/README.md](examples/workflows/README.md) | Purpose section |
+| [infra/kosit/README.md](infra/kosit/README.md) | Related docs / See also |
 | [libs/dibaso_einvoice/README.md](libs/dibaso_einvoice/README.md) | Related docs / See also |
 | [libs/dibaso_ui_runtime/README.md](libs/dibaso_ui_runtime/README.md) | Audience, Last reviewed, Purpose section, Related docs / See also |
 | [libs/dibaso_workflows/README.md](libs/dibaso_workflows/README.md) | Purpose section |

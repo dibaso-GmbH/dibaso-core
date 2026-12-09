@@ -333,6 +333,7 @@ Auto-generated AST-derived index of every Python module. Run
 - **`model.py`** — Pydantic model of an XRechnung invoice (EN 16931 semantic model + XRechnung 3.0 extension).
 - **`payment_terms.py`** — BT-20 Zahlungsbedingungen: Skonto lines in the XRechnung syntax (BR-DE-18).
 - **`ubl.py`** — Reader for XRechnung in UBL 2.1 syntax (Invoice and CreditNote).
+- **`validation.py`** — KoSIT validator client (plan 198 E0b): posts an e-invoice to the validator daemon and returns its verdict, messages and report.
 
 ## `libs/dibaso_enterprise_core_client/src/dibaso_enterprise_core_client`
 
@@ -556,6 +557,7 @@ Auto-generated AST-derived index of every Python module. Run
 - **`test_customer_notes_extension_migration.py`** — Defines: test_customer_notes_example_includes_real_alembic_revision
 - **`test_customer_ui_plugin.py`** — Integration tests for the customer_ui_plugin against a live DB.
 - **`test_customer_vendor_bank_accounts_extension_migration.py`** — Defines: test_customer_vendor_bank_accounts_example_includes_real_alembic_revision
+- **`test_einvoice_validator.py`** — KoSIT validator container (infra/kosit) through dibaso_einvoice.validate: the recorded verdicts of the test suite hold live, a missing buyer reference is rejected, faults are AppErrors.
 - **`test_enterprise_core_capabilities.py`** — Integration tests — capability probe and ServiceRegistry.
 - **`test_enterprise_core_graceful_degradation.py`** — Integration tests — graceful degradation when Enterprise Core is unavailable.
 - **`test_enterprise_core_mock_context.py`** — Integration — the Enterprise Core mock builds its RAG context from a real dibaso schema.

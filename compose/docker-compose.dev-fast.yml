@@ -50,6 +50,9 @@ services:
     environment:
       DIBASO_EXTENSION_DEV_MODE: "1"
 
+  kosit-validator:
+    profiles: !reset []
+
   keycloak:
     ports: ["127.0.0.1:8080:8080"]
     environment:

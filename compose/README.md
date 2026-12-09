@@ -111,6 +111,7 @@ Adds observability, search, UI, and background processing services:
 | `opensearch` | Full-text search (knowledge service backend) |
 | `enterprise-core-gateway` | Enterprise core gateway (OpenSearch-backed adapter) |
 | `job-worker` | Background task processing |
+| `kosit-validator` | KoSIT validator for XRechnung (EN 16931), internal only; on in dev-fast too |
 | `edge-gateway` | Edge orchestration service |
 | `caddy` | TLS-terminating reverse proxy (dev-secure mode) |
 
