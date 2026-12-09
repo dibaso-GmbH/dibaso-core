@@ -46,6 +46,7 @@ CI runs the required checks on every PR; the `main` ruleset blocks merging until
 |---|---|
 | Svelte / `packages/*` strings | `.venv/bin/python3 scripts/check_no_hardcoded_strings.py` |
 | FastAPI routers | `.venv/bin/python3 scripts/check_router_prefixes.py` |
+| FastAPI routes, UI calls or links, `contracts/` | `.venv/bin/python -m scripts.contract_graph check` (not in CI yet; rules and baseline: `scripts/contract_graph/README.md`) |
 | `_devel/*.yaml` | `.venv/bin/python3 scripts/check_devel_plans.py` |
 | Docs, components, prompts, tools | `.venv/bin/python scripts/verify_skill_registry.py`; fix: `.venv/bin/python -m scripts.skill_extractor --catalogs all` (`make registry-*` needs `uv` on PATH) |
 | Markdown links | `.venv/bin/python3 scripts/check_markdown_links.py` (old `LESSONS_LEARNED.md` entries are append-only; leave their links) |
