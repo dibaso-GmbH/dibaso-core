@@ -44,6 +44,7 @@ decisions:
   D2_declared_decisions: "User 2026-12-09 (was Q2): the idea is sensible; it has to live in the workflow engine. Designed below as `declared_decisions`."
   D3_declared_proposals: "User 2026-12-09 (was Q3): yes, the same rule for models as for people, in the workflow engine."
   D4_approved_native: "User 2026-12-09: plan approved, including the conditions of `declared_decisions`. The engine stays native; the tripwire of engine_assessment holds."
+  D5_role_assignee: "User 2026-12-09: the role-based assignee (F15) belongs to this plan, as phase P0_role_assignee before P4; notifications and decisions stay on the workflow path."
 
 facts:
   F1_preview_runs_nothing: "HermeticPreviewRunner creates an empty schema and a tenant row and seeds bare mdm.party rows; it does not apply the candidate composition and executes no scenario. Results are handed in by the caller (libs/dibaso_composition/src/dibaso_composition/preview/runner.py:29-104)."
@@ -60,6 +61,7 @@ facts:
   F12_declared_not_executed: "timer and subworkflow nodes are in the DSL (contracts/dsl.py:86, 94) and nothing executes them. Checked with compile and compute_ready_tasks on examples/workflows/product_development_new_item.yaml: after the task before the timer nothing is ready and the run status is COMPLETED. Parked as a finding in plan 196 (pull request 110)."
   F13_first_subject: "examples/workflows/address_ref_review.yaml is a business workflow with a human approval and a step that runs only when the review is approved. It is the first real subject for a scenario with a declared decision."
   F14_steps_are_open_to_tenants: "A system step that is not platform_only can be called by any tenant definition (system_step.py:93; LESSONS_LEARNED 2026-12-08, 'A security fix scoped to the entry points the audit had found')."
+  F15_role_assignee_not_enforced: "A human_form node names its decider as assignee_kind ROLE with assignee_ref (address-ref-review: master_data_steward), but nothing uses it. When the task waits, job_worker emits workflow.task.waiting_approval with resource_urn urn:dibaso:workflow:run:<run_id> and assignee_ref only in data_json (workflow_jobs.py:185, notifications.py:17). Fan-out gives inbox rows only to members of groups linked to that resource through collab.resource_link (collaboration_jobs.py:59), and no code outside tests and seeds creates such links, so the event reaches nobody. control.enforce_distinct_approver checks only approver != requester; approve_task and reject_task do not check the role. F8's 'segregation of duties' is therefore only the requester check, and a declared decision's `as:` would be checked against nothing."
 
 philosophy_check:
 
@@ -114,7 +116,7 @@ design:
       - "The declarations reach the executor only through the executor context. Only the preview step sets it; the worker passes none (F9). No run input, API route or MCP tool can set it."
       - "A preview database is disposable. A decision in it changes no tenant data."
       - "The definitions of the extension pipeline (extension-approval) are not seeded into a preview database. A scenario can therefore never decide a promotion or stand in for a policy DENY."
-      - "Segregation of duties is checked as in approve_task: a scenario whose declared approver is the requester fails."
+      - "Segregation of duties and the role are checked as in approve_task (P0_role_assignee): a scenario whose declared approver is the requester, or whose `as:` is not the node's assignee role, fails."
   declared_proposals: "The same for models (D3): in a preview the ai_step executor returns the output the scenario declares for that node, after the validation against output_schema that a model's output gets. An ai_step without a declaration fails; an unused declaration fails the scenario. No model is called in a preview."
   packaging: "A new manifest artifact `scenarios` (additive): scenario records and scenario-only definitions. A scenario-only definition may contain system_step and gateway nodes only, and is never seeded into a tenant. artifacts.e2e_scenarios stays what it is, the UI check. Standard scenarios are owned by the platform and live with their domain."
   preview_environment: "A disposable database, not a schema in the tenant database (F6). One for the baseline (the tenant's active composition) and one for the candidate. Each scenario creates its own data through steps; no demo seed."
@@ -127,6 +129,7 @@ design:
 
 engine_assessment:
   needed_by_this_plan:
+    - "Role-based assignee: recipients and the decider's role come from the task (F15, P0_role_assignee)."
     - "Task execution as a library function (F9)."
     - "Declarations in the executor context for human_form and ai_step."
     - "Evaluation of `expect` over a run's history."
@@ -140,6 +143,12 @@ engine_assessment:
 
 phases:
   done_before: "Pull request 110 states in the engine README, AGENTS.md and the workflow skill why the platform has a workflow engine."
+  P0_role_assignee:
+    scope: "(1) Fan-out of workflow.task.* events also gives an inbox row to the current members of the tenant's collab group with group_type ROLE and name = the task's assignee_ref (assignee_kind ROLE), deduplicated with the resource-link recipients, the actor excluded. (2) control.approve_task and reject_task refuse a decider who is not a member of that group, with a new AppError code (en, de), next to enforce_distinct_approver. (3) Tests: a waiting address-ref-review task reaches the steward group and nobody else; a non-member's approve and reject are refused; a member's pass; a task without assignee_kind ROLE behaves as today."
+    depends_on: "Nothing. Own pull request; workflow-engine rules. Prerequisite of P4."
+    open:
+      - "How a ROLE group is provisioned per tenant (seed, admin route or Keycloak sync) is decided in this phase."
+      - "Roles already come from the token: SecurityContext.roles, checked with has_any_role, and master_data_steward is such a role (dibaso_examples/customer_ui_plugin.py:54). No table maps principals to roles, so recipients need the group. The decider check has two candidates: the token role, as the API routes do, or the group. Recommended: the token role decides who may approve; the group only says who is told. Then one role has one source of truth for authorization."
   P1_scenario_contract:
     scope: "Schema of the scenario record; manifest artifact `scenarios`; validation when the manifest is loaded; docs/development/extension-authoring.md. Two scenarios for address-ref-review (approved, rejected) are written, not yet run."
     depends_on: "Nothing."
@@ -151,7 +160,7 @@ phases:
     depends_on: "P1, P2. Useful before the loop is closed."
   P4_declared_decisions:
     scope: "Executor context; the human_form path of `declared_decisions` with its four conditions; both strict rules; the two address-ref-review scenarios run."
-    depends_on: "P3."
+    depends_on: "P3, P0_role_assignee."
   P5_differential_gate:
     scope: "The hermetic_preview step builds baseline and candidate, starts the scenario runs in both, applies gate_rule and stores the evidence. `known_failures_review` in extension-approval. STANDARD_TEST_SUITE, the QUEUED test-run rows and the extension-owned standard_suite manifests are removed."
     depends_on: "P3 and plan 195 C1 (preview wired into the activation path)."
