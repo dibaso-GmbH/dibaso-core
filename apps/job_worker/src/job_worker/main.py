@@ -26,6 +26,7 @@ from dibaso_common.security.guardrails import enforce_safe_auth_configuration
 from dibaso_common.security.security_context import SecurityContext
 from dibaso_common.settings import get_setting
 from dibaso_composition.activator import set_example_metadata
+from dibaso_einvoice.inbound import STEPS as EINVOICE_STEPS
 from dibaso_examples.master_data import (
     apply_address_ref_review,
     apply_street_alias,
@@ -164,6 +165,7 @@ async def lifespan(app: FastAPI):
         ("apply_address_ref_review", apply_address_ref_review),
         ("check_street_alias_proposal", check_street_alias_proposal),
         ("apply_street_alias", apply_street_alias),
+        *EINVOICE_STEPS.items(),
     ):
         register_system_step(purpose, handler, platform_only=True)
 

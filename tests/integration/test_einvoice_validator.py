@@ -7,9 +7,6 @@ import httpx
 import pytest
 from dibaso_common.errors import AppError
 from dibaso_einvoice.validation import validate
-from testcontainers.core.container import DockerContainer
-from testcontainers.core.image import DockerImage
-from testcontainers.core.wait_strategies import HttpWaitStrategy
 
 pytestmark = pytest.mark.integration
 
@@ -20,18 +17,6 @@ SUITE = [
     for folder in ("kosit", "handmade")
     for path in sorted((FIXTURES / folder).glob("*.xml"))
 ]
-
-
-@pytest.fixture(scope="module")
-def validator_url():
-    with (
-        DockerImage(path=ROOT / "infra" / "kosit", tag="dibaso/kosit-validator:local") as image,
-        DockerContainer(str(image))
-        .with_exposed_ports(8080)
-        .waiting_for(HttpWaitStrategy(8080, "/server/health")) as container,
-    ):
-        url = f"http://{container.get_container_host_ip()}:{container.get_exposed_port(8080)}"
-        yield url
 
 
 async def test_suite_verdicts_hold_live(validator_url):

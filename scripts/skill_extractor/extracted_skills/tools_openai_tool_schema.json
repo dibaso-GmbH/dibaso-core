@@ -108,7 +108,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/main.py",
-      "line_number": "168",
+      "line_number": "172",
       "kind": "fastapi_route"
     }
   },
@@ -136,7 +136,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/main.py",
-      "line_number": "187",
+      "line_number": "191",
       "kind": "fastapi_route"
     }
   },
@@ -157,7 +157,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/main.py",
-      "line_number": "218",
+      "line_number": "222",
       "kind": "fastapi_route"
     }
   },
@@ -190,7 +190,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/main.py",
-      "line_number": "269",
+      "line_number": "273",
       "kind": "fastapi_route"
     }
   },
@@ -3968,6 +3968,55 @@
       "source_file": "libs/dibaso_einvoice/src/dibaso_einvoice/__init__.py",
       "line_number": "66",
       "kind": "exported_function"
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "doc_enforcer__dibaso_einvoice__inbound__receive_inbound",
+      "description": "[POST /inbound]",
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      }
+    },
+    "metadata": {
+      "implementation_status": "implemented",
+      "phase_status": "phase_implemented",
+      "scope": "public_framework",
+      "confidence": "medium",
+      "source_file": "libs/dibaso_einvoice/src/dibaso_einvoice/inbound.py",
+      "line_number": "78",
+      "kind": "fastapi_route"
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "doc_enforcer__dibaso_einvoice__inbound__get_document",
+      "description": "[GET /documents/{document_id}]",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "document_id": {
+            "type": "object",
+            "description": "Type: uuid.UUID"
+          }
+        },
+        "required": [
+          "document_id"
+        ]
+      }
+    },
+    "metadata": {
+      "implementation_status": "implemented",
+      "phase_status": "phase_implemented",
+      "scope": "public_framework",
+      "confidence": "medium",
+      "source_file": "libs/dibaso_einvoice/src/dibaso_einvoice/inbound.py",
+      "line_number": "83",
+      "kind": "fastapi_route"
     }
   },
   {

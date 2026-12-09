@@ -4,9 +4,9 @@
 **Last reviewed:** 2026-12-09
 
 E-invoices for the second business flagship, "E-Rechnung in & out" (plan `_devel/198_e_rechnung.yaml`).
-Today: the format layer that reads an inbound XRechnung into the EN 16931 semantic model, and
-the client of the KoSIT validator that decides validity. Archive, issuing, DATEV export and bank
-matching follow in plan 198 E1-E4.
+Today: the format layer that reads an inbound XRechnung into the EN 16931 semantic model, the
+client of the KoSIT validator that decides validity, and the receipt of inbound e-invoices into an
+append-only archive. CII / ZUGFeRD, issuing, DATEV export and bank matching follow in plan 198.
 
 ## Purpose
 
@@ -24,6 +24,16 @@ matching follow in plan 198 E1-E4.
 - **Validation** (`validation.py`): `validate(client, xml)` posts to the KoSIT validator daemon
   (`infra/kosit`) and returns `Validation(accepted, messages, report)`; the report is the evidence
   to archive. Faults are `EINVOICE_VALIDATOR_UNAVAILABLE` and `EINVOICE_VALIDATOR_FAILED`.
+- **Inbound** (`inbound.py`): `receive(pool, ctx, xml)` decodes (an unreadable file is refused and
+  not archived), stores the bytes once per tenant in `einvoice.document` (retention to 31 December
+  of the receipt year + 8) and starts the PLATFORM workflow `einvoice-inbound`
+  (`examples/workflows/einvoice_inbound.yaml`) once per document. Routes, role `accounts_payable` or
+  `tenant_admin`: `POST /v1/einvoice/inbound` (raw XML), `GET /v1/einvoice/documents/{id}`. System
+  steps (`STEPS`, registered by `job_worker`): `einvoice.validate` (validator at
+  `DIBASO_KOSIT_VALIDATOR_URL`, default `http://kosit-validator:8080`), `einvoice.match_supplier`
+  (exactly one `mdm.organization` with the seller VAT ID), `einvoice.decide`. A valid invoice of a
+  known supplier is accepted; any other waits for an `accounts_payable` review. Validation and
+  decision are rows of `einvoice.event`; the runtime roles may only SELECT and INSERT both tables.
 - **Input safety** (`detect.py`): oversize input, DOCTYPE and entity declarations (defusedxml) are
   refused; CII, ZUGFeRD / Factur-X XML and PDF are recognised and refused until their reader exists.
   Errors are `AppError` codes `EINVOICE_*`.
@@ -37,3 +47,5 @@ file; faulty variants of the hand-made invoices must give the validator's verdic
 
 `tests/integration/test_einvoice_validator.py` builds `infra/kosit`, requires the recorded verdict
 for every fixture from the live validator, and checks a rejection and both fault codes.
+`tests/integration/test_einvoice_inbound.py` runs receipt, validation, supplier match, review
+approval and rejection against that container and proves `dibaso_app` cannot change the archive.
