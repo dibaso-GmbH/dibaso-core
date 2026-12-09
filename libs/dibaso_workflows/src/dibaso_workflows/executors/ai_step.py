@@ -27,6 +27,7 @@ Output_json shape:
 
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
 import os
@@ -72,27 +73,20 @@ def _extract_json(text: str) -> Any:
     """Best-effort JSON extraction. Tolerates ```json fences and surrounding prose."""
     s = text.strip()
     if s.startswith("```"):
-        # strip first fence line and trailing fence
         first_nl = s.find("\n")
         if first_nl != -1:
             s = s[first_nl + 1 :]
         if s.rstrip().endswith("```"):
             s = s.rstrip()[:-3]
     s = s.strip()
-    # try direct parse first
-    try:
+    with contextlib.suppress(json.JSONDecodeError):
         return json.loads(s)
-    except Exception:
-        pass
-    # try to find the largest {...} or [...] block
     for opener, closer in (("{", "}"), ("[", "]")):
         start = s.find(opener)
         end = s.rfind(closer)
         if start != -1 and end != -1 and end > start:
-            try:
+            with contextlib.suppress(json.JSONDecodeError):
                 return json.loads(s[start : end + 1])
-            except Exception:
-                continue
     raise ValueError("could not parse JSON from model output")
 
 
