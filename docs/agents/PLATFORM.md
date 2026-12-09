@@ -43,7 +43,7 @@ Read the matching rule file before touching anything with an LLM, a tool call, o
 | Touching | Read |
 |---|---|
 | LLM tool calls, `agent_tool`, web/shell tools | `agentic_workflow_pattern.md` |
-| `libs/dibaso_workflows` or its callers | `workflow_engine_pattern.md` |
+| `libs/dibaso_workflows` or its callers; designing a process, gate, approval or a test of one | `workflow_engine_pattern.md` |
 | An entity in the generic UI runtime | `entity_ui_runtime_pattern.md` |
 | User-facing strings in `ui_shell` / `packages/*` | `frontend_i18n_pattern.md` |
 | A UI bug or "it renders" claim | `ui_rendering_verification.md` |
