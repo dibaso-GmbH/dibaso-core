@@ -442,7 +442,7 @@ Auto-generated AST-derived index of every Python module. Run
 
 - **`_release_common.py`** — Paths banned from a release artifact, matched per path segment at any depth (package_release, verify_artifact).
 - **`audit_readme_dates.py`** — Exit 1 if a README's **Last reviewed:** date predates its last git commit; --fix rewrites those dates.
-- **`backfill_phonetic_columns.py`** — Backfill surname_norm, given_names_norm, given_name_tokens, title and surname_cologne on mdm.person
+- **`backfill_phonetic_columns.py`** — Recompute the name keys of every mdm.person row from first_name and last_name with the Rust normaliser,
 - **`bench_workflow_projection.py`** — Median ms per call of the Python fallback vs the Rust binding for workflow event projection (R09) at
 - **`check_devel_plans.py`** — Lint _devel/ (plan 110 P1): only YAML plans plus README.md, unique NNN_ prefixes not reused from
 - **`check_lockfiles.py`** — Fail unless uv.lock and pnpm-lock.yaml in the working directory are real resolved lockfiles.

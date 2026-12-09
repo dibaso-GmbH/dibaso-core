@@ -320,7 +320,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "apps/mcp_server/src/mcp_server/main.py",
-      "line_number": "202",
+      "line_number": "203",
       "kind": "mcp_tool"
     }
   },
@@ -373,7 +373,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "apps/mcp_server/src/mcp_server/main.py",
-      "line_number": "258",
+      "line_number": "259",
       "kind": "mcp_tool"
     }
   },
@@ -406,7 +406,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "apps/mcp_server/src/mcp_server/main.py",
-      "line_number": "321",
+      "line_number": "322",
       "kind": "mcp_tool"
     }
   },
@@ -454,7 +454,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "apps/mcp_server/src/mcp_server/main.py",
-      "line_number": "385",
+      "line_number": "386",
       "kind": "mcp_tool"
     }
   },
@@ -482,7 +482,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "apps/mcp_server/src/mcp_server/main.py",
-      "line_number": "422",
+      "line_number": "423",
       "kind": "mcp_tool"
     }
   },
@@ -503,7 +503,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "apps/mcp_server/src/mcp_server/main.py",
-      "line_number": "458",
+      "line_number": "459",
       "kind": "mcp_tool"
     }
   },
@@ -541,7 +541,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "apps/mcp_server/src/mcp_server/main.py",
-      "line_number": "484",
+      "line_number": "485",
       "kind": "mcp_tool"
     }
   },
@@ -584,7 +584,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "apps/mcp_server/src/mcp_server/main.py",
-      "line_number": "526",
+      "line_number": "527",
       "kind": "mcp_tool"
     }
   },
@@ -617,7 +617,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "apps/mcp_server/src/mcp_server/main.py",
-      "line_number": "556",
+      "line_number": "557",
       "kind": "mcp_tool"
     }
   },

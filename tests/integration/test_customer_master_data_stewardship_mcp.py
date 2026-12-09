@@ -95,6 +95,21 @@ async def test_mcp_customer_search(pg_pool, mcp_tenant):
 
 
 @pytest.mark.integration
+@pytest.mark.parametrize("query", ["Müller-Lüdenscheid", "Prof. Anna Mueller Luedenscheidt"])
+async def test_mcp_customer_search_finds_a_double_surname(pg_pool, mcp_tenant, query):
+    async with rls_connection(pg_pool, mcp_tenant) as conn:
+        await create_or_merge_contact(
+            conn,
+            tenant_id=mcp_tenant.tenant_id,
+            **_MEYER | {"first_name": "Anna", "last_name": "Mueller-Luedenscheid"},
+        )
+
+    result = await mcp_main.customer_search(_McpCtx(), query=query)
+
+    assert [m["last_name"] for m in result["matches"]] == ["Mueller-Luedenscheid"]
+
+
+@pytest.mark.integration
 @pytest.mark.parametrize(
     ("address_known", "outcome"), [(False, "created"), (True, "existing_address")]
 )
