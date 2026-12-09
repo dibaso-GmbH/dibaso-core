@@ -17,6 +17,7 @@ GRANDFATHERED_ALEMBIC_EXTENSION_FILES = {
     "20260226_0001_add_notes_to_customer_profile_ext.py",
     "20260226_0002_add_linkedin_profile_url_to_customer_profile_ext.py",
     "20260226_0003_create_party_bank_accounts_tables.py",
+    "0019_bank_tables_rls.py",
 }
 
 
