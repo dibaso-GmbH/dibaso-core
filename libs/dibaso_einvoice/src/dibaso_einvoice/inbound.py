@@ -1,4 +1,4 @@
-"""Inbound e-invoices (plan 198 E1a): receipt into the append-only archive, its routes and the einvoice-inbound system steps."""
+"""Inbound e-invoices (plan 198 E1a, plan 200 P3/P4): receipt into the append-only archive, its routes and the einvoice-inbound system steps."""
 
 import hashlib
 import json
@@ -13,8 +13,10 @@ from dibaso_common.observability import log_call
 from dibaso_common.security.deps import require_any_role
 from dibaso_common.security.security_context import SecurityContext
 from dibaso_common.settings import get_setting
+from dibaso_common.tenant_settings import read_tenant_setting
 from dibaso_composition.registry import default_examples_dir
 from dibaso_composition.workflow_definitions import ensure_core_workflow_definition
+from dibaso_party.organizations import create_organization, find_organizations
 from dibaso_workflows.launcher import start_workflow_run
 from fastapi import APIRouter, Depends, Request
 
@@ -22,6 +24,8 @@ from . import decode, to_dict
 from .validation import validate
 
 SLUG = "einvoice-inbound"
+SELF_APPROVAL = f"{SLUG}.allow_self_approval"
+SETTINGS = {SELF_APPROVAL: False}
 router = APIRouter(prefix="/v1/einvoice", tags=["einvoice"])
 _receiver = require_any_role("accounts_payable", "tenant_admin")
 _pool: Any = None
@@ -58,6 +62,7 @@ async def receive(pool: Any, ctx: SecurityContext, content: bytes) -> dict[str, 
             ctx.tenant_id,
             digest,
         )
+        self_approval = await read_tenant_setting(conn, ctx.tenant_id, SELF_APPROVAL, False)
     definition = (default_examples_dir() / "workflows" / "einvoice_inbound.yaml").read_text(
         encoding="utf-8"
     )
@@ -66,7 +71,10 @@ async def receive(pool: Any, ctx: SecurityContext, content: bytes) -> dict[str, 
         pool,
         ctx,
         slug=SLUG,
-        input_json={"document_id": str(document_id)},
+        input_json={
+            "document_id": str(document_id),
+            "require_distinct_approver": not self_approval,
+        },
         trigger_kind="SYSTEM",
         idempotency_key=f"{SLUG}:{ctx.tenant_id}:{document_id}",
         platform=True,
@@ -158,35 +166,60 @@ async def validate_document(*, task_input: dict, pool: Any, ctx: SecurityContext
 
 @log_call("einvoice.match_supplier")
 async def match_supplier(*, task_input: dict, pool: Any, ctx: SecurityContext) -> dict:
-    """System step: the supplier is the one organization whose VAT number equals the seller VAT ID (BT-31)."""
-    decoded = json.loads((await _document(pool, ctx, task_input))["decoded"])
-    vat = (
-        (decoded["invoice"].get("seller", {}).get("vat_identifier") or "").replace(" ", "").upper()
+    """System step: rank the tenant's organizations against the seller (BT-27, BT-31, BG-5); matched only when exactly one is a MATCH."""
+    seller = json.loads((await _document(pool, ctx, task_input))["decoded"])["invoice"].get(
+        "seller", {}
     )
+    address = seller.get("postal_address", {})
+    facts = {
+        "name": seller.get("name", ""),
+        "vat_id": seller.get("vat_identifier"),
+        "street_line": address.get("address_line_1", ""),
+        "postcode": address.get("post_code", ""),
+        "city": address.get("city", ""),
+        "country": address.get("country_code", ""),
+    }
     async with rls_connection(pool, ctx) as conn:
-        parties = await conn.fetch(
-            "SELECT party_id::text FROM mdm.organization"
-            " WHERE tenant_id = $1 AND $2 <> '' AND upper(replace(vat_number, ' ', '')) = $2 LIMIT 2",
-            ctx.tenant_id,
-            vat,
-        )
-    matched = len(parties) == 1
+        candidates = await find_organizations(conn, ctx.tenant_id, **facts)
+    matches = [c["party_id"] for c in candidates if c["routing"] == "MATCH"]
+    matched = len(matches) == 1
     return {
         "matched": matched,
-        "party_id": parties[0][0] if matched else None,
-        "vat_identifier": vat,
+        "party_id": matches[0] if matched else None,
+        "candidates": candidates,
+        "seller": facts,
     }
+
+
+async def _reviewed_supplier(pool: Any, ctx: SecurityContext, upstream: dict) -> str:
+    choice = upstream["review"]["supplier_party_id"]
+    async with rls_connection(pool, ctx) as conn:
+        if choice == "new":
+            return await create_organization(
+                conn, ctx.tenant_id, **upstream["match"]["seller"], role_code="SUPPLIER"
+            )
+        if not await conn.fetchval(
+            "SELECT 1 FROM mdm.organization WHERE tenant_id = $1 AND party_id = $2",
+            ctx.tenant_id,
+            uuid.UUID(choice),
+        ):
+            raise AppError("EINVOICE_SUPPLIER_NOT_FOUND", meta={"party_id": choice})
+    return choice
 
 
 @log_call("einvoice.decide")
 async def decide(*, task_input: dict, pool: Any, ctx: SecurityContext) -> dict:
-    """System step: record the run's outcome (accepted or rejected) with the supplier and the reviewer, if any."""
-    review = task_input["upstream"].get("review") or {}
-    data = {
-        "supplier_party_id": task_input["upstream"]["match"]["party_id"],
-        "reason": review.get("reason"),
-    }
+    """System step: record the outcome with its supplier: the match, the reviewer's choice (an organization or 'new', which creates it from the seller) or none on rejection."""
+    upstream = task_input["upstream"]
+    review = upstream.get("review") or {}
     outcome = task_input["mapping"]["outcome"]
+    if outcome == "rejected":
+        supplier = None
+    elif review:
+        supplier = await _reviewed_supplier(pool, ctx, upstream)
+    else:
+        supplier = upstream["match"]["party_id"]
+    data = {"supplier_party_id": supplier, "reason": review.get("reason")}
     await _record(pool, ctx, task_input, outcome, data, review.get("decided_by", "system"))
     return {"outcome": outcome, **data}
 

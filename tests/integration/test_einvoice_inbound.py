@@ -1,4 +1,4 @@
-"""Inbound e-invoice receipt (plan 198 E1a): archive once, KoSIT validation, supplier match by VAT ID, review, and an archive the app role cannot change."""
+"""Inbound e-invoice receipt (plans 198 E1a, 200): archive once, KoSIT validation, supplier match, the supplier review, the self-approval setting, and an archive the app role cannot change."""
 
 import dataclasses
 import json
@@ -9,8 +9,10 @@ import asyncpg
 import pytest
 from dibaso_common.errors import AppError
 from dibaso_common.security.security_context import SecurityContext
+from dibaso_common.tenant_settings import write_tenant_setting
 from dibaso_einvoice import inbound
-from dibaso_workflows.control import approve_task, reject_task
+from dibaso_party.organizations import create_organization
+from dibaso_workflows.control import submit_task
 from dibaso_workflows.executors.system_step import register_system_step
 from dibaso_workflows.scheduler import claim_ready_tasks
 from job_worker.workflow_jobs import _WORKER_CTX, _run_task
@@ -44,47 +46,51 @@ async def ctx(migrated_pool, validator_url, monkeypatch):
     return ctx
 
 
-async def _supplier(pool, ctx, vat: str) -> str:
-    party_id = uuid.uuid4()
-    await pool.execute(
-        "INSERT INTO mdm.party (tenant_id, party_id, party_type) VALUES ($1, $2, 'ORGANIZATION')",
-        ctx.tenant_id,
-        party_id,
-    )
-    await pool.execute(
-        "INSERT INTO mdm.organization (tenant_id, party_id, legal_name, legal_name_key, vat_number)"
-        " VALUES ($1, $2, 'Lieferant GmbH', 'LIEFERANT', $3)",
-        ctx.tenant_id,
-        party_id,
-        vat,
-    )
-    return str(party_id)
+STUTTGART = {"street_line": "Musterstraße 1", "postcode": "70173", "city": "Stuttgart"}
 
 
-async def _process(pool, ctx, xml: bytes, decide=None) -> tuple[str, list[dict]]:
-    received = await inbound.receive(pool, ctx, xml)
+async def _supplier(pool, ctx, name: str, vat_id: str | None = None, **address) -> str:
+    async with pool.acquire() as conn:
+        return await create_organization(
+            conn,
+            ctx.tenant_id,
+            name=name,
+            vat_id=vat_id,
+            country="DE",
+            role_code="SUPPLIER",
+            **{**STUTTGART, **address},
+        )
+
+
+async def _work(pool) -> None:
     while claimed := await claim_ready_tasks(pool, _WORKER_CTX, limit=1):
         await _run_task(pool, claimed[0], 30)
-    if decide:
+
+
+async def _process(pool, ctx, xml: bytes, review=None, reviewer=None) -> tuple[str, list[dict]]:
+    received = await inbound.receive(pool, ctx, xml)
+    run_id = uuid.UUID(received["run_id"])
+    await _work(pool)
+    if review:
         task_id = await pool.fetchval(
             "SELECT task_id FROM workflow.biz_task_instance"
-            " WHERE run_id = $1 AND status = 'WAITING_APPROVAL'",
-            uuid.UUID(received["run_id"]),
+            " WHERE run_id = $1 AND status = 'WAITING_INPUT'",
+            run_id,
         )
-        reviewer = dataclasses.replace(ctx, subject="reviewer", principal_id=uuid.uuid4())
-        await decide(pool, reviewer, task_id, reason="checked")
-        while claimed := await claim_ready_tasks(pool, _WORKER_CTX, limit=1):
-            await _run_task(pool, claimed[0], 30)
+        reviewer = reviewer or dataclasses.replace(
+            ctx, subject="reviewer", principal_id=uuid.uuid4()
+        )
+        await submit_task(pool, reviewer, task_id, review)
+        await _work(pool)
     status = await pool.fetchval(
-        "SELECT status FROM workflow.biz_workflow_run WHERE run_id = $1",
-        uuid.UUID(received["run_id"]),
+        "SELECT status FROM workflow.biz_workflow_run WHERE run_id = $1", run_id
     )
     document = await inbound.get_document(uuid.UUID(received["document_id"]), ctx)
     return status, document["events"]
 
 
 async def test_valid_invoice_of_known_supplier_is_accepted_once(migrated_pool, ctx):
-    party_id = await _supplier(migrated_pool, ctx, "de 123 456 789")
+    party_id = await _supplier(migrated_pool, ctx, "Anders AG", "de 123 456 789")
     status, events = await _process(migrated_pool, ctx, XML)
     assert status == "COMPLETED"
     assert [e["kind"] for e in events] == ["validated", "accepted"]
@@ -96,22 +102,62 @@ async def test_valid_invoice_of_known_supplier_is_accepted_once(migrated_pool, c
     assert await migrated_pool.fetchval("SELECT count(*) FROM workflow.biz_workflow_run") == 1
 
 
-async def test_unknown_supplier_is_reviewed_and_approval_accepts(migrated_pool, ctx):
-    status, events = await _process(migrated_pool, ctx, XML, approve_task)
+async def test_spelling_variant_without_vat_id_matches_at_the_same_address(migrated_pool, ctx):
+    party_id = await _supplier(migrated_pool, ctx, "Beispiel-Maschinenbau GmbH & Co. KG")
+    status, events = await _process(migrated_pool, ctx, XML)
+    assert (status, events[1]["data"]["supplier_party_id"]) == ("COMPLETED", party_id)
+
+
+async def test_near_match_is_reviewed_and_the_reviewer_picks_it(migrated_pool, ctx):
+    party_id = await _supplier(
+        migrated_pool, ctx, "Beispiel Maschinenbau GmbH", postcode="80331", city="München"
+    )
+    choice = {"decision": "accept", "supplier_party_id": party_id, "reason": "moved"}
+    status, events = await _process(migrated_pool, ctx, XML, choice)
     assert status == "COMPLETED"
-    assert [e["kind"] for e in events] == ["validated", "accepted"]
-    assert events[1]["data"] == {"supplier_party_id": None, "reason": "checked"}
-    assert events[1]["recorded_by"] != "system"
+    assert events[1]["kind"] == "accepted"
+    assert events[1]["data"] == {"supplier_party_id": party_id, "reason": "moved"}
+    assert events[1]["recorded_by"] != str(ctx.principal_id)
+
+
+async def test_new_supplier_is_created_from_the_seller(migrated_pool, ctx):
+    choice = {"decision": "accept", "supplier_party_id": "new", "reason": "first invoice"}
+    status, events = await _process(migrated_pool, ctx, XML, choice)
+    created = events[1]["data"]["supplier_party_id"]
+    assert status == "COMPLETED"
+    assert await migrated_pool.fetchrow(
+        "SELECT legal_name, vat_number FROM mdm.organization WHERE party_id = $1",
+        uuid.UUID(created),
+    ) == ("Beispiel Maschinenbau GmbH", "DE123456789")
 
 
 async def test_invalid_invoice_is_reviewed_and_rejection_is_recorded(migrated_pool, ctx):
-    await _supplier(migrated_pool, ctx, "DE123456789")
+    await _supplier(migrated_pool, ctx, "Anders AG", "DE123456789")
     xml = XML.replace(b"<cbc:BuyerReference>4711-EINKAUF</cbc:BuyerReference>", b"")
-    status, events = await _process(migrated_pool, ctx, xml, reject_task)
-    assert status == "FAILED"
+    choice = {"decision": "reject", "supplier_party_id": None, "reason": "BR-DE-15"}
+    status, events = await _process(migrated_pool, ctx, xml, choice)
+    assert status == "COMPLETED"
     assert [e["kind"] for e in events] == ["validated", "rejected"]
     assert events[0]["data"]["accepted"] is False
     assert "BR-DE-15" in {m["code"] for m in events[0]["data"]["messages"]}
+
+
+async def test_uploader_may_decide_only_when_the_tenant_allows_it(migrated_pool, ctx):
+    choice = {"decision": "accept", "supplier_party_id": "new", "reason": "own upload"}
+    with pytest.raises(AppError) as refused:
+        await _process(migrated_pool, ctx, XML, choice, reviewer=ctx)
+    assert refused.value.code == "WF_APPROVAL_SELF_APPROVAL_FORBIDDEN"
+    async with migrated_pool.acquire() as conn:
+        await write_tenant_setting(conn, ctx, inbound.SELF_APPROVAL, True)
+    xml = XML.replace(b"VR26-000123", b"VR26-000124")
+    status, events = await _process(migrated_pool, ctx, xml, choice, reviewer=ctx)
+    assert (status, events[1]["recorded_by"]) == ("COMPLETED", str(ctx.principal_id))
+    assert (
+        await migrated_pool.fetchval(
+            "SELECT payload->>'new' FROM audit.event_log WHERE event_type = 'TENANT_SETTING_CHANGED'"
+        )
+        == "true"
+    )
 
 
 async def test_unreadable_file_is_refused_and_not_archived(migrated_pool, ctx):

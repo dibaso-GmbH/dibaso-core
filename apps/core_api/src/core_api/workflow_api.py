@@ -307,33 +307,7 @@ async def submit_task(
     pool: Any = Depends(_require_pool),
 ) -> dict:
     with start_named_span("workflow.submit_task", attributes={"dibaso.entity": "workflow_task"}):
-        now = datetime.now(UTC)
-
-        sql = """
-        UPDATE workflow.biz_task_instance
-        SET status = 'COMPLETED', ended_at = $2, output_json = $3
-        WHERE task_id = $1 AND status = 'WAITING_INPUT'
-        RETURNING run_id, node_key, tenant_id
-        """
-        async with rls_connection(pool, ctx) as conn:
-            row = await conn.fetchrow(sql, task_id, now, json.dumps(request.output_json))
-        if not row:
-            raise AppError("WF_TASK_NOT_FOUND", meta={"state": "WAITING_INPUT"})
-
-        await emit_run_event(
-            pool,
-            ctx,
-            tenant_id=row["tenant_id"],
-            run_id=row["run_id"],
-            task_id=task_id,
-            event_type="TASK_SUBMITTED",
-            from_status="WAITING_INPUT",
-            to_status="COMPLETED",
-            actor=workflow_control.actor_of(ctx),
-        )
-        await workflow_control.resume_run(pool, ctx, row["run_id"], row["tenant_id"])
-
-    return {"task_id": str(task_id), "status": "COMPLETED"}
+        return await workflow_control.submit_task(pool, ctx, task_id, request.output_json)
 
 
 @router.post("/workflow-tasks/{task_id}/retry", status_code=200)
