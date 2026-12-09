@@ -18,6 +18,22 @@ Never delete anything on GitHub or the remote: repositories, branches, tags, rel
 3. **Incremental:** one file or function at a time.
 4. **Anti-looping:** at most 2 retries, each with a different approach, then `TASK_FAILED: [reason]`. Finish with `TASK_COMPLETED: [summary]`.
 5. **UI honesty:** no UI claim without DOM/screenshot evidence; otherwise say "I have not observed the rendered DOM. Verification is incomplete."
+6. **Prove before improving:** no fix, refactor, new rule, guardrail or follow-up plan before its plan item holds the seven answers below.
+
+## 6. Prove an improvement is real and worth it — before making it
+Business data (names, addresses, invoices, master data) was entered by many people over years with no common procedure, and this code by many sessions. Patterns exist, and none holds everywhere: a match, a key or a check will never be 100% right. It must be complete, traceable and correctable. A rule that puts some cases right and others wrong is worse than a gap that is listed.
+
+Before proposing or building a change to existing behaviour (matching and normalising rules, gates, checks, agent rules, skills, refactors), answer these in writing in the plan item, with numbers measured on `origin/main` or on real data (a full register, an official test suite), never on invented examples:
+
+1. **Is the defect proven?** Name real cases, read in the code, a run or the data, where the result is wrong for a user or a gate - not unexpected, not untidy. A count that changed, a scanner or audit finding, a result you did not predict: none is a defect until a case is read.
+2. **Who is harmed?** Name the reader of the wrong result (a gate, a workflow decision, an agent, a person) and what goes wrong for it. If the information is still there, only in another field or form, there is no defect.
+3. **What does the fix move?** Every item it changes on current main or the full dataset (rows, keys, matches, callers, tests, decisions), not a sample; each one classified right, wrong or unknown by what the data states or the code does.
+4. **Does it add a wrong tie?** A wrong match, owner, approval or date stated as fact is worse than a gap (unknown, open, in review). A fix that adds a wrong tie is not built; its cases go to a human review.
+5. **Is it a fix of a fix?** When the defect comes from an earlier change of the same plan, say so and stop. Weigh narrowing or undoing that change against adding a rule on top - never a third rule to patch the second.
+6. **Is it worth it?** What it puts right against what it costs: code, a rule every reader must know, run and CI time, cases made unknown, cases newly wrong. Few cases, or cases a person settles in minutes from a list: list them (`_devel/196_parked_backlog.yaml`), do not encode them.
+7. **Is it proven for every case it decides?** A pattern that usually holds, a heuristic, a score or a threshold proposes; only what the data states, or what the code does, decides. A case the evidence does not prove keeps its result or goes to review, and is listed.
+
+No code before the item holds the seven answers. When they say no, the item is closed as "no fix" with its reason: a result, not a failure.
 
 ## Coding rules
 - **Minimal code, senior style** (`docs/agents/skills/senior_minimal_code.md`, every change). The least code that does the job: no helper used once, no option no caller passes, no branch for a case that does not occur, one shared function instead of a repeated one. No comment inside the code - the header is the only one. Leave each touched file smaller: drop dead code, unused imports and redundant docstrings, and fix any bug noticed in it.
