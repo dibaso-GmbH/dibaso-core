@@ -111,3 +111,19 @@ async def test_preview_evidence_required_mode_gates_promotion(pg_env):
         await runner.teardown()
     finally:
         await conn.close()
+
+
+async def test_preview_tenant_setting_does_not_outlive_the_call(pg_env):
+    conn = await pg_env.connect()
+    try:
+        runner = HermeticPreviewRunner(conn)
+        await runner.provision()
+        await runner.seed_synthetic_parties(1)
+        leaked = await conn.fetchval("SELECT current_setting('app.tenant_id', true)")
+        await runner.teardown()
+        assert leaked != runner.tenant_id
+        assert (
+            await conn.fetchval("SELECT current_setting('app.tenant_id', true)") != runner.tenant_id
+        )
+    finally:
+        await conn.close()
