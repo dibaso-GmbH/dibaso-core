@@ -1,4 +1,4 @@
-from __future__ import annotations
+"""Publishes the effective extension snapshot as the tenant's active runtime snapshot."""
 
 import hashlib
 import json
@@ -25,14 +25,7 @@ async def publish_snapshot(
     *,
     activation_id: str | None = None,
 ) -> dict[str, Any]:
-    """Mark an extension snapshot as the active runtime snapshot.
-
-    Sets ``is_active = TRUE`` on the given snapshot and deactivates any
-    previously active snapshot for the same bundle.
-
-    Returns a summary dict including the snapshot_id and publication status.
-    """
-    # Deactivate previous active snapshot for this bundle
+    """Mark an extension snapshot as the active runtime snapshot."""
     await conn.execute(
         """
         UPDATE platform.extension_snapshot
@@ -45,7 +38,6 @@ async def publish_snapshot(
         snapshot_id,
     )
 
-    # Activate the new snapshot
     await conn.execute(
         """
         UPDATE platform.extension_snapshot
