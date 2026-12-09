@@ -14,7 +14,7 @@
       "observability_ai_runtime",
       "ux_ui_performance"
     ],
-    "files_scanned_count": 645,
+    "files_scanned_count": 646,
     "tools_extracted_count": 248,
     "tools_rejected_count": 3,
     "tools_flagged_count": 5,
@@ -158,7 +158,8 @@
     "apps/ui_shell/src/routes/api/backend/agent/[...path]/+server.ts",
     "apps/ui_shell/src/routes/api/session/+server.ts",
     "apps/ui_shell/src/routes/login/+page.svelte",
-    "apps/ui_shell/src/service-worker.ts",
+    "apps/ui_shell/src/service-worker/index.ts",
+    "apps/ui_shell/src/service-worker/tsconfig.json",
     "apps/ui_shell/tsconfig.json",
     "apps/ui_shell/vite.config.ts",
     "compose/docker-compose.dev-fast.yml",
