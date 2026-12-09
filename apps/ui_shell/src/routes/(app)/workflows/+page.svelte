@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { formatDate } from '@dibaso/formatting';
-	import { locale, t } from '$lib/stores/i18n';
+	import { locale, t } from '#lib/stores/i18n.ts';
 	let { data } = $props();
 </script>
 

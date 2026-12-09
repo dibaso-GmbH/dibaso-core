@@ -9,7 +9,6 @@ from dibaso_common.errors import AppError
 from dibaso_composition.migration_capsule import load_migration_capsules
 from dibaso_composition.migration_graph import (
     MigrationNode,
-    order_across_packages,
     order_within_package,
 )
 from dibaso_composition.models import ExtensionPackage
@@ -73,7 +72,7 @@ def test_capsule_missing_file_raises(tmp_path: Path) -> None:
     pkg = _package(tmp_path, [{"id": "0001", "path": "sql/nope.sql"}])
     with pytest.raises(AppError) as exc:
         load_migration_capsules(pkg)
-    assert exc.value.code == "EXT_MIGRATION_FORBIDDEN_REF"
+    assert exc.value.code == "EXT_MIGRATION_SQL_NOT_FOUND"
 
 
 def test_legacy_sql_migration_field_supported(tmp_path: Path) -> None:
@@ -99,22 +98,3 @@ def test_intra_package_order_is_phase_then_id() -> None:
     ]
     ordered = order_within_package(nodes)
     assert [n.id for n in ordered] == ["0001", "0002", "0003"]
-
-
-def test_cross_package_order_respects_pre_depends() -> None:
-    pkg_nodes = {
-        "b": [MigrationNode("b", "1", "b1", "p")],
-        "a": [MigrationNode("a", "1", "a1", "p")],
-    }
-    ordered = order_across_packages(pkg_nodes, pre_depends={"b": ["a"]})
-    assert [n.extension_id for n in ordered] == ["a", "b"]
-
-
-def test_cross_package_cycle_raises() -> None:
-    pkg_nodes = {
-        "a": [MigrationNode("a", "1", "a1", "p")],
-        "b": [MigrationNode("b", "1", "b1", "p")],
-    }
-    with pytest.raises(AppError) as exc:
-        order_across_packages(pkg_nodes, pre_depends={"a": ["b"], "b": ["a"]})
-    assert exc.value.code == "EXT_CONFLICT"

@@ -1,7 +1,7 @@
 // Per request: correlation id, backend identity headers, request locale (cookie > Accept-Language > en-US) and <html lang dir> on the first paint.
-import type { Handle } from '@sveltejs/kit';
+import type { Handle } from '@sveltejs/kit/hooks';
 import { randomUUID } from 'crypto';
-import { resolveBackendAuthHeaders } from '$lib/server/backend';
+import { resolveBackendAuthHeaders } from '#lib/server/backend.ts';
 
 const RTL_LANGUAGES = new Set(['ar', 'he', 'fa', 'ur', 'ps', 'sd', 'yi', 'dv', 'ckb']);
 

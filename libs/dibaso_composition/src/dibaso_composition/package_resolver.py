@@ -1,11 +1,4 @@
-"""Dependency / version resolution for extension packages (plan 160 E0).
-
-Resolves ``depends``/``pre_depends`` edges (by extension_id or provided
-capability) against a candidate set, honouring version ranges, and raises
-typed planner errors for ``conflicts``/``breaks``/``replaces``.
-"""
-
-from __future__ import annotations
+"""Dependency / version resolution for extension packages (plan 160 E0)."""
 
 from dataclasses import dataclass
 
@@ -17,9 +10,9 @@ from .version_range import satisfies
 
 @dataclass(frozen=True)
 class ResolutionResult:
-    selected: tuple[str, ...]  # extension_id@version refs, resolution order
-    missing: tuple[str, ...]  # unresolved hard dependency targets
-    advisory_skipped: tuple[str, ...]  # unresolved recommends/suggests/enhances
+    selected: tuple[str, ...]
+    missing: tuple[str, ...]
+    advisory_skipped: tuple[str, ...]
 
 
 def _ref(pkg: ExtensionPackage) -> str:
@@ -29,7 +22,6 @@ def _ref(pkg: ExtensionPackage) -> str:
 def _candidate_satisfies(edge: DependencyEdge, pkg: ExtensionPackage) -> bool:
     if pkg.extension_id == edge.target:
         return satisfies(pkg.version, edge.version)
-    # capability match via provides
     for cap in pkg.provides:
         if cap.id == edge.target and satisfies(cap.version, edge.version):
             return True
@@ -40,11 +32,7 @@ def resolve_dependencies(
     selected: list[ExtensionPackage],
     available: list[ExtensionPackage] | None = None,
 ) -> ResolutionResult:
-    """Resolve hard dependencies and detect conflicts among *selected*.
-
-    *available* is the full candidate set (defaults to *selected*). A
-    standalone package with no hard dependencies resolves alone.
-    """
+    """Resolve hard dependencies and detect conflicts among *selected*."""
     pool = {(_ref(p)): p for p in (available or selected)}
     by_id: dict[str, list[ExtensionPackage]] = {}
     for p in available or selected:
@@ -55,7 +43,6 @@ def resolve_dependencies(
     advisory: list[str] = []
 
     def _find(edge: DependencyEdge) -> ExtensionPackage | None:
-        # prefer an already-selected package, else any available candidate
         for ref in selected_refs:
             if _candidate_satisfies(edge, pool[ref]):
                 return pool[ref]
@@ -71,7 +58,6 @@ def resolve_dependencies(
             if _find(edge) is None:
                 advisory.append(edge.target)
 
-        # conflicts: a conflicting target that is also selected blocks activation
         for edge in pkg.conflicts:
             for other in selected:
                 if other is pkg:
@@ -81,7 +67,6 @@ def resolve_dependencies(
                         "EXT_CONFLICT",
                         meta={"owner": _ref(pkg), "conflicts_with": _ref(other)},
                     )
-        # breaks: blocks unless operator override (not modelled here)
         for edge in pkg.breaks:
             for other in selected:
                 if other.extension_id == edge.target and satisfies(other.version, edge.version):

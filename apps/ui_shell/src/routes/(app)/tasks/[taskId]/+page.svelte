@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { apiPost } from '$lib/api/client';
-  import { t } from '$lib/stores/i18n';
+  import { apiPost } from '#lib/api/client.ts';
+  import { t } from '#lib/stores/i18n.ts';
   let { data } = $props();
 
   let status = $state('WAITING_APPROVAL');

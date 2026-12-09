@@ -30,8 +30,7 @@ jobs:
       - name: Install frontend workspace (frozen)
         run: corepack pnpm install --frozen-lockfile
 
-      - name: svelte-check (advisory until plan 184)
-        continue-on-error: true
+      - name: svelte-check
         run: corepack pnpm --filter @dibaso/ui-shell check
 
       - name: Frontend unit tests

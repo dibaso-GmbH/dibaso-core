@@ -47,6 +47,8 @@ services:
     # background-loop scenarios (SCEN-WF-05, SCEN-WF-06, collaboration
     # fan-out) run on dev-fast.
     profiles: !reset []  # `!reset` is required: a plain [] is merged with the base file and does not clear it
+    environment:
+      DIBASO_EXTENSION_DEV_MODE: "1"
 
   keycloak:
     ports: ["127.0.0.1:8080:8080"]

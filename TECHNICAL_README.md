@@ -138,7 +138,7 @@ Contact normalization uses a hybrid phonetic architecture:
 |---------|---------|---------------|
 | `core_api` | Deterministic CRUD, metadata, composition activation, Alembic migrations | Operational |
 | `agent_api` | Prompt-driven extension redesign previews, master-data chat with HITL review, AI-runtime demo endpoints (orchestration of durable flows lives in `libs/dibaso_workflows`) | Operational |
-| `mcp_server` | FastMCP tool server exposing deterministic tools to AI agents | Operational — 12 tools shipped (master data, workflow/HITL, demo) |
+| `mcp_server` | MCPServer (MCP SDK 2) tool server exposing deterministic tools to AI agents | Operational — 12 tools shipped (master data, workflow/HITL, demo) |
 | `enterprise_core_gateway` | Gateway to ORPRA.AI Enterprise Core RAG module | Facade delegating to EnterpriseCoreClient |
 | `job_worker` | Background jobs: workflow scheduling, task execution, timeout sweeper, ontology compile (Phase 3) | Operational — 3 workflow loops |
 | `edge_gateway` | Edge/robot dispatch gateway, telemetry (Phase 7) | Design and stubs |

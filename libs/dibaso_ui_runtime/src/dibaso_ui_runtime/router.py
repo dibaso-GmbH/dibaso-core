@@ -3,6 +3,7 @@
 from collections.abc import Awaitable, Callable
 from typing import Any
 
+from dibaso_common.db.rls import rls_connection
 from dibaso_common.errors import AppError
 from dibaso_common.observability import log_call, record_i18n_missing_key, write_audit_event
 from dibaso_common.optional_deps import asyncpg
@@ -430,7 +431,7 @@ def build_router(
             owner = ownership.get(key) or str(event.get("owner_expected") or "unknown")
             record_i18n_missing_key(owner=owner, locale=ev_locale)
             if hasattr(pool, "acquire"):
-                async with pool.acquire() as conn:
+                async with rls_connection(pool, ctx) as conn:
                     await write_audit_event(
                         conn,
                         tenant_id=ctx.tenant_id,

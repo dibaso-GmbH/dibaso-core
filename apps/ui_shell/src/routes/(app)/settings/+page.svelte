@@ -1,8 +1,8 @@
 <!-- User settings: profile, password reset and email change via the backend, preferences (locale cookie for SSR, en-XA is the QA pseudo-locale). -->
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { apiGet, apiPost } from '$lib/api/client';
-  import { t, setLocale } from '$lib/stores/i18n';
+  import { apiGet, apiPost } from '#lib/api/client.ts';
+  import { t, setLocale } from '#lib/stores/i18n.ts';
 
   let { data } = $props();
 

@@ -1,12 +1,4 @@
-"""Required-mode evaluation for preview scenarios (plan 165 G2).
-
-In a preview, the extension-owned e2e index runs in *required-mode* for the
-**selected** extension set: if a selected extension's scenario does not PASS
-(it is SKIPPED, FAILED, errored, or absent), promotion fails. Presence skips
-remain allowed only for extensions that are *not* selected for the preview.
-"""
-
-from __future__ import annotations
+"""Required-mode evaluation for preview scenarios (plan 165 G2)."""
 
 from collections.abc import Iterable, Sequence
 
@@ -17,13 +9,7 @@ def evaluate_required_mode(
     selected_extensions: Iterable[str],
     scenario_results: Sequence[ScenarioResult],
 ) -> list[str]:
-    """Return the list of required-mode failures (empty == preview passes).
-
-    Rules:
-      * Every selected extension MUST contribute at least one scenario, and
-        every one of its scenarios MUST be ``PASSED``.
-      * Scenarios belonging to non-selected extensions may be ``SKIPPED``.
-    """
+    """Return the list of required-mode failures (empty == preview passes)."""
 
     selected = set(selected_extensions)
     failures: list[str] = []

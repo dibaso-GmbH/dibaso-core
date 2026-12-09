@@ -77,9 +77,7 @@ async def _run_cpu_demo() -> int:
 
 
 @log_call("heartbeat_loop")
-async def heartbeat_loop() -> None:
-    global _pool
-    assert _pool is not None
+async def heartbeat_loop(pool) -> None:
     ctx = SecurityContext(
         subject="worker",
         tenant_id=None,
@@ -94,7 +92,7 @@ async def heartbeat_loop() -> None:
         try:
             with start_named_span("worker.heartbeat", attributes={"service.name": SERVICE_NAME}):
                 async with asyncio.TaskGroup() as tg:
-                    overdue_task = tg.create_task(_check_overdue_invoices(_pool, ctx))
+                    overdue_task = tg.create_task(_check_overdue_invoices(pool, ctx))
                     cpu_task = tg.create_task(_run_cpu_demo())
                 overdue = overdue_task.result()
                 cpu_result = cpu_task.result()
@@ -140,7 +138,7 @@ async def lifespan(app: FastAPI):
         _ref_address_task
     dsn = load_database_dsn()
     _pool = await create_pool(dsn, min_size=1, max_size=5)
-    _heartbeat_task = asyncio.create_task(heartbeat_loop(), name="worker-heartbeat")
+    _heartbeat_task = asyncio.create_task(heartbeat_loop(_pool), name="worker-heartbeat")
     _collab_poll_task = asyncio.create_task(collab_poll_loop(_pool), name="worker-collab-poll")
 
     # Register extension-approval system-step handlers. This is the single seam
