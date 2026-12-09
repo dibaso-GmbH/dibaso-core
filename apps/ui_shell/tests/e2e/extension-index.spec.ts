@@ -1,26 +1,9 @@
+// Live stack: one test per e2e scenario declared by each examples/*/extension.manifest.json; a scenario is skipped when its presence probe fails.
+
 import { test, expect, type Page } from '@playwright/test';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join, dirname } from 'node:path';
-
-/**
- * 162 R5 — extension e2e *index* (live stack).
- *
- * This spec is deliberately thin: it does NOT hard-code which extensions
- * exist. It enumerates every `examples/*\/extension.manifest.json`, and for
- * each manifest that declares `artifacts.e2e_scenarios`, it loads the
- * extension-owned scenario file and generates one Playwright test per
- * scenario. The decision to test an extension is taken purely on whether the
- * extension (and its scenario contract) is present.
- *
- * Per-scenario the index PROBES the running stack for the extension's
- * presence (e.g. the merged tab/field). If the probe fails — because the
- * extension is not active in the target stack — the scenario is skipped with
- * an explicit reason rather than producing a misleading failure. When the
- * probe succeeds the scenario's asserts MUST hold.
- *
- * DOM-level evidence per docs/agents/skills/ui_rendering_verification.md.
- */
 
 const examplesDir = fileURLToPath(new URL('../../../../examples', import.meta.url));
 
@@ -104,8 +87,6 @@ test.describe('extension e2e index (live stack)', () => {
           `${sc.extensionId}: no seed rows in target stack`,
         );
         if (!hasRows) return;
-        // The list grid navigates to the card on row *activation*
-        // (double-click / Enter), not a single select click.
         await firstRow.dblclick();
       }
 

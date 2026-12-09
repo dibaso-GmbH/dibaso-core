@@ -1,115 +1,85 @@
-<!--
-  RenameDialog — generic entity UI runtime (plan 100 P4)
-
-  Covers both business-key rename and PK rename, with alias-aware
-  messaging: after a successful rename the dialog reports that historical
-  references resolve via ui.entity_identifier_alias and that append-only
-  history (audit.event_log / collab.notification_event) is preserved.
-
-  Backed by:
-    POST /v1/ui/rename/{entity}/{pk}/business-key
-    POST /v1/ui/rename/{entity}/{pk}/pk
-
-  DOM assertions:
-    [data-testid="rename-dialog"]         wrapper
-    [data-testid="rename-mode-business"]  radio
-    [data-testid="rename-mode-pk"]        radio
-    [data-testid="rename-new-value"]      input
-    [data-testid="rename-commit"]         submit button
-    [data-testid="rename-error"]          error message
-    [data-testid="rename-alias-note"]     post-success alias note
--->
+<!-- Business-key or primary-key rename behind the ui-runtime math captcha (one challenge, two for a PK); the old identifier stays resolvable as an alias. -->
 <script lang="ts">
-  import { apiPost } from '$lib/api/client';
-  import { loadBundle, makeT, tSync, type T } from '$lib/ui/i18n';
+  import { apiGet, apiPost } from '$lib/api/client';
+  import { t } from '$lib/stores/i18n';
 
-  let { entity, pk, currentBusinessKey, pkRenameEnabled = false, locale = 'en', onClose, onRenamed }: {
+  let { entity, pk, currentBusinessKey, pkRenameEnabled = false, onClose, onRenamed }: {
     entity: string;
     pk: string;
     currentBusinessKey: string;
     pkRenameEnabled?: boolean;
-    locale?: string;
     onClose: () => void;
     onRenamed: (newPk: string | null) => void;
   } = $props();
 
-  type Mode = 'business' | 'pk';
-  let mode: Mode = $state('business');
+  type Captcha = { challenge_id: string; question: string; answer?: number };
+  let mode: 'business' | 'pk' = $state('business');
   let newValue = $state('');
+  let captchas: Captcha[] = $state([]);
   let busy = $state(false);
   let error: string | null = $state(null);
   let aliasNote: string | null = $state(null);
-  let t: T = $state((k: string, p: Record<string, unknown> = {}) => tSync(locale, k, p));
-  $effect(() => { loadBundle(locale).then((b) => { t = makeT(b); }); });
+
+  async function issueCaptchas(count: number) {
+    try {
+      captchas = await Promise.all(Array.from({ length: count }, () => apiGet('/v1/ui/security/captcha/math')));
+    } catch (e) {
+      error = (e as Error).message;
+    }
+  }
+
+  $effect(() => {
+    issueCaptchas(mode === 'pk' ? 2 : 1);
+  });
 
   async function commit() {
-    if (!newValue.trim()) {
-      error = t('ui.rename.new_value');
-      return;
-    }
     busy = true;
     error = null;
+    const value = newValue.trim();
+    const [captcha_1, captcha_2] = captchas.map(({ challenge_id, answer }) => ({ challenge_id, answer: Number(answer) }));
     try {
       if (mode === 'business') {
-        await apiPost(
-          `/v1/ui/rename/${entity}/${pk}/business-key`,
-          { new_value: newValue.trim() }
-        );
-        aliasNote = t('ui.rename.alias_recorded', { old: currentBusinessKey });
+        await apiPost(`/v1/ui/data/${entity}/${pk}/rename-business-key`, { new_value: value, captcha: captcha_1 });
+        aliasNote = $t('ui.rename.alias_recorded', { old: currentBusinessKey });
         onRenamed(null);
       } else {
-        await apiPost(
-          `/v1/ui/rename/${entity}/${pk}/pk`,
-          { new_pk: newValue.trim() }
-        );
-        aliasNote = t('ui.rename.alias_recorded', { old: pk });
-        onRenamed(newValue.trim());
+        await apiPost(`/v1/ui/data/${entity}/${pk}/rename-pk`, { new_pk: value, captcha_1, captcha_2 });
+        aliasNote = $t('ui.rename.alias_recorded', { old: pk });
+        onRenamed(value);
       }
-    } catch (e: any) {
-      error = e?.message ?? String(e);
+    } catch (e) {
+      error = (e as Error).message;
+      issueCaptchas(captchas.length);
     } finally {
       busy = false;
     }
   }
 </script>
 
-<div class="overlay" role="dialog" aria-modal="true" data-testid="rename-dialog" data-locale={locale}>
+<div class="overlay" role="dialog" aria-modal="true" data-testid="rename-dialog">
   <div class="panel">
-    <h2>{t('ui.rename.commit')}</h2>
+    <h2>{$t('ui.rename.commit')}</h2>
     <fieldset class="mode">
       <label>
-        <input
-          type="radio"
-          name="rename-mode"
-          value="business"
-          data-testid="rename-mode-business"
-          bind:group={mode}
-        />
-        {t('ui.rename.business_key')}
+        <input type="radio" name="rename-mode" value="business" data-testid="rename-mode-business" bind:group={mode} />
+        {$t('ui.rename.business_key')}
       </label>
       <label>
-        <input
-          type="radio"
-          name="rename-mode"
-          value="pk"
-          data-testid="rename-mode-pk"
-          bind:group={mode}
-          disabled={!pkRenameEnabled}
-        />
-        {t('ui.rename.primary_key')}
+        <input type="radio" name="rename-mode" value="pk" data-testid="rename-mode-pk" bind:group={mode} disabled={!pkRenameEnabled} />
+        {$t('ui.rename.primary_key')}
       </label>
     </fieldset>
 
     <label class="input-row">
-      {t('ui.rename.new_value')}:
-      <input
-        type="text"
-        data-testid="rename-new-value"
-        bind:value={newValue}
-        disabled={busy}
-        autocomplete="off"
-      />
+      {$t('ui.rename.new_value')}:
+      <input type="text" data-testid="rename-new-value" bind:value={newValue} disabled={busy} autocomplete="off" />
     </label>
+    {#each captchas as captcha (captcha.challenge_id)}
+      <label class="input-row">
+        {$t('ui.rename.captcha', { question: captcha.question })}
+        <input type="number" data-testid="rename-captcha" bind:value={captcha.answer} disabled={busy} />
+      </label>
+    {/each}
 
     {#if error}
       <p class="error" data-testid="rename-error">{error}</p>
@@ -119,18 +89,13 @@
     {/if}
 
     <footer class="actions">
-      <button
-        type="button"
-        data-testid="rename-cancel"
-        onclick={onClose}
-        disabled={busy}
-      >{t('ui.action.cancel')}</button>
+      <button type="button" data-testid="rename-cancel" onclick={onClose} disabled={busy}>{$t('common.action.cancel')}</button>
       <button
         type="button"
         data-testid="rename-commit"
         onclick={commit}
-        disabled={busy || !newValue.trim()}
-      >{t('ui.rename.commit')}</button>
+        disabled={busy || !newValue.trim() || captchas.some((c) => !c.answer)}
+      >{$t('ui.rename.commit')}</button>
     </footer>
   </div>
 </div>

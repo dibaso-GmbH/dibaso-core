@@ -1,3 +1,1 @@
-"""DibasoCore Skill Extractor Swarm — governed repository-analysis pipeline."""
-
-from __future__ import annotations
+"""Skill extractor: governed extraction of agent tool schemas and repo catalogs."""

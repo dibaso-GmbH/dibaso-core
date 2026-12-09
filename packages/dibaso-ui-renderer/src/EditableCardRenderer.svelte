@@ -1,3 +1,4 @@
+<!-- Editable card: renders the card view's fields as inputs and saves only the touched, non-empty values through onSave. -->
 <script lang="ts">
   import type { CardViewSchema, EntitySchema, FieldSchema } from '@dibaso/ui-contracts';
   import { resolveLabel, identityTranslator, type Translator } from './labelResolver';
@@ -22,7 +23,6 @@
     saving = true;
     error = null;
     try {
-      // Only send fields the user actually touched.
       const patch = Object.fromEntries(
         Object.entries(dirty).filter(([, v]) => v !== undefined && v !== null && v !== '')
       );
@@ -52,7 +52,7 @@
                 {@const field = fieldMap.get(key) as FieldSchema}
                 <label class="field" data-testid={`field-${key}`}>
                   <span class="label">
-                    {resolveLabel(t, field.labelKey, field.label)}{#if !field.editable} <em>(read-only)</em>{/if}
+                    {resolveLabel(t, field.labelKey, field.label)}{#if !field.editable} <em>{t('renderer.editable.read_only')}</em>{/if}
                   </span>
                   {#if field.editable}
                     {#if field.type === 'text'}

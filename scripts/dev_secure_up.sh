@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Start the HTTPS dev-secure stack behind Caddy (docs/development/local_dev_modes.md).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

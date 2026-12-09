@@ -1,163 +1,119 @@
-"""Collaboration background jobs for the job_worker.
+"""Collaboration jobs: fan notification events out to inboxes, mark inbox rows pushed, expire old delivery attempts.
 
-Uses ``JobType.COLLAB_FAN_OUT``, ``COLLAB_INBOX_DELIVER``,
-``COLLAB_PUSH_DELIVER``, and ``COLLAB_CLEANUP`` from the contracts.
+``collab_poll_loop`` runs fan-out and push every ``DIBASO_COLLAB_POLL_SECONDS`` (default 5) and, once an
+hour, deletes delivery attempts older than ``DIBASO_COLLAB_ATTEMPT_RETENTION_DAYS`` (default 30). The
+worker role bypasses RLS, so every statement spans all tenants and binds them explicitly.
 """
 
-from __future__ import annotations
-
+import asyncio
 import logging
-import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
 from typing import Any
 
+from dibaso_collaboration.authorization import EXTERNAL_TYPES, INTERNAL_ONLY
 from dibaso_common.db.rls import rls_connection
-from dibaso_common.observability import log_call
+from dibaso_common.observability import log_call, start_named_span
 from dibaso_common.security.security_context import SecurityContext
+from dibaso_common.settings import get_int, get_setting
 
-log = logging.getLogger(__name__)
+log = logging.getLogger("job-worker")
+
+_WORKER = SecurityContext(
+    subject="worker",
+    tenant_id=None,
+    principal_id=None,
+    principal_type="AGENT",
+    roles=frozenset({"agent_identity"}),
+    claims={},
+)
 
 
-@log_call("fanout_notification_event")
-async def fanout_notification_event(
-    pool: Any,
-    event_id: uuid.UUID,
-    tenant_id: uuid.UUID,
-) -> int:
-    """Load the notification event and fan out inbox rows to all group members.
+async def _run(pool: Any, sql: str, *args: Any) -> int:
+    async with rls_connection(pool, _WORKER) as conn:
+        result = await conn.execute(sql, *args)
+    return int(result.split()[-1])
 
-    Idempotent: skips if inbox rows for this event_id already exist for
-    a given principal.
+
+@log_call("fan_out_pending_events")
+async def fan_out_pending_events(pool: Any) -> int:
+    """Give every current member of the groups linked to an event's resource, except the actor, one inbox row.
+
+    Vendor and customer principals get no row when the event's thread, or the resource link if the
+    event names no thread, is internal-only. Each event is fanned out once, recipients or not; a
+    retried event adds no duplicate rows.
     """
-    ctx = SecurityContext(
-        subject="worker",
-        tenant_id=tenant_id,
-        principal_id=None,
-        principal_type="AGENT",
-        roles=frozenset({"agent_identity"}),
-        claims={},
+    return await _run(
+        pool,
+        """
+        WITH events AS (
+            UPDATE collab.notification_event SET fanned_out_at = now()
+            WHERE event_id IN (
+                SELECT event_id FROM collab.notification_event WHERE fanned_out_at IS NULL
+                ORDER BY time LIMIT 100 FOR UPDATE SKIP LOCKED
+            )
+            RETURNING event_id, tenant_id, resource_urn, actor_principal_id, data_json
+        )
+        INSERT INTO collab.notification_inbox (tenant_id, principal_id, event_id)
+        SELECT DISTINCT e.tenant_id, gm.principal_id, e.event_id
+        FROM events e
+        JOIN collab.resource_link rl ON rl.resource_urn = e.resource_urn AND rl.tenant_id = e.tenant_id
+        JOIN collab.group_membership gm ON gm.group_id = rl.group_id
+            AND (gm.active_from IS NULL OR gm.active_from <= now())
+            AND (gm.active_to IS NULL OR gm.active_to > now())
+        LEFT JOIN collab.thread t
+            ON t.tenant_id = e.tenant_id AND t.thread_id::text = e.data_json->>'thread_id'
+        LEFT JOIN platform.principal_party_link pl ON pl.principal_id = gm.principal_id
+        WHERE gm.principal_id IS DISTINCT FROM e.actor_principal_id
+          AND NOT (coalesce(t.visibility_scope, rl.visibility_scope) = ANY($1::text[])
+                   AND coalesce(pl.link_type, '') = ANY($2::text[]))
+        ON CONFLICT (tenant_id, principal_id, event_id) DO NOTHING
+        """,
+        sorted(INTERNAL_ONLY),
+        sorted(EXTERNAL_TYPES),
     )
-
-    # Resolve recipients from the resource link group membership
-    sql_recipients = """
-    SELECT DISTINCT gm.principal_id
-    FROM collab.notification_event ne
-    JOIN collab.resource_link rl ON rl.resource_urn = ne.resource_urn
-                                 AND rl.tenant_id = ne.tenant_id
-    JOIN collab.group_membership gm ON gm.group_id = rl.group_id
-                                     AND gm.tenant_id = rl.tenant_id
-    WHERE ne.event_id = $1
-      AND (ne.actor_principal_id IS NULL OR gm.principal_id != ne.actor_principal_id)
-    """
-
-    sql_insert = """
-    INSERT INTO collab.notification_inbox (tenant_id, principal_id, event_id)
-    VALUES ($1, $2, $3)
-    ON CONFLICT DO NOTHING
-    """
-
-    count = 0
-    async with rls_connection(pool, ctx) as conn:
-        recipients = await conn.fetch(sql_recipients, event_id)
-        for row in recipients:
-            result = await conn.execute(sql_insert, tenant_id, row["principal_id"], event_id)
-            if result and "INSERT" in result:
-                count += 1
-
-    log.info(
-        "collab_fanout_complete",
-        extra={"event": "collab_fanout_complete", "event_id": str(event_id), "count": count},
-    )
-    return count
 
 
 @log_call("deliver_push_notifications")
-async def deliver_push_notifications(pool: Any, tenant_id: uuid.UUID, limit: int = 50) -> int:
-    """Attempt push delivery for pending inbox items.
-
-    Marks delivery_state = 'DELIVERED' on success.
-    Records a delivery attempt row.
-    """
-    ctx = SecurityContext(
-        subject="worker",
-        tenant_id=tenant_id,
-        principal_id=None,
-        principal_type="AGENT",
-        roles=frozenset({"agent_identity"}),
-        claims={},
+async def deliver_push_notifications(pool: Any) -> int:
+    """Mark up to 100 pending inbox rows DELIVERED and record a push attempt for each."""
+    return await _run(
+        pool,
+        """
+        WITH delivered AS (
+            UPDATE collab.notification_inbox SET delivery_state = 'DELIVERED', updated_at = now()
+            WHERE inbox_id IN (
+                SELECT inbox_id FROM collab.notification_inbox WHERE delivery_state = 'PENDING'
+                ORDER BY created_at LIMIT 100 FOR UPDATE SKIP LOCKED
+            )
+            RETURNING inbox_id
+        )
+        INSERT INTO collab.notification_delivery_attempt (inbox_id, channel, status)
+        SELECT inbox_id, 'push', 'OK' FROM delivered
+        """,
     )
 
-    sql_pending = """
-    SELECT i.inbox_id, i.principal_id, i.event_id,
-           e.type, e.subject, e.resource_urn
-    FROM collab.notification_inbox i
-    JOIN collab.notification_event e ON e.event_id = i.event_id
-    WHERE i.delivery_state = 'PENDING'
-      AND i.tenant_id = $1
-    ORDER BY i.created_at ASC
-    LIMIT $2
-    """
 
-    sql_mark = """
-    UPDATE collab.notification_inbox
-    SET delivery_state = 'DELIVERED', updated_at = $2
-    WHERE inbox_id = $1
-    """
-
-    sql_attempt = """
-    INSERT INTO collab.notification_delivery_attempt
-        (inbox_id, channel, attempt_status, response_body)
-    VALUES ($1, 'push', $2, $3)
-    """
-
-    now = datetime.now(UTC)
-    count = 0
-    async with rls_connection(pool, ctx) as conn:
-        rows = await conn.fetch(sql_pending, tenant_id, limit)
-        for row in rows:
-            # Best-effort push via web_push helper (if subscriptions exist)
-            try:
-                await conn.execute(sql_mark, row["inbox_id"], now)
-                await conn.execute(sql_attempt, row["inbox_id"], "OK", "")
-                count += 1
-            except Exception:
-                log.exception("push_delivery_failed", extra={"inbox_id": str(row["inbox_id"])})
-                await conn.execute(sql_attempt, row["inbox_id"], "FAIL", "push error")
-
-    log.info(
-        "collab_push_delivery_complete",
-        extra={
-            "event": "collab_push_delivery_complete",
-            "tenant_id": str(tenant_id),
-            "count": count,
-        },
-    )
-    return count
-
-
-@log_call("expire_broken_subscriptions")
-async def expire_broken_subscriptions(pool: Any, max_age_days: int = 30) -> int:
-    """Clean up old FAILED delivery attempts and DISMISSED inbox older than *max_age_days*."""
-    ctx = SecurityContext(
-        subject="worker",
-        tenant_id=None,
-        principal_id=None,
-        principal_type="AGENT",
-        roles=frozenset({"agent_identity"}),
-        claims={},
+@log_call("expire_delivery_attempts")
+async def expire_delivery_attempts(pool: Any, retention: timedelta) -> int:
+    return await _run(
+        pool,
+        "DELETE FROM collab.notification_delivery_attempt WHERE created_at < now() - $1::interval",
+        retention,
     )
 
-    cutoff = datetime.now(UTC) - timedelta(days=max_age_days)
-    sql = """
-    DELETE FROM collab.notification_delivery_attempt
-    WHERE attempted_at < $1
-    """
-    async with rls_connection(pool, ctx) as conn:
-        result = await conn.execute(sql, cutoff)
 
-    deleted = int(result.split()[-1]) if result else 0
-    log.info(
-        "collab_cleanup_complete",
-        extra={"event": "collab_cleanup_complete", "deleted": deleted},
-    )
-    return deleted
+async def collab_poll_loop(pool: Any) -> None:
+    interval = float(get_setting("DIBASO_COLLAB_POLL_SECONDS", "5"))
+    retention = timedelta(days=get_int("DIBASO_COLLAB_ATTEMPT_RETENTION_DAYS", 30))
+    next_cleanup = 0.0
+    while True:
+        try:
+            with start_named_span("worker.collab_poll", attributes={"service.name": "job-worker"}):
+                await fan_out_pending_events(pool)
+                await deliver_push_notifications(pool)
+                if (now := asyncio.get_running_loop().time()) >= next_cleanup:
+                    await expire_delivery_attempts(pool, retention)
+                    next_cleanup = now + 3600
+        except Exception:
+            log.exception("collab_poll_failed", extra={"event": "collab_poll_failed"})
+        await asyncio.sleep(interval)

@@ -1,0 +1,20 @@
+# Free-threaded (cp314t) image smoke build, manual runs only (plan 194 S1): it fails until psycopg ships a
+# cp314t build (plan 191 Q4), and returns to ci.yml once it passes.
+name: free-threaded
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  free-threaded-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5  # v4.3.1
+        with:
+          persist-credentials: false
+      - name: Build free-threaded image
+        run: docker buildx bake -f docker-bake.hcl core-api-runtime-ft

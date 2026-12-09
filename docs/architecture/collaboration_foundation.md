@@ -26,9 +26,9 @@ The subsystem was originally tracked as "Collaboration Core" in early planning, 
 ┌─────────────────────────┐  ┌────────────────────────────┐
 │   dibaso_collaboration   │  │   collab schema (Postgres) │
 │   (shared library)       │  │   10 tables + RLS          │
-│   models, contracts,     │  │   Alembic 0003             │
+│   models, contracts,     │  │   Alembic 0003, 0017       │
 │   services, repository,  │  └────────────────────────────┘
-│   authorization, events, │
+│   authorization,         │
 │   selectors, sse         │
 └──────────┬───────────────┘
            │

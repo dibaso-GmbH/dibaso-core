@@ -62,5 +62,6 @@ Before cutting a production release:
 
 ## CI smoke test requirement
 
-At least one free-threaded image path MUST be built in CI (`core-api-runtime-ft`).
+The free-threaded image path (`core-api-runtime-ft`) is built by `.github/workflows/free-threaded.yml`, started by hand
+until psycopg ships a cp314t build; it then returns to every PR run.
 This is currently a smoke-build target, not a full runtime qualification.

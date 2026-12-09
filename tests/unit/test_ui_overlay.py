@@ -2,11 +2,7 @@
 
 from __future__ import annotations
 
-from dibaso_ui_runtime.ui_overlay import (
-    UiDiffOverlay,
-    card_form_for_entity,
-    entity_for_card_form,
-)
+from dibaso_ui_runtime.ui_overlay import UiDiffOverlay
 
 
 def _base_card_view() -> dict:
@@ -41,12 +37,6 @@ def _bank_tab_diff() -> dict:
             },
         },
     }
-
-
-def test_form_entity_mapping_roundtrip() -> None:
-    assert card_form_for_entity("customer") == "customer_detail"
-    assert entity_for_card_form("customer_detail") == "customer"
-    assert entity_for_card_form("not_a_form") is None
 
 
 def test_add_tab_folds_tab_into_card_view() -> None:

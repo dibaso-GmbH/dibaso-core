@@ -1,7 +1,7 @@
 # @dibaso/formatting
 
 **Audience:** humans and AI agents  
-**Last reviewed:** 2026-05-28
+**Last reviewed:** 2026-12-08
 
 ## Purpose
 Safe formatting and presentation-rule helpers for list/card rendering.
@@ -12,6 +12,10 @@ Safe formatting and presentation-rule helpers for list/card rendering.
 - avoid arbitrary script execution in the browser layer
 
 ## Public surface
+- `buildCellClassRules(rules)`: AG Grid `cellClassRules` from `FormattingRule[]`.
+- `matchingInlineStyle(rules, row)`: merged inline style of the rules that match a row.
+- Rule expressions are `field op value` comparisons (`== != > < >= <=`) with no eval.
+- `formatDate(iso, locale)` and `formatDateTime(iso, locale)`: `Intl.DateTimeFormat` with the active locale. Use them instead of `toLocaleString()`.
 - this package should expose a small, stable API for the rest of the repo
 - if a change is user-visible or contract-visible, update this README and the relevant tests
 

@@ -79,6 +79,12 @@
   "EC_CLIENT_NOT_INITIALIZED": "Enterprise Core client is not initialized.",
   "EC_DOCUMENT_NOT_FOUND": "Document {document_id} not found.",
 
+  "COLLAB_THREAD_NOT_FOUND": "Thread {thread_id} was not found.",
+  "COLLAB_SCOPE_DENIED": "Content with visibility {scope} is not available to this principal.",
+  "COLLAB_SCOPE_WIDER_THAN_RESOURCE": "Visibility {scope} is wider than visibility {resource_scope} of resource {resource_urn}.",
+  "COLLAB_MENTION_DENIED": "External principal {principal_id} cannot be mentioned in content with visibility {scope}.",
+  "COLLAB_SELECTOR_INVALID": "Selector {selector_type} has a missing or invalid field {field}.",
+
   "WF_INVALID_DEFINITION": "Invalid workflow definition: {detail}",
   "WF_DEFINITION_CONFLICT": "Workflow definition with this slug and version already exists.",
   "WF_DEFINITION_NOT_FOUND": "No enabled workflow definition for slug '{slug}'.",
