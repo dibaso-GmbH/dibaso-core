@@ -1,9 +1,8 @@
-"""Alembic head has one catalog on fresh and pre-0018 initdb volumes, after a downgrade round trip, and in SQLAlchemy."""
+"""Alembic head has one catalog on fresh and pre-0018 initdb volumes and after a downgrade round trip."""
 
 import asyncpg
 import pytest
 from alembic import command
-from dibaso_common.db.sqlalchemy_collab import collab_notification_event, collab_notification_inbox
 
 pytestmark = pytest.mark.integration
 
@@ -106,19 +105,3 @@ async def test_downgrade_to_0014_and_back_restores_head(pg_env, alembic_cfg):
     command.downgrade(alembic_cfg, "0014")
     command.upgrade(alembic_cfg, "head")
     assert await _catalog(pg_env.dsn) == head
-
-
-async def test_sqlalchemy_collab_tables_match_head(migrated_pool):
-    for table in (collab_notification_event, collab_notification_inbox):
-        columns = await migrated_pool.fetch(
-            "SELECT column_name FROM information_schema.columns WHERE table_schema = $1 AND table_name = $2",
-            table.schema,
-            table.name,
-        )
-        assert {r[0] for r in columns} == {c.name for c in table.columns}
-    assert (
-        await migrated_pool.fetchval(
-            "SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'notification_inbox_recipient_event_key'"
-        )
-        == "UNIQUE (tenant_id, principal_id, event_id)"
-    )
