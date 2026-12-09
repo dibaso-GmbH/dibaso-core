@@ -14,23 +14,23 @@
       "observability_ai_runtime",
       "ux_ui_performance"
     ],
-    "files_scanned_count": 664,
-    "tools_extracted_count": 252,
+    "files_scanned_count": 667,
+    "tools_extracted_count": 255,
     "tools_rejected_count": 4,
     "tools_flagged_count": 5,
-    "schemas_emitted_count": 257
+    "schemas_emitted_count": 260
   },
   "phase_summary": {
-    "phase_implemented": 257
+    "phase_implemented": 260
   },
   "scope_summary": {
-    "public_framework": 215,
+    "public_framework": 218,
     "public_example": 37,
     "public_contract": 5
   },
   "confidence_summary": {
-    "high": 123,
-    "medium": 120,
+    "high": 124,
+    "medium": 122,
     "low": 14
   },
   "stale_excluded": [
@@ -72,6 +72,7 @@
     "apps/core_api/alembic/versions/0021_street_alias.py",
     "apps/core_api/alembic/versions/0022_einvoice.py",
     "apps/core_api/alembic/versions/0023_organization_name_trgm.py",
+    "apps/core_api/alembic/versions/0024_tenant_setting.py",
     "apps/core_api/alembic/versions/20260226_0001_add_notes_to_customer_profile_ext.py",
     "apps/core_api/alembic/versions/20260226_0002_add_linkedin_profile_url_to_customer_profile_ext.py",
     "apps/core_api/alembic/versions/20260226_0003_create_party_bank_accounts_tables.py",
@@ -81,6 +82,7 @@
     "apps/core_api/src/core_api/push_api.py",
     "apps/core_api/src/core_api/seed_demo.py",
     "apps/core_api/src/core_api/settings_api.py",
+    "apps/core_api/src/core_api/tenant_settings_api.py",
     "apps/core_api/src/core_api/workflow_api.py",
     "apps/edge_gateway/AGENT_CHECKLIST.md",
     "apps/edge_gateway/Dockerfile",
@@ -480,6 +482,7 @@
     "libs/dibaso_common/src/dibaso_common/service_availability/probe.py",
     "libs/dibaso_common/src/dibaso_common/service_availability/registry.py",
     "libs/dibaso_common/src/dibaso_common/settings.py",
+    "libs/dibaso_common/src/dibaso_common/tenant_settings.py",
     "libs/dibaso_common/src/dibaso_common/ui_messages/__init__.py",
     "libs/dibaso_composition/AGENT_CHECKLIST.md",
     "libs/dibaso_composition/README.md",
@@ -758,7 +761,7 @@
     }
   ],
   "catalog_summary": {
-    "tools": 257,
+    "tools": 260,
     "components": 47,
     "resources": 101,
     "prompts": 6

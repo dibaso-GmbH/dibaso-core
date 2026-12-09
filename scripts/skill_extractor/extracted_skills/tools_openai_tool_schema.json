@@ -108,7 +108,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/main.py",
-      "line_number": "172",
+      "line_number": "176",
       "kind": "fastapi_route"
     }
   },
@@ -136,7 +136,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/main.py",
-      "line_number": "191",
+      "line_number": "195",
       "kind": "fastapi_route"
     }
   },
@@ -157,7 +157,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/main.py",
-      "line_number": "222",
+      "line_number": "226",
       "kind": "fastapi_route"
     }
   },
@@ -190,7 +190,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/main.py",
-      "line_number": "273",
+      "line_number": "277",
       "kind": "fastapi_route"
     }
   },
@@ -1485,6 +1485,94 @@
   {
     "type": "function",
     "function": {
+      "name": "doc_enforcer__core_api__tenant_settings_api__TenantSettingValue",
+      "description": "[Data Model \u2014 1 fields]",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "description": "Type: Any"
+          }
+        },
+        "required": [
+          "value"
+        ]
+      }
+    },
+    "metadata": {
+      "implementation_status": "implemented",
+      "phase_status": "phase_implemented",
+      "scope": "public_framework",
+      "confidence": "high",
+      "source_file": "apps/core_api/src/core_api/tenant_settings_api.py",
+      "line_number": "25",
+      "kind": "pydantic_model"
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "doc_enforcer__core_api__tenant_settings_api__get_tenant_setting",
+      "description": "[GET /{key}]",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "Type: str"
+          }
+        },
+        "required": [
+          "key"
+        ]
+      }
+    },
+    "metadata": {
+      "implementation_status": "implemented",
+      "phase_status": "phase_implemented",
+      "scope": "public_framework",
+      "confidence": "medium",
+      "source_file": "apps/core_api/src/core_api/tenant_settings_api.py",
+      "line_number": "36",
+      "kind": "fastapi_route"
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "doc_enforcer__core_api__tenant_settings_api__put_tenant_setting",
+      "description": "[PUT /{key}]",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "Type: str"
+          },
+          "body": {
+            "type": "object",
+            "description": "Type: TenantSettingValue"
+          }
+        },
+        "required": [
+          "key",
+          "body"
+        ]
+      }
+    },
+    "metadata": {
+      "implementation_status": "implemented",
+      "phase_status": "phase_implemented",
+      "scope": "public_framework",
+      "confidence": "medium",
+      "source_file": "apps/core_api/src/core_api/tenant_settings_api.py",
+      "line_number": "43",
+      "kind": "fastapi_route"
+    }
+  },
+  {
+    "type": "function",
+    "function": {
       "name": "doc_enforcer__core_api__workflow_api__list_workflows",
       "description": "[GET /workflows]",
       "parameters": {
@@ -1803,7 +1891,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/workflow_api.py",
-      "line_number": "341",
+      "line_number": "315",
       "kind": "fastapi_route"
     }
   },
@@ -1835,7 +1923,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "apps/core_api/src/core_api/workflow_api.py",
-      "line_number": "390",
+      "line_number": "364",
       "kind": "fastapi_route"
     }
   },
@@ -3987,7 +4075,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_einvoice/src/dibaso_einvoice/inbound.py",
-      "line_number": "78",
+      "line_number": "86",
       "kind": "fastapi_route"
     }
   },
@@ -4015,7 +4103,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_einvoice/src/dibaso_einvoice/inbound.py",
-      "line_number": "83",
+      "line_number": "91",
       "kind": "fastapi_route"
     }
   },

@@ -15,8 +15,9 @@ Guard rails for e-invoices (plan 198).
 - `einvoice.document` and `einvoice.event` stay append-only: no UPDATE or DELETE grant, no code
   that changes a stored row; a new state is a new event. Schema changes go to an Alembic migration
   and `infra/postgres/initdb/05_einvoice.sql` alike.
-- Never import `dibaso_examples`; the supplier match reads `mdm.organization` by SQL until the
-  party package leaves the examples (plan 195 B1).
+- Never import `dibaso_examples`; supplier matching goes through `dibaso_party`.
+- A review decision reaches the run only through `dibaso_workflows.control` (`approve_task`,
+  `reject_task`, `submit_task`), which hold the four-eyes check; never complete a review task by SQL.
 - Never edit a KoSIT test-suite file in `tests/fixtures/einvoice/kosit/`; new cases are variants
   in the test module or new hand-made files whose validator result is recorded.
 

@@ -31,9 +31,16 @@ append-only archive. CII / ZUGFeRD, issuing, DATEV export and bank matching foll
   `tenant_admin`: `POST /v1/einvoice/inbound` (raw XML), `GET /v1/einvoice/documents/{id}`. System
   steps (`STEPS`, registered by `job_worker`): `einvoice.validate` (validator at
   `DIBASO_KOSIT_VALIDATOR_URL`, default `http://kosit-validator:8080`), `einvoice.match_supplier`
-  (exactly one `mdm.organization` with the seller VAT ID), `einvoice.decide`. A valid invoice of a
-  known supplier is accepted; any other waits for an `accounts_payable` review. Validation and
-  decision are rows of `einvoice.event`; the runtime roles may only SELECT and INSERT both tables.
+  (`dibaso_party.organizations.find_organizations` on the seller's name, VAT ID and address),
+  `einvoice.decide`. A valid invoice with exactly one matching supplier is accepted; any other
+  waits for an `accounts_payable` form review whose output is `decision` (`accept` or `reject`),
+  `supplier_party_id` (a party id, or `new` to create the supplier from the seller) and `reason`.
+  Validation and decision are rows of `einvoice.event`; the runtime roles may only SELECT and
+  INSERT both tables.
+- **Self-approval** (`SETTINGS`): tenant setting `einvoice-inbound.allow_self_approval`, default
+  `false`. While false, the uploader cannot decide the review (`WF_APPROVAL_SELF_APPROVAL_FORBIDDEN`);
+  it is read when the run starts. Tenant admins change it through `PUT /v1/tenant/settings/{key}`,
+  which writes an audit event.
 - **Input safety** (`detect.py`): oversize input, DOCTYPE and entity declarations (defusedxml) are
   refused; CII, ZUGFeRD / Factur-X XML and PDF are recognised and refused until their reader exists.
   Errors are `AppError` codes `EINVOICE_*`.
@@ -47,5 +54,6 @@ file; faulty variants of the hand-made invoices must give the validator's verdic
 
 `tests/integration/test_einvoice_validator.py` builds `infra/kosit`, requires the recorded verdict
 for every fixture from the live validator, and checks a rejection and both fault codes.
-`tests/integration/test_einvoice_inbound.py` runs receipt, validation, supplier match, review
-approval and rejection against that container and proves `dibaso_app` cannot change the archive.
+`tests/integration/test_einvoice_inbound.py` runs receipt, validation, supplier match (VAT ID,
+spelling variant, near match, new supplier), rejection and the self-approval setting against that
+container and proves `dibaso_app` cannot change the archive.

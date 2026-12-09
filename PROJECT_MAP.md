@@ -52,6 +52,7 @@ Auto-generated AST-derived index of every Python module. Run
 - **`0021_street_alias.py`** — mdm.street_alias: steward-approved street spellings per tenant (plan 192 P6)
 - **`0022_einvoice.py`** — einvoice.document and einvoice.event: the append-only e-invoice archive (plan 198 E1a)
 - **`0023_organization_name_trgm.py`** — Trigram index on mdm.organization.legal_name_key for supplier match candidates (plan 200 P2)
+- **`0024_tenant_setting.py`** — platform.tenant_setting: one JSON value per tenant and key, changed by tenant admins (plan 200 P4)
 - **`20260226_0001_add_notes_to_customer_profile_ext.py`** — add notes column to mdm.customer_profile_ext
 - **`20260226_0002_add_linkedin_profile_url_to_customer_profile_ext.py`** — add linkedin_profile_url column to mdm.customer_profile_ext
 - **`20260226_0003_create_party_bank_accounts_tables.py`** — create party bank accounts tables
@@ -64,6 +65,7 @@ Auto-generated AST-derived index of every Python module. Run
 - **`push_api.py`** — Web push subscription and test-notification routes for the current principal.
 - **`seed_demo.py`** — Migrator step: apply each example capsule's idempotent ``artifacts.demo_seed`` SQL when
 - **`settings_api.py`** — Current-user settings routes: preferences, password reset and email change via Keycloak.
+- **`tenant_settings_api.py`** — Tenant settings routes (plan 200 P4): tenant admins read and change the settings the domain packages declare.
 - **`workflow_api.py`** — Workflow REST routes: definitions, runs and task actions over ``dibaso_workflows.control``.
 
 ## `apps/core_api/tests`
@@ -74,6 +76,7 @@ Auto-generated AST-derived index of every Python module. Run
 - **`test_push_api.py`** — Defines: FakeConn, _dev_auth, test_public_key_endpoint_reports_disabled_without_vapid, test_register_push_subscription_persists_current_principal_subscription, test_send_test_push_notification_deletes_expired_subscriptions
 - **`test_robot_callback_signature.py`** — Robot callbacks without a configured secret are accepted in dev auth mode only.
 - **`test_settings_api.py`** — Defines: FakeConn, FakeAdmin, _dev_auth, _reset_settings_state, test_get_settings_returns_profile_and_preferences
+- **`test_tenant_settings_api.py`** — Tenant settings routes (plan 200 P4): only declared keys, only their type, only tenant admins.
 
 ## `apps/edge_gateway/src/edge_gateway`
 
@@ -176,6 +179,7 @@ Auto-generated AST-derived index of every Python module. Run
 - **`phonetic.py`** — Phonetic encoders (Soundex, Metaphone, Cologne) backed by Rust, with Python fallbacks as the parity oracle.
 - **`responses.py`** — Default FastAPI response class; FastAPI >= 0.111 serialises via Pydantic, so ORJSONResponse is not needed.
 - **`settings.py`** — Settings lookup: environment variable first, then ``settings.toml`` (read once per process), then the default.
+- **`tenant_settings.py`** — Tenant settings (plan 200 P4): one JSON value per tenant and key in platform.tenant_setting; every change is audited.
 
 ## `libs/dibaso_common/src/dibaso_common/db`
 
@@ -332,7 +336,7 @@ Auto-generated AST-derived index of every Python module. Run
 - **`__init__.py`** — E-invoice formats (plan 198): decode an inbound XRechnung (UBL) into the EN 16931 model with plausibility findings.
 - **`checks.py`** — Plausibility checks on the decoded invoice.
 - **`detect.py`** — Safe parsing and format recognition of an inbound e-invoice: XRechnung UBL Invoice and CreditNote, also inside a Peppol SBDH envelope; CII and PDF are recognised and refused.
-- **`inbound.py`** — Inbound e-invoices (plan 198 E1a): receipt into the append-only archive, its routes and the einvoice-inbound system steps.
+- **`inbound.py`** — Inbound e-invoices (plan 198 E1a, plan 200 P3/P4): receipt into the append-only archive, its routes and the einvoice-inbound system steps.
 - **`model.py`** — Pydantic model of an XRechnung invoice (EN 16931 semantic model + XRechnung 3.0 extension).
 - **`payment_terms.py`** — BT-20 Zahlungsbedingungen: Skonto lines in the XRechnung syntax (BR-DE-18).
 - **`ubl.py`** — Reader for XRechnung in UBL 2.1 syntax (Invoice and CreditNote).
@@ -566,7 +570,7 @@ Auto-generated AST-derived index of every Python module. Run
 - **`test_customer_notes_extension_migration.py`** — Defines: test_customer_notes_example_includes_real_alembic_revision
 - **`test_customer_ui_plugin.py`** — Integration tests for the customer_ui_plugin against a live DB.
 - **`test_customer_vendor_bank_accounts_extension_migration.py`** — Defines: test_customer_vendor_bank_accounts_example_includes_real_alembic_revision
-- **`test_einvoice_inbound.py`** — Inbound e-invoice receipt (plan 198 E1a): archive once, KoSIT validation, supplier match by VAT ID, review, and an archive the app role cannot change.
+- **`test_einvoice_inbound.py`** — Inbound e-invoice receipt (plans 198 E1a, 200): archive once, KoSIT validation, supplier match, the supplier review, the self-approval setting, and an archive the app role cannot change.
 - **`test_einvoice_validator.py`** — KoSIT validator container (infra/kosit) through dibaso_einvoice.validate: the recorded verdicts of the test suite hold live, a missing buyer reference is rejected, faults are AppErrors.
 - **`test_enterprise_core_capabilities.py`** — Integration tests — capability probe and ServiceRegistry.
 - **`test_enterprise_core_graceful_degradation.py`** — Integration tests — graceful degradation when Enterprise Core is unavailable.
