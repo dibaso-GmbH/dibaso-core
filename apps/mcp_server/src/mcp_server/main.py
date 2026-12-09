@@ -35,7 +35,8 @@ from dibaso_examples.rust_hooks import (
 )
 from dibaso_workflows import control as workflow_control
 from dibaso_workflows.contracts.statuses import TaskStatus
-from mcp.server.fastmcp import Context, FastMCP
+from mcp.server.mcpserver import Context, MCPServer
+from mcp.server.transport_security import TransportSecuritySettings
 from starlette.applications import Starlette
 from starlette.middleware import Middleware
 from starlette.requests import Request as StarletteRequest
@@ -46,10 +47,12 @@ SERVICE_NAME = "mcp-server"
 MCP_TASK_APPROVAL_SETTING = "DIBASO_MCP_ALLOW_TASK_APPROVAL"
 _MCP_APPROVER_PRINCIPAL_TYPES = frozenset({"HUMAN"})
 
-mcp = FastMCP("dibaso-mvp", stateless_http=True, json_response=True)
-mcp.settings.transport_security.allowed_hosts += [
-    h.strip() for h in get_setting("DIBASO_ALLOWED_HOSTS", "").split(",") if h.strip()
-]
+mcp = MCPServer("dibaso-mvp")
+_transport_security = TransportSecuritySettings(
+    allowed_hosts=["127.0.0.1:*", "localhost:*", "[::1]:*"]
+    + [h.strip() for h in get_setting("DIBASO_ALLOWED_HOSTS", "").split(",") if h.strip()],
+    allowed_origins=["http://127.0.0.1:*", "http://localhost:*", "http://[::1]:*"],
+)
 _pool = None
 
 
@@ -607,7 +610,12 @@ asgi_app = Starlette(
     routes=[
         Route("/health", health),
         Route("/metrics", metrics),
-        Mount("/", mcp.streamable_http_app()),
+        Mount(
+            "/",
+            mcp.streamable_http_app(
+                json_response=True, stateless_http=True, transport_security=_transport_security
+            ),
+        ),
     ],
     middleware=[Middleware(RequestContextMiddleware, service_name=SERVICE_NAME)],
     lifespan=lifespan,
