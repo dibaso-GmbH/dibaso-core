@@ -22,7 +22,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from dibaso_common.observability import log_call
+from dibaso_common.observability import log_call, record_hitl_request
 from dibaso_common.security.security_context import SecurityContext
 
 from dibaso_workflows.contracts.statuses import SourceKind, TaskStatus
@@ -56,5 +56,10 @@ class HumanFormExecutor(TaskExecutor):
                         "auto": True,
                     }
                 )
+            record_hitl_request(
+                service="dibaso-workflows",
+                kind="workflow_task",
+                status=TaskStatus.WAITING_APPROVAL.value,
+            )
             return ExecutorResult(waiting_status=TaskStatus.WAITING_APPROVAL.value)
         return ExecutorResult(waiting_status=TaskStatus.WAITING_INPUT.value)
