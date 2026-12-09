@@ -23,6 +23,7 @@ async def test_run_spec_is_fully_locked_down():
     register_shell_tool(runner)
     await invoke_agent_tool(
         "shell.run",
+        node="n",
         arguments={"command": "echo", "args": ["hi"]},
         tenant_id="t1",
         ctx=None,
@@ -49,6 +50,7 @@ async def test_missing_runsc_fails_closed():
     with pytest.raises(AppError, match="WF_AGENT_SHELL_SANDBOX_FAILED"):
         await invoke_agent_tool(
             "shell.run",
+            node="n",
             arguments={"command": "echo", "args": ["hi"]},
             tenant_id="t1",
             ctx=None,

@@ -105,7 +105,7 @@ The **deterministic zone** (everything inside the dashed box on the diagram abov
 | `executors/`                            | Per-`task_kind` executors (`human_form`, `ai_step`, `system_step`, `agent_tool`, `robot_call`, `external_call`). `get_executor()` raises `AppError("WF_UNKNOWN_TASK_KIND")` for an unregistered kind; the compiler rejects kinds outside `NATIVE_SUPPORTED_TASK_KINDS` with `WF_TASK_KIND_UNSUPPORTED`. |
 | `notifications.py`                      | Indirection to `dibaso_collaboration` — no direct push/email                                     |
 | `launcher.py`                           | `start_workflow_run()`: the single run-start path (definition lookup, idempotency, root task envelope, `RUN_STARTED`) |
-| `control.py`                            | Control-plane operations shared by every surface (core_api REST **and** the MCP server): `start_run` (launcher + collab thread), `approve_task` (segregation of duties, decision record, resume), `rewind_run`, `resume_run`, `recompute_run_status`. Surface-specific policy, such as the MCP approval opt-in ([mcp_task_approval_gate.md](../../docs/architecture/mcp_task_approval_gate.md)), stays in the surface. |
+| `control.py`                            | Control-plane operations shared by every surface (core_api REST **and** the MCP server): `start_run` (launcher + collab thread), `approve_task` (segregation of duties, decision record, resume), `reject_task`, `rewind_run`, `resume_run`, `materialize_run`, `recompute_run_status`. Surface-specific policy, such as the MCP approval opt-in ([mcp_task_approval_gate.md](../../docs/architecture/mcp_task_approval_gate.md)), stays in the surface. |
 
 ---
 
@@ -117,7 +117,7 @@ The four files listed in `_sandbox_check.DETERMINISTIC_ZONE_FILES` are the **int
 - **Forbidden calls**: `datetime.now`, `datetime.utcnow`, `time.time`, `time.monotonic`, `time.perf_counter`, `uuid.uuid4`, `uuid.uuid1`, `os.urandom`.
 - **Forbidden builtins**: `open`, `input`.
 
-These are checked by `scan_deterministic_zone()`, wired into `tests/unit/test_runtime_deterministic_zone_lint.py`. A violation fails CI.
+These are checked by `scan_deterministic_zone()`, wired into `tests/unit/test_workflow_native_hardening.py`. A violation fails CI.
 
 If you need *time* in the interpreter, take a `Clock` parameter. If you need *jitter*, take a `JitterSource`. The scheduler injects production implementations; tests and the replayer inject `FrozenClock`/`FixedJitter`.
 
@@ -200,7 +200,7 @@ Runs pinned to v1 see `legacy_path()` forever; new runs (pinned to v2 at compile
 
 ## Operations
 
-- **Heartbeats**: long-running activities call `heartbeat_task_attempt(...)` periodically; `sweep_stuck_heartbeats(...)` recovers attempts whose worker died.
+- **Heartbeats**: `start_task_attempt` stamps the first heartbeat and the job worker calls `heartbeat_task_attempt(...)` every `DIBASO_WF_HEARTBEAT_SECONDS` (30) while an executor runs; its timeout sweeper calls `sweep_stuck_heartbeats(...)`, which fails the attempt after 300 s of silence and fails or retries the task with `WF_HEARTBEAT_TIMEOUT`.
 - **Visibility**: `biz_workflow_run` carries `source_engine` (`'native'` / `'temporal'`), `runtime`, `interpreter_version`, plus indexes on `(tenant_id, status)` and `(tenant_id, started_at)`.
 - **Payload policy**: `assert_no_secrets(payload)` rejects forbidden keys (`password`, `api_key`, `bearer_token`, …). `assert_payload_size(payload, limit_bytes=…)` enforces a 256 KiB inline cap by default.
 
@@ -213,14 +213,15 @@ The library expects a `workflow.*` schema with at least:
 - `biz_workflow_run`, `biz_task_instance`, `biz_task_attempt`, `biz_run_event`
 - Partial unique index `(tenant_id, run_id, event_key) WHERE event_key IS NOT NULL`
 - `source_engine`, `runtime`, `interpreter_version`, `cancellation_requested_at` columns on `biz_workflow_run`
-- `heartbeat_at` on `biz_task_attempt`
+- `last_heartbeat_at` and `heartbeat_timeout_seconds` on `biz_task_attempt`
 
 The full DDL lives in this repo's Alembic chain:
 
 - `apps/core_api/alembic/versions/0004_business_workflow_schema.py` — base schema.
 - `apps/core_api/alembic/versions/0008_native_workflow_engine_hardening.py` — hardening additions (event_key index, heartbeat columns, runtime attribution, cancellation, visibility indexes).
+- `apps/core_api/alembic/versions/0010_workflow_task_iteration.py` — `iteration` on `biz_task_instance` for loops and rewinds.
 
-Copy both into your target repo's migration chain when porting.
+Copy all three into your target repo's migration chain when porting.
 
 ---
 
@@ -260,11 +261,13 @@ Minimum set you need to copy:
 libs/dibaso_workflows/                          # the engine itself
 libs/dibaso_common/src/dibaso_common/errors.py  # AppError + resolve_message
 libs/dibaso_common/src/dibaso_common/locale/    # formatters & i18n loader
-libs/dibaso_common/src/dibaso_common/security.py  # SecurityContext + rls_connection
+libs/dibaso_common/src/dibaso_common/security/security_context.py  # SecurityContext
+libs/dibaso_common/src/dibaso_common/db/rls.py  # rls_connection
 libs/dibaso_common/src/dibaso_common/error_messages/{en,de}.json
 libs/dibaso_common/src/dibaso_common/ui_messages/{en,de}.json
 apps/core_api/alembic/versions/0004_business_workflow_schema.py
 apps/core_api/alembic/versions/0008_native_workflow_engine_hardening.py
+apps/core_api/alembic/versions/0010_workflow_task_iteration.py
 ```
 
 External Python dependencies (all permissively licensed):
@@ -274,11 +277,12 @@ asyncpg          # used by scheduler.py only
 pydantic >= 2    # contracts
 pyyaml           # DSL loader
 cel-python       # gateway condition evaluation (NEVER eval/exec)
+jsonschema       # agent tool and AI output validation
 ```
 
 Then:
 
-1. Apply both Alembic migrations to your Postgres.
+1. Apply the three Alembic migrations to your Postgres.
 2. Provide a `SecurityContext` (`tenant_id`, `principal`, `locale`) per request.
 3. Wire your job worker loop to call `claim_ready_tasks` → executor → `complete_task` / `fail_task` → `materialize_next_tasks` in a loop.
 4. Run `scan_deterministic_zone()` from your CI to enforce the interpreter boundary on any extension you add.

@@ -15,21 +15,21 @@
       "ux_ui_performance"
     ],
     "files_scanned_count": 642,
-    "tools_extracted_count": 248,
+    "tools_extracted_count": 247,
     "tools_rejected_count": 3,
     "tools_flagged_count": 5,
-    "schemas_emitted_count": 253
+    "schemas_emitted_count": 252
   },
   "phase_summary": {
-    "phase_implemented": 253
+    "phase_implemented": 252
   },
   "scope_summary": {
-    "public_framework": 211,
+    "public_framework": 210,
     "public_example": 37,
     "public_contract": 5
   },
   "confidence_summary": {
-    "high": 124,
+    "high": 123,
     "medium": 116,
     "low": 13
   },
@@ -731,7 +731,7 @@
     }
   ],
   "catalog_summary": {
-    "tools": 253,
+    "tools": 252,
     "components": 44,
     "resources": 97,
     "prompts": 6
