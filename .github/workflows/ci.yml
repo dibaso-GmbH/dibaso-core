@@ -1,7 +1,7 @@
 # CI orchestrator. The main ruleset requires ci-python / lint-and-tests, ci-python / integration-docker,
 # ci-frontend / frontend, ci-release-build / release-verify, rust-bindings, devel-taxonomy and lint-imports
-# (plus scan from security.yml); keep these job names. free-threaded-smoke is not required.
-# rust-bindings is advisory (continue-on-error); the lint-imports step is too, until .importlinter is fixed (plan 191 B).
+# (plus scan from security.yml); keep these job names. The free-threaded smoke build runs by hand (free-threaded.yml).
+# The lint-imports step is advisory (continue-on-error) until .importlinter is fixed (plan 191 B).
 name: ci
 
 on:
@@ -37,7 +37,6 @@ jobs:
   rust-bindings:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    continue-on-error: true
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5  # v4.3.1
         with:
@@ -59,16 +58,6 @@ jobs:
           python -m venv .venv
           cd libs/dibaso_rust_bindings
           maturin develop --release
-
-  free-threaded-smoke:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5  # v4.3.1
-        with:
-          persist-credentials: false
-      - name: Build free-threaded image
-        run: docker buildx bake -f docker-bake.hcl core-api-runtime-ft
 
   devel-taxonomy:
     runs-on: ubuntu-latest
