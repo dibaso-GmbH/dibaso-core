@@ -67,7 +67,7 @@
     "apps/core_api/alembic/versions/0014_reference_address_numbers.py",
     "apps/core_api/alembic/versions/0017_collab_fanout.py",
     "apps/core_api/alembic/versions/0018_rls_app_roles.py",
-    "apps/core_api/alembic/versions/0020_location_address_ref_checked_at.py",
+    "apps/core_api/alembic/versions/0019_bank_tables_rls.py",
     "apps/core_api/alembic/versions/20260226_0001_add_notes_to_customer_profile_ext.py",
     "apps/core_api/alembic/versions/20260226_0002_add_linkedin_profile_url_to_customer_profile_ext.py",
     "apps/core_api/alembic/versions/20260226_0003_create_party_bank_accounts_tables.py",
