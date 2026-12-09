@@ -4809,7 +4809,7 @@
       "scope": "public_example",
       "confidence": "high",
       "source_file": "libs/dibaso_examples/src/dibaso_examples/master_data.py",
-      "line_number": "46",
+      "line_number": "53",
       "kind": "pydantic_model"
     }
   },
@@ -4900,7 +4900,7 @@
       "scope": "public_example",
       "confidence": "high",
       "source_file": "libs/dibaso_examples/src/dibaso_examples/master_data.py",
-      "line_number": "55",
+      "line_number": "62",
       "kind": "pydantic_model"
     }
   },
@@ -4928,7 +4928,7 @@
       "scope": "public_example",
       "confidence": "medium",
       "source_file": "libs/dibaso_examples/src/dibaso_examples/master_data.py",
-      "line_number": "559",
+      "line_number": "683",
       "kind": "fastapi_route"
     }
   },
