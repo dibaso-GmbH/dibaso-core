@@ -60,7 +60,7 @@ pub fn metaphone(input: &str) -> String {
     let mut out = String::new();
     let mut i = match chars.as_slice() {
         ['A', 'E', ..] | ['G' | 'K' | 'P', 'N', ..] | ['W', 'R', ..] => 1,
-        ['X'] => {
+        ['X', ..] => {
             out.push('S');
             1
         }
@@ -203,7 +203,8 @@ mod tests {
             ("Ashcraft", "A261", "AXKRFT", "08732"),
             ("Thompson", "T512", "0MPSN", "26186"),
             ("Knight", "K523", "NFT", "4642"),
-            ("Xavier", "X160", "KSFR", "4837"),
+            ("Xavier", "X160", "SFR", "4837"),
+            ("Xaver", "X160", "SFR", "4837"),
             ("x", "X000", "S", "48"),
             ("Wachs", "W200", "WXS", "348"),
             ("Breschnew", "B625", "BRSXN", "17863"),

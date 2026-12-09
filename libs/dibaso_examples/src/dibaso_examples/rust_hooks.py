@@ -60,13 +60,13 @@ def _canonical_token(value: str) -> str:
 
 def _cologne_phonetic(name: str) -> str:
     """Cologne phonetic (Koelner Phonetik) code of a name."""
-    chars = [c for c in _strip_accents(name).upper() if c.isalpha()]
+    chars = "".join(c for c in _strip_accents(name).upper() if c.isascii() and c.isalpha())
     if not chars:
         return ""
+    padded = f" {chars} "
     codes: list[int] = []
     for i, ch in enumerate(chars):
-        prev_ch = chars[i - 1] if i > 0 else None
-        next_ch = chars[i + 1] if i + 1 < len(chars) else None
+        prev_ch, next_ch = padded[i], padded[i + 2]
         if ch in _COLOGNE_CODES:
             codes.append(_COLOGNE_CODES[ch])
         elif ch in "DT":
@@ -104,39 +104,12 @@ def _cologne_phonetic(name: str) -> str:
     return "".join(result) if result else "0"
 
 
+_TITLES = re.compile(
+    r"(?:(?:PROF|DR|MED|DIPL|ING|MAG|LIC|HERR|FRAU|HR|FR|MRS?|MS|MISS|MME)(?: |$))*"
+)
+
+
 class PythonFallbackNormalizer:
-    _TITLE_PREFIXES: tuple[str, ...] = (
-        "PROF. DR. MED.",
-        "PROF. DR.",
-        "DIPL.-ING.",
-        "PROF.",
-        "DR. MED.",
-        "DR.",
-        "MR.",
-        "MRS.",
-        "MS.",
-        "MISS",
-        "MR",
-        "MRS",
-        "MS",
-        "HERR",
-        "FRAU",
-    )
-
-    @staticmethod
-    def _strip_title(canonical_name: str) -> tuple[str, str]:
-        for prefix in PythonFallbackNormalizer._TITLE_PREFIXES:
-            if canonical_name.startswith(prefix):
-                rest = canonical_name[len(prefix) :]
-                if not rest or rest[0] == " ":
-                    return rest.strip(), prefix.rstrip(".")
-            no_dot = prefix.rstrip(".")
-            if no_dot and canonical_name.startswith(no_dot):
-                rest = canonical_name[len(no_dot) :]
-                if not rest or rest[0] in ". ":
-                    return rest.lstrip(".").strip(), no_dot
-        return canonical_name, ""
-
     def normalize(
         self,
         *,
@@ -148,7 +121,7 @@ class PythonFallbackNormalizer:
         last_name: str,
         place_aliases: dict[str, str] | None = None,
     ) -> ContactNormalization:
-        country_code = country_code.upper().strip()
+        country_code = _canonical_token(country_code)
         city_key = _canonical_token(city)
         street_key = _canonical_token(street_line)
         postal_key = _canonical_token(postal_code)
@@ -156,17 +129,20 @@ class PythonFallbackNormalizer:
         last_canon = _canonical_token(last_name)
         first_key = first_canon.replace(" ", "")
         last_key = last_canon.replace(" ", "")
-        if place_aliases:
-            city_key = place_aliases.get(f"{city_key}:{country_code}", city_key)
-
-        stripped, title = self._strip_title(f"{first_canon} {last_canon}")
-        *given_parts, surname_norm = stripped.split() or [""]
-        given_name_tokens = tuple(
-            NameToken(
-                token=t.rstrip("."), is_initial=len(t) == 1 or (len(t) == 2 and t.endswith("."))
-            )
-            for t in " ".join(given_parts).replace("-", " ").split()
+        city_key = next(
+            (
+                canonical.upper()
+                for alias, canonical in (place_aliases or {}).items()
+                if alias.upper() == f"{city_key}:{country_code}"
+            ),
+            city_key,
         )
+        full_name = f"{first_canon} {last_canon}".strip()
+        title = _TITLES.match(full_name).group()
+        name = full_name[len(title) :].split()
+        cut = max(0, len(name) - max(1, len(last_canon.split())))
+        surname_norm = " ".join(name[cut:])
+        given_name_tokens = tuple(NameToken(token=t, is_initial=len(t) == 1) for t in name[:cut])
         surname_cologne = _cologne_phonetic(surname_norm)
         full_name_key = f"{first_key}|{last_key}"
         return ContactNormalization(
@@ -190,7 +166,7 @@ class PythonFallbackNormalizer:
             surname_norm=surname_norm,
             given_names_norm=" ".join(t.token for t in given_name_tokens),
             given_name_tokens=given_name_tokens,
-            title=title,
+            title=title.strip(),
             surname_cologne=surname_cologne,
         )
 

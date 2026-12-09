@@ -154,7 +154,8 @@ async def customer_search(
         return _mcp_error("MCP_QUERY_EMPTY")
     sec = await _ctx_security(ctx, access_token)
     query_clean = query.strip()
-    surname = (_canonical_token(query_clean).split() or [""])[-1]
+    words = _canonical_token(query_clean).split()
+    surname = (words or [""])[-1]
     async with rls_connection(_pool, sec) as conn:
         rows = await conn.fetch(
             """
@@ -166,14 +167,14 @@ async def customer_search(
             LEFT JOIN mdm.location l ON l.tenant_id = pl.tenant_id AND l.location_id = pl.location_id
             WHERE p.tenant_id = auth.current_tenant_id()
               AND (
-                pe.surname_cologne = $1
+                pe.surname_cologne = ANY($1::text[])
                 OR pe.surname_dm && daitch_mokotoff($2)
                 OR l.city ILIKE '%' || $3 || '%'
               )
             ORDER BY score DESC NULLS LAST
             LIMIT 20
             """,
-            _cologne_phonetic(surname) if surname else "",
+            [_cologne_phonetic(" ".join(words[i:])) for i in range(len(words))],
             surname,
             query_clean,
         )
