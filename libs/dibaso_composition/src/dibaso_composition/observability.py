@@ -1,11 +1,4 @@
-"""Composition/activation observability — spans, metrics, and structured logging.
-
-Phase 2 observability for extension lifecycle events.  Does NOT duplicate
-Phase 1 HTTP/AI-runtime observability — only adds activation-specific
-instrumentation.
-"""
-
-from __future__ import annotations
+"""Composition/activation observability — spans, metrics, and structured logging."""
 
 import logging
 from collections.abc import Generator
@@ -21,9 +14,6 @@ from dibaso_common.observability import start_named_span
 
 logger = logging.getLogger(__name__)
 
-# ---------------------------------------------------------------------------
-# Prometheus metrics
-# ---------------------------------------------------------------------------
 
 ACTIVATION_ATTEMPTS_TOTAL = (
     Counter(
@@ -64,11 +54,6 @@ SUITE_RUN_DURATION_SECONDS = (
     if Histogram
     else None
 )
-
-
-# ---------------------------------------------------------------------------
-# Span helpers
-# ---------------------------------------------------------------------------
 
 
 @contextmanager
@@ -154,11 +139,6 @@ def plan_creation_span(
         yield
 
 
-# ---------------------------------------------------------------------------
-# Metric recording helpers
-# ---------------------------------------------------------------------------
-
-
 def record_activation_attempt(bundle_id: str, status: str) -> None:
     if ACTIVATION_ATTEMPTS_TOTAL:
         ACTIVATION_ATTEMPTS_TOTAL.labels(bundle_id=bundle_id, status=status).inc()
@@ -177,11 +157,6 @@ def record_activation_duration(bundle_id: str, duration: float) -> None:
 def record_suite_run_duration(bundle_id: str, duration: float) -> None:
     if SUITE_RUN_DURATION_SECONDS:
         SUITE_RUN_DURATION_SECONDS.labels(bundle_id=bundle_id).observe(duration)
-
-
-# ---------------------------------------------------------------------------
-# Structured logging helper
-# ---------------------------------------------------------------------------
 
 
 def log_activation_transition(

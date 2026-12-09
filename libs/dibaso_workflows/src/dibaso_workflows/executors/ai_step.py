@@ -27,11 +27,13 @@ Output_json shape:
 
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
 import os
 from typing import Any
 
+import jsonschema
 from dibaso_ai_runtime import (
     AIChatMessage,
     AIChatRequest,
@@ -71,49 +73,21 @@ def _extract_json(text: str) -> Any:
     """Best-effort JSON extraction. Tolerates ```json fences and surrounding prose."""
     s = text.strip()
     if s.startswith("```"):
-        # strip first fence line and trailing fence
         first_nl = s.find("\n")
         if first_nl != -1:
             s = s[first_nl + 1 :]
         if s.rstrip().endswith("```"):
             s = s.rstrip()[:-3]
     s = s.strip()
-    # try direct parse first
-    try:
+    with contextlib.suppress(json.JSONDecodeError):
         return json.loads(s)
-    except Exception:
-        pass
-    # try to find the largest {...} or [...] block
     for opener, closer in (("{", "}"), ("[", "]")):
         start = s.find(opener)
         end = s.rfind(closer)
         if start != -1 and end != -1 and end > start:
-            try:
+            with contextlib.suppress(json.JSONDecodeError):
                 return json.loads(s[start : end + 1])
-            except Exception:
-                continue
     raise ValueError("could not parse JSON from model output")
-
-
-def _validate_against_schema(data: Any, schema: dict[str, Any]) -> None:
-    """Validate ``data`` against a JSON Schema. Uses jsonschema if installed,
-    otherwise a minimal type/required check sufficient for the smoke test."""
-    try:
-        import jsonschema  # type: ignore
-
-        jsonschema.validate(instance=data, schema=schema)  # type: ignore[arg-type]
-        return
-    except ModuleNotFoundError:
-        pass
-    # Minimal fallback: type=object + required keys
-    if schema.get("type") == "object":
-        if not isinstance(data, dict):
-            raise ValueError(f"expected object, got {type(data).__name__}")
-        for key in schema.get("required", []):
-            if key not in data:
-                raise ValueError(f"missing required field: {key}")
-    elif schema.get("type") == "array" and not isinstance(data, list):
-        raise ValueError(f"expected array, got {type(data).__name__}")
 
 
 class AIStepExecutor(TaskExecutor):
@@ -212,7 +186,7 @@ class AIStepExecutor(TaskExecutor):
             # Structured-output path: parse + validate, repair if needed.
             try:
                 parsed = _extract_json(last_text)
-                _validate_against_schema(parsed, output_schema)
+                jsonschema.validate(instance=parsed, schema=output_schema)
             except Exception as exc:
                 last_validation_error = str(exc)
                 log.info(

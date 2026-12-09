@@ -22,5 +22,8 @@ ENV NODE_ENV=production
 ENV PORT=4173
 COPY --from=build /app/apps/ui_shell/build ./build
 RUN npm install --omit=dev @sveltejs/kit@3
+USER 10001:10001
+HEALTHCHECK --interval=5s --timeout=3s --start-period=30s --retries=5 \
+  CMD ["node", "-e", "fetch('http://localhost:4173/').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
 EXPOSE 4173
 CMD ["node", "build"]

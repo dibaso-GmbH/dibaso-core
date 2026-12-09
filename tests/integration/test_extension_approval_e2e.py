@@ -43,6 +43,11 @@ def _ctx(tenant_id: uuid.UUID, principal_id: uuid.UUID) -> SecurityContext:
     )
 
 
+@pytest.fixture(autouse=True)
+def _dev_mode(monkeypatch):
+    monkeypatch.setenv("DIBASO_EXTENSION_DEV_MODE", "1")
+
+
 def _task_kind(task: dict) -> str:
     ij = task.get("input_json") or {}
     if isinstance(ij, str):
@@ -168,8 +173,12 @@ async def test_good_path_approve_promotes_to_active(migrated_pool, monkeypatch):
             "WHERE a.activation_id=$1::uuid",
             activation_id,
         )
+        applied = await conn.fetchval(
+            "SELECT count(*) FROM platform.extension_migration_state WHERE status = 'APPLIED'"
+        )
     assert act["status"] == "ACTIVE"
     assert snap == 1
+    assert applied == 3
 
 
 @pytest.mark.integration

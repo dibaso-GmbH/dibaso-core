@@ -14,22 +14,22 @@
       "observability_ai_runtime",
       "ux_ui_performance"
     ],
-    "files_scanned_count": 646,
-    "tools_extracted_count": 248,
+    "files_scanned_count": 644,
+    "tools_extracted_count": 247,
     "tools_rejected_count": 3,
     "tools_flagged_count": 5,
-    "schemas_emitted_count": 253
+    "schemas_emitted_count": 252
   },
   "phase_summary": {
-    "phase_implemented": 253
+    "phase_implemented": 252
   },
   "scope_summary": {
-    "public_framework": 211,
+    "public_framework": 210,
     "public_example": 37,
     "public_contract": 5
   },
   "confidence_summary": {
-    "high": 124,
+    "high": 123,
     "medium": 116,
     "low": 13
   },
@@ -158,8 +158,7 @@
     "apps/ui_shell/src/routes/api/backend/agent/[...path]/+server.ts",
     "apps/ui_shell/src/routes/api/session/+server.ts",
     "apps/ui_shell/src/routes/login/+page.svelte",
-    "apps/ui_shell/src/service-worker/index.ts",
-    "apps/ui_shell/src/service-worker/tsconfig.json",
+    "apps/ui_shell/src/service-worker.ts",
     "apps/ui_shell/tsconfig.json",
     "apps/ui_shell/vite.config.ts",
     "compose/docker-compose.dev-fast.yml",
@@ -515,7 +514,6 @@
     "libs/dibaso_composition/src/dibaso_composition/preview/required_mode.py",
     "libs/dibaso_composition/src/dibaso_composition/preview/runner.py",
     "libs/dibaso_composition/src/dibaso_composition/registry.py",
-    "libs/dibaso_composition/src/dibaso_composition/rollback.py",
     "libs/dibaso_composition/src/dibaso_composition/runtime_loader.py",
     "libs/dibaso_composition/src/dibaso_composition/sandbox/__init__.py",
     "libs/dibaso_composition/src/dibaso_composition/sandbox/runner.py",
@@ -735,7 +733,7 @@
     }
   ],
   "catalog_summary": {
-    "tools": 253,
+    "tools": 252,
     "components": 44,
     "resources": 97,
     "prompts": 6

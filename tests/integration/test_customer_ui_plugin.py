@@ -83,3 +83,39 @@ async def test_customer_plugin_reader_lists_empty_tenant(
     reg = register_customer_ui_plugin(registry, pool=pg_pool)
     result = await reg.reader.list_records(ctx, {})
     assert result == {"rows": [], "total": 0}
+
+
+@pytest.mark.integration
+@pytest.mark.asyncio
+async def test_customer_plugin_patch_keeps_unpatched_name_and_rekeys_person(
+    pg_pool, tenant_seed, dev_auth_headers
+) -> None:
+    tenant_id = uuid.uuid4()
+    await tenant_seed(tenant_id)
+    headers = dev_auth_headers(tenant_id)
+    ctx = SecurityContext(
+        subject="test-subject",
+        tenant_id=tenant_id,
+        principal_id=uuid.UUID(headers["x-dibaso-principal-id"]),
+        principal_type="HUMAN",
+        roles=frozenset(headers["x-dibaso-roles"].split(",")),
+        claims={},
+    )
+    reg = register_customer_ui_plugin(EntityRegistry(), pool=pg_pool)
+    created = await reg.writer.create_record(
+        ctx, {"first_name": "Anna", "last_name": "Meier", "customer_no": "C-1"}
+    )
+    pk = str(created["party_id"])
+
+    patched = await reg.writer.patch_record(ctx, pk, {"last_name": "Muster"}, "")
+    assert (patched["first_name"], patched["last_name"]) == ("Anna", "Muster")
+
+    conn = await pg_pool.acquire()
+    try:
+        await conn.execute("SELECT set_config('app.tenant_id', $1, true)", str(tenant_id))
+        key = await conn.fetchval(
+            "SELECT full_name_key FROM mdm.person WHERE party_id = $1::uuid", pk
+        )
+    finally:
+        await pg_pool.release(conn)
+    assert key == "ANNA|MUSTER"

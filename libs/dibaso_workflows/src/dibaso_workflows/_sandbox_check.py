@@ -5,7 +5,7 @@ Enforces the Temporal-philosophy ``sandbox_determinism_rules`` import as a
 :data:`DETERMINISTIC_ZONE_FILES`) MUST NOT import or call any source of
 non-determinism. The check is plain AST scanning and ships as both a
 public helper (:func:`scan_deterministic_zone`) and a test
-(``tests/unit/test_runtime_deterministic_zone_lint.py``) so violations
+(``tests/unit/test_workflow_native_hardening.py``) so violations
 fail CI.
 
 See ``_devel/130_native_vs_temporal.yaml`` ->
