@@ -41,6 +41,24 @@ for the full discipline and how to format an entry.
 
 ## Entries
 
+### 2026-12-09 — Repo analysis and a new plan made on a local branch 181 commits behind main
+
+- **Author:** Claude session, caught by the same session before anything was pushed.
+- **Task:** Analyse how far the repo drifted from its mission and write the realignment plan (195).
+- **Artifact(s):** [_devel/195_mission_realignment.yaml](_devel/195_mission_realignment.yaml), first
+  written as `_devel/194_mission_realignment.yaml` on the stale checkout.
+- **What was wrong:** the analysis ran on the checked-out branch without a fetch. The summary given to
+  the user cited two root files and four agent_api endpoints that main no longer has, used line numbers
+  and counts from the old tree, and the plan took prefix 194, which main already uses.
+- **Why it happened:** the session-start git status was taken as the state of the repo; `_devel/` was
+  listed locally only, and "193 is reserved" came from a note instead of from `origin/main`.
+- **Impact if shipped:** a plan with a duplicate prefix (failing `devel-taxonomy` after rebase) and
+  public findings that cite code which no longer exists.
+- **What will be done better next time:** before analysing the repo or numbering a plan, `git fetch`
+  and compare with `origin/main` (`git rev-list --count HEAD..origin/main`); take plan prefixes and
+  evidence from `origin/main`, and work in a worktree from it when the checkout is behind.
+- **Repo guardrails added:** none yet — TODO: a pre-plan step in `docs/agents/PLATFORM.md` "Planning".
+
 ### 2026-12-09 — Agents left their worktrees, scratch output and disk usage behind
 
 - **Author:** human review (user), on a Claude session.
