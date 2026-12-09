@@ -218,7 +218,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/mcp_server/src/mcp_server/main.py",
-      "line_number": "100",
+      "line_number": "96",
       "kind": "mcp_tool"
     }
   },
@@ -239,7 +239,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/mcp_server/src/mcp_server/main.py",
-      "line_number": "121",
+      "line_number": "117",
       "kind": "mcp_tool"
     }
   },
@@ -267,7 +267,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "apps/mcp_server/src/mcp_server/main.py",
-      "line_number": "150",
+      "line_number": "146",
       "kind": "mcp_tool"
     }
   },
@@ -320,7 +320,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "apps/mcp_server/src/mcp_server/main.py",
-      "line_number": "203",
+      "line_number": "199",
       "kind": "mcp_tool"
     }
   },
@@ -373,7 +373,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "apps/mcp_server/src/mcp_server/main.py",
-      "line_number": "259",
+      "line_number": "255",
       "kind": "mcp_tool"
     }
   },
@@ -406,7 +406,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "apps/mcp_server/src/mcp_server/main.py",
-      "line_number": "322",
+      "line_number": "318",
       "kind": "mcp_tool"
     }
   },
@@ -454,7 +454,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "apps/mcp_server/src/mcp_server/main.py",
-      "line_number": "386",
+      "line_number": "382",
       "kind": "mcp_tool"
     }
   },
@@ -482,7 +482,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "apps/mcp_server/src/mcp_server/main.py",
-      "line_number": "423",
+      "line_number": "419",
       "kind": "mcp_tool"
     }
   },
@@ -503,7 +503,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "apps/mcp_server/src/mcp_server/main.py",
-      "line_number": "459",
+      "line_number": "455",
       "kind": "mcp_tool"
     }
   },
@@ -541,7 +541,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "apps/mcp_server/src/mcp_server/main.py",
-      "line_number": "485",
+      "line_number": "481",
       "kind": "mcp_tool"
     }
   },
@@ -584,7 +584,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "apps/mcp_server/src/mcp_server/main.py",
-      "line_number": "527",
+      "line_number": "523",
       "kind": "mcp_tool"
     }
   },
@@ -617,7 +617,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "apps/mcp_server/src/mcp_server/main.py",
-      "line_number": "557",
+      "line_number": "553",
       "kind": "mcp_tool"
     }
   },

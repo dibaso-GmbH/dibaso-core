@@ -65,6 +65,17 @@ for the full discipline and how to format an entry.
 #### Repo guardrails added
 - `tests/unit/test_query_introspection.py::TestSqlalchemyScan::test_every_classification_has_a_level` (a class without a level fails).
 
+### 2026-12-09 — claimed a four-eyes rule without reading the check
+
+- **Author:** Claude session.
+- **Task:** summarising plan 198 E1a (inbound e-invoice review) for the user.
+- **Artifact(s):** the E1a summary message; [control.py](libs/dibaso_workflows/src/dibaso_workflows/control.py) `enforce_distinct_approver`; [_devel/200_party_matching_and_self_approval.yaml](_devel/200_party_matching_and_self_approval.yaml) F2.
+- **What was wrong:** the summary said the engine forbids the uploader from approving their own review. The check applies only when the run input carries `require_distinct_approver: true`, which `einvoice-inbound` does not set, so self-approval was allowed.
+- **Why it happened:** the error code `WF_APPROVAL_SELF_APPROVAL_FORBIDDEN` and the call in `approve_task` were read as an unconditional rule; the early return on the flag was not read. The integration test used a different reviewer, so it never exercised the case.
+- **Impact if shipped:** the user would have planned a pilot around a control that did not exist.
+- **What will be done better next time:** before stating that a guard holds, read its function to the end and name the condition under which it applies; test the refused case, not only the allowed one.
+- **Repo guardrails added:** plan 200 P4 adds an integration test for both settings and for extension-approval.
+
 ### 2026-12-09 — Plan 197 proposed a scenario runner beside the workflow engine
 
 - **Author:** Claude session, caught by the user in the review of the plan.

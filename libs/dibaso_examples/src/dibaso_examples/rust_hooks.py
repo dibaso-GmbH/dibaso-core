@@ -1,12 +1,12 @@
-"""Contact normalization: Rust backend with a pure-Python fallback, Cologne phonetic and place aliases."""
+"""Contact normalization: Rust backend with a pure-Python fallback, and place aliases."""
 
 import hashlib
 import re
-import unicodedata
 from dataclasses import dataclass
 
 from dibaso_common.observability import log_call
 from dibaso_common.optional_deps import asyncpg
+from dibaso_party.text import canonical_token, cologne_phonetic
 
 
 @dataclass(frozen=True, slots=True)
@@ -34,76 +34,6 @@ class ContactNormalization:
     surname_cologne: str = ""
 
 
-_COLOGNE_CODES = {
-    ch: code
-    for chars, code in (
-        ("AEIOUJY", 0),
-        ("BP", 1),
-        ("FVW", 3),
-        ("GKQ", 4),
-        ("L", 5),
-        ("MN", 6),
-        ("R", 7),
-        ("SZ", 8),
-    )
-    for ch in chars
-}
-
-
-def _strip_accents(value: str) -> str:
-    return "".join(c for c in unicodedata.normalize("NFKD", value) if not unicodedata.combining(c))
-
-
-def _canonical_token(value: str) -> str:
-    return re.sub(r"[^A-Z0-9]+", " ", _strip_accents(value).upper()).strip()
-
-
-def _cologne_phonetic(name: str) -> str:
-    """Cologne phonetic (Koelner Phonetik) code of a name."""
-    chars = "".join(c for c in _strip_accents(name).upper() if c.isascii() and c.isalpha())
-    if not chars:
-        return ""
-    padded = f" {chars} "
-    codes: list[int] = []
-    for i, ch in enumerate(chars):
-        prev_ch, next_ch = padded[i], padded[i + 2]
-        if ch in _COLOGNE_CODES:
-            codes.append(_COLOGNE_CODES[ch])
-        elif ch in "DT":
-            codes.append(8 if next_ch in ("C", "S", "Z") else 2)
-        elif ch == "C":
-            if i == 0:
-                codes.append(4 if next_ch in "AHKLOQRUX" else 8)
-            elif prev_ch in "SZ":
-                codes.append(8)
-            else:
-                codes.append(4 if next_ch in "AHKOQUX" else 8)
-        elif ch == "X":
-            codes.append(48 if prev_ch not in ("C", "K", "Q") else 8)
-        else:
-            codes.append(255)
-    result: list[str] = []
-    prev_code = 255
-    for i, code in enumerate(codes):
-        if code == 255:
-            continue
-        if code == 48:
-            if prev_code != 4:
-                result.append("4")
-            if prev_code != 8:
-                result.append("8")
-            prev_code = 8
-            continue
-        if code == prev_code:
-            continue
-        if code == 0 and i > 0:
-            prev_code = code
-            continue
-        result.append(str(code))
-        prev_code = code
-    return "".join(result) if result else "0"
-
-
 _TITLES = re.compile(
     r"(?:(?:PROF|DR|MED|DIPL|ING|MAG|LIC|HERR|FRAU|HR|FR|MRS?|MS|MISS|MME)(?: |$))*"
 )
@@ -121,12 +51,12 @@ class PythonFallbackNormalizer:
         last_name: str,
         place_aliases: dict[str, str] | None = None,
     ) -> ContactNormalization:
-        country_code = _canonical_token(country_code)
-        city_key = _canonical_token(city)
-        street_key = _canonical_token(street_line)
-        postal_key = _canonical_token(postal_code)
-        first_canon = _canonical_token(first_name)
-        last_canon = _canonical_token(last_name)
+        country_code = canonical_token(country_code)
+        city_key = canonical_token(city)
+        street_key = canonical_token(street_line)
+        postal_key = canonical_token(postal_code)
+        first_canon = canonical_token(first_name)
+        last_canon = canonical_token(last_name)
         first_key = first_canon.replace(" ", "")
         last_key = last_canon.replace(" ", "")
         city_key = next(
@@ -143,7 +73,7 @@ class PythonFallbackNormalizer:
         cut = max(0, len(name) - max(1, len(last_canon.split())))
         surname_norm = " ".join(name[cut:])
         given_name_tokens = tuple(NameToken(token=t, is_initial=len(t) == 1) for t in name[:cut])
-        surname_cologne = _cologne_phonetic(surname_norm)
+        surname_cologne = cologne_phonetic(surname_norm)
         full_name_key = f"{first_key}|{last_key}"
         return ContactNormalization(
             country_code=country_code,

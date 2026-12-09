@@ -2,7 +2,7 @@
 
 This file indexes all `AGENT_CHECKLIST.md` files in the repository and summarizes what each one contains so agents can quickly locate the right checklist for a given component.
 
-**Generated:** 2026-12-09 17:10 UTC
+**Generated:** 2026-12-09 19:08 UTC
 
 ## Maintenance contract
 
@@ -10,7 +10,7 @@ This file indexes all `AGENT_CHECKLIST.md` files in the repository and summarize
 - Regenerate it whenever a `AGENT_CHECKLIST.md` is added, removed, renamed, or materially changed.
 - Recommended repo implementation: run this generator in a pre-commit hook and in CI, and fail the build if the generated file differs from the checked-in copy.
 
-**Indexed AGENT_CHECKLIST.md count:** 31
+**Indexed AGENT_CHECKLIST.md count:** 32
 
 ## Apps
 
@@ -160,6 +160,14 @@ This file indexes all `AGENT_CHECKLIST.md` files in the repository and summarize
 - **Key sections:** Purpose, Read before changing anything, Required outputs for non-trivial changes, Validation steps, Never do this, Related docs
 - **Use this file for:** shared library guide describing abstractions and intended consumers
 
+### [libs/dibaso_party/AGENT_CHECKLIST.md](libs/dibaso_party/AGENT_CHECKLIST.md)
+- **Title:** Agent Checklist — dibaso_party
+- **Audience:** AI agents first, humans second
+- **Last reviewed:** 2026-12-09
+- **Summary:** Guard rails for party matching (plan 200).
+- **Key sections:** Purpose, Stop conditions, Guardrails, See also
+- **Use this file for:** shared library guide describing abstractions and intended consumers
+
 ### [libs/dibaso_query_catalog/AGENT_CHECKLIST.md](libs/dibaso_query_catalog/AGENT_CHECKLIST.md)
 - **Title:** Agent Checklist — dibaso_query_catalog
 - **Audience:** AI agents first, humans second
@@ -270,7 +278,7 @@ This file indexes all `AGENT_CHECKLIST.md` files in the repository and summarize
 
 ## Metadata compliance
 
-All 31 files have the required metadata fields. ✅
+All 32 files have the required metadata fields. ✅
 ## Suggested automation
 
 1. Add this script as `scripts/generate_readme_index.py`.

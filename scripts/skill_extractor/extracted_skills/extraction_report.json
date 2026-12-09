@@ -14,7 +14,7 @@
       "observability_ai_runtime",
       "ux_ui_performance"
     ],
-    "files_scanned_count": 658,
+    "files_scanned_count": 662,
     "tools_extracted_count": 252,
     "tools_rejected_count": 4,
     "tools_flagged_count": 5,
@@ -558,11 +558,15 @@
     "libs/dibaso_examples/src/dibaso_examples/extensions_model.py",
     "libs/dibaso_examples/src/dibaso_examples/master_data.py",
     "libs/dibaso_examples/src/dibaso_examples/master_data_chat.py",
-    "libs/dibaso_examples/src/dibaso_examples/match_scoring.py",
     "libs/dibaso_examples/src/dibaso_examples/rust_hooks.py",
     "libs/dibaso_examples/src/dibaso_examples/session_api.py",
     "libs/dibaso_examples/src/dibaso_examples/sqlalchemy_models.py",
     "libs/dibaso_examples/src/dibaso_examples/ui_action_flows.py",
+    "libs/dibaso_party/AGENT_CHECKLIST.md",
+    "libs/dibaso_party/README.md",
+    "libs/dibaso_party/src/dibaso_party/__init__.py",
+    "libs/dibaso_party/src/dibaso_party/scoring.py",
+    "libs/dibaso_party/src/dibaso_party/text.py",
     "libs/dibaso_query_catalog/AGENT_CHECKLIST.md",
     "libs/dibaso_query_catalog/README.md",
     "libs/dibaso_query_catalog/src/dibaso_query_catalog/__init__.py",
@@ -753,8 +757,8 @@
   ],
   "catalog_summary": {
     "tools": 257,
-    "components": 46,
-    "resources": 99,
+    "components": 47,
+    "resources": 101,
     "prompts": 6
   }
 }

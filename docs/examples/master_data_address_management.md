@@ -74,7 +74,7 @@ The example explicitly exposes where a production-grade Rust implementation plug
 
 The normalization pipeline currently implements:
 
-- **Cologne Phonetic (Kölner Phonetik)** — inline implementation in both Rust (`cologne_phonetic()`) and Python (`_cologne_phonetic()`). Stored as `surname_cologne` with a btree index.
+- **Cologne Phonetic (Kölner Phonetik)** — inline implementation in both Rust (`cologne_phonetic()`) and Python (`dibaso_party.text.cologne_phonetic()`). Stored as `surname_cologne` with a btree index.
 - **Daitch-Mokotoff Soundex** — computed by a PostgreSQL trigger on `INSERT`/`UPDATE` of `surname_norm`. Stored as `surname_dm TEXT[]` with a GIN index.
 - **Double Metaphone** — computed by the same PostgreSQL trigger via `dmetaphone()` / `dmetaphone_alt()`.
 - **GeoNames Place Alias Resolver** — resolves place exonyms (Genf↔Genève, Hermannstadt↔Sibiu) via the `PlaceAliasResolver` trait backed by `semantic_place_alias` data.

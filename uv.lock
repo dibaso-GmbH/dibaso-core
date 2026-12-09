@@ -20,6 +20,7 @@ members = [
     "dibaso-examples",
     "dibaso-job-worker",
     "dibaso-mcp-server",
+    "dibaso-party",
     "dibaso-query-catalog",
     "dibaso-query-contracts",
     "dibaso-query-introspection",
@@ -749,6 +750,7 @@ dependencies = [
     { name = "dibaso-address" },
     { name = "dibaso-common" },
     { name = "dibaso-composition" },
+    { name = "dibaso-party" },
     { name = "dibaso-ui-runtime" },
     { name = "dibaso-workflows" },
     { name = "fastapi" },
@@ -767,6 +769,7 @@ requires-dist = [
     { name = "dibaso-address", editable = "libs/dibaso_address" },
     { name = "dibaso-common", editable = "libs/dibaso_common" },
     { name = "dibaso-composition", editable = "libs/dibaso_composition" },
+    { name = "dibaso-party", editable = "libs/dibaso_party" },
     { name = "dibaso-rust-bindings", marker = "extra == 'rust'", editable = "libs/dibaso_rust_bindings" },
     { name = "dibaso-ui-runtime", editable = "libs/dibaso_ui_runtime" },
     { name = "dibaso-workflows", editable = "libs/dibaso_workflows" },
@@ -815,6 +818,7 @@ dependencies = [
     { name = "dibaso-collaboration" },
     { name = "dibaso-common" },
     { name = "dibaso-examples" },
+    { name = "dibaso-party" },
     { name = "dibaso-workflows" },
     { name = "mcp" },
     { name = "starlette" },
@@ -826,11 +830,23 @@ requires-dist = [
     { name = "dibaso-collaboration", editable = "libs/dibaso_collaboration" },
     { name = "dibaso-common", editable = "libs/dibaso_common" },
     { name = "dibaso-examples", editable = "libs/dibaso_examples" },
+    { name = "dibaso-party", editable = "libs/dibaso_party" },
     { name = "dibaso-workflows", editable = "libs/dibaso_workflows" },
     { name = "mcp", specifier = ">=2.3" },
     { name = "starlette", specifier = ">=1.10" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.30" },
 ]
+
+[[package]]
+name = "dibaso-party"
+version = "0.1.0"
+source = { editable = "libs/dibaso_party" }
+dependencies = [
+    { name = "dibaso-common" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "dibaso-common", editable = "libs/dibaso_common" }]
 
 [[package]]
 name = "dibaso-query-catalog"

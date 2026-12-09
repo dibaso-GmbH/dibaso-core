@@ -167,6 +167,12 @@
   purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-12-09'
   source_priority_rank: 4
   audience: both
+- resource_id: libs/dibaso_party/README.md
+  resource_type: doc
+  path: libs/dibaso_party/README.md
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-12-09'
+  source_priority_rank: 4
+  audience: both
 - resource_id: libs/dibaso_query_catalog/README.md
   resource_type: doc
   path: libs/dibaso_query_catalog/README.md
@@ -347,6 +353,12 @@
 - resource_id: libs/dibaso_examples/AGENT_CHECKLIST.md
   resource_type: checklist
   path: libs/dibaso_examples/AGENT_CHECKLIST.md
+  purpose: Agent-specific guardrails and stop conditions
+  source_priority_rank: 5
+  audience: both
+- resource_id: libs/dibaso_party/AGENT_CHECKLIST.md
+  resource_type: checklist
+  path: libs/dibaso_party/AGENT_CHECKLIST.md
   purpose: Agent-specific guardrails and stop conditions
   source_priority_rank: 5
   audience: both

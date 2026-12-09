@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dibaso_examples.match_scoring import (
+from dibaso_party.scoring import (
     AddressScore,
     MatchConfig,
     NameScore,

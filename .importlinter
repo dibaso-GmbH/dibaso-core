@@ -16,6 +16,7 @@ root_packages =
     dibaso_enterprise_core_contracts
     dibaso_address
     dibaso_einvoice
+    dibaso_party
     dibaso_examples
     core_api
     agent_api
@@ -42,6 +43,7 @@ source_modules =
     dibaso_enterprise_core_contracts
     dibaso_address
     dibaso_einvoice
+    dibaso_party
 forbidden_modules =
     dibaso_examples
 

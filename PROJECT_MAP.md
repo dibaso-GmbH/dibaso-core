@@ -354,11 +354,16 @@ Auto-generated AST-derived index of every Python module. Run
 - **`extensions_model.py`** — Deterministic ordering and conflict detection for field/UI/tool extension manifests in the preview examples.
 - **`master_data.py`** — Master-data contact example: normalize, score against existing persons, then merge, flag for review or create.
 - **`master_data_chat.py`** — HITL chat example: create a contact from a chat message and hold possible duplicates for human review.
-- **`match_scoring.py`** — Duplicate-contact scoring: phonetic surname, given-name tokens and address, routed by extension thresholds.
-- **`rust_hooks.py`** — Contact normalization: Rust backend with a pure-Python fallback, Cologne phonetic and place aliases.
+- **`rust_hooks.py`** — Contact normalization: Rust backend with a pure-Python fallback, and place aliases.
 - **`session_api.py`** — Session routes: the caller's principal, tenancy, roles, scopes and feature flags.
 - **`sqlalchemy_models.py`** — SQLAlchemy Core metadata for the example platform/mdm tables, mirrored by the query catalog.
 - **`ui_action_flows.py`** — UI action example routes: omnibar intent routing, report jobs and HITL approve/reject on workflow tables.
+
+## `libs/dibaso_party/src/dibaso_party`
+
+- **`__init__.py`** — Party matching (plan 200): name keys and duplicate scoring shared by master data and e-invoices.
+- **`scoring.py`** — Duplicate-contact scoring: phonetic surname, given-name tokens and address, routed by extension thresholds.
+- **`text.py`** — Name text keys: accents stripped, canonical upper-case tokens and the Cologne phonetic code.
 
 ## `libs/dibaso_query_catalog/src/dibaso_query_catalog`
 
