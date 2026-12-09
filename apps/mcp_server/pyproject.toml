@@ -8,6 +8,7 @@ dependencies = [
   "starlette>=1.10",
   "uvicorn[standard]>=0.30",
   "dibaso-common>=0.1.0",
+  "dibaso-party>=0.1.0",
   "dibaso-workflows>=0.1.0",
   "dibaso-collaboration>=0.1.0",
   "dibaso-examples>=0.1.0",
@@ -15,6 +16,7 @@ dependencies = [
 
 [tool.uv.sources]
 dibaso-common = { workspace = true }
+dibaso-party = { workspace = true }
 dibaso-workflows = { workspace = true }
 dibaso-collaboration = { workspace = true }
 dibaso-examples = { workspace = true }

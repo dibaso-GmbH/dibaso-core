@@ -24,11 +24,11 @@ from dibaso_common.security.security_context import SecurityContext
 from dibaso_common.settings import get_int
 from dibaso_composition.registry import default_examples_dir
 from dibaso_composition.workflow_definitions import ensure_core_workflow_definition
+from dibaso_party.scoring import MatchConfig, route_match, score_address, score_name
 from dibaso_workflows.launcher import start_workflow_run
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
-from .match_scoring import MatchConfig, route_match, score_address, score_name
 from .rust_hooks import ContactNormalization, PlaceAliasResolverPy, get_contact_normalizer
 
 router = APIRouter(

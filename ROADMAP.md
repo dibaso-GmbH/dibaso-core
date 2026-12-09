@@ -232,7 +232,7 @@ Scope:
 The first business domain built for real use instead of as a demo: one party and one location per real-world person, company and address.
 
 **Delivered (as of 2026-12-09)**
-- phonetic tier for given names in duplicate scoring (`libs/dibaso_examples/src/dibaso_examples/match_scoring.py`)
+- phonetic tier for given names in duplicate scoring (`libs/dibaso_party/src/dibaso_party/scoring.py`)
 - `libs/dibaso_address` — country-pluggable reference-address resolver: source interface (sample / open / licensed), import job, resolver, `address_ref` on `mdm.location`
 - providers for Switzerland, Austria, France and Czechia on sample data with switchable open sources; Germany on a synthetic mock of a licensed source
 - backfill of existing locations, with steward merge reviews as a business workflow

@@ -7,7 +7,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = REPO_ROOT / "PROJECT_MAP.md"
-SKIP_DIRS = {".venv", ".git", "__pycache__", "node_modules", "target", "dist", "build"}
+SKIP_DIRS = {".claude", ".venv", ".git", "__pycache__", "node_modules", "target", "dist", "build"}
 
 
 def _describe(path: Path) -> str:

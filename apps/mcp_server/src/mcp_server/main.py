@@ -27,12 +27,8 @@ from dibaso_common.security.guardrails import enforce_safe_auth_configuration
 from dibaso_common.security.security_context import SecurityContext
 from dibaso_common.settings import get_bool, get_setting
 from dibaso_examples.master_data import create_or_merge_contact, force_create_contact, locate
-from dibaso_examples.rust_hooks import (
-    PlaceAliasResolverPy,
-    _canonical_token,
-    _cologne_phonetic,
-    get_contact_normalizer,
-)
+from dibaso_examples.rust_hooks import PlaceAliasResolverPy, get_contact_normalizer
+from dibaso_party.text import canonical_token, cologne_phonetic
 from dibaso_workflows import control as workflow_control
 from dibaso_workflows.contracts.statuses import TaskStatus
 from mcp.server.mcpserver import Context, MCPServer
@@ -157,7 +153,7 @@ async def customer_search(
         return _mcp_error("MCP_QUERY_EMPTY")
     sec = await _ctx_security(ctx, access_token)
     query_clean = query.strip()
-    words = _canonical_token(query_clean).split()
+    words = canonical_token(query_clean).split()
     surname = (words or [""])[-1]
     async with rls_connection(_pool, sec) as conn:
         rows = await conn.fetch(
@@ -177,7 +173,7 @@ async def customer_search(
             ORDER BY score DESC NULLS LAST
             LIMIT 20
             """,
-            [_cologne_phonetic(" ".join(words[i:])) for i in range(len(words))],
+            [cologne_phonetic(" ".join(words[i:])) for i in range(len(words))],
             surname,
             query_clean,
         )

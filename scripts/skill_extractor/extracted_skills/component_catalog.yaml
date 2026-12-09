@@ -428,6 +428,18 @@
   - libs/dibaso_examples/src/dibaso_examples/__init__.py
   validation_command: uv run pytest tests/ -k dibaso_examples
   source_file: libs/dibaso_examples/README.md
+- component_id: libs/dibaso_party
+  component_type: lib
+  path: libs/dibaso_party
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-12-09'
+  implementation_scope: public_framework
+  implementation_status: implemented
+  phase: phase_2
+  has_readme: true
+  has_agent_checklist: true
+  stable_surfaces: []
+  validation_command: uv run pytest tests/ -k dibaso_party
+  source_file: libs/dibaso_party/README.md
 - component_id: libs/dibaso_query_catalog
   component_type: lib
   path: libs/dibaso_query_catalog

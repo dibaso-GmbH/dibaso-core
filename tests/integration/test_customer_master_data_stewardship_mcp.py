@@ -10,7 +10,7 @@ from dibaso_common.db.rls import rls_connection
 from dibaso_common.security.security_context import SecurityContext
 from dibaso_examples.master_data import create_or_merge_contact
 from dibaso_examples.master_data import set_pool as set_master_data_pool
-from dibaso_examples.rust_hooks import _cologne_phonetic as _cologne
+from dibaso_party.text import cologne_phonetic as _cologne
 
 _SCHMIDT = {
     "first_name": "Maria",

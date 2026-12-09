@@ -2,7 +2,7 @@
 
 This file indexes all `README.md` files in the repository and summarizes what each one contains so humans and agents can quickly understand how the repo is documented.
 
-**Generated:** 2026-12-09 17:10 UTC
+**Generated:** 2026-12-09 19:08 UTC
 
 ## Maintenance contract
 
@@ -11,7 +11,7 @@ This file indexes all `README.md` files in the repository and summarizes what ea
 - Recommended repo implementation: run this generator in a pre-commit hook and in CI, and fail the build if the generated file differs from the checked-in copy.
 - Prefer a small, consistent metadata block in every README: `Audience`, `Last reviewed`, `Purpose`, `Responsibilities / What lives here`, `Related docs`, and `Phase relevance` where applicable.
 
-**Indexed README.md count:** 100
+**Indexed README.md count:** 101
 
 ## Root
 
@@ -201,6 +201,14 @@ This file indexes all `README.md` files in the repository and summarizes what ea
 - **Last reviewed:** 2026-12-09
 - **Summary:** `dibaso_examples` contains public, runnable example logic used to demonstrate how the framework is meant to be extended and consumed. This library is the **runtime home** for example domains — it provides the actual routers, metadata, and endpoints that power the example scenarios.
 - **Key sections:** Purpose, Responsibilities, Typical contents, Public flagship workflow, Related docs
+- **Use this file for:** shared library guide describing abstractions and intended consumers
+
+### [libs/dibaso_party/README.md](libs/dibaso_party/README.md)
+- **Title:** dibaso_party
+- **Audience:** humans and AI agents
+- **Last reviewed:** 2026-12-09
+- **Summary:** - **Text keys** (`text.py`): `strip_accents`, `canonical_token` (upper-case ASCII tokens) and `cologne_phonetic` (Kölner Phonetik; the Rust binding `dibaso_rust.encode_cologne` must agree). - **Person scoring** (`scoring.py`): `score_name` (surname exact, Cologne code or Jaro-Winkler,
+- **Key sections:** Purpose, Tests
 - **Use this file for:** shared library guide describing abstractions and intended consumers
 
 ### [libs/dibaso_query_catalog/README.md](libs/dibaso_query_catalog/README.md)
@@ -703,13 +711,14 @@ This file indexes all `README.md` files in the repository and summarizes what ea
 
 ## Metadata compliance
 
-**7 file(s)** are missing one or more recommended metadata fields:
+**8 file(s)** are missing one or more recommended metadata fields:
 
 | File | Missing |
 |------|--------|
 | [examples/workflows/README.md](examples/workflows/README.md) | Purpose section |
 | [infra/kosit/README.md](infra/kosit/README.md) | Related docs / See also |
 | [libs/dibaso_einvoice/README.md](libs/dibaso_einvoice/README.md) | Related docs / See also |
+| [libs/dibaso_party/README.md](libs/dibaso_party/README.md) | Related docs / See also |
 | [libs/dibaso_ui_runtime/README.md](libs/dibaso_ui_runtime/README.md) | Audience, Last reviewed, Purpose section, Related docs / See also |
 | [libs/dibaso_workflows/README.md](libs/dibaso_workflows/README.md) | Purpose section |
 | [tests/fixtures/einvoice/handmade/README.md](tests/fixtures/einvoice/handmade/README.md) | Audience, Last reviewed, Purpose section, Related docs / See also |
