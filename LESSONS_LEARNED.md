@@ -51,6 +51,7 @@ for the full discipline and how to format an entry.
 - **Impact if shipped:** A second orchestrator with its own format, evidence and way to decide human tasks; segregation of duties kept in two places; decisions outside the engine's history.
 - **What will be done better next time:** Before designing anything that orders steps, waits or decides, write it as a workflow definition first. Name what the engine lacks instead of building beside it.
 - **Repo guardrails added:** Invariant in [AGENTS.md](AGENTS.md); scope and first section of [workflow_engine_pattern.md](docs/agents/skills/workflow_engine_pattern.md); "Why the platform has a workflow engine" in the [engine README](libs/dibaso_workflows/README.md); a line in [extensions.instructions.md](.github/instructions/extensions.instructions.md). No mechanical check.
+
 ### 2026-12-09 — Plan 192 P6: "RLS scopes the join" was wrong on the worker path
 
 - **Author:** Claude session (plan 192 P6 design), caught by the implementing Claude session.
