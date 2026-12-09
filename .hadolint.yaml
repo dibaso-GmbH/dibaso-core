@@ -1,0 +1,3 @@
+# hadolint settings: DL3008 (unpinned apt packages) is accepted, because Debian security updates replace pinned versions and pins break rebuilds (plan 188 Q2, plan 191 F_containers).
+ignored:
+  - DL3008

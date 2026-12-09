@@ -8,6 +8,7 @@ This directory contains Python-runtime Docker build assets for the framework, in
 
 ## Contents
 - `Dockerfile.free-threaded`
+- `install_rustup.sh`: pinned, SHA256-checked rustup-init used by every Python service Dockerfile
 - `BUILD_MATRIX.md`
 
 ## When to use

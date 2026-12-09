@@ -1,48 +1,26 @@
-from __future__ import annotations
+"""Merges the ordered packages' artifacts into one effective snapshot."""
 
-import json
-from pathlib import Path
 from typing import Any
 
 from .models import EffectiveSnapshot, ExtensionPackage
 from .snapshot import stable_hash
 
-
-def _load_json(root: str, relpath: str) -> dict[str, Any]:
-    return json.loads((Path(root) / relpath).read_text())
+_KINDS = {"metadata_patches": "entity_patches", "ui_diffs": "ui_diffs", "mcp_diffs": "mcp_diffs"}
 
 
 def merge_effective_snapshot(ordered_packages: list[ExtensionPackage]) -> EffectiveSnapshot:
-    entity_patches: list[dict[str, Any]] = []
-    ui_diffs: list[dict[str, Any]] = []
-    mcp_diffs: list[dict[str, Any]] = []
+    payload: dict[str, Any] = {field: [] for field in _KINDS.values()}
     security: dict[str, Any] = {"classifications": [], "portal_hidden_fields": []}
-
     for pkg in ordered_packages:
-        for rel in pkg.artifacts.get("metadata_patches", []):
-            entity_patches.append(
+        for kind, field in _KINDS.items():
+            payload[field] += [
                 {
                     "extension_id": pkg.extension_id,
                     "artifact": rel,
-                    "payload": _load_json(pkg.root_dir, rel),
+                    "payload": pkg.artifact_json(rel),
                 }
-            )
-        for rel in pkg.artifacts.get("ui_diffs", []):
-            ui_diffs.append(
-                {
-                    "extension_id": pkg.extension_id,
-                    "artifact": rel,
-                    "payload": _load_json(pkg.root_dir, rel),
-                }
-            )
-        for rel in pkg.artifacts.get("mcp_diffs", []):
-            mcp_diffs.append(
-                {
-                    "extension_id": pkg.extension_id,
-                    "artifact": rel,
-                    "payload": _load_json(pkg.root_dir, rel),
-                }
-            )
+                for rel in pkg.artifacts.get(kind, [])
+            ]
         sec = pkg.security or {}
         if sec.get("data_classification"):
             security["classifications"].append(
@@ -50,17 +28,5 @@ def merge_effective_snapshot(ordered_packages: list[ExtensionPackage]) -> Effect
             )
         if sec.get("portal_visibility") is False:
             security["portal_hidden_fields"].append(pkg.extension_id)
-
-    payload = {
-        "entity_patches": entity_patches,
-        "ui_diffs": ui_diffs,
-        "mcp_diffs": mcp_diffs,
-        "security": security,
-    }
-    return EffectiveSnapshot(
-        entity_patches=entity_patches,
-        ui_diffs=ui_diffs,
-        mcp_diffs=mcp_diffs,
-        security=security,
-        hash=stable_hash(payload),
-    )
+    payload["security"] = security
+    return EffectiveSnapshot(**payload, hash=stable_hash(payload))

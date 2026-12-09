@@ -19,7 +19,6 @@ from urllib.request import urlretrieve
 import psycopg
 from dibaso_common.db.pool import load_database_dsn
 
-GEONAMES_DUMP_BASE = "https://download.geonames.org/export/dump"
 DEFAULT_COUNTRIES = ["CH", "DE", "AT"]
 DATA_DIR = Path(__file__).resolve().parent.parent / "data" / "geonames"
 SKIPPED_LANGUAGES = {"iata", "icao", "post", "link", "faac", "wkdt", "unlc"}
@@ -30,8 +29,8 @@ def _rows(name: str, member: str) -> Iterator[list[str]]:
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     zip_path = DATA_DIR / f"{name}.zip"
     if not zip_path.exists():
-        print(f"Downloading {GEONAMES_DUMP_BASE}/{name}.zip ...")
-        urlretrieve(f"{GEONAMES_DUMP_BASE}/{name}.zip", zip_path)  # noqa: S310 — trusted GeoNames URL
+        print(f"Downloading GeoNames {name}.zip ...")
+        urlretrieve(f"https://download.geonames.org/export/dump/{name}.zip", zip_path)
     with zipfile.ZipFile(zip_path) as zf, zf.open(member) as f:
         yield from csv.reader(io.TextIOWrapper(f, encoding="utf-8"), delimiter="\t")
 
