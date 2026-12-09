@@ -26,6 +26,7 @@ design:
     write_path: "create_or_match_organization(conn, ...) in dibaso_party: the first code that writes mdm.organization, party and party_role SUPPLIER; used by the review below and available to the examples."
   P3_einvoice_match:
     step: "einvoice.match_supplier calls score_organization with the seller's name (BT-27), VAT ID (BT-31) and postal address (BG-5). One MATCH -> the clean path as today. REVIEW or NONE -> the review gets the ranked candidates with their scores and reasons."
+    submit_check: "Found in P2: the core_api form-submit route checks no four eyes; only approve_task does. P3 moves submit into dibaso_workflows.control.submit_task with enforce_distinct_approver, and the route calls it."
     review: "The review becomes a form task: the reviewer picks a candidate, or 'new supplier' (creates the organization from the invoice's seller data through create_or_match_organization), or rejects the invoice. einvoice.decide records the choice. No AI step: scoring is deterministic; an AI ranking can come later behind the same review."
   P4_self_approval_setting:
     name: "allow_self_approval (the user's reviewer_same_as_approver): may the person who submitted a run also decide its review."
@@ -36,7 +37,7 @@ design:
 
 phases:
   - "P1 party package (move, no behaviour change). Result 2026-12-09, branch feat/200-p1-party-package: libs/dibaso_party with text.py (strip_accents, canonical_token, cologne_phonetic, now public) and scoring.py (git mv of match_scoring.py); dibaso_examples, mcp_server and the tests import from it; unit suite and the master-data integration tests unchanged and green."
-  - "P2 organization key, scorer, write path."
+  - "P2 organization key, scorer, write path. Result 2026-12-09, branch feat/200-p2-organization-matching: organization_key, vat_key, address_hash (shared with the contact fallback normalizer) in text.py; score_organization in scoring.py; find_organizations and create_organization in organizations.py; Alembic 0023 = initdb 03 trigram index. Deviation from the design: thresholds are constants, not MatchConfig fields (no caller sets them), and a name MATCH needs the identical key, because a one-letter difference at the same place passed a 0.95 threshold in the tests."
   - "P3 einvoice match and form review."
   - "P4 self-approval setting."
 

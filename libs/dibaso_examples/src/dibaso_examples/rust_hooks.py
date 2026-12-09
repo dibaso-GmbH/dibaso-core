@@ -1,12 +1,11 @@
 """Contact normalization: Rust backend with a pure-Python fallback, and place aliases."""
 
-import hashlib
 import re
 from dataclasses import dataclass
 
 from dibaso_common.observability import log_call
 from dibaso_common.optional_deps import asyncpg
-from dibaso_party.text import canonical_token, cologne_phonetic
+from dibaso_party.text import address_hash, canonical_token, cologne_phonetic
 
 
 @dataclass(frozen=True, slots=True)
@@ -89,9 +88,7 @@ class PythonFallbackNormalizer:
                 f"FN:{first_key}",
                 f"CLN:{surname_cologne}",
             ),
-            address_hash=hashlib.sha256(
-                f"{country_code}|{postal_key}|{city_key}|{street_key}".encode()
-            ).hexdigest(),
+            address_hash=address_hash(country_code, postal_key, city_key, street_key),
             backend="python-fallback",
             surname_norm=surname_norm,
             given_names_norm=" ".join(t.token for t in given_name_tokens),

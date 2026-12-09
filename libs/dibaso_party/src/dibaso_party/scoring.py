@@ -1,4 +1,4 @@
-"""Duplicate-contact scoring: phonetic surname, given-name tokens and address, routed by extension thresholds."""
+"""Duplicate scoring: persons by phonetic surname, given names and address; organizations by VAT ID, name key and address."""
 
 import logging
 from dataclasses import dataclass
@@ -6,7 +6,7 @@ from typing import Any
 
 from dibaso_common.matching import jaro_winkler
 
-from .text import cologne_phonetic
+from .text import canonical_token, cologne_phonetic
 
 logger = logging.getLogger(__name__)
 
@@ -207,4 +207,55 @@ def route_match(
         address_score=address_score,
         combined_score=combined,
         routing=routing,
+    )
+
+
+ORGANIZATION_REVIEW = 0.75
+
+
+@dataclass(frozen=True, slots=True)
+class Organization:
+    """An organization as matching sees it: ``name_key`` from ``organization_key``, ``vat_id`` from ``vat_key``."""
+
+    name_key: str
+    vat_id: str = ""
+    country: str = ""
+    postcode: str = ""
+    city: str = ""
+    address_ref: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class OrganizationMatch:
+    routing: str
+    score: float
+    reason: str
+
+
+def score_organization(query: Organization, candidate: Organization) -> OrganizationMatch:
+    """Same VAT ID is a MATCH, two different VAT IDs are NONE; otherwise only the same name key at the same place is a MATCH, a similar one is a REVIEW."""
+    if query.vat_id and candidate.vat_id:
+        if query.vat_id == candidate.vat_id:
+            return OrganizationMatch("MATCH", 1.0, "vat_id")
+        return OrganizationMatch("NONE", 0.0, "vat_id_conflict")
+    name = max(
+        jaro_winkler(query.name_key, candidate.name_key),
+        jaro_winkler(
+            " ".join(sorted(query.name_key.split())), " ".join(sorted(candidate.name_key.split()))
+        ),
+    )
+    address = score_address(
+        bool(query.address_ref) and query.address_ref == candidate.address_ref,
+        canonical_token(query.city),
+        canonical_token(query.postcode),
+        canonical_token(query.country),
+        canonical_token(candidate.city),
+        canonical_token(candidate.postcode),
+        canonical_token(candidate.country),
+    ).score
+    score = 0.7 * name + 0.3 * address
+    if name == 1.0 and address >= 0.8:
+        return OrganizationMatch("MATCH", score, "name_address")
+    return OrganizationMatch(
+        "REVIEW" if score >= ORGANIZATION_REVIEW else "NONE", score, "name_address"
     )
