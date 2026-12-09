@@ -2,7 +2,7 @@
 
 This file indexes all `AGENT_CHECKLIST.md` files in the repository and summarizes what each one contains so agents can quickly locate the right checklist for a given component.
 
-**Generated:** 2026-12-09 11:52 UTC
+**Generated:** 2026-12-09 12:34 UTC
 
 ## Maintenance contract
 

@@ -2,7 +2,7 @@
 
 This file indexes all `README.md` files in the repository and summarizes what each one contains so humans and agents can quickly understand how the repo is documented.
 
-**Generated:** 2026-12-09 11:52 UTC
+**Generated:** 2026-12-09 12:34 UTC
 
 ## Maintenance contract
 
@@ -356,7 +356,7 @@ This file indexes all `README.md` files in the repository and summarizes what ea
 ### [infra/postgres/initdb/README.md](infra/postgres/initdb/README.md)
 - **Title:** infra/postgres/initdb
 - **Audience:** operators, developers, and AI agents
-- **Last reviewed:** 2026-05-28
+- **Last reviewed:** 2026-12-09
 - **Summary:** Bootstrap SQL files for local development and framework-owned base schema setup.
 - **Key sections:** Purpose, Key files, Usage notes, Database roles, Safety rules, Related docs
 - **Use this file for:** infrastructure/operator guide for local stack components and runtime support
