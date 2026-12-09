@@ -14,22 +14,22 @@
       "observability_ai_runtime",
       "ux_ui_performance"
     ],
-    "files_scanned_count": 656,
-    "tools_extracted_count": 261,
+    "files_scanned_count": 655,
+    "tools_extracted_count": 255,
     "tools_rejected_count": 3,
     "tools_flagged_count": 6,
-    "schemas_emitted_count": 267
+    "schemas_emitted_count": 261
   },
   "phase_summary": {
-    "phase_implemented": 267
+    "phase_implemented": 261
   },
   "scope_summary": {
-    "public_framework": 236,
+    "public_framework": 230,
     "public_example": 26,
     "public_contract": 5
   },
   "confidence_summary": {
-    "high": 136,
+    "high": 130,
     "medium": 118,
     "low": 13
   },
@@ -70,6 +70,7 @@
     "apps/core_api/alembic/versions/0012_extension_snapshot_is_active.py",
     "apps/core_api/alembic/versions/0013_reference_addresses.py",
     "apps/core_api/alembic/versions/0014_reference_address_numbers.py",
+    "apps/core_api/alembic/versions/0017_collab_fanout.py",
     "apps/core_api/alembic/versions/20260226_0001_add_notes_to_customer_profile_ext.py",
     "apps/core_api/alembic/versions/20260226_0002_add_linkedin_profile_url_to_customer_profile_ext.py",
     "apps/core_api/alembic/versions/20260226_0003_create_party_bank_accounts_tables.py",
@@ -417,13 +418,11 @@
     "libs/dibaso_collaboration/src/dibaso_collaboration/__init__.py",
     "libs/dibaso_collaboration/src/dibaso_collaboration/authorization.py",
     "libs/dibaso_collaboration/src/dibaso_collaboration/contracts.py",
-    "libs/dibaso_collaboration/src/dibaso_collaboration/events.py",
     "libs/dibaso_collaboration/src/dibaso_collaboration/models.py",
     "libs/dibaso_collaboration/src/dibaso_collaboration/repository.py",
     "libs/dibaso_collaboration/src/dibaso_collaboration/selectors.py",
     "libs/dibaso_collaboration/src/dibaso_collaboration/services.py",
     "libs/dibaso_collaboration/src/dibaso_collaboration/sse.py",
-    "libs/dibaso_collaboration/src/dibaso_collaboration/testing.py",
     "libs/dibaso_common/AGENT_CHECKLIST.md",
     "libs/dibaso_common/README.md",
     "libs/dibaso_common/src/dibaso_common/__init__.py",
@@ -751,7 +750,7 @@
     }
   ],
   "catalog_summary": {
-    "tools": 267,
+    "tools": 261,
     "components": 44,
     "resources": 97,
     "prompts": 6
