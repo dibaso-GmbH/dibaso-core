@@ -6,20 +6,11 @@ Requires Docker (``pg_env``) + Alembic. The full approve → stage → promote �
 ACTIVE path is covered by the F1 good-path e2e.
 """
 
-from __future__ import annotations
-
 import json
 import uuid
-from pathlib import Path
-
-import pytest
-
-alembic = pytest.importorskip("alembic")
-asyncpg = pytest.importorskip("asyncpg")
 
 import dibaso_composition.api as comp_api
-from alembic import command
-from alembic.config import Config
+import pytest
 from dibaso_common.db.rls import rls_connection
 from dibaso_common.security.security_context import SecurityContext
 from dibaso_composition.api import ActivateRequest, activate
@@ -46,20 +37,6 @@ def _ctx(tenant_id: uuid.UUID) -> SecurityContext:
         roles=frozenset({"platform_admin"}),
         claims={},
     )
-
-
-@pytest.fixture
-async def migrated_pool(pg_env, monkeypatch):
-    repo_root = Path(__file__).resolve().parents[2]
-    cfg = Config(str(repo_root / "apps" / "core_api" / "alembic.ini"))
-    cfg.set_main_option("script_location", str(repo_root / "apps" / "core_api" / "alembic"))
-    monkeypatch.setenv("DIBASO_ALEMBIC_DATABASE_URL", pg_env.dsn)
-    command.upgrade(cfg, "head")
-    pool = await asyncpg.create_pool(pg_env.dsn, min_size=1, max_size=4)
-    try:
-        yield pool
-    finally:
-        await pool.close()
 
 
 def _task_kind(task: dict) -> str:
@@ -164,7 +141,7 @@ async def test_activate_starts_and_links_approval_workflow(migrated_pool, monkey
         run_input = json.loads(run_input)
     assert run_input["auto_approve"] is False
     assert run_input["require_distinct_approver"] is True
-    assert run_input["admission_facts"]  # seeded, non-empty
+    assert run_input["admission_facts"]
     assert run_input["workflow_run_id"] == str(run_id)
 
 
@@ -202,15 +179,12 @@ async def test_deterministic_gates_run_then_pause_at_human_approval(migrated_poo
             )
         ]
 
-    # Deterministic gates completed; run is paused waiting for a human.
     assert tasks.get("static_admission") == "COMPLETED"
     assert tasks.get("hermetic_preview") == "COMPLETED"
     assert tasks.get("verify_artifact") == "COMPLETED"
     assert tasks.get("human_approval") == "WAITING_APPROVAL"
-    # No promotion happened yet.
     assert "stage" not in tasks
     assert "promote" not in tasks
-    # The approval ledger recorded each deterministic gate.
     assert "static_admission" in gates
     assert "hermetic_preview" in gates
     assert "verify_artifact" in gates

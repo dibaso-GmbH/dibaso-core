@@ -14,7 +14,7 @@
       "observability_ai_runtime",
       "ux_ui_performance"
     ],
-    "files_scanned_count": 646,
+    "files_scanned_count": 645,
     "tools_extracted_count": 248,
     "tools_rejected_count": 3,
     "tools_flagged_count": 5,
@@ -575,7 +575,6 @@
     "libs/dibaso_testkit/src/dibaso_testkit/postgres_env.py",
     "libs/dibaso_testkit/src/dibaso_testkit/suite_runner/__init__.py",
     "libs/dibaso_testkit/src/dibaso_testkit/suite_runner/manifest.py",
-    "libs/dibaso_testkit/src/dibaso_testkit/suite_runner/reporters.py",
     "libs/dibaso_testkit/src/dibaso_testkit/suite_runner/runner.py",
     "libs/dibaso_testkit/src/dibaso_testkit/vllm_openai_mock.py",
     "libs/dibaso_ui_runtime/AGENT_CHECKLIST.md",
