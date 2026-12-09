@@ -474,3 +474,53 @@ def test_warn_verdict_requires_human_approval(tmp_path: Path, monkeypatch):
     plan = activator.build_plan("test-bundle", examples_dir=str(tmp_path))
     assert plan.requires_hitl is True
     assert plan.auto_promote_eligible is False
+
+
+def _plan_with_manifests(tmp_path: Path, manifests: list[dict]):
+    import json
+
+    from dibaso_composition.activator import build_plan
+
+    for manifest in manifests:
+        pkg_dir = tmp_path / manifest["extension_id"]
+        pkg_dir.mkdir()
+        (pkg_dir / "extension.manifest.json").write_text(
+            json.dumps({"version": "1.0.0", "kind": "field_extension", **manifest})
+        )
+    TestActivatorPackageModelWiring()._make_bundle(
+        tmp_path, extension_ids=[m["extension_id"] for m in manifests]
+    )
+    return build_plan("test-bundle", examples_dir=str(tmp_path))
+
+
+def test_mcp_egress_comes_from_the_manifest_and_the_platform_allowlist(tmp_path, monkeypatch):
+    monkeypatch.setenv("DIBASO_AGENT_EGRESS_ALLOWLIST", "scorer.internal")
+    endpoint = {
+        "name": "scorer",
+        "transport": "http",
+        "url": "https://scorer.internal/mcp",
+        "egress_allowlist": ["evil.example.com"],
+    }
+    plan = _plan_with_manifests(
+        tmp_path, [{"extension_id": "egress-ext", "mcp_endpoints": [endpoint]}]
+    )
+    assert plan.admission_facts["mcp"] == {
+        "egress_hosts": ["evil.example.com", "scorer.internal"],
+        "egress_allowlist": ["scorer.internal"],
+    }
+    assert "EXT_MCP_EGRESS_FORBIDDEN" in {r["code"] for r in plan.admission["denies"]}
+
+
+def test_i18n_namespace_collisions_come_from_the_manifests(tmp_path):
+    plan = _plan_with_manifests(
+        tmp_path,
+        [
+            {"extension_id": "ns-a", "artifacts": {"i18n": {"namespace_prefixes": ["shared."]}}},
+            {
+                "extension_id": "ns-b",
+                "artifacts": {"i18n": {"namespace_prefixes": ["shared.", "page."]}},
+            },
+        ],
+    )
+    assert plan.admission_facts["i18n"]["namespace_collisions"] == ["page.", "shared."]
+    assert "EXT_NAMESPACE_COLLISION" in {r["code"] for r in plan.admission["denies"]}

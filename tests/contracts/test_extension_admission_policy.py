@@ -20,7 +20,6 @@ from dibaso_composition.admission.contract import (
     AdmissionContext,
     ArtifactFacts,
     I18nFacts,
-    LifecycleFacts,
     McpFacts,
     ProvenanceFacts,
     SqlFacts,
@@ -34,7 +33,6 @@ def _clean_input(**overrides) -> ExtensionAdmissionInput:
         extension_id="demo-ext",
         version="1.0.0",
         tests=TestFacts(count=3, e2e_count=2),
-        lifecycle=LifecycleFacts(has_uninstall_path=True),
     )
     for k, v in overrides.items():
         setattr(base, k, v)
@@ -118,12 +116,6 @@ def test_production_requires_signature_and_sbom() -> None:
     )
     assert d.verdict == "DENY"
     assert {"EXT_PROVENANCE_REQUIRED", "EXT_SBOM_REQUIRED"} <= d.reason_codes()
-
-
-def test_missing_uninstall_path_is_deny() -> None:
-    d = evaluate_admission_python(_clean_input(lifecycle=LifecycleFacts(has_uninstall_path=False)))
-    assert d.verdict == "DENY"
-    assert "EXT_UNINSTALL_PATH_REQUIRED" in d.reason_codes()
 
 
 def test_production_requires_provenance() -> None:

@@ -46,7 +46,7 @@ gates to a human approver (no auto-approval). A `DENY` is final.
 Representative `DENY` rules: namespace collisions with framework keys,
 framework-object mutations, schema-isolation violations, unapproved destructive
 migrations, in-process Python, MCP egress to non-allow-listed hosts, missing
-tests, and (in production) missing provenance/SBOM or uninstall path.
+tests, and (in production) a missing signature, SLSA provenance or SBOM.
 
 ### 3. Hermetic preview (`dibaso_composition.preview`)
 
@@ -146,7 +146,6 @@ agent-generated test suite is never sufficient on its own:
 | Framework-object mutation (exfiltration) | `EXT_MIGRATION_FORBIDDEN_REF` DENY |
 | Out-of-schema object | `EXT_SCHEMA_ISOLATION` DENY |
 | In-process Python | `EXT_INPROCESS_CODE_FORBIDDEN` DENY |
-| Missing uninstall path | `EXT_UNINSTALL_PATH_REQUIRED` DENY |
 | Self-serving tests without provenance/SBOM | `EXT_PROVENANCE_REQUIRED` + `EXT_SBOM_REQUIRED` DENY |
 | Self-serving e2e without preview evidence | Capsule verifier rejects in production |
 

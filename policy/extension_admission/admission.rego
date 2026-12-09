@@ -97,12 +97,6 @@ deny_reasons contains {"code": "EXT_SBOM_REQUIRED", "message": msg} if {
 	msg := "production activation requires an SBOM"
 }
 
-# Uninstall path must be declared.
-deny_reasons contains {"code": "EXT_UNINSTALL_PATH_REQUIRED", "message": msg} if {
-	not input.lifecycle.has_uninstall_path
-	msg := "extension must declare an uninstall/deactivation path"
-}
-
 # ── WARN rules ──────────────────────────────────────────────────────────
 
 # Additive-requires-backfill is allowed but flagged for operator attention.

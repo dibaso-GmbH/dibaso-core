@@ -39,9 +39,9 @@ from dibaso_composition.activator import (
 from dibaso_composition.admission import ExtensionAdmissionInput, evaluate_admission
 from dibaso_composition.admission.contract import (
     AdmissionContext,
+    Approvals,
     ArtifactFacts,
     I18nFacts,
-    LifecycleFacts,
     McpFacts,
     ProvenanceFacts,
     SqlFacts,
@@ -144,9 +144,10 @@ async def _set_activation_status(
 # ---------------------------------------------------------------------------
 
 
-def _build_admission_input(facts: dict) -> ExtensionAdmissionInput:
-    """Map a plain ``admission_facts`` dict (seeded from the plan) onto the
-    typed admission contract. Unknown keys are ignored."""
+def _build_admission_input(run_input: dict) -> ExtensionAdmissionInput:
+    """Plan facts from ``admission_facts``; production, provenance and signature from the run."""
+    facts = run_input.get("admission_facts") or {}
+    capsule = run_input.get("capsule") or {}
     return ExtensionAdmissionInput(
         extension_id=str(facts.get("extension_id", "")),
         version=str(facts.get("version", "")),
@@ -155,9 +156,13 @@ def _build_admission_input(facts: dict) -> ExtensionAdmissionInput:
         mcp=McpFacts(**facts.get("mcp", {})),
         artifacts=ArtifactFacts(**facts.get("artifacts", {})),
         tests=TestFacts(**facts.get("tests", {})),
-        provenance=ProvenanceFacts(**facts.get("provenance", {})),
-        lifecycle=LifecycleFacts(**facts.get("lifecycle", {})),
-        context=AdmissionContext(**facts.get("context", {})),
+        provenance=ProvenanceFacts(
+            signed=bool(capsule.get("signature_b64")),
+            has_sbom=bool(capsule.get("sbom_present")),
+            has_provenance=bool(capsule.get("tar_path")),
+        ),
+        approvals=Approvals(**facts.get("approvals", {})),
+        context=AdmissionContext(production=bool(run_input.get("production"))),
     )
 
 
@@ -200,8 +205,7 @@ def _build_capsule(descriptor: dict) -> CapsuleArtifact:
 async def static_admission(*, task_input: dict, pool: Any, ctx: SecurityContext) -> dict:
     """Deterministic admission gate. Returns ``{verdict, denies, warns}``."""
     run_input = task_input.get("run_input") or {}
-    facts = run_input.get("admission_facts") or {}
-    decision = evaluate_admission(_build_admission_input(facts))
+    decision = evaluate_admission(_build_admission_input(run_input))
     denies = [{"code": r.code, "message": r.message} for r in decision.denies]
     warns = [{"code": r.code, "message": r.message} for r in decision.warns]
     result = {"verdict": decision.verdict, "denies": denies, "warns": warns}

@@ -69,7 +69,6 @@ async def test_static_admission_allows_clean_extension():
         "extension_id": "demo",
         "version": "1.0.0",
         "tests": {"count": 3, "e2e_count": 2},
-        "lifecycle": {"has_uninstall_path": True},
     }
     out = await ws.static_admission(
         task_input={"run_input": {"admission_facts": facts}}, pool=None, ctx=None
@@ -84,7 +83,6 @@ async def test_static_admission_denies_destructive_migration():
         "extension_id": "bad",
         "version": "1.0.0",
         "tests": {"count": 3, "e2e_count": 2},
-        "lifecycle": {"has_uninstall_path": True},
         "sql": {"has_destructive": True, "framework_object_mutations": ["platform.tenant"]},
     }
     out = await ws.static_admission(
@@ -241,7 +239,6 @@ async def test_handler_dispatch_through_executor():
         "extension_id": "demo",
         "version": "1.0.0",
         "tests": {"count": 3, "e2e_count": 2},
-        "lifecycle": {"has_uninstall_path": True},
     }
     result = await SystemStepExecutor().execute(
         _task("extension.static_admission", {"admission_facts": facts})
@@ -252,3 +249,24 @@ async def test_handler_dispatch_through_executor():
         None,
     )
     assert result.output_json["verdict"] == "ALLOW"
+
+
+@pytest.mark.asyncio
+async def test_static_admission_applies_production_capsule_and_approvals():
+    facts = {
+        "extension_id": "demo",
+        "version": "1.0.0",
+        "tests": {"count": 3, "e2e_count": 2},
+        "sql": {"has_destructive": True},
+        "approvals": {"destructive_migration": True},
+    }
+    dev = await ws.static_admission(
+        task_input={"run_input": {"admission_facts": facts}}, pool=None, ctx=None
+    )
+    assert dev["verdict"] == "ALLOW"
+    prod = await ws.static_admission(
+        task_input={"run_input": {"admission_facts": facts, "production": True, "capsule": {}}},
+        pool=None,
+        ctx=None,
+    )
+    assert {d["code"] for d in prod["denies"]} == {"EXT_PROVENANCE_REQUIRED", "EXT_SBOM_REQUIRED"}

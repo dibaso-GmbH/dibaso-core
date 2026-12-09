@@ -124,13 +124,6 @@ def evaluate_admission_python(inp: ExtensionAdmissionInput) -> AdmissionDecision
         denies.append(
             AdmissionReason("EXT_SBOM_REQUIRED", "production activation requires an SBOM")
         )
-    if not inp.lifecycle.has_uninstall_path:
-        denies.append(
-            AdmissionReason(
-                "EXT_UNINSTALL_PATH_REQUIRED",
-                "extension must declare an uninstall/deactivation path",
-            )
-        )
 
     # WARN ---------------------------------------------------------------
     if inp.sql.has_backfill:

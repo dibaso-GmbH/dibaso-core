@@ -50,11 +50,6 @@ class ProvenanceFacts:
 
 
 @dataclass(slots=True)
-class LifecycleFacts:
-    has_uninstall_path: bool = False
-
-
-@dataclass(slots=True)
 class Approvals:
     destructive_migration: bool = False
 
@@ -74,7 +69,6 @@ class ExtensionAdmissionInput:
     artifacts: ArtifactFacts = field(default_factory=ArtifactFacts)
     tests: TestFacts = field(default_factory=TestFacts)
     provenance: ProvenanceFacts = field(default_factory=ProvenanceFacts)
-    lifecycle: LifecycleFacts = field(default_factory=LifecycleFacts)
     approvals: Approvals = field(default_factory=Approvals)
     context: AdmissionContext = field(default_factory=AdmissionContext)
 

@@ -138,6 +138,7 @@ def load_extension_manifest(path: Path) -> ExtensionPackage:
         security=dict(raw.get("security", {})),
         artifacts=dict(raw.get("artifacts", {})),
         match_config=_validate_match_config(dict(raw.get("match_config", {}))),
+        mcp_endpoints=list(raw.get("mcp_endpoints", [])),
         root_dir=str(path.parent),
         depends=_parse_edges(raw.get("depends"), "depends"),
         pre_depends=_parse_edges(raw.get("pre_depends"), "pre_depends"),

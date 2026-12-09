@@ -70,6 +70,7 @@ class ExtensionPackage:
     security: dict[str, Any] = field(default_factory=dict)
     artifacts: dict[str, Any] = field(default_factory=dict)
     match_config: dict[str, Any] = field(default_factory=dict)
+    mcp_endpoints: list[dict[str, Any]] = field(default_factory=list)
     root_dir: str = ""
     # --- plan 160 E0 package-capsule fields ---
     depends: tuple[DependencyEdge, ...] = ()

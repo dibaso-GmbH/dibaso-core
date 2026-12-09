@@ -25,9 +25,14 @@ from dibaso_workflows.executors.tool_registry import ToolSpec, register_agent_to
 EgressResolver = Callable[[str], set[str]]
 
 
-def _default_egress_resolver(tenant_id: str) -> set[str]:
+def platform_egress_allowlist() -> set[str]:
+    """Hosts in ``DIBASO_AGENT_EGRESS_ALLOWLIST``; gates agent web tools and extension MCP egress."""
     raw = os.getenv("DIBASO_AGENT_EGRESS_ALLOWLIST", "")
     return {h.strip() for h in raw.split(",") if h.strip()}
+
+
+def _default_egress_resolver(tenant_id: str) -> set[str]:
+    return platform_egress_allowlist()
 
 
 _resolver: EgressResolver = _default_egress_resolver

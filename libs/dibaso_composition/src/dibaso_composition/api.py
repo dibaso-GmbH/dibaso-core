@@ -4,6 +4,7 @@ from dibaso_common.errors import AppError
 from dibaso_common.observability import log_call
 from dibaso_common.optional_deps import asyncpg
 from dibaso_common.security.deps import get_security_context, require_extension_activation_role
+from dibaso_common.security.guardrails import is_local_environment
 from dibaso_common.security.security_context import SecurityContext
 from dibaso_workflows.launcher import start_workflow_run
 from fastapi import APIRouter, Depends, Query
@@ -163,7 +164,7 @@ async def activate(
                 "admission_verdict": (plan.admission or {}).get("verdict", "ALLOW"),
             },
         },
-        "production": False,
+        "production": not is_local_environment(),
         "preview": {
             "passed": not plan.hard_conflicts,
             "evidence_ref": f"plan:{plan.plan_id}",

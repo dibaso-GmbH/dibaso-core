@@ -7,25 +7,27 @@ import uuid
 from enum import Enum
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
 from dibaso_common.errors import AppError
 from dibaso_common.observability import log_call
 from dibaso_common.optional_deps import asyncpg
+from dibaso_common.ownership.prefix_registry import is_framework_ui_key
 from dibaso_examples.extension_pipeline import STANDARD_TEST_SUITE
 
 from .admission import ExtensionAdmissionInput, evaluate_admission
 from .admission.contract import (
     ArtifactFacts as AdmissionArtifactFacts,
 )
-from .admission.contract import (
-    LifecycleFacts as AdmissionLifecycleFacts,
-)
+from .admission.contract import I18nFacts as AdmissionI18nFacts
+from .admission.contract import McpFacts as AdmissionMcpFacts
 from .admission.contract import (
     SqlFacts as AdmissionSqlFacts,
 )
 from .admission.contract import (
     TestFacts as AdmissionTestFacts,
 )
+from .agent_web_tools import platform_egress_allowlist
 from .conflict_detector import detect_conflicts
 from .framework_objects import FRAMEWORK_OWNED_OBJECTS, is_schema_placement_allowed
 from .merger import merge_effective_snapshot
@@ -289,7 +291,22 @@ def _build_plan_impl(
             count=len(extension_tests),
             e2e_count=sum(1 for pkg in ordered_pkgs if pkg.artifacts.get("e2e_scenarios")),
         ),
-        lifecycle=AdmissionLifecycleFacts(has_uninstall_path=True),
+        i18n=AdmissionI18nFacts(namespace_collisions=_namespace_collisions(ordered_pkgs)),
+        mcp=AdmissionMcpFacts(
+            egress_hosts=sorted(
+                {
+                    host
+                    for pkg in ordered_pkgs
+                    for ep in pkg.mcp_endpoints
+                    for host in [
+                        *ep.get("egress_allowlist", []),
+                        urlparse(ep.get("url", "")).hostname,
+                    ]
+                    if host
+                }
+            ),
+            egress_allowlist=sorted(platform_egress_allowlist()),
+        ),
     )
     admission_decision = evaluate_admission(admission_input)
     requires_hitl = (
@@ -324,6 +341,19 @@ def _build_plan_impl(
         auto_promote_eligible=auto_promote and not requires_hitl,
         admission=admission_payload,
         admission_facts=admission_input.to_input_document(),
+    )
+
+
+def _namespace_collisions(packages: list[ExtensionPackage]) -> list[str]:
+    owners: dict[str, str] = {}
+    return sorted(
+        {
+            prefix
+            for pkg in packages
+            for prefix in (pkg.artifacts.get("i18n") or {}).get("namespace_prefixes", [])
+            if is_framework_ui_key(prefix)
+            or owners.setdefault(prefix, pkg.extension_id) != pkg.extension_id
+        }
     )
 
 
