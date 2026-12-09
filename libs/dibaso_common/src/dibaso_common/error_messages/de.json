@@ -106,6 +106,7 @@
   "WF_AI_PROVIDER_FAILED": "AI-Schritt '{node}' fehlgeschlagen: Provider '{provider}' Modell '{model}' meldete Fehler '{provider_code}'.",
   "WF_AI_BUDGET_EXCEEDED": "AI-Schritt '{node}' hat sein Budget überschritten ({reason}).",
   "WF_AI_MISSING_PROMPT": "AI-Schritt '{node}' fehlt ein erforderliches Eingabefeld: {field}.",
+  "WF_AI_TEMPLATE_PATH_MISSING": "AI-Schritt '{node}' verweist im Prompt auf '{path}', doch Lauf-Eingabe und vorherige Ausgaben enthalten keinen solchen Wert.",
   "WF_TASK_KIND_UNSUPPORTED": "Aufgaben-Typ '{kind}' wird von der nativen Laufzeit nicht unterstützt (Knoten '{node}'). Unterstützt: {supported}.",
   "WF_LOOP_BODY_UNSUPPORTED": "Das Schleifen-Gateway '{gateway}' hat einen mehrknotigen Rumpf ({body}); der native Schleifen-Scheduler unterstützt nur einen einknotigen Rumpf.",
   "WF_INVALID_RUNTIME": "Ungültige Workflow-Laufzeit '{runtime}'. Erlaubt: {allowed}.",

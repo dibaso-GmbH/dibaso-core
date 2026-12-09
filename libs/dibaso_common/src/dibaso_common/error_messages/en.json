@@ -113,6 +113,7 @@
   "WF_AI_PROVIDER_FAILED": "AI step '{node}' failed: provider '{provider}' model '{model}' returned error '{provider_code}'.",
   "WF_AI_BUDGET_EXCEEDED": "AI step '{node}' exceeded its budget ({reason}).",
   "WF_AI_MISSING_PROMPT": "AI step '{node}' is missing a required input field: {field}.",
+  "WF_AI_TEMPLATE_PATH_MISSING": "AI step '{node}' references '{path}' in its prompt, but the run input and upstream outputs have no such value.",
   "WF_TASK_KIND_UNSUPPORTED": "Task kind '{kind}' is not supported by the native runtime (node '{node}'). Supported: {supported}.",
   "WF_LOOP_BODY_UNSUPPORTED": "Loop gateway '{gateway}' has a multi-node body ({body}); the native loop scheduler supports a single-node body only.",
   "WF_INVALID_RUNTIME": "Invalid workflow runtime '{runtime}'. Allowed: {allowed}.",

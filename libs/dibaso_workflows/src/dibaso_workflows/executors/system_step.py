@@ -22,7 +22,6 @@ key (e.g. ``static_admission.verdict``). A handler may set a reserved
 from __future__ import annotations
 
 import inspect
-import json
 from collections.abc import Awaitable, Callable
 from typing import Any
 
@@ -31,7 +30,7 @@ from dibaso_common.observability import log_call
 from dibaso_common.security.security_context import SecurityContext
 
 from dibaso_workflows.contracts.statuses import SourceKind
-from dibaso_workflows.executors.base import ExecutorResult, TaskExecutor
+from dibaso_workflows.executors.base import ExecutorResult, TaskExecutor, task_envelope
 
 _REGISTRY: dict[str, Callable[..., Awaitable[dict]]] = {}
 _PLATFORM_ONLY: set[str] = set()
@@ -76,12 +75,8 @@ class SystemStepExecutor(TaskExecutor):
         pool: Any,
         ctx: SecurityContext,
     ) -> ExecutorResult:
-        envelope = task.get("input_json") or {}
-        if isinstance(envelope, str):
-            envelope = json.loads(envelope)
-        mapping = envelope.get("mapping") if isinstance(envelope, dict) else None
-        mapping = mapping or {}
-        purpose = mapping.get("purpose")
+        envelope = task_envelope(task)
+        purpose = (envelope.get("mapping") or {}).get("purpose")
         if not purpose:
             raise AppError(
                 "WF_SYSTEM_STEP_PURPOSE_MISSING",

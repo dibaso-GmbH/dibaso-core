@@ -432,7 +432,7 @@ Auto-generated AST-derived index of every Python module. Run
 
 - **`__init__.py`** — Pluggable task executors.
 - **`agent_tool.py`** — Agent tool executor (H1) — bounded tool-calling loop.
-- **`ai_step.py`** — AI step executor — runs an LLM call through dibaso_ai_runtime.
+- **`ai_step.py`** — AI step executor — runs one LLM call through dibaso_ai_runtime.AIRuntimeService (no raw httpx or SDKs).
 - **`base.py`** — Base executor ABC.
 - **`external_call.py`** — External call executor — not yet implemented in native runtime.
 - **`human_form.py`** — Human form executor — pauses the task for a human decision.
@@ -529,6 +529,7 @@ Auto-generated AST-derived index of every Python module. Run
 - **`test_ai_runtime_retry_fallback.py`** — AI demo chat maps each mock failure mode to its AppError and succeeds in ``ok`` mode.
 - **`test_ai_runtime_streaming.py`** — AI demo stream endpoint returns NDJSON chunks and survives an aborted upstream stream.
 - **`test_ai_runtime_trace_correlation.py`** — agent_api echoes x-request-id and returns a traceparent on an AI demo call.
+- **`test_ai_step_db_path.py`** — A stored definition with ai_step nodes runs through the job worker with a fake AIRuntimeService (plan 192 P6 D0).
 - **`test_ai_step_executor_onprem.py`** — Live integration test against on-prem vLLM endpoint.
 - **`test_alembic_customer_notes_revision.py`** — Defines: test_alembic_revision_adds_notes_column
 - **`test_all_services_health_metrics.py`** — Defines: test_services_expose_metrics_or_health_in_source
@@ -630,7 +631,7 @@ Auto-generated AST-derived index of every Python module. Run
 - **`test_ai_runtime_openai_compatible.py`** — Defines: test_openai_compatible_provider_from_mock_app, _provider, _call, test_upstream_failure_codes, test_malformed_body
 - **`test_ai_runtime_service.py`** — AIRuntimeService resilience: retry, circuit breaker, fallback exhaustion, cancelled streams.
 - **`test_ai_runtime_tool_contract.py`** — H0 — AI runtime tool-calling contract.
-- **`test_ai_step_executor.py`** — Unit tests for AIStepExecutor — uses the in-process vLLM-compatible mock.
+- **`test_ai_step_executor.py`** — Unit tests for AIStepExecutor on the canonical task envelope, against the in-process vLLM mock or a fake service.
 - **`test_app_error_locale_envelopes.py`** — Plan 160 E3 — locale-aware AppError envelope tests.
 - **`test_architecture_imports.py`** — Only apps/*/main.py may import dibaso_examples; framework libs and other app modules get it injected (AGENTS.md, .importlinter).
 - **`test_authoring_contract.py`** — Plan 165 G0 — agent authoring contract + narrow tool boundary.

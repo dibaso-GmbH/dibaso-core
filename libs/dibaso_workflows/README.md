@@ -189,6 +189,14 @@ Runs pinned to v1 see `legacy_path()` forever; new runs (pinned to v2 at compile
 
 ---
 
+## Task input envelope and `ai_step`
+
+Every task row stores `input_json = {task_kind, mapping, run_input, upstream}` (`build_task_input_envelope`). The launcher (root task) and the scheduler (downstream tasks) build `mapping` with `task_mapping(node)`: the node's `input_mapping` plus its `ai_budget` and `output_schema` JSON Schema, so an executor and a retry read stored data, never the recompiled definition.
+
+`ai_step` reads `user`, `system`, `provider_alias`, `model_alias`, `ai_budget` and `output_schema` from `mapping`. `system` and `user` may hold `{{ run.input_json.<path> }}` and `{{ upstream.<node_key>.<path> }}`: a dotted lookup only (no expressions, no eval), strings inserted as is and other values as JSON text; a missing path fails the task with `WF_AI_TEMPLATE_PATH_MISSING`. `agent_tool` still reads its prompt from the top level of `input_json` (plan 196 B14).
+
+---
+
 ## Cancellation and human-in-the-loop
 
 - `await request_run_cancellation(pool, ctx, run_id)` flips `biz_workflow_run.cancellation_requested_at`.

@@ -15,7 +15,11 @@ from dibaso_common.security.security_context import SecurityContext
 from dibaso_workflows.clock import Clock, JitterSource, RandomJitter, SystemClock
 from dibaso_workflows.compiler import CompiledWorkflow
 from dibaso_workflows.contracts.dsl import GatewayNode, RetryPolicy, TaskNode
-from dibaso_workflows.contracts.engine import build_task_input_envelope, format_event_key
+from dibaso_workflows.contracts.engine import (
+    build_task_input_envelope,
+    format_event_key,
+    task_mapping,
+)
 from dibaso_workflows.contracts.statuses import TERMINAL_RUN_STATUSES, TaskStatus
 from dibaso_workflows.runtime import (
     _SATISFIED_STATUSES,
@@ -346,7 +350,7 @@ async def _queue_task(
     retry = node.retry_policy
     input_json = build_task_input_envelope(
         task_kind=node.task_kind,
-        mapping=dict(node.input_mapping),
+        mapping=task_mapping(node),
         run_input=run_input,
         upstream=upstream,
     )

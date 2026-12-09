@@ -108,7 +108,7 @@ Pluggable task executors registered by node type:
 |----------|-----------|----------|
 | `HumanFormExecutor` | `human_form` | Returns `WAITING_INPUT`; resumes on submit/approve |
 | `AgentToolExecutor` | `agent_tool` | Invokes MCP tool (placeholder) |
-| `AIStepExecutor` | `ai_step` | Calls an LLM via `dibaso_ai_runtime`; optional JSON-Schema structured output with bounded repair loop. Honors `AITaskBudget` (max_tokens, deadline_ms, max_repair_attempts, temperature). Maps provider failures to `WF_AI_PROVIDER_FAILED`; schema-repair exhaustion to `WF_AI_OUTPUT_INVALID`. Never imports `httpx` directly. |
+| `AIStepExecutor` | `ai_step` | Calls an LLM via `dibaso_ai_runtime`; optional JSON-Schema structured output with bounded repair loop. Reads the task envelope's `mapping`; `system`/`user` render `{{ run.input_json.<path> }}` and `{{ upstream.<node>.<path> }}` (missing path: `WF_AI_TEMPLATE_PATH_MISSING`). Honors `AITaskBudget` (max_tokens, deadline_ms, max_repair_attempts, temperature), stored in the mapping. Maps provider failures to `WF_AI_PROVIDER_FAILED`; schema-repair exhaustion to `WF_AI_OUTPUT_INVALID`. Never imports `httpx` directly. |
 | `SystemStepExecutor` | `system_step` | Calls a deterministic function |
 | `RobotCallExecutor` | `robot_call` | STUB — raises `NotImplementedError` |
 | `ExternalCallExecutor` | `external_call` | Delegates to gateway client (placeholder) |
