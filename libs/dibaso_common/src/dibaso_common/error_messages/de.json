@@ -222,5 +222,8 @@
   "EINVOICE_FORMAT_UNSUPPORTED": "Das E-Rechnungsformat {format} wird noch nicht unterstützt; unterstützt wird XRechnung in UBL-Syntax.",
   "EINVOICE_VALIDATOR_UNAVAILABLE": "Der KoSIT-Validator ist nicht erreichbar.",
   "EINVOICE_VALIDATOR_FAILED": "Der KoSIT-Validator konnte die E-Rechnung nicht verarbeiten (HTTP {status}).",
-  "EINVOICE_DOCUMENT_NOT_FOUND": "E-Rechnungsdokument {document_id} nicht gefunden."
+  "EINVOICE_DOCUMENT_NOT_FOUND": "E-Rechnungsdokument {document_id} nicht gefunden.",
+  "EINVOICE_SUPPLIER_NOT_FOUND": "Lieferant {party_id} ist keine Organisation dieses Mandanten.",
+  "TENANT_SETTING_NOT_FOUND": "Unbekannte Mandanteneinstellung {key}.",
+  "TENANT_SETTING_INVALID": "Der Wert der Mandanteneinstellung {key} hat den falschen Typ."
 }

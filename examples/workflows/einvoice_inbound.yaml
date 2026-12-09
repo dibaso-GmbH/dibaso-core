@@ -4,10 +4,11 @@ metadata:
   name: "Inbound E-Invoice"
   description: >-
     Receipt of an archived inbound e-invoice (plan 198 E1a). A system step
-    validates it with the KoSIT validator, a system step matches the seller
-    to one organization by VAT ID. A valid invoice of a known supplier is
-    accepted; any other goes to an accounts payable review, whose decision
-    is recorded. The archived document itself never changes.
+    validates it with the KoSIT validator, a system step ranks the tenant's
+    organizations against the seller (plan 200). A valid invoice with exactly
+    one matching supplier is accepted; any other goes to an accounts payable
+    review, which picks a candidate, creates a new supplier or rejects the
+    invoice. The archived document itself never changes.
   owner: platform
   source_kind: PLATFORM
   enabled: true
@@ -17,6 +18,7 @@ inputs_schema:
   required: [document_id]
   properties:
     document_id: { type: string }
+    require_distinct_approver: { type: boolean }
   additionalProperties: false
 
 nodes:
@@ -54,12 +56,12 @@ nodes:
     assignee_kind: ROLE
     assignee_ref: accounts_payable
     input_mapping:
-      mode: approval
+      mode: form
 
   - node_type: gateway
     node_key: decision_gate
     gateway_type: if
-    condition_cel: "review.decision == 'approved'"
+    condition_cel: "review.decision == 'accept'"
 
   - node_type: task
     node_key: accept_reviewed
@@ -92,7 +94,7 @@ edges:
     to_node: decision_gate
   - from_node: decision_gate
     to_node: accept_reviewed
-    condition_cel: "review.decision == 'approved'"
+    condition_cel: "review.decision == 'accept'"
   - from_node: decision_gate
     to_node: reject
-    condition_cel: "review.decision != 'approved'"
+    condition_cel: "review.decision != 'accept'"

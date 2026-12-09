@@ -55,6 +55,8 @@ from core_api.push_api import router as push_router
 from core_api.push_api import set_pool as set_push_pool
 from core_api.settings_api import router as settings_router
 from core_api.settings_api import set_pool as set_settings_pool
+from core_api.tenant_settings_api import router as tenant_settings_router
+from core_api.tenant_settings_api import set_pool as set_tenant_settings_pool
 from core_api.workflow_api import router as workflow_router
 from core_api.workflow_api import set_pool as set_workflow_pool
 
@@ -99,6 +101,7 @@ async def lifespan(app: FastAPI):
         set_settings_pool,
         set_workflow_pool,
         set_einvoice_pool,
+        set_tenant_settings_pool,
     ):
         set_pool(_pool)
 
@@ -153,6 +156,7 @@ app.include_router(collaboration_router)
 app.include_router(settings_router)
 app.include_router(workflow_router)
 app.include_router(einvoice_router)
+app.include_router(tenant_settings_router)
 
 
 @app.get("/health")

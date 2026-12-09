@@ -244,5 +244,8 @@
   "EINVOICE_FORMAT_UNSUPPORTED": "The e-invoice format {format} is not supported yet; XRechnung in UBL syntax is.",
   "EINVOICE_VALIDATOR_UNAVAILABLE": "The KoSIT validator cannot be reached.",
   "EINVOICE_VALIDATOR_FAILED": "The KoSIT validator could not process the e-invoice (HTTP {status}).",
-  "EINVOICE_DOCUMENT_NOT_FOUND": "E-invoice document {document_id} not found."
+  "EINVOICE_DOCUMENT_NOT_FOUND": "E-invoice document {document_id} not found.",
+  "EINVOICE_SUPPLIER_NOT_FOUND": "Supplier {party_id} is not an organization of this tenant.",
+  "TENANT_SETTING_NOT_FOUND": "Unknown tenant setting {key}.",
+  "TENANT_SETTING_INVALID": "The value for tenant setting {key} has the wrong type."
 }

@@ -271,6 +271,41 @@ async def reject_task(
     )
 
 
+async def submit_task(
+    pool: Any, ctx: SecurityContext, task_id: uuid.UUID, output_json: dict[str, Any]
+) -> dict[str, Any]:
+    """Complete a WAITING_INPUT form task under segregation of duties and resume the run; the output records ``decided_by`` and ``decided_at``."""
+    actor = actor_of(ctx)
+    await enforce_distinct_approver(pool, ctx, task_id, actor)
+    now = datetime.now(UTC)
+    output = {**output_json, "decided_by": actor, "decided_at": now.isoformat()}
+    sql = """
+    UPDATE workflow.biz_task_instance
+    SET status = $4, ended_at = $2, output_json = $3
+    WHERE task_id = $1 AND status = $5
+    RETURNING run_id, tenant_id
+    """
+    async with rls_connection(pool, ctx) as conn:
+        row = await conn.fetchrow(
+            sql, task_id, now, json.dumps(output), TaskStatus.COMPLETED, TaskStatus.WAITING_INPUT
+        )
+    if not row:
+        raise AppError("WF_TASK_NOT_FOUND", meta={"state": TaskStatus.WAITING_INPUT.value})
+    await emit_run_event(
+        pool,
+        ctx,
+        tenant_id=row["tenant_id"],
+        run_id=row["run_id"],
+        task_id=task_id,
+        event_type="TASK_SUBMITTED",
+        from_status=TaskStatus.WAITING_INPUT.value,
+        to_status=TaskStatus.COMPLETED.value,
+        actor=actor,
+    )
+    await resume_run(pool, ctx, row["run_id"], row["tenant_id"])
+    return {"task_id": str(task_id), "status": TaskStatus.COMPLETED.value}
+
+
 async def rewind_run(
     pool: Any,
     ctx: SecurityContext,
