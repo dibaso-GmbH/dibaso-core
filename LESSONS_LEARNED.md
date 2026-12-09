@@ -41,6 +41,24 @@ for the full discipline and how to format an entry.
 
 ## Entries
 
+### 2026-12-09 — Agents left their worktrees, scratch output and disk usage behind
+
+- **Author:** human review (user), on a Claude session.
+- **Task:** Plan 193 waves 1-2: parallel batch agents, a merge script that builds Rust wheels and runs
+  Docker integration suites per PR.
+- **Artifact(s):** `.claude/worktrees/` (16 agent worktrees, 1.7 GB), the session scratchpad (Rust
+  target dirs, gitleaks downloads, a merge worktree), Docker data on `/var`.
+- **What was wrong:** no worktree, local branch or scratch output was removed after its PR merged, and
+  nothing checked or reported disk use; `/var` reached 99% (474 MB free) with Docker data on it before
+  the user cleaned up by hand.
+- **Why it happened:** "done" meant "PR merged"; cleanup was never a step, and nothing measured what a
+  session left on disk.
+- **Impact if shipped:** a full `/var` stops Docker and can corrupt running containers and their
+  volumes, including the user's dev stack.
+- **What will be done better next time:** prune after Docker builds with `until=1h` filters, report
+  `docker system df`, remove own worktrees, branches and scratch output once their PR merges.
+- **Repo guardrails added:** [AGENTS.md](AGENTS.md) section "Cleanup — before finishing".
+
 ### 2026-12-08 — Tests that pass on inputs and doubles production never produces
 
 - **Author:** Claude session (found by plan 193 batch agents B2, B11, B12).
