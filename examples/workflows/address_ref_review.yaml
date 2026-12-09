@@ -1,0 +1,56 @@
+metadata:
+  slug: address-ref-review
+  version: 0.1.0
+  name: "Address Reference Review"
+  description: >-
+    Steward review of a location whose official address reference changed
+    after a reference load (plan 192 P5): merge it into the location that
+    holds the same reference, replace a retired reference, or clear it. Only
+    an approved review is applied; a rejected one changes nothing.
+  owner: platform
+  source_kind: PLATFORM
+  enabled: true
+
+inputs_schema:
+  type: object
+  required: [action, address_ref, location, survivor]
+  properties:
+    action:
+      type: string
+      enum: [merge, replace, clear]
+    address_ref:
+      type: [string, "null"]
+    location:
+      type: object
+    survivor:
+      type: [object, "null"]
+  additionalProperties: false
+
+nodes:
+  - node_type: task
+    node_key: review
+    task_kind: human_form
+    actor_kind: HUMAN
+    assignee_kind: ROLE
+    assignee_ref: master_data_steward
+    input_mapping:
+      mode: approval
+
+  - node_type: gateway
+    node_key: decision_gate
+    gateway_type: if
+    condition_cel: "review.decision == 'approved'"
+
+  - node_type: task
+    node_key: apply
+    task_kind: system_step
+    actor_kind: SYSTEM
+    input_mapping:
+      purpose: apply_address_ref_review
+
+edges:
+  - from_node: review
+    to_node: decision_gate
+  - from_node: decision_gate
+    to_node: apply
+    condition_cel: "review.decision == 'approved'"

@@ -48,6 +48,7 @@ Auto-generated AST-derived index of every Python module. Run
 - **`0017_collab_fanout.py`** — collab fan-out bookkeeping and mention lookup (plan 193 BUG-07, BUG-10)
 - **`0018_rls_app_roles.py`** — RLS that holds for the non-superuser runtime roles (plan 193 BUG-01, BUG-22)
 - **`0019_bank_tables_rls.py`** — Tenant RLS on the bank-account tables of revision 20260226_0003 (plan 193)
+- **`0020_location_address_ref_checked_at.py`** — mdm.location.address_ref_checked_at (plan 192 P5)
 - **`20260226_0001_add_notes_to_customer_profile_ext.py`** — add notes column to mdm.customer_profile_ext
 - **`20260226_0002_add_linkedin_profile_url_to_customer_profile_ext.py`** — add linkedin_profile_url column to mdm.customer_profile_ext
 - **`20260226_0003_create_party_bank_accounts_tables.py`** — create party bank accounts tables
@@ -522,6 +523,7 @@ Auto-generated AST-derived index of every Python module. Run
 
 - **`conftest.py`** — Integration fixtures that need the service apps: ``ui_app`` mounts the UI runtime, ``migrated_pool`` is a pool on a database at Alembic head.
 - **`test_address_identity.py`** — Defines: test_resolve, test_reload_retires_missing_rows
+- **`test_address_ref_backfill.py`** — Address-ref backfill after a reference load and the steward review it opens (plan 192 P5).
 - **`test_ai_runtime_demo_api.py`** — agent_api AI demo chat answers through the OpenAI-compatible offline mock.
 - **`test_ai_runtime_metrics.py`** — An AI demo call shows up in agent_api's Prometheus metrics with provider and model labels.
 - **`test_ai_runtime_retry_fallback.py`** — AI demo chat maps each mock failure mode to its AppError and succeeds in ``ok`` mode.
@@ -695,6 +697,7 @@ Auto-generated AST-derived index of every Python module. Run
 - **`test_query_compiler.py`** — Tests for the query catalog compiler.
 - **`test_query_introspection.py`** — Tests for the query introspection pipeline.
 - **`test_query_validation.py`** — Tests for query validation (join safety and approval rules).
+- **`test_reference_address_loop.py`** — The reference address loop runs the address-ref backfill every cycle and survives its failure.
 - **`test_resource_prompt_catalog.py`** — Unit tests for resource and prompt catalog generators.
 - **`test_retry_policy.py`** — Defines: test_retry_async_retries_retryable
 - **`test_robot_call_executor.py`** — Unit tests for the robot_call executor (plan 170, I1).

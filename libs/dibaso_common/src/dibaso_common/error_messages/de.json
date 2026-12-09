@@ -144,6 +144,7 @@
   "MASTER_DATA_INVALID_MESSAGE": "Nachrichtenformat nicht erkannt. Beispiel: 'Neuen Kontakt erstellen Rainer Meyer, Rhonestrasse 14, 1204 Genf, CH'",
   "EXAMPLE_PROMPT_UNSUPPORTED": "Dieses Beispiel unterstützt diesen Prompt nicht.",
   "MASTER_DATA_NOT_FOUND": "Datensatz nicht gefunden.",
+  "MASTER_DATA_ADDRESS_REF_CONFLICT": "Die Adressreferenz {address_ref} gehört bereits zu einem anderen Standort.",
   "MASTER_DATA_REPORT_NOT_FOUND": "Berichtsauftrag nicht gefunden.",
   "REFERENCE_ADDRESS_COUNTRY_UNKNOWN": "Kein Referenzadressen-Anbieter für Land {country}.",
   "REFERENCE_ADDRESS_NO_OPEN_SOURCE": "Für Land {country} gibt es keine offene Referenzadressen-Quelle; bitte eine lizenzierte Datei konfigurieren.",

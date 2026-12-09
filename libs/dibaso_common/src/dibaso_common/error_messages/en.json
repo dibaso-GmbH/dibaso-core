@@ -157,6 +157,7 @@
   "MASTER_DATA_INVALID_MESSAGE": "Message format not understood. Example: 'Create new contact Rainer Meyer, Rhonestrasse 14, 1204 Genf, CH'",
   "EXAMPLE_PROMPT_UNSUPPORTED": "This example does not support this prompt.",
   "MASTER_DATA_NOT_FOUND": "Record not found.",
+  "MASTER_DATA_ADDRESS_REF_CONFLICT": "Address reference {address_ref} is already held by another location.",
   "MASTER_DATA_REPORT_NOT_FOUND": "Report job not found.",
   "REFERENCE_ADDRESS_COUNTRY_UNKNOWN": "No reference address provider for country {country}.",
   "REFERENCE_ADDRESS_NO_OPEN_SOURCE": "Country {country} has no open reference address source; configure a licensed file.",

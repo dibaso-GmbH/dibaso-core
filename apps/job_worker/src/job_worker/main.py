@@ -26,7 +26,9 @@ from dibaso_common.security.guardrails import enforce_safe_auth_configuration
 from dibaso_common.security.security_context import SecurityContext
 from dibaso_common.settings import get_setting
 from dibaso_composition.activator import set_example_metadata
+from dibaso_examples.master_data import apply_address_ref_review, backfill_address_refs
 from dibaso_examples.sqlalchemy_models import metadata as example_metadata
+from dibaso_workflows.executors.system_step import register_system_step
 from fastapi import FastAPI
 
 from job_worker.collaboration_jobs import collab_poll_loop
@@ -153,6 +155,7 @@ async def lifespan(app: FastAPI):
     )
 
     register_extension_steps()
+    register_system_step("apply_address_ref_review", apply_address_ref_review, platform_only=True)
 
     # Register the read-only agent web tools (plan 170 H2). Egress is gated by
     # the per-tenant allowlist (WF_AGENT_EGRESS_FORBIDDEN).
@@ -176,7 +179,7 @@ async def lifespan(app: FastAPI):
         workflow_timeout_sweeper_loop(_pool), name="worker-wf-timeout"
     )
     _ref_address_task = asyncio.create_task(
-        reference_address_loop(_pool), name="worker-reference-addresses"
+        reference_address_loop(_pool, backfill_address_refs), name="worker-reference-addresses"
     )
     try:
         yield

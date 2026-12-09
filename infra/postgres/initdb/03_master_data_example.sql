@@ -90,6 +90,7 @@ CREATE TABLE IF NOT EXISTS mdm.location (
   normalized_json jsonb NOT NULL,
   address_hash text NOT NULL,
   address_ref text NULL,
+  address_ref_checked_at timestamptz NULL,
   norm_version integer NULL DEFAULT 1,
   created_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (tenant_id, location_id),

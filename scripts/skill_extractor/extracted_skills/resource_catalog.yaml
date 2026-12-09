@@ -55,7 +55,7 @@
 - resource_id: apps/job_worker/README.md
   resource_type: doc
   path: apps/job_worker/README.md
-  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-12-09'
   source_priority_rank: 4
   audience: both
 - resource_id: apps/mcp_server/README.md
@@ -110,13 +110,13 @@
 - resource_id: examples/workflows/README.md
   resource_type: doc
   path: examples/workflows/README.md
-  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-12-09'
   source_priority_rank: 4
   audience: both
 - resource_id: libs/dibaso_address/README.md
   resource_type: doc
   path: libs/dibaso_address/README.md
-  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-12-08'
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-12-09'
   source_priority_rank: 4
   audience: both
 - resource_id: libs/dibaso_ai_runtime/README.md
@@ -158,7 +158,7 @@
 - resource_id: libs/dibaso_examples/README.md
   resource_type: doc
   path: libs/dibaso_examples/README.md
-  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-12-09'
   source_priority_rank: 4
   audience: both
 - resource_id: libs/dibaso_query_catalog/README.md

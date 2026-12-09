@@ -2,7 +2,7 @@
 
 This file indexes all `README.md` files in the repository and summarizes what each one contains so humans and agents can quickly understand how the repo is documented.
 
-**Generated:** 2026-12-09 12:50 UTC
+**Generated:** 2026-12-09 12:58 UTC
 
 ## Maintenance contract
 
@@ -84,7 +84,7 @@ This file indexes all `README.md` files in the repository and summarizes what ea
 ### [apps/job_worker/README.md](apps/job_worker/README.md)
 - **Title:** job_worker
 - **Audience:** humans and AI agents
-- **Last reviewed:** 2026-05-28
+- **Last reviewed:** 2026-12-09
 - **Summary:** `job_worker` is a **scaffold** for the framework-side background execution surface. It is the right place for scheduled jobs, long-running tasks, and maintenance work that should not run on synchronous API request paths.
 - **Key sections:** Purpose, Responsibilities, What this component does not own, Local usage, Key endpoints, Job contract, …
 - **Use this file for:** component/service guide with responsibilities, local usage, and related docs
@@ -126,7 +126,7 @@ This file indexes all `README.md` files in the repository and summarizes what ea
 ### [libs/dibaso_address/README.md](libs/dibaso_address/README.md)
 - **Title:** dibaso_address
 - **Audience:** humans and AI agents
-- **Last reviewed:** 2026-12-08
+- **Last reviewed:** 2026-12-09
 - **Summary:** Resolves postal addresses to official reference ids: country providers, sources, import and a deterministic resolver. - **Street key** (`street.py`): `split_street_line` and the language-neutral `street_key`
 - **Key sections:** Purpose, Configuration, Data and attribution, Dependencies, Related docs
 - **Use this file for:** shared library guide describing abstractions and intended consumers
@@ -190,7 +190,7 @@ This file indexes all `README.md` files in the repository and summarizes what ea
 ### [libs/dibaso_examples/README.md](libs/dibaso_examples/README.md)
 - **Title:** dibaso_examples
 - **Audience:** humans and AI agents
-- **Last reviewed:** 2026-05-28
+- **Last reviewed:** 2026-12-09
 - **Summary:** `dibaso_examples` contains public, runnable example logic used to demonstrate how the framework is meant to be extended and consumed. This library is the **runtime home** for example domains — it provides the actual routers, metadata, and endpoints that power the example scenarios.
 - **Key sections:** Purpose, Responsibilities, Typical contents, Public flagship workflow, Related docs
 - **Use this file for:** shared library guide describing abstractions and intended consumers
@@ -465,7 +465,7 @@ This file indexes all `README.md` files in the repository and summarizes what ea
 ### [examples/workflows/README.md](examples/workflows/README.md)
 - **Title:** Workflow Examples
 - **Audience:** humans and AI agents
-- **Last reviewed:** 2026-05-28
+- **Last reviewed:** 2026-12-09
 - **Summary:** Sample workflow definitions for the `dibaso_workflows` DSL. Each YAML file is valid against `WorkflowDefinitionDSL` and can be used as a starting point for your own workflows.
 - **Purpose section:** ⚠ missing
 - **Key sections:** Catalog, Validate a definition, Run a definition end-to-end (in-process), Test timer / retry behavior in microseconds, Replaying an existing run, Related docs

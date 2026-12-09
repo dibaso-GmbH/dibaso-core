@@ -1,7 +1,7 @@
 # dibaso_address
 
 **Audience:** humans and AI agents
-**Last reviewed:** 2026-12-08
+**Last reviewed:** 2026-12-09
 
 Address identity from official reference data. A postal address resolves to `"<CC>:<official id>"`
 (e.g. `CH:101456133`, the federal building address id EGAID), so "Rhonestrasse 14, 1204 Genf" and
@@ -29,6 +29,9 @@ deterministic resolver.
   missing from a load are retired, never deleted, and the tables are analysed at the end.
 - **Resolver** (`resolver.py`): `resolve(conn, country, postcode, locality, street_line)`; one
   official address or None. No LLM on this path.
+- **Backfill** (in `dibaso_examples.master_data`, run by `job_worker` after each load cycle):
+  locations without a live ref are resolved again once per newer load of their country; a ref held
+  by another location, or a retired ref, becomes a steward review (`address-ref-review`).
 
 ## Configuration
 
@@ -71,5 +74,5 @@ No row of a licensed source is ever committed.
 ## Related docs
 
 - `libs/dibaso_address/AGENT_CHECKLIST.md`
-- `libs/dibaso_examples/README.md` — master data uses `resolve` through `master_data.locate`
+- `libs/dibaso_examples/README.md` — master data uses `resolve` through `master_data.locate` and the backfill
 - `apps/job_worker/README.md` — scheduled loads
