@@ -1,22 +1,4 @@
-"""Per-tenant active-snapshot service (plan 165 G5 + D2).
-
-Resolves the *active extension set* and its ``snapshot_id``/``effective_version``
-for a given tenant from ``platform.extension_activation`` /
-``platform.extension_snapshot``, with a tenant-scoped cache. This replaces the
-process-global, content-hash ``snapshot_id`` placeholder previously used by the
-UI runtime so that UI label / view / MCP / query / error responses are scoped
-to the tenant's actually-active snapshot.
-
-Consistency model for production workers:
-  * Workers cache a tenant's :class:`TenantSnapshot` keyed by ``tenant_id``.
-  * A request that carries a ``snapshot_id``/``effective_version`` different
-    from the worker's cached value is *stale*: the worker must reload
-    (``resolve(refresh=True)``) before serving, rather than mixing snapshots.
-  * Cache invalidation is per-tenant and deterministic; one tenant's snapshot
-    is never returned for another tenant.
-"""
-
-from __future__ import annotations
+"""Per-tenant active-snapshot service (plan 165 G5 + D2)."""
 
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
@@ -91,19 +73,10 @@ class SnapshotService:
 
     def invalidate(self, tenant_id: str) -> None:
         """Drop a single tenant's cached snapshot (e.g. on activation event)."""
-
         self._cache.pop(tenant_id, None)
 
-    def invalidate_all(self) -> None:
-        self._cache.clear()
-
     def is_stale(self, tenant_id: str, requested_version: str) -> bool:
-        """Whether *requested_version* differs from the worker's cached version.
-
-        A stale request must trigger a reload before serving so that a worker
-        never mixes a newly-activated snapshot with a cached older one.
-        """
-
+        """Whether *requested_version* differs from the worker's cached version."""
         cached = self._cache.get(tenant_id)
         if cached is None:
             return False

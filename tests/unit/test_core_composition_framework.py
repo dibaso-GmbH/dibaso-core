@@ -98,3 +98,16 @@ def test_discover_packages_rejects_duplicate_versioned_manifests(tmp_path: Path)
 
     with pytest.raises(AppError, match="COMP_DUPLICATE_MANIFEST"):
         discover_packages(tmp_path)
+
+
+@pytest.mark.asyncio
+async def test_plan_endpoint_keeps_the_specific_error_code(monkeypatch) -> None:
+    from dibaso_composition import api
+
+    def _fail(*_args):
+        raise AppError("COMP_ACTIVATION_ERROR", meta={"detail": "bad bundle"})
+
+    monkeypatch.setattr(api, "build_plan", _fail)
+    with pytest.raises(AppError) as exc:
+        await api.plan_bundle(api.PlanRequest(bundle_id="x"), None)
+    assert exc.value.code == "COMP_ACTIVATION_ERROR"

@@ -1,4 +1,4 @@
-from __future__ import annotations
+"""Parses extension.yaml and bundle.yaml into the composition model."""
 
 import json
 import logging
@@ -18,7 +18,6 @@ logger = logging.getLogger(__name__)
 
 
 def _parse_edges(raw: Any, kind: str) -> tuple[DependencyEdge, ...]:
-    """Parse a manifest dependency-edge array into DependencyEdge tuples."""
     edges: list[DependencyEdge] = []
     for item in raw or []:
         if isinstance(item, str):
@@ -44,11 +43,6 @@ def _parse_provides(raw: Any) -> tuple[CapabilityDecl, ...]:
 
 
 def _validate_match_config(raw: dict) -> dict:
-    """Validate and normalize match_config from extension manifest.
-
-    Enforces floors and ordering constraints. Returns validated dict
-    or raises ValueError if constraints are violated.
-    """
     if not raw:
         return {}
 
@@ -118,7 +112,6 @@ def _validate_match_config(raw: dict) -> dict:
 
 def load_extension_manifest(path: Path) -> ExtensionPackage:
     raw = json.loads(path.read_text())
-    # conflicts_with (legacy string list) is normalised into conflict edges.
     conflict_edges = tuple(
         DependencyEdge(target=c, kind="conflicts") for c in raw.get("conflicts_with", [])
     ) + _parse_edges(raw.get("conflicts"), "conflicts")
@@ -138,6 +131,7 @@ def load_extension_manifest(path: Path) -> ExtensionPackage:
         security=dict(raw.get("security", {})),
         artifacts=dict(raw.get("artifacts", {})),
         match_config=_validate_match_config(dict(raw.get("match_config", {}))),
+        mcp_endpoints=list(raw.get("mcp_endpoints", [])),
         root_dir=str(path.parent),
         depends=_parse_edges(raw.get("depends"), "depends"),
         pre_depends=_parse_edges(raw.get("pre_depends"), "pre_depends"),

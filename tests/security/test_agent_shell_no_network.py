@@ -15,7 +15,7 @@ async def test_sandbox_has_no_network():
     register_shell_tool(runner)
     try:
         await invoke_agent_tool(
-            "shell.run", arguments={"command": "ls"}, tenant_id="t1", ctx=None, pool=None
+            "shell.run", node="n", arguments={"command": "ls"}, tenant_id="t1", ctx=None, pool=None
         )
         assert runner.last_spec is not None
         assert runner.last_spec.network_disabled is True

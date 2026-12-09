@@ -25,7 +25,7 @@ The MCP server exposes **tools** (documented in [tool_catalog.md](tool_catalog.m
 
 When adding MCP resources, follow this pattern:
 
-1. Register the resource in `apps/mcp_server/src/mcp_server/main.py` using FastMCP's `@mcp.resource()` decorator.
+1. Register the resource in `apps/mcp_server/src/mcp_server/main.py` using `MCPServer`'s `@mcp.resource()` decorator.
 2. Document the resource in this file with URI template, description, and output schema.
 3. Update `apps/mcp_server/public_catalog.json` with the new resource entry.
 

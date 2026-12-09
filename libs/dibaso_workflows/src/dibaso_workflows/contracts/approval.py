@@ -1,94 +1,60 @@
-"""Engine-neutral approval substrate (plan 170 A3).
+"""Engine-neutral, JSON-serialisable approval payloads (plan 170 A3) for any approval workflow.
 
-These dataclasses are the reusable vocabulary for *any* approval workflow —
-extension promotion, invoice approval, contract approval, approval-before-RAG
-ingestion. They live here (not in a domain package) so the same shapes flow
-through the native engine today and a future Temporal adapter unchanged.
-
-Discipline (same as ``contracts/engine.py``):
-  * Pure-Python, JSON-serializable, no asyncpg / SecurityContext / sockets.
-  * Frozen / hashable.
-  * Approvable subjects MUST be immutable: referenced by digest / version /
-    etag, never by a mutable blob path.
+Approvable subjects are immutable: pinned by digest, version or etag, never by a mutable path.
 """
 
-from __future__ import annotations
-
 from collections.abc import Mapping
-from dataclasses import dataclass
-from typing import Any, Literal
+from dataclasses import asdict, dataclass
+from typing import Any, Literal, Self
 
 ApprovalVerdict = Literal["approved", "rejected"]
 
 
+def _opt(data: Mapping[str, Any], key: str, cast: type) -> Any:
+    return None if data.get(key) is None else cast(data[key])
+
+
+class _Payload:
+    __slots__ = ()
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
 @dataclass(frozen=True, slots=True)
-class ApprovalSubject:
-    """The immutable thing being approved.
-
-    ``subject_digest`` pins the exact content (e.g. a capsule digest, an
-    invoice etag, a document content hash). Mutable paths are not approvable.
-    """
-
+class ApprovalSubject(_Payload):
     subject_urn: str
-    subject_kind: str  # e.g. "extension", "invoice", "rag_document"
-    subject_digest: str  # content digest / version / etag — immutable ref
+    subject_kind: str
+    subject_digest: str
     tenant_id: str
     requested_by: str
 
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "subject_urn": self.subject_urn,
-            "subject_kind": self.subject_kind,
-            "subject_digest": self.subject_digest,
-            "tenant_id": self.tenant_id,
-            "requested_by": self.requested_by,
-        }
-
     @classmethod
-    def from_dict(cls, data: Mapping[str, Any]) -> ApprovalSubject:
-        return cls(
-            subject_urn=str(data["subject_urn"]),
-            subject_kind=str(data["subject_kind"]),
-            subject_digest=str(data["subject_digest"]),
-            tenant_id=str(data["tenant_id"]),
-            requested_by=str(data["requested_by"]),
-        )
+    def from_dict(cls, data: Mapping[str, Any]) -> Self:
+        return cls(**{k: str(data[k]) for k in cls.__dataclass_fields__})
 
 
 @dataclass(frozen=True, slots=True)
-class ApprovalDecision:
-    """A human (or SYSTEM auto-approval) decision on a subject.
-
-    This is the value a downstream gateway reads as
-    ``human_approval.decision``.
-    """
+class ApprovalDecision(_Payload):
+    """A human or SYSTEM decision; ``to_dict()`` is what a gateway reads as ``<node>.decision``."""
 
     decision: ApprovalVerdict
     decided_by: str
-    decided_at: str  # ISO-8601 timestamp (string for portability)
+    decided_at: str
     reason: str | None = None
     evidence_ref: str | None = None
 
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "decision": self.decision,
-            "decided_by": self.decided_by,
-            "decided_at": self.decided_at,
-            "reason": self.reason,
-            "evidence_ref": self.evidence_ref,
-        }
-
     @classmethod
-    def from_dict(cls, data: Mapping[str, Any]) -> ApprovalDecision:
+    def from_dict(cls, data: Mapping[str, Any]) -> Self:
         decision = str(data["decision"])
         if decision not in ("approved", "rejected"):
             raise ValueError(f"invalid approval decision: {decision!r}")
         return cls(
-            decision=decision,  # type: ignore[arg-type]
+            decision=decision,
             decided_by=str(data["decided_by"]),
             decided_at=str(data["decided_at"]),
-            reason=(None if data.get("reason") is None else str(data["reason"])),
-            evidence_ref=(None if data.get("evidence_ref") is None else str(data["evidence_ref"])),
+            reason=_opt(data, "reason", str),
+            evidence_ref=_opt(data, "evidence_ref", str),
         )
 
     @property
@@ -97,12 +63,8 @@ class ApprovalDecision:
 
 
 @dataclass(frozen=True, slots=True)
-class ApprovalPolicySnapshot:
-    """The policy in force at decision time, snapshotted for audit.
-
-    Captures who was allowed to decide and the segregation-of-duties / SLA
-    constraints, so a replay or audit can prove the decision was compliant.
-    """
+class ApprovalPolicySnapshot(_Payload):
+    """The approval policy in force at decision time, snapshotted for audit."""
 
     policy_id: str
     policy_version: str
@@ -110,29 +72,12 @@ class ApprovalPolicySnapshot:
     require_distinct_approver: bool = False
     due_seconds: int | None = None
 
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "policy_id": self.policy_id,
-            "policy_version": self.policy_version,
-            "approver_role": self.approver_role,
-            "require_distinct_approver": self.require_distinct_approver,
-            "due_seconds": self.due_seconds,
-        }
-
     @classmethod
-    def from_dict(cls, data: Mapping[str, Any]) -> ApprovalPolicySnapshot:
+    def from_dict(cls, data: Mapping[str, Any]) -> Self:
         return cls(
             policy_id=str(data["policy_id"]),
             policy_version=str(data["policy_version"]),
             approver_role=str(data["approver_role"]),
             require_distinct_approver=bool(data.get("require_distinct_approver", False)),
-            due_seconds=(None if data.get("due_seconds") is None else int(data["due_seconds"])),
+            due_seconds=_opt(data, "due_seconds", int),
         )
-
-
-__all__ = [
-    "ApprovalVerdict",
-    "ApprovalSubject",
-    "ApprovalDecision",
-    "ApprovalPolicySnapshot",
-]

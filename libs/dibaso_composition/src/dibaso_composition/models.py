@@ -1,7 +1,9 @@
-from __future__ import annotations
+"""Data model of extension packages, bundles, conflicts, snapshots and activation plans."""
 
+import json
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass, field
+from pathlib import Path
 from typing import Any, Literal
 
 ConflictSeverity = Literal["ERROR", "WARNING"]
@@ -28,8 +30,8 @@ DependencyKind = Literal[
 class DependencyEdge:
     """A package-manager-style dependency edge (plan 160 E0)."""
 
-    target: str  # extension_id OR capability id
-    version: str | None = None  # version range spec ("^1.0", ">=1,<2", ...)
+    target: str
+    version: str | None = None
     kind: DependencyKind = "depends"
     reason: str | None = None
 
@@ -70,8 +72,8 @@ class ExtensionPackage:
     security: dict[str, Any] = field(default_factory=dict)
     artifacts: dict[str, Any] = field(default_factory=dict)
     match_config: dict[str, Any] = field(default_factory=dict)
+    mcp_endpoints: list[dict[str, Any]] = field(default_factory=list)
     root_dir: str = ""
-    # --- plan 160 E0 package-capsule fields ---
     depends: tuple[DependencyEdge, ...] = ()
     pre_depends: tuple[DependencyEdge, ...] = ()
     recommends: tuple[DependencyEdge, ...] = ()
@@ -84,17 +86,8 @@ class ExtensionPackage:
     signature: str | None = None
     artifact_checksums: Mapping[str, str] = field(default_factory=dict)
 
-    def all_dependency_edges(self) -> tuple[DependencyEdge, ...]:
-        """Every declared edge, including conflicts_with normalised in."""
-        return (
-            *self.depends,
-            *self.pre_depends,
-            *self.recommends,
-            *self.suggests,
-            *self.enhances,
-            *self.breaks,
-            *self.replaces,
-        )
+    def artifact_json(self, rel: str) -> Any:
+        return json.loads((Path(self.root_dir) / rel).read_text())
 
 
 @dataclass(slots=True)
@@ -148,6 +141,7 @@ class ActivationPlan:
     auto_promote_eligible: bool
     admission: dict[str, Any] | None = None
     admission_facts: dict[str, Any] | None = None
+    migration_sql: dict[str, str] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         return {
