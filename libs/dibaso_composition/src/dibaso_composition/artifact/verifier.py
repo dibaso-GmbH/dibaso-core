@@ -7,7 +7,7 @@ Production activation accepts **only** signed, digest-addressed capsules whose:
     accepted in production),
   * payload digest matches ``provenance.artifact_digest``,
   * SBOM is present,
-  * admission verdict is ``ALLOW``,
+  * admission verdict is ``ALLOW`` or ``WARN`` (never ``DENY``),
   * hermetic-preview evidence is present.
 
 Unsigned filesystem examples are accepted **only** in development, and only
@@ -66,11 +66,10 @@ def verify_capsule(
     if not capsule_has_member(tar_path, "sbom.cdx.json"):
         result.add_failure("SBOM (sbom.cdx.json) missing from capsule")
 
-    # 3. Admission verdict must be ALLOW.
     admission = read_capsule_member(tar_path, "admission.json") or {}
     verdict = str(admission.get("verdict", artifact.admission_verdict)).upper()
-    if verdict != "ALLOW":
-        result.add_failure(f"admission verdict is not ALLOW: {verdict}")
+    if verdict not in {"ALLOW", "WARN"}:
+        result.add_failure(f"admission verdict is {verdict}")
 
     # 4. Signature handling.
     if production:

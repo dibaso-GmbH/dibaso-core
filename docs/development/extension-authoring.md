@@ -40,6 +40,8 @@ A REAL OPA/Rego policy (`admission.rego`) produces an `ALLOW` / `WARN` / `DENY`
 verdict with reason codes. A deterministic Python mirror
 (`evaluate_admission_python`) locks the canonical semantics, and a parity test
 asserts both agree. `DENY` always wins over `WARN`, which wins over `ALLOW`.
+A `WARN` never blocks on its own: the activation goes on through the remaining
+gates to a human approver (no auto-approval). A `DENY` is final.
 
 Representative `DENY` rules: namespace collisions with framework keys,
 framework-object mutations, schema-isolation violations, unapproved destructive
@@ -66,7 +68,7 @@ binary; the internal ed25519 signer is offline-dev-only behind
 
 The verifier (`verify_capsule`) is the production gate. It requires: the payload
 digest matches `provenance.artifact_digest`, the SBOM is present, the admission
-verdict is `ALLOW`, the capsule is cosign-signed and verifies, and hermetic
+verdict is `ALLOW` or `WARN` (never `DENY`), the capsule is cosign-signed and verifies, and hermetic
 preview evidence is present.
 
 ### 5. Promotion lifecycle (`dibaso_composition.lifecycle`)

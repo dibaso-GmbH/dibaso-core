@@ -459,3 +459,18 @@ class TestExtensionManifestMcpEndpoint:
         }
         with _pytest.raises(jsonschema.ValidationError):
             jsonschema.validate(manifest, schema)
+
+
+def test_warn_verdict_requires_human_approval(tmp_path: Path, monkeypatch):
+    from dibaso_composition import activator
+    from dibaso_composition.admission import AdmissionDecision
+
+    monkeypatch.setattr(activator, "evaluate_admission", lambda _inp: AdmissionDecision("WARN"))
+    wiring = TestActivatorPackageModelWiring()
+    wiring._make_package(
+        tmp_path, extension_id="warn-ext", sql="CREATE TABLE mdm.warn_table (id int);"
+    )
+    wiring._make_bundle(tmp_path, extension_ids=["warn-ext"])
+    plan = activator.build_plan("test-bundle", examples_dir=str(tmp_path))
+    assert plan.requires_hitl is True
+    assert plan.auto_promote_eligible is False

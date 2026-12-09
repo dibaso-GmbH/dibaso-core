@@ -292,6 +292,9 @@ def _build_plan_impl(
         lifecycle=AdmissionLifecycleFacts(has_uninstall_path=True),
     )
     admission_decision = evaluate_admission(admission_input)
+    requires_hitl = (
+        sensitive or bool(hard) or not additive_only or admission_decision.verdict != "ALLOW"
+    )
     admission_payload = {
         "verdict": admission_decision.verdict,
         "denies": [{"code": r.code, "message": r.message} for r in admission_decision.denies],
@@ -317,8 +320,8 @@ def _build_plan_impl(
             "all_tests_must_pass": True,
         },
         snapshot=snapshot,
-        requires_hitl=sensitive or bool(hard) or not additive_only,
-        auto_promote_eligible=auto_promote,
+        requires_hitl=requires_hitl,
+        auto_promote_eligible=auto_promote and not requires_hitl,
         admission=admission_payload,
         admission_facts=admission_input.to_input_document(),
     )
