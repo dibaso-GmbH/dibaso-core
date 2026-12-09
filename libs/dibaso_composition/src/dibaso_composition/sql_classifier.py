@@ -13,6 +13,8 @@ from typing import Literal
 import sqlglot
 from sqlglot import exp
 
+from .framework_objects import RESERVED_FRAMEWORK_SCHEMAS, schema_of
+
 Classification = Literal["ADDITIVE_SAFE", "BACKFILL", "DESTRUCTIVE", "UNKNOWN"]
 
 
@@ -109,11 +111,20 @@ class SqlClassifier:
         return tuple(dict.fromkeys(refs))
 
     def is_forbidden_against(self, sql: str, framework_objects: set[str]) -> tuple[str, ...]:
-        """Framework objects this SQL creates, alters or drops; reads are allowed."""
-        dropped = {
+        """Framework-owned objects this SQL creates, alters or drops, and any existing object it alters
+        or drops in a framework schema (creating one there is EXT_SCHEMA_ISOLATION)."""
+        created = set(self.created_objects(sql))
+        changed = (set(self.owned_objects(sql)) - created) | {
             self._table_fqn(table)
             for stmt in self._parse(sql)
             if isinstance(stmt, exp.Drop)
             for table in stmt.find_all(exp.Table)
         }
-        return tuple(sorted((set(self.owned_objects(sql)) | dropped) & framework_objects))
+        return tuple(
+            sorted(
+                obj
+                for obj in created | changed
+                if obj in framework_objects
+                or (obj in changed and schema_of(obj) in RESERVED_FRAMEWORK_SCHEMAS)
+            )
+        )

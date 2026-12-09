@@ -82,3 +82,8 @@ def test_is_forbidden_against_detects_framework_mutation(classifier: SqlClassifi
 def test_is_forbidden_against_allows_owned_extension_table(classifier: SqlClassifier) -> None:
     sql = "ALTER TABLE mdm.customer_profile_ext ADD COLUMN x text;"
     assert classifier.is_forbidden_against(sql, {"mdm.customer"}) == ()
+
+
+def test_is_forbidden_against_covers_reserved_framework_schemas(classifier: SqlClassifier) -> None:
+    sql = "ALTER TABLE platform.tenant ADD COLUMN backdoor text;"
+    assert classifier.is_forbidden_against(sql, set()) == ("platform.tenant",)
