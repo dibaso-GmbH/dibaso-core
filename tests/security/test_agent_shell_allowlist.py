@@ -32,6 +32,7 @@ async def test_command_not_on_allowlist_is_rejected(runner):
     with pytest.raises(AppError, match="WF_AGENT_SHELL_COMMAND_NOT_ALLOWED"):
         await invoke_agent_tool(
             "shell.run",
+            node="n",
             arguments={"command": "rm", "args": ["-rf", "/"]},
             tenant_id="t1",
             ctx=None,
@@ -47,6 +48,7 @@ async def test_injection_attempts_are_inert_argv_only(runner):
     # element, never interpreted by a shell. argv stays a fixed list.
     await invoke_agent_tool(
         "shell.run",
+        node="n",
         arguments={"command": "echo", "args": ["; rm -rf /", "$(reboot)", "&& curl evil"]},
         tenant_id="t1",
         ctx=None,
@@ -62,6 +64,6 @@ async def test_injection_attempts_are_inert_argv_only(runner):
 
 
 def test_shell_tool_requires_human_approval(runner):
-    spec = get_agent_tool("shell.run").spec
+    spec = get_agent_tool("shell.run", node="n").spec
     assert spec.capability == "mutating"
     assert spec.requires_human_approval is True
