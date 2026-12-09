@@ -5,7 +5,7 @@ from uuid import uuid4
 import pytest
 import sqlalchemy as sa
 from dibaso_common.errors import AppError
-from dibaso_query_contracts.models import FieldClassification, OwnerKind
+from dibaso_query_contracts.models import EXTERNAL_AI_LEVEL, FieldClassification, OwnerKind
 from dibaso_query_introspection.extension_scan import scan_extension_snapshot
 from dibaso_query_introspection.sqlalchemy_scan import audit_report, scan_metadata
 from sqlalchemy import Column, MetaData, Table, Text
@@ -128,6 +128,15 @@ class TestSqlalchemyScan:
         report = audit_report(meta, "test-meta")
         assert "# Column.info audit: test-meta" in report
         assert "6 complete" in report
+        assert "| test.widget | name | INTERNAL | CLEAR |" in report
+
+    def test_audit_report_withholds_an_unlabelled_column(self):
+        meta = MetaData()
+        Table("bad", meta, Column("id", UUID(as_uuid=True), primary_key=True), schema="test")
+        assert "| test.bad | id | MISSING | NONE |" in audit_report(meta)
+
+    def test_every_classification_has_a_level(self):
+        assert set(EXTERNAL_AI_LEVEL) == set(FieldClassification)
 
 
 class TestExtensionScan:

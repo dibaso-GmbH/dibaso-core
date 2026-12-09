@@ -1,7 +1,10 @@
 """SQLAlchemy Core metadata for the example platform/mdm tables, mirrored by the query catalog."""
 
 from dibaso_common.db.sqlalchemy_core import (
+    _CONF,
     _CREATED_AT,
+    _INT,
+    _PII,
     _STATUS,
     _TENANT_ID,
     _UPDATED_AT,
@@ -31,12 +34,8 @@ from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 metadata = MetaData(naming_convention=NAMING_CONVENTION)
 
 
-def _PII(desc, **kw):
-    return _info(desc, classification="CONFIDENTIAL", **kw)
-
-
 def _FIN(desc, masking="MASK_LAST4", **kw):
-    return _info(desc, classification="FINANCIAL_SENSITIVE", masking=masking, **kw)
+    return _info(desc, "FINANCIAL_SENSITIVE", masking=masking, **kw)
 
 
 platform_tenant = Table(
@@ -52,9 +51,9 @@ platform_tenant = Table(
         "tenant_group_id",
         UUID(as_uuid=True),
         nullable=True,
-        info=_info("Parent tenant group for multi-org setups"),
+        info=_INT("Parent tenant group for multi-org setups"),
     ),
-    Column("name", Text, nullable=False, info=_info("Human-readable tenant name")),
+    Column("name", Text, nullable=False, info=_PII("Human-readable tenant name")),
     Column(
         "status",
         Text,
@@ -81,14 +80,14 @@ party = Table(
         "party_type",
         Text,
         nullable=False,
-        info=_PII("Party type discriminator (PERSON/ORGANIZATION)"),
+        info=_INT("Party type discriminator (PERSON/ORGANIZATION)"),
     ),
     Column(
         "dedupe_status",
         Text,
         nullable=False,
         server_default="UNVERIFIED",
-        info=_PII("Deduplication verification status"),
+        info=_INT("Deduplication verification status"),
     ),
     Column(
         "created_at",
@@ -178,15 +177,15 @@ party_role = Table(
     metadata,
     Column("tenant_id", UUID(as_uuid=True), nullable=False, info=_TENANT_ID()),
     Column("party_id", UUID(as_uuid=True), nullable=False, info=_PII("FK to mdm.party")),
-    Column("role_code", Text, nullable=False, info=_PII("Role code (CUSTOMER, VENDOR, etc.)")),
+    Column("role_code", Text, nullable=False, info=_INT("Role code (CUSTOMER, VENDOR, etc.)")),
     Column(
         "valid_from",
         Date,
         nullable=False,
         server_default=func.current_date(),
-        info=_PII("Role validity start"),
+        info=_INT("Role validity start"),
     ),
-    Column("valid_to", Date, nullable=True, info=_PII("Role validity end (null = open-ended)")),
+    Column("valid_to", Date, nullable=True, info=_INT("Role validity end (null = open-ended)")),
     PrimaryKeyConstraint("tenant_id", "party_id", "role_code", "valid_from"),
     ForeignKeyConstraint(
         ["tenant_id", "party_id"], ["mdm.party.tenant_id", "mdm.party.party_id"], ondelete="CASCADE"
@@ -199,7 +198,7 @@ location = Table(
     metadata,
     Column("tenant_id", UUID(as_uuid=True), nullable=False, info=_TENANT_ID()),
     Column("location_id", UUID(as_uuid=True), nullable=False, info=_PII("Location identifier")),
-    Column("country_code", Text, nullable=False, info=_PII("ISO 3166-1 alpha-2 country code")),
+    Column("country_code", Text, nullable=False, info=_INT("ISO 3166-1 alpha-2 country code")),
     Column("postal_code", Text, nullable=False, info=_PII("Postal/ZIP code")),
     Column("city", Text, nullable=False, info=_PII("City name")),
     Column("street_line", Text, nullable=False, info=_PII("Street address line")),
@@ -225,14 +224,14 @@ location = Table(
         "address_ref_checked_at",
         DateTime(timezone=True),
         nullable=True,
-        info=_info("When the address-ref backfill last checked this location"),
+        info=_INT("When the address-ref backfill last checked this location"),
     ),
     Column(
         "norm_version",
         Integer,
         nullable=True,
         server_default="1",
-        info=_info("Normalization pipeline version"),
+        info=_INT("Normalization pipeline version"),
     ),
     Column(
         "created_at",
@@ -258,10 +257,10 @@ party_location = Table(
         Date,
         nullable=False,
         server_default=func.current_date(),
-        info=_PII("Assignment validity start"),
+        info=_INT("Assignment validity start"),
     ),
     Column(
-        "valid_to", Date, nullable=True, info=_PII("Assignment validity end (null = open-ended)")
+        "valid_to", Date, nullable=True, info=_INT("Assignment validity end (null = open-ended)")
     ),
     PrimaryKeyConstraint("tenant_id", "party_id", "location_id", "valid_from"),
     ForeignKeyConstraint(
@@ -319,19 +318,19 @@ customer_profile_ext = Table(
     Column("party_id", UUID(as_uuid=True), nullable=False, info=_PII("FK to mdm.party")),
     Column("customer_no", Text, nullable=False, info=_PII("Human-readable customer number")),
     Column(
-        "delivery_instructions", Text, nullable=True, info=_PII("Default delivery instructions")
+        "delivery_instructions", Text, nullable=True, info=_CONF("Default delivery instructions")
     ),
     Column(
         "notes",
         Text,
         nullable=True,
-        info=_PII("Free-text notes (extension-added)", owner_kind="extension"),
+        info=_CONF("Free-text notes (extension-added)", owner_kind="extension"),
     ),
     Column(
         "linkedin_profile_url",
         Text,
         nullable=True,
-        info=_PII("LinkedIn profile URL (extension-added)", owner_kind="extension"),
+        info=_CONF("LinkedIn profile URL (extension-added)", owner_kind="extension"),
     ),
     Column(
         "created_at",

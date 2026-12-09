@@ -41,6 +41,30 @@ for the full discipline and how to format an entry.
 
 ## Entries
 
+### 2026-12-09 — Plan 199 renamed a stored classification and left free text without a label
+
+- **Author:** Claude session (plan 199, AI data clearance)
+- **Task:** Plan and build phase C0: every column states its classification.
+- **Artifact(s):** [_devel/199_ai_data_clearance.yaml](_devel/199_ai_data_clearance.yaml), [libs/dibaso_query_contracts/src/dibaso_query_contracts/models.py](libs/dibaso_query_contracts/src/dibaso_query_contracts/models.py)
+
+#### What was wrong
+1. The plan split `CONFIDENTIAL` into `PERSONAL` and `SECRET`. `CONFIDENTIAL` is stored in extension manifests, query specs and `platform.column_catalog`, so the split was a rename of stored values, against the rule that extension changes are additive.
+2. The plan's preset had a row "free text and attachments: none", but the label model had no way to say that a column is free text.
+3. The plan named a level `TOKEN`; the security lint (S105) reads that constant as a credential.
+
+#### Why it happened
+1. The label model was designed from the research report, before grepping where the existing values are stored and read.
+
+#### Impact if shipped
+- Existing manifests with `CONFIDENTIAL` would have failed validation, or the old value would have needed a silent mapping.
+
+#### What will be done better next time
+1. Before a plan changes an enum, grep every stored and shipped use of its values (manifests, YAML specs, migrations, fixtures) and state whether the change is additive.
+2. Each row of a policy table in a plan must name the label that selects it.
+
+#### Repo guardrails added
+- `tests/unit/test_query_introspection.py::TestSqlalchemyScan::test_every_classification_has_a_level` (a class without a level fails).
+
 ### 2026-12-09 — Plan 197 proposed a scenario runner beside the workflow engine
 
 - **Author:** Claude session, caught by the user in the review of the plan.

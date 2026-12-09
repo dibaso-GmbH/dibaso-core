@@ -3,7 +3,12 @@
 from uuid import UUID
 
 from dibaso_common.errors import AppError
-from dibaso_query_contracts.models import ColumnCatalogEntry, RelationshipCatalogEntry
+from dibaso_query_contracts.models import (
+    EXTERNAL_AI_LEVEL,
+    AiLevel,
+    ColumnCatalogEntry,
+    RelationshipCatalogEntry,
+)
 from sqlalchemy import MetaData, PrimaryKeyConstraint, UniqueConstraint
 
 _REQUIRED_INFO_KEYS = frozenset(
@@ -73,24 +78,28 @@ def scan_metadata(
 
 
 def audit_report(meta: MetaData, label: str = "metadata") -> str:
-    """Markdown table of Column.info coverage per column."""
+    """Markdown table of each column's classification and the level an external model gets."""
     rows = [
-        (t.fullname, c.name, c.info, c.info.keys() >= _REQUIRED_INFO_KEYS)
+        (
+            t.fullname,
+            c.name,
+            c.info.get("classification") if c.info.keys() >= _REQUIRED_INFO_KEYS else None,
+        )
         for t in meta.sorted_tables
         for c in t.columns
     ]
-    complete = sum(ok for *_, ok in rows)
+    complete = sum(cls is not None for *_, cls in rows)
     return "\n".join(
         [
             f"# Column.info audit: {label}",
             "",
             f"Total: {len(rows)} columns, {complete} complete, {len(rows) - complete} incomplete",
             "",
-            "| Table | Column | Has info | Keys |",
-            "|-------|--------|----------|------|",
+            "| Table | Column | Classification | External model |",
+            "|-------|--------|----------------|----------------|",
             *(
-                f"| {t} | {c} | {'OK' if ok else 'MISSING'} | {', '.join(sorted(info)) or '(none)'} |"
-                for t, c, info, ok in rows
+                f"| {t} | {c} | {cls or 'MISSING'} | {EXTERNAL_AI_LEVEL.get(cls, AiLevel.NONE)} |"
+                for t, c, cls in rows
             ),
         ]
     )

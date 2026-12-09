@@ -1,0 +1,149 @@
+# 199 — AI data clearance: a level per field decides what a model may see
+#
+# Trigger: user 2026-12-09. European companies do not want AI agents on their business data, or
+# want access labelled (restricted, partial, selected, read-only), while data stays on premises and
+# they still benefit from AI. Idea: a layer between the data and the AI that distorts the data so it
+# is "relevant but incorrect" (amounts plus or minus 100%, shifted dates, mutated names), so that
+# agents work on data that does not reveal company secrets. Requirement: manageable to set up and
+# to maintain.
+#
+# Method: five research tracks (market demand, EU and German law, existing products, techniques and
+# attacks, maintainability) plus a read of this repository on main (4d698b2). Nothing was built or
+# run. The research report is kept outside the repository; sources are named inline.
+#
+# Result in one line: give the model less data and prove it; do not give it altered data. Labelling
+# and routing are the strong half of the idea, distortion is the weak half (see `research.verdict`).
+
+status: OPEN
+created: 2026-12-09
+decisions: "User 2026-12-09: Q1-Q6 as recommended; start with C0."
+serves: business
+parent_plan: _devel/195_mission_realignment.yaml
+moves_measure: >
+  A gate is worth something once it guards a process a company would lose (plan 195). The same holds
+  for data: the flagship MCP tools already hand customer names to whatever agent is connected, and
+  plan 198 lets a model read supplier invoices. This plan makes "which model saw which field" a
+  deterministic decision with a record, so a pilot firm can approve AI on its data once per field
+  class and show the evidence afterwards.
+
+facts:
+  # Read on main, 2026-12-09.
+  F1: "Every column declares classification, visibility_scope and default_masking_policy (libs/dibaso_common/src/dibaso_common/db/sqlalchemy_core.py `_info`; enums in libs/dibaso_query_contracts/src/dibaso_query_contracts/models.py: PUBLIC, INTERNAL, CONFIDENTIAL, FINANCIAL_SENSITIVE, HR_SENSITIVE)."
+  F2: "The declaration defaults to allow: INTERNAL / TENANT_PUBLIC / NONE. Of 223 labelled columns in dibaso_common, 3 carry another classification and none a masking policy; only dibaso_examples labels personal and financial columns (`_PII`, `_FIN`)."
+  F3: "A presence gate exists: `scan_metadata` raises QC_MISSING_COLUMN_INFO when a key is missing. Because `_info` fills the defaults, it never fires for a forgotten label."
+  F4: "Nothing reads the labels toward a model: dibaso_ai_runtime, apps/mcp_server, apps/agent_api and policy/ do not reference classification or masking. platform.column_catalog is compiled and stored, not used at runtime (docs/architecture/query_catalog.md)."
+  F5: "There are three exits to a model, not one: (1) AIRuntimeService for the platform's own calls; (2) MCP tool results, pulled by an external agent whose model the platform cannot know (`customer_search` returns first name, last name, city); (3) tool results inside the agent_tool loop, appended to the messages as `json.dumps(result)`."
+  F6: "At AIRuntimeService a prompt is flat text: `ai_step` renders a template from workflow variables, AIChatRequest carries no field provenance. A filter there can only guess; the fields are known one step earlier, where a record becomes text."
+  F7: "Providers carry no location. infra/ai/model-registry.yaml lists a cloud endpoint as default beside local_vllm and vllm_remote, and the fallback chain in AIRuntimeService.chat retries on any other target, so a call meant for the on-premises model can end at the cloud one."
+  F8: "AIToolSpec already has output_schema and annotations, and agent tools validate their output against a JSON Schema: the place to state which column a result property comes from."
+  F9: "dibaso_common.observability.redaction masks by key name for logs and traces. It is not a boundary toward models and stays what it is."
+  F10: "Extension-owned columns state `classification` per column in the manifest (`catalog_metadata.columns`); ColumnCatalogEntry fills INTERNAL when it is absent. Phase C3 removes that default."
+
+research:
+  date: 2026-12-09
+  verdict: >
+    Business value: yes, as a built-in property of the platform, not as a separate product. Field
+    levels and routing to an on-premises model are strong and cheap here, because one LLM service,
+    one MCP server, OPA and the column labels exist. Reversible tokens are worth building for
+    identifying fields only. Distorted data is the weakest part: it protects against a casual reader,
+    not against anyone who holds one true figure.
+  demand:
+    - "Bitkom 2026 (n=603, 20+ employees): 57% use AI; among users 66% name data protection and 45% 'company data in the wrong hands' as barriers. Non-users are blocked by know-how (85%), so the buyer is a firm that already uses AI."
+    - "AI use in controlling and accounting rose from 17% to 25% of AI users in a year; 78% say the data-protection review of AI projects keeps getting more laborious (Bitkom, Nov 2026). The complaint is review effort: one decision per field class, made once, answers it."
+    - "Willingness to pay is small: 96% prefer a German AI provider, 64% accept no disadvantage for it, 12-14% would pay 10-20% more. EU-hosted hyperscaler offers are the substitute. Hosting location does not answer which fields an agent may see; 87% call protection from access by the provider a must-have (Bitkom Cloud Report 2026)."
+    - "Placeholder masking of chat text is a commodity in Germany (add-ons from about 10 to 69 EUR a month). No product found drives the filter from the customer's own column labels through to MCP tool results."
+    - "Capacity is the hard limit: time (58%) and complexity (56%) are the top digitalisation problems, 30% have an information-security officer, 66% run role management (DIHK 2026, n=4,686)."
+  law:
+    achieves: "Pseudonymisation and data minimisation as technical measures (GDPR Art. 4(5), 25, 32); evidence of 'appropriate secrecy measures' under GeschGehG § 2 Nr. 1 b (marking, need-to-know, technical protection, log); evidence for access-control and classification duties (BSIG § 30, DORA Art. 8); input control and logs where AI Act Art. 26 applies (Annex III from 2 Dec 2027, Regulation (EU) 2026/1744)."
+    does_not_achieve: "Anonymity. Tokenised or perturbed records stay personal data for the firm, and on current authority also for a cloud provider acting as processor (EDPB draft Guidelines 02/2026 para 15, after CJEU C-413/23 P), so the Art. 28 agreement and a transfer mechanism stay necessary. Professional secrecy (StGB § 203) needs the provider's undertaking as before."
+    triggers: "A log of who sent which prompt is a monitoring device under BetrVG § 87 (1) Nr. 6; where a works council exists it needs an agreement before go-live. GoBD: originals stay unaltered, masking applies to outbound views and copies only."
+    claims_allowed: "'Identifiers are replaced by tokens before data leaves your infrastructure; the key never leaves it', 'fields marked confidential are processed only by a model on your own infrastructure', 'supports GDPR compliance and documents your secrecy measures'."
+    claims_forbidden: "'Anonymised', 'the provider never receives personal data', 'no processing agreement needed', 'GDPR-compliant', 'CLOUD-Act-proof', 'free text is reliably cleaned'. A French authority fined a vendor EUR 800,000 for calling pseudonymous data anonymous (upheld Feb 2026); in Germany such claims are open to unfair-competition suits (UWG § 3a). Wording goes to counsel before it is published."
+  why_distortion_is_weak:
+    - "One scale factor per tenant keeps every ratio and total, so it is a cipher with one parameter: a single known invoice, a list price or the published annual accounts reveals the factor and with it every amount. Margins, shares, growth and counts leak unchanged. A date offset falls the same way."
+    - "Independent random noise breaks every accounting identity (line totals, VAT, sums), under-protects the large partners that are easiest to recognise, and can be averaged out."
+    - "Structure identifies without values: four date-and-shop points singled out 90% of 1.1 million card holders (de Montjoye 2015); an LLM agent re-identified 67% of pseudonymous users at 90% precision for 1-4 USD each (Lermen 2026). A small firm's partner graph, invoice rhythm and one dominant customer name it."
+    - "Learned synthetic data does not keep relational properties (SyntheRela benchmark) and memorises outliers on small skewed tables."
+    - "Free text leaks through every detector: on German business and news text the common pattern tool recalled 32% of person names, the best small model 93% (Fraunhofer IAIS); product, project and machine names are not detected at all."
+  what_works:
+    - "Withholding by level and routing by destination. Models lose little when sample rows are withheld and the schema stays real (1.5-2.6 points on text-to-SQL), and a lot when schema names are masked (75.7% to 55.7-62.7%)."
+    - "Typed placeholders for identifying fields: 1-2% utility loss on tasks that move or reason around entities. Blanket masking degrades agents (one large CRM vendor switched it off for its agents in 2025)."
+    - "Against prompt injection only architecture holds (12 of 12 published filter defences bypassed): tool results as handles outside the model's context, and re-identification only in the final rendering to the authenticated user."
+  maintainability:
+    - "Four levels are the ceiling (BSI 200-2: five or more raise effort at assignment and at revision; the UK cut six markings to three)."
+    - "Unlabelled means withheld; then a forgotten label is a usability bug, not a leak."
+    - "The vendor labels the core schema, the customer decides deviations. A new column cannot exist without a label; a machine proposes it (local 8B models: precision about 0.74, recall 0.82-0.87 per column), a human confirms once and is never overwritten."
+    - "Simulate before enforcing; show what was withheld and why. The likely failure is disuse: defaults so strict that users switch everything to clear or move to private chatbots. 40% of surveyed firms delayed an office AI rollout by three months or more because labels had never been maintained (Gartner 2024)."
+  gaps: "No survey measures how many German SMEs keep a data classification or would delegate it to a partner; no study measures tokenised prompts on ERP tasks or German text; nothing shows an SME paying for masking as a line item; no component was tested hands-on. Several legal texts were read through secondary sources."
+
+design:
+  invariant: "A model sees a field only at the level its label allows for that model's location. The decision is deterministic (OPA with its Python twin), unlabelled means withheld, and every model call leaves a record of the fields and levels it carried."
+  one_label: "A field keeps one label: its classification, which says what the data is, not what a model may do. `_info` loses the default, so every column states it. PERSONAL is added for values that identify a person or a business partner; CONFIDENTIAL keeps its name and means the content itself is the secret or is not known in advance (free text, opaque payloads, secrets), because a placeholder hides who, not what (Q2, as built in C0)."
+  levels:
+    NONE: "Not sent."
+    AGGREGATE: "Only as a figure over a group from a fixed catalogue of groupings, with a minimum of three contributors and no dominant one."
+    PLACEHOLDER: "Replaced by a typed placeholder that lives for one conversation, e.g. [CUSTOMER_3]; restored only in the final rendering to the signed-in user."
+    CLEAR: "Sent as is."
+  zones:
+    LOCAL: "A model on the firm's own infrastructure. Reads every field whose level is not NONE."
+    EXTERNAL: "Any other model, and every MCP caller unless the tenant marks that client as local (Q4). Gets the field at its level."
+  preset: "Shipped table classification -> level toward EXTERNAL: PUBLIC and INTERNAL clear, PERSONAL placeholder, FINANCIAL_SENSITIVE aggregate, HR_SENSITIVE and CONFIDENTIAL none; free text and attachments are labelled CONFIDENTIAL. A tenant changes a row of the table or a single field; nothing else is configured. Until C4 ships PLACEHOLDER behaves as NONE, until C5 AGGREGATE behaves as NONE."
+  enforcement:
+    where: "Where a record becomes text, not at the HTTP call (F6): one function `clear(payload, schema, zone)` used by the three exits of F5. Tool and MCP output schemas name the column behind each property (F8); a property without a column is withheld toward EXTERNAL."
+    routing: "A provider in the model registry states its zone; missing means EXTERNAL. A fallback never crosses from LOCAL to EXTERNAL for a request that was cleared for LOCAL (F7)."
+    backstop: "AIRuntimeService refuses an EXTERNAL call whose text contains a known value of a NONE or PLACEHOLDER column of the tenant (exact match on master data: names, e-mail, IBAN, VAT ID). The same lookup seeds the placeholders in C4, so it is one mechanism."
+    mode: "observe (decide and record, send unchanged) or enforce. New installations enforce; an upgraded one observes until its administrator switches (Q5)."
+  record: "One row per model call: time, tenant, actor, purpose (workflow node or tool), provider, model, zone, each column with its level and count, decision, policy version, prompt hash; no prompt text. Insert and select only for dibaso_app, RLS per tenant, as in einvoice.document."
+  exceptions: "A time-limited release of a field is an approval: a dibaso_workflows definition with a human_form, no second approval path. An answer that lacked a field says which one and offers that request."
+  rules_of_this_repo: "LLM calls stay in AIRuntimeService; decisions in OPA with a Python twin and a parity test (a golden table level x zone -> decision run against both); AppError codes in en and de; MCP tool changes update docs/mcp/tool_catalog.md and public_catalog.json; no new deciding tool or approval principal."
+  components:
+    embed_later: "PostgreSQL Anonymizer (PostgreSQL License; static masking and masked dumps only, C6), Faker de_DE (MIT; seed data and surrogates), Presidio with an Apache-2.0 NER model (MIT; second net for free text, only if C4 needs it)."
+    reference_only: "Tag-based masking of the cloud warehouses (one rule per tag, decided at read time); FIDES and CaMeL (handles, flow policy at tool calls); the per-request token map of open LLM gateways."
+    avoid: "SDV (BUSL-1.1), HashiCorp Vault 1.15+ (BUSL-1.1), GPL-3.0 maskers, archived projects (Neosync, LLM Guard, langchain-experimental), pgsodium (deprecation pending), dynamic masking in the database as the runtime boundary (PostgreSQL Anonymizer 3.3 fixed 12 critical bypasses in Oct 2026)."
+
+phases:
+  C0_labels:
+    scope: "Classification becomes a required argument of `_info`; PERSONAL joins the enum; every core, collaboration and example column is labelled in one reviewed pass (a model proposes, the reviewer confirms). The level table is declared. No behaviour changes."
+    gate: "A column without a classification cannot be declared (`_info` requires it); a column without `info` fails `scan_metadata` with QC_MISSING_COLUMN_INFO, a misspelt class fails its enum."
+    C0_result: "2026-12-09, branch feat/199-c0-labels. 439 columns labelled: framework 257 INTERNAL, 21 PERSONAL, 23 CONFIDENTIAL; examples 42 INTERNAL, 37 PERSONAL, 3 CONFIDENTIAL, 56 FINANCIAL_SENSITIVE. The helper names the class (`_INT`, `_PII`, `_CONF`, `_FIN`), so each column changes on one line. Rules used: keys, states, timestamps, hashes and technical configuration are INTERNAL; a reference to a principal or a party and every value derived from a name or address is PERSONAL; text written by users, payloads of unknown content, error texts and secrets are CONFIDENTIAL. AiLevel and EXTERNAL_AI_LEVEL live in dibaso_query_contracts; `make catalog-audit` prints each column with its class and the level an external model gets."
+    C0_deviations: "(1) No SECRET class: renaming CONFIDENTIAL would break manifests and stored catalog rows, and CONFIDENTIAL already means it; adding PERSONAL is additive. (2) The level is PLACEHOLDER, not TOKEN: the security lint reads a constant named TOKEN as a credential. (3) The zone of a provider moves to C1, where routing reads it; a key nobody reads would be dead configuration. (4) Example columns that an extension owns mirror their manifest (CONFIDENTIAL); query specs keep their own classification until C5."
+  C1_enforce:
+    scope: "`clear()` with the OPA decision and its Python twin; applied to MCP tool results, agent_tool results and ai_step rendering; the zone of each provider in the model registry and the zone-bound fallback; observe and enforce mode; error codes."
+    depends_on: "C0. Plan 196 B14 (agent_tool on the DB path) if it lands first, so the filter is written once."
+    proof: "A scenario: an MCP caller in zone EXTERNAL searches a customer and gets no name; the same search from a client marked local returns it; a column added without a label is withheld."
+  C2_record:
+    scope: "The record per model call; 'this record as the AI sees it' preview; the withheld notice with the release workflow. Then a generated extract for the record of processing (GDPR Art. 30) from labels and log."
+  C3_extension_gate:
+    scope: "An extension column states its classification in the manifest; activation fails without it; the authoring agent proposes, the human_form of the gate confirms. A digest lists the fields most often sent, new fields and expiring releases."
+    depends_on: "Plan 195 L3 (authoring entry), so the proposal has a place to appear."
+  C4_tokens:
+    scope: "Conversation-scoped placeholders for PLACEHOLDER fields, seeded from the tenant's master data; restore in the final rendering only, never in the arguments of a tool that communicates outward; an answer with a placeholder that was never issued is rejected; the backstop scan."
+    depends_on: "A flagship step that needs names at an external model. Plan 198 E1 if its AI step runs on a cloud model."
+  C5_exposure_ladder:
+    scope: "The compiled query catalogue becomes the read path for agents (F4): named queries as tools, results as handles, aggregates with the minimum-frequency and dominance rule over fixed groupings."
+  C6_development_data:
+    scope: "Coding agents get a synthetic seed: the business steps of plan 197 P2 run with Faker de_DE, so the application's own logic keeps the invariants and no real value is present. A masked copy of a production database is made only on demand to reproduce a customer-specific fault: identifiers replaced deterministically, free text and attachments dropped, canary values and a scan for real values as proof, an expiry date; it is treated as confidential."
+    depends_on: "Plan 197 P2. The masked copy waits for a pilot that needs it."
+
+not_build:
+  - "An engine that distorts amounts and dates consistently: the most expensive part with the weakest protection and no published method."
+  - "Learned synthetic data or differential privacy for rows; a vault server (the token map lives for one conversation); a fifth level; a per-field matrix as the main screen; presets per industry."
+  - "Masking of table and column names; tokenising every field; free-text redaction as the main control."
+  - "A separately priced masking product; any claim listed under `research.law.claims_forbidden`."
+
+risks:
+  - "Disuse: strict defaults make the assistant unhelpful. Countered by observe mode, the withheld notice and one-step release; measured in the pilot."
+  - "False assurance: a wrong shipped label, or a correct label defeated by a bug (a large office suite ignored confidential labels for a month in 2026). Countered by the record, the backstop and the parity test."
+  - "Paths around the layer stay open: direct SQL, exports, `shell.run`, embeddings, text quoted into a free-text field. Named in the documentation, not claimed as covered."
+  - "The on-premises zone needs a GPU host the firm must buy and run; open models that fit one 24 GB card trail frontier models on complex tasks."
+  - "The law is moving in three places: the EDPB's reassessment after C-413/23 P, the unfinished Digital Omnibus, the appeal against the EU-US Data Privacy Framework."
+
+pilot_measures: "Decisions needed at setup; share of fields per level after six months; number of releases and of switches to clear; unlabelled columns caught by the gate; answer quality with and without tokens on the platform's own tasks."
+
+open_questions_answered:
+  Q1: "Slot (plan 195 allows one loop, one business and one maintenance item in flight). Recommendation: C0-C2 take the maintenance slot after M1, because F5 is an exposure that already ships; C3-C6 wait for the plans they depend on. Alternative: all of 199 waits until plan 198 E1 needs a model."
+  Q2: "Label model. Recommendation: required classification, CONFIDENTIAL split into PERSONAL and SECRET, level derived from the shipped table with a per-field override. Alternative: a direct ai_clearance key on every column (one more decision per column, none saved)."
+  Q3: "Preset. Is the table in `design.preset` the right starting point for the owner's own firm as pilot, in particular INTERNAL clear toward an external model?"
+  Q4: "MCP callers. Recommendation: EXTERNAL unless the tenant marks an OAuth client as local. Alternative: always EXTERNAL."
+  Q5: "Mode. Recommendation: new installations enforce, upgraded ones observe until switched. Alternative: observe everywhere for a fixed period."
+  Q6: "Development data. The plan replaces the distorted copy of the original idea with a synthetic seed and an on-demand masked copy (C6), for the reasons under `research.why_distortion_is_weak`. Accept, or keep a consistent distortion engine in scope knowing its limits?"

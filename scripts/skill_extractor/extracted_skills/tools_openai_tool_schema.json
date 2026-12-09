@@ -5773,7 +5773,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_query_contracts/src/dibaso_query_contracts/models.py",
-      "line_number": "60",
+      "line_number": "78",
       "kind": "pydantic_model"
     }
   },
@@ -5839,7 +5839,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_query_contracts/src/dibaso_query_contracts/models.py",
-      "line_number": "76",
+      "line_number": "94",
       "kind": "pydantic_model"
     }
   },
@@ -5923,7 +5923,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_query_contracts/src/dibaso_query_contracts/models.py",
-      "line_number": "88",
+      "line_number": "106",
       "kind": "pydantic_model"
     }
   },
@@ -6033,7 +6033,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_query_contracts/src/dibaso_query_contracts/models.py",
-      "line_number": "105",
+      "line_number": "123",
       "kind": "pydantic_model"
     }
   },
