@@ -2,7 +2,10 @@
 
 After each reference address load, ``backfill_address_refs`` gives locations their official
 ``address_ref`` or opens a steward review (workflow ``address-ref-review``), which the system step
-``apply_address_ref_review`` applies once approved.
+``apply_address_ref_review`` applies once approved. With ``DIBASO_ADDRESS_ALIAS_PROPOSALS_PER_CYCLE``
+set, it then starts ``street-alias-review`` runs for locations that still resolve to nothing: an AI
+step proposes one official street of the postcode, ``check_street_alias_proposal`` keeps only a
+listed candidate, a steward approves, and ``apply_street_alias`` stores the alias for the next backfill.
 """
 
 import json
@@ -11,12 +14,14 @@ from dataclasses import dataclass, replace
 from typing import Literal
 
 from dibaso_address.resolver import resolve
+from dibaso_address.street import split_street_line, street_key
 from dibaso_common.db.rls import rls_connection
 from dibaso_common.errors import AppError
 from dibaso_common.observability import current_request_id, current_trace_id, log_call
 from dibaso_common.optional_deps import asyncpg
 from dibaso_common.security.deps import get_security_context
 from dibaso_common.security.security_context import SecurityContext
+from dibaso_common.settings import get_int
 from dibaso_composition.registry import default_examples_dir
 from dibaso_composition.workflow_definitions import ensure_core_workflow_definition
 from dibaso_workflows.launcher import start_workflow_run
@@ -33,6 +38,8 @@ router = APIRouter(
 _pool = None
 _place_alias_cache: dict[str, str] | None = None
 _REVIEW_SLUG = "address-ref-review"
+_ALIAS_SLUG = "street-alias-review"
+_MAX_ALIAS_CANDIDATES = 200
 _BACKFILL = SecurityContext(
     subject="address-ref-backfill",
     tenant_id=None,
@@ -422,6 +429,7 @@ async def backfill_address_refs(pool: asyncpg.Pool) -> None:
     A free ref is written; a ref held by another location opens a "merge" review, a retired ref a
     "replace" or "clear" review, at most one per location, action and ref.
     """
+    proposals = get_int("DIBASO_ADDRESS_ALIAS_PROPOSALS_PER_CYCLE", 0)
     async with rls_connection(pool, _BACKFILL) as conn:
         tenants = await conn.fetch("SELECT DISTINCT tenant_id FROM mdm.location")
     for tenant in tenants:
@@ -509,6 +517,121 @@ async def backfill_address_refs(pool: asyncpg.Pool) -> None:
                         location["location_id"],
                         None if action else ref,
                     )
+        if proposals:
+            await _propose_street_aliases(pool, ctx, proposals)
+
+
+async def _propose_street_aliases(pool: asyncpg.Pool, ctx: SecurityContext, limit: int) -> None:
+    """Start up to ``limit`` new street-alias reviews for the tenant's locations unresolved since the latest load.
+
+    A location that resolves now (it waits in a merge review) or whose postcode has no or more than
+    ``_MAX_ALIAS_CANDIDATES`` official street names is skipped; one run per alias key and load.
+    """
+    definition_yaml = (default_examples_dir() / "workflows" / "street_alias_review.yaml").read_text(
+        encoding="utf-8"
+    )
+    started = 0
+    async with rls_connection(pool, ctx) as conn:
+        unresolved = conn.cursor(
+            """
+            SELECT l.country_code, l.postal_code, l.city, l.street_line, ld.as_of
+            FROM mdm.location l
+            JOIN (SELECT country, max(as_of) AS as_of FROM mdm.ref_address_load
+                  GROUP BY country) ld ON ld.country = l.country_code
+            WHERE l.tenant_id = $1 AND l.address_ref IS NULL
+              AND l.address_ref_checked_at >= ld.as_of
+            ORDER BY l.location_id
+            """,
+            ctx.tenant_id,
+        )
+        async for location in unresolved:
+            country, postcode, city, street_line, as_of = location.values()
+            async with rls_connection(pool, ctx) as lookup:
+                if await resolve(lookup, country, postcode, city, street_line):
+                    continue
+                candidates = await lookup.fetch(
+                    """
+                    SELECT DISTINCT a.ref_street_id, n.name
+                    FROM mdm.ref_address a
+                    JOIN mdm.ref_street_name n
+                      ON n.country = a.country AND n.ref_street_id = a.ref_street_id
+                    WHERE a.country = $1 AND a.postcode = $2 AND a.retired_at IS NULL
+                    ORDER BY a.ref_street_id, n.name LIMIT $3
+                    """,
+                    country,
+                    postcode.replace(" ", ""),
+                    _MAX_ALIAS_CANDIDATES + 1,
+                )
+            if not candidates or len(candidates) > _MAX_ALIAS_CANDIDATES:
+                continue
+            alias_key = street_key(split_street_line(street_line)[0])
+            await ensure_core_workflow_definition(
+                pool, ctx, slug=_ALIAS_SLUG, definition_yaml=definition_yaml
+            )
+            run = await start_workflow_run(
+                pool,
+                ctx,
+                slug=_ALIAS_SLUG,
+                input_json={
+                    "country": country,
+                    "postcode": postcode,
+                    "locality": city,
+                    "street_line": street_line,
+                    "alias_key": alias_key,
+                    "candidates": [dict(c) for c in candidates],
+                },
+                trigger_kind="SYSTEM",
+                idempotency_key=f"{_ALIAS_SLUG}:{ctx.tenant_id}:{country}:{alias_key}:{as_of.isoformat()}",
+                platform=True,
+            )
+            started += not run.reused
+            if started == limit:
+                break
+
+
+@log_call("check_street_alias_proposal")
+async def check_street_alias_proposal(
+    *, task_input: dict, pool: asyncpg.Pool, ctx: SecurityContext
+) -> dict:
+    """System step: the AI proposal is valid only if it names one of the run's candidate streets."""
+    proposal = task_input["upstream"]["propose"]["structured"]
+    names = [
+        c["name"]
+        for c in task_input["run_input"]["candidates"]
+        if c["ref_street_id"] == proposal["ref_street_id"]
+    ]
+    return {
+        "valid": bool(names),
+        "ref_street_id": proposal["ref_street_id"],
+        "street_names": names,
+        "reason": proposal["reason"],
+    }
+
+
+@log_call("apply_street_alias")
+async def apply_street_alias(*, task_input: dict, pool: asyncpg.Pool, ctx: SecurityContext) -> dict:
+    """System step: store the approved alias and queue the tenant's unresolved locations of its country for the next backfill."""
+    alias = task_input["run_input"]
+    ref_street_id = task_input["upstream"]["check"]["ref_street_id"]
+    async with rls_connection(pool, ctx) as conn:
+        await conn.execute(
+            """
+            INSERT INTO mdm.street_alias (tenant_id, country, alias_key, ref_street_id, created_by)
+            VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING
+            """,
+            ctx.tenant_id,
+            alias["country"],
+            alias["alias_key"],
+            ref_street_id,
+            task_input["upstream"]["review"]["decided_by"],
+        )
+        await conn.execute(
+            "UPDATE mdm.location SET address_ref_checked_at = NULL"
+            " WHERE tenant_id = $1 AND country_code = $2 AND address_ref IS NULL",
+            ctx.tenant_id,
+            alias["country"],
+        )
+    return {"alias_key": alias["alias_key"], "ref_street_id": ref_street_id}
 
 
 @log_call("apply_address_ref_review")

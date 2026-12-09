@@ -49,6 +49,7 @@ Auto-generated AST-derived index of every Python module. Run
 - **`0018_rls_app_roles.py`** — RLS that holds for the non-superuser runtime roles (plan 193 BUG-01, BUG-22)
 - **`0019_bank_tables_rls.py`** — Tenant RLS on the bank-account tables of revision 20260226_0003 (plan 193)
 - **`0020_location_address_ref_checked_at.py`** — mdm.location.address_ref_checked_at (plan 192 P5)
+- **`0021_street_alias.py`** — mdm.street_alias: steward-approved street spellings per tenant (plan 192 P6)
 - **`20260226_0001_add_notes_to_customer_profile_ext.py`** — add notes column to mdm.customer_profile_ext
 - **`20260226_0002_add_linkedin_profile_url_to_customer_profile_ext.py`** — add linkedin_profile_url column to mdm.customer_profile_ext
 - **`20260226_0003_create_party_bank_accounts_tables.py`** — create party bank accounts tables
@@ -522,7 +523,7 @@ Auto-generated AST-derived index of every Python module. Run
 ## `tests/integration`
 
 - **`conftest.py`** — Integration fixtures that need the service apps: ``ui_app`` mounts the UI runtime, ``migrated_pool`` is a pool on a database at Alembic head.
-- **`test_address_identity.py`** — Defines: test_resolve, test_reload_retires_missing_rows
+- **`test_address_identity.py`** — Defines: test_resolve, test_reload_retires_missing_rows, test_street_alias_resolves_for_its_tenant_only
 - **`test_address_ref_backfill.py`** — Address-ref backfill after a reference load and the steward review it opens (plan 192 P5).
 - **`test_ai_runtime_demo_api.py`** — agent_api AI demo chat answers through the OpenAI-compatible offline mock.
 - **`test_ai_runtime_metrics.py`** — An AI demo call shows up in agent_api's Prometheus metrics with provider and model labels.
@@ -572,6 +573,7 @@ Auto-generated AST-derived index of every Python module. Run
 - **`test_session_api.py`** — /v1/session reflects the dev-auth principal, tenancy, roles and scopes.
 - **`test_ssr_trace_propagation.py`** — Defines: test_backend_ts_forwards_request_headers
 - **`test_standard_suite_runner.py`** — Integration tests for the standard suite runner.
+- **`test_street_alias_proposals.py`** — AI street-alias proposals for unresolved locations and the steward review that stores them (plan 192 P6).
 - **`test_tenant_snapshot_service.py`** — Integration tests for the per-tenant snapshot service (plan 165 G5 + D2).
 - **`test_ui_customer_data_api.py`** — Defines: test_ui_customer_data_endpoints_return_list_and_card
 - **`test_ui_customer_metadata_api.py`** — Defines: test_ui_customer_schema_endpoint_reflects_extension_columns

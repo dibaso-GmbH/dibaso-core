@@ -1,7 +1,8 @@
 """Resolve a postal address to its official reference: ``"<CC>:<ref_address_id>"`` or None.
 
 Candidates share country, postcode (spaces ignored), one of the accepted house-number forms and
-``street_key`` and are not retired. Several
+``street_key`` (or the street a steward-approved ``mdm.street_alias`` of the connection's tenant maps
+that key to) and are not retired. Several
 distinct addresses are narrowed first to those whose official street name equals the input, then
 to those in the input locality; a narrowing that keeps nothing is skipped. Exactly one address
 left resolves; none or several stay unresolved (the caller keeps the address hash).
@@ -29,7 +30,11 @@ async def resolve(
         JOIN mdm.ref_address_number h
           ON h.country = a.country AND h.ref_address_id = a.ref_address_id
         JOIN mdm.ref_street_name n ON n.country = a.country AND n.ref_street_id = a.ref_street_id
-        WHERE a.country = $1 AND a.postcode = $2 AND h.house_number = $3 AND n.street_key = $4
+        WHERE a.country = $1 AND a.postcode = $2 AND h.house_number = $3
+          AND (n.street_key = $4 OR a.ref_street_id IN (
+                SELECT s.ref_street_id FROM mdm.street_alias s
+                WHERE s.tenant_id = auth.current_tenant_id() AND s.country = $1
+                  AND s.alias_key = $4))
           AND a.retired_at IS NULL
         """,
         country,
