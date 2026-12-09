@@ -2,7 +2,7 @@
 
 This file indexes all `README.md` files in the repository and summarizes what each one contains so humans and agents can quickly understand how the repo is documented.
 
-**Generated:** 2026-12-09 11:47 UTC
+**Generated:** 2026-12-09 11:52 UTC
 
 ## Maintenance contract
 
