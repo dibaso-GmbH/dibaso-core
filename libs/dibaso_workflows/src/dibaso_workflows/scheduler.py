@@ -88,8 +88,9 @@ async def start_task_attempt(
     """
     sql_insert = """
     INSERT INTO workflow.biz_task_attempt
-        (tenant_id, task_id, attempt_no, started_at, executor_id, trace_id, status)
-    VALUES ($1, $2, $3, $4, $5, $6, 'RUNNING')
+        (tenant_id, task_id, attempt_no, started_at, last_heartbeat_at, executor_id, trace_id,
+         status)
+    VALUES ($1, $2, $3, $4, $4, $5, $6, 'RUNNING')
     RETURNING attempt_id
     """
     async with rls_connection(pool, ctx) as conn:
@@ -326,30 +327,36 @@ async def sweep_stuck_heartbeats(
     *,
     default_timeout_seconds: int = 300,
     clock: Clock | None = None,
-) -> list[uuid.UUID]:
-    """Find RUNNING attempts whose heartbeat is older than their timeout
-    (or ``default_timeout_seconds`` if not set) and mark their task FAILED."""
+) -> list[dict]:
+    """Fail RUNNING attempts whose heartbeat is older than their timeout and fail or retry their task."""
     clock = clock or _DEFAULT_CLOCK
-    cutoff = clock.now()
+    now = clock.now()
     sql = """
-    WITH stuck AS (
-        SELECT a.attempt_id, a.task_id, t.node_key, t.run_id
-        FROM workflow.biz_task_attempt a
-        JOIN workflow.biz_task_instance t ON t.task_id = a.task_id
-        WHERE a.status = 'RUNNING'
-          AND a.last_heartbeat_at IS NOT NULL
-          AND a.last_heartbeat_at < $1 - make_interval(secs =>
-              COALESCE(a.heartbeat_timeout_seconds, $2))
-    )
     UPDATE workflow.biz_task_attempt a
     SET status = 'FAILED', ended_at = $1
-    FROM stuck
-    WHERE a.attempt_id = stuck.attempt_id
-    RETURNING a.attempt_id
+    FROM workflow.biz_task_instance t
+    WHERE t.task_id = a.task_id
+      AND a.status = 'RUNNING'
+      AND t.status = 'RUNNING'
+      AND a.last_heartbeat_at < $1::timestamptz - make_interval(secs =>
+          COALESCE(a.heartbeat_timeout_seconds, $2))
+    RETURNING t.task_id, t.run_id, t.tenant_id, t.node_key,
+              COALESCE(a.heartbeat_timeout_seconds, $2) AS timeout_seconds
     """
     async with rls_connection(pool, ctx) as conn:
-        rows = await conn.fetch(sql, cutoff, default_timeout_seconds)
-    return [r["attempt_id"] for r in rows]
+        rows = await conn.fetch(sql, now, default_timeout_seconds)
+    swept = []
+    for r in rows:
+        status = await fail_task(
+            pool,
+            ctx,
+            r["task_id"],
+            "WF_HEARTBEAT_TIMEOUT",
+            {"node": r["node_key"], "timeout_seconds": r["timeout_seconds"]},
+            clock=clock,
+        )
+        swept.append({**dict(r), "status": status})
+    return swept
 
 
 @log_call("request_run_cancellation")

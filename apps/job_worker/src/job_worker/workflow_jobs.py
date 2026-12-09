@@ -3,11 +3,12 @@
 Three loops:
   - workflow_trigger_loop: starts new runs based on cron/interval definitions
   - workflow_ready_task_loop: claims and executes runnable tasks
-  - workflow_timeout_sweeper_loop: marks timed-out tasks
+  - workflow_timeout_sweeper_loop: marks timed-out tasks, fails or retries tasks whose heartbeat stopped
 """
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 from datetime import UTC, datetime
@@ -36,8 +37,10 @@ from dibaso_workflows.scheduler import (
     complete_task,
     emit_run_event,
     fail_task,
+    heartbeat_task_attempt,
     materialize_next_tasks,
     start_task_attempt,
+    sweep_stuck_heartbeats,
     timeout_tasks,
 )
 
@@ -57,8 +60,6 @@ _WORKER_CTX = SecurityContext(
 @log_call("workflow_trigger_loop")
 async def workflow_trigger_loop(pool: Any) -> None:
     """Start new runs based on cron/interval definitions. Interval: 5s."""
-    import asyncio
-
     interval = float(get_setting("DIBASO_WF_TRIGGER_SECONDS", "5"))
 
     while True:
@@ -159,9 +160,8 @@ async def workflow_trigger_loop(pool: Any) -> None:
 @log_call("workflow_ready_task_loop")
 async def workflow_ready_task_loop(pool: Any) -> None:
     """Claim and execute runnable tasks. Interval: 1s."""
-    import asyncio
-
     interval = float(get_setting("DIBASO_WF_TASK_SECONDS", "1"))
+    beat_interval = float(get_setting("DIBASO_WF_HEARTBEAT_SECONDS", "30"))
 
     while True:
         try:
@@ -188,16 +188,15 @@ async def workflow_ready_task_loop(pool: Any) -> None:
                     )
 
                     try:
-                        executor = get_executor(
-                            _get_task_kind(task),
+                        beat = asyncio.create_task(
+                            _heartbeat(pool, ctx, attempt_info["attempt_id"], beat_interval)
                         )
-                        result = await executor.execute(
-                            task=task,
-                            run={},
-                            context={},
-                            pool=pool,
-                            ctx=ctx,
-                        )
+                        try:
+                            result = await get_executor(_get_task_kind(task)).execute(
+                                task=task, run={}, context={}, pool=pool, ctx=ctx
+                            )
+                        finally:
+                            beat.cancel()
 
                         if result.waiting_status:
                             # Task is waiting for human input/approval or an
@@ -298,8 +297,6 @@ async def workflow_ready_task_loop(pool: Any) -> None:
 @log_call("workflow_timeout_sweeper_loop")
 async def workflow_timeout_sweeper_loop(pool: Any) -> None:
     """Mark RUNNING tasks as timed out. Interval: 5s."""
-    import asyncio
-
     interval = float(get_setting("DIBASO_WF_TIMEOUT_SECONDS", "5"))
 
     while True:
@@ -344,6 +341,27 @@ async def workflow_timeout_sweeper_loop(pool: Any) -> None:
                         )
                         await _update_run_status(pool, ctx, row["run_id"], row["tenant_id"])
 
+                for row in await sweep_stuck_heartbeats(pool, _WORKER_CTX):
+                    ctx = SecurityContext(
+                        subject="worker",
+                        tenant_id=row["tenant_id"],
+                        principal_id=None,
+                        principal_type="AGENT",
+                        roles=frozenset({"agent_identity"}),
+                        claims={},
+                    )
+                    await emit_run_event(
+                        pool,
+                        ctx,
+                        tenant_id=row["tenant_id"],
+                        run_id=row["run_id"],
+                        task_id=row["task_id"],
+                        event_type="TASK_FAILED",
+                        from_status="RUNNING",
+                        to_status=str(row["status"]),
+                    )
+                    await _update_run_status(pool, ctx, row["run_id"], row["tenant_id"])
+
                 if timed_out:
                     log.info(
                         "wf_timeout_sweep",
@@ -357,6 +375,12 @@ async def workflow_timeout_sweeper_loop(pool: Any) -> None:
             log.exception("wf_timeout_loop_failed", extra={"event": "wf_timeout_loop_failed"})
 
         await asyncio.sleep(interval)
+
+
+async def _heartbeat(pool: Any, ctx: SecurityContext, attempt_id: Any, interval: float) -> None:
+    while True:
+        await asyncio.sleep(interval)
+        await heartbeat_task_attempt(pool, ctx, attempt_id)
 
 
 def _get_task_kind(task: dict) -> str:
