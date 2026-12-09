@@ -2,7 +2,7 @@
 
 This file indexes all `README.md` files in the repository and summarizes what each one contains so humans and agents can quickly understand how the repo is documented.
 
-**Generated:** 2026-12-09 10:59 UTC
+**Generated:** 2026-12-09 11:05 UTC
 
 ## Maintenance contract
 
@@ -358,7 +358,7 @@ This file indexes all `README.md` files in the repository and summarizes what ea
 - **Audience:** operators, developers, and AI agents
 - **Last reviewed:** 2026-05-28
 - **Summary:** Bootstrap SQL files for local development and framework-owned base schema setup.
-- **Key sections:** Purpose, Key files, Usage notes, Safety rules, Related docs
+- **Key sections:** Purpose, Key files, Usage notes, Database roles, Safety rules, Related docs
 - **Use this file for:** infrastructure/operator guide for local stack components and runtime support
 
 ### [infra/prometheus/README.md](infra/prometheus/README.md)
