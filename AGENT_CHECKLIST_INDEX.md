@@ -2,7 +2,7 @@
 
 This file indexes all `AGENT_CHECKLIST.md` files in the repository and summarizes what each one contains so agents can quickly locate the right checklist for a given component.
 
-**Generated:** 2026-12-09 11:22 UTC
+**Generated:** 2026-12-09 11:28 UTC
 
 ## Maintenance contract
 
@@ -155,8 +155,8 @@ This file indexes all `AGENT_CHECKLIST.md` files in the repository and summarize
 ### [libs/dibaso_query_catalog/AGENT_CHECKLIST.md](libs/dibaso_query_catalog/AGENT_CHECKLIST.md)
 - **Title:** Agent Checklist — dibaso_query_catalog
 - **Audience:** AI agents first, humans second
-- **Last reviewed:** 2026-03-25
-- **Summary:** Guard rails for the query catalog compiler, repository, runtime loader, and snapshot-aware cache.
+- **Last reviewed:** 2026-12-09
+- **Summary:** Guard rails for the query catalog compiler, catalog writer, and validation. The catalog is compiled and stored but not yet used at runtime.
 - **Key sections:** Purpose, Stop conditions, Guardrails, See also
 - **Use this file for:** shared library guide describing abstractions and intended consumers
 
