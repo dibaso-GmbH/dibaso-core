@@ -1,6 +1,12 @@
 # Skill: dibaso_workflows
 
-**Scope:** Any modification to `libs/dibaso_workflows/` or workflow callers.
+**Scope:** Any modification to `libs/dibaso_workflows/` or workflow callers, and any design that orders steps, waits, asks a person or a model, or records a decision.
+
+## Use the engine, do not build beside it
+- The engine is where "AI proposes; gates or humans decide" runs ([README](../../../libs/dibaso_workflows/README.md), "Why the platform has a workflow engine"). Gates, approvals, reviews, AI steps and tests of them are workflow definitions.
+- Before you propose a runner, state machine, approval path, queue or test driver, write the process as a definition. A new gate is a `system_step` handler, a new decision is a `human_form` node, a decision without a person is the engine's own path (`auto_approve`), never a caller that answers tasks.
+- If the DSL or the engine lacks something, name the gap and propose the engine change or the Temporal question (`_devel/130_native_vs_temporal.yaml`). Do not work around it.
+- `timer` and `subworkflow` nodes are declared in the DSL and not executed.
 
 ## Core Rules
 

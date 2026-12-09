@@ -36,6 +36,7 @@ Never delete anything on GitHub or the remote: repositories, branches, tags, rel
 ## Invariants
 - Only `apps/*/main.py` imports `dibaso_examples` (`.importlinter`).
 - LLM calls only via `AIRuntimeService` (`libs/dibaso_ai_runtime`); no provider SDKs, no agent frameworks (e.g. LangGraph).
+- Every process that orders steps, waits or records a decision (gates, approvals, reviews, tests of them) is a `dibaso_workflows` definition; no second runner, state machine or approval path (`docs/agents/skills/workflow_engine_pattern.md`).
 - `capability="mutating"` agent tools never run inline (`human_form` gate or `system_step`); `shell.run` only on gVisor `runsc`, never `runc`.
 - No human override of an OPA `DENY`; keep `admission.rego` and `evaluate_admission_python` in parity; extension changes are additive unless a destructive migration is approved.
 - MCP `approve_task` stays off by default (`DIBASO_MCP_ALLOW_TASK_APPROVAL`); no wider approval principals or new deciding tools without approval; tool changes update `docs/mcp/tool_catalog.md` and `apps/mcp_server/public_catalog.json`.

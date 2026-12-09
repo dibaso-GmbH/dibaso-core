@@ -133,9 +133,10 @@ See `docs/examples/customer_master_data_stewardship.md` for the full contract, a
 
 ## Native workflow engine
 
-The framework ships its own deterministic, replay-safe workflow engine in
-[libs/dibaso_workflows/](libs/dibaso_workflows/README.md) — no external
-orchestrator required, just Postgres. Key properties:
+The workflow engine is where the north star's rule runs: every gate, approval, review and AI step
+is a node of a workflow definition, and every transition is recorded. It is the platform's own
+deterministic, replay-safe engine in [libs/dibaso_workflows/](libs/dibaso_workflows/README.md) — no
+external orchestrator required, just Postgres. Key properties:
 
 - Append-only `biz_run_event` history with `wf:{run_id}:node:{node_key}:attempt:{n}:event:{type}` idempotency keys.
 - AST-enforced *deterministic zone* (interpreter files may not import `random`/`httpx`/`asyncpg`, may not call `datetime.now()`/`uuid.uuid4()`, etc.).

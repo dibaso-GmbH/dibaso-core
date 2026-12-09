@@ -2,7 +2,7 @@
 
 > A small, deterministic, replay-safe, **Temporal-compatible-by-contract** native workflow engine for Python — built to ship inside a monorepo without an external orchestrator, and to be promoted to Temporal later without rewriting your workflow definitions.
 
-**Last reviewed:** 2026-05-28
+**Last reviewed:** 2026-12-09
 **Status:** production-ready native track (N0–N6, N9, N10 complete — see `_devel/130_native_vs_temporal.yaml`)
 **Audience:** humans and AI agents
 
@@ -26,7 +26,22 @@ That is the entire surface you need to **run** a workflow. The rest of this READ
 
 ---
 
-## Why another workflow engine?
+## Why the platform has a workflow engine
+
+The rule of dibaso is: AI proposes; deterministic gates or humans decide. The workflow engine is where that rule runs. A run is a proposal on its way to a decision: steps check it (`system_step`), a model or an agent may add to it (`ai_step`, `agent_tool`), a person approves or rejects it (`human_form`), and every transition lands in the append-only `biz_run_event` history.
+
+So every process that orders steps, waits, asks a person or a model, or records a decision is a workflow definition run by this engine:
+
+- the promotion of an extension (`extension-approval`: admission, preview, artifact verification, approval, stage, promote)
+- business approvals and reviews (for example `address-ref-review`)
+- AI and agent steps, whose results take effect only through a later gate or step
+- planned: business scenarios that test an extension in the preview (plan 197)
+
+Do not build a second runner, state machine, approval path or test driver beside it. A new gate is a `system_step` handler, a new decision is a `human_form` node, a new process is a definition. If the engine lacks what a process needs, extend the engine or raise the Temporal question (`_devel/130_native_vs_temporal.yaml`). Do not work around it.
+
+---
+
+## Why a native engine?
 
 We needed:
 
@@ -312,11 +327,17 @@ A run can be migrated by writing a `RUNTIME_HANDOFF` event with the new `runtime
 
 ---
 
+## Declared in the DSL, not executed
+
+`timer` and `subworkflow` nodes parse and compile, and nothing in `runtime.py` or `scheduler.py` executes them. A run does not get past such a node: the nodes after it are never reached, and the run still ends `COMPLETED` once the tasks before it are done (`_devel/196_parked_backlog.yaml`, B14).
+
+---
+
 ## What this library is NOT
 
 - **Not a generic distributed scheduler.** Single-process, single-Postgres-cluster. Sharding is out of scope.
 - **Not a sagas-as-code framework.** Compensation is a bounded per-node escape hatch (`compensation_task_key`), not a SAGA pattern engine.
-- **Not a BPMN engine.** No XML, no graphical modeler, no BPMN execution semantics. The DSL is a small DAG with gateways, timers, and human/agent/system tasks.
+- **Not a BPMN engine.** No XML, no graphical modeler, no BPMN execution semantics. The DSL is a small DAG with gateways and human/agent/system tasks.
 - **Not a queue.** It uses Postgres rows as the queue (`biz_task_instance`). If you need millions of tasks/sec, promote to Temporal.
 
 ---
