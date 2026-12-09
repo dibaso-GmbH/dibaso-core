@@ -1,15 +1,14 @@
 <script lang="ts">
-  import { t } from '$lib/stores/i18n';
-  import { serviceAvailability } from '$lib/stores/serviceAvailability';
+  import { t } from '#lib/stores/i18n.ts';
+  import { serviceAvailability } from '#lib/stores/serviceAvailability.ts';
 
-  const ec = $derived($serviceAvailability.services.enterprise_core);
-  const ecEnabled = $derived(ec?.enabled ?? true);
+  const ec = $derived($serviceAvailability.enterprise_core);
 </script>
 
-{#if $serviceAvailability.loaded && !ec?.healthy}
-  <div class="ec-banner" class:ec-banner-info={!ecEnabled} role="alert">
-    <span class="ec-banner-icon">{ecEnabled ? '⚠' : 'ℹ'}</span>
-    <span class="ec-banner-text">{$t(ecEnabled ? 'banner.enterprise_core.unavailable' : 'banner.enterprise_core.disabled')}</span>
+{#if ec && !ec.healthy}
+  <div class="ec-banner" class:ec-banner-info={!ec.enabled} role="alert">
+    <span class="ec-banner-icon">{ec.enabled ? '⚠' : 'ℹ'}</span>
+    <span class="ec-banner-text">{$t(ec.enabled ? 'banner.enterprise_core.unavailable' : 'banner.enterprise_core.disabled')}</span>
   </div>
 {/if}
 

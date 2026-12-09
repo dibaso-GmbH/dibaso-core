@@ -80,6 +80,8 @@ All services expose `/metrics` in Prometheus exposition format.
 | `dibaso_hitl_requests_total` | Counter | service, kind, status |
 | `dibaso_hitl_decision_duration_seconds` | Histogram | service, kind, decision |
 
+`dibaso_workflows` records both with `service=dibaso-workflows`, `kind=workflow_task`: a `human_form` approval gate counts a request (`status=WAITING_APPROVAL`), and `control.approve_task` / `control.reject_task` observe the seconds since the task was created (`decision=approved|rejected`). The "HITL Requests" panel in `infra/grafana/dashboards/http-overview.json` plots the counter.
+
 ### Other Metrics
 | Metric | Type | Labels |
 |--------|------|--------|

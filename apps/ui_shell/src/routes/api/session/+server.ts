@@ -1,5 +1,5 @@
 import type { RequestHandler } from './$types';
-import { backendJson } from '$lib/server/backend';
+import { backendJson } from '#lib/server/backend.ts';
 
 export const GET: RequestHandler = async (event) => {
   try {

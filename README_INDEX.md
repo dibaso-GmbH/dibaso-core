@@ -2,7 +2,7 @@
 
 This file indexes all `README.md` files in the repository and summarizes what each one contains so humans and agents can quickly understand how the repo is documented.
 
-**Generated:** 2026-12-09 10:21 UTC
+**Generated:** 2026-12-09 11:32 UTC
 
 ## Maintenance contract
 
@@ -11,7 +11,7 @@ This file indexes all `README.md` files in the repository and summarizes what ea
 - Recommended repo implementation: run this generator in a pre-commit hook and in CI, and fail the build if the generated file differs from the checked-in copy.
 - Prefer a small, consistent metadata block in every README: `Audience`, `Last reviewed`, `Purpose`, `Responsibilities / What lives here`, `Related docs`, and `Phase relevance` where applicable.
 
-**Indexed README.md count:** 96
+**Indexed README.md count:** 97
 
 ## Root
 
@@ -198,8 +198,8 @@ This file indexes all `README.md` files in the repository and summarizes what ea
 ### [libs/dibaso_query_catalog/README.md](libs/dibaso_query_catalog/README.md)
 - **Title:** dibaso_query_catalog
 - **Audience:** humans and AI agents
-- **Last reviewed:** 2026-05-28
-- **Summary:** This library implements the core query catalog pipeline: - **Compiler** (`compiler.py`): Turns `QuerySpec` definitions into compiled `QueryContract` entries stored in `platform.query_catalog`. - **Repository** (`repository.py`): Async CRUD for `platform.query_catalog` and `platform.query_catalog_audit`.
+- **Last reviewed:** 2026-12-09
+- **Summary:** This library implements the core query catalog pipeline: - **Compiler** (`compiler.py`): Turns `QuerySpec` definitions into compiled `QueryContract` entries stored in `platform.query_catalog`. - **Repository** (`repository.py`): Inserts compiled contracts into `platform.query_catalog`.
 - **Key sections:** Purpose, Dependencies, Related docs
 - **Use this file for:** shared library guide describing abstractions and intended consumers
 
@@ -358,7 +358,7 @@ This file indexes all `README.md` files in the repository and summarizes what ea
 - **Audience:** operators, developers, and AI agents
 - **Last reviewed:** 2026-05-28
 - **Summary:** Bootstrap SQL files for local development and framework-owned base schema setup.
-- **Key sections:** Purpose, Key files, Usage notes, Safety rules, Related docs
+- **Key sections:** Purpose, Key files, Usage notes, Database roles, Safety rules, Related docs
 - **Use this file for:** infrastructure/operator guide for local stack components and runtime support
 
 ### [infra/prometheus/README.md](infra/prometheus/README.md)
@@ -649,6 +649,14 @@ This file indexes all `README.md` files in the repository and summarizes what ea
 - **Last reviewed:** 2026-05-28
 - **Summary:** This directory contains operational helper scripts for local development, release packaging, artifact verification, lockfile checks, and convenience tooling.
 - **Key sections:** Purpose, Important scripts, CI usage, Required preflight, Rule, Related docs
+- **Use this file for:** utility script index and usage guide
+
+### [scripts/contract_graph/README.md](scripts/contract_graph/README.md)
+- **Title:** Contract graph
+- **Audience:** humans and AI agents
+- **Last reviewed:** 2026-12-09
+- **Summary:** Deterministic check of cross-boundary contracts (plan `_devel/181_contract_graph_ci_gates.yaml`). It extracts facts from the code (FastAPI routes, UI calls and links, SvelteKit pages) without network, Docker or Node, and compares them with the human-owned manifest `contracts/topology.yaml`. Known violations sit in `contracts/baseline.json`, which may only shrink.
+- **Key sections:** Purpose, Commands, Rules, Model, Baseline, Known limits, …
 - **Use this file for:** utility script index and usage guide
 
 ### [scripts/skill_extractor/README.md](scripts/skill_extractor/README.md)

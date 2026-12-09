@@ -46,6 +46,7 @@ Auto-generated AST-derived index of every Python module. Run
 - **`0013_reference_addresses.py`** — reference addresses and mdm.location.address_ref (plan 192 P2)
 - **`0014_reference_address_numbers.py`** — reference address house-number forms (plan 192 P3)
 - **`0017_collab_fanout.py`** — collab fan-out bookkeeping and mention lookup (plan 193 BUG-07, BUG-10)
+- **`0018_rls_app_roles.py`** — RLS that holds for the non-superuser runtime roles (plan 193 BUG-01, BUG-22)
 - **`20260226_0001_add_notes_to_customer_profile_ext.py`** — add notes column to mdm.customer_profile_ext
 - **`20260226_0002_add_linkedin_profile_url_to_customer_profile_ext.py`** — add linkedin_profile_url column to mdm.customer_profile_ext
 - **`20260226_0003_create_party_bank_accounts_tables.py`** — create party bank accounts tables
@@ -346,12 +347,9 @@ Auto-generated AST-derived index of every Python module. Run
 
 ## `libs/dibaso_query_catalog/src/dibaso_query_catalog`
 
-- **`__init__.py`** — dibaso_query_catalog — Compiler, repository, loader, and cache for the query catalog.
-- **`cache.py`** — Query contract cache keyed by (snapshot_id, query_key); snapshots are immutable, so no TTL.
+- **`__init__.py`** — dibaso_query_catalog — Compiler, catalog writer, and validation for the query catalog.
 - **`compiler.py`** — Compile source-controlled query specs into read-only QueryContract entries.
-- **`env_reference.py`** — CRUD for platform.environment_reference.
-- **`repository.py`** — platform.query_catalog access and audit trail; every load verifies sql_text against sha256.
-- **`runtime_loader.py`** — Resolve approved query contracts at runtime through a snapshot-keyed cache.
+- **`repository.py`** — Store compiled query contracts in platform.query_catalog.
 - **`validation.py`** — Join safety, classification gates, and deterministic approval rules.
 
 ## `libs/dibaso_query_contracts/src/dibaso_query_contracts`
@@ -462,6 +460,15 @@ Auto-generated AST-derived index of every Python module. Run
 - **`verify_artifact.py`** — Verify a release zip: required files and docs, no banned paths, manifest count, real lockfiles, compose services, v0.1.0 notes.
 - **`verify_skill_registry.py`** — Regenerate the skill registry into a temp dir; exit 1 on drift from or invalid entries in the checked-in catalogs.
 
+## `scripts/contract_graph`
+
+- **`__init__.py`** — Contract graph (plan 181): extracted repo facts checked against contracts/topology.yaml, ratcheted by contracts/baseline.json.
+- **`__main__.py`** — Contract graph CLI (plan 181).
+- **`extract_py_routes.py`** — Extract FastAPI routes per service by AST: route decorators, include_router chains and the
+- **`extract_ui_calls.py`** — Extract UI HTTP calls, navigation links (goto, href), SvelteKit pages and SvelteKit endpoints by
+- **`model.py`** — Contract graph model: nodes, edges and violations with deterministic JSON serialisation.
+- **`rules_routes.py`** — Route rules: CG-ROUTE-001 (a UI call reaches a route of the service its proxy prefix targets),
+
 ## `scripts/github_admin`
 
 - **`apply_github_settings.py`** — Apply declarative GitHub repository settings (plan 181, Phase 0).
@@ -497,6 +504,7 @@ Auto-generated AST-derived index of every Python module. Run
 - **`test_extension_uninstall_clean.py`** — Plan 162 R6 — extension clean-uninstall contract.
 - **`test_generic_approval_payloads.py`** — A3 contract tests — generic approval payload shapes are stable and
 - **`test_ui_runtime_router.py`** — Contract tests for the dibaso_ui_runtime router against stub plugins, without a database.
+- **`test_ui_shell_backend_routing.py`** — Plan 180 F1-F3: the UI shell's workflow loaders, service diagnostics and HITL calls reach the
 
 ## `tests/e2e`
 
@@ -578,6 +586,8 @@ Auto-generated AST-derived index of every Python module. Run
 ## `tests/lint`
 
 - **`test_authoring_no_raw_provider.py`** — Plan 165 G0 — authoring code must not call raw LLM provider SDKs.
+- **`test_compose_db_roles.py`** — Runtime services never connect as the database owner, so row-level security applies.
+- **`test_dockerfiles.py`** — Service images run as uid/gid 10001 and declare a HEALTHCHECK that compose does not contradict (plan 191 F_containers).
 - **`test_example_config_keys.py`** — settings.toml.example and .env.example list only keys something reads, and tls_mode matches the Caddyfile snippets (plan 193 BUG-24).
 - **`test_extension_e2e_scenarios.py`** — Plan 162 R4 — extension-owned e2e scenario contracts.
 - **`test_extension_manifest_schema.py`** — Plan 165 A5 — every example capsule manifest validates against the schema.
@@ -631,13 +641,15 @@ Auto-generated AST-derived index of every Python module. Run
 - **`test_composition_error_meta.py`** — Every literal AppError in dibaso_composition passes the meta keys its en and de templates name.
 - **`test_composition_observability.py`** — Unit tests for Phase 2 composition/activation observability (B3).
 - **`test_concurrency_limits.py`** — Defines: test_concurrency_reject_mode_rejects_when_full
+- **`test_contract_graph.py`** — Unit tests for the contract graph extractors and route rules (plan 181 P1/P2) on small fixtures.
 - **`test_core_composition_framework.py`** — Defines: test_customer_master_data_bundle_discovery_is_versioned, test_customer_master_data_bundle_plan_is_deterministic, test_composition_plan_has_no_hard_conflicts_for_builtin_bundle, test_bundle_validation_requires_version_pin, test_discover_packages_rejects_duplicate_versioned_manifests
 - **`test_customer_sql_query_builder.py`** — Defines: test_customer_list_queries_honor_sort_filter_and_pagination, test_customer_list_queries_support_or_filter_groups
 - **`test_customer_ui_plugin_policy.py`** — Unit tests for the customer_ui_plugin policy + plugin assembly.
 - **`test_customer_writer_rename.py`** — Plan 100 P2 — argument-validation tests for `_CustomerWriter` and
+- **`test_db_sql.py`** — ident_sql fills a literal SQL template with quoted identifiers only.
 - **`test_deadlines.py`** — Defines: test_deadline_expires_when_no_time_left, test_deadline_remaining_decreases, test_deadline_with_large_budget
 - **`test_delete_immutability.py`** — Plan 100 P5: delete-path audit/notification immutability invariants.
-- **`test_dev_stack_http_security.py`** — The example env and the dev-secure overlay let ui-shell call core-api at http://core-api:8010 (plan 193 BUG-20).
+- **`test_dev_stack_http_security.py`** — The example env and the dev-secure overlay let ui-shell call core-api at http://core-api:8010 (plan 193 BUG-20) and each image HEALTHCHECK reach its service on localhost (plan 191 F_containers).
 - **`test_error_code_catalog_coverage.py`** — Guardrail: every ``AppError("CODE")`` raised and every ``AdmissionReason("CODE")``
 - **`test_error_message_contributors.py`** — Tests for composed AppError message catalog contributors (plan 030).
 - **`test_error_messages.py`** — Tests for error message resolution with locale fallback.
@@ -679,7 +691,6 @@ Auto-generated AST-derived index of every Python module. Run
 - **`test_pseudo_locale.py`** — Unit tests for the en-XA QA pseudo-locale (plan 165 F0).
 - **`test_query_compiler.py`** — Tests for the query catalog compiler.
 - **`test_query_introspection.py`** — Tests for the query introspection pipeline.
-- **`test_query_runtime.py`** — Tests for the snapshot-keyed query contract cache.
 - **`test_query_validation.py`** — Tests for query validation (join safety and approval rules).
 - **`test_resource_prompt_catalog.py`** — Unit tests for resource and prompt catalog generators.
 - **`test_retry_policy.py`** — Defines: test_retry_async_retries_retryable
@@ -703,6 +714,7 @@ Auto-generated AST-derived index of every Python module. Run
 - **`test_workflow_contracts.py`** — Unit tests for workflow contracts: statuses, DSL, and API DTOs.
 - **`test_workflow_error_meta.py`** — Every literal ``AppError("CODE", meta={...})`` in dibaso_workflows fills every placeholder of its en/de template.
 - **`test_workflow_gateway_execution.py`** — A0 unit tests — gateway-aware branch materialization (FIT-GAP-01).
+- **`test_workflow_hitl_metrics.py`** — HITL metrics: an approval gate counts a request; approve and reject observe the time since the task was created.
 - **`test_workflow_native_hardening.py`** — Native engine hardening tests covering N0, N3, N4, N5, N9, N10 from
 - **`test_workflow_projection_parity.py`** — Parity + mapping-completeness tests for R09 native workflow projection.
 - **`test_workflow_runtime.py`** — Unit tests for workflow compiler, runtime, and executors.

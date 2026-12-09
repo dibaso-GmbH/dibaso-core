@@ -2,7 +2,7 @@
 
 ## Overview
 
-The query catalog is a snapshot-aware, compiled registry of read-only SQL contracts. Every SELECT that leaves the application boundary is described by a `QueryContract` entry in `platform.query_catalog`, tied to an immutable `extension_snapshot`.
+The query catalog is a snapshot-aware, compiled registry of read-only SQL contracts. Each `QueryContract` entry in `platform.query_catalog` is tied to an immutable `extension_snapshot`. The catalog is compiled and stored but not yet used at runtime: services still run their own SQL.
 
 ## Core concepts
 
@@ -23,8 +23,7 @@ Every query contract is scoped to an `effective_snapshot_id`. When an extension 
 ### Query catalog
 `platform.query_catalog` stores compiled read contracts with:
 - Deterministic hashing (`sha256` for SQL text, `query_revision_hash` for full spec).
-- Approval workflow (`PENDING` → `APPROVED` / `REJECTED`).
-- Immutable audit trail via `platform.query_catalog_audit`.
+- An `approval_status` column (compiled entries start as `PENDING`) and an audit table, `platform.query_catalog_audit`; no code changes the status yet.
 
 ## Compilation pipeline
 
@@ -39,14 +38,10 @@ Gateway contracts ────┤                      │
 Query specs (YAML) ──> compiler ──> query_catalog
 ```
 
-## Caching model
-
-The runtime loader uses an in-process cache keyed by `(effective_snapshot_id, query_key)`. Since snapshots are immutable, no TTL is needed — invalidation happens only when a new snapshot replaces the current one.
-
 ## Libraries
 
 | Library | Purpose |
 |---------|---------|
 | `dibaso_query_contracts` | Pydantic models, enums (leaf dependency) |
 | `dibaso_query_introspection` | Metadata scanning pipeline |
-| `dibaso_query_catalog` | Compiler, repository, loader, cache, validation |
+| `dibaso_query_catalog` | Compiler, catalog writer, validation |

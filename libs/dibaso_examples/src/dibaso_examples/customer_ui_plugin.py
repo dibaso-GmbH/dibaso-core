@@ -5,7 +5,7 @@ import uuid
 from typing import Any
 
 from dibaso_common.db.rls import rls_connection
-from dibaso_common.db.sql import quote_ident
+from dibaso_common.db.sql import ident_sql
 from dibaso_common.errors import AppError
 from dibaso_common.observability import log_call
 from dibaso_common.optional_deps import asyncpg
@@ -17,7 +17,7 @@ from dibaso_ui_runtime import (
     EntityRegistry,
 )
 from dibaso_ui_runtime.alias_service import AliasService
-from dibaso_ui_runtime.fk_discovery import APPEND_ONLY_TABLES, discover_fk_children_for_rewrite
+from dibaso_ui_runtime.fk_discovery import discover_fk_children_for_rewrite
 
 from ._customer_sql import (
     _CUSTOMER_FROM_SQL,
@@ -394,24 +394,19 @@ class _CustomerWriter:
             ):
                 raise AppError("MASTER_DATA_NOT_FOUND")
 
-            person_fields = {k: updates[k] for k in ("first_name", "last_name") if k in updates}
-            if person_fields:
-                set_clause = ", ".join(f"{col} = ${i + 2}" for i, col in enumerate(person_fields))
-                await conn.execute(
-                    f"""
-                    UPDATE mdm.person SET {set_clause}
-                    WHERE tenant_id = auth.current_tenant_id() AND party_id = $1::uuid
-                    """,
-                    pk,
-                    *person_fields.values(),
-                )
+            if "first_name" in updates or "last_name" in updates:
                 await conn.execute(
                     """
                     UPDATE mdm.person
-                    SET full_name_key = upper(first_name) || '|' || upper(last_name)
+                    SET first_name = coalesce($2, first_name),
+                        last_name = coalesce($3, last_name),
+                        full_name_key = upper(coalesce($2, first_name))
+                                        || '|' || upper(coalesce($3, last_name))
                     WHERE tenant_id = auth.current_tenant_id() AND party_id = $1::uuid
                     """,
                     pk,
+                    updates.get("first_name"),
+                    updates.get("last_name"),
                 )
             if "delivery_instructions" in updates:
                 await conn.execute(
@@ -498,13 +493,14 @@ class _CustomerRename:
                         meta={"reason": "new party_id already exists", "new_pk": new_pk_clean},
                     )
                 for ch in await discover_fk_children_for_rewrite(conn, "mdm", "party"):
-                    assert (ch.child_schema, ch.child_table) not in APPEND_ONLY_TABLES
                     if "party_id" not in ch.child_columns:
                         continue
                     await conn.execute(
-                        f"UPDATE {quote_ident(ch.child_schema, ch.child_table)} "
-                        f"SET party_id = $1::uuid "
-                        f"WHERE tenant_id = auth.current_tenant_id() AND party_id = $2::uuid",
+                        ident_sql(
+                            "UPDATE {t} SET party_id = $1::uuid"
+                            " WHERE tenant_id = auth.current_tenant_id() AND party_id = $2::uuid",
+                            t=(ch.child_schema, ch.child_table),
+                        ),
                         new_pk_clean,
                         old_pk,
                     )

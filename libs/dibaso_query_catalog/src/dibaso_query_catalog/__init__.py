@@ -1,1 +1,1 @@
-"""dibaso_query_catalog — Compiler, repository, loader, and cache for the query catalog."""
+"""dibaso_query_catalog — Compiler, catalog writer, and validation for the query catalog."""
