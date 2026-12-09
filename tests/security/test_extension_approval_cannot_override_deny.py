@@ -205,7 +205,7 @@ async def test_destructive_extension_denied_before_human_approval(migrated_pool)
     assert "human_approval" not in states
     assert states.get("quarantine") == "COMPLETED"
     assert admission["decision"] == "DENY"
-    assert "EXT_DESTRUCTIVE_MIGRATION" in (admission["reason"] or "")
+    assert "EXT_MIGRATION_FORBIDDEN_REF" in (admission["reason"] or "")
     assert act_status == "DENIED"
     # The destructive DROP never executed.
     assert tenant_exists is True
