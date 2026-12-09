@@ -578,6 +578,7 @@ Auto-generated AST-derived index of every Python module. Run
 ## `tests/lint`
 
 - **`test_authoring_no_raw_provider.py`** — Plan 165 G0 — authoring code must not call raw LLM provider SDKs.
+- **`test_dockerfiles.py`** — Service images run as uid/gid 10001 and declare a HEALTHCHECK that compose does not contradict (plan 191 F_containers).
 - **`test_example_config_keys.py`** — settings.toml.example and .env.example list only keys something reads, and tls_mode matches the Caddyfile snippets (plan 193 BUG-24).
 - **`test_extension_e2e_scenarios.py`** — Plan 162 R4 — extension-owned e2e scenario contracts.
 - **`test_extension_manifest_schema.py`** — Plan 165 A5 — every example capsule manifest validates against the schema.
@@ -638,7 +639,7 @@ Auto-generated AST-derived index of every Python module. Run
 - **`test_db_sql.py`** — ident_sql fills a literal SQL template with quoted identifiers only.
 - **`test_deadlines.py`** — Defines: test_deadline_expires_when_no_time_left, test_deadline_remaining_decreases, test_deadline_with_large_budget
 - **`test_delete_immutability.py`** — Plan 100 P5: delete-path audit/notification immutability invariants.
-- **`test_dev_stack_http_security.py`** — The example env and the dev-secure overlay let ui-shell call core-api at http://core-api:8010 (plan 193 BUG-20).
+- **`test_dev_stack_http_security.py`** — The example env and the dev-secure overlay let ui-shell call core-api at http://core-api:8010 (plan 193 BUG-20) and each image HEALTHCHECK reach its service on localhost (plan 191 F_containers).
 - **`test_error_code_catalog_coverage.py`** — Guardrail: every ``AppError("CODE")`` raised and every ``AdmissionReason("CODE")``
 - **`test_error_message_contributors.py`** — Tests for composed AppError message catalog contributors (plan 030).
 - **`test_error_messages.py`** — Tests for error message resolution with locale fallback.

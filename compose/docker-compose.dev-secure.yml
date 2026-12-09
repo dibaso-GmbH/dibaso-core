@@ -27,17 +27,17 @@ services:
   agent-api:
     environment:
       DIBASO_ENFORCE_HTTPS_REDIRECT: "true"
-      DIBASO_ALLOWED_HOSTS: "agent.dibaso.test"
+      DIBASO_ALLOWED_HOSTS: "agent.dibaso.test,localhost"
 
   mcp-server:
     environment:
       DIBASO_ENFORCE_HTTPS_REDIRECT: "true"
-      DIBASO_ALLOWED_HOSTS: "mcp.dibaso.test"
+      DIBASO_ALLOWED_HOSTS: "mcp.dibaso.test,localhost"
 
   enterprise-core-gateway:
     environment:
       DIBASO_ENFORCE_HTTPS_REDIRECT: "true"
-      DIBASO_ALLOWED_HOSTS: "knowledge.dibaso.test"
+      DIBASO_ALLOWED_HOSTS: "knowledge.dibaso.test,localhost"
 
   enterprise-core-mock:
     environment:
