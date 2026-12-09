@@ -507,6 +507,7 @@ Auto-generated AST-derived index of every Python module. Run
 - **`test_extension_uninstall_clean.py`** — Plan 162 R6 — extension clean-uninstall contract.
 - **`test_generic_approval_payloads.py`** — A3 contract tests — generic approval payload shapes are stable and
 - **`test_ui_runtime_router.py`** — Contract tests for the dibaso_ui_runtime router against stub plugins, without a database.
+- **`test_ui_shell_backend_routing.py`** — Plan 180 F1-F3: the UI shell's workflow loaders, service diagnostics and HITL calls reach the
 
 ## `tests/e2e`
 
