@@ -3701,7 +3701,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_composition/src/dibaso_composition/api.py",
-      "line_number": "28",
+      "line_number": "29",
       "kind": "pydantic_model"
     }
   },
@@ -3733,7 +3733,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_composition/src/dibaso_composition/api.py",
-      "line_number": "33",
+      "line_number": "34",
       "kind": "pydantic_model"
     }
   },
@@ -3761,7 +3761,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_composition/src/dibaso_composition/api.py",
-      "line_number": "40",
+      "line_number": "41",
       "kind": "fastapi_route"
     }
   },
@@ -3789,7 +3789,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_composition/src/dibaso_composition/api.py",
-      "line_number": "59",
+      "line_number": "60",
       "kind": "fastapi_route"
     }
   },
@@ -3827,7 +3827,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_composition/src/dibaso_composition/api.py",
-      "line_number": "77",
+      "line_number": "78",
       "kind": "fastapi_route"
     }
   },
@@ -3860,7 +3860,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_composition/src/dibaso_composition/api.py",
-      "line_number": "99",
+      "line_number": "100",
       "kind": "fastapi_route"
     }
   },
@@ -3888,7 +3888,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_composition/src/dibaso_composition/api.py",
-      "line_number": "113",
+      "line_number": "114",
       "kind": "fastapi_route"
     }
   },

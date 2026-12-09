@@ -1,21 +1,4 @@
-"""Extension lifecycle isolation for runtime i18n loading (plan 160 E6).
-
-The framework core must not statically import extension text. Instead the
-*active extension set* is materialised at runtime from composition manifests
-(the package capsules) and its UI labels + AppError messages are registered
-into the live catalogs through :mod:`dibaso_composition.i18n_loader`.
-
-Deactivating (or never activating) an extension means its keys/codes are not
-present in active resolution — this is what gives instant, zero-leakage
-translation removal when an extension goes inactive.
-
-This module is intentionally side-effect free at import time. A host (e.g.
-``apps/core_api``) constructs an :class:`ExtensionI18nRuntime`, activates the
-set of manifests that are active for the current deployment/tenant, and may
-deactivate them on shutdown or snapshot reload.
-"""
-
-from __future__ import annotations
+"""Extension lifecycle isolation for runtime i18n loading (plan 160 E6)."""
 
 import json
 from pathlib import Path
@@ -29,12 +12,7 @@ from .models import ExtensionPackage
 
 
 class ExtensionI18nRuntime:
-    """Tracks the active extension i18n set and isolates its lifecycle.
-
-    Each activated package's catalogs are registered exactly once. Activation
-    is idempotent per ``extension_id`` so reloading a snapshot does not double
-    register. Deactivation removes the owner's catalogs from active resolution.
-    """
+    """Tracks the active extension i18n set and isolates its lifecycle."""
 
     def __init__(self) -> None:
         self._active: dict[str, ExtensionPackage] = {}
@@ -47,11 +25,8 @@ class ExtensionI18nRuntime:
         return extension_id in self._active
 
     def activate_package(self, package: ExtensionPackage) -> dict[str, int]:
-        """Register a package's i18n catalogs. Idempotent per extension_id."""
         existing = self._active.get(package.extension_id)
         if existing is not None:
-            # Already active — treat as a no-op reload to keep the runtime
-            # deterministic on repeated snapshot loads.
             return {"ui": 0, "errors": 0}
         counts = load_extension_i18n(package)
         self._active[package.extension_id] = package
@@ -66,7 +41,6 @@ class ExtensionI18nRuntime:
         return self.activate_package(package)
 
     def activate_manifests(self, manifest_paths: list[Path | str]) -> dict[str, dict[str, int]]:
-        """Activate a set of manifests. Returns per-extension counts."""
         result: dict[str, dict[str, int]] = {}
         for manifest_path in manifest_paths:
             package = load_extension_manifest(Path(manifest_path))
@@ -87,27 +61,13 @@ class ExtensionI18nRuntime:
 
 
 class _UiDiffSink(Protocol):
-    """Minimal surface of dibaso_ui_runtime.UiDiffOverlay used here.
-
-    Declared structurally so dibaso_composition does not import
-    dibaso_ui_runtime (keeps the dependency direction one-way).
-    """
-
     def register_diff(self, extension_id: str, payload: dict[str, Any]) -> None: ...
 
     def unregister(self, extension_id: str) -> None: ...
 
 
 class ExtensionUiRuntime:
-    """Tracks the active extension UI-diff set and isolates its lifecycle.
-
-    Mirrors :class:`ExtensionI18nRuntime` but for ``artifacts.ui_diffs``. Each
-    activated package's ``*.ui.diff.json`` payloads are registered into a
-    provided overlay sink (``dibaso_ui_runtime.UiDiffOverlay``). Activation is
-    idempotent per ``extension_id``; deactivation removes exactly that
-    extension's diffs so an uninstalled extension leaves no tab/section/field
-    behind (plan 162 D2/D6, plan 160 E6 lifecycle isolation).
-    """
+    """Tracks the active extension UI-diff set and isolates its lifecycle."""
 
     def __init__(self, overlay: _UiDiffSink) -> None:
         self._overlay = overlay
@@ -121,10 +81,6 @@ class ExtensionUiRuntime:
         return extension_id in self._active
 
     def activate_package(self, package: ExtensionPackage) -> int:
-        """Register a package's ui_diffs. Idempotent per extension_id.
-
-        Returns the number of ui_diff payloads registered.
-        """
         if package.extension_id in self._active:
             return 0
         count = 0

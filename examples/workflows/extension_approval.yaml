@@ -6,7 +6,8 @@ metadata:
     Gated promotion of an extension capsule: deterministic static admission,
     hermetic preview, and artifact verification, then second-person human
     approval, then staged and broad activation. Human approval is reachable
-    only after all deterministic gates pass.
+    only after all deterministic gates pass; an admission WARN goes on to the
+    human approver, a DENY is final.
   owner: platform
   source_kind: PLATFORM
   enabled: true
@@ -73,7 +74,7 @@ nodes:
   - node_type: gateway
     node_key: admission_gate
     gateway_type: if
-    condition_cel: "static_admission.verdict == 'ALLOW'"
+    condition_cel: "static_admission.verdict in ['ALLOW', 'WARN']"
 
   - node_type: task
     node_key: hermetic_preview
@@ -141,10 +142,10 @@ edges:
     to_node: admission_gate
   - from_node: admission_gate
     to_node: hermetic_preview
-    condition_cel: "static_admission.verdict == 'ALLOW'"
+    condition_cel: "static_admission.verdict in ['ALLOW', 'WARN']"
   - from_node: admission_gate
     to_node: quarantine
-    condition_cel: "static_admission.verdict != 'ALLOW'"
+    condition_cel: "!(static_admission.verdict in ['ALLOW', 'WARN'])"
 
   - from_node: hermetic_preview
     to_node: preview_gate
