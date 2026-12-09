@@ -5,7 +5,6 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from dibaso_composition.migrator import _checksum, classify_sql_migration
 
 ALEMBIC_VERSIONS = Path("apps/core_api/alembic/versions")
 EXTENSION_KEYWORDS = {"customer_profile_ext", "bank_account", "party_bank_account"}
@@ -75,20 +74,6 @@ class TestAlembicSeparation:
                 assert val in ("None", ""), f"baseline down_revision should be None, got {val}"
                 return
         raise AssertionError("down_revision not found in 0001_baseline")
-
-
-class TestMigratorChecksum:
-    def test_checksum_deterministic(self):
-        sql = "CREATE TABLE test (id serial);"
-        assert _checksum(sql) == _checksum(sql)
-
-    def test_classify_additive(self):
-        assert classify_sql_migration("CREATE TABLE t (id int);") == "ADDITIVE_SAFE"
-        assert classify_sql_migration("ALTER TABLE t ADD COLUMN x text;") == "ADDITIVE_SAFE"
-
-    def test_classify_destructive(self):
-        assert classify_sql_migration("ALTER TABLE t DROP COLUMN x;") == "DESTRUCTIVE"
-        assert classify_sql_migration("DROP TABLE t;") == "DESTRUCTIVE"
 
 
 class TestActivatorPackageModelWiring:
@@ -175,8 +160,7 @@ class TestActivatorPackageModelWiring:
         classes = {item["classification"] for item in plan.migration_plan["items"]}
         assert "DESTRUCTIVE" in classes
 
-    def test_checksum_drift_is_rejected(self, tmp_path: Path):
-        from dibaso_common.errors import AppError
+    def test_checksum_drift_is_a_hard_conflict(self, tmp_path: Path):
         from dibaso_composition.activator import build_plan
 
         self._make_package(
@@ -186,12 +170,10 @@ class TestActivatorPackageModelWiring:
             declared_checksum="sha256:" + "0" * 64,
         )
         self._make_bundle(tmp_path, extension_ids=["drift-ext"])
-        with pytest.raises(AppError) as exc:
-            build_plan("test-bundle", examples_dir=str(tmp_path))
-        assert exc.value.code == "EXT_MIGRATION_DRIFT"
+        plan = build_plan("test-bundle", examples_dir=str(tmp_path))
+        assert "EXT_MIGRATION_DRIFT" in {c.code for c in plan.hard_conflicts}
 
-    def test_framework_object_mutation_is_rejected(self, tmp_path: Path):
-        from dibaso_common.errors import AppError
+    def test_framework_object_mutation_is_denied(self, tmp_path: Path):
         from dibaso_composition.activator import build_plan
 
         self._make_package(
@@ -201,9 +183,28 @@ class TestActivatorPackageModelWiring:
             declared_checksum=None,
         )
         self._make_bundle(tmp_path, extension_ids=["rogue-ext"])
-        with pytest.raises(AppError) as exc:
-            build_plan("test-bundle", examples_dir=str(tmp_path))
-        assert exc.value.code == "EXT_MIGRATION_FORBIDDEN_REF"
+        plan = build_plan("test-bundle", examples_dir=str(tmp_path))
+        assert "EXT_MIGRATION_FORBIDDEN_REF" in {c.code for c in plan.hard_conflicts}
+        assert plan.admission_facts["sql"]["framework_object_mutations"] == [
+            "platform.extension_package"
+        ]
+        assert plan.admission["verdict"] == "DENY"
+
+    @pytest.mark.parametrize(
+        "sql",
+        [
+            "DELETE FROM mdm.some_ext_table;",
+            "CREATE TABLE mdm.t (id int); DO $$ BEGIN DROP TABLE platform.tenant; END $$;",
+        ],
+    )
+    def test_delete_and_unclassifiable_sql_are_destructive(self, tmp_path: Path, sql: str):
+        from dibaso_composition.activator import build_plan
+
+        self._make_package(tmp_path, extension_id="sneaky-sql-ext", sql=sql)
+        self._make_bundle(tmp_path, extension_ids=["sneaky-sql-ext"])
+        plan = build_plan("test-bundle", examples_dir=str(tmp_path))
+        assert plan.admission_facts["sql"]["has_destructive"] is True
+        assert plan.admission["verdict"] == "DENY"
 
     def test_created_table_collision_is_a_hard_conflict(self, tmp_path: Path):
         from dibaso_composition.activator import build_plan
@@ -458,3 +459,78 @@ class TestExtensionManifestMcpEndpoint:
         }
         with _pytest.raises(jsonschema.ValidationError):
             jsonschema.validate(manifest, schema)
+
+
+def test_warn_verdict_requires_human_approval(tmp_path: Path, monkeypatch):
+    from dibaso_composition import activator
+    from dibaso_composition.admission import AdmissionDecision
+
+    monkeypatch.setattr(activator, "evaluate_admission", lambda _inp: AdmissionDecision("WARN"))
+    wiring = TestActivatorPackageModelWiring()
+    wiring._make_package(
+        tmp_path, extension_id="warn-ext", sql="CREATE TABLE mdm.warn_table (id int);"
+    )
+    wiring._make_bundle(tmp_path, extension_ids=["warn-ext"])
+    plan = activator.build_plan("test-bundle", examples_dir=str(tmp_path))
+    assert plan.requires_hitl is True
+    assert plan.auto_promote_eligible is False
+
+
+def _plan_with_manifests(tmp_path: Path, manifests: list[dict]):
+    import json
+
+    from dibaso_composition.activator import build_plan
+
+    for manifest in manifests:
+        pkg_dir = tmp_path / manifest["extension_id"]
+        pkg_dir.mkdir()
+        (pkg_dir / "extension.manifest.json").write_text(
+            json.dumps({"version": "1.0.0", "kind": "field_extension", **manifest})
+        )
+    TestActivatorPackageModelWiring()._make_bundle(
+        tmp_path, extension_ids=[m["extension_id"] for m in manifests]
+    )
+    return build_plan("test-bundle", examples_dir=str(tmp_path))
+
+
+def test_mcp_egress_comes_from_the_manifest_and_the_platform_allowlist(tmp_path, monkeypatch):
+    monkeypatch.setenv("DIBASO_AGENT_EGRESS_ALLOWLIST", "scorer.internal")
+    endpoint = {
+        "name": "scorer",
+        "transport": "http",
+        "url": "https://scorer.internal/mcp",
+        "egress_allowlist": ["evil.example.com"],
+    }
+    plan = _plan_with_manifests(
+        tmp_path, [{"extension_id": "egress-ext", "mcp_endpoints": [endpoint]}]
+    )
+    assert plan.admission_facts["mcp"] == {
+        "egress_hosts": ["evil.example.com", "scorer.internal"],
+        "egress_allowlist": ["scorer.internal"],
+    }
+    assert "EXT_MCP_EGRESS_FORBIDDEN" in {r["code"] for r in plan.admission["denies"]}
+
+
+def test_i18n_namespace_collisions_come_from_the_manifests(tmp_path):
+    plan = _plan_with_manifests(
+        tmp_path,
+        [
+            {"extension_id": "ns-a", "artifacts": {"i18n": {"namespace_prefixes": ["shared."]}}},
+            {
+                "extension_id": "ns-b",
+                "artifacts": {"i18n": {"namespace_prefixes": ["shared.", "page."]}},
+            },
+        ],
+    )
+    assert plan.admission_facts["i18n"]["namespace_collisions"] == ["page.", "shared."]
+    assert "EXT_NAMESPACE_COLLISION" in {r["code"] for r in plan.admission["denies"]}
+
+
+def test_plan_carries_the_sql_of_every_migration(tmp_path: Path):
+    from dibaso_composition.activator import build_plan
+
+    sql = "CREATE TABLE mdm.loader_table (id uuid PRIMARY KEY);"
+    TestActivatorPackageModelWiring()._make_package(tmp_path, extension_id="loader-ext", sql=sql)
+    TestActivatorPackageModelWiring()._make_bundle(tmp_path, extension_ids=["loader-ext"])
+    plan = build_plan("test-bundle", examples_dir=str(tmp_path))
+    assert plan.migration_sql == {"loader-ext/sql/0001_change.sql": sql}

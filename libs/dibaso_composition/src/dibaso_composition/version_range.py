@@ -1,16 +1,9 @@
-"""Version constraints and ranges for extension dependency resolution.
-
-Plan 160 E0: dependency edges carry version ranges. We resolve them with
-:mod:`packaging.specifiers` (PEP 440), which covers the SemVer subset the
-manifests use (``^1.2`` is normalised to ``>=1.2,<2.0``; ``>=1.0,<2.0`` and
-``==1.2.3`` pass through).
-"""
-
-from __future__ import annotations
+"""Version constraints and ranges for extension dependency resolution."""
 
 import re
 from dataclasses import dataclass
 
+from dibaso_common.errors import AppError
 from packaging.specifiers import InvalidSpecifier, SpecifierSet
 from packaging.version import InvalidVersion, Version
 
@@ -19,7 +12,6 @@ _TILDE = re.compile(r"^\s*~\s*(\d+)(?:\.(\d+))?(?:\.(\d+))?\s*$")
 
 
 def _expand_caret(spec: str) -> str | None:
-    """``^1.2.3`` -> ``>=1.2.3,<2.0.0``; ``^0.2`` -> ``>=0.2,<0.3``."""
     m = _CARET.match(spec)
     if not m:
         return None
@@ -37,7 +29,6 @@ def _expand_caret(spec: str) -> str | None:
 
 
 def _expand_tilde(spec: str) -> str | None:
-    """``~1.2.3`` -> ``>=1.2.3,<1.3.0``; ``~1.2`` -> ``>=1.2,<1.3``."""
     m = _TILDE.match(spec)
     if not m:
         return None
@@ -52,7 +43,7 @@ def _expand_tilde(spec: str) -> str | None:
 def _normalise(spec: str) -> str:
     spec = spec.strip()
     if not spec or spec == "*":
-        return ""  # empty SpecifierSet matches everything
+        return ""
     return _expand_caret(spec) or _expand_tilde(spec) or spec
 
 
@@ -65,13 +56,8 @@ class VersionConstraint:
     def __post_init__(self) -> None:
         try:
             object.__setattr__(self, "_specset", SpecifierSet(_normalise(self.spec)))
-        except InvalidSpecifier as exc:  # pragma: no cover - defensive
-            from dibaso_common.errors import AppError
-
-            raise AppError(
-                "EXT_CONFLICT",
-                meta={"owner": "version_range", "spec": self.spec, "detail": str(exc)},
-            ) from exc
+        except InvalidSpecifier as exc:
+            raise AppError("EXT_INVALID_VERSION_RANGE", meta={"spec": self.spec}) from exc
 
     def matches(self, version: str) -> bool:
         try:
@@ -81,7 +67,6 @@ class VersionConstraint:
         specset: SpecifierSet = object.__getattribute__(self, "_specset")
         if not str(specset):
             return True
-        # prereleases allowed if the version is a prerelease
         return specset.contains(ver, prereleases=ver.is_prerelease)
 
 

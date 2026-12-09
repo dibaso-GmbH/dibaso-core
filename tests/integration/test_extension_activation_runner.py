@@ -111,7 +111,7 @@ class TestActivationRunnerWithDB:
             self.conn,
             plan,
             activation,
-            sql_loader={"001_create_ext_a.sql": _EXT_A_SQL},
+            sql_loader={"ext-a/001_create_ext_a.sql": _EXT_A_SQL},
             suite_runner=lambda _p: _PassingSuiteResult(),
         )
         assert result["migrations_executed"] is True
@@ -128,7 +128,7 @@ class TestActivationRunnerWithDB:
             self.conn,
             plan,
             activation,
-            sql_loader={"001_create_ext_a.sql": _EXT_A_SQL},
+            sql_loader={"ext-a/001_create_ext_a.sql": _EXT_A_SQL},
             suite_runner=lambda _p: _FailingSuiteResult(),
         )
         assert result["status"] == ActivationStatus.FAILED.value
@@ -146,7 +146,7 @@ class TestActivationRunnerWithDB:
             self.conn,
             plan,
             activation,
-            sql_loader={"001_create_ext_a.sql": _EXT_A_SQL},
+            sql_loader={"ext-a/001_create_ext_a.sql": _EXT_A_SQL},
             suite_runner=lambda _p: _PassingSuiteResult(),
         )
         assert result["snapshot_published"] is True
@@ -169,7 +169,7 @@ class TestActivationRunnerWithDB:
             self.conn,
             plan,
             activation,
-            sql_loader={"001_create_ext_a.sql": _EXT_A_SQL},
+            sql_loader={"ext-a/001_create_ext_a.sql": _EXT_A_SQL},
             suite_runner=lambda _p: _PassingSuiteResult(),
         )
 

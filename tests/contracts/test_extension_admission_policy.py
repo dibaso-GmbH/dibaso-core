@@ -20,7 +20,6 @@ from dibaso_composition.admission.contract import (
     AdmissionContext,
     ArtifactFacts,
     I18nFacts,
-    LifecycleFacts,
     McpFacts,
     ProvenanceFacts,
     SqlFacts,
@@ -34,7 +33,6 @@ def _clean_input(**overrides) -> ExtensionAdmissionInput:
         extension_id="demo-ext",
         version="1.0.0",
         tests=TestFacts(count=3, e2e_count=2),
-        lifecycle=LifecycleFacts(has_uninstall_path=True),
     )
     for k, v in overrides.items():
         setattr(base, k, v)
@@ -120,10 +118,25 @@ def test_production_requires_signature_and_sbom() -> None:
     assert {"EXT_PROVENANCE_REQUIRED", "EXT_SBOM_REQUIRED"} <= d.reason_codes()
 
 
-def test_missing_uninstall_path_is_deny() -> None:
-    d = evaluate_admission_python(_clean_input(lifecycle=LifecycleFacts(has_uninstall_path=False)))
+def test_production_requires_provenance() -> None:
+    d = evaluate_admission_python(
+        _clean_input(
+            context=AdmissionContext(production=True),
+            provenance=ProvenanceFacts(signed=True, has_sbom=True, has_provenance=False),
+        )
+    )
     assert d.verdict == "DENY"
-    assert "EXT_UNINSTALL_PATH_REQUIRED" in d.reason_codes()
+    assert "EXT_PROVENANCE_REQUIRED" in d.reason_codes()
+
+
+def test_reasons_are_deduplicated_and_sorted() -> None:
+    d = evaluate_admission_python(
+        _clean_input(mcp=McpFacts(egress_hosts=["b.example", "a.example", "b.example"]))
+    )
+    assert [r.message for r in d.denies] == [
+        "MCP egress host not on allowlist: a.example",
+        "MCP egress host not on allowlist: b.example",
+    ]
 
 
 def test_backfill_is_warn_not_deny() -> None:
@@ -149,7 +162,16 @@ _OPA_FIXTURES = [
     _clean_input(sql=SqlFacts(has_backfill=True)),
     _clean_input(
         context=AdmissionContext(production=True),
+        provenance=ProvenanceFacts(signed=True, has_sbom=True, has_provenance=True),
+    ),
+    _clean_input(
+        context=AdmissionContext(production=True),
         provenance=ProvenanceFacts(signed=True, has_sbom=True),
+    ),
+    _clean_input(mcp=McpFacts(egress_hosts=["b.example", "a.example", "b.example"])),
+    _clean_input(
+        sql=SqlFacts(has_destructive=True, out_of_schema_objects=["public.b", "public.a"]),
+        tests=TestFacts(count=0),
     ),
 ]
 
@@ -161,5 +183,4 @@ _OPA_FIXTURES = [
 def test_opa_matches_python_mirror(inp: ExtensionAdmissionInput) -> None:
     opa_decision = evaluate_admission(inp, prefer_opa=True)
     py_decision = evaluate_admission_python(inp)
-    assert opa_decision.verdict == py_decision.verdict
-    assert opa_decision.reason_codes() == py_decision.reason_codes()
+    assert opa_decision == py_decision
