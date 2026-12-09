@@ -1,7 +1,7 @@
 <!-- Column visibility checklist for a list view: saves the user's preference; reset deletes it so the role defaults apply again. -->
 <script lang="ts">
-  import { apiDelete, apiPost } from '$lib/api/client';
-  import { t } from '$lib/stores/i18n';
+  import { apiDelete, apiPost } from '#lib/api/client.ts';
+  import { t } from '#lib/stores/i18n.ts';
 
   let { entity, columns, visible, onChange }: {
     entity: string;

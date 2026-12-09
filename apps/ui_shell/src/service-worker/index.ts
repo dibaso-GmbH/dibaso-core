@@ -1,15 +1,10 @@
-/// <reference no-default-lib="true" />
-/// <reference lib="esnext" />
-/// <reference lib="webworker" />
-import { base, build, files, prerendered, version } from '$service-worker';
+import { version } from '$app/env';
+import { assets, immutable, prerendered } from '$app/manifest';
+import { self } from '$app/service-worker';
 
-const self = globalThis as unknown as ServiceWorkerGlobalScope;
 const CACHE = `dibaso-ui-${version}`;
-const PRECACHE_ASSETS = [...build, ...files, ...prerendered];
-const PRECACHE_LOOKUP = new Set<string>([
-  ...PRECACHE_ASSETS,
-  ...PRECACHE_ASSETS.map((asset) => `${base}${asset}`)
-]);
+const PRECACHE_ASSETS = [...immutable, ...assets, ...prerendered].map(({ path }) => new URL(path, self.registration.scope).pathname);
+const PRECACHE_LOOKUP = new Set<string>(PRECACHE_ASSETS);
 
 function isSameOrigin(request: Request): boolean {
   const url = new URL(request.url);
@@ -22,7 +17,7 @@ function isApiRequest(request: Request): boolean {
 }
 
 function isPrecachedPath(pathname: string): boolean {
-  return PRECACHE_LOOKUP.has(pathname) || PRECACHE_LOOKUP.has(pathname.replace(base, ''));
+  return PRECACHE_LOOKUP.has(pathname);
 }
 
 self.addEventListener('install', (event) => {

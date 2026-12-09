@@ -2,12 +2,15 @@
   "name": "@dibaso/ui-shell",
   "private": true,
   "type": "module",
+  "imports": {
+    "#lib/*": "./src/lib/*"
+  },
   "scripts": {
     "dev": "vite dev --host 0.0.0.0 --port 4173",
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0 --port 4173",
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
-    "test": "vitest run tests/component",
+    "test": "svelte-kit sync && vitest run tests/component",
     "lint": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
     "test:e2e": "playwright test"
   },
@@ -17,22 +20,22 @@
     "@dibaso/grid": "workspace:*",
     "@dibaso/ui-contracts": "workspace:*",
     "@dibaso/ui-renderer": "workspace:*",
-    "@sveltejs/adapter-node": "^5.2.9",
-    "@sveltejs/kit": "^2.70.4",
-    "@tanstack/svelte-query": "^5.59.20",
+    "@sveltejs/adapter-node": "^6.0.7",
+    "@sveltejs/kit": "^3.5.2",
+    "@tanstack/svelte-query": "^6.4.10",
     "ag-grid-community": "^35.0.0",
     "svelte": "^5.60.2",
-    "zod": "^3.25.76"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.2",
-    "@sveltejs/vite-plugin-svelte": "^5.0.3",
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
     "@types/node": "^22.10.2",
-    "happy-dom": "^15.11.7",
+    "happy-dom": "^21.0.4",
     "svelte-check": "^4.7.9",
     "tslib": "^2.9.1",
-    "typescript": "^5.7.2",
-    "vite": "^6.4.6",
-    "vitest": "^3.2.7"
+    "typescript": "^6.0.3",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
   }
 }

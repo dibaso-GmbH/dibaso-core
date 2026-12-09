@@ -1,8 +1,8 @@
 <script lang="ts">
   import { onMount, onDestroy } from 'svelte';
-  import { apiGet, apiPost } from '$lib/api/client';
-  import { connectCollabStream, type CollabSSEEvent } from '$lib/collaboration/eventSource';
-  import { t } from '$lib/stores/i18n';
+  import { apiGet, apiPost } from '#lib/api/client.ts';
+  import { connectCollabStream, type CollabSSEEvent } from '#lib/collaboration/eventSource.ts';
+  import { t } from '#lib/stores/i18n.ts';
 
   interface InboxItem {
     inbox_id: string;

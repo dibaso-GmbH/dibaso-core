@@ -61,7 +61,7 @@ This creates a durable base that future collaboration services can use:
 - web push send wrapper with expired-subscription detection
 
 ### UI / PWA
-- `apps/ui_shell/src/service-worker.ts`
+- `apps/ui_shell/src/service-worker/index.ts`
 - `apps/ui_shell/static/manifest.webmanifest`
 - installable icons in `apps/ui_shell/static/icons/`
 - `apps/ui_shell/src/lib/pwa/push.ts`

@@ -1,13 +1,13 @@
 <!-- App chrome: top nav, omnibar (resolve to an entity route, else execute as report/HITL/search) and the right-hand drawers. -->
 <script lang="ts">
-  import AppShell from '$lib/components/AppShell.svelte';
-  import EvidenceDrawer from '$lib/components/EvidenceDrawer.svelte';
-  import ApprovalDrawer from '$lib/components/ApprovalDrawer.svelte';
-  import PushNotificationPanel from '$lib/components/PushNotificationPanel.svelte';
+  import AppShell from '#lib/components/AppShell.svelte';
+  import EvidenceDrawer from '#lib/components/EvidenceDrawer.svelte';
+  import ApprovalDrawer from '#lib/components/ApprovalDrawer.svelte';
+  import PushNotificationPanel from '#lib/components/PushNotificationPanel.svelte';
   import { Omnibar } from '@dibaso/chat';
   import { goto } from '$app/navigation';
-  import { apiPost, apiGet } from '$lib/api/client';
-  import { locale, t } from '$lib/stores/i18n';
+  import { apiPost, apiGet } from '#lib/api/client.ts';
+  import { locale, t } from '#lib/stores/i18n.ts';
   import type { OmnibarResolution } from '@dibaso/ui-contracts';
 
   let { children } = $props();
