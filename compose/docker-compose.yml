@@ -118,6 +118,8 @@ services:
     env_file: ../.env
     environment:
       OTEL_SERVICE_NAME: core-api
+      DATABASE_USER: ${DATABASE_APP_USER:-dibaso_app}
+      DATABASE_PASSWORD: ${DATABASE_APP_PASSWORD:-dibaso_app}
       DIBASO_SETTINGS: /app/settings.toml
     volumes:
       - ../settings.toml.example:/app/settings.toml:ro
@@ -142,6 +144,8 @@ services:
     env_file: ../.env
     environment:
       OTEL_SERVICE_NAME: agent-api
+      DATABASE_USER: ${DATABASE_APP_USER:-dibaso_app}
+      DATABASE_PASSWORD: ${DATABASE_APP_PASSWORD:-dibaso_app}
       DIBASO_SETTINGS: /app/settings.toml
     volumes:
       - ../settings.toml.example:/app/settings.toml:ro
@@ -162,6 +166,8 @@ services:
     env_file: ../.env
     environment:
       OTEL_SERVICE_NAME: mcp-server
+      DATABASE_USER: ${DATABASE_APP_USER:-dibaso_app}
+      DATABASE_PASSWORD: ${DATABASE_APP_PASSWORD:-dibaso_app}
       DIBASO_SETTINGS: /app/settings.toml
     volumes:
       - ../settings.toml.example:/app/settings.toml:ro
@@ -183,6 +189,8 @@ services:
     env_file: ../.env
     environment:
       OTEL_SERVICE_NAME: job-worker
+      DATABASE_USER: ${DATABASE_WORKER_USER:-dibaso_worker}
+      DATABASE_PASSWORD: ${DATABASE_WORKER_PASSWORD:-dibaso_worker}
       DIBASO_SETTINGS: /app/settings.toml
     volumes:
       - ../settings.toml.example:/app/settings.toml:ro
