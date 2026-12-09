@@ -10,7 +10,11 @@ import yaml
 from dibaso_common.errors import AppError
 from dibaso_query_contracts.models import QueryContract, QuerySpec
 
-_WRITE_SQL = re.compile(r"\b(INSERT|UPDATE|DELETE|DROP|ALTER|TRUNCATE)\s", re.IGNORECASE)
+_WRITE_SQL = re.compile(
+    r"\b(INSERT|UPDATE|DELETE|MERGE|DROP|ALTER|TRUNCATE|CREATE|GRANT|REVOKE|COPY|CALL|DO|COMMENT"
+    r"|REFRESH|VACUUM|LOCK)\s",
+    re.IGNORECASE,
+)
 _REVISION_FIELDS = {
     "query_key",
     "query_class",

@@ -1,22 +1,18 @@
 # Agent Checklist — dibaso_query_catalog
 
 **Audience:** AI agents first, humans second
-**Last reviewed:** 2026-03-25
+**Last reviewed:** 2026-12-09
 
 ## Purpose
 
-Guard rails for the query catalog compiler, repository, runtime loader, and snapshot-aware cache.
+Guard rails for the query catalog compiler, catalog writer, and validation. The catalog is compiled and stored but not yet used at runtime.
 
 ## Stop conditions
 - All DB access must go through asyncpg pool — never create connections directly.
-- All reads must use `platform.query_catalog` entries with `approval_status = 'APPROVED'` unless explicitly in dry-run mode.
-- Never modify `sql_text` at runtime — the catalog is immutable once compiled.
-- SHA-256 integrity checks are mandatory on every load from DB.
+- Never modify `sql_text` after compiling — the catalog is immutable once compiled.
 
 ## Guardrails
-- The cache is keyed by `(effective_snapshot_id, query_key)` — snapshots are immutable, so no TTL is needed.
-- Status changes must always write an audit row to `platform.query_catalog_audit`.
-- Write SQL (INSERT/UPDATE/DELETE) must never be stored in the query catalog — it is read-only contracts only.
+- Write SQL (`_WRITE_SQL` in `compiler.py`: INSERT, UPDATE, DELETE, MERGE, DDL, GRANT/REVOKE, COPY, CALL, DO, …) must never be stored in the query catalog — it is read-only contracts only.
 
 ## See also
 
