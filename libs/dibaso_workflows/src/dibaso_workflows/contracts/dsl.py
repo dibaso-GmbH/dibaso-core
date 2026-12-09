@@ -1,13 +1,9 @@
 """Pydantic models for the workflow definition DSL."""
 
-from __future__ import annotations
-
 from typing import Annotated, Any, Literal
 
 from dibaso_common.errors import AppError
 from pydantic import BaseModel, ConfigDict, Field, model_validator
-
-# ── Policies ─────────────────────────────────────────────────────────────────
 
 
 class RetryPolicy(BaseModel):
@@ -27,8 +23,6 @@ class TimeoutPolicy(BaseModel):
 
 
 class AITaskBudget(BaseModel):
-    """Per-task budget for AI calls (deterministic, audit-friendly)."""
-
     model_config = ConfigDict(frozen=True)
 
     max_tokens: int = 512
@@ -39,8 +33,6 @@ class AITaskBudget(BaseModel):
 
 
 class OutputSchemaRef(BaseModel):
-    """JSON-schema contract enforced on AI structured outputs."""
-
     model_config = ConfigDict(frozen=True)
 
     name: str
@@ -48,11 +40,7 @@ class OutputSchemaRef(BaseModel):
 
 
 class ToolBudget(BaseModel):
-    """Per-task budget for an agent_tool tool-calling loop.
-
-    The loop fails closed (WF_AGENT_TOOL_BUDGET_EXCEEDED) once any bound is
-    hit, so an agent can never run unbounded.
-    """
+    """Bounds of an agent_tool loop; exceeding any fails closed with WF_AGENT_TOOL_BUDGET_EXCEEDED."""
 
     model_config = ConfigDict(frozen=True)
 
@@ -61,9 +49,6 @@ class ToolBudget(BaseModel):
     allowed_tools: list[str] = Field(default_factory=list)
     max_parallel_tool_calls: int = 1
     deferred_tool_namespaces: list[str] = Field(default_factory=list)
-
-
-# ── Node types ───────────────────────────────────────────────────────────────
 
 
 class TaskNode(BaseModel):
@@ -84,15 +69,7 @@ class TaskNode(BaseModel):
     ai_budget: AITaskBudget | None = None
     output_schema: OutputSchemaRef | None = None
     tool_budget: ToolBudget | None = None
-    compensation_task_key: str | None = Field(
-        default=None,
-        description=(
-            "Optional node_key of a task to invoke as compensation if this "
-            "task ultimately fails. The referenced node must also exist in "
-            "the same workflow. Scope: linear sagas only (see N5 in "
-            "_devel/130_native_vs_temporal.yaml)."
-        ),
-    )
+    compensation_task_key: str | None = None
 
 
 class GatewayNode(BaseModel):
@@ -130,18 +107,12 @@ NodeUnion = Annotated[
 ]
 
 
-# ── Edges ────────────────────────────────────────────────────────────────────
-
-
 class Edge(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     from_node: str
     to_node: str
     condition_cel: str | None = None
-
-
-# ── Schedule ─────────────────────────────────────────────────────────────────
 
 
 class ScheduleConfig(BaseModel):
@@ -152,12 +123,7 @@ class ScheduleConfig(BaseModel):
     timezone: str = "UTC"
 
 
-# ── Top-level definition ────────────────────────────────────────────────────
-
-
 class WorkflowDefinitionDSL(BaseModel):
-    """Root model for a workflow definition YAML document."""
-
     model_config = ConfigDict(frozen=True)
 
     metadata: dict[str, Any] = Field(default_factory=dict)
@@ -168,47 +134,32 @@ class WorkflowDefinitionDSL(BaseModel):
 
     @model_validator(mode="after")
     def _validate_graph(self) -> WorkflowDefinitionDSL:
-        node_keys = {n.node_key for n in self.nodes}
-
-        # Check unique node keys
-        if len(node_keys) != len(self.nodes):
-            seen: set[str] = set()
-            for n in self.nodes:
-                if n.node_key in seen:
-                    raise AppError("WF_DUPLICATE_NODE", meta={"key": n.node_key})
-                seen.add(n.node_key)
-
-        # Check edges reference existing nodes
+        seen: set[str] = set()
+        for n in self.nodes:
+            if n.node_key in seen:
+                raise AppError("WF_DUPLICATE_NODE", meta={"key": n.node_key})
+            seen.add(n.node_key)
+        adjacency: dict[str, list[str]] = {k: [] for k in seen}
         for edge in self.edges:
-            if edge.from_node not in node_keys:
+            if edge.from_node not in seen:
                 raise AppError("WF_INVALID_EDGE_SOURCE", meta={"node": edge.from_node})
-            if edge.to_node not in node_keys:
+            if edge.to_node not in seen:
                 raise AppError("WF_INVALID_EDGE_TARGET", meta={"node": edge.to_node})
+            adjacency[edge.from_node].append(edge.to_node)
 
-        # Determine start nodes (no incoming edges)
-        targets = {e.to_node for e in self.edges}
-        start_nodes = node_keys - targets
-        if len(start_nodes) == 0:
+        start_nodes = seen - {e.to_node for e in self.edges}
+        if not start_nodes:
             raise AppError("WF_NO_START_NODE")
         if len(start_nodes) > 1:
             raise AppError("WF_MULTIPLE_START_NODES", meta={"nodes": str(start_nodes)})
-
-        # Check reachability (every non-start node must be reachable from start)
-        adjacency: dict[str, list[str]] = {k: [] for k in node_keys}
-        for edge in self.edges:
-            adjacency[edge.from_node].append(edge.to_node)
 
         reachable: set[str] = set()
         stack = list(start_nodes)
         while stack:
             current = stack.pop()
-            if current in reachable:
-                continue
-            reachable.add(current)
-            stack.extend(adjacency[current])
-
-        unreachable = node_keys - reachable
-        if unreachable:
+            if current not in reachable:
+                reachable.add(current)
+                stack.extend(adjacency[current])
+        if unreachable := seen - reachable:
             raise AppError("WF_UNREACHABLE_NODES", meta={"nodes": str(unreachable)})
-
         return self

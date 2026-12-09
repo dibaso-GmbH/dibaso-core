@@ -58,7 +58,7 @@ Auto-generated AST-derived index of every Python module. Run
 - **`push_api.py`** — Web push subscription and test-notification routes for the current principal.
 - **`seed_demo.py`** — Migrator step: apply each example capsule's idempotent ``artifacts.demo_seed`` SQL when
 - **`settings_api.py`** — Current-user settings routes: preferences, password reset and email change via Keycloak.
-- **`workflow_api.py`** — Workflow control plane API routes.
+- **`workflow_api.py`** — Workflow REST routes: definitions, runs and task actions over ``dibaso_workflows.control``.
 
 ## `apps/core_api/tests`
 
@@ -86,7 +86,7 @@ Auto-generated AST-derived index of every Python module. Run
 - **`contracts.py`** — Job worker contract definitions.
 - **`main.py`** — Defines: _demo_cpu_work, _check_overdue_invoices, _run_cpu_demo, heartbeat_loop, lifespan
 - **`reference_address_jobs.py`** — Scheduled load of official reference addresses (plan 192).
-- **`workflow_jobs.py`** — Workflow background jobs for the job_worker.
+- **`workflow_jobs.py`** — Workflow loops of the job worker.
 
 ## `apps/mcp_server/src/mcp_server`
 
@@ -412,22 +412,22 @@ Auto-generated AST-derived index of every Python module. Run
 - **`_sandbox_check.py`** — Static deterministic-zone sandbox check.
 - **`clock.py`** — Deterministic clock and jitter abstractions for the native runtime.
 - **`compiler.py`** — Workflow DAG compiler: YAML → CompiledWorkflow.
-- **`control.py`** — Workflow control-plane operations shared by every caller surface.
+- **`control.py`** — Workflow control plane shared by the HTTP API and the MCP server: start, decide, resume and rewind runs.
 - **`launcher.py`** — Reusable workflow run launcher (boundary code).
 - **`notifications.py`** — Workflow notification helpers that delegate to collab services.
-- **`replayer.py`** — Native replay & versioning — Temporal-philosophy ideas
-- **`runtime.py`** — Core workflow runtime logic — pure functions, no DB, no network.
-- **`scheduler.py`** — Scheduler primitives — DB-aware but service-agnostic.
+- **`replayer.py`** — Native replay and interpreter versioning: replay checks, ``patched()`` gates and the event projection.
+- **`runtime.py`** — Core workflow runtime logic: readiness, CEL gateways, retry timing and run status, as pure functions.
+- **`scheduler.py`** — Scheduler primitives: claim, attempt, complete/fail, sweeps, run events and DAG materialisation.
 - **`testing.py`** — ``native_time_skipping`` pytest fixture — Temporal-style time-skipping
 
 ## `libs/dibaso_workflows/src/dibaso_workflows/contracts`
 
-- **`__init__.py`** — Workflow contracts: status enums, DSL models, and API DTOs.
+- **`__init__.py`** — Workflow contracts: status enums, DSL models, engine-neutral envelopes and API DTOs.
 - **`api.py`** — Pydantic request/response DTOs for the workflow API surface.
-- **`approval.py`** — Engine-neutral approval substrate (plan 170 A3).
+- **`approval.py`** — Engine-neutral, JSON-serialisable approval payloads (plan 170 A3) for any approval workflow.
 - **`dsl.py`** — Pydantic models for the workflow definition DSL.
-- **`engine.py`** — Engine-neutral contracts shared by the native runtime and any future adapter.
-- **`statuses.py`** — Status enums and actor kinds for the workflow module.
+- **`engine.py`** — Engine-neutral contracts: the only coupling between the native runtime and any future adapter.
+- **`statuses.py`** — Workflow run/task status enums and their metadata (terminality, outcome, badge colour, i18n key).
 
 ## `libs/dibaso_workflows/src/dibaso_workflows/executors`
 
@@ -439,7 +439,7 @@ Auto-generated AST-derived index of every Python module. Run
 - **`human_form.py`** — Human form executor — pauses the task for a human decision.
 - **`robot_call.py`** — Robot call executor (plan 170, I1).
 - **`system_step.py`** — System step executor — deterministic function execution via a registry.
-- **`tool_registry.py`** — Agent tool registry (H2) — executor layer, NOT the deterministic zone.
+- **`tool_registry.py`** — Agent tool registry (executor layer): JSON-schema-described tools whose arguments and outputs are validated around every call.
 
 ## `scripts`
 
@@ -702,9 +702,11 @@ Auto-generated AST-derived index of every Python module. Run
 - **`test_web_push.py`** — Defines: test_generate_vapid_keypair_returns_browser_and_server_material, test_normalize_push_subscription_rejects_missing_keys, test_build_web_push_payload_uses_default_data_and_assets, test_send_web_push_message_marks_410_as_expired, test_send_web_push_message_raises_when_pywebpush_is_missing
 - **`test_workflow_cel_typed_context.py`** — A0 unit tests — typed CEL context (FIT-GAP-02). No eval/exec.
 - **`test_workflow_contracts.py`** — Unit tests for workflow contracts: statuses, DSL, and API DTOs.
+- **`test_workflow_error_meta.py`** — Every literal ``AppError("CODE", meta={...})`` in dibaso_workflows fills every placeholder of its en/de template.
 - **`test_workflow_gateway_execution.py`** — A0 unit tests — gateway-aware branch materialization (FIT-GAP-01).
 - **`test_workflow_native_hardening.py`** — Native engine hardening tests covering N0, N3, N4, N5, N9, N10 from
 - **`test_workflow_projection_parity.py`** — Parity + mapping-completeness tests for R09 native workflow projection.
 - **`test_workflow_runtime.py`** — Unit tests for workflow compiler, runtime, and executors.
 - **`test_workflow_statuses.py`** — Tests for the workflow status metadata layer.
 - **`test_workflow_task_input_envelope.py`** — A0 unit tests — canonical task-input envelope (FIT-GAP-03).
+- **`test_workflow_worker_heartbeat.py`** — The job worker heartbeats a running attempt and turns swept attempts into task events (BUG-30).
