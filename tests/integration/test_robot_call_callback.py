@@ -7,20 +7,11 @@ guard (out-of-order/stale callbacks 409) and the authorized operator override.
 Requires Docker (``pg_env``) + Alembic.
 """
 
-from __future__ import annotations
-
 import json
 import uuid
-from pathlib import Path
 
 import pytest
-
-alembic = pytest.importorskip("alembic")
-asyncpg = pytest.importorskip("asyncpg")
-
 import yaml
-from alembic import command
-from alembic.config import Config
 from core_api.workflow_api import robot_callback, set_pool
 from dibaso_common.db.rls import rls_connection
 from dibaso_common.errors import AppError
@@ -67,20 +58,11 @@ def _ctx(tenant_id: uuid.UUID, *, roles=("agent_identity",)) -> SecurityContext:
 
 
 @pytest.fixture
-async def migrated_pg(pg_env, monkeypatch):
-    repo_root = Path(__file__).resolve().parents[2]
-    cfg = Config(str(repo_root / "apps" / "core_api" / "alembic.ini"))
-    cfg.set_main_option("script_location", str(repo_root / "apps" / "core_api" / "alembic"))
-    monkeypatch.setenv("DIBASO_ALEMBIC_DATABASE_URL", pg_env.dsn)
+def robot_pool(migrated_pool, monkeypatch):
     monkeypatch.setenv("DIBASO_AUTH_MODE", "dev")
-    command.upgrade(cfg, "head")
-    pool = await asyncpg.create_pool(pg_env.dsn, min_size=1, max_size=4)
-    set_pool(pool)
+    set_pool(migrated_pool)
     reset_robot_dispatcher()
-    try:
-        yield pg_env, pool
-    finally:
-        await pool.close()
+    return migrated_pool
 
 
 async def _seed_run(pool, tenant_id: uuid.UUID) -> uuid.UUID:
@@ -145,8 +127,8 @@ async def _drive_to_waiting_callback(pool, ctx, run_id, tenant_id, compiled):
 
 @pytest.mark.integration
 @pytest.mark.asyncio
-async def test_valid_callback_completes_and_resumes(migrated_pg):
-    _, pool = migrated_pg
+async def test_valid_callback_completes_and_resumes(robot_pool):
+    pool = robot_pool
     tenant_id = uuid.uuid4()
     ctx = _ctx(tenant_id)
     compiled = compile_workflow(_ROBOT_YAML)
@@ -172,14 +154,13 @@ async def test_valid_callback_completes_and_resumes(migrated_pg):
             run_id,
         )
     assert pick_status == "COMPLETED"
-    # The downstream task was materialized when the callback resumed the DAG.
     assert finish is not None
 
 
 @pytest.mark.integration
 @pytest.mark.asyncio
-async def test_stale_sequence_token_is_rejected(migrated_pg):
-    _, pool = migrated_pg
+async def test_stale_sequence_token_is_rejected(robot_pool):
+    pool = robot_pool
     tenant_id = uuid.uuid4()
     ctx = _ctx(tenant_id)
     compiled = compile_workflow(_ROBOT_YAML)
@@ -194,7 +175,6 @@ async def test_stale_sequence_token_is_rejected(migrated_pg):
             ctx=ctx,
             pool=pool,
         )
-    # Task remains waiting (no stale resume).
     async with rls_connection(pool, ctx) as conn:
         status = await conn.fetchval(
             "SELECT status FROM workflow.biz_task_instance WHERE task_id=$1", task_id
@@ -204,8 +184,8 @@ async def test_stale_sequence_token_is_rejected(migrated_pg):
 
 @pytest.mark.integration
 @pytest.mark.asyncio
-async def test_operator_override_forces_completion(migrated_pg):
-    _, pool = migrated_pg
+async def test_operator_override_forces_completion(robot_pool):
+    pool = robot_pool
     tenant_id = uuid.uuid4()
     ctx = _ctx(tenant_id)
     compiled = compile_workflow(_ROBOT_YAML)
@@ -213,8 +193,6 @@ async def test_operator_override_forces_completion(migrated_pg):
 
     task_id, _token = await _drive_to_waiting_callback(pool, ctx, run_id, tenant_id, compiled)
 
-    # Authorized operator overrides with a deliberately wrong token (hardware
-    # emergency): the sequence-token guard is bypassed.
     op_ctx = _ctx(tenant_id, roles=("robot_operator",))
     res = await robot_callback(
         task_id,
@@ -229,8 +207,8 @@ async def test_operator_override_forces_completion(migrated_pg):
 
 @pytest.mark.integration
 @pytest.mark.asyncio
-async def test_progress_callback_leaves_task_waiting(migrated_pg):
-    _, pool = migrated_pg
+async def test_progress_callback_leaves_task_waiting(robot_pool):
+    pool = robot_pool
     tenant_id = uuid.uuid4()
     ctx = _ctx(tenant_id)
     compiled = compile_workflow(_ROBOT_YAML)
