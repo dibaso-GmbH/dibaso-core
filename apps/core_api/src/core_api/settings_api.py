@@ -1,7 +1,6 @@
-from __future__ import annotations
+"""Current-user settings routes: preferences, password reset and email change via Keycloak."""
 
 import logging
-from collections.abc import Mapping
 from typing import Any
 from uuid import UUID
 
@@ -32,8 +31,6 @@ _admin_client: KeycloakAdminClientProtocol | None = None
 _password_reset_limiter = RateLimiter(max_events=3, window_seconds=15 * 60)
 _email_change_limiter = RateLimiter(max_events=3, window_seconds=15 * 60)
 
-_ALLOWED_UI_DENSITY = {"comfortable", "compact"}
-
 
 def set_pool(pool: Any) -> None:
     global _pool
@@ -41,11 +38,6 @@ def set_pool(pool: Any) -> None:
 
 
 def set_admin_client(client: KeycloakAdminClientProtocol | None) -> None:
-    """Inject a Keycloak admin client (process-wide singleton).
-
-    Tests pass an in-memory fake here. Production wires the real
-    :class:`KeycloakAdminClient` from app startup.
-    """
     global _admin_client
     _admin_client = client
 
@@ -86,25 +78,28 @@ def _require_identity(ctx: SecurityContext) -> tuple[str, str]:
 
 
 def _email_claims(ctx: SecurityContext) -> tuple[str | None, bool]:
-    claims: Mapping[str, Any] = ctx.claims
-    email_raw = claims.get("email")
-    verified_raw = claims.get("email_verified")
-    email = str(email_raw).strip() if email_raw else None
-    verified = (
-        bool(verified_raw)
-        if isinstance(verified_raw, bool)
-        else str(verified_raw).lower() == "true"
+    verified = ctx.claims.get("email_verified")
+    return (
+        str(ctx.claims.get("email") or "").strip() or None,
+        verified if isinstance(verified, bool) else str(verified).lower() == "true",
     )
-    return (email or None), verified
+
+
+def _iso(value: Any) -> str | None:
+    return value.isoformat() if value else None
+
+
+def _preferences(row: Any) -> dict[str, Any]:
+    return {
+        "locale_code": row["locale_code"],
+        "timezone": row["timezone"],
+        "ui_density": row["ui_density"],
+        "notification_prefs": row["notification_prefs_json"] or {},
+    }
 
 
 def _require_keycloak_sub(ctx: SecurityContext) -> str:
-    sub = ctx.claims.get("sub") if ctx.claims else None
-    if not sub:
-        # Dev mode populates ctx.subject ("dev") but not claims["sub"]. Fall back
-        # to the security-context subject so dev/test flows can exercise the
-        # admin path against a fake KeycloakAdminClient.
-        sub = getattr(ctx, "subject", None) or None
+    sub = (ctx.claims.get("sub") if ctx.claims else None) or ctx.subject
     if not sub:
         raise AppError("SETTINGS_SUBJECT_NOT_FOUND")
     return str(sub)
@@ -118,10 +113,6 @@ async def _emit_audit_safe(
     event_type: str,
     payload: dict[str, Any] | None = None,
 ) -> None:
-    """Best-effort audit emission. Failures are logged, never raised.
-
-    Implements plan §Risk-R3 (audit emit must not fail the operation).
-    """
     try:
         await write_audit_event(
             conn,
@@ -133,7 +124,7 @@ async def _emit_audit_safe(
             object_id=principal_id,
             payload=payload or {},
         )
-    except Exception as exc:  # noqa: BLE001 — explicit best-effort
+    except Exception as exc:  # noqa: BLE001
         log.warning(
             "settings_audit_emit_failed",
             extra={
@@ -194,25 +185,16 @@ async def get_settings(
             "password_reset_url": links.password_reset_url,
             "email_update_url": links.email_update_url,
         },
-        "preferences": {
-            "locale_code": row["locale_code"],
-            "timezone": row["timezone"],
-            "ui_density": row["ui_density"],
-            "notification_prefs": row["notification_prefs_json"] or {},
-        },
+        "preferences": _preferences(row),
         "email_change": {
             "pending_email": row["pending_email"],
-            "requested_at": row["email_change_requested_at"].isoformat()
-            if row["email_change_requested_at"]
-            else None,
+            "requested_at": _iso(row["email_change_requested_at"]),
             "status": "pending" if row["pending_email"] else "none",
         },
         "password_reset": {
-            "requested_at": row["password_reset_requested_at"].isoformat()
-            if row["password_reset_requested_at"]
-            else None,
+            "requested_at": _iso(row["password_reset_requested_at"]),
         },
-        "updated_at": row["updated_at"].isoformat() if row["updated_at"] else None,
+        "updated_at": _iso(row["updated_at"]),
     }
 
 
@@ -227,7 +209,7 @@ async def update_preferences(
 
     if payload.locale_code not in SUPPORTED_LOCALES:
         raise AppError("SETTINGS_INVALID_LOCALE", meta={"locale_code": payload.locale_code})
-    if payload.ui_density not in _ALLOWED_UI_DENSITY:
+    if payload.ui_density not in {"comfortable", "compact"}:
         raise AppError("SETTINGS_INVALID_UI_DENSITY", meta={"ui_density": payload.ui_density})
 
     async with rls_connection(pool, ctx) as conn:
@@ -261,13 +243,8 @@ async def update_preferences(
 
     return {
         "status": "updated",
-        "preferences": {
-            "locale_code": row["locale_code"],
-            "timezone": row["timezone"],
-            "ui_density": row["ui_density"],
-            "notification_prefs": row["notification_prefs_json"] or {},
-        },
-        "updated_at": row["updated_at"].isoformat() if row["updated_at"] else None,
+        "preferences": _preferences(row),
+        "updated_at": _iso(row["updated_at"]),
     }
 
 

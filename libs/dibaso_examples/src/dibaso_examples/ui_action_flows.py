@@ -1,4 +1,4 @@
-from __future__ import annotations
+"""UI action example routes: omnibar intent routing, report jobs and HITL approve/reject on workflow tables."""
 
 import uuid
 from typing import Any
@@ -67,7 +67,6 @@ async def omnibar_execute(
             pool = await _require_pool()
             rc = current_request_context()
             async with rls_connection(pool, ctx) as conn:
-                # WRITE — not catalog-managed
                 await conn.execute(
                     """
                     INSERT INTO workflow.hitl_request(tenant_id, response_id, status, payload, request_id, trace_id)
@@ -109,7 +108,6 @@ async def create_report_job(
     job_id = uuid.uuid4()
     rc = current_request_context()
     async with rls_connection(pool, ctx) as conn:
-        # WRITE — not catalog-managed
         await conn.execute(
             """
             INSERT INTO workflow.report_job(tenant_id, job_id, report_key, status, requested_by, params, request_id, trace_id)
@@ -169,7 +167,6 @@ async def hitl_approve(
 ) -> dict[str, Any]:
     pool = await _require_pool()
     async with rls_connection(pool, ctx) as conn:
-        # WRITE — not catalog-managed
         updated = await conn.fetchrow(
             """
             UPDATE workflow.hitl_request
@@ -202,7 +199,6 @@ async def hitl_reject(
 ) -> dict[str, Any]:
     pool = await _require_pool()
     async with rls_connection(pool, ctx) as conn:
-        # WRITE — not catalog-managed
         updated = await conn.fetchrow(
             """
             UPDATE workflow.hitl_request
