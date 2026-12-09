@@ -1,6 +1,4 @@
-"""Suite manifest parsing and validation."""
-
-from __future__ import annotations
+"""Parse and validate a ``dibaso-suite-manifest/v1`` suite manifest."""
 
 import json
 from dataclasses import dataclass, field
@@ -8,6 +6,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 SuiteType = Literal["framework", "extension", "bundle"]
+_TYPE_ID = {"framework": None, "extension": "extension_id", "bundle": "bundle_id"}
 
 
 @dataclass(slots=True)
@@ -32,39 +31,20 @@ class SuiteManifest:
 
 
 class ManifestValidationError(Exception):
-    """Raised when a suite manifest fails validation."""
+    pass
 
 
 def parse_manifest(source: str | Path | dict) -> SuiteManifest:
-    """Parse a suite manifest from a file path, JSON string, or dict.
-
-    Raises ManifestValidationError on invalid input.
-    """
+    """Parse a manifest from a file path, a JSON string or a dict; raise ManifestValidationError."""
     if isinstance(source, Path):
-        raw = json.loads(source.read_text(encoding="utf-8"))
-    elif isinstance(source, str):
-        raw = json.loads(source)
-    else:
-        raw = source
-
-    _validate_raw(raw)
-
-    tests = [
-        TestCase(
-            test_id=t["test_id"],
-            name=t["name"],
-            command=t["command"],
-            timeout_seconds=t.get("timeout_seconds", 300),
-            required=t.get("required", True),
-            markers=t.get("markers", []),
-        )
-        for t in raw["tests"]
-    ]
-
+        source = source.read_text(encoding="utf-8")
+    raw = json.loads(source) if isinstance(source, str) else source
+    _validate(raw)
+    fields = TestCase.__dataclass_fields__
     return SuiteManifest(
         suite_id=raw["suite_id"],
         suite_type=raw["suite_type"],
-        tests=tests,
+        tests=[TestCase(**{k: v for k, v in t.items() if k in fields}) for t in raw["tests"]],
         description=raw.get("description", ""),
         extension_id=raw.get("extension_id"),
         bundle_id=raw.get("bundle_id"),
@@ -72,39 +52,32 @@ def parse_manifest(source: str | Path | dict) -> SuiteManifest:
     )
 
 
-def _validate_raw(raw: dict) -> None:
-    """Validate required fields and constraints."""
+def _validate(raw: dict) -> None:
     if raw.get("schema") != "dibaso-suite-manifest/v1":
         raise ManifestValidationError(
             f"Unsupported schema: {raw.get('schema')!r}. Expected 'dibaso-suite-manifest/v1'."
         )
-
-    for required_field in ("suite_id", "suite_type", "tests"):
-        if required_field not in raw:
-            raise ManifestValidationError(f"Missing required field: {required_field!r}")
-
-    if raw["suite_type"] not in ("framework", "extension", "bundle"):
+    for key in ("suite_id", "suite_type", "tests"):
+        if key not in raw:
+            raise ManifestValidationError(f"Missing required field: {key!r}")
+    if raw["suite_type"] not in _TYPE_ID:
         raise ManifestValidationError(
-            f"Invalid suite_type: {raw['suite_type']!r}. "
-            f"Must be 'framework', 'extension', or 'bundle'."
+            f"Invalid suite_type: {raw['suite_type']!r}. Must be one of {sorted(_TYPE_ID)}."
         )
-
-    if raw["suite_type"] == "extension" and not raw.get("extension_id"):
-        raise ManifestValidationError("extension_id is required when suite_type is 'extension'.")
-
-    if raw["suite_type"] == "bundle" and not raw.get("bundle_id"):
-        raise ManifestValidationError("bundle_id is required when suite_type is 'bundle'.")
-
-    if not isinstance(raw["tests"], list) or len(raw["tests"]) == 0:
+    id_key = _TYPE_ID[raw["suite_type"]]
+    if id_key and not raw.get(id_key):
+        raise ManifestValidationError(
+            f"{id_key} is required when suite_type is {raw['suite_type']!r}."
+        )
+    if not isinstance(raw["tests"], list) or not raw["tests"]:
         raise ManifestValidationError("tests must be a non-empty list.")
-
-    seen_ids: set[str] = set()
+    seen: set[str] = set()
     for i, test in enumerate(raw["tests"]):
         if not isinstance(test, dict):
             raise ManifestValidationError(f"tests[{i}] must be an object.")
-        for req in ("test_id", "name", "command"):
-            if req not in test:
-                raise ManifestValidationError(f"tests[{i}] missing required field: {req!r}")
-        if test["test_id"] in seen_ids:
+        for key in ("test_id", "name", "command"):
+            if key not in test:
+                raise ManifestValidationError(f"tests[{i}] missing required field: {key!r}")
+        if test["test_id"] in seen:
             raise ManifestValidationError(f"Duplicate test_id: {test['test_id']!r}")
-        seen_ids.add(test["test_id"])
+        seen.add(test["test_id"])
