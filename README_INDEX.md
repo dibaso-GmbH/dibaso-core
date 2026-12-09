@@ -2,7 +2,7 @@
 
 This file indexes all `README.md` files in the repository and summarizes what each one contains so humans and agents can quickly understand how the repo is documented.
 
-**Generated:** 2026-12-09 13:57 UTC
+**Generated:** 2026-12-09 15:28 UTC
 
 ## Maintenance contract
 
@@ -247,10 +247,10 @@ This file indexes all `README.md` files in the repository and summarizes what ea
 ### [libs/dibaso_workflows/README.md](libs/dibaso_workflows/README.md)
 - **Title:** dibaso_workflows
 - **Audience:** humans and AI agents
-- **Last reviewed:** 2026-05-28
+- **Last reviewed:** 2026-12-09
 - **Summary:** production-ready native track (N0–N6, N9, N10 complete — see `_devel/130_native_vs_temporal.yaml`)
 - **Purpose section:** ⚠ missing
-- **Key sections:** TL;DR, Why another workflow engine?, Architecture at a glance, Module map, The deterministic zone (and why it matters), Status, outcome, and i18n — one source of truth, …
+- **Key sections:** TL;DR, Why the platform has a workflow engine, Why a native engine?, Architecture at a glance, Module map, The deterministic zone (and why it matters), …
 - **Use this file for:** shared library guide describing abstractions and intended consumers
 
 ## Packages

@@ -41,6 +41,17 @@ for the full discipline and how to format an entry.
 
 ## Entries
 
+### 2026-12-09 — Plan 197 proposed a scenario runner beside the workflow engine
+
+- **Author:** Claude session, caught by the user in the review of the plan.
+- **Task:** Plan business scenarios, a standard suite and declared human decisions for extensions (plan 197).
+- **Artifact(s):** `_devel/197_business_proof_for_extensions.yaml` (first version, PR #108), [libs/dibaso_workflows/README.md](libs/dibaso_workflows/README.md), [docs/agents/skills/workflow_engine_pattern.md](docs/agents/skills/workflow_engine_pattern.md).
+- **What was wrong:** The plan designed an own scenario format and an own runner in `dibaso_composition.preview`. The runner was to answer human tasks, and the plan asked for approval of it as a new deciding principal. The engine already has all of it: ordered steps, CEL conditions, human decisions under segregation of duties, a decision without a person (`auto_approve`) and the audit history.
+- **Why it happened:** The session read the engine as one component (the thing behind extension approval) and not as the place where the rule of the product runs. No document said so: the README explained why the engine is native, not why the platform has one, and the skill's scope was "modification to `libs/dibaso_workflows/`", so a design task did not load it. The runner was a pattern from test tooling of other stacks, where the test driver stands outside the product.
+- **Impact if shipped:** A second orchestrator with its own format, evidence and way to decide human tasks; segregation of duties kept in two places; decisions outside the engine's history.
+- **What will be done better next time:** Before designing anything that orders steps, waits or decides, write it as a workflow definition first. Name what the engine lacks instead of building beside it.
+- **Repo guardrails added:** Invariant in [AGENTS.md](AGENTS.md); scope and first section of [workflow_engine_pattern.md](docs/agents/skills/workflow_engine_pattern.md); "Why the platform has a workflow engine" in the [engine README](libs/dibaso_workflows/README.md); a line in [extensions.instructions.md](.github/instructions/extensions.instructions.md). No mechanical check.
+
 ### 2026-12-09 — Plan 193 wave 3: stale environments, parallel migration numbers, and circling
 
 - **Author:** Claude session (plan 193 waves 2-3), caught by CI, by the session and by the user.

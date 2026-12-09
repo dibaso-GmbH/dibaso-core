@@ -25,6 +25,7 @@ items:
       - "Approve/reject through core_api sends no run completed/failed notification; only the worker path does."
       - "Crash window between claim and start_task_attempt leaves a task RUNNING without an attempt (kept small by claiming one task at a time)."
       - "complete_task uses two transactions."
+      - "timer and subworkflow nodes are in the DSL and nothing executes them. Checked 2026-12-09 with compile and compute_ready_tasks on examples/workflows/product_development_new_item.yaml: after the task before the timer nothing is ready and transition_run_status gives COMPLETED. Decide: execute them, or reject them in the compiler like unsupported task kinds."
       - "Decision: unused envelopes in contracts/engine.py (TaskResult, SignalEnvelope, SubmitEnvelope, RunStateEnvelope) are named by the workflow-engine instructions; scheduler.check_timeout and contracts/approval.py are test-only. Drop or wire up."
 
   B15_composition_admission:
