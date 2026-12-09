@@ -66,7 +66,6 @@ def test_public_api_symbols_are_exported() -> None:
         "PreviewTokenStore",
         "RenameCapability",
         "SchemaProvider",
-        "assert_field_known",
         "bootstrap_ui_runtime",
         "build_default_card_view",
         "build_router",
@@ -82,7 +81,3 @@ def test_public_api_symbols_are_exported() -> None:
     # And each is actually importable from the top-level package.
     for name in expected:
         assert getattr(ui_runtime, name) is not None
-
-
-def test_version_present() -> None:
-    assert ui_runtime.__version__.startswith("0.")

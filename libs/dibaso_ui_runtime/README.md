@@ -23,10 +23,15 @@ Delete (`delete_service`, `cascade_discovery`, `preview_tokens`) was
 shipped under plan 020 and is exposed by the generic router when an
 entity registers `EntityRegistration.delete`.
 
-Customer plugin lives in `libs/dibaso_examples/customer_ui_plugin.py`
-and provides read parity; full writer / rename cutover (plan 010
-P5–P8) is in progress and the legacy `ui_customer_views` router still
-wins on route order during the compatibility window.
+The customer plugin (`libs/dibaso_examples/src/dibaso_examples/customer_ui_plugin.py`)
+registers reader, writer, rename (incl. PK rename), delete and an omnibar
+resolver; the legacy `ui_customer_views` router is gone, and
+`assert_no_route_collisions` refuses startup if two `/v1/ui` routes share a
+method and path.
+
+Also mounted under `/v1/ui`: the label catalog (`/labels/{locale}`, incl. the
+`en-XA` pseudo-locale), the i18n-miss telemetry sink, extension card-view
+overlays (`UiDiffOverlay`) and the omnibar (`build_omnibar_router`).
 
 ## Public surface
 
@@ -36,7 +41,8 @@ from dibaso_ui_runtime import (
     SchemaProvider, EntityReader, EntityWriter, RenameCapability,
     DeleteEntityRegistration, DeleteService, PreviewTokenStore,
     PreferencesService, CaptchaService, AliasService,
-    bootstrap_ui_runtime, build_router, build_default_card_view,
+    OmnibarService, UiDiffOverlay, assert_no_route_collisions,
+    bootstrap_ui_runtime, build_router, build_omnibar_router, build_default_card_view,
     compute_etag, validate_patch,
     discover_fk_children, ensure_deferrable_fks,
 )

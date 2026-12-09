@@ -392,31 +392,30 @@ Auto-generated AST-derived index of every Python module. Run
 
 ## `libs/dibaso_ui_runtime/src/dibaso_ui_runtime`
 
-- **`__init__.py`** — dibaso_ui_runtime — framework-level generic entity UI runtime.
-- **`alias_service.py`** — ui.entity_identifier_alias CRUD + lookup.
-- **`bootstrap.py`** — Bootstrap helper — composition root calls this once at startup.
-- **`captcha_service.py`** — In-process math-CAPTCHA service (DEV-ONLY for multi-replica).
-- **`cascade_discovery.py`** — Cascade discovery for generic entity delete (P1 implementation).
-- **`collision_guard.py`** — Route-collision guard for the generic UI runtime (plan 120 P1).
-- **`default_card_view.py`** — Default CardView builder.
-- **`delete_service.py`** — Generic delete service orchestrating preview + commit.
-- **`etag.py`** — Canonical JSON + SHA-256 etag computation.
-- **`fk_discovery.py`** — FK deferrability discovery via pg_constraint.
-- **`labels_resolver.py`** — Thin wrapper over ``dibaso_common.ui_messages`` for the UI runtime.
-- **`models.py`** — Pydantic response models for the generic /v1/ui routes.
-- **`omnibar.py`** — Generic omnibar service.
-- **`omnibar_router.py`** — Generic omnibar HTTP surface — plan 120 P6.
-- **`policy.py`** — EntityPolicy ABC + DenyAllPolicy default.
-- **`prefs_service.py`** — Sparse-override user preferences service.
-- **`preview_tokens.py`** — In-process TTL store for delete preview tokens.
-- **`pseudo_locale.py`** — Pseudo-localization for QA (plan 165 F0 / 152 P9).
-- **`reader.py`** — EntityReader Protocol — list + read by primary key.
-- **`registry.py`** — EntityRegistry + EntityRegistration.
-- **`router.py`** — FastAPI router factory mounting /v1/ui generic routes.
-- **`schema_provider.py`** — SchemaProvider ABC.
-- **`ui_overlay.py`** — Runtime UI overlay registry (plan 162 R1).
-- **`validators.py`** — FieldSchema.validation enforcement (server-authoritative).
-- **`writer.py`** — EntityWriter and RenameCapability Protocols.
+- **`__init__.py`** — Framework-level generic entity UI runtime; example domain plugins in dibaso_examples register against it, never the reverse.
+- **`alias_service.py`** — ``ui.entity_identifier_alias``: old PK / business-key values stay resolvable after a rename without rewriting append-only history.
+- **`bootstrap.py`** — Composition-root entry point: builds the registry, card-view overlay and ``/v1/ui`` router once at startup.
+- **`captcha_service.py`** — In-process math CAPTCHA: one-shot ``a + b`` challenges with a TTL; not shared across workers (bootstrap warns).
+- **`cascade_discovery.py`** — Delete cascade discovery: FK children from pg_constraint plus append-only history rows, reported and never mutated; a history table the schema lacks counts as zero.
+- **`collision_guard.py`** — Refuses startup when two ``/v1/ui`` routes share a (method, path), since FastAPI silently serves the first; ``DIBASO_ALLOW_ROUTE_COLLISIONS=1`` downgrades to a warning.
+- **`default_card_view.py`** — Read-only card view synthesised from the entity schema and the role profile's default columns, for plugins without a curated one.
+- **`delete_service.py`** — Generic entity delete: RLS-bound cascade preview with a single-use token, then a guarded commit that audits and notifies.
+- **`etag.py`** — The one etag of the UI runtime: SHA-256 over canonical JSON (sorted keys, no whitespace, UTF-8) of the full record, via Rust when available.
+- **`fk_discovery.py`** — FK children of a table from pg_constraint, for PK renames: they must be deferrable, and append-only history tables are never rewritten (old ids resolve through ``ui.entity_identifier_alias``).
+- **`models.py`** — Pydantic request bodies of the generic ``/v1/ui`` routes.
+- **`omnibar.py`** — Omnibar service: dispatches a query to per-entity resolvers (first non-None result wins, else a generic search intent) and logs every command to ``ui.omnibar_command_log``.
+- **`omnibar_router.py`** — HTTP surface of the omnibar: history, clear history, resolve.
+- **`policy.py`** — Per-operation entity authorization: ``EntityPolicy`` denies every data operation unless a plugin overrides it; preference access is always the caller's own.
+- **`prefs_service.py`** — Per-user view preferences, stored sparsely: ``ui.user_view_preference`` holds only the diff to the role-profile defaults and no row when there is none; reads return the merged result.
+- **`preview_tokens.py`** — In-process, single-use delete preview tokens with a TTL, binding a commit to the cascade the user previewed; not shared across workers.
+- **`pseudo_locale.py`** — The ``en-XA`` QA pseudo-locale, derived deterministically from English: accented letters expose hardcoded strings, ~40% padding exposes truncation, ``{placeholders}`` stay verbatim.
+- **`reader.py`** — EntityReader protocol: list records and read one by primary key; the runtime adds the etag.
+- **`registry.py`** — EntityRegistry: the entities the generic ``/v1/ui`` routes accept, with each plugin's capabilities.
+- **`router.py`** — FastAPI router factory for the generic ``/v1/ui`` entity routes; plugins register on the shared registry before requests arrive.
+- **`schema_provider.py`** — SchemaProvider protocol: a plugin returns its entity schema, list view, card view and role profile as JSON-compatible dicts.
+- **`ui_overlay.py`** — In-process registry of extension ``*.ui.diff.json`` patches, keyed by extension for clean uninstall; a diff whose ``form`` is ``"<entity>_detail"`` patches that entity's card view.
+- **`validators.py`** — Server-side FieldSchema validation: a failed rule raises its declared ``errorCode``, else ``VALIDATION_FAILED``; None values and unknown rule kinds pass.
+- **`writer.py`** — EntityWriter and RenameCapability protocols; the runtime checks etag and field validation before calling them.
 
 ## `libs/dibaso_workflows/src/dibaso_workflows`
 
@@ -582,7 +581,9 @@ Auto-generated AST-derived index of every Python module. Run
 - **`test_ui_omnibar_execute_api.py`** — Defines: _headers, test_omnibar_execute_report, test_omnibar_execute_hitl, test_report_job_create_and_get, test_hitl_approve_reject_flow
 - **`test_ui_runtime_alias_db.py`** — Integration tests for AliasService against ui.entity_identifier_alias.
 - **`test_ui_runtime_app_wiring.py`** — Integration tests for the customer plugin mounted through core_api.main.mount_ui_runtime.
+- **`test_ui_runtime_cascade_db.py`** — discover_cascade against the initdb schema, which has no collab.notification_event, inside an RLS transaction.
 - **`test_ui_runtime_fk_discovery.py`** — Integration tests for fk_discovery against the live mdm schema.
+- **`test_ui_runtime_omnibar_db.py`** — OmnibarService against Postgres: a resolver that fails in SQL must not break the others.
 - **`test_ui_runtime_prefs_db.py`** — Integration tests for PreferencesService sparse-override semantics.
 - **`test_vllm_openai_mock.py`** — Defines: test_openai_sdk_can_talk_to_vllm_mock
 - **`test_workflow_approval_resume.py`** — Integration tests for plan 170 A0 — gateway-aware materialization, the
@@ -685,7 +686,7 @@ Auto-generated AST-derived index of every Python module. Run
 - **`test_observability_metrics.py`** — Defines: test_metrics_response_contains_prometheus_payload
 - **`test_observability_operators.py`** — Tests for the structured-call logging operator.
 - **`test_observability_redaction.py`** — Defines: test_redacts_sensitive_fields
-- **`test_omnibar_service.py`** — Plan 120 P6 — OmnibarService unit tests.
+- **`test_omnibar_service.py`** — OmnibarService with a stubbed pool: resolver registration, dispatch, search fallback, command logging, verb classifier.
 - **`test_ownership_prefix_registry.py`** — Plan 160 E1 — ownership prefix registry unit tests.
 - **`test_preview_required_mode.py`** — Unit tests for preview required-mode gating + evidence (plan 165 G2).
 - **`test_pseudo_locale.py`** — Unit tests for the en-XA QA pseudo-locale (plan 165 F0).

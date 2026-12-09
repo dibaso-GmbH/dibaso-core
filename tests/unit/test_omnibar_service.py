@@ -1,12 +1,4 @@
-"""Plan 120 P6 — OmnibarService unit tests.
-
-Stubs the asyncpg pool/conn so the tests run without a live DB. Verifies:
-  * resolver registration is idempotent (same entity replaces).
-  * resolve() dispatches to the first claimant resolver.
-  * resolve() falls through to "search" when no resolver claims.
-  * resolve() logs every command (logged via fetchrow on log INSERT).
-  * verb classifier covers create / edit / view + wants_list hints.
-"""
+"""OmnibarService with a stubbed pool: resolver registration, dispatch, search fallback, command logging, verb classifier."""
 
 from __future__ import annotations
 
@@ -19,9 +11,11 @@ from dibaso_ui_runtime.omnibar import OmnibarService
 
 class _FakeConn:
     def __init__(self) -> None:
-        self.fetchrow = AsyncMock(return_value={"log_id": "00000000-0000-0000-0000-000000000001"})
         self.fetch = AsyncMock(return_value=[])
         self.execute = AsyncMock(return_value="UPDATE 0")
+
+    def transaction(self):
+        return _FakeCM(self)
 
 
 class _FakeCM:
@@ -66,7 +60,7 @@ def test_register_idempotent() -> None:
 
     svc.register("customer", r1)
     svc.register("customer", r2)
-    assert svc.registered_entities == ("customer",)
+    assert list(svc._resolvers) == ["customer"]
 
 
 @pytest.mark.parametrize(
@@ -114,7 +108,7 @@ async def test_resolve_dispatches_to_first_claimant(svc_and_conn, fake_ctx) -> N
     result = await svc.resolve(fake_ctx, "find customer alice")
     assert result["intent"] == "navigate_card"
     assert claims == ["a", "b"]
-    assert conn.fetchrow.call_count == 1  # one log entry
+    assert conn.execute.call_count == 1
 
 
 @pytest.mark.asyncio
@@ -127,7 +121,7 @@ async def test_resolve_falls_through_to_search(svc_and_conn, fake_ctx) -> None:
         "confidence": 0.5,
         "alternatives": [],
     }
-    assert conn.fetchrow.call_count == 1  # one log entry
+    assert conn.execute.call_count == 1
 
 
 @pytest.mark.asyncio
