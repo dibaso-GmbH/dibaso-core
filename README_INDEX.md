@@ -2,7 +2,7 @@
 
 This file indexes all `README.md` files in the repository and summarizes what each one contains so humans and agents can quickly understand how the repo is documented.
 
-**Generated:** 2026-12-09 11:37 UTC
+**Generated:** 2026-12-09 11:52 UTC
 
 ## Maintenance contract
 
@@ -316,8 +316,8 @@ This file indexes all `README.md` files in the repository and summarizes what ea
 ### [infra/garage/README.md](infra/garage/README.md)
 - **Title:** infra/garage
 - **Audience:** operators, developers, and AI agents
-- **Last reviewed:** 2026-05-28
-- **Summary:** Garage (S3-compatible object storage) configuration for local and on-prem development. Garage serves as the framework's object-storage abstraction layer for artifacts, evidence, and reports.
+- **Last reviewed:** 2026-12-09
+- **Summary:** Garage (S3-compatible object storage) configuration for local and on-prem development. Garage is the planned object-storage layer for artifacts, evidence, and reports; no service uses it yet.
 - **Key sections:** Purpose, Key files, Role in framework, Current maturity, Runtime defaults (local compose), Automatic bootstrap in compose, …
 - **Use this file for:** infrastructure/operator guide for local stack components and runtime support
 
@@ -356,7 +356,7 @@ This file indexes all `README.md` files in the repository and summarizes what ea
 ### [infra/postgres/initdb/README.md](infra/postgres/initdb/README.md)
 - **Title:** infra/postgres/initdb
 - **Audience:** operators, developers, and AI agents
-- **Last reviewed:** 2026-12-09
+- **Last reviewed:** 2026-05-28
 - **Summary:** Bootstrap SQL files for local development and framework-owned base schema setup.
 - **Key sections:** Purpose, Key files, Usage notes, Database roles, Safety rules, Related docs
 - **Use this file for:** infrastructure/operator guide for local stack components and runtime support
@@ -636,8 +636,8 @@ This file indexes all `README.md` files in the repository and summarizes what ea
 ### [compose/README.md](compose/README.md)
 - **Title:** Local compose stack
 - **Audience:** humans and AI agents
-- **Last reviewed:** 2026-05-28
-- **Summary:** The compose stack defines the complete local development environment. Services are organized into a **basic** (default) profile and a **full** profile.
+- **Last reviewed:** 2026-12-09
+- **Summary:** The compose stack defines the complete local development environment. Services are organized into a **basic** (default) profile, a **full** profile and a **storage** profile for the planned Garage object storage.
 - **Key sections:** Purpose, Validate first, Host prerequisites (even with Docker), Docker daemon socket and rootless setups, Building images on IPv6-only / restricted-DNS hosts, Profiles and modes, …
 - **Use this file for:** local deployment instructions for the multi-service stack
 
