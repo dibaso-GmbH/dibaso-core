@@ -227,6 +227,27 @@ phases:
       - "S4 tests/integration/test_address_ref_backfill.py (3 tests, driven by the real job_worker _run_task): clash -> one ref + one merge review, a reload and second backfill reuse it, approval merges (one location left, both parties linked to it); partial reload retires the ref -> clear review, rejection changes nothing; approved clear drops the ref. tests/unit/test_reference_address_loop.py (2 cases): the loop runs the backfill each cycle and survives its failure. All new tests failed before the change (missing functions, missing loop parameter)."
       - "S5 READMEs (dibaso_address, dibaso_examples, job_worker, examples/workflows), docs/examples/customer_master_data_stewardship.md, PROJECT_MAP, indexes and catalogs regenerated; gates per COMMANDS.md green locally."
       - "Not covered by a test: the replace branch (needs a reference reload that moves an address to a new id) and the MASTER_DATA_ADDRESS_REF_CONFLICT path."
-  P6: "Optional AI alias proposals for unresolved addresses (AIRuntimeService), approved by a steward into a tenant-scoped mdm.street_alias that the resolver then uses."
+  P6:
+    summary: "Optional AI street-alias proposals for locations the backfill could not resolve; a steward approves each into a tenant-scoped mdm.street_alias that resolve() then uses."
+    status: PROPOSED
+    facts_2026-12-09:
+      - "The workflow ai_step does not run from a stored definition: the task row carries the envelope as a JSON string {task_kind, mapping, run_input, upstream}, ai_step reads input_json as a dict with top-level user/system keys, input_mapping templates ({{ run.input_json.x }}) are not rendered, and the node's ai_budget and output_schema are not stored with the task. Only the live on-prem smoke test calls the executor, directly. Plan 196 B14 item 2."
+      - "resolve() matches on (country, postcode, house number, street_key) against mdm.ref_street_name and is not tenant-scoped; it runs on the tenant's connection, so a tenant table under RLS can join in."
+      - "Unresolved after P5: address_ref NULL and address_ref_checked_at after the latest load of the country (master_data.backfill_address_refs)."
+      - "Addresses are personal data; the provider is whatever AIRuntimeService is configured with (default on-prem/EU)."
+    question: "Q1 Where the LLM call runs. (a, recommended) In the backfill through AIRuntimeService.chat, one call per unresolved location; the proposal (candidates, chosen id, model, usage) goes into the review run's input; the review workflow is human_form -> system_step like P5. Small; ai_step stays broken (plan 196). (b) Fix ai_step on the DB path first (string envelope, render input_mapping, store ai_budget/output_schema) and run the proposal as an ai_step node. Fixes the engine for every AI workflow, but touches scheduler/replayer determinism (workflow-engine rules) and roughly triples the scope."
+    design_if_a:
+      - "D1 Migration 0021 (additive) + initdb parity: mdm.street_alias (tenant_id, country, alias_key, ref_street_id, created_by, created_at), PK (tenant_id, country, alias_key), RLS policy on tenant_id = auth.current_tenant_id() like 0019, grants via the mdm default privileges."
+      - "D2 resolve(): the street condition becomes n.street_key = key OR a.ref_street_id IN (SELECT ref_street_id FROM mdm.street_alias WHERE country = $1 AND alias_key = key). Without aliases the result is unchanged (CH/AT/CZ/FR/DE resolve tests unchanged)."
+      - "D3 Proposal (master_data, after backfill): opt-in DIBASO_ADDRESS_ALIAS_PROPOSALS_PER_CYCLE (default 0 = off), per tenant at most that many unresolved locations per cycle. Candidates: the official streets with an address in the location's postcode (cap 200; more -> skip). One AIRuntimeService.chat call with a JSON schema whose ref_street_id is an enum of the candidate ids plus null, temperature 0. The answer is checked in code (must be a candidate, else no review). null or an AI error -> nothing; the location is not proposed again before the next load."
+      - "D4 Workflow examples/workflows/street_alias_review.yaml (slug street-alias-review, PLATFORM): human_form (approval, assignee_kind ROLE master_data_steward, never auto_approve) showing the input address, the proposed official street and the AI evidence -> gateway approved -> system_step apply_street_alias (platform_only); rejected -> end. idempotency_key street-alias-review:<tenant>:<country>:<alias_key>, so one review per alias, not per location."
+      - "D5 apply_street_alias: insert the alias (ON CONFLICT DO NOTHING) and reset address_ref_checked_at of the tenant's unresolved locations in that country, so the next backfill resolves them through the normal P5 path (clashes become P5 merge reviews)."
+      - "D6 Out of scope: alias removal UI, global (non-tenant) aliases, ai_step engine fix (plan 196)."
+    steps_if_a:
+      - "S1 Migration 0021 + initdb + RLS test (tenant A cannot see B's aliases)."
+      - "S2 resolve() alias join; unit/integration: alias resolves, no alias unchanged."
+      - "S3 Proposal in master_data with a fake AIRuntimeService in tests (no live LLM in CI): enum guard, cap, off by default, one review per alias."
+      - "S4 Workflow + apply_street_alias registered in job_worker main.py; integration: approve -> alias -> next backfill resolves; reject -> nothing."
+      - "S5 READMEs (dibaso_address, dibaso_examples, job_worker, examples/workflows), settings docs for the env var, plan results; gates; PR."
 
 open_questions: {}
