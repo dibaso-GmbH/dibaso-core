@@ -8,20 +8,11 @@ The worker body is driven in-process (claim → execute → complete → materia
 so the test owns the loop deterministically. Requires Docker + Alembic.
 """
 
-from __future__ import annotations
-
 import json
 import uuid
-from pathlib import Path
-
-import pytest
-
-alembic = pytest.importorskip("alembic")
-asyncpg = pytest.importorskip("asyncpg")
 
 import dibaso_composition.api as comp_api
-from alembic import command
-from alembic.config import Config
+import pytest
 from core_api.workflow_api import approve_task, reject_task
 from dibaso_common.db.rls import rls_connection
 from dibaso_common.security.security_context import SecurityContext
@@ -50,20 +41,6 @@ def _ctx(tenant_id: uuid.UUID, principal_id: uuid.UUID) -> SecurityContext:
         roles=frozenset({"platform_admin", "extension.approver"}),
         claims={},
     )
-
-
-@pytest.fixture
-async def migrated_pool(pg_env, monkeypatch):
-    repo_root = Path(__file__).resolve().parents[2]
-    cfg = Config(str(repo_root / "apps" / "core_api" / "alembic.ini"))
-    cfg.set_main_option("script_location", str(repo_root / "apps" / "core_api" / "alembic"))
-    monkeypatch.setenv("DIBASO_ALEMBIC_DATABASE_URL", pg_env.dsn)
-    command.upgrade(cfg, "head")
-    pool = await asyncpg.create_pool(pg_env.dsn, min_size=1, max_size=4)
-    try:
-        yield pool
-    finally:
-        await pool.close()
 
 
 def _task_kind(task: dict) -> str:
@@ -169,13 +146,11 @@ async def test_good_path_approve_promotes_to_active(migrated_pool, monkeypatch):
     states = await _states(pool, ctx, run_id)
     assert states["human_approval"] == "WAITING_APPROVAL"
 
-    # A DISTINCT approver approves (separation of duties).
     approver = _ctx(ctx.tenant_id, uuid.uuid4())
     task_id = await _human_task(pool, ctx, run_id)
     res = await approve_task(task_id, TaskApproveRequest(reason="ok"), approver, pool)
     assert res["status"] == "APPROVED"
 
-    # Drive the staged + promote system steps to completion.
     await _drive(pool, ctx)
     states = await _states(pool, ctx, run_id)
     assert states["stage"] == "COMPLETED"

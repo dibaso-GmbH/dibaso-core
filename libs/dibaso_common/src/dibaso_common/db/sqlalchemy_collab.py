@@ -432,6 +432,12 @@ collab_notification_event = Table(
         info=_info("Event timestamp"),
     ),
     Column("trace_id", Text, nullable=True, info=_info("OpenTelemetry trace ID")),
+    Column(
+        "fanned_out_at",
+        DateTime(timezone=True),
+        nullable=True,
+        info=_info("Timestamp when the job worker fanned the event out to inboxes"),
+    ),
     schema="collab",
 )
 
@@ -482,6 +488,9 @@ collab_notification_inbox = Table(
         nullable=False,
         server_default=func.now(),
         info=_UPDATED_AT(),
+    ),
+    sa.UniqueConstraint(
+        "tenant_id", "principal_id", "event_id", name="notification_inbox_recipient_event_key"
     ),
     schema="collab",
 )
