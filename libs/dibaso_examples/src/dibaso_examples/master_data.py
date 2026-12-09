@@ -1,8 +1,13 @@
-"""Master-data contact example: normalize, score against existing persons, then merge, flag for review or create."""
+"""Master-data contact example: normalize, score against existing persons, then merge, flag for review or create.
+
+After each reference address load, ``backfill_address_refs`` gives locations their official
+``address_ref`` or opens a steward review (workflow ``address-ref-review``), which the system step
+``apply_address_ref_review`` applies once approved.
+"""
 
 import json
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Literal
 
 from dibaso_address.resolver import resolve
@@ -12,6 +17,9 @@ from dibaso_common.observability import current_request_id, current_trace_id, lo
 from dibaso_common.optional_deps import asyncpg
 from dibaso_common.security.deps import get_security_context
 from dibaso_common.security.security_context import SecurityContext
+from dibaso_composition.registry import default_examples_dir
+from dibaso_composition.workflow_definitions import ensure_core_workflow_definition
+from dibaso_workflows.launcher import start_workflow_run
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
@@ -24,6 +32,15 @@ router = APIRouter(
 
 _pool = None
 _place_alias_cache: dict[str, str] | None = None
+_REVIEW_SLUG = "address-ref-review"
+_BACKFILL = SecurityContext(
+    subject="address-ref-backfill",
+    tenant_id=None,
+    principal_id=None,
+    principal_type="AGENT",
+    roles=frozenset({"agent_identity"}),
+    claims={},
+)
 
 
 class ContactCreateRequest(BaseModel):
@@ -396,6 +413,145 @@ async def force_create_contact(
         message=message,
         **fields,
     )
+
+
+@log_call("backfill_address_refs")
+async def backfill_address_refs(pool: asyncpg.Pool) -> None:
+    """Resolve locations without a live ref once per newer reference load of their country.
+
+    A free ref is written; a ref held by another location opens a "merge" review, a retired ref a
+    "replace" or "clear" review, at most one per location, action and ref.
+    """
+    async with rls_connection(pool, _BACKFILL) as conn:
+        tenants = await conn.fetch("SELECT DISTINCT tenant_id FROM mdm.location")
+    for tenant in tenants:
+        ctx = replace(_BACKFILL, tenant_id=tenant["tenant_id"])
+        after = str(uuid.UUID(int=0))
+        while True:
+            async with rls_connection(pool, ctx) as conn:
+                batch = await conn.fetch(
+                    """
+                    SELECT l.location_id::text AS location_id, l.country_code, l.postal_code,
+                           l.city, l.street_line, l.address_ref
+                    FROM mdm.location l
+                    JOIN (SELECT country, max(as_of) AS as_of FROM mdm.ref_address_load
+                          GROUP BY country) ld ON ld.country = l.country_code
+                    LEFT JOIN mdm.ref_address a
+                      ON a.country = ld.country AND a.ref_address_id = substr(l.address_ref, 4)
+                    WHERE l.tenant_id = $1 AND l.location_id > $2::uuid
+                      AND (l.address_ref IS NULL OR a.retired_at IS NOT NULL)
+                      AND (l.address_ref_checked_at IS NULL OR l.address_ref_checked_at < ld.as_of)
+                    ORDER BY l.location_id LIMIT 500
+                    """,
+                    ctx.tenant_id,
+                    after,
+                )
+            if not batch:
+                break
+            after = batch[-1]["location_id"]
+            for location in map(dict, batch):
+                current = location["address_ref"]
+                async with rls_connection(pool, ctx) as conn:
+                    ref = await resolve(
+                        conn,
+                        location["country_code"],
+                        location["postal_code"],
+                        location["city"],
+                        location["street_line"],
+                    )
+                    survivor = ref and await conn.fetchrow(
+                        """
+                        SELECT location_id::text AS location_id, country_code, postal_code,
+                               city, street_line, address_ref
+                        FROM mdm.location WHERE tenant_id = $1 AND address_ref = $2
+                        """,
+                        ctx.tenant_id,
+                        ref,
+                    )
+                if survivor:
+                    action = "merge"
+                elif current:
+                    action = "replace" if ref else "clear"
+                else:
+                    action = None
+                if action:
+                    await ensure_core_workflow_definition(
+                        pool,
+                        ctx,
+                        slug=_REVIEW_SLUG,
+                        definition_yaml=(
+                            default_examples_dir() / "workflows" / "address_ref_review.yaml"
+                        ).read_text(encoding="utf-8"),
+                    )
+                    await start_workflow_run(
+                        pool,
+                        ctx,
+                        slug=_REVIEW_SLUG,
+                        input_json={
+                            "action": action,
+                            "address_ref": ref,
+                            "location": location,
+                            "survivor": survivor and dict(survivor),
+                        },
+                        trigger_kind="SYSTEM",
+                        idempotency_key=f"{_REVIEW_SLUG}:{ctx.tenant_id}:"
+                        f"{location['location_id']}:{action}:{ref or current}",
+                        platform=True,
+                    )
+                async with rls_connection(pool, ctx) as conn:
+                    await conn.execute(
+                        """
+                        UPDATE mdm.location SET address_ref = COALESCE(address_ref, $3),
+                               address_ref_checked_at = now()
+                        WHERE tenant_id = $1 AND location_id = $2::uuid
+                        """,
+                        ctx.tenant_id,
+                        location["location_id"],
+                        None if action else ref,
+                    )
+
+
+@log_call("apply_address_ref_review")
+async def apply_address_ref_review(
+    *, task_input: dict, pool: asyncpg.Pool, ctx: SecurityContext
+) -> dict:
+    """System step: apply an approved address-ref review in one transaction of its tenant."""
+    review = task_input["run_input"]
+    location_id = review["location"]["location_id"]
+    async with rls_connection(pool, ctx) as conn:
+        if review["action"] == "merge":
+            await conn.execute(
+                """
+                INSERT INTO mdm.party_location (tenant_id, party_id, location_id, valid_from, valid_to)
+                SELECT tenant_id, party_id, $3::uuid, valid_from, valid_to FROM mdm.party_location
+                WHERE tenant_id = $1 AND location_id = $2::uuid
+                ON CONFLICT DO NOTHING
+                """,
+                ctx.tenant_id,
+                location_id,
+                review["survivor"]["location_id"],
+            )
+            status = await conn.execute(
+                "DELETE FROM mdm.location WHERE tenant_id = $1 AND location_id = $2::uuid",
+                ctx.tenant_id,
+                location_id,
+            )
+        else:
+            try:
+                status = await conn.execute(
+                    "UPDATE mdm.location SET address_ref = $3"
+                    " WHERE tenant_id = $1 AND location_id = $2::uuid",
+                    ctx.tenant_id,
+                    location_id,
+                    review["address_ref"],
+                )
+            except asyncpg.UniqueViolationError as exc:
+                raise AppError(
+                    "MASTER_DATA_ADDRESS_REF_CONFLICT", meta={"address_ref": review["address_ref"]}
+                ) from exc
+        if status.endswith(" 0"):
+            raise AppError("MASTER_DATA_NOT_FOUND")
+    return {"applied": review["action"]}
 
 
 @router.post("/contacts", response_model=ContactCreateResponse)

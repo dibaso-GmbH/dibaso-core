@@ -53,7 +53,7 @@
 - component_id: apps/job_worker
   component_type: app
   path: apps/job_worker
-  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-12-09'
   implementation_scope: public_framework
   implementation_status: implemented
   phase: phase_3.5
@@ -188,7 +188,7 @@
 - component_id: examples/workflows
   component_type: example
   path: examples/workflows
-  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-12-09'
   implementation_scope: public_example
   implementation_status: implemented
   phase: phase_2
@@ -304,7 +304,7 @@
 - component_id: libs/dibaso_address
   component_type: lib
   path: libs/dibaso_address
-  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-12-08'
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-12-09'
   implementation_scope: public_framework
   implementation_status: implemented
   phase: phase_2
@@ -392,7 +392,7 @@
 - component_id: libs/dibaso_examples
   component_type: lib
   path: libs/dibaso_examples
-  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-12-09'
   implementation_scope: public_framework
   implementation_status: implemented
   phase: phase_1

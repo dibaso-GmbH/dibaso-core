@@ -14,6 +14,7 @@ dependencies = [
   "dibaso-common>=0.1.0",
   "dibaso-composition>=0.1.0",
   "dibaso-ui-runtime>=0.1.0",
+  "dibaso-workflows>=0.1.0",
   "sqlalchemy>=2.0",
 ]
 
@@ -25,6 +26,7 @@ dibaso-address = { workspace = true }
 dibaso-common = { workspace = true }
 dibaso-composition = { workspace = true }
 dibaso-ui-runtime = { workspace = true }
+dibaso-workflows = { workspace = true }
 dibaso-rust-bindings = { workspace = true }
 
 [build-system]

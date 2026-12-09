@@ -216,6 +216,18 @@ location = Table(
         info=_PII("SHA-256 hash of normalized address for dedup"),
     ),
     Column(
+        "address_ref",
+        Text,
+        nullable=True,
+        info=_PII("Official reference address <CC>:<id>, unique per tenant where set"),
+    ),
+    Column(
+        "address_ref_checked_at",
+        DateTime(timezone=True),
+        nullable=True,
+        info=_info("When the address-ref backfill last checked this location"),
+    ),
+    Column(
         "norm_version",
         Integer,
         nullable=True,

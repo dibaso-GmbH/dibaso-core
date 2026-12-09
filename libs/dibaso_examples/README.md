@@ -1,7 +1,7 @@
 # dibaso_examples
 
 **Audience:** humans and AI agents
-**Last reviewed:** 2026-05-28
+**Last reviewed:** 2026-12-09
 
 ## Purpose
 
@@ -21,6 +21,7 @@
 | Extension preview helpers | Endpoints showing how extension metadata is surfaced |
 | UI metadata/data example endpoints | Metadata-driven list/card rendering examples |
 | Session/bootstrap example endpoints | Auth/session demonstration routes |
+| Address-ref backfill (`master_data.py`) | `backfill_address_refs` gives locations their official `address_ref` after a reference load, or opens an `address-ref-review` steward review (merge into the location holding the ref, replace or clear a retired ref); the platform-only system step `apply_address_ref_review` applies an approved review (plan 192 P5) |
 
 ## Public flagship workflow
 

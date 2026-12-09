@@ -1,7 +1,7 @@
 # job_worker
 
 **Audience:** humans and AI agents  
-**Last reviewed:** 2026-05-28
+**Last reviewed:** 2026-12-09
 
 ## Purpose
 `job_worker` is a **scaffold** for the framework-side background execution surface. It is the right place for scheduled jobs, long-running tasks, and maintenance work that should not run on synchronous API request paths.
@@ -68,7 +68,7 @@ The poll loop runs alongside the heartbeat loop via `collab_poll_loop()` in `col
 
 ### Reference addresses (plan 192)
 
-`reference_address_loop()` (`reference_address_jobs.py`) loads each country in `DIBASO_REFERENCE_ADDRESS_SOURCES` through `dibaso_address` every `DIBASO_REFERENCE_ADDRESS_INTERVAL_S` seconds (default: 1 day). No configured sources means the loop only sleeps; a failing country is logged and the others still load.
+`reference_address_loop()` (`reference_address_jobs.py`) loads each country in `DIBASO_REFERENCE_ADDRESS_SOURCES` through `dibaso_address` every `DIBASO_REFERENCE_ADDRESS_INTERVAL_S` seconds (default: 1 day); a failing country is logged and the others still load. After the loads of a cycle it runs the address-ref backfill that `main.py` passes in (`dibaso_examples.master_data.backfill_address_refs`); its reviews are `address-ref-review` workflow runs, applied by the platform-only system step `apply_address_ref_review` registered in `main.py`.
 
 ## Depends on
 - `libs/dibaso_common`
