@@ -1,7 +1,5 @@
 """Authoring contract types (plan 165 G0)."""
 
-from __future__ import annotations
-
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
@@ -17,12 +15,7 @@ class ToolBoundaryViolation(Exception):
 
 @dataclass(frozen=True, slots=True)
 class AuthoringIdentity:
-    """Identity of the authoring agent.
-
-    Authoring identities are deliberately distinct from human approvers,
-    build/signing identities, and production activation identities. The
-    ``principal_type`` is always ``AGENT`` for AI-authored capsules.
-    """
+    """Identity of the authoring agent."""
 
     principal_id: str
     principal_type: str = "AGENT"
@@ -46,16 +39,13 @@ class AuthoringRequest:
 
 @dataclass(frozen=True, slots=True)
 class Evidence:
-    """Provenance bundle for an authored capsule draft.
-
-    Consumed by the admission controller (G1) and the artifact verifier (G3).
-    """
+    """Provenance bundle for an authored capsule draft."""
 
     prompt_hash: str
     model_alias: str
     provider_alias: str
     tool_list: tuple[str, ...]
-    changed_files: Mapping[str, str]  # relpath -> sha256:<hex>
+    changed_files: Mapping[str, str]
     generated_tests: tuple[str, ...]
     validation_outputs: tuple[Mapping[str, Any], ...]
     known_limitations: tuple[str, ...]
@@ -84,5 +74,5 @@ class CapsuleDraft:
     extension_id: str
     version: str
     workspace_root: str
-    files: tuple[str, ...]  # workspace-relative paths
+    files: tuple[str, ...]
     evidence: Evidence

@@ -1,12 +1,4 @@
-"""Per-extension migration graph + ordering (plan 160 E2b).
-
-Each extension owns a local migration graph. Within a package, migrations
-are ordered by phase (expand -> migrate -> contract) then lexically by id.
-Cross-package ordering is honoured only through ``pre_depends`` so a
-dependency's migrations run fully before the dependent package's.
-"""
-
-from __future__ import annotations
+"""Per-extension migration graph + ordering (plan 160 E2b)."""
 
 from dataclasses import dataclass
 

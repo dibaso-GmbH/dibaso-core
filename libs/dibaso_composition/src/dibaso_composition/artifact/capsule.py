@@ -1,21 +1,4 @@
-"""Capsule artifact builder + digest helpers (plan 165 G3).
-
-Layout inside a capsule tarball::
-
-    payload/<extension files...>     # manifest + declarative artifacts
-    sbom.cdx.json                    # CycloneDX SBOM
-    provenance.json                  # SLSA-style provenance attestation
-    admission.json                   # admission verdict document
-    preview_evidence.json            # hermetic-preview evidence (optional)
-
-The *payload digest* is computed deterministically over the payload members
-(``sha256`` of each ``relpath`` + content) and is what the provenance binds via
-``artifact_digest``. The *capsule digest* is the ``sha256`` of the whole
-tarball — the immutable, content-addressed identity used for production
-activation and signing.
-"""
-
-from __future__ import annotations
+"""Capsule artifact builder + digest helpers (plan 165 G3)."""
 
 import hashlib
 import json
@@ -64,7 +47,7 @@ def _add_dir(tar: tarfile.TarFile, root: Path, arc_prefix: str) -> None:
         info = tarfile.TarInfo(name=f"{arc_prefix}/{rel}")
         data = path.read_bytes()
         info.size = len(data)
-        info.mtime = 0  # deterministic
+        info.mtime = 0
         info.uid = info.gid = 0
         info.uname = info.gname = ""
         import io

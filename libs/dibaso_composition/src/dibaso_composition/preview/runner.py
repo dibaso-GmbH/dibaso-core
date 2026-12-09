@@ -1,14 +1,4 @@
-"""Hermetic preview runner (plan 165 G2).
-
-Manages the disposable schema + tenant lifecycle for a single preview run and
-assembles the :class:`PreviewEvidence`. The runner is deliberately decoupled
-from any specific test harness: callers provide an ``asyncpg`` connection and
-drive activation / scenario execution, then ask the runner to assemble
-evidence. The runner owns provisioning and teardown so a preview can never
-leak schema or tenant state into the host database.
-"""
-
-from __future__ import annotations
+"""Hermetic preview runner (plan 165 G2)."""
 
 import uuid
 from typing import TYPE_CHECKING, Any
@@ -70,8 +60,6 @@ class HermeticPreviewRunner:
         self._provisioned = False
         self.events.append({"event": "teardown", "schema": self.schema_name})
 
-    # -- synthetic data ----------------------------------------------------
-
     async def seed_synthetic_parties(self, count: int) -> int:
         """Seed ``count`` synthetic ``mdm.party`` rows for the preview tenant."""
 
@@ -86,8 +74,6 @@ class HermeticPreviewRunner:
                 )
         self.events.append({"event": "seed", "table": "mdm.party", "rows": count})
         return count
-
-    # -- evidence ----------------------------------------------------------
 
     def build_evidence(
         self,

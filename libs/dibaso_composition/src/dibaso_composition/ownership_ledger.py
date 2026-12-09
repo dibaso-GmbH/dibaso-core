@@ -1,17 +1,4 @@
-"""Package ownership ledger (plan 160 E0).
-
-Conceptually like dpkg/rpm's local database: which extension owns each
-migration id, UI label key, error code, metadata patch key, UI control,
-MCP tool, DB object, and capability — with checksum and tenant scope.
-
-The framework-owned SQL table lives in ``platform.extension_artifact_ownership``
-(see ``libs/dibaso_composition/sql/ownership_ledger.sql``, applied via core
-Alembic). This module provides the in-process model used for collision
-detection, active-bundle serving, deactivation safety, and tests; the SQL
-table is the durable projection written during activation.
-"""
-
-from __future__ import annotations
+"""Package ownership ledger (plan 160 E0)."""
 
 from dataclasses import dataclass
 from typing import Literal
@@ -54,7 +41,6 @@ class OwnershipLedger:
 
     def __init__(self) -> None:
         self._rows: dict[tuple, OwnershipRow] = {}
-        # (artifact_kind, artifact_key, tenant_scope) -> "ext@ver"
         self._active_owner: dict[tuple, str] = {}
 
     def record(

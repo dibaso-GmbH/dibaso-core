@@ -1,4 +1,4 @@
-from __future__ import annotations
+"""Applies an activation's migration SQL once per extension version, failing on checksum drift."""
 
 import logging
 from typing import Any
@@ -19,11 +19,6 @@ async def _check_migration_state(
     migration_id: str,
     checksum: str,
 ) -> str | None:
-    """Check if a migration was already applied.
-
-    Returns:
-        None if not applied, "skip" if same checksum, raises ValueError if drift.
-    """
     row = await conn.fetchrow(
         """SELECT checksum FROM platform.extension_migration_state
            WHERE extension_id = $1 AND extension_version = $2 AND migration_id = $3""",
@@ -55,7 +50,6 @@ async def _record_migration(
     checksum: str,
     plan_id: str | None = None,
 ) -> None:
-    """Record a successfully applied migration in extension_migration_state."""
     await conn.execute(
         """INSERT INTO platform.extension_migration_state
            (extension_id, extension_version, migration_id, checksum, applied_by_plan_id, status)
@@ -76,20 +70,7 @@ async def execute_migration_plan(
     sql_loader: dict[str, str] | None = None,
     plan_id: str | None = None,
 ) -> dict[str, Any]:
-    """Execute the migrations described in a migration plan.
-
-    Args:
-        conn: An asyncpg connection (should be inside a transaction).
-        migration_plan: The migration plan dict from ActivationPlan.migration_plan.
-        sql_loader: Optional mapping of file paths to SQL text.  When provided,
-            SQL is looked up here instead of from the filesystem.  This is used
-            in integration tests and by the activation runner which pre-loads SQL.
-        plan_id: Optional activation plan ID for audit tracking.
-
-    Returns:
-        A dict with ``executed`` (count), ``items`` (per-item results), and
-        ``success`` (bool).
-    """
+    """Execute the migrations described in a migration plan."""
     items = migration_plan.get("items", [])
     results: list[dict[str, Any]] = []
     for item in items:
@@ -116,7 +97,6 @@ async def execute_migration_plan(
             )
             continue
 
-        # Idempotency check via extension_migration_state
         cs = text_checksum(sql_text)
         state = await _check_migration_state(conn, ext_id, ext_ver, migration_id, cs)
         if state == "skip":

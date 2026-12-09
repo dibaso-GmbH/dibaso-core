@@ -1,4 +1,4 @@
-from __future__ import annotations
+"""JSON-schema and bundle-level validation of extension manifests."""
 
 import json
 from functools import lru_cache
@@ -17,12 +17,7 @@ def _manifest_schema() -> dict[str, Any]:
 
 
 def validate_manifest_dict(raw: dict[str, Any]) -> list[str]:
-    """Validate a raw manifest dict against the JSON schema (plan 160 E0).
-
-    Returns a list of human-readable validation error strings (empty when
-    valid). Uses ``jsonschema`` if installed; otherwise performs a minimal
-    required-key check so the function is always usable.
-    """
+    """Validate a raw manifest dict against the JSON schema (plan 160 E0)."""
     try:
         import jsonschema
     except ImportError:  # pragma: no cover - jsonschema is a dev/runtime dep

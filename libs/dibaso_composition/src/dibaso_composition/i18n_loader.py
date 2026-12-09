@@ -1,33 +1,4 @@
-"""Manifest-driven extension i18n loader (plan 160 E2).
-
-An extension declares its UI labels and AppError messages as locale JSON
-files under ``artifacts.i18n``::
-
-    "artifacts": {
-      "i18n": {
-        "ui":     {"en": "i18n/ui.en.json",     "de": "i18n/ui.de.json"},
-        "errors": {"en": "i18n/errors.en.json",  "de": "i18n/errors.de.json"}
-      }
-    }
-
-On activation the loader:
-
-* loads every declared locale file (relative to the package root),
-* verifies **locale parity** — the same key-set must exist for every locale
-  (``EXT_I18N_PARITY``),
-* verifies **placeholder parity** — ``{name}`` placeholders must match across
-  locales for a key (``EXT_I18N_PLACEHOLDER``),
-* enforces the extension **namespace** prefix per ownership rules
-  (``EXT_I18N_NAMESPACE`` via ``assert_extension_*`` → ``EXT_FORBIDDEN_PREFIX``;
-  declared ``namespace`` mismatch raises ``EXT_I18N_NAMESPACE``),
-* registers catalogs through :mod:`dibaso_common.ui_messages` /
-  :mod:`dibaso_common.error_messages`, whose ownership ledger raises on a
-  cross-extension collision (mapped to ``EXT_I18N_COLLISION``).
-
-Deactivation removes the owner's keys from the merged bundle.
-"""
-
-from __future__ import annotations
+"""Manifest-driven extension i18n loader (plan 160 E2)."""
 
 import json
 import string
@@ -116,7 +87,6 @@ def _assert_placeholder_parity(owner: str, by_locale: dict[str, dict[str, str]])
 
 
 def _assert_namespace(owner: str, prefixes: tuple[str, ...], keys: set[str], *, kind: str) -> None:
-    """Every key must start with at least one declared namespace prefix."""
     if not prefixes:
         return
     for key in keys:
@@ -128,13 +98,11 @@ def _assert_namespace(owner: str, prefixes: tuple[str, ...], keys: set[str], *, 
 
 
 def load_extension_i18n(package: ExtensionPackage) -> dict[str, int]:
-    """Validate and register an extension's i18n catalogs. Returns counts."""
+    """Validate and register an extension's i18n catalogs."""
     artifacts = package.artifacts or {}
     i18n = artifacts.get("i18n") or {}
     owner = package.extension_id
     root = Path(package.root_dir or ".")
-    # Canonical contract is ``namespace_prefixes`` (array); accept the legacy
-    # singular ``namespace`` string for backward compatibility.
     if isinstance(i18n, dict):
         prefixes_raw = i18n.get("namespace_prefixes")
         if prefixes_raw:

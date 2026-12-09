@@ -1,4 +1,4 @@
-from __future__ import annotations
+"""Builds activation plans and runs a staged activation: migrations, test-run rows, snapshot publication."""
 
 import json
 import logging
@@ -120,10 +120,6 @@ def _build_plan_impl(
     ]
     snapshot = merge_effective_snapshot(ordered_pkgs)
 
-    # --- Phase B: package-model dependency resolution ---------------------
-    # Resolve hard dependency edges (depends/pre_depends) against the full
-    # discovered candidate set; missing hard deps become blocking conflicts,
-    # and declared conflicts/breaks raise typed planner errors.
     resolution = resolve_dependencies(ordered_pkgs, list(packages.values()))
     for target in resolution.missing:
         hard.append(
@@ -135,12 +131,6 @@ def _build_plan_impl(
             )
         )
 
-    # --- Phase B: parser-based migration classification + ownership -------
-    # Replaces the legacy token-grep classifier. ``load_migration_capsules``
-    # verifies each migration's checksum (EXT_MIGRATION_DRIFT on tamper) and
-    # rejects mutation of framework-owned objects (EXT_MIGRATION_FORBIDDEN_REF).
-    # An ownership ledger detects cross-extension migration-id and created-table
-    # collisions deterministically at plan time.
     classifier = SqlClassifier()
     ledger = OwnershipLedger()
     framework_objects = set(FRAMEWORK_OWNED_OBJECTS)
@@ -167,8 +157,6 @@ def _build_plan_impl(
                     artifact_key=node.id,
                     checksum=node.checksum,
                 )
-                # db-object ownership uses CREATEd tables only: field
-                # extensions legitimately ALTER the shared extension table.
                 for obj in classifier.created_objects(sql_text):
                     if not is_schema_placement_allowed(obj, extension_id=node.extension_id):
                         raise AppError(
@@ -209,13 +197,6 @@ def _build_plan_impl(
         all(cls == "ADDITIVE_SAFE" for cls in migration_classes) if migration_classes else True
     )
 
-    # --- Phase F1: zero-in-process-execution enforcement ------------------
-    # Extension capsules describe data + declarative artifacts only. Arbitrary
-    # in-process Python is banned: any ``.py`` file inside a selected capsule
-    # is a hard activation failure (compute must run out-of-process behind a
-    # declared MCP endpoint, never imported into the platform). Vendored
-    # third-party trees and bytecode caches are not capsule-authored code and
-    # are excluded from the scan.
     for pkg in ordered_pkgs:
         root = Path(pkg.root_dir)
         for py_file in (p for p in payload_files(root) if p.suffix == ".py"):
@@ -243,9 +224,8 @@ def _build_plan_impl(
     for pkg in ordered_pkgs:
         tests_ref = pkg.artifacts.get("tests")
         if tests_ref:
-            p = Path(pkg.root_dir) / tests_ref
             try:
-                payload = json.loads(p.read_text())
+                payload = pkg.artifact_json(tests_ref)
             except Exception:
                 payload = {"source": tests_ref}
             extension_tests.append(
@@ -260,11 +240,6 @@ def _build_plan_impl(
         {"extension_id": pkg.extension_id, "version": pkg.version} for pkg in ordered_pkgs
     ]
 
-    # --- Phase G1: policy-as-code admission decision ----------------------
-    # Project the plan-level facts onto the admission input contract and run
-    # the REAL OPA policy (or its deterministic Python mirror). The verdict is
-    # advisory at plan time; promotion APIs require verdict==ALLOW for the
-    # exact artifact being promoted.
     admission_codes = {c.code for c in hard}
     admission_input = ExtensionAdmissionInput(
         extension_id=bundle.bundle_id,
@@ -511,37 +486,7 @@ async def execute_activation(
     sql_loader: dict[str, str] | None = None,
     suite_runner: Any | None = None,
 ) -> dict[str, Any]:
-    """Execute a full activation: migrations → test suite → snapshot publication.
-
-    This is the Phase 2 activation runner.  It transitions the activation through
-    APPLYING → ACTIVE (on success) or APPLYING → FAILED (on error).
-
-    Args:
-        conn: asyncpg connection (caller manages transaction boundaries).
-        plan: The ActivationPlan built by ``build_plan``.
-        activation_result: The dict returned by ``activate_bundle``.
-        sql_loader: Optional mapping of migration file paths to SQL text.
-        suite_runner: Optional callable ``(plan) -> SuiteResult`` for test
-            execution.  When ``None``, tests are skipped (useful for
-            environments without pytest/subprocess access).
-
-    Returns:
-        A summary dict with final status, migration result, test result,
-        and snapshot publication status.
-
-    Rollback / deactivation policy
-    --------------------------------
-    - If migrations fail, the activation is marked FAILED.  The caller should
-      roll back the enclosing transaction so that partially applied DDL is
-      reverted.
-    - If tests fail, the activation is marked FAILED and no snapshot is
-      published.  Already-applied migrations remain (they are additive-safe by
-      design) but the snapshot is NOT promoted, so runtime consumers continue
-      using the previous active snapshot.
-    - Deactivation of a previously ACTIVE bundle should be done by publishing
-      a new snapshot that excludes the bundle, or by setting the activation
-      status to a future DEACTIVATED state (not yet implemented).
-    """
+    """Execute a full activation: migrations → test suite → snapshot publication."""
     import time as _time
 
     activation_id = activation_result["activation_id"]
@@ -549,12 +494,10 @@ async def execute_activation(
     _start = _time.monotonic()
 
     with activation_span(activation_id, plan.bundle_id):
-        # Transition to APPLYING
         await update_activation_status(conn, activation_id, ActivationStatus.APPLYING)
         log_activation_transition(activation_id, plan.bundle_id, ActivationStatus.APPLYING.value)
         record_activation_attempt(plan.bundle_id, ActivationStatus.APPLYING.value)
 
-        # --- Step 1: Execute migrations ---
         migration_result: dict[str, Any] | None = None
         try:
             with migration_span(activation_id, plan.bundle_id):
@@ -599,7 +542,6 @@ async def execute_activation(
                 "applied_to_runtime": False,
             }
 
-        # --- Step 2: Run test suite ---
         tests_passed: bool | None = None
         test_result: Any = None
         if suite_runner is not None:
@@ -634,7 +576,6 @@ async def execute_activation(
                     "applied_to_runtime": False,
                 }
 
-        # --- Step 3: Publish snapshot ---
         try:
             with snapshot_publish_span(activation_id, plan.bundle_id, snapshot_id):
                 async with conn.transaction():
@@ -664,13 +605,11 @@ async def execute_activation(
                 "applied_to_runtime": False,
             }
 
-        # --- Success: mark ACTIVE ---
         await update_activation_status(conn, activation_id, ActivationStatus.ACTIVE)
         log_activation_transition(activation_id, plan.bundle_id, ActivationStatus.ACTIVE.value)
         record_activation_attempt(plan.bundle_id, ActivationStatus.ACTIVE.value)
         record_activation_duration(plan.bundle_id, _time.monotonic() - _start)
 
-        # --- Step 4: Recompile query catalog for the new snapshot ---
         if os.environ.get("DIBASO_AUTO_COMPILE_CATALOG", "").lower() in ("1", "true", "yes"):
             try:
                 from dibaso_common.db.sqlalchemy_core import metadata as _fw_meta

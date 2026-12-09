@@ -1,12 +1,4 @@
-"""SQL classification via a real parser (sqlglot) — plan 160 E2b.
-
-Replaces the token-grep classifier with AST-based analysis so extension
-migrations can be reliably classified (ADDITIVE_SAFE / BACKFILL /
-DESTRUCTIVE / UNKNOWN), the objects they own and reference can be extracted,
-and references to framework-owned tables can be rejected.
-"""
-
-from __future__ import annotations
+"""SQL classification via a real parser (sqlglot) — plan 160 E2b."""
 
 from typing import Literal
 
@@ -83,12 +75,7 @@ class SqlClassifier:
         return tuple(dict.fromkeys(owned))
 
     def created_objects(self, sql: str) -> tuple[str, ...]:
-        """Tables/objects this SQL *creates* (CREATE only, excludes ALTER).
-
-        Used for db-object ownership: a field extension that ``ALTER``s a
-        shared table (e.g. ``mdm.customer_profile_ext``) adds columns it owns,
-        but it does not own the table itself, so ALTER targets are excluded.
-        """
+        """Tables/objects this SQL *creates* (CREATE only, excludes ALTER)."""
         statements = self._parse(sql)
         created: list[str] = []
         for stmt in statements:
@@ -102,8 +89,7 @@ class SqlClassifier:
         return tuple(dict.fromkeys(created))
 
     def is_forbidden_against(self, sql: str, framework_objects: set[str]) -> tuple[str, ...]:
-        """Framework-owned objects this SQL creates, alters or drops, and any existing object it alters
-        or drops in a framework schema (creating one there is EXT_SCHEMA_ISOLATION)."""
+        """Framework-owned objects this SQL touches, plus objects it alters or drops in a framework schema."""
         created = set(self.created_objects(sql))
         changed = (set(self.owned_objects(sql)) - created) | {
             self._table_fqn(table)

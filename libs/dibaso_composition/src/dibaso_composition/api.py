@@ -1,4 +1,4 @@
-from __future__ import annotations
+"""Composition HTTP API: list packages and bundles, plan and activate a bundle, promote an activation."""
 
 from dibaso_common.errors import AppError
 from dibaso_common.observability import log_call
@@ -134,12 +134,6 @@ async def activate(
 
     activation_id = activation["activation_id"]
 
-    # Decision: EVERY activation flows through the SAME extension-approval
-    # workflow — no inline fast lane. HITL activations pause at the human
-    # approval node; non-HITL activations seed ``auto_approve`` so the worker
-    # satisfies that node with a SYSTEM decision. All deterministic gates,
-    # staging and promotion run as workflow system_steps for one uniform,
-    # fully audited code path.
     requires_hitl = bool(plan.requires_hitl)
     run_input: dict = {
         "activation_id": activation_id,
@@ -174,8 +168,6 @@ async def activate(
     }
 
     try:
-        # Ensure the CORE approval workflow is registered for this tenant
-        # (idempotent lazy seed), then start the run.
         await seed_core_workflow_definitions(_pool, ctx)
         started = await start_workflow_run(
             _pool,
@@ -196,7 +188,6 @@ async def activate(
             meta={"activation_id": str(activation_id), "detail": str(e)},
         ) from e
 
-    # Link the run to the activation and move it into approval.
     async with _pool.acquire() as conn:
         await conn.execute(
             """
@@ -207,8 +198,6 @@ async def activate(
             started.run_id,
             activation_id,
         )
-        # Surface the run id to downstream gate handlers via run input so each
-        # approval-ledger row links back to the run (root task already created).
         await conn.execute(
             """
             UPDATE workflow.biz_workflow_run

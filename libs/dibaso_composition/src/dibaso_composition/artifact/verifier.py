@@ -1,20 +1,4 @@
-"""Capsule artifact verifier (plan 165 G3).
-
-The verifier is the deterministic gate between a built capsule and activation.
-Production activation accepts **only** signed, digest-addressed capsules whose:
-
-  * signature verifies (REAL cosign; the internal ed25519 dev signer is never
-    accepted in production),
-  * payload digest matches ``provenance.artifact_digest``,
-  * SBOM is present,
-  * admission verdict is ``ALLOW`` or ``WARN`` (never ``DENY``),
-  * hermetic-preview evidence is present.
-
-Unsigned filesystem examples are accepted **only** in development, and only
-when ``DIBASO_EXTENSION_DEV_MODE=1`` is explicitly set.
-"""
-
-from __future__ import annotations
+"""Capsule artifact verifier (plan 165 G3)."""
 
 import os
 from pathlib import Path
@@ -40,11 +24,7 @@ def verify_capsule(
     production: bool,
     cosign_pub_key: str | Path | None = None,
 ) -> VerificationResult:
-    """Verify a capsule artifact prior to activation.
-
-    In *production* mode every trust requirement is mandatory. Outside
-    production, an unsigned capsule is tolerated only when dev mode is enabled.
-    """
+    """Verify a capsule artifact prior to activation."""
 
     result = VerificationResult(ok=True)
     tar_path = artifact.tar_path
@@ -53,7 +33,6 @@ def verify_capsule(
         result.add_failure(f"capsule tarball missing: {tar_path}")
         return result
 
-    # 1. Payload digest must match the provenance binding.
     actual_payload_digest = recompute_payload_digest_from_capsule(tar_path)
     if actual_payload_digest != artifact.provenance.artifact_digest:
         result.add_failure(
@@ -62,7 +41,6 @@ def verify_capsule(
             f"actual={actual_payload_digest}"
         )
 
-    # 2. SBOM presence.
     if not capsule_has_member(tar_path, "sbom.cdx.json"):
         result.add_failure("SBOM (sbom.cdx.json) missing from capsule")
 
@@ -71,7 +49,6 @@ def verify_capsule(
     if verdict not in {"ALLOW", "WARN"}:
         result.add_failure(f"admission verdict is {verdict}")
 
-    # 4. Signature handling.
     if production:
         if not artifact.signed:
             result.add_failure("unsigned capsule rejected in production")
@@ -84,7 +61,6 @@ def verify_capsule(
         elif not cosign_verify_blob(cosign_pub_key, artifact.signature_b64 or "", tar_path):
             result.add_failure("cosign signature verification failed")
 
-        # 5. Preview evidence required in production.
         if not artifact.preview_evidence_present or not capsule_has_member(
             tar_path, "preview_evidence.json"
         ):

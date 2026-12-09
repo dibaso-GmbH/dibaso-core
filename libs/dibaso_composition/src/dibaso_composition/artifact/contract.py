@@ -1,19 +1,12 @@
 """Capsule artifact + provenance + verification result types (plan 165 G3)."""
 
-from __future__ import annotations
-
 from dataclasses import dataclass, field
 from typing import Any
 
 
 @dataclass(frozen=True, slots=True)
 class Provenance:
-    """SLSA-style build provenance for a capsule artifact.
-
-    Captures *how* the artifact was produced so a verifier can decide whether
-    to trust it. ``artifact_digest`` MUST equal the digest of the signed
-    tarball; the verifier rejects any mismatch.
-    """
+    """SLSA-style build provenance for a capsule artifact."""
 
     source_ref: str
     builder_id: str
@@ -46,13 +39,13 @@ class CapsuleArtifact:
     extension_id: str
     version: str
     tar_path: str
-    digest: str  # sha256:<hex> over the tarball bytes
+    digest: str
     provenance: Provenance
     admission_verdict: str
     sbom_present: bool
     preview_evidence_present: bool
     signature_b64: str | None = None
-    signature_scheme: str | None = None  # "cosign" | "ed25519-dev" | None
+    signature_scheme: str | None = None
     signer_identity: str | None = None
 
     @property

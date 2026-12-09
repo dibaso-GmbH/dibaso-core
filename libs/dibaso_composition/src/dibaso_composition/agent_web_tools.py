@@ -1,17 +1,4 @@
-"""Read-only agent web tools (H2) — egress-allowlist gated.
-
-These tools live in the composition/integration layer and are registered at
-job_worker startup next to the system_step handlers. They are ``read_only`` and
-route network access through the SAME per-tenant egress allowlist that gates
-extension MCP egress (mirroring ``EXT_MCP_EGRESS_FORBIDDEN``). A host not on the
-allowlist fails closed with ``WF_AGENT_EGRESS_FORBIDDEN``.
-
-The allowlist is resolved per tenant through an injectable resolver so tests can
-control it without a database. The default resolver reads
-``DIBASO_AGENT_EGRESS_ALLOWLIST`` (comma-separated hosts).
-"""
-
-from __future__ import annotations
+"""Read-only agent web tools (H2) — egress-allowlist gated."""
 
 import os
 from collections.abc import Callable
@@ -21,7 +8,6 @@ from urllib.parse import urlparse
 from dibaso_common.errors import AppError
 from dibaso_workflows.executors.tool_registry import ToolSpec, register_agent_tool
 
-# Resolver: tenant_id -> set of allowed hostnames. Injectable for tests.
 EgressResolver = Callable[[str], set[str]]
 
 
@@ -51,13 +37,11 @@ def reset_egress_resolver() -> None:
 def _enforce_egress(url: str, tenant_id: str) -> str:
     host = (urlparse(url).hostname or "").lower()
     allowset = {h.lower() for h in _resolver(tenant_id)}
-    # Same set-membership semantics as the extension MCP egress evaluator.
     if host not in allowset:
         raise AppError("WF_AGENT_EGRESS_FORBIDDEN", meta={"host": host or url})
     return host
 
 
-# Injectable fetcher so the registry/security tests never hit the real network.
 WebFetcher = Callable[..., "Any"]
 _fetcher: WebFetcher | None = None
 
@@ -70,8 +54,6 @@ def set_web_fetcher(fetcher: WebFetcher | None) -> None:
 async def _do_fetch(url: str) -> dict[str, Any]:
     if _fetcher is not None:
         return await _fetcher(url=url)
-    # No fetcher configured: this is a fail-closed default. Live wiring routes
-    # through dibaso_ai_runtime/MCP, never raw httpx in caller code.
     raise AppError("WF_AGENT_EGRESS_FORBIDDEN", meta={"host": "no_fetcher_configured"})
 
 
@@ -82,7 +64,6 @@ async def _web_fetch_handler(*, arguments: dict, tenant_id: str, ctx: Any, pool:
 
 
 async def _web_search_handler(*, arguments: dict, tenant_id: str, ctx: Any, pool: Any) -> dict:
-    # web.search resolves through the same allowlisted egress as web.fetch.
     url = arguments.get("provider_url") or os.getenv("DIBASO_AGENT_SEARCH_URL", "")
     _enforce_egress(url, tenant_id)
     return await _do_fetch(url)
@@ -114,6 +95,5 @@ WEB_SEARCH_SPEC = ToolSpec(
 
 
 def register_web_tools() -> None:
-    """Register the read-only web tools. Call at job_worker startup."""
     register_agent_tool(WEB_FETCH_SPEC, _web_fetch_handler)
     register_agent_tool(WEB_SEARCH_SPEC, _web_search_handler)

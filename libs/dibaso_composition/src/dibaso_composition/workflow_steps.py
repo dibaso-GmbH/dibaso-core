@@ -1,27 +1,4 @@
-"""Composition system-step handlers (plan 170 C1).
-
-Thin async adapters that wrap the existing deterministic composition services
-(admission, hermetic preview, artifact verification, lifecycle) as
-``system_step`` handlers for the workflow engine. Each handler:
-
-  * reads its inputs from the canonical task envelope's ``run_input`` (seeded at
-    run start by the activation API),
-  * calls the SAME service code path used elsewhere,
-  * returns a JSON-serialisable dict consumed by gateway CEL, and
-  * appends an immutable row to ``platform.extension_approval_event``.
-
-Handlers live in the executor layer, NOT the deterministic zone. They do real
-IO (DB, and — when binaries are present — OPA/cosign/syft). They MUST be
-idempotent: the engine may retry, and event-key replay may re-invoke them.
-Idempotency for the ledger is enforced with a ``NOT EXISTS`` guard on
-``(activation_id, workflow_run_id, gate)``.
-
-Registration is wired at job-worker startup via :func:`register_handlers`,
-which is the only place that imports both ``dibaso_workflows`` and
-``dibaso_composition``.
-"""
-
-from __future__ import annotations
+"""Composition system-step handlers (plan 170 C1)."""
 
 import json
 from typing import Any
@@ -52,18 +29,12 @@ from dibaso_composition.artifact import verify_capsule
 from dibaso_composition.artifact.contract import CapsuleArtifact, Provenance
 from dibaso_composition.artifact.verifier import dev_mode_enabled
 
-# Gate names recorded in the approval ledger.
 GATE_STATIC_ADMISSION = "static_admission"
 GATE_HERMETIC_PREVIEW = "hermetic_preview"
 GATE_VERIFY_ARTIFACT = "verify_artifact"
 GATE_STAGE = "stage"
 GATE_PROMOTE = "promote"
 GATE_QUARANTINE = "quarantine"
-
-
-# ---------------------------------------------------------------------------
-# Ledger helper (append-only, idempotent)
-# ---------------------------------------------------------------------------
 
 
 async def _record_event(
@@ -77,8 +48,6 @@ async def _record_event(
     evidence_ref: str | None = None,
     data: dict | None = None,
 ) -> None:
-    """Append one row to ``platform.extension_approval_event`` unless a row for
-    this ``(activation_id, workflow_run_id, gate)`` already exists."""
     if pool is None:
         return
     activation_id = run_input.get("activation_id")
@@ -126,13 +95,7 @@ def _is_uuid(value: Any) -> bool:
         return False
 
 
-# ---------------------------------------------------------------------------
-# Input builders
-# ---------------------------------------------------------------------------
-
-
 def _build_admission_input(run_input: dict) -> ExtensionAdmissionInput:
-    """Plan facts from ``admission_facts``; production, provenance and signature from the run."""
     facts = run_input.get("admission_facts") or {}
     capsule = run_input.get("capsule") or {}
     return ExtensionAdmissionInput(
@@ -154,7 +117,6 @@ def _build_admission_input(run_input: dict) -> ExtensionAdmissionInput:
 
 
 def _build_capsule(descriptor: dict) -> CapsuleArtifact:
-    """Build a :class:`CapsuleArtifact` from a run-input descriptor."""
     prov = descriptor.get("provenance", {})
     provenance = Provenance(
         source_ref=str(prov.get("source_ref", "")),
@@ -183,14 +145,8 @@ def _build_capsule(descriptor: dict) -> CapsuleArtifact:
     )
 
 
-# ---------------------------------------------------------------------------
-# Handlers
-# ---------------------------------------------------------------------------
-
-
 @log_call("extension_static_admission")
 async def static_admission(*, task_input: dict, pool: Any, ctx: SecurityContext) -> dict:
-    """Deterministic admission gate. Returns ``{verdict, denies, warns}``."""
     run_input = task_input.get("run_input") or {}
     decision = evaluate_admission(_build_admission_input(run_input))
     denies = [{"code": r.code, "message": r.message} for r in decision.denies]
@@ -210,12 +166,6 @@ async def static_admission(*, task_input: dict, pool: Any, ctx: SecurityContext)
 
 @log_call("extension_verify_artifact")
 async def verify_artifact(*, task_input: dict, pool: Any, ctx: SecurityContext) -> dict:
-    """Verify the signed capsule + provenance. Returns ``{verified, reasons,
-    ...provenance facts}``.
-
-    A run without a capsule tarball passes only outside production with
-    ``DIBASO_EXTENSION_DEV_MODE=1``, with an ``unpackaged_dev_activation`` warning.
-    """
     run_input = task_input.get("run_input") or {}
     descriptor = run_input.get("capsule") or {}
     production = bool(run_input.get("production", False))
@@ -270,13 +220,6 @@ async def verify_artifact(*, task_input: dict, pool: Any, ctx: SecurityContext) 
 
 @log_call("extension_hermetic_preview")
 async def hermetic_preview(*, task_input: dict, pool: Any, ctx: SecurityContext) -> dict:
-    """Hermetic preview gate. Returns ``{passed, evidence_ref, outcome}``.
-
-    When the run already carries a precomputed preview outcome (the e2e harness
-    or a prior attempt), it is reused idempotently. Otherwise this is reported
-    as not-yet-run (``passed: false``) so the gateway routes to remediation —
-    the full disposable-schema preview is driven by the activation harness.
-    """
     run_input = task_input.get("run_input") or {}
     preview = run_input.get("preview") or {}
     passed = bool(preview.get("passed", False))
@@ -337,7 +280,7 @@ async def stage(*, task_input: dict, pool: Any, ctx: SecurityContext) -> dict:
 
 @log_call("extension_promote")
 async def promote(*, task_input: dict, pool: Any, ctx: SecurityContext) -> dict:
-    """Run the STAGED activation: its migrations and snapshot publication. Returns ``{state, execution}``."""
+    """Run the STAGED activation: its migrations and snapshot publication."""
     run_input = task_input.get("run_input") or {}
     activation_id = run_input.get("activation_id")
     execution: dict | None = None
@@ -369,10 +312,6 @@ async def promote(*, task_input: dict, pool: Any, ctx: SecurityContext) -> dict:
 
 @log_call("extension_quarantine")
 async def quarantine(*, task_input: dict, pool: Any, ctx: SecurityContext) -> dict:
-    """Terminal compensation branch. Records QUARANTINED/DENIED, sets the
-    activation status, and returns ``{state}``. ``DENIED`` is used when
-    admission/verification rejected the capsule; ``QUARANTINED`` for a
-    post-stage health/decision failure."""
     run_input = task_input.get("run_input") or {}
     state = str(run_input.get("quarantine_state") or ActivationStatus.QUARANTINED.value)
     reason = run_input.get("quarantine_reason")
@@ -393,10 +332,6 @@ async def quarantine(*, task_input: dict, pool: Any, ctx: SecurityContext) -> di
     return result
 
 
-# ---------------------------------------------------------------------------
-# Registration
-# ---------------------------------------------------------------------------
-
 _PURPOSE_HANDLERS = {
     "extension.static_admission": static_admission,
     "extension.hermetic_preview": hermetic_preview,
@@ -408,29 +343,8 @@ _PURPOSE_HANDLERS = {
 
 
 def register_handlers() -> None:
-    """Register every extension approval system-step handler with the engine.
-
-    Safe to call repeatedly (idempotent registration). Called at job-worker
-    startup — the single seam that couples the engine to composition.
-    """
+    """Register every extension approval system-step handler with the engine."""
     from dibaso_workflows.executors.system_step import register_system_step
 
     for purpose, handler in _PURPOSE_HANDLERS.items():
         register_system_step(purpose, handler, platform_only=True)
-
-
-__all__ = [
-    "static_admission",
-    "hermetic_preview",
-    "verify_artifact",
-    "stage",
-    "promote",
-    "quarantine",
-    "register_handlers",
-    "GATE_STATIC_ADMISSION",
-    "GATE_HERMETIC_PREVIEW",
-    "GATE_VERIFY_ARTIFACT",
-    "GATE_STAGE",
-    "GATE_PROMOTE",
-    "GATE_QUARANTINE",
-]

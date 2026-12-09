@@ -1,7 +1,5 @@
 """Evidence builder for authored capsule drafts (plan 165 G0)."""
 
-from __future__ import annotations
-
 import hashlib
 from collections.abc import Mapping, Sequence
 from typing import Any
@@ -25,12 +23,7 @@ def build_evidence(
     validation_outputs: Sequence[Mapping[str, Any]],
     known_limitations: Sequence[str],
 ) -> Evidence:
-    """Assemble an :class:`Evidence` record from a draft workspace.
-
-    ``changed_files`` is computed from the workspace contents (excluding the
-    evidence file itself, which has not been written yet), so checksums always
-    reflect what is actually on disk.
-    """
+    """Assemble an :class:`Evidence` record from a draft workspace."""
     changed = {
         rel: digest for rel, digest in workspace.checksums().items() if rel != "evidence.json"
     }
