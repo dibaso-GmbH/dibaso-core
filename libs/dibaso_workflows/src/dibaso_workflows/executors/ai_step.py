@@ -32,6 +32,7 @@ import logging
 import os
 from typing import Any
 
+import jsonschema
 from dibaso_ai_runtime import (
     AIChatMessage,
     AIChatRequest,
@@ -93,27 +94,6 @@ def _extract_json(text: str) -> Any:
             except Exception:
                 continue
     raise ValueError("could not parse JSON from model output")
-
-
-def _validate_against_schema(data: Any, schema: dict[str, Any]) -> None:
-    """Validate ``data`` against a JSON Schema. Uses jsonschema if installed,
-    otherwise a minimal type/required check sufficient for the smoke test."""
-    try:
-        import jsonschema  # type: ignore
-
-        jsonschema.validate(instance=data, schema=schema)  # type: ignore[arg-type]
-        return
-    except ModuleNotFoundError:
-        pass
-    # Minimal fallback: type=object + required keys
-    if schema.get("type") == "object":
-        if not isinstance(data, dict):
-            raise ValueError(f"expected object, got {type(data).__name__}")
-        for key in schema.get("required", []):
-            if key not in data:
-                raise ValueError(f"missing required field: {key}")
-    elif schema.get("type") == "array" and not isinstance(data, list):
-        raise ValueError(f"expected array, got {type(data).__name__}")
 
 
 class AIStepExecutor(TaskExecutor):
@@ -212,7 +192,7 @@ class AIStepExecutor(TaskExecutor):
             # Structured-output path: parse + validate, repair if needed.
             try:
                 parsed = _extract_json(last_text)
-                _validate_against_schema(parsed, output_schema)
+                jsonschema.validate(instance=parsed, schema=output_schema)
             except Exception as exc:
                 last_validation_error = str(exc)
                 log.info(

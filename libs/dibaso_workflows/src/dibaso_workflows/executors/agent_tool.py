@@ -36,6 +36,7 @@ import os
 import time
 from typing import Any
 
+import jsonschema
 from dibaso_ai_runtime import (
     AIChatMessage,
     AIChatRequest,
@@ -52,7 +53,6 @@ from dibaso_workflows.executors.ai_step import (
     _coerce_float,
     _coerce_int,
     _extract_json,
-    _validate_against_schema,
 )
 from dibaso_workflows.executors.base import ExecutorResult, TaskExecutor
 from dibaso_workflows.executors.tool_registry import (
@@ -170,7 +170,7 @@ class AgentToolExecutor(TaskExecutor):
                 if output_schema is not None:
                     try:
                         structured = _extract_json(response.content)
-                        _validate_against_schema(structured, output_schema)
+                        jsonschema.validate(instance=structured, schema=output_schema)
                     except Exception as exc:
                         raise AppError(
                             "WF_AGENT_OUTPUT_INVALID",

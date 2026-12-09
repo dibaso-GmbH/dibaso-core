@@ -24,7 +24,7 @@ from __future__ import annotations
 import inspect
 import json
 from collections.abc import Awaitable, Callable
-from typing import Any, Protocol
+from typing import Any
 
 from dibaso_common.errors import AppError
 from dibaso_common.observability import log_call
@@ -32,16 +32,6 @@ from dibaso_common.security.security_context import SecurityContext
 
 from dibaso_workflows.contracts.statuses import SourceKind
 from dibaso_workflows.executors.base import ExecutorResult, TaskExecutor
-
-
-class SystemStepHandler(Protocol):
-    """Deterministic system-step handler registered by purpose."""
-
-    def __call__(
-        self, *, task_input: dict, pool: Any, ctx: SecurityContext
-    ) -> Awaitable[dict]:  # pragma: no cover - structural type
-        ...
-
 
 _REGISTRY: dict[str, Callable[..., Awaitable[dict]]] = {}
 _PLATFORM_ONLY: set[str] = set()

@@ -9,7 +9,6 @@ from dibaso_workflows.executors.tool_registry import (
     clear_agent_tools,
     get_agent_tool,
     invoke_agent_tool,
-    list_agent_tools,
     register_agent_tool,
 )
 
@@ -29,9 +28,9 @@ def test_register_resolve_clear():
     register_agent_tool(ToolSpec(name="t1", input_schema={"type": "object"}), _ok_handler)
     rt = get_agent_tool("t1", node="n")
     assert rt.spec.name == "t1"
-    assert {s.name for s in list_agent_tools()} == {"t1"}
     clear_agent_tools()
-    assert list_agent_tools() == []
+    with pytest.raises(AppError, match="WF_AGENT_TOOL_NOT_ALLOWED"):
+        get_agent_tool("t1", node="n")
 
 
 def test_unknown_tool_raises():
