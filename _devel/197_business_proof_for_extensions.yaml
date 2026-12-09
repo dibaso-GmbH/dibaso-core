@@ -180,7 +180,7 @@ limits:
   - "A workflow definition is longer to read than a given/when/then list. The approval form has to make it readable; a second format would not."
   - "A scenario cannot cross an agent_tool or robot_call node. Declaring their results is not designed here."
 
-follow_up_not_in_scope: "The same run answers the second half of the north star: before a platform upgrade, every tenant's stored extension scenarios and the standard suite run on the new version."
+upgrade_gate: "The same run answers the second half of the north star: before a platform upgrade, every tenant's stored extension scenarios and the standard suite run on the new version. Scheduled as plan 195 L8 (2026-12-09); the address-ref-review scenarios are joined by the e-invoice scenarios of plan 198."
 
 changes_to_other_plans:
   plan_195_C3: "Was: 'promote passes a suite runner, so extension and platform tests gate ACTIVE.' Changed with the approval of this plan: 'the scenarios run in the preview on baseline and candidate (plan 197); promote requires that evidence and runs no test on the live tenant.'"

@@ -1,0 +1,18 @@
+{
+  "behoerde_leitweg_id.xml": {
+    "assessment": "accept",
+    "messages": {}
+  },
+  "gutschrift_381.xml": {
+    "assessment": "accept",
+    "messages": {}
+  },
+  "korrektur_384.xml": {
+    "assessment": "accept",
+    "messages": {}
+  },
+  "rechnung_380_skonto.xml": {
+    "assessment": "accept",
+    "messages": {}
+  }
+}

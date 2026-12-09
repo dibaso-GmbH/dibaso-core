@@ -5,7 +5,7 @@
 
 ## Purpose
 
-Deterministic check of cross-boundary contracts (plan `_devel/181_contract_graph_ci_gates.yaml`). It extracts facts from the code (FastAPI routes, UI calls and links, SvelteKit pages) without network, Docker or Node, and compares them with the human-owned manifest `contracts/topology.yaml`. Known violations sit in `contracts/baseline.json`, which may only shrink.
+Deterministic check of cross-boundary contracts (plan `_devel/archive/181_contract_graph_ci_gates.yaml`). It extracts facts from the code (FastAPI routes, UI calls and links, SvelteKit pages) without network, Docker or Node, and compares them with the human-owned manifest `contracts/topology.yaml`. Known violations sit in `contracts/baseline.json`, which may only shrink.
 
 ## Commands
 

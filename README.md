@@ -203,12 +203,12 @@ The current repository is the **baseline** — historical Phase 0 (Foundation) a
 - **Phase 1.5 — Business Workflow Module:** ✅ Complete
 - **Phase 1.6 — AI-Enabled Workflows:** 🟡 In progress
 - **Phase 2 — External Service Boundaries and Enterprise-Core Integration:** 🟡 In progress
-- **Business content — party and address identity:** 🟡 In progress
-- **Phase 3 — Semantic Foundation:** ⚪ Planned
-- **Phase 4 — Wasm Skills Runtime:** ⚪ Planned
+- **Business content — party and address identity:** 🟢 First slice delivered
+- **Phase 3 — Semantic Foundation:** ⚪ Not scheduled (plan 195)
+- **Phase 4 — Wasm Skills Runtime:** ⚪ Not scheduled (plan 195)
 - **Phase 5 — Master Data Entity Resolution:** ⚪ Planned
-- **Phase 6 — Advanced Agent Platform:** ⚪ Planned
-- **Phase 7 — Vertical Domain Packs and Edge Execution:** ⚪ Planned
+- **Phase 6 — Advanced Agent Platform:** ⚪ Not scheduled (plan 195)
+- **Phase 7 — Vertical Domain Packs and Edge Execution:** ⚪ Not scheduled (plan 195)
 
 ## Start here
 

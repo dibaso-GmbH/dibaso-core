@@ -2,7 +2,7 @@
 
 This file indexes all `README.md` files in the repository and summarizes what each one contains so humans and agents can quickly understand how the repo is documented.
 
-**Generated:** 2026-12-09 15:29 UTC
+**Generated:** 2026-12-09 16:57 UTC
 
 ## Maintenance contract
 
@@ -11,7 +11,7 @@ This file indexes all `README.md` files in the repository and summarizes what ea
 - Recommended repo implementation: run this generator in a pre-commit hook and in CI, and fail the build if the generated file differs from the checked-in copy.
 - Prefer a small, consistent metadata block in every README: `Audience`, `Last reviewed`, `Purpose`, `Responsibilities / What lives here`, `Related docs`, and `Phase relevance` where applicable.
 
-**Indexed README.md count:** 97
+**Indexed README.md count:** 99
 
 ## Root
 
@@ -169,6 +169,14 @@ This file indexes all `README.md` files in the repository and summarizes what ea
 - **Last reviewed:** 2026-05-28
 - **Summary:** `dibaso_composition` implements the **Core Composition Framework (CCF)** for the public repo.
 - **Key sections:** Purpose, Responsibilities, Current scope, Key modules, Related docs, Event envelope integration
+- **Use this file for:** shared library guide describing abstractions and intended consumers
+
+### [libs/dibaso_einvoice/README.md](libs/dibaso_einvoice/README.md)
+- **Title:** dibaso_einvoice
+- **Audience:** humans and AI agents
+- **Last reviewed:** 2026-12-09
+- **Summary:** - **Decode** (`decode(data)`): XRechnung 3.0 in UBL syntax, `Invoice` and `CreditNote`, also inside a Peppol Standard Business Document; returns `DecodedInvoice` (decoder info, invoice, findings). `to_dict` gives JSON without empty values; `json_schema()` describes it, with the BT/BG number,
+- **Key sections:** Purpose, Tests
 - **Use this file for:** shared library guide describing abstractions and intended consumers
 
 ### [libs/dibaso_enterprise_core_client/README.md](libs/dibaso_enterprise_core_client/README.md)
@@ -571,6 +579,14 @@ This file indexes all `README.md` files in the repository and summarizes what ea
 - **Key sections:** Purpose, Testing pyramid, Running tests, Phase sign-off relevance, Rules, Related docs, …
 - **Use this file for:** test-scope guide describing what this test area covers
 
+### [tests/fixtures/einvoice/handmade/README.md](tests/fixtures/einvoice/handmade/README.md)
+- **Title:** Hand-made invoices
+- **Audience:** ⚠ missing
+- **Last reviewed:** ⚠ missing
+- **Summary:** Invoices written by hand in the structure an ERP export of XRechnung 3.0 produces (sample data, no real companies). The KoSIT validator 1.6.3 with the XRechnung configuration 3.0.2 accepts all of them without a message (`validator_results.json`).
+- **Purpose section:** ⚠ missing
+- **Use this file for:** test-scope guide describing what this test area covers
+
 ### [tests/fixtures/extensions/bad_destructive_migration/README.md](tests/fixtures/extensions/bad_destructive_migration/README.md)
 - **Title:** Bad Destructive Migration Fixture
 - **Audience:** ⚠ missing
@@ -655,7 +671,7 @@ This file indexes all `README.md` files in the repository and summarizes what ea
 - **Title:** Contract graph
 - **Audience:** humans and AI agents
 - **Last reviewed:** 2026-12-09
-- **Summary:** Deterministic check of cross-boundary contracts (plan `_devel/181_contract_graph_ci_gates.yaml`). It extracts facts from the code (FastAPI routes, UI calls and links, SvelteKit pages) without network, Docker or Node, and compares them with the human-owned manifest `contracts/topology.yaml`. Known violations sit in `contracts/baseline.json`, which may only shrink.
+- **Summary:** Deterministic check of cross-boundary contracts (plan `_devel/archive/181_contract_graph_ci_gates.yaml`). It extracts facts from the code (FastAPI routes, UI calls and links, SvelteKit pages) without network, Docker or Node, and compares them with the human-owned manifest `contracts/topology.yaml`. Known violations sit in `contracts/baseline.json`, which may only shrink.
 - **Key sections:** Purpose, Commands, Rules, Model, Baseline, Known limits, …
 - **Use this file for:** utility script index and usage guide
 
@@ -679,13 +695,15 @@ This file indexes all `README.md` files in the repository and summarizes what ea
 
 ## Metadata compliance
 
-**4 file(s)** are missing one or more recommended metadata fields:
+**6 file(s)** are missing one or more recommended metadata fields:
 
 | File | Missing |
 |------|--------|
 | [examples/workflows/README.md](examples/workflows/README.md) | Purpose section |
+| [libs/dibaso_einvoice/README.md](libs/dibaso_einvoice/README.md) | Related docs / See also |
 | [libs/dibaso_ui_runtime/README.md](libs/dibaso_ui_runtime/README.md) | Audience, Last reviewed, Purpose section, Related docs / See also |
 | [libs/dibaso_workflows/README.md](libs/dibaso_workflows/README.md) | Purpose section |
+| [tests/fixtures/einvoice/handmade/README.md](tests/fixtures/einvoice/handmade/README.md) | Audience, Last reviewed, Purpose section, Related docs / See also |
 | [tests/fixtures/extensions/bad_destructive_migration/README.md](tests/fixtures/extensions/bad_destructive_migration/README.md) | Audience, Last reviewed, Purpose section, Related docs / See also |
 
 ## Suggested automation

@@ -7,7 +7,7 @@
 status: DONE
 created: 2026-12-02
 decisions: "User 2026-12-02: Q1 yes (remove active 170 duplicate, repoint docs), Q2 fix shell=True to argv, Q3 baseline capture allowed, Q4 fix on the PR #25 branch."
-parent_plan: "_devel/181_contract_graph_ci_gates.yaml"
+parent_plan: "_devel/archive/181_contract_graph_ci_gates.yaml"
 
 facts:
   - "The $0 Actions budget does NOT block included compute: every job started and failed inside real steps."
