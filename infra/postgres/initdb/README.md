@@ -1,7 +1,7 @@
 # infra/postgres/initdb
 
 **Audience:** operators, developers, and AI agents  
-**Last reviewed:** 2026-05-28
+**Last reviewed:** 2026-12-09
 
 ## Purpose
 Bootstrap SQL files for local development and framework-owned base schema setup.
@@ -9,7 +9,7 @@ Bootstrap SQL files for local development and framework-owned base schema setup.
 ## Key files
 - `00_extensions.sql`
 - `01_base.sql`
-- `02_demo_core_schema.sql`
+- `02_demo_schema.sql`
 - `90_demo_seed.sql`
 
 ## Usage notes
@@ -23,8 +23,10 @@ These files establish the local dev baseline. They are not a replacement for ser
 | `dibaso_worker` | `job-worker` (scans all tenants) | bypassed (`BYPASSRLS`) |
 
 `01_base.sql` creates the two login roles with dev passwords; `99_grants.sql` and Alembic `0018` grant them.
-A volume initialised before `dibaso_worker` existed needs it once, then a migrator run:
+A volume initialised before `dibaso_worker` existed needs it once:
 `CREATE ROLE dibaso_worker NOSUPERUSER BYPASSRLS LOGIN PASSWORD '<password>';`.
+Alembic `0018` grants it only if the role exists when `0018` runs. If the migrator already applied `0018`, re-run the idempotent grants:
+`docker compose -f compose/docker-compose.yml exec -T postgres psql -U dibaso -d dibaso -f /docker-entrypoint-initdb.d/99_grants.sql`.
 Production sets both passwords through `DATABASE_APP_PASSWORD` / `DATABASE_WORKER_PASSWORD`.
 
 ## Safety rules
