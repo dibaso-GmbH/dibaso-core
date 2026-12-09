@@ -1,18 +1,4 @@
-"""Extension lifecycle state vocabulary, health contract, and rollback policy.
-
-This module provides the canonical lifecycle *state vocabulary*
-(`ExtensionLifecycleState`) plus health/rollback helpers. It is **not** the
-approval driver: extension promotion approval is orchestrated by the
-``dibaso_workflows`` engine via the CORE ``extension-approval`` workflow
-(``examples/workflows/extension_approval.yaml``) and the system-step handlers in
-``dibaso_composition.workflow_steps``. ``transition()`` /
-``is_transition_allowed()`` are retained purely so those handlers can validate
-state moves (e.g. ``APPROVED → STAGED``, ``STAGED → ACTIVE``); the in-memory
-``audit_trail`` here is a convenience projection, while the durable, append-only
-record lives in ``platform.extension_approval_event`` and ``biz_run_event``.
-"""
-
-from __future__ import annotations
+"""Extension lifecycle state vocabulary, health contract, and rollback policy."""
 
 import datetime as _dt
 from dataclasses import dataclass, field
@@ -26,10 +12,9 @@ from .states import (
     is_transition_allowed,
 )
 
-# Rollback dispositions per artifact kind.
-ROLLBACK_UNLOAD_IMMEDIATE = "unload_immediate"  # UI / i18n / MCP diffs
-ROLLBACK_LEAVE_DORMANT = "leave_dormant"  # additive DB schema
-ROLLBACK_MANUAL_REQUIRED = "manual_required"  # destructive DB — never auto
+ROLLBACK_UNLOAD_IMMEDIATE = "unload_immediate"
+ROLLBACK_LEAVE_DORMANT = "leave_dormant"
+ROLLBACK_MANUAL_REQUIRED = "manual_required"
 
 _ARTIFACT_ROLLBACK_DISPOSITION: dict[str, str] = {
     "ui": ROLLBACK_UNLOAD_IMMEDIATE,
@@ -41,11 +26,7 @@ _ARTIFACT_ROLLBACK_DISPOSITION: dict[str, str] = {
 
 
 def rollback_plan(artifact_kinds: list[str]) -> dict[str, str]:
-    """Map each present artifact kind to its rollback disposition.
-
-    UI/i18n/MCP diffs unload immediately; additive DB schema stays dormant;
-    destructive DB changes are never rolled back automatically.
-    """
+    """Map each present artifact kind to its rollback disposition."""
 
     plan: dict[str, str] = {}
     for kind in artifact_kinds:
@@ -95,8 +76,6 @@ class ExtensionLifecycle:
     health_contract: HealthContract = field(default_factory=HealthContract)
     audit_trail: list[dict[str, Any]] = field(default_factory=list)
 
-    # -- transitions -------------------------------------------------------
-
     def transition(
         self,
         dst: ExtensionLifecycleState,
@@ -127,8 +106,6 @@ class ExtensionLifecycle:
                 "digest": self.digest,
             }
         )
-
-    # -- canary ------------------------------------------------------------
 
     def stage_canary(self, tenants: list[str], *, requester: str) -> None:
         """Move APPROVED → STAGED limited to the given canary tenants."""
@@ -161,15 +138,10 @@ class ExtensionLifecycle:
             return tenant_id in self.canary_tenants
         return False
 
-    # -- health / quarantine ----------------------------------------------
-
     def evaluate_health(
         self, metrics: dict[str, float], *, requester: str = "health-monitor"
     ) -> bool:
-        """Auto-quarantine if the health contract is breached while live.
-
-        Returns ``True`` if a quarantine was triggered.
-        """
+        """Auto-quarantine if the health contract is breached while live."""
 
         if self.state not in RUNTIME_LIVE_STATES:
             return False
@@ -182,8 +154,6 @@ class ExtensionLifecycle:
             requester=requester,
         )
         return True
-
-    # -- operator disable --------------------------------------------------
 
     def operator_disable(
         self,

@@ -1,12 +1,4 @@
-"""Admission evaluator: REAL OPA + deterministic Python mirror (plan 165 G1).
-
-``evaluate_admission`` prefers the ``opa`` binary (the authoritative Rego
-policy). When ``opa`` is unavailable the deterministic Python mirror is used
-so the gate is always enforceable. The two are pinned together by
-``tests/contracts/test_extension_admission_policy.py``.
-"""
-
-from __future__ import annotations
+"""Admission evaluator: REAL OPA + deterministic Python mirror (plan 165 G1)."""
 
 import json
 import os
@@ -26,7 +18,6 @@ def opa_available() -> bool:
 
 
 def _opa_eval(doc: dict[str, Any]) -> dict[str, Any]:
-    """Evaluate the Rego ``decision`` rule via ``opa eval`` (subprocess)."""
     cmd = [
         "opa",
         "eval",
@@ -45,20 +36,14 @@ def _opa_eval(doc: dict[str, Any]) -> dict[str, Any]:
         check=True,
     )
     parsed = json.loads(proc.stdout)
-    # opa eval result shape: {"result":[{"expressions":[{"value": <decision>}]}]}
     return parsed["result"][0]["expressions"][0]["value"]
 
 
 def evaluate_admission_python(inp: ExtensionAdmissionInput) -> AdmissionDecision:
-    """Deterministic Python mirror of ``policy/extension_admission/admission.rego``.
-
-    MUST stay byte-for-byte equivalent (same reason codes, same DENY>WARN
-    precedence) to the Rego policy.
-    """
+    """Deterministic Python mirror of ``policy/extension_admission/admission.rego``."""
     denies: list[AdmissionReason] = []
     warns: list[AdmissionReason] = []
 
-    # DENY ---------------------------------------------------------------
     for collision in inp.i18n.namespace_collisions:
         denies.append(
             AdmissionReason(
@@ -114,19 +99,17 @@ def evaluate_admission_python(inp: ExtensionAdmissionInput) -> AdmissionDecision
                 "production activation requires a signed capsule",
             )
         )
+    if inp.context.production and not inp.provenance.has_provenance:
+        denies.append(
+            AdmissionReason(
+                "EXT_PROVENANCE_REQUIRED", "production activation requires SLSA provenance"
+            )
+        )
     if inp.context.production and not inp.provenance.has_sbom:
         denies.append(
             AdmissionReason("EXT_SBOM_REQUIRED", "production activation requires an SBOM")
         )
-    if not inp.lifecycle.has_uninstall_path:
-        denies.append(
-            AdmissionReason(
-                "EXT_UNINSTALL_PATH_REQUIRED",
-                "extension must declare an uninstall/deactivation path",
-            )
-        )
 
-    # WARN ---------------------------------------------------------------
     if inp.sql.has_backfill:
         warns.append(
             AdmissionReason(
@@ -148,17 +131,17 @@ def evaluate_admission_python(inp: ExtensionAdmissionInput) -> AdmissionDecision
         verdict = "WARN"
     else:
         verdict = "ALLOW"
-    return AdmissionDecision(verdict=verdict, denies=tuple(denies), warns=tuple(warns))
+    return AdmissionDecision(verdict=verdict, denies=_ordered(denies), warns=_ordered(warns))
+
+
+def _ordered(reasons: list[AdmissionReason]) -> tuple[AdmissionReason, ...]:
+    return tuple(sorted(set(reasons), key=lambda r: (r.code, r.message)))
 
 
 def evaluate_admission(
     inp: ExtensionAdmissionInput, *, prefer_opa: bool = True
 ) -> AdmissionDecision:
-    """Evaluate admission. Uses real OPA when available, else the Python mirror.
-
-    Set ``DIBASO_ADMISSION_FORCE_PYTHON=1`` to force the mirror (used by parity
-    tests that must compare both engines deterministically).
-    """
+    """Real OPA when available, else the Python mirror (forced by DIBASO_ADMISSION_FORCE_PYTHON=1)."""
     force_python = os.environ.get("DIBASO_ADMISSION_FORCE_PYTHON", "").strip() in {
         "1",
         "true",

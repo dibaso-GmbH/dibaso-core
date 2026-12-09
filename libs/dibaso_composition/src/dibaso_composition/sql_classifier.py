@@ -1,21 +1,13 @@
-"""SQL classification via a real parser (sqlglot) — plan 160 E2b.
-
-Replaces the token-grep classifier with AST-based analysis so extension
-migrations can be reliably classified (ADDITIVE_SAFE / BACKFILL /
-DESTRUCTIVE / UNKNOWN), the objects they own and reference can be extracted,
-and references to framework-owned tables can be rejected.
-"""
-
-from __future__ import annotations
+"""SQL classification via a real parser (sqlglot) — plan 160 E2b."""
 
 from typing import Literal
 
 import sqlglot
 from sqlglot import exp
 
-Classification = Literal["ADDITIVE_SAFE", "BACKFILL", "DESTRUCTIVE", "UNKNOWN"]
+from .framework_objects import RESERVED_FRAMEWORK_SCHEMAS, schema_of
 
-_DESTRUCTIVE = (exp.Drop,)
+Classification = Literal["ADDITIVE_SAFE", "BACKFILL", "DESTRUCTIVE", "UNKNOWN"]
 
 
 class SqlClassifier:
@@ -25,51 +17,32 @@ class SqlClassifier:
         self._dialect = dialect
 
     def _parse(self, sql: str) -> list[exp.Expression]:
-        return [s for s in sqlglot.parse(sql, read=self._dialect) if s is not None]
+        try:
+            return [s for s in sqlglot.parse(sql, read=self._dialect) if s is not None]
+        except Exception:
+            return []
 
     def classify(self, sql: str) -> Classification:
-        try:
-            statements = self._parse(sql)
-        except Exception:
-            return "UNKNOWN"
+        statements = self._parse(sql)
         if not statements:
             return "UNKNOWN"
 
-        seen_additive = False
         seen_backfill = False
         for stmt in statements:
-            # DROP / TRUNCATE / destructive ALTER → DESTRUCTIVE
-            if isinstance(stmt, exp.Drop):
+            if isinstance(stmt, (exp.Drop, exp.TruncateTable, exp.Delete)):
                 return "DESTRUCTIVE"
-            if isinstance(stmt, exp.TruncateTable):
-                return "DESTRUCTIVE"
-            if isinstance(stmt, exp.Delete):
-                seen_backfill = True
-                continue
             if isinstance(stmt, exp.Alter):
                 for action in stmt.args.get("actions") or []:
-                    if isinstance(action, exp.Drop):
+                    if isinstance(
+                        action, (exp.Drop, exp.AlterColumn, exp.RenameColumn, exp.AlterRename)
+                    ):
                         return "DESTRUCTIVE"
-                    # column type change / rename are not additive-safe
-                    if isinstance(action, (exp.AlterColumn, exp.RenameColumn, exp.AlterRename)):
-                        return "DESTRUCTIVE"
-                seen_additive = True
-                continue
-            if isinstance(stmt, (exp.Create,)):
-                seen_additive = True
-                continue
-            if isinstance(stmt, exp.Update):
+            elif isinstance(stmt, (exp.Update, exp.Insert)):
                 seen_backfill = True
-                continue
-            if isinstance(stmt, exp.Insert):
-                seen_backfill = True
-                continue
+            elif not isinstance(stmt, exp.Create):
+                return "UNKNOWN"
 
-        if seen_backfill:
-            return "BACKFILL"
-        if seen_additive:
-            return "ADDITIVE_SAFE"
-        return "UNKNOWN"
+        return "BACKFILL" if seen_backfill else "ADDITIVE_SAFE"
 
     def _table_fqn(self, table: exp.Table) -> str:
         schema = table.args.get("db")
@@ -80,10 +53,7 @@ class SqlClassifier:
 
     def owned_objects(self, sql: str) -> tuple[str, ...]:
         """Tables/indexes created or altered (the objects this SQL owns)."""
-        try:
-            statements = self._parse(sql)
-        except Exception:
-            return ()
+        statements = self._parse(sql)
         owned: list[str] = []
         for stmt in statements:
             if isinstance(stmt, exp.Create):
@@ -105,16 +75,8 @@ class SqlClassifier:
         return tuple(dict.fromkeys(owned))
 
     def created_objects(self, sql: str) -> tuple[str, ...]:
-        """Tables/objects this SQL *creates* (CREATE only, excludes ALTER).
-
-        Used for db-object ownership: a field extension that ``ALTER``s a
-        shared table (e.g. ``mdm.customer_profile_ext``) adds columns it owns,
-        but it does not own the table itself, so ALTER targets are excluded.
-        """
-        try:
-            statements = self._parse(sql)
-        except Exception:
-            return ()
+        """Tables/objects this SQL *creates* (CREATE only, excludes ALTER)."""
+        statements = self._parse(sql)
         created: list[str] = []
         for stmt in statements:
             if isinstance(stmt, exp.Create):
@@ -126,23 +88,20 @@ class SqlClassifier:
                     created.append(self._table_fqn(table))
         return tuple(dict.fromkeys(created))
 
-    def references_objects(self, sql: str) -> tuple[str, ...]:
-        """All table references found anywhere in the SQL."""
-        try:
-            statements = self._parse(sql)
-        except Exception:
-            return ()
-        refs: list[str] = []
-        for stmt in statements:
-            for table in stmt.find_all(exp.Table):
-                refs.append(self._table_fqn(table))
-        return tuple(dict.fromkeys(refs))
-
     def is_forbidden_against(self, sql: str, framework_objects: set[str]) -> tuple[str, ...]:
-        """Return framework objects this SQL mutates (CREATE/ALTER/DROP).
-
-        Reads of framework tables are allowed; only ownership mutation of a
-        framework-owned object is forbidden.
-        """
-        mutated = set(self.owned_objects(sql))
-        return tuple(sorted(mutated & framework_objects))
+        """Framework-owned objects this SQL touches, plus objects it alters or drops in a framework schema."""
+        created = set(self.created_objects(sql))
+        changed = (set(self.owned_objects(sql)) - created) | {
+            self._table_fqn(table)
+            for stmt in self._parse(sql)
+            if isinstance(stmt, exp.Drop)
+            for table in stmt.find_all(exp.Table)
+        }
+        return tuple(
+            sorted(
+                obj
+                for obj in created | changed
+                if obj in framework_objects
+                or (obj in changed and schema_of(obj) in RESERVED_FRAMEWORK_SCHEMAS)
+            )
+        )
