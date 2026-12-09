@@ -35,10 +35,6 @@ def validate_manifest_dict(raw: dict[str, Any]) -> list[str]:
     ]
 
 
-def validate_manifest_file(path: Path) -> list[str]:
-    return validate_manifest_dict(json.loads(Path(path).read_text("utf-8")))
-
-
 def validate_package(pkg: ExtensionPackage) -> list[Conflict]:
     issues: list[Conflict] = []
     if not pkg.extension_id:

@@ -94,9 +94,6 @@ class SnapshotService:
 
         self._cache.pop(tenant_id, None)
 
-    def invalidate_all(self) -> None:
-        self._cache.clear()
-
     def is_stale(self, tenant_id: str, requested_version: str) -> bool:
         """Whether *requested_version* differs from the worker's cached version.
 

@@ -101,15 +101,6 @@ class SqlClassifier:
                     created.append(self._table_fqn(table))
         return tuple(dict.fromkeys(created))
 
-    def references_objects(self, sql: str) -> tuple[str, ...]:
-        """All table references found anywhere in the SQL."""
-        statements = self._parse(sql)
-        refs: list[str] = []
-        for stmt in statements:
-            for table in stmt.find_all(exp.Table):
-                refs.append(self._table_fqn(table))
-        return tuple(dict.fromkeys(refs))
-
     def is_forbidden_against(self, sql: str, framework_objects: set[str]) -> tuple[str, ...]:
         """Framework-owned objects this SQL creates, alters or drops, and any existing object it alters
         or drops in a framework schema (creating one there is EXT_SCHEMA_ISOLATION)."""

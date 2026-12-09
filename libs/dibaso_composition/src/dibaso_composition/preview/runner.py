@@ -87,24 +87,6 @@ class HermeticPreviewRunner:
         self.events.append({"event": "seed", "table": "mdm.party", "rows": count})
         return count
 
-    async def count_tenant_parties(self) -> int:
-        """Count ``mdm.party`` rows for the preview tenant (role-independent)."""
-
-        row = await self.conn.fetchrow(
-            "SELECT count(*)::int AS n FROM mdm.party WHERE tenant_id = $1::uuid",
-            self.tenant_id,
-        )
-        return int(row["n"]) if row else 0
-
-    async def count_visible_parties(self) -> int:
-        """Count ``mdm.party`` rows visible in the current session/RLS context."""
-
-        row = await self.conn.fetchrow("SELECT count(*)::int AS n FROM mdm.party")
-        return int(row["n"]) if row else 0
-
-    def record_event(self, event: str, **fields: Any) -> None:
-        self.events.append({"event": event, **fields})
-
     # -- evidence ----------------------------------------------------------
 
     def build_evidence(

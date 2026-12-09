@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import hashlib
 import logging
 from typing import Any
 
@@ -8,20 +7,9 @@ from dibaso_common.errors import AppError
 from dibaso_common.observability import log_call
 from dibaso_common.optional_deps import asyncpg
 
+from .signing import text_checksum
+
 logger = logging.getLogger(__name__)
-
-
-def _checksum(sql_text: str) -> str:
-    return hashlib.sha256(sql_text.encode()).hexdigest()
-
-
-def build_migration_plan(items: list[dict[str, Any]]) -> dict[str, Any]:
-    classes = [i["classification"] for i in items]
-    additive_only = all(c == "ADDITIVE_SAFE" for c in classes) if classes else True
-    return {
-        "items": items,
-        "zero_downtime_eligible": additive_only,
-    }
 
 
 async def _check_migration_state(
@@ -129,7 +117,7 @@ async def execute_migration_plan(
             continue
 
         # Idempotency check via extension_migration_state
-        cs = _checksum(sql_text)
+        cs = text_checksum(sql_text)
         state = await _check_migration_state(conn, ext_id, ext_ver, migration_id, cs)
         if state == "skip":
             logger.info(

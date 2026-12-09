@@ -71,6 +71,3 @@ class VerificationResult:
     def add_failure(self, msg: str) -> None:
         self.ok = False
         self.failures.append(msg)
-
-    def add_warning(self, msg: str) -> None:
-        self.warnings.append(msg)

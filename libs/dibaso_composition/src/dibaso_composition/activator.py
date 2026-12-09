@@ -28,6 +28,7 @@ from .admission.contract import (
     TestFacts as AdmissionTestFacts,
 )
 from .agent_web_tools import platform_egress_allowlist
+from .artifact.capsule import payload_files
 from .conflict_detector import detect_conflicts
 from .framework_objects import FRAMEWORK_OWNED_OBJECTS, is_schema_placement_allowed
 from .merger import merge_effective_snapshot
@@ -215,13 +216,10 @@ def _build_plan_impl(
     # declared MCP endpoint, never imported into the platform). Vendored
     # third-party trees and bytecode caches are not capsule-authored code and
     # are excluded from the scan.
-    _PY_SCAN_EXCLUDES = {".venv", "venv", "node_modules", "__pycache__", ".git", "dist", "build"}
     for pkg in ordered_pkgs:
         root = Path(pkg.root_dir)
-        for py_file in root.rglob("*.py"):
+        for py_file in (p for p in payload_files(root) if p.suffix == ".py"):
             rel_parts = py_file.relative_to(root).parts
-            if any(part in _PY_SCAN_EXCLUDES for part in rel_parts):
-                continue
             hard.append(
                 Conflict(
                     severity="ERROR",

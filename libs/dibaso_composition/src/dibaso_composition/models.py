@@ -85,18 +85,6 @@ class ExtensionPackage:
     signature: str | None = None
     artifact_checksums: Mapping[str, str] = field(default_factory=dict)
 
-    def all_dependency_edges(self) -> tuple[DependencyEdge, ...]:
-        """Every declared edge, including conflicts_with normalised in."""
-        return (
-            *self.depends,
-            *self.pre_depends,
-            *self.recommends,
-            *self.suggests,
-            *self.enhances,
-            *self.breaks,
-            *self.replaces,
-        )
-
 
 @dataclass(slots=True)
 class ExtensionBundle:

@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import json
-
 import pytest
 from dibaso_composition.authoring import (
     AuthoringIdentity,
@@ -12,7 +10,6 @@ from dibaso_composition.authoring import (
     ToolBoundaryViolation,
     build_evidence,
 )
-from dibaso_composition.authoring.evidence import write_evidence
 
 
 def test_authoring_identity_must_be_agent() -> None:
@@ -78,24 +75,3 @@ def test_evidence_contains_required_fields(tmp_path) -> None:
     assert d["changed_files"]["extension.manifest.json"].startswith("sha256:")
     assert d["generated_tests"] == ["tests/cases.json"]
     assert d["known_limitations"] == ["no migration backfill"]
-
-
-def test_write_evidence_roundtrips_and_excludes_itself(tmp_path) -> None:
-    ws = DraftWorkspace(tmp_path / "draft")
-    ws.write_text("extension.manifest.json", '{"extension_id":"x"}')
-    ident = AuthoringIdentity(principal_id="a1", model_alias="m", provider_alias="p")
-    ev = build_evidence(
-        workspace=ws,
-        identity=ident,
-        prompt="x",
-        tool_list=["pytest"],
-        generated_tests=[],
-        validation_outputs=[],
-        known_limitations=[],
-    )
-    write_evidence(ws, ev)
-    assert "evidence.json" in ws.list_files()
-    loaded = json.loads(ws.read_text("evidence.json"))
-    # The evidence file must not list itself as a changed file.
-    assert "evidence.json" not in loaded["changed_files"]
-    assert loaded["prompt_hash"] == ev.prompt_hash

@@ -63,8 +63,8 @@ A capsule is an immutable, digest-addressed tarball bundling the payload
 (manifest + declarative artifacts), a **CycloneDX SBOM** (`syft`), a **SLSA-style
 provenance** attestation, the **admission verdict**, the **preview evidence**, and
 a detached **cosign signature**. Signing/verification uses the real `cosign`
-binary; the internal ed25519 signer is offline-dev-only behind
-`DIBASO_EXTENSION_DEV_MODE=1` and is **never** accepted in production.
+binary; an unsigned capsule is accepted only outside production with
+`DIBASO_EXTENSION_DEV_MODE=1`, **never** in production.
 
 The verifier (`verify_capsule`) is the production gate. It requires: the payload
 digest matches `provenance.artifact_digest`, the SBOM is present, the admission

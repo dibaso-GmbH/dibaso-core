@@ -20,7 +20,7 @@ back to a deterministic minimal CycloneDX document.
 
 from __future__ import annotations
 
-from .capsule import build_capsule, compute_digest
+from .capsule import build_capsule
 from .contract import CapsuleArtifact, Provenance, VerificationResult
 from .cosign_signer import (
     cosign_available,
@@ -37,7 +37,6 @@ __all__ = [
     "Provenance",
     "VerificationResult",
     "build_capsule",
-    "compute_digest",
     "build_provenance",
     "generate_sbom",
     "syft_available",

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import hashlib
-import json
 from collections.abc import Mapping, Sequence
 from typing import Any
 
@@ -46,10 +45,3 @@ def build_evidence(
         known_limitations=tuple(known_limitations),
         authoring_principal_id=identity.principal_id,
     )
-
-
-def write_evidence(workspace: DraftWorkspace, evidence: Evidence) -> str:
-    """Serialize ``evidence`` into ``evidence.json`` inside the workspace."""
-    payload = json.dumps(evidence.to_dict(), sort_keys=True, indent=2)
-    workspace.write_text("evidence.json", payload + "\n")
-    return payload

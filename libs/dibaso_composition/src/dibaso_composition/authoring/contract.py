@@ -86,6 +86,3 @@ class CapsuleDraft:
     workspace_root: str
     files: tuple[str, ...]  # workspace-relative paths
     evidence: Evidence
-
-    def has_evidence(self) -> bool:
-        return "evidence.json" in self.files

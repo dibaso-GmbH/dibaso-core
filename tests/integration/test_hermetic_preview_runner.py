@@ -30,7 +30,12 @@ async def test_preview_disposable_schema_and_tenant_lifecycle(pg_env):
 
         seeded = await runner.seed_synthetic_parties(3)
         assert seeded == 3
-        assert await runner.count_tenant_parties() == 3
+        assert (
+            await conn.fetchval(
+                "SELECT count(*)::int FROM mdm.party WHERE tenant_id = $1::uuid", runner.tenant_id
+            )
+            == 3
+        )
 
         await runner.teardown()
 
