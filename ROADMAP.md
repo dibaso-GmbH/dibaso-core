@@ -1,17 +1,18 @@
 # ROADMAP
 
-**Last updated:** 2026-05-29  
+**Last updated:** 2026-12-09  
 **Repository baseline:** `dibaso-core v0.2.3`
 
 This roadmap is the **current source of truth** for implementation phases in the public `dibaso-core` repository.
 
 ## Strategic North Star
 
-dibaso-core is being built toward one clear production goal: a business application platform where AI agents can write extensions and tests without breaking production.
+The north star, its measure and the current status are defined once, in [README.md](README.md#north-star): a company changes its business software in hours instead of a consulting project, and no change or upgrade breaks production.
 
-That means extension authoring can be assisted or performed by agents, but production activation must remain deterministic, governed, observable, and reversible. The platform must require manifest validation, ownership isolation, SQL/RLS safety checks, policy-as-code admission, hermetic preview environments, required-mode e2e scenarios, platform-owned conformance tests, provenance/signatures, staged activation, quarantine, and rollback before any AI-authored extension can affect a tenant.
+Work is steered on two tracks:
 
-The active plan that carried this north star, [_devel/archive/165_extension_package_model_and_i18n_completion.yaml](_devel/archive/165_extension_package_model_and_i18n_completion.yaml), has been completed and archived. It superseded the archived frontend i18n, enterprise multilingual architecture, extension capsule migration, and runtime merge plans, consolidating them into one production-safety track for AI-authored extensions. The implemented pipeline is documented in [docs/development/extension-authoring.md](docs/development/extension-authoring.md).
+- **The loop:** a plain-language request becomes an agent-authored extension, deterministic gates decide, and it goes live in a tenant. Phase 0 carries it; the open steps are phase C of [_devel/195_mission_realignment.yaml](_devel/195_mission_realignment.yaml).
+- **Business content:** domains that run a real process end to end on the platform. The first is party and address identity ([_devel/192_address_identity.yaml](_devel/192_address_identity.yaml)); see "Business content" below.
 
 > The current repository state is the **baseline** for all future work. Historical Phase 0 (Foundation and packaging) and Phase 1 (Headless deterministic core + MCP MVP) are complete and archived in `docs/history/`. Active phases below start from what is not yet finished.
 
@@ -73,16 +74,18 @@ Scope:
 - Query catalog: compiled snapshot-aware read contracts, column/relationship introspection, YAML specs, join-safety validation, CLI tooling; compiled and stored but not yet used at runtime
 
 **Remaining gaps**
+- the loop is not closed: the live activation path (`POST /v1/extensions/activate`) runs admission, the artifact check, the approval workflow, migrations and snapshot publication; nothing builds or signs a capsule, so production denies every activation and development needs `DIBASO_EXTENSION_DEV_MODE=1`; the authoring boundary, hermetic preview runner, promotion test gate, canary/quarantine controls and per-tenant snapshot service are tested libraries that this path does not call yet, and no agent authors an extension from a request (plan 195, phase C)
 - dynamic filter DSL is not complete
 - query-catalog adoption in remaining extensions
 
-The production-safety gates for AI-authored extensions are now implemented end to end: agent authoring contract, policy-as-code admission (OPA/Rego), hermetic preview runner, capsule artifact verifier (cosign + SBOM + provenance), promotion lifecycle with canary/quarantine/rollback, per-tenant snapshot-scoped worker consistency, and an agentic red-team suite. See [docs/development/extension-authoring.md](docs/development/extension-authoring.md).
+Status per pipeline step: [docs/development/extension-authoring.md](docs/development/extension-authoring.md).
 
 **Change log**
 - **2026-03-19:** Started based on the implemented composition framework, extension examples, and dynamic UI shell.
 - **2026-03-25:** Renumbered from historical Phase 2 to Phase 0 during roadmap baseline reset.
 - **2026-05-29:** North star clarified: Phase 0 is the production safety lane for AI-authored extensions.
 - **2026-05-30:** Production-safety gates (authoring boundary, admission, preview, artifact verifier, lifecycle, snapshot consistency, red-team) implemented and tested; the consolidating plan was archived.
+- **2026-12-09:** Status corrected: the gates are tested libraries, and only admission and the approval workflow are in the live activation path (plan 195).
 
 ---
 
@@ -172,8 +175,10 @@ The Phase 1.5 module shipped a deterministic DAG engine but `AgentToolExecutor` 
 - Tests: `tests/unit/test_ai_step_executor.py` (4 tests, mock-backed) and `tests/integration/test_ai_step_executor_onprem.py` (2 tests, gated by `DIBASO_AI_LIVE=1`)
 - Live verification against on-prem vLLM serving `cyankiwi/Mistral-Small-4-119B-2603-AWQ-4bit` — both unstructured smoke and structured JSON-Schema extraction pass
 
+**Delivered since**
+- Bounded tool-calling loop in `libs/dibaso_workflows/executors/agent_tool.py` with a tool registry; example `examples/workflows/agentic_research.yaml`
+
 **Remaining (planned, not yet started)**
-- Tool-calling loop in `AgentToolExecutor` (still a placeholder)
 - Additional typed AI primitives: `ai_extract`, `ai_classify`, `ai_summarize`, `ai_judge`
 - RAG node `ai_retrieve` over `pgvector`
 - Prompt registry (Jinja2 templates content-addressed; hash folded into `definition_hash`)
@@ -220,9 +225,31 @@ Scope:
 
 ---
 
+### Business content — Party and address identity
+**Status:** 🟡 In progress
+**Plan:** [_devel/192_address_identity.yaml](_devel/192_address_identity.yaml)
+
+The first business domain built for real use instead of as a demo: one party and one location per real-world person, company and address.
+
+**Delivered (as of 2026-12-09)**
+- phonetic tier for given names in duplicate scoring (`libs/dibaso_examples/src/dibaso_examples/match_scoring.py`)
+- `libs/dibaso_address` — country-pluggable reference-address resolver: source interface (sample / open / licensed), import job, resolver, `address_ref` on `mdm.location`
+- providers for Switzerland, Austria, France and Czechia on sample data with switchable open sources; Germany on a synthetic mock of a licensed source
+
+**Remaining**
+- Germany against the licensed file
+- backfill of existing locations with steward merge reviews
+- optional AI alias proposals approved by a steward
+- move the domain out of `dibaso_examples` into a named domain package (plan 195, phase D)
+
+**Change log**
+- **2026-12-09:** Added to the roadmap (plan 195); the work started 2026-12-03.
+
+---
+
 ### Phase 3 — Semantic Foundation  
 **Status:** ⚪ Planned  
-**Planning artifact:** `_devel/007_semantic_core_foundation_roadmap.yaml`
+**Planning artifact:** `_devel/090_semantic_core_foundation_roadmap.yaml`
 
 Scope:
 - TBox/ontology registry backed by PostgreSQL, authorable in LinkML YAML
@@ -253,7 +280,7 @@ Scope:
 
 **Current state (as of 2026-03-25)**
 - `enterprise_core_gateway` is a gateway/facade, not a RAG engine
-- job_worker runs a heartbeat loop only (no job runner)
+- job_worker runs workflow, collaboration and reference-address loops; none of them is semantic (checked 2026-12-09)
 - no semantic code, no `ontologies/` directory, no `docs/semantic/`, no `semantic.*` DB schema
 - semantic core is **deferred** (`implementation_status: planned_only`) — no code exists in the repo
 
@@ -303,7 +330,7 @@ Scope:
 
 **Current state (as of 2026-03-25)**
 - `semantic.same_as` table is planned in Phase 3 as a placeholder
-- no entity-resolution logic exists yet
+- no golden-record clustering exists yet; deterministic duplicate scoring and address identity are built outside the Semantic Engine, see "Business content" above (checked 2026-12-09)
 
 **Change log**
 - **2026-03-20:** Originally added as Phase 4.5.
@@ -365,6 +392,6 @@ If you are changing:
 - observability/AI runtime → also read `docs/architecture/observability_ai_runtime.md`
 - UI shell → also read `docs/architecture/ui_shell_spec.md` and `docs/architecture/ui_flow_spec.md`
 - external service boundaries → also read `docs/architecture/external_services.md` and `docs/architecture/enterprise_core_integration.md`
-- semantic engine → also read `_devel/007_semantic_core_foundation_roadmap.yaml` and `docs/semantic/` (once created)
+- semantic engine → also read `_devel/090_semantic_core_foundation_roadmap.yaml` and `docs/semantic/` (once created)
 
 ---

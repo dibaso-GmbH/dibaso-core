@@ -1,6 +1,6 @@
 # Extension authoring → activation pipeline
 
-> **Audience:** Contributors, integrators, AI agents | **Last reviewed:** 2026-05-30
+> **Audience:** Contributors, integrators, AI agents | **Last reviewed:** 2026-12-09
 
 This document describes how an extension capsule travels from an AI-authored
 draft to a tenant-scoped production activation, and the deterministic gates it
@@ -10,6 +10,24 @@ must clear along the way. The guiding invariant is:
 
 Agent output is treated as untrusted input until it has been validated, tested
 in a hermetic preview, signed, scoped, and approved.
+
+## Status of each step (2026-12-09)
+
+The sections below describe each component as built. The only live entry,
+`POST /v1/extensions/activate`, does not call all of them yet:
+
+| Step | In the live activation path |
+| --- | --- |
+| 1. Agent authoring boundary | No. Library with unit tests; no agent authors an extension yet. The `from-prompt` example routes return prepared previews of three example extensions without calling a model. |
+| 2. Policy-as-code admission | Yes. |
+| 3. Hermetic preview | No. The run input carries `preview.passed` = "the plan has no hard conflicts"; `HermeticPreviewRunner` runs only in its integration test. |
+| 4. Trusted capsule artifact | Partly. The verify gate runs, but nothing builds or signs a capsule. In production (`DIBASO_ENV`) admission therefore denies every activation; outside production the gate passes without a capsule only with `DIBASO_EXTENSION_DEV_MODE=1` (`unpackaged_dev_activation`). |
+| 5. Promotion lifecycle | Partly. State transitions, migrations and snapshot publication run; the test suite at promotion is skipped (no suite runner), and canary scoping and health-based quarantine have no caller. |
+| 5a. Approval pipeline | Yes. |
+| 6. Per-tenant snapshot consistency | No. `SnapshotService` has no caller. |
+
+Closing these gaps is phase C of
+[_devel/195_mission_realignment.yaml](../../_devel/195_mission_realignment.yaml).
 
 ## Pipeline overview
 
