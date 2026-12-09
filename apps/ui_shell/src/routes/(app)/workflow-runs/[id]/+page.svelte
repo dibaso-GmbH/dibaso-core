@@ -25,7 +25,9 @@
 	<p class="error">{error}</p>
 {/if}
 
-{#if data.run}
+{#if data.failed}
+	<p class="error">{$t('common.state.failed_to_load')}</p>
+{:else if data.run}
 	<section>
 		<h2>{data.run.slug} v{data.run.version}</h2>
 		<dl>

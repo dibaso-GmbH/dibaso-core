@@ -1,9 +1,11 @@
 // @vitest-environment happy-dom
-// BUG-11: workflow pages load through the core-api bridge and act through the /api/backend proxy.
+// BUG-11: workflow pages load through the core-api bridge and act through the /api/backend proxy; plan 180: a failed run load is not reported as not found.
 
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 
+import { catalog } from './_catalog';
+import { hydrateI18n } from '$lib/stores/i18n';
 import { load as loadWorkflows } from '../../src/routes/(app)/workflows/+page.server';
 import { load as loadRun } from '../../src/routes/(app)/workflow-runs/[id]/+page.server';
 import RunPage from '../../src/routes/(app)/workflow-runs/[id]/+page.svelte';
@@ -16,6 +18,8 @@ function serverEvent(params: Record<string, string> = {}) {
   const fetch = vi.fn<typeof globalThis.fetch>(async () => json({ run: { run_id: 'r1' }, tasks: [], events: [] }));
   return { fetch, params, locals: { backendAuthHeaders: { 'x-dibaso-tenant-id': 't1' } } };
 }
+
+beforeAll(() => hydrateI18n({ locale: 'en-US', bundle: catalog('en') }));
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -36,6 +40,19 @@ describe('BUG-11 workflow pages', () => {
     const data = await loadRun(event as never);
     expect(event.fetch.mock.calls[0][0]).toMatch(/^https?:\/\/[^/]+\/v1\/workflow-runs\/r1$/);
     expect(data).toMatchObject({ run: { run_id: 'r1' } });
+  });
+
+  it.each([
+    [404, false, 'workflow.run.not_found'],
+    [500, true, 'common.state.failed_to_load']
+  ])('run load on HTTP %i sets failed=%s and the page shows %s', async (status, failed, key) => {
+    const event = { ...serverEvent({ id: 'r1' }), fetch: vi.fn(async () => new Response('', { status })) };
+    const data = await loadRun(event as never);
+    expect(data).toMatchObject({ run: null, failed });
+    const target = document.body.appendChild(document.createElement('div'));
+    const page = mount(RunPage, { target, props: { data } as never });
+    expect(target.textContent).toContain(catalog('en')[key]);
+    unmount(page);
   });
 
   it('list page has no link to the non-existent runs route', () => {
