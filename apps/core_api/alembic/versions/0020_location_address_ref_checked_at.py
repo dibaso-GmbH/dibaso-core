@@ -1,7 +1,7 @@
 """mdm.location.address_ref_checked_at (plan 192 P5)
 
 Revision ID: 0020
-Revises: 0019
+Revises: 0018
 Create Date: 2026-12-09
 
 When the address-ref backfill last checked a location; a location without a ref, or with a retired
