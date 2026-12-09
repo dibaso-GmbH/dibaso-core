@@ -57,35 +57,24 @@ keycloak_url              = "http://keycloak:8080"
 keycloak_realm            = "dibaso"
 keycloak_client_id        = "dibaso-local"
 keycloak_verify_audience  = "true"
+# keycloak_admin_realm    = "master"         # Realm of the admin client; defaults to keycloak_realm
+keycloak_admin_client_id  = ""               # client_credentials client for e-mail/password actions
+keycloak_admin_client_secret = ""            # Use env var in production
+keycloak_action_link_ttl  = "3600"           # Lifetime of e-mailed action links in seconds
 
 # ---------------------------------------------------------------------------
 # Garage (S3-compatible object storage)
 # ---------------------------------------------------------------------------
 [garage]
-garage_endpoint   = "http://garage:3900"
 garage_access_key = "GK0123456789abcdef01234567"  # Use env var in production
 garage_secret_key = ""                             # Use env var in production
 garage_bucket     = "dibaso-artifacts"
-garage_region     = "garage"
 
 # ---------------------------------------------------------------------------
 # Internal service URLs (backend-to-backend)
 # ---------------------------------------------------------------------------
 [services]
-core_api_url        = "http://core-api:8010"
-agent_api_url       = "http://agent-api:8020"
-mcp_server_url      = "http://mcp-server:8030"
 dibaso_api_base_url = "http://core-api:8010"
-
-# ---------------------------------------------------------------------------
-# Public HTTPS URLs (browser-facing)
-# ---------------------------------------------------------------------------
-[public_urls]
-dibaso_public_ui_url        = "https://app.dibaso.test"
-dibaso_public_auth_url      = "https://auth.dibaso.test"
-dibaso_public_core_api_url  = "https://api.dibaso.test"
-dibaso_public_agent_api_url = "https://agent.dibaso.test"
-dibaso_public_mcp_url       = "https://mcp.dibaso.test"
 
 # ---------------------------------------------------------------------------
 # OpenTelemetry
@@ -114,7 +103,7 @@ dibaso_trusted_proxy_ips       = "*"         # Comma-separated or "*" for all
 dibaso_enforce_https_redirect  = "false"     # Enable in production with TLS
 dibaso_allowed_hosts           = ""          # Comma-separated allowed host headers
 dibaso_heartbeat_seconds       = "15"
-tls_mode                       = "static"   # static | acme
+tls_mode                       = "static"   # static | dynamic
 dibaso_domain                  = "dibaso.test"
 
 # ---------------------------------------------------------------------------

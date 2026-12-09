@@ -1,4 +1,4 @@
-from __future__ import annotations
+"""Gated /v1/ai/demo routes: chat and NDJSON stream through AIRuntimeService, optionally against the testkit vLLM mock."""
 
 import json
 import os

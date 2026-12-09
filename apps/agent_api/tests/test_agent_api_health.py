@@ -1,4 +1,4 @@
-from __future__ import annotations
+"""agent_api /health answers without a database."""
 
 import httpx
 import pytest

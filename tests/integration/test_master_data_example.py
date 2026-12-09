@@ -1,7 +1,7 @@
 import uuid
 
 import pytest
-from core_api.master_data_example import create_or_merge_contact
+from dibaso_examples.master_data import create_or_merge_contact
 
 
 @pytest.mark.integration
