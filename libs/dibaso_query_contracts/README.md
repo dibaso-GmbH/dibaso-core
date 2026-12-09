@@ -33,5 +33,5 @@ spec = QuerySpec(
 
 ## Related docs
 
-- `libs/dibaso_query_catalog/README.md` — catalog compiler and runtime loader
+- `libs/dibaso_query_catalog/README.md` — catalog compiler
 - `libs/dibaso_query_introspection/README.md` — metadata scanning

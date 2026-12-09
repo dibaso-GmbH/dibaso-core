@@ -71,7 +71,7 @@ Scope:
 - SvelteKit dynamic UI shell with metadata-driven list/card rendering
 - Activation runner: migrations, test gate, snapshot publishing, state transitions (PENDING_REVIEW → APPLYING → ACTIVE/FAILED)
 - Activation observability: spans, Prometheus metrics, structured logging
-- Query catalog: compiled snapshot-aware read contracts, column/relationship introspection, YAML specs, join-safety validation, runtime loader with SHA-256 integrity, CLI tooling
+- Query catalog: compiled snapshot-aware read contracts, column/relationship introspection, YAML specs, join-safety validation, CLI tooling; compiled and stored but not yet used at runtime
 
 **Remaining gaps**
 - the loop is not closed: the live activation path (`POST /v1/extensions/activate`) runs admission, the approval workflow, migrations and snapshot publication; the authoring boundary, hermetic preview runner, capsule artifact verifier, promotion test gate, canary/quarantine controls and per-tenant snapshot service are tested libraries that this path does not call yet, and no agent authors an extension from a request (plan 195, phase C)

@@ -1,8 +1,8 @@
 <!-- Delete dialog: one preview request (cascade impact, blockers), then a typed confirmation and a single or batch delete with the preview's ETags and token. -->
 <script lang="ts">
   import type { DeletePreview } from '@dibaso/ui-contracts';
-  import { apiPost, apiDelete } from '$lib/api/client';
-  import { t } from '$lib/stores/i18n';
+  import { apiPost, apiDelete } from '#lib/api/client.ts';
+  import { t } from '#lib/stores/i18n.ts';
 
   let { entity, selectedRows, onClose, onDeleted }: {
     entity: string;

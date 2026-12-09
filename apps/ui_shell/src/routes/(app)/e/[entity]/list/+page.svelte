@@ -1,11 +1,12 @@
 <script lang="ts">
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { GridRenderer } from '@dibaso/grid';
-  import { apiPost } from '$lib/api/client';
+  import { apiPost } from '#lib/api/client.ts';
   import { goto } from '$app/navigation';
+  import { resolve } from '$app/paths';
   import { resolveLabel } from '@dibaso/ui-renderer';
-  import DeleteDialog from '$lib/ui/DeleteDialog.svelte';
-  import { t } from '$lib/stores/i18n';
+  import DeleteDialog from '#lib/ui/DeleteDialog.svelte';
+  import { t } from '#lib/stores/i18n.ts';
 
   let { data } = $props();
   const queryClient = useQueryClient();
@@ -17,7 +18,7 @@
 
   const initialData = data.initialData as ListResponse;
 
-  const listQuery = createQuery<ListResponse>({
+  const listQuery = createQuery<ListResponse>(() => ({
     queryKey: ['ui-list', data.entity, data.listViewSchema.viewKey],
     queryFn: async () =>
       apiPost(`/v1/ui/data/${data.entity}/list`, {
@@ -28,39 +29,30 @@
         quickFilter: ''
       }) as Promise<ListResponse>,
     initialData
-  });
+  }));
 
-  const rows = $derived($listQuery.data?.rows ?? initialData?.rows ?? []);
+  const rows = $derived(listQuery.data?.rows ?? initialData?.rows ?? []);
 
   let selectedRows: Record<string, unknown>[] = $state([]);
   let showDeleteDialog = $state(false);
 
-  async function persistState(state: unknown) {
-    await apiPost(`/v1/ui/preferences/${data.entity}/default`, {
-      entity: data.entity,
-      viewKey: 'default',
-      filters: state && typeof state === 'object' ? (state as any).filterModel : undefined,
-      sort: state && typeof state === 'object' ? (state as any).sortModel : undefined
-    });
+  async function persistState({ filterModel, sortModel }: { filterModel: unknown; sortModel: unknown }) {
+    await apiPost(`/v1/ui/preferences/${data.entity}/default`, { entity: data.entity, viewKey: 'default', filters: filterModel, sort: sortModel });
   }
 
   function toggleMode() {
-    const next = data.mode === 'edit' ? 'view' : 'edit';
-    const url = next === 'edit'
-      ? `/e/${data.entity}/list?mode=edit`
-      : `/e/${data.entity}/list`;
-    goto(url, { invalidateAll: true });
+    goto(data.mode === 'edit' ? resolve(`e/${data.entity}/list`) : resolve(`e/${data.entity}/list?mode=edit`), { refreshAll: true });
   }
 
   function gotoCard(pk: string) {
-    goto(`/e/${data.entity}/${encodeURIComponent(pk)}`);
+    goto(resolve(`e/${data.entity}/${encodeURIComponent(pk)}`));
   }
 
   function onDeleted() {
     showDeleteDialog = false;
     selectedRows = [];
     queryClient.invalidateQueries({ queryKey: ['ui-list', data.entity] });
-    goto(`/e/${data.entity}/list${data.mode === 'edit' ? '?mode=edit' : ''}`, { invalidateAll: true });
+    goto(resolve(`e/${data.entity}/list${data.mode === 'edit' ? '?mode=edit' : ''}`), { refreshAll: true });
   }
 </script>
 
@@ -87,7 +79,7 @@
     <button type="button" data-testid="toggle-mode" onclick={toggleMode}>
       {data.mode === 'edit' ? $t('ui.action.done_editing') : $t('ui.action.edit_list')}
     </button>
-    <button type="button" data-testid="create-new" onclick={() => goto(`/e/${data.entity}/new`)}>{$t('ui.action.new')}</button>
+    <button type="button" data-testid="create-new" onclick={() => goto(resolve(`e/${data.entity}/new`))}>{$t('ui.action.new')}</button>
   </div>
 </header>
 

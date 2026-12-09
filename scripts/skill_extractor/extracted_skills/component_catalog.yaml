@@ -227,7 +227,7 @@
   component_type: infra
   path: infra/garage
   purpose: '**Audience:** operators, developers, and AI agents **Last reviewed:**
-    2026-05-28'
+    2026-12-09'
   implementation_scope: public_framework
   implementation_status: implemented
   phase: phase_0
@@ -405,7 +405,7 @@
 - component_id: libs/dibaso_query_catalog
   component_type: lib
   path: libs/dibaso_query_catalog
-  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-12-09'
   implementation_scope: public_framework
   implementation_status: implemented
   phase: phase_2

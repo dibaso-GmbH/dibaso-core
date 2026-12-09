@@ -8,6 +8,7 @@ fn mask(value: Value, mode: &str, preview: usize) -> Value {
     }
     let text = match value {
         Value::String(s) => s,
+        Value::Bool(b) => if b { "True" } else { "False" }.to_string(),
         other => other.to_string(),
     };
     let len = text.chars().count();
@@ -73,5 +74,22 @@ mod tests {
             redact_json(r#"{"password":[1]}"#, &keys, "drop", 4).unwrap(),
             r#"{"password":"[REDACTED]"}"#
         );
+    }
+
+    #[test]
+    fn masks_numbers_and_booleans_as_python_str_does() {
+        let keys = ["token".to_string()];
+        for (value, masked) in [
+            ("false", "\"Fals…****\""),
+            ("true", "\"****\""),
+            ("1e-07", "\"1e-0…****\""),
+            ("18446744073709551616", "\"1844…****************\""),
+        ] {
+            assert_eq!(
+                redact_json(&format!(r#"{{"token":{value}}}"#), &keys, "mask", 4).unwrap(),
+                format!(r#"{{"token":{masked}}}"#),
+                "{value}"
+            );
+        }
     }
 }

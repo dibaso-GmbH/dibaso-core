@@ -1,11 +1,11 @@
 # infra/garage
 
 **Audience:** operators, developers, and AI agents
-**Last reviewed:** 2026-05-28
+**Last reviewed:** 2026-12-09
 
 ## Purpose
 
-Garage (S3-compatible object storage) configuration for local and on-prem development. Garage serves as the framework's object-storage abstraction layer for artifacts, evidence, and reports.
+Garage (S3-compatible object storage) configuration for local and on-prem development. Garage is the planned object-storage layer for artifacts, evidence, and reports; no service uses it yet.
 
 ## Key files
 
@@ -17,14 +17,14 @@ Garage (S3-compatible object storage) configuration for local and on-prem develo
 
 ## Role in framework
 
-Garage provides S3-compatible blob storage used by backend services for:
+Planned uses of Garage's S3-compatible blob storage:
 - **Artifact storage** — release packages, extension bundles
 - **Evidence/report storage** — audit trails, activation evidence, HITL decision records
 - **General object storage** — any service that needs to persist binary or large document data
 
 ## Current maturity
 
-Garage is a **core** infrastructure dependency — it is started in the basic compose profile and used by backend services. The integration is functional for local development but production hardening (replication, backup, access policies) is out of scope for the current milestone.
+Garage is **planned**: no code in `apps/` or `libs/` stores or reads objects yet. It starts only with `docker compose -f compose/docker-compose.yml --profile storage up -d` and no other service waits for it. Production hardening (replication, backup, access policies) is out of scope for the current milestone.
 
 ## Runtime defaults (local compose)
 
@@ -38,7 +38,7 @@ cluster-specific RPC/public address planning).
 
 ## Automatic bootstrap in compose
 
-Local compose startup includes a one-shot `garage-bootstrap` service that:
+The `storage` compose profile includes a one-shot `garage-bootstrap` service that:
 - waits for Garage health,
 - initializes single-node layout when no node role exists (`layout assign` + `layout apply --version 1`),
 - imports a deterministic S3 access key via `garage key import` (if missing),

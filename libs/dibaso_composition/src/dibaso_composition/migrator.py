@@ -1,6 +1,5 @@
-from __future__ import annotations
+"""Applies an activation's migration SQL once per extension version, failing on checksum drift."""
 
-import hashlib
 import logging
 from typing import Any
 
@@ -8,40 +7,9 @@ from dibaso_common.errors import AppError
 from dibaso_common.observability import log_call
 from dibaso_common.optional_deps import asyncpg
 
+from .signing import text_checksum
+
 logger = logging.getLogger(__name__)
-
-
-def classify_sql_migration(sql_text: str) -> str:
-    s = sql_text.upper()
-    if any(
-        tok in s
-        for tok in [
-            " DROP ",
-            "DROP COLUMN",
-            "DROP TABLE",
-            "ALTER COLUMN",
-            "RENAME COLUMN",
-            "DELETE FROM",
-            "TRUNCATE ",
-        ]
-    ):
-        return "DESTRUCTIVE"
-    if "ADD COLUMN" in s or "CREATE TABLE" in s or "CREATE INDEX" in s:
-        return "ADDITIVE_SAFE"
-    return "MANUAL"
-
-
-def _checksum(sql_text: str) -> str:
-    return hashlib.sha256(sql_text.encode()).hexdigest()
-
-
-def build_migration_plan(items: list[dict[str, Any]]) -> dict[str, Any]:
-    classes = [i["classification"] for i in items]
-    additive_only = all(c == "ADDITIVE_SAFE" for c in classes) if classes else True
-    return {
-        "items": items,
-        "zero_downtime_eligible": additive_only,
-    }
 
 
 async def _check_migration_state(
@@ -51,11 +19,6 @@ async def _check_migration_state(
     migration_id: str,
     checksum: str,
 ) -> str | None:
-    """Check if a migration was already applied.
-
-    Returns:
-        None if not applied, "skip" if same checksum, raises ValueError if drift.
-    """
     row = await conn.fetchrow(
         """SELECT checksum FROM platform.extension_migration_state
            WHERE extension_id = $1 AND extension_version = $2 AND migration_id = $3""",
@@ -87,7 +50,6 @@ async def _record_migration(
     checksum: str,
     plan_id: str | None = None,
 ) -> None:
-    """Record a successfully applied migration in extension_migration_state."""
     await conn.execute(
         """INSERT INTO platform.extension_migration_state
            (extension_id, extension_version, migration_id, checksum, applied_by_plan_id, status)
@@ -108,20 +70,7 @@ async def execute_migration_plan(
     sql_loader: dict[str, str] | None = None,
     plan_id: str | None = None,
 ) -> dict[str, Any]:
-    """Execute the migrations described in a migration plan.
-
-    Args:
-        conn: An asyncpg connection (should be inside a transaction).
-        migration_plan: The migration plan dict from ActivationPlan.migration_plan.
-        sql_loader: Optional mapping of file paths to SQL text.  When provided,
-            SQL is looked up here instead of from the filesystem.  This is used
-            in integration tests and by the activation runner which pre-loads SQL.
-        plan_id: Optional activation plan ID for audit tracking.
-
-    Returns:
-        A dict with ``executed`` (count), ``items`` (per-item results), and
-        ``success`` (bool).
-    """
+    """Execute the migrations described in a migration plan."""
     items = migration_plan.get("items", [])
     results: list[dict[str, Any]] = []
     for item in items:
@@ -131,8 +80,8 @@ async def execute_migration_plan(
         ext_ver = item.get("extension_version", "")
         migration_id = item.get("migration_id", file_path)
 
-        if sql_loader and file_path in sql_loader:
-            sql_text = sql_loader[file_path]
+        if sql_loader and f"{ext_id}/{file_path}" in sql_loader:
+            sql_text = sql_loader[f"{ext_id}/{file_path}"]
         else:
             logger.warning(
                 "migration_skip_no_sql",
@@ -148,8 +97,7 @@ async def execute_migration_plan(
             )
             continue
 
-        # Idempotency check via extension_migration_state
-        cs = _checksum(sql_text)
+        cs = text_checksum(sql_text)
         state = await _check_migration_state(conn, ext_id, ext_ver, migration_id, cs)
         if state == "skip":
             logger.info(

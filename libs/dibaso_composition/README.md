@@ -15,7 +15,7 @@
 - create and persist activation plans
 
 ## Current scope
-This package implements planning, merging, persistence, activation recording, **and full activation execution** (Phase 2). The activation runner executes Alembic migrations, gates on test suite results, publishes runtime snapshots, and tracks activation state transitions (PENDING_REVIEW → APPLYING → ACTIVE/FAILED).
+This package implements planning, merging, persistence, activation recording and activation execution. `POST /v1/extensions/activate` starts the `extension-approval` workflow (`examples/workflows/extension_approval.yaml`): static admission, preview gate, artifact verification, human approval, `stage` (IN_APPROVAL → STAGED) and `promote` (STAGED → APPLYING → ACTIVE/FAILED). `promote` runs the bundle's extension SQL migrations from the plan (`plan.migration_sql`) and publishes the runtime snapshot. No extension test suite runs in `promote`: `execute_activation` gates on a `suite_runner` only when a caller passes one, and reports `tests_passed: null` otherwise. Unpackaged (no capsule tarball) activations pass artifact verification only with `DIBASO_EXTENSION_DEV_MODE=1` outside production.
 
 ## Key modules
 - `registry.py` — extension/bundle discovery
@@ -24,7 +24,7 @@ This package implements planning, merging, persistence, activation recording, **
 - `planner.py` — dependency resolution and ordering
 - `merger.py` — effective snapshot merging
 - `activator.py` — plan building, activation recording, and **execution orchestration**
-- `migrator.py` — SQL classification and **execution**
+- `migrator.py` — migration **execution** (classification lives in `sql_classifier.py`)
 - `snapshot.py` — hashing and **runtime publication**
 
 ## Related docs

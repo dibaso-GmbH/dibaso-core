@@ -1,12 +1,8 @@
 """Preview runner contracts (plan 165 G2)."""
 
-from __future__ import annotations
-
 from dataclasses import dataclass, field
 from typing import Any
 
-# Scenario statuses. A SKIPPED scenario for a *selected* extension is a
-# promotion failure in required-mode (see :mod:`required_mode`).
 PASSED = "PASSED"
 FAILED = "FAILED"
 SKIPPED = "SKIPPED"
@@ -32,11 +28,7 @@ class ScenarioResult:
 
 @dataclass(slots=True)
 class PreviewEvidence:
-    """Structured evidence emitted by a hermetic preview run.
-
-    Serialised to ``preview_evidence.json`` and embedded into the capsule so
-    the production verifier can confirm a preview actually happened.
-    """
+    """Structured evidence emitted by a hermetic preview run."""
 
     run_id: str
     schema_name: str

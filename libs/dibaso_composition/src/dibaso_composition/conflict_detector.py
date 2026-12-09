@@ -1,14 +1,8 @@
-from __future__ import annotations
+"""Hard and soft conflicts between the artifacts of the selected packages."""
 
-import json
-from pathlib import Path
 from typing import Any
 
 from .models import Conflict, ExtensionPackage
-
-
-def _load_json(root: str, relpath: str) -> dict[str, Any]:
-    return json.loads((Path(root) / relpath).read_text())
 
 
 def _is_field_definition_patch(data: dict[str, Any]) -> bool:
@@ -27,7 +21,6 @@ def detect_conflicts(packages: list[ExtensionPackage]) -> tuple[list[Conflict], 
 
     pkg_map = {p.extension_id: p for p in packages}
 
-    # Declared conflicts
     selected = set(pkg_map)
     for pkg in packages:
         for c in pkg.conflicts_with:
@@ -42,9 +35,8 @@ def detect_conflicts(packages: list[ExtensionPackage]) -> tuple[list[Conflict], 
                 )
 
     for pkg in packages:
-        # metadata patches
         for rel in pkg.artifacts.get("metadata_patches", []):
-            data = _load_json(pkg.root_dir, rel)
+            data = pkg.artifact_json(rel)
             if _is_field_definition_patch(data):
                 key = (data.get("entity_key", ""), data["field_key"])
                 sig = (
@@ -78,18 +70,16 @@ def detect_conflicts(packages: list[ExtensionPackage]) -> tuple[list[Conflict], 
                         )
                 else:
                     field_defs[key] = sig
-        # ui diffs
         for rel in pkg.artifacts.get("ui_diffs", []):
-            data = _load_json(pkg.root_dir, rel)
+            data = pkg.artifact_json(rel)
             form = data.get("form", "unknown")
             patch = data.get("patch", {})
             section = patch.get("section", "unknown")
             anchor = patch.get("insert_after") or patch.get("insert_before") or "__append__"
             ui_targets.setdefault((form, section, anchor), []).append(pkg.extension_id)
 
-        # mcp diffs
         for rel in pkg.artifacts.get("mcp_diffs", []):
-            data = _load_json(pkg.root_dir, rel)
+            data = pkg.artifact_json(rel)
             tool = data.get("tool", "unknown")
             change = data.get("change", {})
             field = change.get("field") or {}

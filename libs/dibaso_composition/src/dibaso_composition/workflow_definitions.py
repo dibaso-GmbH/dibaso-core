@@ -1,17 +1,4 @@
-"""CORE workflow definition seeding (plan 170 E1).
-
-The extension approval workflow ships as a platform-owned CORE definition. It
-is authored in ``examples/workflows/extension_approval.yaml`` (the single
-source of truth, also exercised by the compile CI gate) and registered into
-``workflow.biz_workflow_definition`` per tenant on demand.
-
-Registration is **idempotent**: a definition is inserted only when no enabled
-row with the same ``slug`` and ``definition_hash`` already exists for the
-tenant. This makes it safe to call lazily at activation time and from a
-bootstrap routine.
-"""
-
-from __future__ import annotations
+"""CORE workflow definition seeding (plan 170 E1)."""
 
 import hashlib
 from pathlib import Path
@@ -46,11 +33,7 @@ async def ensure_core_workflow_definition(
     definition_yaml: str,
     version: str = "0.1.0",
 ) -> dict[str, Any]:
-    """Idempotently register one CORE workflow definition for ``ctx.tenant_id``.
-
-    Returns ``{"workflow_id", "created": bool, "version_ordinal"}``.
-    """
-    # Validate before persisting — never store a definition that cannot compile.
+    """Idempotently register one CORE workflow definition for ``ctx.tenant_id``."""
     compile_workflow(definition_yaml)
     definition_hash = hashlib.sha256(definition_yaml.encode()).hexdigest()
     created_by = str(ctx.principal_id or ctx.subject or "system")
@@ -113,12 +96,3 @@ async def seed_core_workflow_definitions(pool: Any, ctx: SecurityContext) -> dic
             definition_yaml=load_extension_approval_yaml(),
         ),
     }
-
-
-__all__ = [
-    "EXTENSION_APPROVAL_SLUG",
-    "extension_approval_yaml_path",
-    "load_extension_approval_yaml",
-    "ensure_core_workflow_definition",
-    "seed_core_workflow_definitions",
-]

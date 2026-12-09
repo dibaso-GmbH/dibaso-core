@@ -98,24 +98,29 @@ Codes follow the pattern `DOMAIN_DESCRIPTION` in UPPER_SNAKE_CASE.
 | `VALIDATION_`   | Generic input validation           |
 | `INTERNAL_`     | Internal / unexpected errors       |
 
-Suffix conventions (these drive HTTP status code mapping):
+HTTP status mapping (`app_error_status_code` in
+`libs/dibaso_common/src/dibaso_common/errors.py`, pinned by
+`tests/unit/test_ui_runtime_status_codes.py`). The first matching row wins:
 
-| Suffix              | HTTP status |
-| ------------------- | ----------- |
-| `_NOT_FOUND`        | 404         |
-| `_CONFLICT`         | 409         |
-| `_ALREADY_RESOLVED` | 409         |
-| `_UNAVAILABLE`      | 503         |
-| `_NOT_READY`        | 503         |
-| `_NOT_CONFIGURED`   | 503         |
-| `_NOT_INITIALIZED`  | 503         |
-| `_TIMEOUT`          | 504         |
-| `_WRONG_TENANT`     | 403         |
-| `_DENIED`           | 403         |
-| `_FORBIDDEN`        | 403         |
-| `AUTH_*` (default)  | 401         |
-| `INTERNAL_*`        | 500         |
-| (everything else)   | 400         |
+| Code pattern                                                               | HTTP status |
+| -------------------------------------------------------------------------- | ----------- |
+| listed in `_STATUS_BY_CODE` (e.g. `ENTITY_FORBIDDEN`, `WF_AGENT_EGRESS_FORBIDDEN` → 403) | as listed |
+| `AUTH_*` ending in `FORBIDDEN`                                             | 403         |
+| `AUTH_*` (everything else)                                                 | 401         |
+| `_WRONG_TENANT`, `_DENIED`                                                 | 403         |
+| `_NOT_FOUND`                                                               | 404         |
+| `_CONFLICT`, `_ALREADY_RESOLVED`, `_BLOCKED_BY_FK`, `_DIVERGED`            | 409         |
+| `_EXPIRED`                                                                 | 410         |
+| `_HISTORY_PROTECTED`, `_SOFT_HARD_MISMATCH`, `_CASCADE_TOO_DEEP`           | 500         |
+| `_UNAVAILABLE`, `_NOT_READY`, `_NOT_INITIALIZED`, `_NOT_CONFIGURED`        | 503         |
+| `_TIMEOUT`                                                                 | 504         |
+| `INTERNAL_*` or containing `CORRUPTED`                                     | 500         |
+| everything else                                                            | 400         |
+
+`_FORBIDDEN` is **not** a suffix rule. Outside `AUTH_*` it names forbidden
+content (e.g. `EXT_INPROCESS_CODE_FORBIDDEN`, `QC_FORBIDDEN_WRITE`) and returns
+400. A code that means "this caller may not do this" needs its own entry in
+`_STATUS_BY_CODE`.
 
 
 ## 4. MCP tool results

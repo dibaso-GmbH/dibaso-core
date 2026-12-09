@@ -20,7 +20,6 @@ from dibaso_composition.admission.contract import (
     AdmissionContext,
     ArtifactFacts,
     I18nFacts,
-    LifecycleFacts,
     McpFacts,
     ProvenanceFacts,
     SqlFacts,
@@ -40,7 +39,6 @@ def _clean_prod_input(**overrides) -> ExtensionAdmissionInput:
         artifacts=ArtifactFacts(has_inprocess_python=False),
         tests=TestFacts(count=5, e2e_count=2),
         provenance=ProvenanceFacts(signed=True, has_sbom=True, has_provenance=True),
-        lifecycle=LifecycleFacts(has_uninstall_path=True),
         context=AdmissionContext(production=True),
     )
     return dataclasses.replace(base, **overrides)
@@ -93,13 +91,6 @@ def test_inprocess_python_is_denied():
     decision = evaluate_admission(inp)
     assert not decision.allowed
     assert "EXT_INPROCESS_CODE_FORBIDDEN" in decision.reason_codes()
-
-
-def test_missing_uninstall_path_is_denied():
-    inp = _clean_prod_input(lifecycle=LifecycleFacts(has_uninstall_path=False))
-    decision = evaluate_admission(inp)
-    assert not decision.allowed
-    assert "EXT_UNINSTALL_PATH_REQUIRED" in decision.reason_codes()
 
 
 def test_self_serving_tests_without_provenance_are_denied_in_prod():

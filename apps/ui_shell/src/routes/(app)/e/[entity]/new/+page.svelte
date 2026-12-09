@@ -1,8 +1,9 @@
 <!-- Customer create form with explicit fields (primary key and address are not schema-editable); opens the new card on success. -->
 <script lang="ts">
   import { goto } from '$app/navigation';
-  import { apiPost } from '$lib/api/client';
-  import { t } from '$lib/stores/i18n';
+  import { resolve } from '$app/paths';
+  import { apiPost } from '#lib/api/client.ts';
+  import { t } from '#lib/stores/i18n.ts';
 
   let { data } = $props();
 
@@ -26,11 +27,7 @@
     try {
       const created = await apiPost(`/v1/ui/data/${data.entity}`, form);
       const partyId = created?.record?.party_id;
-      if (partyId) {
-        await goto(`/e/${data.entity}/${partyId}`, { invalidateAll: true });
-      } else {
-        await goto(`/e/${data.entity}/list`, { invalidateAll: true });
-      }
+      await goto(partyId ? resolve(`e/${data.entity}/${partyId}`) : resolve(`e/${data.entity}/list`), { refreshAll: true });
     } catch (err) {
       error = (err as Error).message ?? $t('entity.error.create_failed');
     } finally {

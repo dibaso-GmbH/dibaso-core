@@ -1,14 +1,4 @@
-"""Hermetic preview runner (plan 165 G2).
-
-Manages the disposable schema + tenant lifecycle for a single preview run and
-assembles the :class:`PreviewEvidence`. The runner is deliberately decoupled
-from any specific test harness: callers provide an ``asyncpg`` connection and
-drive activation / scenario execution, then ask the runner to assemble
-evidence. The runner owns provisioning and teardown so a preview can never
-leak schema or tenant state into the host database.
-"""
-
-from __future__ import annotations
+"""Hermetic preview runner (plan 165 G2)."""
 
 import uuid
 from typing import TYPE_CHECKING, Any
@@ -33,20 +23,22 @@ class HermeticPreviewRunner:
         self.events: list[dict[str, Any]] = []
         self._provisioned = False
 
-    # -- lifecycle ---------------------------------------------------------
+    async def _bind_tenant(self) -> None:
+        await self.conn.execute("SELECT set_config('app.tenant_id', $1, true)", self.tenant_id)
 
     async def provision(self) -> None:
         """Create the disposable schema and tenant for this preview."""
 
-        await self.conn.execute(f"CREATE SCHEMA IF NOT EXISTS {quote_ident(self.schema_name)}")
-        await self.conn.execute("SELECT set_config('app.tenant_id', $1, false)", self.tenant_id)
-        await self.conn.execute(
-            "INSERT INTO platform.tenant(tenant_id, tenant_group_id, name) "
-            "VALUES($1::uuid, $2::uuid, $3)",
-            self.tenant_id,
-            str(uuid.uuid4()),
-            f"preview-{self.run_id}",
-        )
+        async with self.conn.transaction():
+            await self.conn.execute(f"CREATE SCHEMA IF NOT EXISTS {quote_ident(self.schema_name)}")
+            await self._bind_tenant()
+            await self.conn.execute(
+                "INSERT INTO platform.tenant(tenant_id, tenant_group_id, name) "
+                "VALUES($1::uuid, $2::uuid, $3)",
+                self.tenant_id,
+                str(uuid.uuid4()),
+                f"preview-{self.run_id}",
+            )
         self._provisioned = True
         self.events.append(
             {"event": "provision", "schema": self.schema_name, "tenant_id": self.tenant_id}
@@ -57,49 +49,31 @@ class HermeticPreviewRunner:
 
         if not self._provisioned:
             return
-        await self.conn.execute(f"DROP SCHEMA IF EXISTS {quote_ident(self.schema_name)} CASCADE")
-        await self.conn.execute("SELECT set_config('app.tenant_id', $1, false)", self.tenant_id)
-        await self.conn.execute(
-            "DELETE FROM platform.tenant WHERE tenant_id = $1::uuid", self.tenant_id
-        )
+        async with self.conn.transaction():
+            await self.conn.execute(
+                f"DROP SCHEMA IF EXISTS {quote_ident(self.schema_name)} CASCADE"
+            )
+            await self._bind_tenant()
+            await self.conn.execute(
+                "DELETE FROM platform.tenant WHERE tenant_id = $1::uuid", self.tenant_id
+            )
         self._provisioned = False
         self.events.append({"event": "teardown", "schema": self.schema_name})
-
-    # -- synthetic data ----------------------------------------------------
 
     async def seed_synthetic_parties(self, count: int) -> int:
         """Seed ``count`` synthetic ``mdm.party`` rows for the preview tenant."""
 
-        await self.conn.execute("SELECT set_config('app.tenant_id', $1, false)", self.tenant_id)
-        for _ in range(count):
-            await self.conn.execute(
-                "INSERT INTO mdm.party(tenant_id, party_id, party_type) "
-                "VALUES($1::uuid, $2::uuid, 'ORGANIZATION')",
-                self.tenant_id,
-                str(uuid.uuid4()),
-            )
+        async with self.conn.transaction():
+            await self._bind_tenant()
+            for _ in range(count):
+                await self.conn.execute(
+                    "INSERT INTO mdm.party(tenant_id, party_id, party_type) "
+                    "VALUES($1::uuid, $2::uuid, 'ORGANIZATION')",
+                    self.tenant_id,
+                    str(uuid.uuid4()),
+                )
         self.events.append({"event": "seed", "table": "mdm.party", "rows": count})
         return count
-
-    async def count_tenant_parties(self) -> int:
-        """Count ``mdm.party`` rows for the preview tenant (role-independent)."""
-
-        row = await self.conn.fetchrow(
-            "SELECT count(*)::int AS n FROM mdm.party WHERE tenant_id = $1::uuid",
-            self.tenant_id,
-        )
-        return int(row["n"]) if row else 0
-
-    async def count_visible_parties(self) -> int:
-        """Count ``mdm.party`` rows visible in the current session/RLS context."""
-
-        row = await self.conn.fetchrow("SELECT count(*)::int AS n FROM mdm.party")
-        return int(row["n"]) if row else 0
-
-    def record_event(self, event: str, **fields: Any) -> None:
-        self.events.append({"event": event, **fields})
-
-    # -- evidence ----------------------------------------------------------
 
     def build_evidence(
         self,

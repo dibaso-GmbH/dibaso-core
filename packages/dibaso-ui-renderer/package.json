@@ -8,6 +8,6 @@
   "dependencies": {
     "@dibaso/formatting": "workspace:*",
     "@dibaso/ui-contracts": "workspace:*",
-    "svelte": "^5.60.0"
+    "svelte": "^5.60.2"
   }
 }

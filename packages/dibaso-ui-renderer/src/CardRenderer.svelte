@@ -17,17 +17,17 @@
     <p>{cardViewSchema.header.subtitleFields.map((f) => record[f]).filter(Boolean).join(' · ')}</p>
   </header>
   <div class="tabs">
-    {#each cardViewSchema.tabs as tab}
+    {#each cardViewSchema.tabs as tab (tab.key)}
       <section class="tab">
         <h2>{resolveLabel(t, tab.titleKey, tab.title)}</h2>
         <div class="sections">
-          {#each tab.sections ?? [] as section}
+          {#each tab.sections ?? [] as section (section.key)}
             <SectionRenderer {entitySchema} {section} {record} {relations} {t} />
           {/each}
         </div>
         {#if tab.components}
           <div class="components">
-            {#each tab.components as component}
+            {#each tab.components as component (component.key)}
               <ComponentRenderer {component} {relations} {t} />
             {/each}
           </div>

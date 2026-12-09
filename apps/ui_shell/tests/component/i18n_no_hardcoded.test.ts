@@ -5,7 +5,7 @@ import { render } from 'svelte/server';
 
 import { catalog } from './_catalog';
 import SettingsPage from '../../src/routes/(app)/settings/+page.svelte';
-import { hydrateI18n } from '$lib/stores/i18n';
+import { hydrateI18n } from '#lib/stores/i18n.ts';
 
 const data = {
   settings: {

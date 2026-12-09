@@ -1,22 +1,9 @@
-"""Workflow control-plane operations shared by every caller surface.
+"""Workflow control plane shared by the HTTP API and the MCP server: start, decide, resume and rewind runs.
 
-The HTTP API (``core_api.workflow_api``) and the MCP server
-(``mcp_server.main``) both expose "start run", "approve task" and
-"rewind run". Before this module existed the MCP server carried its own
-copies of that SQL, and they drifted: the MCP ``approve_task`` skipped the
-segregation-of-duties check, never recorded the decision in ``output_json``
-(so downstream gateways could not read it) and never resumed the run.
-
-Every surface now calls the functions below, so invariants are enforced in
-exactly one place. Surface-specific policy (e.g. the MCP opt-in gate for
-task approval, see ``docs/architecture/mcp_task_approval_gate.md``) stays in
-the surface; the shared invariants live here.
-
-This is boundary code (DB + clock allowed). It is NOT part of the
-deterministic zone scanned by ``_sandbox_check``.
+Every surface calls these functions so invariants (segregation of duties, recorded decisions, run
+resumption) hold in one place; surface policy such as the MCP approval opt-in stays in the surface.
+Boundary code (DB and clock allowed), outside the deterministic zone.
 """
-
-from __future__ import annotations
 
 import contextlib
 import json
@@ -26,14 +13,11 @@ from typing import Any
 
 from dibaso_common.db.rls import rls_connection
 from dibaso_common.errors import AppError
+from dibaso_common.observability import record_hitl_decision
 from dibaso_common.security.security_context import SecurityContext
 
 from dibaso_workflows.compiler import compile as compile_workflow
-from dibaso_workflows.contracts.statuses import (
-    TERMINAL_RUN_STATUSES,
-    TaskStatus,
-    WorkflowRunStatus,
-)
+from dibaso_workflows.contracts.statuses import TERMINAL_RUN_STATUSES, TaskStatus, WorkflowRunStatus
 from dibaso_workflows.launcher import StartedRun, start_workflow_run
 from dibaso_workflows.notifications import add_task_comment, create_run_thread
 from dibaso_workflows.runtime import transition_run_status
@@ -41,57 +25,52 @@ from dibaso_workflows.scheduler import emit_run_event, materialize_next_tasks
 
 
 def actor_of(ctx: SecurityContext) -> str:
-    """Canonical actor string recorded on events and decisions."""
     return str(ctx.principal_id or ctx.subject)
 
 
-# ── Run status / resume ─────────────────────────────────────────────────────
-
-
 async def recompute_run_status(
-    pool: Any,
-    ctx: SecurityContext,
-    run_id: uuid.UUID,
-    tenant_id: uuid.UUID,
-) -> None:
-    """Transition the run status from the current task statuses + emit an event."""
-    sql_tasks = "SELECT node_key, status FROM workflow.biz_task_instance WHERE run_id = $1"
-    sql_run = "SELECT status FROM workflow.biz_workflow_run WHERE run_id = $1"
+    pool: Any, ctx: SecurityContext, run_id: uuid.UUID, tenant_id: uuid.UUID
+) -> WorkflowRunStatus | None:
+    """Apply the run status implied by its tasks and emit RUN_STATUS_CHANGED; the new status if it changed."""
     async with rls_connection(pool, ctx) as conn:
-        task_rows = await conn.fetch(sql_tasks, run_id)
-        run_row = await conn.fetchrow(sql_run, run_id)
-    if not run_row:
-        return
-    task_statuses = {r["node_key"]: TaskStatus(r["status"]) for r in task_rows}
-    current_status = WorkflowRunStatus(run_row["status"])
-    new_status = transition_run_status(current_status, task_statuses)
-    if new_status == current_status:
-        return
-    now = datetime.now(UTC)
-    ended_at = now if new_status in TERMINAL_RUN_STATUSES else None
-    sql_update = "UPDATE workflow.biz_workflow_run SET status = $2, ended_at = $3 WHERE run_id = $1"
+        task_rows = await conn.fetch(
+            "SELECT node_key, status FROM workflow.biz_task_instance WHERE run_id = $1", run_id
+        )
+        current = await conn.fetchval(
+            "SELECT status FROM workflow.biz_workflow_run WHERE run_id = $1", run_id
+        )
+    if current is None:
+        return None
+    current = WorkflowRunStatus(current)
+    new_status = transition_run_status(
+        current, {r["node_key"]: TaskStatus(r["status"]) for r in task_rows}
+    )
+    if new_status == current:
+        return None
+    ended_at = datetime.now(UTC) if new_status in TERMINAL_RUN_STATUSES else None
     async with rls_connection(pool, ctx) as conn:
-        await conn.execute(sql_update, run_id, str(new_status), ended_at)
+        await conn.execute(
+            "UPDATE workflow.biz_workflow_run SET status = $2, ended_at = $3 WHERE run_id = $1",
+            run_id,
+            str(new_status),
+            ended_at,
+        )
     await emit_run_event(
         pool,
         ctx,
         tenant_id=tenant_id,
         run_id=run_id,
         event_type="RUN_STATUS_CHANGED",
-        from_status=str(current_status),
+        from_status=str(current),
         to_status=str(new_status),
     )
+    return new_status
 
 
-async def resume_run(
-    pool: Any,
-    ctx: SecurityContext,
-    run_id: uuid.UUID,
-    tenant_id: uuid.UUID,
+async def materialize_run(
+    pool: Any, ctx: SecurityContext, run_id: uuid.UUID, tenant_id: uuid.UUID
 ) -> None:
-    """Resume a run after a human/API task transition: materialize newly-ready
-    downstream tasks (gateway-aware) and recompute the run status immediately,
-    instead of waiting for the next worker poll (FIT-GAP-04)."""
+    """Queue the run's newly ready tasks under its stored definition."""
     sql = """
     SELECT d.definition_yaml
     FROM workflow.biz_workflow_run r
@@ -99,15 +78,18 @@ async def resume_run(
     WHERE r.run_id = $1
     """
     async with rls_connection(pool, ctx) as conn:
-        row = await conn.fetchrow(sql, run_id)
-    if not row:
-        return
-    compiled = compile_workflow(row["definition_yaml"])
-    await materialize_next_tasks(pool, ctx, run_id, tenant_id, compiled)
+        definition_yaml = await conn.fetchval(sql, run_id)
+    if definition_yaml is not None:
+        compiled = compile_workflow(definition_yaml)
+        await materialize_next_tasks(pool, ctx, run_id, tenant_id, compiled)
+
+
+async def resume_run(
+    pool: Any, ctx: SecurityContext, run_id: uuid.UUID, tenant_id: uuid.UUID
+) -> None:
+    """Advance a run right after a human or API task transition instead of waiting for the worker."""
+    await materialize_run(pool, ctx, run_id, tenant_id)
     await recompute_run_status(pool, ctx, run_id, tenant_id)
-
-
-# ── Start ───────────────────────────────────────────────────────────────────
 
 
 async def start_run(
@@ -120,13 +102,7 @@ async def start_run(
     idempotency_key: str | None = None,
     primary_resource_urn: str | None = None,
 ) -> tuple[StartedRun, uuid.UUID | None]:
-    """Start a run via the shared launcher and attach a collab thread.
-
-    Returns ``(started_run, collab_thread_id)``. An idempotent replay
-    (``started_run.reused``) returns the existing run and does not create a
-    second thread. Thread creation is best-effort, as in the HTTP API.
-    Raises ``WF_DEFINITION_NOT_FOUND`` when no enabled definition exists.
-    """
+    """Start a run and attach a best-effort collab thread; an idempotent replay returns the existing thread."""
     started = await start_workflow_run(
         pool,
         ctx,
@@ -144,7 +120,6 @@ async def start_run(
             )
         return started, thread_id
 
-    thread_id: uuid.UUID | None = None
     try:
         thread_id = await create_run_thread(
             pool,
@@ -161,23 +136,14 @@ async def start_run(
                 thread_id,
             )
     except Exception:
-        thread_id = None  # Non-fatal: run proceeds without collab thread
+        thread_id = None
     return started, thread_id
 
 
-# ── Approve ─────────────────────────────────────────────────────────────────
-
-
 async def enforce_distinct_approver(
-    pool: Any,
-    ctx: SecurityContext,
-    task_id: uuid.UUID,
-    approver: str,
+    pool: Any, ctx: SecurityContext, task_id: uuid.UUID, approver: str
 ) -> None:
-    """Segregation-of-duties guard. If the run carries
-    ``require_distinct_approver: true`` in its input, the approving principal
-    must differ from the run's author (``input_json.requested_by`` or the run
-    ``created_by``). Raises WF_APPROVAL_SELF_APPROVAL_FORBIDDEN otherwise."""
+    """With ``require_distinct_approver`` in the run input, the approver must not be the run's author."""
     sql = """
     SELECT r.input_json, r.created_by
     FROM workflow.biz_task_instance t
@@ -189,17 +155,80 @@ async def enforce_distinct_approver(
     if not row:
         return
     run_input = row["input_json"]
-    if isinstance(run_input, str):
-        run_input = json.loads(run_input)
-    run_input = run_input or {}
+    run_input = (json.loads(run_input) if isinstance(run_input, str) else run_input) or {}
     if not run_input.get("require_distinct_approver"):
         return
     author = str(run_input.get("requested_by") or row["created_by"] or "")
     if author and author == approver:
-        raise AppError(
-            "WF_APPROVAL_SELF_APPROVAL_FORBIDDEN",
-            meta={"approver": approver},
+        raise AppError("WF_APPROVAL_SELF_APPROVAL_FORBIDDEN", meta={"approver": approver})
+
+
+async def _decide(
+    pool: Any,
+    ctx: SecurityContext,
+    task_id: uuid.UUID,
+    status: TaskStatus,
+    *,
+    reason: str | None,
+    evidence_ref: str | None,
+    channel: str | None = None,
+) -> dict[str, Any]:
+    now = datetime.now(UTC)
+    actor = actor_of(ctx)
+    decision = {
+        "decision": status.lower(),
+        "reason": reason,
+        "evidence_ref": evidence_ref,
+        "decided_by": actor,
+        "decided_at": now.isoformat(),
+    }
+    event_data: dict[str, Any] = {"reason": reason, "evidence_ref": evidence_ref}
+    if channel is not None:
+        decision["channel"] = event_data["channel"] = channel
+
+    sql = """
+    UPDATE workflow.biz_task_instance
+    SET status = $4, ended_at = $2, output_json = $3
+    WHERE task_id = $1 AND status = $5
+    RETURNING run_id, node_key, tenant_id, collab_thread_id, created_at
+    """
+    async with rls_connection(pool, ctx) as conn:
+        row = await conn.fetchrow(
+            sql, task_id, now, json.dumps(decision), status, TaskStatus.WAITING_APPROVAL
         )
+    if not row:
+        raise AppError("WF_TASK_NOT_FOUND", meta={"state": TaskStatus.WAITING_APPROVAL.value})
+    record_hitl_decision(
+        service="dibaso-workflows",
+        kind="workflow_task",
+        decision=decision["decision"],
+        duration_seconds=(now - row["created_at"]).total_seconds(),
+    )
+
+    await emit_run_event(
+        pool,
+        ctx,
+        tenant_id=row["tenant_id"],
+        run_id=row["run_id"],
+        task_id=task_id,
+        event_type=f"TASK_{status}",
+        from_status=TaskStatus.WAITING_APPROVAL.value,
+        to_status=status.value,
+        actor=actor,
+        data_json=event_data,
+    )
+    if row["collab_thread_id"]:
+        with contextlib.suppress(Exception):
+            await add_task_comment(
+                pool,
+                ctx,
+                thread_id=row["collab_thread_id"],
+                task_id=task_id,
+                node_key=row["node_key"],
+                status=status.value,
+            )
+    await resume_run(pool, ctx, row["run_id"], row["tenant_id"])
+    return {"task_id": str(task_id), "status": status.value}
 
 
 async def approve_task(
@@ -211,85 +240,35 @@ async def approve_task(
     evidence_ref: str | None = None,
     channel: str | None = None,
 ) -> dict[str, Any]:
-    """Approve a task in ``WAITING_APPROVAL`` and resume the run.
+    """Approve a WAITING_APPROVAL task under segregation of duties, record the decision and resume the run.
 
-    Enforces segregation of duties, records the decision in the task's
-    ``output_json`` (read by downstream gateways, e.g.
-    ``approve.decision == 'approved'``), appends ``TASK_APPROVED``, comments on
-    the run thread, and materializes the next tasks.
-
-    ``channel`` (e.g. ``"mcp"``) is recorded on the decision and the event so
-    the audit trail shows which surface the approval came through. It is
-    omitted when ``None`` to keep the HTTP API's records unchanged.
-
-    Raises ``WF_APPROVAL_SELF_APPROVAL_FORBIDDEN`` or ``WF_TASK_NOT_FOUND``.
+    The decision lands in the task's ``output_json`` for gateways; ``channel`` (e.g. ``"mcp"``) is
+    recorded on the decision and event when given.
     """
-    now = datetime.now(UTC)
-    actor = actor_of(ctx)
-
-    await enforce_distinct_approver(pool, ctx, task_id, actor)
-
-    decision_output: dict[str, Any] = {
-        "decision": "approved",
-        "reason": reason,
-        "evidence_ref": evidence_ref,
-        "decided_by": actor,
-        "decided_at": now.isoformat(),
-    }
-    event_data: dict[str, Any] = {"reason": reason, "evidence_ref": evidence_ref}
-    if channel is not None:
-        decision_output["channel"] = channel
-        event_data["channel"] = channel
-
-    sql = """
-    UPDATE workflow.biz_task_instance
-    SET status = $4, ended_at = $2, output_json = $3
-    WHERE task_id = $1 AND status = $5
-    RETURNING run_id, node_key, tenant_id, collab_thread_id
-    """
-    async with rls_connection(pool, ctx) as conn:
-        row = await conn.fetchrow(
-            sql,
-            task_id,
-            now,
-            json.dumps(decision_output),
-            TaskStatus.APPROVED,
-            TaskStatus.WAITING_APPROVAL,
-        )
-    if not row:
-        raise AppError("WF_TASK_NOT_FOUND", meta={"state": TaskStatus.WAITING_APPROVAL.value})
-
-    await emit_run_event(
+    await enforce_distinct_approver(pool, ctx, task_id, actor_of(ctx))
+    return await _decide(
         pool,
         ctx,
-        tenant_id=row["tenant_id"],
-        run_id=row["run_id"],
-        task_id=task_id,
-        event_type="TASK_APPROVED",
-        from_status=TaskStatus.WAITING_APPROVAL.value,
-        to_status=TaskStatus.APPROVED.value,
-        actor=actor,
-        data_json=event_data,
+        task_id,
+        TaskStatus.APPROVED,
+        reason=reason,
+        evidence_ref=evidence_ref,
+        channel=channel,
     )
 
-    if row["collab_thread_id"]:
-        with contextlib.suppress(Exception):  # thread comment is best-effort
-            await add_task_comment(
-                pool,
-                ctx,
-                thread_id=row["collab_thread_id"],
-                task_id=task_id,
-                node_key=row["node_key"],
-                status=TaskStatus.APPROVED.value,
-            )
 
-    # Resume the DAG immediately (gateway-aware) after the human decision.
-    await resume_run(pool, ctx, row["run_id"], row["tenant_id"])
-
-    return {"task_id": str(task_id), "status": TaskStatus.APPROVED.value}
-
-
-# ── Rewind ──────────────────────────────────────────────────────────────────
+async def reject_task(
+    pool: Any,
+    ctx: SecurityContext,
+    task_id: uuid.UUID,
+    *,
+    reason: str | None = None,
+    evidence_ref: str | None = None,
+) -> dict[str, Any]:
+    """Reject a WAITING_APPROVAL task, record the decision and resume the run onto its reject branch."""
+    return await _decide(
+        pool, ctx, task_id, TaskStatus.REJECTED, reason=reason, evidence_ref=evidence_ref
+    )
 
 
 async def rewind_run(
@@ -301,27 +280,17 @@ async def rewind_run(
     mode: str = "reset_downstream",
     reason: str | None = None,
 ) -> dict[str, Any]:
-    """Bump ``run_revision``, cancel the node's live task and requeue it.
+    """Bump ``run_revision``, cancel the node's live task and requeue it as its next iteration, in one transaction.
 
-    The requeued task is inserted as a NEW iteration of the node
-    (``max(iteration) + 1``). The scheduler treats the highest iteration as
-    the node's current instance, so the fresh ``QUEUED`` task drives
-    readiness while the canceled one stays in history. (Re-inserting at the
-    default ``iteration = 0`` collided with ``uq_biz_task_instance_node_iteration``
-    whenever the node had already been materialized, i.e. every real rewind.)
-
-    Bump, cancel and requeue run in one transaction. History is never
-    rewritten: a ``RUN_REWOUND`` event is appended.
-    Raises ``WF_RUN_NOT_FOUND``.
+    History is appended to (RUN_REWOUND), never rewritten. Raises WF_RUN_NOT_FOUND.
     """
     now = datetime.now(UTC)
     actor = actor_of(ctx)
-
     sql_bump = """
     UPDATE workflow.biz_workflow_run
     SET run_revision = run_revision + 1, status = $2
     WHERE run_id = $1
-    RETURNING run_revision, workflow_id, slug, version
+    RETURNING run_revision
     """
     sql_reset = """
     UPDATE workflow.biz_task_instance
@@ -338,8 +307,8 @@ async def rewind_run(
     WHERE run_id = $2 AND node_key = $3
     """
     async with rls_connection(pool, ctx) as conn:
-        run_row = await conn.fetchrow(sql_bump, run_id, WorkflowRunStatus.RUNNING)
-        if not run_row:
+        revision = await conn.fetchval(sql_bump, run_id, WorkflowRunStatus.RUNNING)
+        if revision is None:
             raise AppError("WF_RUN_NOT_FOUND")
         await conn.execute(
             sql_reset,
@@ -364,23 +333,7 @@ async def rewind_run(
             "from_node_key": from_node_key,
             "mode": mode,
             "reason": reason,
-            "new_revision": run_row["run_revision"],
+            "new_revision": revision,
         },
     )
-
-    return {
-        "run_id": str(run_id),
-        "run_revision": run_row["run_revision"],
-        "from_node_key": from_node_key,
-    }
-
-
-__all__ = [
-    "actor_of",
-    "approve_task",
-    "enforce_distinct_approver",
-    "recompute_run_status",
-    "resume_run",
-    "rewind_run",
-    "start_run",
-]
+    return {"run_id": str(run_id), "run_revision": revision, "from_node_key": from_node_key}
