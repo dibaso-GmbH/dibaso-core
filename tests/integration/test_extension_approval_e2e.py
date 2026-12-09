@@ -58,6 +58,7 @@ async def migrated_pool(pg_env, monkeypatch):
     cfg = Config(str(repo_root / "apps" / "core_api" / "alembic.ini"))
     cfg.set_main_option("script_location", str(repo_root / "apps" / "core_api" / "alembic"))
     monkeypatch.setenv("DIBASO_ALEMBIC_DATABASE_URL", pg_env.dsn)
+    monkeypatch.setenv("DIBASO_EXTENSION_DEV_MODE", "1")
     command.upgrade(cfg, "head")
     pool = await asyncpg.create_pool(pg_env.dsn, min_size=1, max_size=4)
     try:
@@ -193,8 +194,12 @@ async def test_good_path_approve_promotes_to_active(migrated_pool, monkeypatch):
             "WHERE a.activation_id=$1::uuid",
             activation_id,
         )
+        applied = await conn.fetchval(
+            "SELECT count(*) FROM platform.extension_migration_state WHERE status = 'APPLIED'"
+        )
     assert act["status"] == "ACTIVE"
     assert snap == 1
+    assert applied == 3
 
 
 @pytest.mark.integration

@@ -524,3 +524,13 @@ def test_i18n_namespace_collisions_come_from_the_manifests(tmp_path):
     )
     assert plan.admission_facts["i18n"]["namespace_collisions"] == ["page.", "shared."]
     assert "EXT_NAMESPACE_COLLISION" in {r["code"] for r in plan.admission["denies"]}
+
+
+def test_plan_carries_the_sql_of_every_migration(tmp_path: Path):
+    from dibaso_composition.activator import build_plan
+
+    sql = "CREATE TABLE mdm.loader_table (id uuid PRIMARY KEY);"
+    TestActivatorPackageModelWiring()._make_package(tmp_path, extension_id="loader-ext", sql=sql)
+    TestActivatorPackageModelWiring()._make_bundle(tmp_path, extension_ids=["loader-ext"])
+    plan = build_plan("test-bundle", examples_dir=str(tmp_path))
+    assert plan.migration_sql == {"loader-ext/sql/0001_change.sql": sql}

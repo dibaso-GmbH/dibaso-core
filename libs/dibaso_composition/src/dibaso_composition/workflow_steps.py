@@ -35,6 +35,7 @@ from dibaso_composition.activator import (
     ActivationStatus,
     build_plan,
     execute_activation,
+    update_activation_status,
 )
 from dibaso_composition.admission import ExtensionAdmissionInput, evaluate_admission
 from dibaso_composition.admission.contract import (
@@ -49,7 +50,7 @@ from dibaso_composition.admission.contract import (
 )
 from dibaso_composition.artifact import verify_capsule
 from dibaso_composition.artifact.contract import CapsuleArtifact, Provenance
-from dibaso_composition.lifecycle import ExtensionLifecycleState, is_transition_allowed
+from dibaso_composition.artifact.verifier import dev_mode_enabled
 
 # Gate names recorded in the approval ledger.
 GATE_STATIC_ADMISSION = "static_admission"
@@ -123,20 +124,6 @@ def _is_uuid(value: Any) -> bool:
         return True
     except ValueError, TypeError, AttributeError:
         return False
-
-
-async def _set_activation_status(
-    pool: Any, ctx: SecurityContext, activation_id: str | None, status: str
-) -> None:
-    """Idempotently persist ``extension_activation.status``."""
-    if pool is None or not activation_id:
-        return
-    async with rls_connection(pool, ctx) as conn:
-        await conn.execute(
-            "UPDATE platform.extension_activation SET status = $1 WHERE activation_id = $2::uuid",
-            status,
-            activation_id,
-        )
 
 
 # ---------------------------------------------------------------------------
@@ -226,17 +213,14 @@ async def verify_artifact(*, task_input: dict, pool: Any, ctx: SecurityContext) 
     """Verify the signed capsule + provenance. Returns ``{verified, reasons,
     ...provenance facts}``.
 
-    Production activations MUST present a signed capsule tarball — its absence
-    is a hard failure. Non-production (dev / example-package) activations have
-    no built capsule; they pass this gate with an ``unpackaged_dev_activation``
-    warning so the remaining gates (admission, preview, human approval) still
-    govern promotion. The signature requirement is never relaxed in production.
+    A run without a capsule tarball passes only outside production with
+    ``DIBASO_EXTENSION_DEV_MODE=1``, with an ``unpackaged_dev_activation`` warning.
     """
     run_input = task_input.get("run_input") or {}
     descriptor = run_input.get("capsule") or {}
     production = bool(run_input.get("production", False))
 
-    if not production and not descriptor.get("tar_path"):
+    if not production and not descriptor.get("tar_path") and dev_mode_enabled():
         result = {
             "verified": True,
             "reasons": [],
@@ -314,28 +298,38 @@ async def hermetic_preview(*, task_input: dict, pool: Any, ctx: SecurityContext)
     return result
 
 
+async def _activation_row(conn: Any, activation_id: str, dst: ActivationStatus, src: set[str]):
+    row = await conn.fetchrow(
+        "SELECT status, snapshot_id, bundle_id, bundle_version "
+        "FROM platform.extension_activation WHERE activation_id = $1::uuid",
+        activation_id,
+    )
+    if row is None:
+        raise AppError("EXT_ACTIVATION_NOT_FOUND", meta={"activation_id": str(activation_id)})
+    if row["status"] not in src:
+        raise AppError(
+            "EXT_INVALID_LIFECYCLE_TRANSITION", meta={"src": row["status"], "dst": dst.value}
+        )
+    return row
+
+
 @log_call("extension_stage")
 async def stage(*, task_input: dict, pool: Any, ctx: SecurityContext) -> dict:
-    """Move APPROVED → STAGED (canary checkpoint). Returns ``{state: 'STAGED'}``.
-
-    No schema mutation happens here — staging is the pre-apply marker. The real
-    DDL + snapshot publication is performed by :func:`promote`.
-    """
+    """Move an approved (IN_APPROVAL) activation to STAGED; the DDL runs in :func:`promote`."""
     run_input = task_input.get("run_input") or {}
-    if not is_transition_allowed(
-        ExtensionLifecycleState.APPROVED, ExtensionLifecycleState.STAGED
-    ):  # pragma: no cover - invariant
-        raise RuntimeError("APPROVED->STAGED not allowed by lifecycle machine")
-    await _set_activation_status(
-        pool, ctx, run_input.get("activation_id"), ActivationStatus.STAGED.value
-    )
-    result = {"state": ExtensionLifecycleState.STAGED.value}
+    activation_id = run_input.get("activation_id")
+    staged = ActivationStatus.STAGED
+    if pool is not None and activation_id:
+        async with rls_connection(pool, ctx) as conn:
+            await _activation_row(conn, activation_id, staged, {"IN_APPROVAL", staged.value})
+            await update_activation_status(conn, activation_id, staged)
+    result = {"state": staged.value}
     await _record_event(
         pool,
         ctx,
         run_input=run_input,
         gate=GATE_STAGE,
-        decision=ExtensionLifecycleState.STAGED.value,
+        decision=staged.value,
         data=result,
     )
     return result
@@ -343,39 +337,24 @@ async def stage(*, task_input: dict, pool: Any, ctx: SecurityContext) -> dict:
 
 @log_call("extension_promote")
 async def promote(*, task_input: dict, pool: Any, ctx: SecurityContext) -> dict:
-    """Move STAGED → ACTIVE (broad). Performs the REAL activation: migrations,
-    optional test suite, and snapshot publication via ``execute_activation``.
-    Returns ``{state, execution}``."""
+    """Run the STAGED activation: its migrations and snapshot publication. Returns ``{state, execution}``."""
     run_input = task_input.get("run_input") or {}
-    if not is_transition_allowed(
-        ExtensionLifecycleState.STAGED, ExtensionLifecycleState.ACTIVE
-    ):  # pragma: no cover - invariant
-        raise RuntimeError("STAGED->ACTIVE not allowed by lifecycle machine")
-
     activation_id = run_input.get("activation_id")
     execution: dict | None = None
     if pool is not None and activation_id:
-        async with pool.acquire() as conn:
-            row = await conn.fetchrow(
-                "SELECT snapshot_id, bundle_id, bundle_version "
-                "FROM platform.extension_activation WHERE activation_id = $1::uuid",
-                activation_id,
+        async with rls_connection(pool, ctx) as conn:
+            row = await _activation_row(
+                conn, activation_id, ActivationStatus.ACTIVE, {ActivationStatus.STAGED.value}
             )
-            if row is None:
-                raise AppError(
-                    "EXT_ACTIVATION_NOT_FOUND", meta={"activation_id": str(activation_id)}
-                )
             plan = build_plan(row["bundle_id"], row["bundle_version"])
             execution = await execute_activation(
                 conn,
                 plan,
-                {
-                    "activation_id": str(activation_id),
-                    "snapshot_id": str(row["snapshot_id"]),
-                },
+                {"activation_id": str(activation_id), "snapshot_id": str(row["snapshot_id"])},
+                sql_loader=plan.migration_sql,
             )
 
-    state = execution.get("status") if execution else ExtensionLifecycleState.ACTIVE.value
+    state = execution.get("status") if execution else ActivationStatus.ACTIVE.value
     result = {"state": state, "execution": execution}
     await _record_event(
         pool,
@@ -395,9 +374,12 @@ async def quarantine(*, task_input: dict, pool: Any, ctx: SecurityContext) -> di
     admission/verification rejected the capsule; ``QUARANTINED`` for a
     post-stage health/decision failure."""
     run_input = task_input.get("run_input") or {}
-    state = str(run_input.get("quarantine_state") or ExtensionLifecycleState.QUARANTINED.value)
+    state = str(run_input.get("quarantine_state") or ActivationStatus.QUARANTINED.value)
     reason = run_input.get("quarantine_reason")
-    await _set_activation_status(pool, ctx, run_input.get("activation_id"), state)
+    activation_id = run_input.get("activation_id")
+    if pool is not None and activation_id:
+        async with rls_connection(pool, ctx) as conn:
+            await update_activation_status(conn, activation_id, ActivationStatus(state))
     result = {"state": state}
     await _record_event(
         pool,

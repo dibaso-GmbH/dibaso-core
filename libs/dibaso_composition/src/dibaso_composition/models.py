@@ -149,6 +149,7 @@ class ActivationPlan:
     auto_promote_eligible: bool
     admission: dict[str, Any] | None = None
     admission_facts: dict[str, Any] | None = None
+    migration_sql: dict[str, str] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         return {

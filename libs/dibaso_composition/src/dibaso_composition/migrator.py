@@ -111,8 +111,8 @@ async def execute_migration_plan(
         ext_ver = item.get("extension_version", "")
         migration_id = item.get("migration_id", file_path)
 
-        if sql_loader and file_path in sql_loader:
-            sql_text = sql_loader[file_path]
+        if sql_loader and f"{ext_id}/{file_path}" in sql_loader:
+            sql_text = sql_loader[f"{ext_id}/{file_path}"]
         else:
             logger.warning(
                 "migration_skip_no_sql",

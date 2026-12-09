@@ -145,6 +145,7 @@ def _build_plan_impl(
     framework_objects = set(FRAMEWORK_OWNED_OBJECTS)
     migration_items: list[dict[str, Any]] = []
     migration_classes: list[str] = []
+    migration_sql: dict[str, str] = {}
     for pkg in ordered_pkgs:
         try:
             nodes = load_migration_capsules(
@@ -154,6 +155,9 @@ def _build_plan_impl(
             hard.append(Conflict("ERROR", exc.code, exc.message, dict(exc.meta or {})))
             continue
         for node in nodes:
+            sql_text = Path(node.path).read_text()
+            rel = os.path.relpath(node.path, pkg.root_dir)
+            migration_sql[f"{node.extension_id}/{rel}"] = sql_text
             try:
                 ledger.record(
                     extension_id=node.extension_id,
@@ -164,7 +168,7 @@ def _build_plan_impl(
                 )
                 # db-object ownership uses CREATEd tables only: field
                 # extensions legitimately ALTER the shared extension table.
-                for obj in classifier.created_objects(Path(node.path).read_text()):
+                for obj in classifier.created_objects(sql_text):
                     if not is_schema_placement_allowed(obj, extension_id=node.extension_id):
                         raise AppError(
                             "EXT_SCHEMA_ISOLATION",
@@ -190,7 +194,6 @@ def _build_plan_impl(
                         details={"migration": node.id, **(exc.meta or {})},
                     )
                 )
-            rel = os.path.relpath(node.path, pkg.root_dir)
             migration_items.append(
                 {
                     "extension_id": node.extension_id,
@@ -341,6 +344,7 @@ def _build_plan_impl(
         auto_promote_eligible=auto_promote and not requires_hitl,
         admission=admission_payload,
         admission_facts=admission_input.to_input_document(),
+        migration_sql=migration_sql,
     )
 
 
@@ -480,12 +484,11 @@ async def activate_bundle(
     }
 
 
-async def _update_activation_status(
+async def update_activation_status(
     conn: asyncpg.Connection,
     activation_id: str,
     status: ActivationStatus,
 ) -> None:
-    """Persist an activation state transition."""
     await conn.execute(
         """
         UPDATE platform.extension_activation
@@ -549,7 +552,7 @@ async def execute_activation(
 
     with activation_span(activation_id, plan.bundle_id):
         # Transition to APPLYING
-        await _update_activation_status(conn, activation_id, ActivationStatus.APPLYING)
+        await update_activation_status(conn, activation_id, ActivationStatus.APPLYING)
         log_activation_transition(activation_id, plan.bundle_id, ActivationStatus.APPLYING.value)
         record_activation_attempt(plan.bundle_id, ActivationStatus.APPLYING.value)
 
@@ -557,13 +560,14 @@ async def execute_activation(
         migration_result: dict[str, Any] | None = None
         try:
             with migration_span(activation_id, plan.bundle_id):
-                migration_result = await execute_migration_plan(
-                    conn,
-                    plan.migration_plan,
-                    sql_loader=sql_loader,
-                )
+                async with conn.transaction():
+                    migration_result = await execute_migration_plan(
+                        conn,
+                        plan.migration_plan,
+                        sql_loader=sql_loader,
+                    )
                 if not migration_result["success"]:
-                    await _update_activation_status(conn, activation_id, ActivationStatus.FAILED)
+                    await update_activation_status(conn, activation_id, ActivationStatus.FAILED)
                     log_activation_transition(
                         activation_id, plan.bundle_id, ActivationStatus.FAILED.value
                     )
@@ -583,7 +587,7 @@ async def execute_activation(
                 "activation_migration_failed",
                 extra={"activation_id": activation_id},
             )
-            await _update_activation_status(conn, activation_id, ActivationStatus.FAILED)
+            await update_activation_status(conn, activation_id, ActivationStatus.FAILED)
             log_activation_transition(activation_id, plan.bundle_id, ActivationStatus.FAILED.value)
             record_activation_failure(plan.bundle_id, "migration_exception")
             record_activation_duration(plan.bundle_id, _time.monotonic() - _start)
@@ -615,7 +619,7 @@ async def execute_activation(
                 record_suite_run_duration(plan.bundle_id, _time.monotonic() - _suite_start)
 
             if not tests_passed:
-                await _update_activation_status(conn, activation_id, ActivationStatus.FAILED)
+                await update_activation_status(conn, activation_id, ActivationStatus.FAILED)
                 log_activation_transition(
                     activation_id, plan.bundle_id, ActivationStatus.FAILED.value
                 )
@@ -631,26 +635,24 @@ async def execute_activation(
                     "snapshot_published": False,
                     "applied_to_runtime": False,
                 }
-        else:
-            # No suite runner provided — skip tests
-            tests_passed = True
 
         # --- Step 3: Publish snapshot ---
         try:
             with snapshot_publish_span(activation_id, plan.bundle_id, snapshot_id):
-                snapshot_pub = await publish_snapshot(
-                    conn,
-                    snapshot_id,
-                    plan.bundle_id,
-                    plan.bundle_version,
-                    activation_id=activation_id,
-                )
+                async with conn.transaction():
+                    snapshot_pub = await publish_snapshot(
+                        conn,
+                        snapshot_id,
+                        plan.bundle_id,
+                        plan.bundle_version,
+                        activation_id=activation_id,
+                    )
         except Exception:
             logger.exception(
                 "activation_snapshot_publish_failed",
                 extra={"activation_id": activation_id},
             )
-            await _update_activation_status(conn, activation_id, ActivationStatus.FAILED)
+            await update_activation_status(conn, activation_id, ActivationStatus.FAILED)
             log_activation_transition(activation_id, plan.bundle_id, ActivationStatus.FAILED.value)
             record_activation_failure(plan.bundle_id, "snapshot_publish")
             record_activation_duration(plan.bundle_id, _time.monotonic() - _start)
@@ -665,7 +667,7 @@ async def execute_activation(
             }
 
         # --- Success: mark ACTIVE ---
-        await _update_activation_status(conn, activation_id, ActivationStatus.ACTIVE)
+        await update_activation_status(conn, activation_id, ActivationStatus.ACTIVE)
         log_activation_transition(activation_id, plan.bundle_id, ActivationStatus.ACTIVE.value)
         record_activation_attempt(plan.bundle_id, ActivationStatus.ACTIVE.value)
         record_activation_duration(plan.bundle_id, _time.monotonic() - _start)
