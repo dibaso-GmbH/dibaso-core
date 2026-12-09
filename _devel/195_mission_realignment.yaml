@@ -4,7 +4,9 @@
 # of the north star is vague. The stated advantage is business know-how plus the
 # freedom to build business software from scratch, better than existing products.
 #
-# Findings were read on main (f14e223, 2026-12-09) and from git history.
+# Findings were read on main (f14e223, 2026-12-09) and from git history, and
+# D2 was read again on main 7e5e6b5 after plan 193 B15 and BUG-09 merged; its
+# code line numbers refer to that commit. D3 counts are as of f14e223.
 # Nothing was built or run for the analysis.
 
 status: IN_PROGRESS
@@ -18,7 +20,8 @@ summary: >
   The repo has built the gates of the north star but not the thing they gate,
   and it has not put business knowledge on the roadmap. The safety components
   exist and are tested in isolation; the one live activation path skips most
-  of them, and no agent in the repo authors an extension. Most effort since
+  of them outside production and denies every production request because
+  nothing builds a capsule, and no agent in the repo authors an extension. Most effort since
   the first commit went into tests, plans, tooling and platform breadth. The
   only recent business work (address identity, plan 192) was not on the roadmap.
 
@@ -44,18 +47,20 @@ findings:
     claim: "README.md:15 and ROADMAP.md:79: the production-safety gates are 'implemented today', 'end to end'."
     fact: >
       Each gate exists as a library with tests. The only live path,
-      POST /v1/extensions/activate, uses admission and the approval workflow
-      and none of the others, and nothing upstream produces an agent-authored
-      extension.
+      POST /v1/extensions/activate, runs admission, the artifact check and the
+      approval workflow. Outside production the artifact check is waived by a
+      dev flag and the preview is a precomputed value; in production admission
+      denies every request, because nothing builds or signs a capsule. Nothing
+      upstream produces an agent-authored extension.
     library_only:
-      authoring_agent: "dibaso_composition.authoring (DraftWorkspace) is imported only by tests/unit/test_authoring_contract.py. No endpoint turns a request into an extension draft; agent_api /v1/chat routes two keywords to demo queries (apps/agent_api/src/agent_api/main.py:164-187)."
-      hermetic_preview: "libs/dibaso_composition/src/dibaso_composition/api.py:167-171 sets preview.passed = no hard conflicts; workflow_steps.py:283-296 reads that flag. HermeticPreviewRunner is constructed only in tests/integration/test_hermetic_preview_runner.py."
-      capsule_verifier: "api.py:166 hardcodes production False; workflow_steps.py:235 then passes without a capsule ('unpackaged_dev_activation'). No code path builds, signs and submits a capsule."
-      tests_at_promotion: "workflow_steps.py:366 calls execute_activation without suite_runner; activator.py:514-516: tests are skipped when it is None."
-      canary_and_quarantine: "stage (workflow_steps.py:314-338) sets a status marker; canary tenant scoping and HealthContract have no caller outside dibaso_composition.lifecycle."
-      snapshot_service: "No module outside dibaso_composition/snapshot_service.py imports it."
+      authoring_agent: "dibaso_composition.authoring (DraftWorkspace) is imported only by tests/unit/test_authoring_contract.py. No endpoint turns a request into an extension draft. The from-prompt routes (libs/dibaso_examples/src/dibaso_examples/extension_previews.py:491-562, mounted in agent_api and core_api) check the prompt for fixed terms and return a prepared preview of one of three example extensions; no model is called. agent_api /v1/chat routes two keywords to demo queries (apps/agent_api/src/agent_api/main.py:164-207)."
+      hermetic_preview: "libs/dibaso_composition/src/dibaso_composition/api.py:163-167 sets preview.passed = no hard conflicts; workflow_steps.py:204-222 reads that flag. HermeticPreviewRunner is constructed only in tests/integration/test_hermetic_preview_runner.py."
+      capsule_verifier: "No code path builds, signs and submits a capsule, and verify_artifact passes no cosign public key (workflow_steps.py:178). Since plan 193 BUG-09 'production' follows DIBASO_ENV (api.py:162): in production admission denies the unsigned request (admission/evaluator.py:95-110), so no extension can go live there; outside production workflow_steps.py:162 passes without a capsule ('unpackaged_dev_activation') only when DIBASO_EXTENSION_DEV_MODE=1."
+      tests_at_promotion: "workflow_steps.py:275-280 calls execute_activation without suite_runner; activator.py:539: tests are skipped when it is None."
+      canary_and_quarantine: "stage (workflow_steps.py:242-261) sets a status marker; canary tenant scoping and HealthContract have no caller outside dibaso_composition.lifecycle."
+      snapshot_service: "Imported only by tests/integration/test_tenant_snapshot_service.py."
       entry_point: "No caller of /v1/extensions/plan or /activate in apps/ui_shell, apps/mcp_server, apps/agent_api or packages."
-    in_the_live_path: "Static admission (OPA when installed, Python mirror otherwise), the approval workflow with deny-cannot-be-overridden, segregation of duties, the append-only approval ledger, migrations and snapshot publication."
+    in_the_live_path: "Static admission (OPA when installed, Python mirror otherwise) with facts taken from the manifests and the run, the fail-closed artifact check, the approval workflow with deny-cannot-be-overridden, segregation of duties, the append-only approval ledger, migrations and snapshot publication."
 
   D3_effort_went_to_process_and_breadth:
     plans: "82 plans before this one (10 open, 72 archived). 3 topics concern a business capability: libpostal normalization (008), address identity (192), semantic engine (090: 1099 lines, proposed since 2026-03-20, no code). About 35 are remediation, audit, sign-off, CI, TLS or documentation governance (categorised by title)."
@@ -110,11 +115,11 @@ phases:
   B_honest_status:
     scope: "README.md and ROADMAP.md say what the live path does today (D2). ROADMAP.md names two tracks, the loop and business content, lists plan 192, and loses its stale statements (D5). docs/development/extension-authoring.md marks which steps are library-only. README.md:277 follows Q2."
     kind: "Documentation only. Moving phases 3, 4, 6, 7 to a 'not scheduled' list waits for Q3."
-    result: "Done 2026-12-09 on the same branch: README.md status block and phase summary, ROADMAP.md (two tracks, Phase 0 gap, agent_tool delivered, new 'Business content' section, 090 reference, job_worker and Phase 5 state), status table in extension-authoring.md. Line numbers in the findings above refer to main before this change."
+    result: "Done 2026-12-09 on the same branch: README.md status block and phase summary, ROADMAP.md (two tracks, Phase 0 gap, agent_tool delivered, new 'Business content' section, 090 reference, job_worker and Phase 5 state), status table in extension-authoring.md. Document line numbers in the findings above refer to main before this change. Re-read 2026-12-09 against main 7e5e6b5: capsule wording corrected in README.md, ROADMAP.md and the status table, from-prompt example routes named."
   C_close_the_loop:
     scope:
       C1: "hermetic_preview step runs HermeticPreviewRunner and stores its evidence; the precomputed flag is removed."
-      C2: "The activation path builds and signs the capsule and verifies it; 'production' comes from deployment configuration, not a literal."
+      C2: "The activation path builds and signs the capsule and verifies it with the deployment's cosign public key, so a production activation can pass. ('production' from deployment configuration instead of a literal: done by plan 193 BUG-09.)"
       C3: "promote passes a suite runner, so extension and platform tests gate ACTIVE."
       C4: "An authoring agent drafts into DraftWorkspace through AIRuntimeService."
       C5: "The UI shell gets a request-a-change entry and shows the gate trail of the approval run."

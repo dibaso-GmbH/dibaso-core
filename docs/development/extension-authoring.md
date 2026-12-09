@@ -18,10 +18,10 @@ The sections below describe each component as built. The only live entry,
 
 | Step | In the live activation path |
 | --- | --- |
-| 1. Agent authoring boundary | No. Library with unit tests; no agent authors an extension yet. |
+| 1. Agent authoring boundary | No. Library with unit tests; no agent authors an extension yet. The `from-prompt` example routes return prepared previews of three example extensions without calling a model. |
 | 2. Policy-as-code admission | Yes. |
 | 3. Hermetic preview | No. The run input carries `preview.passed` = "the plan has no hard conflicts"; `HermeticPreviewRunner` runs only in its integration test. |
-| 4. Trusted capsule artifact | No. The path sets `production: false`, so the verify gate passes without a capsule (`unpackaged_dev_activation`). |
+| 4. Trusted capsule artifact | Partly. The verify gate runs, but nothing builds or signs a capsule. In production (`DIBASO_ENV`) admission therefore denies every activation; outside production the gate passes without a capsule only with `DIBASO_EXTENSION_DEV_MODE=1` (`unpackaged_dev_activation`). |
 | 5. Promotion lifecycle | Partly. State transitions, migrations and snapshot publication run; the test suite at promotion is skipped (no suite runner), and canary scoping and health-based quarantine have no caller. |
 | 5a. Approval pipeline | Yes. |
 | 6. Per-tenant snapshot consistency | No. `SnapshotService` has no caller. |

@@ -17,8 +17,9 @@ Anyone may ask for a change in plain language. An AI agent builds it as an exten
 **Where we are (2026-12-09).** The scenario does not run yet.
 
 - In the live activation path: policy-as-code admission (OPA/Rego), the approval workflow in which a human cannot override a deterministic DENY, segregation of duties, an append-only approval ledger, migrations, and snapshot publication.
-- Built and tested as libraries, not yet wired into that path: the agent authoring boundary, the hermetic preview runner, capsule signing and verification (cosign, CycloneDX SBOM, SLSA-style provenance), the test gate at promotion, canary and quarantine controls, and the per-tenant snapshot service.
-- Not built: an agent that authors an extension from a request.
+- In the path but without its input: capsule verification (cosign, CycloneDX SBOM, SLSA-style provenance). Nothing builds or signs a capsule yet, so a production deployment denies every activation and a development stack activates only with an explicit dev flag.
+- Built and tested as libraries, not yet wired into that path: the agent authoring boundary, the hermetic preview runner, the test gate at promotion, canary and quarantine controls, and the per-tenant snapshot service.
+- Not built: an agent that authors an extension from a request. The `from-prompt` example endpoints return prepared previews of three example extensions and call no model.
 
 Status per step: [docs/development/extension-authoring.md](docs/development/extension-authoring.md). The plan that closes the gap: [_devel/195_mission_realignment.yaml](_devel/195_mission_realignment.yaml).
 

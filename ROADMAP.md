@@ -74,7 +74,7 @@ Scope:
 - Query catalog: compiled snapshot-aware read contracts, column/relationship introspection, YAML specs, join-safety validation, CLI tooling; compiled and stored but not yet used at runtime
 
 **Remaining gaps**
-- the loop is not closed: the live activation path (`POST /v1/extensions/activate`) runs admission, the approval workflow, migrations and snapshot publication; the authoring boundary, hermetic preview runner, capsule artifact verifier, promotion test gate, canary/quarantine controls and per-tenant snapshot service are tested libraries that this path does not call yet, and no agent authors an extension from a request (plan 195, phase C)
+- the loop is not closed: the live activation path (`POST /v1/extensions/activate`) runs admission, the artifact check, the approval workflow, migrations and snapshot publication; nothing builds or signs a capsule, so production denies every activation and development needs `DIBASO_EXTENSION_DEV_MODE=1`; the authoring boundary, hermetic preview runner, promotion test gate, canary/quarantine controls and per-tenant snapshot service are tested libraries that this path does not call yet, and no agent authors an extension from a request (plan 195, phase C)
 - dynamic filter DSL is not complete
 - query-catalog adoption in remaining extensions
 
