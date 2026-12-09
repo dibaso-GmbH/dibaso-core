@@ -2431,7 +2431,7 @@
     "type": "function",
     "function": {
       "name": "doc_enforcer__dibaso_ai_runtime__models__AIStreamChunk",
-      "description": "[Data Model \u2014 3 fields]",
+      "description": "[Data Model \u2014 4 fields]",
       "parameters": {
         "type": "object",
         "properties": {
@@ -2446,6 +2446,10 @@
           "first_token": {
             "type": "boolean",
             "description": "Type: bool"
+          },
+          "usage": {
+            "type": "object",
+            "description": "Type: AIUsage | None"
           }
         },
         "required": []
