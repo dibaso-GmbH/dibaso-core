@@ -27,6 +27,7 @@
   "EXT_BACKFILL_ADVISORY": "The migration requires a backfill; verify zero-downtime expand/contract phases.",
   "EXT_NO_E2E_SCENARIOS": "The extension ships no end-to-end scenarios.",
   "EXT_APPROVAL_RUN_START_FAILED": "Could not start the extension approval workflow for activation {activation_id}.",
+  "EXT_ACTIVATION_NOT_FOUND": "Extension activation {activation_id} was not found.",
   "EXT_INVALID_LIFECYCLE_TRANSITION": "Extension lifecycle transition from {src} to {dst} is not allowed.",
   "EXT_UNKNOWN_ARTIFACT_KIND": "Unknown extension artifact kind {artifact_kind}; cannot determine a rollback disposition.",
   "EXT_MANIFEST_NOT_FOUND": "Extension manifest not found at {path}.",

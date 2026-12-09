@@ -359,8 +359,7 @@ async def promote(*, task_input: dict, pool: Any, ctx: SecurityContext) -> dict:
             )
             if row is None:
                 raise AppError(
-                    "EXT_APPROVAL_RUN_START_FAILED",
-                    meta={"activation_id": str(activation_id), "stage": "promote"},
+                    "EXT_ACTIVATION_NOT_FOUND", meta={"activation_id": str(activation_id)}
                 )
             plan = build_plan(row["bundle_id"], row["bundle_version"])
             execution = await execute_activation(

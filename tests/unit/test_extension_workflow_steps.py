@@ -8,14 +8,27 @@ the integration suite.
 
 from __future__ import annotations
 
+import uuid
+
 import dibaso_composition.workflow_steps as ws
 import pytest
+from dibaso_common.errors import AppError
+from dibaso_common.security.security_context import SecurityContext
 from dibaso_composition.artifact.contract import VerificationResult
 from dibaso_workflows.contracts.engine import build_task_input_envelope
 from dibaso_workflows.executors.system_step import (
     SystemStepExecutor,
     clear_system_steps,
     registered_purposes,
+)
+
+_CTX = SecurityContext(
+    subject="worker",
+    tenant_id=uuid.uuid4(),
+    principal_id=None,
+    principal_type="SERVICE",
+    roles=frozenset(),
+    claims={},
 )
 
 
@@ -175,6 +188,50 @@ async def test_stage_promote_quarantine_states():
         ctx=None,
     )
     assert q == {"state": "DENIED"}
+
+
+class _Conn:
+    def __init__(self, row=None):
+        self.row = row
+
+    async def fetchrow(self, *_args):
+        return self.row
+
+    async def execute(self, *_args):
+        return None
+
+    def transaction(self):
+        return _Ctx(self)
+
+
+class _Ctx:
+    def __init__(self, value):
+        self.value = value
+
+    async def __aenter__(self):
+        return self.value
+
+    async def __aexit__(self, *_exc):
+        return False
+
+
+class _Pool:
+    def __init__(self, conn: _Conn):
+        self.conn = conn
+
+    def acquire(self):
+        return _Ctx(self.conn)
+
+
+@pytest.mark.asyncio
+async def test_promote_unknown_activation_is_not_found():
+    with pytest.raises(AppError) as exc:
+        await ws.promote(
+            task_input={"run_input": {"activation_id": "00000000-0000-0000-0000-000000000001"}},
+            pool=_Pool(_Conn()),
+            ctx=_CTX,
+        )
+    assert exc.value.code == "EXT_ACTIVATION_NOT_FOUND"
 
 
 @pytest.mark.asyncio

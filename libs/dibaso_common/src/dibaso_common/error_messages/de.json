@@ -27,6 +27,7 @@
   "EXT_BACKFILL_ADVISORY": "Die Migration erfordert ein Backfill; prüfen Sie die Expand/Contract-Phasen auf Ausfallfreiheit.",
   "EXT_NO_E2E_SCENARIOS": "Die Erweiterung liefert keine End-to-End-Szenarien.",
   "EXT_APPROVAL_RUN_START_FAILED": "Der Genehmigungs-Workflow für die Aktivierung {activation_id} konnte nicht gestartet werden.",
+  "EXT_ACTIVATION_NOT_FOUND": "Die Erweiterungsaktivierung {activation_id} wurde nicht gefunden.",
   "EXT_INVALID_LIFECYCLE_TRANSITION": "Der Lebenszyklus-Übergang der Erweiterung von {src} nach {dst} ist nicht zulässig.",
   "EXT_UNKNOWN_ARTIFACT_KIND": "Unbekannte Artefaktart {artifact_kind}; eine Rollback-Disposition kann nicht bestimmt werden.",
   "EXT_MANIFEST_NOT_FOUND": "Das Erweiterungsmanifest wurde unter {path} nicht gefunden.",

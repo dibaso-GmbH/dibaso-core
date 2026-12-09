@@ -103,7 +103,7 @@ async def plan_bundle(
         plan = build_plan(body.bundle_id, body.bundle_version)
     except KeyError:
         raise AppError("COMP_UNKNOWN_BUNDLE") from None
-    except (ValueError, AppError) as e:
+    except ValueError as e:
         raise AppError("COMP_BUNDLE_ERROR", meta={"detail": str(e)}) from e
     return plan.to_dict()
 
@@ -120,7 +120,7 @@ async def activate(
         plan = build_plan(body.bundle_id, body.bundle_version)
     except KeyError:
         raise AppError("COMP_UNKNOWN_BUNDLE") from None
-    except (ValueError, AppError) as e:
+    except ValueError as e:
         raise AppError("COMP_BUNDLE_ERROR", meta={"detail": str(e)}) from e
 
     tenant_id = str(ctx.tenant_id) if ctx.tenant_id else None
