@@ -227,6 +227,30 @@ phases:
       - "S4 tests/integration/test_address_ref_backfill.py (3 tests, driven by the real job_worker _run_task): clash -> one ref + one merge review, a reload and second backfill reuse it, approval merges (one location left, both parties linked to it); partial reload retires the ref -> clear review, rejection changes nothing; approved clear drops the ref. tests/unit/test_reference_address_loop.py (2 cases): the loop runs the backfill each cycle and survives its failure. All new tests failed before the change (missing functions, missing loop parameter)."
       - "S5 READMEs (dibaso_address, dibaso_examples, job_worker, examples/workflows), docs/examples/customer_master_data_stewardship.md, PROJECT_MAP, indexes and catalogs regenerated; gates per COMMANDS.md green locally."
       - "Not covered by a test: the replace branch (needs a reference reload that moves an address to a new id) and the MASTER_DATA_ADDRESS_REF_CONFLICT path."
-  P6: "Optional AI alias proposals for unresolved addresses (AIRuntimeService), approved by a steward into a tenant-scoped mdm.street_alias that the resolver then uses."
+  P6:
+    summary: "Optional AI street-alias proposals for locations the backfill could not resolve; a steward approves each into a tenant-scoped mdm.street_alias that resolve() then uses."
+    status: APPROVED
+    approved: "User 2026-12-09: start P6; Q1 (b) fix ai_step first, then run the proposal as an ai_step node."
+    facts_2026-12-09:
+      - "The workflow ai_step does not run from a stored definition: the task row carries the envelope as a JSON string {task_kind, mapping, run_input, upstream}, ai_step reads input_json as a dict with top-level user/system keys, input_mapping templates ({{ run.input_json.x }}) are not rendered, and the node's ai_budget and output_schema are not stored with the task. Only the live on-prem smoke test calls the executor, directly. Plan 196 B14 item 2."
+      - "resolve() matches on (country, postcode, house number, street_key) against mdm.ref_street_name and is not tenant-scoped; it runs on the tenant's connection, so a tenant table under RLS can join in."
+      - "Unresolved after P5: address_ref NULL and address_ref_checked_at after the latest load of the country (master_data.backfill_address_refs)."
+      - "Addresses are personal data; the provider is whatever AIRuntimeService is configured with (default on-prem/EU)."
+    question: "Q1 Where the LLM call runs: (a) in the backfill through AIRuntimeService.chat, or (b) fix ai_step on the DB path first and run the proposal as an ai_step node. Answer: (b)."
+    design:
+      - "D0 ai_step on the DB path (own PR first, workflow-engine rules). (1) The executor reads the canonical envelope like system_step (JSON string or dict; fields from mapping). (2) system/user strings may hold {{ run.input_json.<path> }} and {{ upstream.<node_key>.<path> }}: dotted lookup into run_input and upstream only, values inserted as JSON text for dicts/lists; no expressions, no eval; a missing path raises a new AppError code (en, de). (3) launcher and scheduler store the node's ai_budget and output_schema in the persisted mapping through one shared helper, so the replayer reads stored data (additive, no envelope key change). (4) Integration test: a stored definition with an ai_step node runs through job_worker _run_task with a fake AIRuntimeService; the example ai_extract_company_facts compiles and its templates render. agent_tool keeps its gap (plan 196)."
+      - "D1 Migration 0021 (additive) + initdb parity: mdm.street_alias (tenant_id, country, alias_key, ref_street_id, created_by, created_at), PK (tenant_id, country, alias_key), RLS on tenant_id = auth.current_tenant_id() like 0019, grants via the mdm default privileges."
+      - "D2 resolve(): the street condition becomes n.street_key = key OR a.ref_street_id IN (SELECT ref_street_id FROM mdm.street_alias WHERE country = $1 AND alias_key = key). Without aliases the result is unchanged (CH/AT/CZ/FR/DE tests unchanged)."
+      - "D3 Start (master_data, after backfill): opt-in DIBASO_ADDRESS_ALIAS_PROPOSALS_PER_CYCLE (default 0 = off), per tenant at most that many unresolved locations per cycle. Candidates: official streets with an address in the location's postcode (cap 200; more -> skip). Run input: country, postcode, locality, street_line, alias_key = street_key(street), candidates [{ref_street_id, name}]. idempotency_key street-alias-review:<tenant>:<country>:<alias_key>:<latest load as_of>."
+      - "D4 Workflow examples/workflows/street_alias_review.yaml (slug street-alias-review, PLATFORM): ai_step propose (temperature 0, output_schema {ref_street_id: string|null, reason: string}, prompt from run input via D0 templates) -> system_step check_street_alias_proposal (platform_only; the id must be one of run_input.candidates, else valid=false) -> gateway valid -> human_form review (approval, assignee_kind ROLE master_data_steward, never auto_approve; shows address, proposed street, reason) -> gateway approved -> system_step apply_street_alias (platform_only). AI proposes; code and the steward decide."
+      - "D5 apply_street_alias: insert the alias (ON CONFLICT DO NOTHING) and reset address_ref_checked_at of the tenant's unresolved locations in that country, so the next backfill resolves them through the P5 path (clashes become P5 merge reviews)."
+      - "D6 Out of scope: alias removal UI, global aliases, agent_tool envelope gap, ROLE inbox recipients (P5 gap)."
+    steps:
+      - "S0 PR 1: D0 (ai_step DB path) with tests that fail before."
+      - "S1 PR 2 (on PR 1): migration 0021 + initdb + RLS test."
+      - "S2 resolve() alias join; tests: alias resolves, no alias unchanged."
+      - "S3 Start logic in master_data with a fake AIRuntimeService (no live LLM in CI): off by default, cap, candidate cap, one run per alias per load."
+      - "S4 Workflow + check/apply steps registered in job_worker main.py; integration through _run_task: valid proposal approved -> alias -> next backfill resolves; invalid id -> no review; rejected -> nothing."
+      - "S5 READMEs (dibaso_workflows ai_step, dibaso_address, dibaso_examples, job_worker, examples/workflows), env var docs, plan results; gates; PRs."
 
 open_questions: {}

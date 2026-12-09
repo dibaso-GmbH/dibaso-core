@@ -54,6 +54,16 @@ TASK_INPUT_ENVELOPE_KEYS: frozenset[str] = frozenset(
 )
 
 
+def task_mapping(node: Any) -> dict[str, Any]:
+    """A node's ``input_mapping`` plus its ``ai_budget`` and ``output_schema`` JSON Schema when declared."""
+    mapping = dict(getattr(node, "input_mapping", None) or {})
+    if budget := getattr(node, "ai_budget", None):
+        mapping["ai_budget"] = budget.model_dump()
+    if schema := getattr(node, "output_schema", None):
+        mapping["output_schema"] = schema.json_schema
+    return mapping
+
+
 def build_task_input_envelope(
     *,
     task_kind: str,
