@@ -10,10 +10,8 @@ its correctness against known test vectors.
 from __future__ import annotations
 
 import pytest
-from dibaso_examples.rust_hooks import (
-    PythonFallbackNormalizer,
-    _cologne_phonetic,
-)
+from dibaso_examples.rust_hooks import PythonFallbackNormalizer
+from dibaso_party.text import cologne_phonetic
 
 # ---------------------------------------------------------------------------
 # Cologne phonetic test vectors
@@ -35,13 +33,13 @@ class TestColognePhonetic:
     def test_known_vectors(self):
         for name, expected in COLOGNE_VECTORS:
             if expected is not None:
-                assert _cologne_phonetic(name) == expected, f"Failed for {name}"
+                assert cologne_phonetic(name) == expected, f"Failed for {name}"
 
     def test_meyer_meier_parity(self):
-        assert _cologne_phonetic("MEYER") == _cologne_phonetic("MEIER")
+        assert cologne_phonetic("MEYER") == cologne_phonetic("MEIER")
 
     def test_mueller_muller_parity(self):
-        assert _cologne_phonetic("MUELLER") == _cologne_phonetic("MULLER")
+        assert cologne_phonetic("MUELLER") == cologne_phonetic("MULLER")
 
 
 # ---------------------------------------------------------------------------

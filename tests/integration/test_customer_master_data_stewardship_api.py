@@ -14,7 +14,7 @@ import httpx
 import pytest
 from dibaso_examples.master_data import set_pool as set_master_data_pool
 from dibaso_examples.master_data_chat import set_pool as set_chat_pool
-from dibaso_examples.rust_hooks import _cologne_phonetic as _cologne
+from dibaso_party.text import cologne_phonetic as _cologne
 
 # ── Helpers ──────────────────────────────────────────────────────────────────
 

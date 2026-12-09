@@ -16,6 +16,7 @@ members = [
   "libs/dibaso_testkit",
   "libs/dibaso_address",
   "libs/dibaso_einvoice",
+  "libs/dibaso_party",
   "libs/dibaso_ai_runtime",
   "libs/dibaso_ui_runtime",
   "libs/dibaso_examples",

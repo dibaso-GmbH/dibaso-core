@@ -28,11 +28,8 @@ from dibaso_common.phonetic import (
     metaphone,
     soundex,
 )
-from dibaso_examples.rust_hooks import (
-    PythonFallbackNormalizer,
-    RustBackedNormalizer,
-    _cologne_phonetic,
-)
+from dibaso_examples.rust_hooks import PythonFallbackNormalizer, RustBackedNormalizer
+from dibaso_party.text import cologne_phonetic
 from dibaso_ui_runtime.etag import canonical_json, compute_etag
 from dibaso_workflows._sandbox_check import _scan_file_python
 from dibaso_workflows.replayer import _project_events_py, project_events
@@ -67,7 +64,7 @@ class TestPhonetic:
         for name in names + _words() + _fuzz_strings("ABCDEGHIKLMNOPQRSTUVWXYZäöüßé -.", 3000):
             assert _py_soundex(name) == dibaso_rust.encode_soundex(name), name
             assert _py_metaphone(name) == dibaso_rust.encode_metaphone(name), name
-            assert _cologne_phonetic(name) == dibaso_rust.encode_cologne(name), name
+            assert cologne_phonetic(name) == dibaso_rust.encode_cologne(name), name
 
     @pytest.mark.parametrize("encode", [_py_metaphone, dibaso_rust.encode_metaphone])
     def test_metaphone_turns_a_leading_x_into_s(self, encode):
@@ -78,7 +75,7 @@ class TestPhonetic:
         monkeypatch.setattr(phonetic, "_RUST", rust)
         assert (soundex(None), metaphone(None)) == ("", "")
 
-    @pytest.mark.parametrize("encode", [_cologne_phonetic, dibaso_rust.encode_cologne])
+    @pytest.mark.parametrize("encode", [cologne_phonetic, dibaso_rust.encode_cologne])
     def test_cologne_rejects_none_on_both_paths(self, encode):
         with pytest.raises(TypeError):
             encode(None)
