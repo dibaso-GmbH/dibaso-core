@@ -12,6 +12,8 @@
   "EXT_I18N_NAMESPACE": "Extension {owner} i18n key {artifact_key} is outside its declared namespace prefixes.",
   "EXT_I18N_COLLISION": "Extension {owner} i18n key {artifact_key} collides with an existing owner {conflicts_with}.",
   "EXT_MIGRATION_DRIFT": "Extension {owner} migration {artifact_key} checksum does not match the recorded checksum.",
+  "EXT_MIGRATION_SQL_NOT_FOUND": "Extension {owner} migration {artifact_key} has no SQL file at {path}.",
+  "EXT_INVALID_VERSION_RANGE": "Extension version range {spec} is invalid.",
   "EXT_MIGRATION_FORBIDDEN_REF": "Extension {owner} migration {artifact_key} references framework-owned object {object}.",
   "EXT_SCHEMA_ISOLATION": "Extension {owner} migration {migration} creates {object} outside its permitted schema (use mdm.* or ext_<id>.*, never public or a framework schema).",
   "EXT_INPROCESS_CODE_FORBIDDEN": "Extension {owner} ships in-process Python ({file}); compute must run out-of-process behind a declared MCP endpoint.",

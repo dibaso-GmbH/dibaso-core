@@ -58,37 +58,3 @@ def migration_nodes_from_manifest(
 
 def order_within_package(nodes: list[MigrationNode]) -> list[MigrationNode]:
     return sorted(nodes, key=lambda n: n.sort_key)
-
-
-def order_across_packages(
-    package_nodes: dict[str, list[MigrationNode]],
-    pre_depends: dict[str, list[str]],
-) -> list[MigrationNode]:
-    """Topologically order packages by pre_depends, then emit each package's
-    migrations in intra-package order.
-    """
-    visited: set[str] = set()
-    order: list[str] = []
-
-    def visit(pkg: str, stack: tuple[str, ...] = ()) -> None:
-        if pkg in visited:
-            return
-        if pkg in stack:
-            from dibaso_common.errors import AppError
-
-            raise AppError(
-                "EXT_CONFLICT", meta={"owner": pkg, "detail": "migration cycle via pre_depends"}
-            )
-        for dep in pre_depends.get(pkg, []):
-            if dep in package_nodes:
-                visit(dep, stack + (pkg,))
-        visited.add(pkg)
-        order.append(pkg)
-
-    for pkg in package_nodes:
-        visit(pkg)
-
-    result: list[MigrationNode] = []
-    for pkg in order:
-        result.extend(order_within_package(package_nodes[pkg]))
-    return result

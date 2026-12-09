@@ -11,6 +11,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
+from dibaso_common.errors import AppError
 from packaging.specifiers import InvalidSpecifier, SpecifierSet
 from packaging.version import InvalidVersion, Version
 
@@ -65,13 +66,8 @@ class VersionConstraint:
     def __post_init__(self) -> None:
         try:
             object.__setattr__(self, "_specset", SpecifierSet(_normalise(self.spec)))
-        except InvalidSpecifier as exc:  # pragma: no cover - defensive
-            from dibaso_common.errors import AppError
-
-            raise AppError(
-                "EXT_CONFLICT",
-                meta={"owner": "version_range", "spec": self.spec, "detail": str(exc)},
-            ) from exc
+        except InvalidSpecifier as exc:
+            raise AppError("EXT_INVALID_VERSION_RANGE", meta={"spec": self.spec}) from exc
 
     def matches(self, version: str) -> bool:
         try:

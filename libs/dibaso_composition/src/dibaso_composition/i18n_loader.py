@@ -45,6 +45,19 @@ def _placeholders(template: str) -> frozenset[str]:
     return frozenset(name for _, name, _, _ in string.Formatter().parse(template) if name)
 
 
+def _register(catalog, register, owner: str, locale: str, messages: dict[str, str]) -> None:
+    try:
+        register(owner=owner, locale=locale, messages=messages)
+    except ValueError as exc:
+        key, other = next(
+            (k, o) for k in messages if (o := catalog.owner_of(k, locale)) not in (owner, "unknown")
+        )
+        raise AppError(
+            "EXT_I18N_COLLISION",
+            meta={"owner": owner, "artifact_key": key, "conflicts_with": other},
+        ) from exc
+
+
 def _load_locale_files(
     root: Path, owner: str, mapping: dict[str, str]
 ) -> dict[str, dict[str, str]]:
@@ -82,8 +95,8 @@ def _assert_locale_parity(owner: str, kind: str, by_locale: dict[str, dict[str, 
                 meta={
                     "owner": owner,
                     "locale": loc,
-                    "missing": ", ".join(sorted(missing)),
-                    "extra": ", ".join(sorted(extra)),
+                    "detail": f"{loc} missing [{', '.join(sorted(missing))}],"
+                    f" extra [{', '.join(sorted(extra))}]",
                 },
             )
 
@@ -142,12 +155,7 @@ def load_extension_i18n(package: ExtensionPackage) -> dict[str, int]:
         _assert_placeholder_parity(owner, ui_by_locale)
         _assert_namespace(owner, declared_ns, set(ui_by_locale["en"]), kind="ui")
         for locale, messages in ui_by_locale.items():
-            try:
-                ui_messages.register_catalog(owner=owner, locale=locale, messages=messages)
-            except ValueError as exc:
-                raise AppError(
-                    "EXT_I18N_COLLISION", meta={"owner": owner, "detail": str(exc)}
-                ) from exc
+            _register(ui_messages, ui_messages.register_catalog, owner, locale, messages)
         counts["ui"] = len(ui_by_locale["en"])
 
     err_map = i18n.get("errors") if isinstance(i18n, dict) else None
@@ -156,12 +164,7 @@ def load_extension_i18n(package: ExtensionPackage) -> dict[str, int]:
         _assert_locale_parity(owner, "errors", err_by_locale)
         _assert_placeholder_parity(owner, err_by_locale)
         for locale, messages in err_by_locale.items():
-            try:
-                error_messages.register_messages(owner=owner, locale=locale, messages=messages)
-            except ValueError as exc:
-                raise AppError(
-                    "EXT_I18N_COLLISION", meta={"owner": owner, "detail": str(exc)}
-                ) from exc
+            _register(error_messages, error_messages.register_messages, owner, locale, messages)
         counts["errors"] = len(err_by_locale["en"])
 
     return counts

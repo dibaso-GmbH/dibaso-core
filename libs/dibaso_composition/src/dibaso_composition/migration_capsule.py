@@ -52,11 +52,11 @@ def load_migration_capsules(
         sql_path = (root / rel).resolve()
         if not sql_path.exists():
             raise AppError(
-                "EXT_MIGRATION_FORBIDDEN_REF",
+                "EXT_MIGRATION_SQL_NOT_FOUND",
                 meta={
                     "owner": package.extension_id,
-                    "migration": spec.get("id", rel),
-                    "detail": f"missing SQL file {rel}",
+                    "artifact_key": spec.get("id", rel),
+                    "path": rel,
                 },
             )
         sql_text = sql_path.read_text()
@@ -68,7 +68,7 @@ def load_migration_capsules(
                 "EXT_MIGRATION_DRIFT",
                 meta={
                     "owner": package.extension_id,
-                    "migration": spec.get("id", rel),
+                    "artifact_key": spec.get("id", rel),
                     "declared": declared,
                     "computed": checksum,
                 },
