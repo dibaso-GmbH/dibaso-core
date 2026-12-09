@@ -1,6 +1,4 @@
-"""Domain enums for the Collaboration Foundation."""
-
-from __future__ import annotations
+"""Collaboration enums: visibility scopes, thread kinds and states, inbox delivery states, selector types, principal boundary."""
 
 from enum import StrEnum
 
@@ -46,12 +44,3 @@ class SelectorType(StrEnum):
 class PrincipalBoundary(StrEnum):
     INTERNAL = "INTERNAL"
     EXTERNAL = "EXTERNAL"
-
-
-# Scopes that are restricted to internal principals only
-INTERNAL_ONLY_SCOPES = frozenset(
-    {
-        VisibilityScope.TENANT_INTERNAL,
-        VisibilityScope.PROJECT_INTERNAL,
-    }
-)

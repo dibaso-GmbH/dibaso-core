@@ -27,6 +27,8 @@ from dibaso_common.security.security_context import SecurityContext
 from dibaso_common.settings import get_setting
 from fastapi import FastAPI
 
+from job_worker.collaboration_jobs import collab_poll_loop
+
 SERVICE_NAME = "job-worker"
 log = logging.getLogger(SERVICE_NAME)
 _pool = None
@@ -120,65 +122,6 @@ async def heartbeat_loop() -> None:
         await asyncio.sleep(float(get_setting("DIBASO_HEARTBEAT_SECONDS", "15")))
 
 
-@log_call("collab_poll_loop")
-async def collab_poll_loop() -> None:
-    """Poll for pending collaboration events and fan them out."""
-    from job_worker.collaboration_jobs import deliver_push_notifications, fanout_notification_event
-
-    global _pool
-    assert _pool is not None
-
-    poll_interval = float(get_setting("DIBASO_COLLAB_POLL_SECONDS", "5"))
-    ctx = SecurityContext(
-        subject="worker",
-        tenant_id=None,
-        principal_id=None,
-        principal_type="AGENT",
-        roles=frozenset({"agent_identity"}),
-        claims={},
-    )
-
-    while True:
-        try:
-            # Find unprocessed notification events (those with no inbox rows yet)
-            sql = """
-            SELECT ne.event_id, ne.tenant_id
-            FROM collab.notification_event ne
-            WHERE NOT EXISTS (
-                SELECT 1 FROM collab.notification_inbox ni WHERE ni.event_id = ne.event_id
-            )
-            ORDER BY ne.time ASC
-            LIMIT 10
-            """
-            from dibaso_common.db.rls import rls_connection
-
-            async with rls_connection(_pool, ctx) as conn:
-                rows = await conn.fetch(sql)
-
-            for row in rows:
-                with start_named_span(
-                    "worker.collab_fanout", attributes={"service.name": SERVICE_NAME}
-                ):
-                    await fanout_notification_event(_pool, row["event_id"], row["tenant_id"])
-
-            # Attempt push delivery for each active tenant
-            sql_tenants = """
-            SELECT DISTINCT tenant_id FROM collab.notification_inbox WHERE delivery_state = 'PENDING' LIMIT 10
-            """
-            async with rls_connection(_pool, ctx) as conn:
-                tenants = await conn.fetch(sql_tenants)
-            for t in tenants:
-                with start_named_span(
-                    "worker.collab_push", attributes={"service.name": SERVICE_NAME}
-                ):
-                    await deliver_push_notifications(_pool, t["tenant_id"])
-
-        except Exception:
-            log.exception("collab_poll_failed", extra={"event": "collab_poll_failed"})
-
-        await asyncio.sleep(poll_interval)
-
-
 @asynccontextmanager
 @log_call("lifespan")
 async def lifespan(app: FastAPI):
@@ -196,7 +139,7 @@ async def lifespan(app: FastAPI):
     dsn = load_database_dsn()
     _pool = await create_pool(dsn, min_size=1, max_size=5)
     _heartbeat_task = asyncio.create_task(heartbeat_loop(), name="worker-heartbeat")
-    _collab_poll_task = asyncio.create_task(collab_poll_loop(), name="worker-collab-poll")
+    _collab_poll_task = asyncio.create_task(collab_poll_loop(_pool), name="worker-collab-poll")
 
     # Register extension-approval system-step handlers. This is the single seam
     # that couples the workflow engine to dibaso_composition (plan 170 C1).

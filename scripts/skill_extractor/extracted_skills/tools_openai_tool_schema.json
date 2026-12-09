@@ -3135,7 +3135,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_collaboration/src/dibaso_collaboration/contracts.py",
-      "line_number": "21",
+      "line_number": "17",
       "kind": "pydantic_model"
     }
   },
@@ -3206,7 +3206,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_collaboration/src/dibaso_collaboration/contracts.py",
-      "line_number": "31",
+      "line_number": "25",
       "kind": "pydantic_model"
     }
   },
@@ -3251,7 +3251,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_collaboration/src/dibaso_collaboration/contracts.py",
-      "line_number": "47",
+      "line_number": "38",
       "kind": "pydantic_model"
     }
   },
@@ -3320,7 +3320,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_collaboration/src/dibaso_collaboration/contracts.py",
-      "line_number": "54",
+      "line_number": "45",
       "kind": "pydantic_model"
     }
   },
@@ -3370,7 +3370,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_collaboration/src/dibaso_collaboration/contracts.py",
-      "line_number": "70",
+      "line_number": "58",
       "kind": "pydantic_model"
     }
   },
@@ -3445,7 +3445,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_collaboration/src/dibaso_collaboration/contracts.py",
-      "line_number": "79",
+      "line_number": "67",
       "kind": "pydantic_model"
     }
   },
@@ -3527,355 +3527,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_collaboration/src/dibaso_collaboration/contracts.py",
-      "line_number": "96",
-      "kind": "pydantic_model"
-    }
-  },
-  {
-    "type": "function",
-    "function": {
-      "name": "doc_enforcer__dibaso_collaboration__contracts__InboxMarkReadRequest",
-      "description": "[Data Model \u2014 1 fields]",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "inbox_id": {
-            "type": "object",
-            "description": "Type: uuid.UUID"
-          }
-        },
-        "required": [
-          "inbox_id"
-        ]
-      }
-    },
-    "metadata": {
-      "implementation_status": "implemented",
-      "phase_status": "phase_implemented",
-      "scope": "public_framework",
-      "confidence": "high",
-      "source_file": "libs/dibaso_collaboration/src/dibaso_collaboration/contracts.py",
-      "line_number": "113",
-      "kind": "pydantic_model"
-    }
-  },
-  {
-    "type": "function",
-    "function": {
-      "name": "doc_enforcer__dibaso_collaboration__contracts__GroupCreateRequest",
-      "description": "[Data Model \u2014 5 fields]",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "group_type": {
-            "type": "string",
-            "description": "Type: str"
-          },
-          "name": {
-            "type": "string",
-            "description": "Type: str"
-          },
-          "visibility_scope": {
-            "type": "object",
-            "description": "Type: VisibilityScope"
-          },
-          "context_entity_type": {
-            "type": "string",
-            "description": "Type: str | None"
-          },
-          "context_entity_id": {
-            "type": "string",
-            "description": "Type: str | None"
-          }
-        },
-        "required": [
-          "group_type",
-          "name"
-        ]
-      }
-    },
-    "metadata": {
-      "implementation_status": "implemented",
-      "phase_status": "phase_implemented",
-      "scope": "public_framework",
-      "confidence": "high",
-      "source_file": "libs/dibaso_collaboration/src/dibaso_collaboration/contracts.py",
-      "line_number": "120",
-      "kind": "pydantic_model"
-    }
-  },
-  {
-    "type": "function",
-    "function": {
-      "name": "doc_enforcer__dibaso_collaboration__contracts__GroupResponse",
-      "description": "[Data Model \u2014 11 fields]",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "group_id": {
-            "type": "object",
-            "description": "Type: uuid.UUID"
-          },
-          "tenant_id": {
-            "type": "object",
-            "description": "Type: uuid.UUID"
-          },
-          "group_type": {
-            "type": "string",
-            "description": "Type: str"
-          },
-          "name": {
-            "type": "string",
-            "description": "Type: str"
-          },
-          "system_managed": {
-            "type": "boolean",
-            "description": "Type: bool"
-          },
-          "context_entity_type": {
-            "type": "string",
-            "description": "Type: str | None"
-          },
-          "context_entity_id": {
-            "type": "string",
-            "description": "Type: str | None"
-          },
-          "visibility_scope": {
-            "type": "object",
-            "description": "Type: VisibilityScope"
-          },
-          "created_by": {
-            "type": "object",
-            "description": "Type: uuid.UUID | None"
-          },
-          "created_at": {
-            "type": "object",
-            "description": "Type: datetime"
-          },
-          "updated_at": {
-            "type": "object",
-            "description": "Type: datetime"
-          }
-        },
-        "required": [
-          "group_id",
-          "tenant_id",
-          "group_type",
-          "name",
-          "visibility_scope",
-          "created_at",
-          "updated_at"
-        ]
-      }
-    },
-    "metadata": {
-      "implementation_status": "implemented",
-      "phase_status": "phase_implemented",
-      "scope": "public_framework",
-      "confidence": "high",
-      "source_file": "libs/dibaso_collaboration/src/dibaso_collaboration/contracts.py",
-      "line_number": "128",
-      "kind": "pydantic_model"
-    }
-  },
-  {
-    "type": "function",
-    "function": {
-      "name": "doc_enforcer__dibaso_collaboration__contracts__ResourceLinkCreateRequest",
-      "description": "[Data Model \u2014 8 fields]",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "resource_urn": {
-            "type": "string",
-            "description": "Type: str"
-          },
-          "group_id": {
-            "type": "object",
-            "description": "Type: uuid.UUID"
-          },
-          "resource_kind": {
-            "type": "string",
-            "description": "Type: str"
-          },
-          "visibility_scope": {
-            "type": "object",
-            "description": "Type: VisibilityScope"
-          },
-          "entity_type": {
-            "type": "string",
-            "description": "Type: str | None"
-          },
-          "entity_id": {
-            "type": "string",
-            "description": "Type: str | None"
-          },
-          "owner_principal_id": {
-            "type": "object",
-            "description": "Type: uuid.UUID | None"
-          },
-          "metadata_json": {
-            "type": "object",
-            "description": "Type: dict"
-          }
-        },
-        "required": [
-          "resource_urn",
-          "group_id",
-          "resource_kind",
-          "visibility_scope"
-        ]
-      }
-    },
-    "metadata": {
-      "implementation_status": "implemented",
-      "phase_status": "phase_implemented",
-      "scope": "public_framework",
-      "confidence": "high",
-      "source_file": "libs/dibaso_collaboration/src/dibaso_collaboration/contracts.py",
-      "line_number": "145",
-      "kind": "pydantic_model"
-    }
-  },
-  {
-    "type": "function",
-    "function": {
-      "name": "doc_enforcer__dibaso_collaboration__contracts__ResourceLinkResponse",
-      "description": "[Data Model \u2014 11 fields]",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "resource_urn": {
-            "type": "string",
-            "description": "Type: str"
-          },
-          "group_id": {
-            "type": "object",
-            "description": "Type: uuid.UUID"
-          },
-          "tenant_id": {
-            "type": "object",
-            "description": "Type: uuid.UUID"
-          },
-          "resource_kind": {
-            "type": "string",
-            "description": "Type: str"
-          },
-          "entity_type": {
-            "type": "string",
-            "description": "Type: str | None"
-          },
-          "entity_id": {
-            "type": "string",
-            "description": "Type: str | None"
-          },
-          "visibility_scope": {
-            "type": "object",
-            "description": "Type: VisibilityScope"
-          },
-          "owner_principal_id": {
-            "type": "object",
-            "description": "Type: uuid.UUID | None"
-          },
-          "metadata_json": {
-            "type": "object",
-            "description": "Type: dict"
-          },
-          "created_at": {
-            "type": "object",
-            "description": "Type: datetime"
-          },
-          "updated_at": {
-            "type": "object",
-            "description": "Type: datetime"
-          }
-        },
-        "required": [
-          "resource_urn",
-          "group_id",
-          "tenant_id",
-          "resource_kind",
-          "visibility_scope",
-          "created_at",
-          "updated_at"
-        ]
-      }
-    },
-    "metadata": {
-      "implementation_status": "implemented",
-      "phase_status": "phase_implemented",
-      "scope": "public_framework",
-      "confidence": "high",
-      "source_file": "libs/dibaso_collaboration/src/dibaso_collaboration/contracts.py",
-      "line_number": "156",
-      "kind": "pydantic_model"
-    }
-  },
-  {
-    "type": "function",
-    "function": {
-      "name": "doc_enforcer__dibaso_collaboration__contracts__NotificationEventResponse",
-      "description": "[Data Model \u2014 10 fields]",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "event_id": {
-            "type": "object",
-            "description": "Type: uuid.UUID"
-          },
-          "tenant_id": {
-            "type": "object",
-            "description": "Type: uuid.UUID"
-          },
-          "type": {
-            "type": "string",
-            "description": "Type: str"
-          },
-          "source": {
-            "type": "string",
-            "description": "Type: str"
-          },
-          "subject": {
-            "type": "string",
-            "description": "Type: str | None"
-          },
-          "resource_urn": {
-            "type": "string",
-            "description": "Type: str | None"
-          },
-          "actor_principal_id": {
-            "type": "object",
-            "description": "Type: uuid.UUID | None"
-          },
-          "data_json": {
-            "type": "object",
-            "description": "Type: dict"
-          },
-          "time": {
-            "type": "object",
-            "description": "Type: datetime"
-          },
-          "trace_id": {
-            "type": "string",
-            "description": "Type: str | None"
-          }
-        },
-        "required": [
-          "event_id",
-          "tenant_id",
-          "type",
-          "source",
-          "time"
-        ]
-      }
-    },
-    "metadata": {
-      "implementation_status": "implemented",
-      "phase_status": "phase_implemented",
-      "scope": "public_framework",
-      "confidence": "high",
-      "source_file": "libs/dibaso_collaboration/src/dibaso_collaboration/contracts.py",
-      "line_number": "173",
+      "line_number": "81",
       "kind": "pydantic_model"
     }
   },
