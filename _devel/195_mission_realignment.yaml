@@ -120,7 +120,7 @@ phases:
     scope:
       C1: "hermetic_preview step runs HermeticPreviewRunner and stores its evidence; the precomputed flag is removed."
       C2: "The activation path builds and signs the capsule and verifies it with the deployment's cosign public key, so a production activation can pass. ('production' from deployment configuration instead of a literal: done by plan 193 BUG-09.)"
-      C3: "promote passes a suite runner, so extension and platform tests gate ACTIVE."
+      C3: "The scenarios run in the preview on baseline and candidate (plan 197); promote requires that evidence and runs no test on the live tenant."
       C4: "An authoring agent drafts into DraftWorkspace through AIRuntimeService."
       C5: "The UI shell gets a request-a-change entry and shows the gate trail of the approval run."
       C6: "The north-star scenario (positive and denied case) becomes a required e2e check."
