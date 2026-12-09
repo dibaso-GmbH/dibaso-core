@@ -1,7 +1,7 @@
 # ui_shell
 
 **Audience:** humans and AI agents  
-**Last reviewed:** 2026-05-28
+**Last reviewed:** 2026-12-08
 
 ## Purpose
 `ui_shell` is the public SvelteKit application shell that demonstrates the metadata-driven list/card UI model, omnibar behavior, session bootstrap, and dynamic routes for dibaso.
@@ -33,7 +33,7 @@ docker build -f apps/ui_shell/Dockerfile -t dibaso/ui-shell:local .
 - `ThreadPanel` — threaded discussions attached to any resource
 - `AnnotationSidebar` — inline annotations for record-level collaboration
 
-These are integrated into `AppShell.svelte` and consume `/v1/collab/*` endpoints from `core_api`.
+All three consume `/v1/collab/*` endpoints from `core_api`. Only `NotificationCenter` is mounted (in `AppShell.svelte`); `ThreadPanel` and `AnnotationSidebar` are not mounted on any route yet.
 
 ## Workflow UI pages
 - `/workflows` — List all workflow definitions (slug, version, enabled, source)
@@ -57,8 +57,11 @@ These are integrated into `AppShell.svelte` and consume `/v1/collab/*` endpoints
   `docs/agents/skills/frontend_i18n_pattern.md`.
 
 ## Key endpoints
-- `browser-facing routes under `/``
-- `server-side backend bridge in `src/lib/server/backend.ts``
+- Browser-facing routes under `/`.
+- `/api/backend/*` proxies to core-api (`DIBASO_API_BASE_URL`, default `http://core-api:8010`), query string included.
+- `/api/backend/agent/*` proxies to agent-api (`DIBASO_AGENT_API_BASE_URL`, default `http://agent-api:8020`), used for the HITL approval queue.
+- Both proxies and the server loads use `src/lib/server/backend.ts`, which forwards only the identity and correlation headers.
+- Browser code calls the proxies through `src/lib/api/client.ts` (`apiGet`, `apiPost`, `apiDelete`).
 
 ## Depends on
 - `packages/dibaso-grid`

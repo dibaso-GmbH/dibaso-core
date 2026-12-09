@@ -91,7 +91,7 @@
 - component_id: apps/ui_shell
   component_type: app
   path: apps/ui_shell
-  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-12-08'
   implementation_scope: public_framework
   implementation_status: implemented
   phase: phase_2
@@ -329,7 +329,7 @@
 - component_id: libs/dibaso_collaboration
   component_type: lib
   path: libs/dibaso_collaboration
-  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-12-08'
   implementation_scope: public_framework
   implementation_status: implemented
   phase: phase_2
@@ -494,7 +494,7 @@
 - component_id: packages/dibaso-chat
   component_type: package
   path: packages/dibaso-chat
-  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-12-08'
   implementation_scope: public_framework
   implementation_status: implemented
   phase: phase_2
@@ -506,7 +506,7 @@
 - component_id: packages/dibaso-formatting
   component_type: package
   path: packages/dibaso-formatting
-  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-12-08'
   implementation_scope: public_framework
   implementation_status: implemented
   phase: phase_2

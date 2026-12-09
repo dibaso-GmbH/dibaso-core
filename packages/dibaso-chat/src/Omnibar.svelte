@@ -1,16 +1,18 @@
+<!-- Omnibar: query input with Go, plus a history panel; the host supplies localized labels and handles submit/history events. -->
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
-  export let placeholder = 'Search, command, or chat…'; // i18n-ignore: framework-agnostic default; host overrides via prop
+  import { formatDateTime } from '@dibaso/formatting';
+
+  export let placeholder: string;
+  export let goLabel: string;
+  export let historyTitle: string;
+  export let recentLabel: string;
+  export let clearLabel: string;
+  export let emptyLabel: string;
+  export let locale: string;
   export let value = '';
   export let historyItems: Array<{ log_id: string; created_at: string; original_query: string }> = [];
   export let showHistory = false;
-  // Overridable labels — the host passes localized strings; English
-  // defaults keep the package usable standalone.
-  export let goLabel = 'Go'; // i18n-ignore: framework-agnostic default; host overrides via prop
-  export let historyTitle = 'Command history'; // i18n-ignore: framework-agnostic default; host overrides via prop
-  export let recentLabel = 'Recent commands'; // i18n-ignore: framework-agnostic default; host overrides via prop
-  export let clearLabel = 'Clear history'; // i18n-ignore: framework-agnostic default; host overrides via prop
-  export let emptyLabel = 'No commands yet.'; // i18n-ignore: framework-agnostic default; host overrides via prop
 
   const dispatch = createEventDispatcher<{
     submit: { query: string };
@@ -19,35 +21,20 @@
     selectHistory: { query: string };
   }>();
 
-  function onSubmit() {
-    dispatch('submit', { query: value.trim() });
-  }
-
-  function onToggleHistory() {
-    dispatch('toggleHistory');
-  }
-
-  function onClearHistory() {
-    dispatch('clearHistory');
-  }
-
-  function onSelectHistory(query: string) {
-    value = query;
-    dispatch('selectHistory', { query });
-  }
+  const submit = () => dispatch('submit', { query: value.trim() });
 </script>
 
 <div class="omnibar-wrapper">
   <div class="omnibar">
-    <input bind:value placeholder={placeholder} on:keydown={(e) => e.key === 'Enter' && onSubmit()} data-testid="omnibar-input" />
-    <button on:click={onSubmit} data-testid="omnibar-go">{goLabel}</button>
-    <button class="history-btn" on:click={onToggleHistory} data-testid="omnibar-history-toggle" title={historyTitle}>⏱</button>
+    <input bind:value placeholder={placeholder} on:keydown={(e) => e.key === 'Enter' && submit()} data-testid="omnibar-input" />
+    <button on:click={submit} data-testid="omnibar-go">{goLabel}</button>
+    <button class="history-btn" on:click={() => dispatch('toggleHistory')} data-testid="omnibar-history-toggle" title={historyTitle}>⏱</button>
   </div>
   {#if showHistory}
     <div class="history-panel" data-testid="omnibar-history-panel">
       <header class="history-header">
         <span>{recentLabel}</span>
-        <button class="clear-btn" on:click={onClearHistory} data-testid="omnibar-history-clear">{clearLabel}</button>
+        <button class="clear-btn" on:click={() => dispatch('clearHistory')} data-testid="omnibar-history-clear">{clearLabel}</button>
       </header>
       {#if historyItems.length === 0}
         <p class="history-empty" data-testid="omnibar-history-empty">{emptyLabel}</p>
@@ -55,9 +42,9 @@
         <ul class="history-list">
           {#each historyItems as item (item.log_id)}
             <li>
-              <button class="history-item" data-testid="omnibar-history-item" on:click={() => onSelectHistory(item.original_query)}>
+              <button class="history-item" data-testid="omnibar-history-item" on:click={() => { value = item.original_query; dispatch('selectHistory', { query: value }); }}>
                 <span class="query">{item.original_query}</span>
-                <time class="ts">{new Date(item.created_at).toLocaleString()}</time>
+                <time class="ts">{formatDateTime(item.created_at, locale)}</time>
               </button>
             </li>
           {/each}

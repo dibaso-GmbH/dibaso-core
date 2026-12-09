@@ -15,7 +15,7 @@
   {#if field.type === 'url' && typeof value === 'string' && value}
     <a href={value} target="_blank" rel="noreferrer">{value}</a>
   {:else if field.type === 'boolean'}
-    <span>{value ? 'Yes' : 'No'}</span>
+    <span>{t(value ? 'common.yes' : 'common.no')}</span>
   {:else}
     <span>{value ?? '—'}</span>
   {/if}

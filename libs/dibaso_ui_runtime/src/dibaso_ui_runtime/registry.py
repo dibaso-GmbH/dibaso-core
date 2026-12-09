@@ -1,11 +1,4 @@
-"""EntityRegistry + EntityRegistration.
-
-Plugins register themselves at composition time. The registry is the
-single source of truth for which entities the generic /v1/ui routes
-will accept.
-"""
-
-from __future__ import annotations
+"""EntityRegistry: the entities the generic ``/v1/ui`` routes accept, with each plugin's capabilities."""
 
 from dataclasses import dataclass
 from typing import Any
@@ -18,8 +11,6 @@ from .reader import EntityReader
 from .schema_provider import SchemaProvider
 from .writer import EntityWriter, RenameCapability
 
-__all__ = ["EntityRegistration", "EntityRegistry"]
-
 
 @dataclass(slots=True)
 class EntityRegistration:
@@ -31,10 +22,6 @@ class EntityRegistration:
     rename: RenameCapability | None = None
     delete: DeleteEntityRegistration | None = None
     pk_rename_enabled: bool = False
-
-    def __post_init__(self) -> None:
-        if self.policy is None:  # type: ignore[unreachable]
-            raise ValueError("EntityRegistration requires a policy")
 
 
 class EntityRegistry:
@@ -52,21 +39,11 @@ class EntityRegistry:
         except KeyError:
             raise AppError("ENTITY_UNKNOWN", meta={"entity": entity}) from None
 
-    def __contains__(self, entity: str) -> bool:  # pragma: no cover
+    def __contains__(self, entity: str) -> bool:
         return entity in self._items
 
-    def all_entities(self) -> list[str]:
-        return sorted(self._items)
-
-    def require_capability(
-        self,
-        entity: str,
-        *,
-        capability: str,
-        attribute: str,
-    ) -> Any:
-        reg = self.get(entity)
-        target = getattr(reg, attribute, None)
+    def require_capability(self, entity: str, *, capability: str, attribute: str) -> Any:
+        target = getattr(self.get(entity), attribute)
         if target is None:
             raise AppError(
                 "ENTITY_CAPABILITY_UNSUPPORTED",

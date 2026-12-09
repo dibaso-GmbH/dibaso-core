@@ -70,3 +70,4 @@ dist/
 tests/e2e/last_run.json
 tests/e2e/ui/.playwright-artifacts/
 playwright-report/
+test-results/

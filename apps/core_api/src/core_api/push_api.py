@@ -1,6 +1,7 @@
-from __future__ import annotations
+"""Web push subscription and test-notification routes for the current principal."""
 
 import json
+from collections import Counter
 from datetime import UTC, datetime
 from typing import Any
 
@@ -67,16 +68,9 @@ class PushTestNotificationRequest(BaseModel):
     require_interaction: bool = Field(default=False, alias="requireInteraction")
 
 
-def _expiration_datetime(expiration_time_ms: int | None) -> datetime | None:
-    if expiration_time_ms is None:
-        return None
-    return datetime.fromtimestamp(expiration_time_ms / 1000, tz=UTC)
-
-
 @router.get("/public-key")
 @log_call("get_public_key")
 async def get_public_key(ctx: SecurityContext = Depends(get_security_context)) -> dict[str, Any]:
-    _ = ctx
     config = WebPushConfig.from_env()
     return {
         "enabled": config is not None,
@@ -97,9 +91,12 @@ async def register_push_subscription(
 ) -> dict[str, Any]:
     tenant_id, principal_id = _require_identity(ctx)
     normalized = normalize_push_subscription(payload.model_dump(by_alias=True, exclude_none=True))
-    device_info = dict(payload.device)
-    device_info.setdefault("scope", payload.scope)
-    device_info.setdefault("userAgent", request.headers.get("user-agent"))
+    device_info = {
+        "scope": payload.scope,
+        "userAgent": request.headers.get("user-agent"),
+        **payload.device,
+    }
+    expiration_ms = normalized["expirationTime"]
 
     # WRITE — not catalog-managed
     sql = """
@@ -151,19 +148,16 @@ async def register_push_subscription(
             json.dumps(normalized),
             normalized["keys"]["p256dh"],
             normalized["keys"]["auth"],
-            _expiration_datetime(normalized["expirationTime"]),
+            None if expiration_ms is None else datetime.fromtimestamp(expiration_ms / 1000, tz=UTC),
             json.dumps(device_info),
         )
-
-    created_at = row["created_at"] if row is not None else None
-    updated_at = row["updated_at"] if row is not None else None
 
     return {
         "status": "registered",
         "subscriptionId": str(row["subscription_id"]) if row else None,
         "endpoint": normalized["endpoint"],
-        "createdAt": created_at.isoformat() if created_at else None,
-        "updatedAt": updated_at.isoformat() if updated_at else None,
+        "createdAt": row["created_at"].isoformat() if row and row["created_at"] else None,
+        "updatedAt": row["updated_at"].isoformat() if row and row["updated_at"] else None,
     }
 
 
@@ -185,8 +179,7 @@ async def remove_push_subscription(
     async with rls_connection(pool, ctx) as conn:
         result = await conn.execute(sql, tenant_id, principal_id, endpoint)
 
-    deleted = int(str(result).split()[-1]) if result else 0
-    return {"status": "removed", "deleted": deleted}
+    return {"status": "removed", "deleted": int(str(result).split()[-1]) if result else 0}
 
 
 @router.post("/test")
@@ -227,66 +220,39 @@ async def send_test_push_notification(
             require_interaction=body.require_interaction,
         )
 
-        delivered = 0
-        expired = 0
-        failed = 0
         results: list[dict[str, Any]] = []
-
         for row in rows:
             subscription_json = row["subscription_json"]
             if isinstance(subscription_json, str):
                 subscription_json = json.loads(subscription_json)
+            entry = {"subscriptionId": str(row["subscription_id"]), "endpoint": row["endpoint"]}
             try:
                 send_result = await send_web_push_message(subscription_json, payload, config=config)
             except AppError as exc:
-                failed += 1
-                results.append(
-                    {
-                        "subscriptionId": str(row["subscription_id"]),
-                        "endpoint": row["endpoint"],
-                        "status": "failed",
-                        "error": {
-                            "code": exc.code,
-                            "message": exc.message,
-                            "meta": dict(exc.meta or {}),
-                        },
-                    }
-                )
+                error = {"code": exc.code, "message": exc.message, "meta": dict(exc.meta or {})}
+                results.append({**entry, "status": "failed", "error": error})
                 continue
-
             if send_result.expired:
-                expired += 1
                 # WRITE — not catalog-managed
                 await conn.execute(
                     "DELETE FROM platform.push_subscription WHERE subscription_id = $1::uuid;",
                     str(row["subscription_id"]),
                 )
-                results.append(
-                    {
-                        "subscriptionId": str(row["subscription_id"]),
-                        "endpoint": row["endpoint"],
-                        "status": "expired",
-                        "statusCode": send_result.status_code,
-                    }
-                )
-                continue
-
-            delivered += 1
             results.append(
                 {
-                    "subscriptionId": str(row["subscription_id"]),
-                    "endpoint": row["endpoint"],
-                    "status": "delivered",
+                    **entry,
+                    "status": "expired" if send_result.expired else "delivered",
                     "statusCode": send_result.status_code,
                 }
             )
 
+    counts = Counter(result["status"] for result in results)
     return {
         "status": "completed",
         "requested": len(rows),
-        "delivered": delivered,
-        "expired": expired,
-        "failed": failed,
+        "delivered": counts["delivered"],
+        "expired": counts["expired"],
+        "failed": counts["failed"],
         "payload": payload,
         "results": results,
     }

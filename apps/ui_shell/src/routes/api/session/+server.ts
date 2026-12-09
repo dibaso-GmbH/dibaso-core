@@ -19,7 +19,7 @@ export const GET: RequestHandler = async (event) => {
       }),
       { headers: { 'content-type': 'application/json' } }
     );
-  } catch (error) {
+  } catch {
     return new Response(
       JSON.stringify({
         authenticated: false,

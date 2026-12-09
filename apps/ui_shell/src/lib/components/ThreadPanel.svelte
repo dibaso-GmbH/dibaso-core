@@ -1,9 +1,10 @@
+<!-- Discussion threads for one resource URN: list, open, reply and create threads. -->
 <script lang="ts">
   import { onMount } from 'svelte';
   import { apiGet, apiPost } from '$lib/api/client';
-  import { t } from '$lib/stores/i18n';
+  import { formatDateTime } from '@dibaso/formatting';
+  import { locale, t } from '$lib/stores/i18n';
 
-  /** The resource URN to attach threads to. */
   export let resourceUrn: string;
 
   interface Thread {
@@ -101,7 +102,7 @@
       {#each comments as comment (comment.comment_id)}
         <div class="comment" class:system={comment.is_system_generated}>
           <p class="body">{comment.body_markdown}</p>
-          <span class="meta">{new Date(comment.created_at).toLocaleString()}</span>
+          <span class="meta">{formatDateTime(comment.created_at, $locale)}</span>
         </div>
       {/each}
     </div>

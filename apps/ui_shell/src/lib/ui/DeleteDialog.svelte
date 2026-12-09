@@ -1,142 +1,102 @@
+<!-- Delete dialog: one preview request (cascade impact, blockers), then a typed confirmation and a single or batch delete with the preview's ETags and token. -->
 <script lang="ts">
+  import type { DeletePreview } from '@dibaso/ui-contracts';
   import { apiPost, apiDelete } from '$lib/api/client';
-  import { loadBundle, makeT, tSync, type T } from '$lib/ui/i18n';
+  import { t } from '$lib/stores/i18n';
 
-  let { entity, selectedRows, locale = 'en', onClose, onDeleted }: {
+  let { entity, selectedRows, onClose, onDeleted }: {
     entity: string;
     selectedRows: Record<string, unknown>[];
-    locale?: string;
     onClose: () => void;
     onDeleted: () => void;
   } = $props();
 
-  // Pull pk + etag (etag fetched lazily from per-record GET).
-  const pks = $derived(selectedRows.map((r) => String(r.party_id ?? r.pk ?? '')));
+  const TOTALS = [
+    ['cascade', 'autoDelete'],
+    ['detach', 'detach'],
+    ['blocker', 'blockers'],
+    ['history_preserved', 'historyPreserved']
+  ] as const;
 
-  let preview: any = $state(null);
+  const pks = $derived(selectedRows.map((r) => String(r.party_id ?? r.pk ?? '')));
+  let preview: DeletePreview | null = $state(null);
   let confirmText = $state('');
   let busy = $state(false);
   let error: string | null = $state(null);
-  // Guard against the $effect retry loop: once loadPreview() has been
-  // attempted (success or failure) we must not re-trigger it from the
-  // same prop set. Without this flag, a failed preview clears `busy`,
-  // re-enters the effect, retries the fetch — forever.
-  let previewAttempted = $state(false);
-  let t: T = $state((k: string, p: Record<string, unknown> = {}) => tSync(locale, k, p));
+  let previewAttempted = false;
 
   $effect(() => {
-    loadBundle(locale).then((b) => { t = makeT(b); });
-  });
-
-  async function loadPreview() {
-    busy = true;
-    error = null;
+    if (previewAttempted || pks.length === 0) return;
     previewAttempted = true;
-    try {
-      preview = await apiPost(`/v1/ui/data/${entity}/delete-preview`, { pk_values: pks });
-    } catch (e: any) {
-      error = e?.message ?? String(e);
-    } finally {
-      busy = false;
-    }
-  }
-
-  function etagsFromPreview(): string[] {
-    return (preview?.targetSummary?.recordsResolved ?? []).map((r: any) => String(r.etag ?? ''));
-  }
+    busy = true;
+    apiPost(`/v1/ui/data/${entity}/delete-preview`, { pk_values: pks })
+      .then((p) => (preview = p))
+      .catch((e) => (error = e.message))
+      .finally(() => (busy = false));
+  });
 
   async function commit() {
-    if (!preview) return;
-    if (preview.blocked) {
-      error = t('ui.delete.blocked_by_dependents');
-      return;
-    }
-    if (confirmText.trim() !== preview.confirmationPrompt.requiredText.trim()) {
-      error = t('ui.delete.must_type', { text: preview.confirmationPrompt.requiredText });
-      return;
-    }
     busy = true;
     error = null;
+    const body = {
+      confirmation_text: confirmText,
+      if_match: preview!.targetSummary.recordsResolved.map((r) => r.etag),
+      preview_token: preview!.previewToken
+    };
     try {
-      const ifMatch = etagsFromPreview();
-      const body = {
-        confirmation_text: confirmText,
-        if_match: ifMatch,
-        preview_token: preview.previewToken
-      };
-      if (pks.length === 1) {
-        await apiDelete(`/v1/ui/data/${entity}/${pks[0]}`, body);
-      } else {
-        await apiPost(`/v1/ui/data/${entity}/delete-batch`, { ...body, pk_values: pks });
-      }
+      if (pks.length === 1) await apiDelete(`/v1/ui/data/${entity}/${pks[0]}`, body);
+      else await apiPost(`/v1/ui/data/${entity}/delete-batch`, { ...body, pk_values: pks });
       onDeleted();
-    } catch (e: any) {
-      error = e?.message ?? String(e);
+    } catch (e) {
+      error = (e as Error).message;
     } finally {
       busy = false;
     }
   }
-
-  // Auto-load preview on mount (single attempt). Retry is user-initiated
-  // via the (future) retry button, never automatic — see previewAttempted.
-  $effect(() => {
-    if (pks.length > 0 && !preview && !busy && !previewAttempted) loadPreview();
-  });
 </script>
 
-<div class="overlay" role="dialog" aria-modal="true" data-testid="delete-dialog" data-locale={locale}>
+<div class="overlay" role="dialog" aria-modal="true" data-testid="delete-dialog">
   <div class="panel">
-    <h2>{pks.length === 1 ? t('ui.delete.title_one') : t('ui.delete.title_many', { count: pks.length })}</h2>
+    <h2>{pks.length === 1 ? $t('ui.delete.dialog.title') : $t('ui.delete.dialog.title_plural', { count: pks.length })}</h2>
 
     {#if busy && !preview}
-      <p>{t('ui.delete.computing')}</p>
+      <p>{$t('common.loading')}</p>
     {:else if preview}
       <section class="targets">
-        <h3>{t('ui.delete.will_be_deleted')}</h3>
+        <h3>{$t('ui.delete.cascade.kind.cascade')}</h3>
         <ul>
-          {#each preview.targetSummary.recordsResolved as r}
+          {#each preview.targetSummary.recordsResolved as r (r.pk)}
             <li data-testid="delete-target"><code>{r.pk}</code> — {r.label}</li>
           {/each}
         </ul>
       </section>
 
       <section class="cascade">
-        <h3>{t('ui.delete.cascade')}</h3>
+        <h3>{$t('ui.delete.dialog.cascade_intro')}</h3>
         {#if preview.cascadeRoots.length === 0}
-          <p><em>{t('ui.delete.no_related')}</em></p>
+          <p><em>{$t('ui.delete.no_related')}</em></p>
         {:else}
           <ul>
-            {#each preview.cascadeRoots as n}
+            {#each preview.cascadeRoots as n (n.tableName)}
               <li data-testid="cascade-node" data-kind={n.kind}>
                 <strong>{n.tableName}</strong>
-                — {n.rowCount} row{n.rowCount === 1 ? '' : 's'}
-                <span class="kind kind-{n.kind}">{n.kind}</span>
+                — {$t('ui.delete.row_count', { count: n.rowCount })}
+                <span class="kind kind-{n.kind}">{$t(`ui.delete.cascade.kind.${n.kind}`)}</span>
               </li>
             {/each}
           </ul>
         {/if}
         <p class="totals" data-testid="delete-totals">
-          autoDelete={preview.totalImpact.autoDelete},
-          detach={preview.totalImpact.detach},
-          blockers={preview.totalImpact.blockers},
-          historyPreserved={preview.totalImpact.historyPreserved}
+          {TOTALS.map(([kind, total]) => `${$t(`ui.delete.cascade.kind.${kind}`)}: ${preview!.totalImpact[total]}`).join(' · ')}
         </p>
       </section>
 
       {#if preview.blocked}
-        <p class="blocked" data-testid="delete-blocked">
-          {t('ui.delete.blocked_by_n', { n: preview.totalImpact.blockers })}
-        </p>
+        <p class="blocked" data-testid="delete-blocked">{$t('ui.delete.dialog.blocked_intro')}</p>
       {:else}
         <label class="confirm">
-          {t('ui.delete.type_to_confirm', { text: preview.confirmationPrompt.requiredText })}
-          <input
-            type="text"
-            data-testid="delete-confirm-input"
-            bind:value={confirmText}
-            disabled={busy}
-            autocomplete="off"
-          />
+          {$t(preview.confirmationPrompt.messageKey, { required_text: preview.confirmationPrompt.requiredText })}
+          <input type="text" data-testid="delete-confirm-input" bind:value={confirmText} disabled={busy} autocomplete="off" />
         </label>
       {/if}
     {/if}
@@ -146,17 +106,15 @@
     {/if}
 
     <footer class="actions">
-      <button type="button" data-testid="delete-cancel" onclick={onClose} disabled={busy}>
-        {t('ui.action.cancel')}
-      </button>
+      <button type="button" data-testid="delete-cancel" onclick={onClose} disabled={busy}>{$t('common.action.cancel')}</button>
       <button
         type="button"
         data-testid="delete-commit"
         class="danger"
         onclick={commit}
-        disabled={busy || !preview || preview.blocked || confirmText.trim() !== (preview?.confirmationPrompt?.requiredText ?? '').trim()}
+        disabled={busy || !preview || preview.blocked || confirmText.trim() !== preview.confirmationPrompt.requiredText.trim()}
       >
-        {t('ui.action.delete_permanently')}
+        {$t('ui.delete.button.confirm')}
       </button>
     </footer>
   </div>
@@ -186,7 +144,7 @@
   .kind-detach { background: #fef3c7; color: #92400e; }
   .kind-blocker { background: #fecaca; color: #7f1d1d; }
   .kind-history_preserved { background: #e0f2fe; color: #075985; }
-  .totals { font-family: monospace; font-size: 0.8rem; color: #475569; }
+  .totals { font-size: 0.8rem; color: #475569; }
   .blocked { color: #7f1d1d; font-weight: 600; }
   .confirm { display: flex; flex-direction: column; gap: 0.4rem; margin: 1rem 0; }
   .confirm input { padding: 0.5rem; border: 1px solid #94a3b8; border-radius: 0.25rem; font-family: monospace; }

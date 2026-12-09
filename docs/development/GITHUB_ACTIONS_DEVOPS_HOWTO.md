@@ -44,12 +44,12 @@ Map these required status check names to the CI workflows:
 | `ci-python / integration-docker` | `reusable-python-ci.yml` → `integration-docker` |
 | `ci-frontend / frontend` | `reusable-frontend-ci.yml` → `frontend` |
 | `ci-release-build / release-verify` | `reusable-release-build.yml` → `release-verify` |
-| `rust-bindings` | `ci.yml` → `rust-bindings` (continue-on-error) |
+| `rust-bindings` | `ci.yml` → `rust-bindings` |
 | `devel-taxonomy` | `ci.yml` → `devel-taxonomy` |
 | `lint-imports` | `ci.yml` → `lint-imports` (import-linter step continue-on-error) |
 | `scan` | `security.yml` → `scan` |
 
-> **Not required:** `free-threaded-smoke`; it may fail without blocking merges.
+> **Not required:** `free-threaded-smoke` in `free-threaded.yml`, run by hand until the cp314t image builds.
 
 > **Important**: If you rename workflow files or job keys, update rulesets
 > to match. The stop condition is: never change required-check names

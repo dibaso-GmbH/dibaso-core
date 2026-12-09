@@ -1,45 +1,39 @@
+// Safe formatting rules (`field op value` comparisons, no eval) and locale-aware dates for the grid, card renderers and shell.
 import type { FormattingRule } from '@dibaso/ui-contracts';
 
 type Row = Record<string, unknown>;
 
+const OPERATORS: Record<string, (left: unknown, right: unknown) => boolean> = {
+  '==': (left, right) => left === right,
+  '!=': (left, right) => left !== right,
+  '>': (left, right) => Number(left) > Number(right),
+  '<': (left, right) => Number(left) < Number(right),
+  '>=': (left, right) => Number(left) >= Number(right),
+  '<=': (left, right) => Number(left) <= Number(right)
+};
+
 function evalSimple(expr: string, row: Row): boolean {
-  // Minimal safe evaluator: supports "field == 'value'" and "field != 'value'" and numeric compares.
-  // This is intentionally limited for the public boilerplate.
-  const m = expr.match(/^([a-zA-Z0-9_]+)\s*(==|!=|>=|<=|>|<)\s*['"]?(.+?)['"]?$/);
+  const m = expr.match(/^(\w+)\s*(==|!=|>=|<=|>|<)\s*['"]?(.+?)['"]?$/);
   if (!m) return false;
   const [, field, op, raw] = m;
-  const left = row[field];
-  const rightNum = Number(raw);
-  const right = Number.isNaN(rightNum) ? raw : rightNum;
-  switch (op) {
-    case '==': return left === right;
-    case '!=': return left !== right;
-    case '>': return Number(left) > Number(right);
-    case '<': return Number(left) < Number(right);
-    case '>=': return Number(left) >= Number(right);
-    case '<=': return Number(left) <= Number(right);
-    default: return false;
-  }
+  const num = Number(raw);
+  return OPERATORS[op](row[field], Number.isNaN(num) ? raw : num);
 }
 
 export function buildCellClassRules(rules: FormattingRule[] | undefined) {
   if (!rules?.length) return undefined;
-  const out: Record<string, (p: { data: Row }) => boolean> = {};
-  for (const rule of rules) {
-    if (rule.styleClass) {
-      out[rule.styleClass] = (p) => evalSimple(rule.expr, p.data ?? {});
-    }
-  }
-  return out;
+  return Object.fromEntries(
+    rules.filter((rule) => rule.styleClass).map((rule) => [rule.styleClass!, (p: { data: Row }) => evalSimple(rule.expr, p.data ?? {})])
+  );
 }
 
 export function matchingInlineStyle(rules: FormattingRule[] | undefined, row: Row): Record<string, string> {
-  const style: Record<string, string> = {};
-  if (!rules) return style;
-  for (const rule of rules) {
-    if (rule.style && evalSimple(rule.expr, row)) {
-      Object.assign(style, rule.style);
-    }
-  }
-  return style;
+  return Object.assign({}, ...(rules ?? []).filter((rule) => rule.style && evalSimple(rule.expr, row)).map((rule) => rule.style));
 }
+
+const DATE: Intl.DateTimeFormatOptions = { year: 'numeric', month: '2-digit', day: '2-digit' };
+
+export const formatDate = (iso: string, locale: string) => new Intl.DateTimeFormat(locale, DATE).format(new Date(iso));
+
+export const formatDateTime = (iso: string, locale: string) =>
+  new Intl.DateTimeFormat(locale, { ...DATE, hour: '2-digit', minute: '2-digit' }).format(new Date(iso));

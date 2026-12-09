@@ -23,7 +23,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "apps/agent_api/src/agent_api/main.py",
-      "line_number": "48",
+      "line_number": "42",
       "kind": "pydantic_model"
     }
   },
@@ -59,7 +59,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "apps/agent_api/src/agent_api/main.py",
-      "line_number": "52",
+      "line_number": "46",
       "kind": "pydantic_model"
     }
   },
@@ -87,7 +87,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/agent_api/src/agent_api/main.py",
-      "line_number": "180",
+      "line_number": "166",
       "kind": "fastapi_route"
     }
   },
@@ -95,7 +95,7 @@
     "type": "function",
     "function": {
       "name": "prompt_guardrails__core_api__main__diagnostics_services",
-      "description": "Return availability status of all registered external services. [GET /diagnostics/services]",
+      "description": "[GET /diagnostics/services]",
       "parameters": {
         "type": "object",
         "properties": {},
@@ -106,9 +106,9 @@
       "implementation_status": "implemented",
       "phase_status": "phase_implemented",
       "scope": "public_framework",
-      "confidence": "high",
+      "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/main.py",
-      "line_number": "204",
+      "line_number": "168",
       "kind": "fastapi_route"
     }
   },
@@ -136,7 +136,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/main.py",
-      "line_number": "233",
+      "line_number": "187",
       "kind": "fastapi_route"
     }
   },
@@ -157,7 +157,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/main.py",
-      "line_number": "264",
+      "line_number": "218",
       "kind": "fastapi_route"
     }
   },
@@ -190,7 +190,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/main.py",
-      "line_number": "315",
+      "line_number": "269",
       "kind": "fastapi_route"
     }
   },
@@ -724,640 +724,6 @@
   {
     "type": "function",
     "function": {
-      "name": "doc_enforcer__agent_api__customer_bundle_redesign__BundlePromptRequest",
-      "description": "[Data Model \u2014 2 fields]",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "messages": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "Type: list[str]"
-          },
-          "user_overrides": {
-            "type": "array",
-            "items": {
-              "type": "array",
-              "prefixItems": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "string"
-                }
-              ],
-              "minItems": 2,
-              "maxItems": 2
-            },
-            "description": "Type: list[tuple[str, str]]"
-          }
-        },
-        "required": []
-      }
-    },
-    "metadata": {
-      "implementation_status": "implemented",
-      "phase_status": "phase_implemented",
-      "scope": "public_framework",
-      "confidence": "high",
-      "source_file": "apps/agent_api/src/agent_api/customer_bundle_redesign.py",
-      "line_number": "13",
-      "kind": "pydantic_model"
-    }
-  },
-  {
-    "type": "function",
-    "function": {
-      "name": "doc_enforcer__agent_api__customer_bundle_redesign__redesign_customer_bundle_from_prompts",
-      "description": "[POST /customer-bundle/from-prompts]",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "body": {
-            "type": "object",
-            "description": "Type: BundlePromptRequest"
-          }
-        },
-        "required": [
-          "body"
-        ]
-      }
-    },
-    "metadata": {
-      "implementation_status": "implemented",
-      "phase_status": "phase_implemented",
-      "scope": "public_framework",
-      "confidence": "medium",
-      "source_file": "apps/agent_api/src/agent_api/customer_bundle_redesign.py",
-      "line_number": "20",
-      "kind": "fastapi_route"
-    }
-  },
-  {
-    "type": "function",
-    "function": {
-      "name": "doc_enforcer__agent_api__customer_linkedin_redesign__RedesignPromptRequest",
-      "description": "[Data Model \u2014 2 fields]",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "message": {
-            "type": "string",
-            "description": "Type: str"
-          },
-          "user_overrides": {
-            "type": "array",
-            "items": {
-              "type": "array",
-              "prefixItems": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "string"
-                }
-              ],
-              "minItems": 2,
-              "maxItems": 2
-            },
-            "description": "Type: list[tuple[str, str]]"
-          }
-        },
-        "required": []
-      }
-    },
-    "metadata": {
-      "implementation_status": "implemented",
-      "phase_status": "phase_implemented",
-      "scope": "public_framework",
-      "confidence": "high",
-      "source_file": "apps/agent_api/src/agent_api/customer_linkedin_redesign.py",
-      "line_number": "13",
-      "kind": "pydantic_model"
-    }
-  },
-  {
-    "type": "function",
-    "function": {
-      "name": "doc_enforcer__agent_api__customer_linkedin_redesign__redesign_customer_linkedin_from_prompt",
-      "description": "[POST /customer-linkedin/from-prompt]",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "body": {
-            "type": "object",
-            "description": "Type: RedesignPromptRequest"
-          }
-        },
-        "required": [
-          "body"
-        ]
-      }
-    },
-    "metadata": {
-      "implementation_status": "implemented",
-      "phase_status": "phase_implemented",
-      "scope": "public_framework",
-      "confidence": "medium",
-      "source_file": "apps/agent_api/src/agent_api/customer_linkedin_redesign.py",
-      "line_number": "20",
-      "kind": "fastapi_route"
-    }
-  },
-  {
-    "type": "function",
-    "function": {
-      "name": "doc_enforcer__agent_api__customer_notes_redesign__RedesignPromptRequest",
-      "description": "[Data Model \u2014 3 fields]",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "message": {
-            "type": "string",
-            "description": "Type: str"
-          },
-          "include_conflict_example": {
-            "type": "boolean",
-            "description": "Type: bool"
-          },
-          "user_overrides": {
-            "type": "array",
-            "items": {
-              "type": "array",
-              "prefixItems": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "string"
-                }
-              ],
-              "minItems": 2,
-              "maxItems": 2
-            },
-            "description": "Type: list[tuple[str, str]]"
-          }
-        },
-        "required": []
-      }
-    },
-    "metadata": {
-      "implementation_status": "implemented",
-      "phase_status": "phase_implemented",
-      "scope": "public_framework",
-      "confidence": "high",
-      "source_file": "apps/agent_api/src/agent_api/customer_notes_redesign.py",
-      "line_number": "13",
-      "kind": "pydantic_model"
-    }
-  },
-  {
-    "type": "function",
-    "function": {
-      "name": "doc_enforcer__agent_api__customer_notes_redesign__redesign_customer_notes_from_prompt",
-      "description": "[POST /customer-notes/from-prompt]",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "body": {
-            "type": "object",
-            "description": "Type: RedesignPromptRequest"
-          }
-        },
-        "required": [
-          "body"
-        ]
-      }
-    },
-    "metadata": {
-      "implementation_status": "implemented",
-      "phase_status": "phase_implemented",
-      "scope": "public_framework",
-      "confidence": "medium",
-      "source_file": "apps/agent_api/src/agent_api/customer_notes_redesign.py",
-      "line_number": "21",
-      "kind": "fastapi_route"
-    }
-  },
-  {
-    "type": "function",
-    "function": {
-      "name": "doc_enforcer__agent_api__customer_vendor_bank_accounts_redesign__PromptRequest",
-      "description": "[Data Model \u2014 1 fields]",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "message": {
-            "type": "string",
-            "description": "Type: str"
-          }
-        },
-        "required": []
-      }
-    },
-    "metadata": {
-      "implementation_status": "implemented",
-      "phase_status": "phase_implemented",
-      "scope": "public_framework",
-      "confidence": "high",
-      "source_file": "apps/agent_api/src/agent_api/customer_vendor_bank_accounts_redesign.py",
-      "line_number": "15",
-      "kind": "pydantic_model"
-    }
-  },
-  {
-    "type": "function",
-    "function": {
-      "name": "doc_enforcer__agent_api__customer_vendor_bank_accounts_redesign__customer_vendor_bank_accounts_from_prompt",
-      "description": "[POST /customer-vendor-bank-accounts/from-prompt]",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "body": {
-            "type": "object",
-            "description": "Type: PromptRequest"
-          }
-        },
-        "required": [
-          "body"
-        ]
-      }
-    },
-    "metadata": {
-      "implementation_status": "implemented",
-      "phase_status": "phase_implemented",
-      "scope": "public_framework",
-      "confidence": "medium",
-      "source_file": "apps/agent_api/src/agent_api/customer_vendor_bank_accounts_redesign.py",
-      "line_number": "21",
-      "kind": "fastapi_route"
-    }
-  },
-  {
-    "type": "function",
-    "function": {
-      "name": "doc_enforcer__agent_api__master_data_chat__ChatCreateRequest",
-      "description": "[Data Model \u2014 1 fields]",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "message": {
-            "type": "string",
-            "description": "Type: str"
-          }
-        },
-        "required": []
-      }
-    },
-    "metadata": {
-      "implementation_status": "implemented",
-      "phase_status": "phase_implemented",
-      "scope": "public_framework",
-      "confidence": "high",
-      "source_file": "apps/agent_api/src/agent_api/master_data_chat.py",
-      "line_number": "43",
-      "kind": "pydantic_model"
-    }
-  },
-  {
-    "type": "function",
-    "function": {
-      "name": "doc_enforcer__agent_api__master_data_chat__ChatCreateResponse",
-      "description": "[Data Model \u2014 7 fields]",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "status": {
-            "type": "string",
-            "enum": [
-              "completed",
-              "awaiting_user_confirmation"
-            ],
-            "description": "Type: Literal['completed', 'awaiting_user_confirmation']"
-          },
-          "response_id": {
-            "type": "string",
-            "description": "Type: str"
-          },
-          "answer": {
-            "type": "string",
-            "description": "Type: str | None"
-          },
-          "confirmation_required": {
-            "type": "object",
-            "description": "Type: dict | None"
-          },
-          "evidence": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "description": "Type: dict"
-            },
-            "description": "Type: list[dict]"
-          },
-          "request_id": {
-            "type": "string",
-            "description": "Type: str | None"
-          },
-          "trace_id": {
-            "type": "string",
-            "description": "Type: str | None"
-          }
-        },
-        "required": [
-          "status",
-          "response_id"
-        ]
-      }
-    },
-    "metadata": {
-      "implementation_status": "implemented",
-      "phase_status": "phase_implemented",
-      "scope": "public_framework",
-      "confidence": "high",
-      "source_file": "apps/agent_api/src/agent_api/master_data_chat.py",
-      "line_number": "47",
-      "kind": "pydantic_model"
-    }
-  },
-  {
-    "type": "function",
-    "function": {
-      "name": "doc_enforcer__agent_api__master_data_chat__ChatResolveRequest",
-      "description": "[Data Model \u2014 2 fields]",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "response_id": {
-            "type": "string",
-            "description": "Type: str"
-          },
-          "decision": {
-            "type": "string",
-            "enum": [
-              "create_new_at_new_location",
-              "cancel"
-            ],
-            "description": "Type: Literal['create_new_at_new_location', 'cancel']"
-          }
-        },
-        "required": [
-          "response_id",
-          "decision"
-        ]
-      }
-    },
-    "metadata": {
-      "implementation_status": "implemented",
-      "phase_status": "phase_implemented",
-      "scope": "public_framework",
-      "confidence": "high",
-      "source_file": "apps/agent_api/src/agent_api/master_data_chat.py",
-      "line_number": "57",
-      "kind": "pydantic_model"
-    }
-  },
-  {
-    "type": "function",
-    "function": {
-      "name": "doc_enforcer__agent_api__master_data_chat__chat_create_contact",
-      "description": "[POST /chat]",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "body": {
-            "type": "object",
-            "description": "Type: ChatCreateRequest"
-          }
-        },
-        "required": [
-          "body"
-        ]
-      }
-    },
-    "metadata": {
-      "implementation_status": "implemented",
-      "phase_status": "phase_implemented",
-      "scope": "public_framework",
-      "confidence": "medium",
-      "source_file": "apps/agent_api/src/agent_api/master_data_chat.py",
-      "line_number": "110",
-      "kind": "fastapi_route"
-    }
-  },
-  {
-    "type": "function",
-    "function": {
-      "name": "doc_enforcer__agent_api__master_data_chat__chat_resolve_contact",
-      "description": "[POST /chat/resolve]",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "body": {
-            "type": "object",
-            "description": "Type: ChatResolveRequest"
-          }
-        },
-        "required": [
-          "body"
-        ]
-      }
-    },
-    "metadata": {
-      "implementation_status": "implemented",
-      "phase_status": "phase_implemented",
-      "scope": "public_framework",
-      "confidence": "medium",
-      "source_file": "apps/agent_api/src/agent_api/master_data_chat.py",
-      "line_number": "210",
-      "kind": "fastapi_route"
-    }
-  },
-  {
-    "type": "function",
-    "function": {
-      "name": "doc_enforcer__agent_api__master_data_chat__HitlListItem",
-      "description": "[Data Model \u2014 4 fields]",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "response_id": {
-            "type": "string",
-            "description": "Type: str"
-          },
-          "status": {
-            "type": "string",
-            "description": "Type: str"
-          },
-          "payload": {
-            "type": "object",
-            "description": "Type: dict"
-          },
-          "created_at": {
-            "type": "string",
-            "description": "Type: str"
-          }
-        },
-        "required": [
-          "response_id",
-          "status",
-          "payload",
-          "created_at"
-        ]
-      }
-    },
-    "metadata": {
-      "implementation_status": "implemented",
-      "phase_status": "phase_implemented",
-      "scope": "public_framework",
-      "confidence": "high",
-      "source_file": "apps/agent_api/src/agent_api/master_data_chat.py",
-      "line_number": "301",
-      "kind": "pydantic_model"
-    }
-  },
-  {
-    "type": "function",
-    "function": {
-      "name": "doc_enforcer__agent_api__master_data_chat__HitlApproveRequest",
-      "description": "[Data Model \u2014 1 fields]",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "responseId": {
-            "type": "string",
-            "description": "Type: str"
-          }
-        },
-        "required": [
-          "responseId"
-        ]
-      }
-    },
-    "metadata": {
-      "implementation_status": "implemented",
-      "phase_status": "phase_implemented",
-      "scope": "public_framework",
-      "confidence": "high",
-      "source_file": "apps/agent_api/src/agent_api/master_data_chat.py",
-      "line_number": "308",
-      "kind": "pydantic_model"
-    }
-  },
-  {
-    "type": "function",
-    "function": {
-      "name": "doc_enforcer__agent_api__master_data_chat__HitlRejectRequest",
-      "description": "[Data Model \u2014 2 fields]",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "responseId": {
-            "type": "string",
-            "description": "Type: str"
-          },
-          "reason": {
-            "type": "string",
-            "description": "Type: str"
-          }
-        },
-        "required": [
-          "responseId"
-        ]
-      }
-    },
-    "metadata": {
-      "implementation_status": "implemented",
-      "phase_status": "phase_implemented",
-      "scope": "public_framework",
-      "confidence": "high",
-      "source_file": "apps/agent_api/src/agent_api/master_data_chat.py",
-      "line_number": "312",
-      "kind": "pydantic_model"
-    }
-  },
-  {
-    "type": "function",
-    "function": {
-      "name": "doc_enforcer__agent_api__master_data_chat__list_pending_hitl",
-      "description": "Return all PENDING HITL requests for the current tenant. [GET /hitl/pending]",
-      "parameters": {
-        "type": "object",
-        "properties": {},
-        "required": []
-      }
-    },
-    "metadata": {
-      "implementation_status": "implemented",
-      "phase_status": "phase_implemented",
-      "scope": "public_framework",
-      "confidence": "high",
-      "source_file": "apps/agent_api/src/agent_api/master_data_chat.py",
-      "line_number": "319",
-      "kind": "fastapi_route"
-    }
-  },
-  {
-    "type": "function",
-    "function": {
-      "name": "doc_enforcer__agent_api__master_data_chat__approve_hitl",
-      "description": "Approve a pending HITL request \u2014 creates the contact at the new location. [POST /hitl/approve]",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "body": {
-            "type": "object",
-            "description": "Type: HitlApproveRequest"
-          }
-        },
-        "required": [
-          "body"
-        ]
-      }
-    },
-    "metadata": {
-      "implementation_status": "implemented",
-      "phase_status": "phase_implemented",
-      "scope": "public_framework",
-      "confidence": "high",
-      "source_file": "apps/agent_api/src/agent_api/master_data_chat.py",
-      "line_number": "353",
-      "kind": "fastapi_route"
-    }
-  },
-  {
-    "type": "function",
-    "function": {
-      "name": "doc_enforcer__agent_api__master_data_chat__reject_hitl",
-      "description": "Reject a pending HITL request \u2014 cancels the contact creation. [POST /hitl/reject]",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "body": {
-            "type": "object",
-            "description": "Type: HitlRejectRequest"
-          }
-        },
-        "required": [
-          "body"
-        ]
-      }
-    },
-    "metadata": {
-      "implementation_status": "implemented",
-      "phase_status": "phase_implemented",
-      "scope": "public_framework",
-      "confidence": "high",
-      "source_file": "apps/agent_api/src/agent_api/master_data_chat.py",
-      "line_number": "366",
-      "kind": "fastapi_route"
-    }
-  },
-  {
-    "type": "function",
-    "function": {
       "name": "doc_enforcer__core_api__collaboration_api__create_thread",
       "description": "[POST /threads]",
       "parameters": {
@@ -1378,7 +744,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/collaboration_api.py",
-      "line_number": "59",
+      "line_number": "54",
       "kind": "fastapi_route"
     }
   },
@@ -1410,7 +776,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/collaboration_api.py",
-      "line_number": "70",
+      "line_number": "65",
       "kind": "fastapi_route"
     }
   },
@@ -1437,7 +803,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/collaboration_api.py",
-      "line_number": "84",
+      "line_number": "76",
       "kind": "fastapi_route"
     }
   },
@@ -1469,7 +835,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/collaboration_api.py",
-      "line_number": "95",
+      "line_number": "87",
       "kind": "fastapi_route"
     }
   },
@@ -1496,7 +862,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/collaboration_api.py",
-      "line_number": "109",
+      "line_number": "98",
       "kind": "fastapi_route"
     }
   },
@@ -1528,7 +894,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/collaboration_api.py",
-      "line_number": "120",
+      "line_number": "109",
       "kind": "fastapi_route"
     }
   },
@@ -1560,7 +926,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/collaboration_api.py",
-      "line_number": "134",
+      "line_number": "120",
       "kind": "fastapi_route"
     }
   },
@@ -1592,7 +958,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/collaboration_api.py",
-      "line_number": "145",
+      "line_number": "131",
       "kind": "fastapi_route"
     }
   },
@@ -1624,7 +990,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/collaboration_api.py",
-      "line_number": "157",
+      "line_number": "143",
       "kind": "fastapi_route"
     }
   },
@@ -1651,7 +1017,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/collaboration_api.py",
-      "line_number": "172",
+      "line_number": "155",
       "kind": "fastapi_route"
     }
   },
@@ -1684,7 +1050,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "apps/core_api/src/core_api/push_api.py",
-      "line_number": "44",
+      "line_number": "45",
       "kind": "pydantic_model"
     }
   },
@@ -1729,7 +1095,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "apps/core_api/src/core_api/push_api.py",
-      "line_number": "49",
+      "line_number": "50",
       "kind": "pydantic_model"
     }
   },
@@ -1783,7 +1149,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "apps/core_api/src/core_api/push_api.py",
-      "line_number": "59",
+      "line_number": "60",
       "kind": "pydantic_model"
     }
   },
@@ -1804,7 +1170,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/push_api.py",
-      "line_number": "78",
+      "line_number": "73",
       "kind": "fastapi_route"
     }
   },
@@ -1837,7 +1203,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/push_api.py",
-      "line_number": "92",
+      "line_number": "86",
       "kind": "fastapi_route"
     }
   },
@@ -1870,7 +1236,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/push_api.py",
-      "line_number": "172",
+      "line_number": "166",
       "kind": "fastapi_route"
     }
   },
@@ -1903,7 +1269,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/push_api.py",
-      "line_number": "194",
+      "line_number": "187",
       "kind": "fastapi_route"
     }
   },
@@ -1941,7 +1307,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "apps/core_api/src/core_api/settings_api.py",
-      "line_number": "71",
+      "line_number": "63",
       "kind": "pydantic_model"
     }
   },
@@ -1967,7 +1333,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "apps/core_api/src/core_api/settings_api.py",
-      "line_number": "78",
+      "line_number": "70",
       "kind": "pydantic_model"
     }
   },
@@ -1975,7 +1341,7 @@
     "type": "function",
     "function": {
       "name": "doc_enforcer__core_api__settings_api__get_settings",
-      "description": "Extracted from apps/core_api/src/core_api/settings_api.py:151",
+      "description": "Extracted from apps/core_api/src/core_api/settings_api.py:142",
       "parameters": {
         "type": "object",
         "properties": {
@@ -1994,7 +1360,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/settings_api.py",
-      "line_number": "151",
+      "line_number": "142",
       "kind": "fastapi_route"
     }
   },
@@ -2026,7 +1392,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/settings_api.py",
-      "line_number": "221",
+      "line_number": "203",
       "kind": "fastapi_route"
     }
   },
@@ -2053,7 +1419,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/settings_api.py",
-      "line_number": "276",
+      "line_number": "253",
       "kind": "fastapi_route"
     }
   },
@@ -2085,7 +1451,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/settings_api.py",
-      "line_number": "336",
+      "line_number": "313",
       "kind": "fastapi_route"
     }
   },
@@ -2112,7 +1478,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/settings_api.py",
-      "line_number": "411",
+      "line_number": "388",
       "kind": "fastapi_route"
     }
   },
@@ -3135,7 +2501,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_collaboration/src/dibaso_collaboration/contracts.py",
-      "line_number": "21",
+      "line_number": "17",
       "kind": "pydantic_model"
     }
   },
@@ -3206,7 +2572,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_collaboration/src/dibaso_collaboration/contracts.py",
-      "line_number": "31",
+      "line_number": "25",
       "kind": "pydantic_model"
     }
   },
@@ -3251,7 +2617,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_collaboration/src/dibaso_collaboration/contracts.py",
-      "line_number": "47",
+      "line_number": "38",
       "kind": "pydantic_model"
     }
   },
@@ -3320,7 +2686,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_collaboration/src/dibaso_collaboration/contracts.py",
-      "line_number": "54",
+      "line_number": "45",
       "kind": "pydantic_model"
     }
   },
@@ -3370,7 +2736,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_collaboration/src/dibaso_collaboration/contracts.py",
-      "line_number": "70",
+      "line_number": "58",
       "kind": "pydantic_model"
     }
   },
@@ -3445,7 +2811,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_collaboration/src/dibaso_collaboration/contracts.py",
-      "line_number": "79",
+      "line_number": "67",
       "kind": "pydantic_model"
     }
   },
@@ -3527,355 +2893,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_collaboration/src/dibaso_collaboration/contracts.py",
-      "line_number": "96",
-      "kind": "pydantic_model"
-    }
-  },
-  {
-    "type": "function",
-    "function": {
-      "name": "doc_enforcer__dibaso_collaboration__contracts__InboxMarkReadRequest",
-      "description": "[Data Model \u2014 1 fields]",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "inbox_id": {
-            "type": "object",
-            "description": "Type: uuid.UUID"
-          }
-        },
-        "required": [
-          "inbox_id"
-        ]
-      }
-    },
-    "metadata": {
-      "implementation_status": "implemented",
-      "phase_status": "phase_implemented",
-      "scope": "public_framework",
-      "confidence": "high",
-      "source_file": "libs/dibaso_collaboration/src/dibaso_collaboration/contracts.py",
-      "line_number": "113",
-      "kind": "pydantic_model"
-    }
-  },
-  {
-    "type": "function",
-    "function": {
-      "name": "doc_enforcer__dibaso_collaboration__contracts__GroupCreateRequest",
-      "description": "[Data Model \u2014 5 fields]",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "group_type": {
-            "type": "string",
-            "description": "Type: str"
-          },
-          "name": {
-            "type": "string",
-            "description": "Type: str"
-          },
-          "visibility_scope": {
-            "type": "object",
-            "description": "Type: VisibilityScope"
-          },
-          "context_entity_type": {
-            "type": "string",
-            "description": "Type: str | None"
-          },
-          "context_entity_id": {
-            "type": "string",
-            "description": "Type: str | None"
-          }
-        },
-        "required": [
-          "group_type",
-          "name"
-        ]
-      }
-    },
-    "metadata": {
-      "implementation_status": "implemented",
-      "phase_status": "phase_implemented",
-      "scope": "public_framework",
-      "confidence": "high",
-      "source_file": "libs/dibaso_collaboration/src/dibaso_collaboration/contracts.py",
-      "line_number": "120",
-      "kind": "pydantic_model"
-    }
-  },
-  {
-    "type": "function",
-    "function": {
-      "name": "doc_enforcer__dibaso_collaboration__contracts__GroupResponse",
-      "description": "[Data Model \u2014 11 fields]",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "group_id": {
-            "type": "object",
-            "description": "Type: uuid.UUID"
-          },
-          "tenant_id": {
-            "type": "object",
-            "description": "Type: uuid.UUID"
-          },
-          "group_type": {
-            "type": "string",
-            "description": "Type: str"
-          },
-          "name": {
-            "type": "string",
-            "description": "Type: str"
-          },
-          "system_managed": {
-            "type": "boolean",
-            "description": "Type: bool"
-          },
-          "context_entity_type": {
-            "type": "string",
-            "description": "Type: str | None"
-          },
-          "context_entity_id": {
-            "type": "string",
-            "description": "Type: str | None"
-          },
-          "visibility_scope": {
-            "type": "object",
-            "description": "Type: VisibilityScope"
-          },
-          "created_by": {
-            "type": "object",
-            "description": "Type: uuid.UUID | None"
-          },
-          "created_at": {
-            "type": "object",
-            "description": "Type: datetime"
-          },
-          "updated_at": {
-            "type": "object",
-            "description": "Type: datetime"
-          }
-        },
-        "required": [
-          "group_id",
-          "tenant_id",
-          "group_type",
-          "name",
-          "visibility_scope",
-          "created_at",
-          "updated_at"
-        ]
-      }
-    },
-    "metadata": {
-      "implementation_status": "implemented",
-      "phase_status": "phase_implemented",
-      "scope": "public_framework",
-      "confidence": "high",
-      "source_file": "libs/dibaso_collaboration/src/dibaso_collaboration/contracts.py",
-      "line_number": "128",
-      "kind": "pydantic_model"
-    }
-  },
-  {
-    "type": "function",
-    "function": {
-      "name": "doc_enforcer__dibaso_collaboration__contracts__ResourceLinkCreateRequest",
-      "description": "[Data Model \u2014 8 fields]",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "resource_urn": {
-            "type": "string",
-            "description": "Type: str"
-          },
-          "group_id": {
-            "type": "object",
-            "description": "Type: uuid.UUID"
-          },
-          "resource_kind": {
-            "type": "string",
-            "description": "Type: str"
-          },
-          "visibility_scope": {
-            "type": "object",
-            "description": "Type: VisibilityScope"
-          },
-          "entity_type": {
-            "type": "string",
-            "description": "Type: str | None"
-          },
-          "entity_id": {
-            "type": "string",
-            "description": "Type: str | None"
-          },
-          "owner_principal_id": {
-            "type": "object",
-            "description": "Type: uuid.UUID | None"
-          },
-          "metadata_json": {
-            "type": "object",
-            "description": "Type: dict"
-          }
-        },
-        "required": [
-          "resource_urn",
-          "group_id",
-          "resource_kind",
-          "visibility_scope"
-        ]
-      }
-    },
-    "metadata": {
-      "implementation_status": "implemented",
-      "phase_status": "phase_implemented",
-      "scope": "public_framework",
-      "confidence": "high",
-      "source_file": "libs/dibaso_collaboration/src/dibaso_collaboration/contracts.py",
-      "line_number": "145",
-      "kind": "pydantic_model"
-    }
-  },
-  {
-    "type": "function",
-    "function": {
-      "name": "doc_enforcer__dibaso_collaboration__contracts__ResourceLinkResponse",
-      "description": "[Data Model \u2014 11 fields]",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "resource_urn": {
-            "type": "string",
-            "description": "Type: str"
-          },
-          "group_id": {
-            "type": "object",
-            "description": "Type: uuid.UUID"
-          },
-          "tenant_id": {
-            "type": "object",
-            "description": "Type: uuid.UUID"
-          },
-          "resource_kind": {
-            "type": "string",
-            "description": "Type: str"
-          },
-          "entity_type": {
-            "type": "string",
-            "description": "Type: str | None"
-          },
-          "entity_id": {
-            "type": "string",
-            "description": "Type: str | None"
-          },
-          "visibility_scope": {
-            "type": "object",
-            "description": "Type: VisibilityScope"
-          },
-          "owner_principal_id": {
-            "type": "object",
-            "description": "Type: uuid.UUID | None"
-          },
-          "metadata_json": {
-            "type": "object",
-            "description": "Type: dict"
-          },
-          "created_at": {
-            "type": "object",
-            "description": "Type: datetime"
-          },
-          "updated_at": {
-            "type": "object",
-            "description": "Type: datetime"
-          }
-        },
-        "required": [
-          "resource_urn",
-          "group_id",
-          "tenant_id",
-          "resource_kind",
-          "visibility_scope",
-          "created_at",
-          "updated_at"
-        ]
-      }
-    },
-    "metadata": {
-      "implementation_status": "implemented",
-      "phase_status": "phase_implemented",
-      "scope": "public_framework",
-      "confidence": "high",
-      "source_file": "libs/dibaso_collaboration/src/dibaso_collaboration/contracts.py",
-      "line_number": "156",
-      "kind": "pydantic_model"
-    }
-  },
-  {
-    "type": "function",
-    "function": {
-      "name": "doc_enforcer__dibaso_collaboration__contracts__NotificationEventResponse",
-      "description": "[Data Model \u2014 10 fields]",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "event_id": {
-            "type": "object",
-            "description": "Type: uuid.UUID"
-          },
-          "tenant_id": {
-            "type": "object",
-            "description": "Type: uuid.UUID"
-          },
-          "type": {
-            "type": "string",
-            "description": "Type: str"
-          },
-          "source": {
-            "type": "string",
-            "description": "Type: str"
-          },
-          "subject": {
-            "type": "string",
-            "description": "Type: str | None"
-          },
-          "resource_urn": {
-            "type": "string",
-            "description": "Type: str | None"
-          },
-          "actor_principal_id": {
-            "type": "object",
-            "description": "Type: uuid.UUID | None"
-          },
-          "data_json": {
-            "type": "object",
-            "description": "Type: dict"
-          },
-          "time": {
-            "type": "object",
-            "description": "Type: datetime"
-          },
-          "trace_id": {
-            "type": "string",
-            "description": "Type: str | None"
-          }
-        },
-        "required": [
-          "event_id",
-          "tenant_id",
-          "type",
-          "source",
-          "time"
-        ]
-      }
-    },
-    "metadata": {
-      "implementation_status": "implemented",
-      "phase_status": "phase_implemented",
-      "scope": "public_framework",
-      "confidence": "high",
-      "source_file": "libs/dibaso_collaboration/src/dibaso_collaboration/contracts.py",
-      "line_number": "173",
+      "line_number": "81",
       "kind": "pydantic_model"
     }
   },
@@ -5361,7 +4379,7 @@
     "type": "function",
     "function": {
       "name": "doc_enforcer__register_customer_core_capsule",
-      "description": "Register the customer-core base capsule i18n via the manifest loader.",
+      "description": "Load the customer-core capsule i18n (customer titles, CUSTOMER_* errors) from its manifest.",
       "parameters": {
         "type": "object",
         "properties": {},
@@ -5374,7 +4392,35 @@
       "scope": "public_example",
       "confidence": "medium",
       "source_file": "libs/dibaso_examples/src/dibaso_examples/__init__.py",
-      "line_number": "32",
+      "line_number": "18",
+      "kind": "exported_function"
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "doc_enforcer__register_ui_entities",
+      "description": "Register the customer UI plugin, and its omnibar resolver when an omnibar is given.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "registry": {
+            "type": "object",
+            "description": "Type: EntityRegistry"
+          }
+        },
+        "required": [
+          "registry"
+        ]
+      }
+    },
+    "metadata": {
+      "implementation_status": "implemented",
+      "phase_status": "phase_implemented",
+      "scope": "public_example",
+      "confidence": "medium",
+      "source_file": "libs/dibaso_examples/src/dibaso_examples/__init__.py",
+      "line_number": "26",
       "kind": "exported_function"
     }
   },
@@ -5424,127 +4470,14 @@
       "scope": "public_example",
       "confidence": "high",
       "source_file": "libs/dibaso_examples/src/dibaso_examples/_customer_sql.py",
-      "line_number": "56",
+      "line_number": "63",
       "kind": "pydantic_model"
     }
   },
   {
     "type": "function",
     "function": {
-      "name": "doc_enforcer__dibaso_examples__customer_extension_bundle__customer_bundle_spec",
-      "description": "[GET /customer-bundle/spec]",
-      "parameters": {
-        "type": "object",
-        "properties": {},
-        "required": []
-      }
-    },
-    "metadata": {
-      "implementation_status": "implemented",
-      "phase_status": "phase_implemented",
-      "scope": "public_example",
-      "confidence": "medium",
-      "source_file": "libs/dibaso_examples/src/dibaso_examples/customer_extension_bundle.py",
-      "line_number": "64",
-      "kind": "fastapi_route"
-    }
-  },
-  {
-    "type": "function",
-    "function": {
-      "name": "doc_enforcer__dibaso_examples__customer_linkedin_extension__CustomerLinkedinFromPromptRequest",
-      "description": "[Data Model \u2014 2 fields]",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "message": {
-            "type": "string",
-            "description": "Type: str"
-          },
-          "user_overrides": {
-            "type": "array",
-            "items": {
-              "type": "array",
-              "prefixItems": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "string"
-                }
-              ],
-              "minItems": 2,
-              "maxItems": 2
-            },
-            "description": "Type: list[tuple[str, str]]"
-          }
-        },
-        "required": []
-      }
-    },
-    "metadata": {
-      "implementation_status": "implemented",
-      "phase_status": "phase_implemented",
-      "scope": "public_example",
-      "confidence": "high",
-      "source_file": "libs/dibaso_examples/src/dibaso_examples/customer_linkedin_extension.py",
-      "line_number": "325",
-      "kind": "pydantic_model"
-    }
-  },
-  {
-    "type": "function",
-    "function": {
-      "name": "doc_enforcer__dibaso_examples__customer_linkedin_extension__customer_linkedin_spec",
-      "description": "[GET /customer-linkedin/spec]",
-      "parameters": {
-        "type": "object",
-        "properties": {},
-        "required": []
-      }
-    },
-    "metadata": {
-      "implementation_status": "implemented",
-      "phase_status": "phase_implemented",
-      "scope": "public_example",
-      "confidence": "medium",
-      "source_file": "libs/dibaso_examples/src/dibaso_examples/customer_linkedin_extension.py",
-      "line_number": "332",
-      "kind": "fastapi_route"
-    }
-  },
-  {
-    "type": "function",
-    "function": {
-      "name": "doc_enforcer__dibaso_examples__customer_linkedin_extension__customer_linkedin_from_prompt",
-      "description": "[POST /customer-linkedin/from-prompt]",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "body": {
-            "type": "object",
-            "description": "Type: CustomerLinkedinFromPromptRequest"
-          }
-        },
-        "required": [
-          "body"
-        ]
-      }
-    },
-    "metadata": {
-      "implementation_status": "implemented",
-      "phase_status": "phase_implemented",
-      "scope": "public_example",
-      "confidence": "medium",
-      "source_file": "libs/dibaso_examples/src/dibaso_examples/customer_linkedin_extension.py",
-      "line_number": "338",
-      "kind": "fastapi_route"
-    }
-  },
-  {
-    "type": "function",
-    "function": {
-      "name": "doc_enforcer__dibaso_examples__customer_notes_extension__CustomerNotesFromPromptRequest",
+      "name": "doc_enforcer__dibaso_examples__extension_previews__PromptRequest",
       "description": "[Data Model \u2014 3 fields]",
       "parameters": {
         "type": "object",
@@ -5583,15 +4516,61 @@
       "phase_status": "phase_implemented",
       "scope": "public_example",
       "confidence": "high",
-      "source_file": "libs/dibaso_examples/src/dibaso_examples/customer_notes_extension.py",
-      "line_number": "332",
+      "source_file": "libs/dibaso_examples/src/dibaso_examples/extension_previews.py",
+      "line_number": "480",
       "kind": "pydantic_model"
     }
   },
   {
     "type": "function",
     "function": {
-      "name": "doc_enforcer__dibaso_examples__customer_notes_extension__customer_notes_spec",
+      "name": "doc_enforcer__dibaso_examples__extension_previews__BundlePromptRequest",
+      "description": "[Data Model \u2014 2 fields]",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "messages": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Type: list[str]"
+          },
+          "user_overrides": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "description": "Type: list[tuple[str, str]]"
+          }
+        },
+        "required": []
+      }
+    },
+    "metadata": {
+      "implementation_status": "implemented",
+      "phase_status": "phase_implemented",
+      "scope": "public_example",
+      "confidence": "high",
+      "source_file": "libs/dibaso_examples/src/dibaso_examples/extension_previews.py",
+      "line_number": "486",
+      "kind": "pydantic_model"
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "doc_enforcer__dibaso_examples__extension_previews__customer_notes_spec",
       "description": "[GET /customer-notes/spec]",
       "parameters": {
         "type": "object",
@@ -5604,52 +4583,19 @@
       "phase_status": "phase_implemented",
       "scope": "public_example",
       "confidence": "medium",
-      "source_file": "libs/dibaso_examples/src/dibaso_examples/customer_notes_extension.py",
-      "line_number": "340",
+      "source_file": "libs/dibaso_examples/src/dibaso_examples/extension_previews.py",
+      "line_number": "498",
       "kind": "fastapi_route"
     }
   },
   {
     "type": "function",
     "function": {
-      "name": "doc_enforcer__dibaso_examples__customer_notes_extension__customer_notes_from_prompt",
-      "description": "[POST /customer-notes/from-prompt]",
+      "name": "doc_enforcer__dibaso_examples__extension_previews__customer_linkedin_spec",
+      "description": "[GET /customer-linkedin/spec]",
       "parameters": {
         "type": "object",
-        "properties": {
-          "body": {
-            "type": "object",
-            "description": "Type: CustomerNotesFromPromptRequest"
-          }
-        },
-        "required": [
-          "body"
-        ]
-      }
-    },
-    "metadata": {
-      "implementation_status": "implemented",
-      "phase_status": "phase_implemented",
-      "scope": "public_example",
-      "confidence": "medium",
-      "source_file": "libs/dibaso_examples/src/dibaso_examples/customer_notes_extension.py",
-      "line_number": "346",
-      "kind": "fastapi_route"
-    }
-  },
-  {
-    "type": "function",
-    "function": {
-      "name": "doc_enforcer__dibaso_examples__customer_vendor_bank_accounts_extension__PromptRequest",
-      "description": "[Data Model \u2014 1 fields]",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "message": {
-            "type": "string",
-            "description": "Type: str"
-          }
-        },
+        "properties": {},
         "required": []
       }
     },
@@ -5657,16 +4603,16 @@
       "implementation_status": "implemented",
       "phase_status": "phase_implemented",
       "scope": "public_example",
-      "confidence": "high",
-      "source_file": "libs/dibaso_examples/src/dibaso_examples/customer_vendor_bank_accounts_extension.py",
-      "line_number": "157",
-      "kind": "pydantic_model"
+      "confidence": "medium",
+      "source_file": "libs/dibaso_examples/src/dibaso_examples/extension_previews.py",
+      "line_number": "504",
+      "kind": "fastapi_route"
     }
   },
   {
     "type": "function",
     "function": {
-      "name": "doc_enforcer__dibaso_examples__customer_vendor_bank_accounts_extension__customer_vendor_bank_accounts_spec",
+      "name": "doc_enforcer__dibaso_examples__extension_previews__customer_vendor_bank_accounts_spec",
       "description": "[GET /customer-vendor-bank-accounts/spec]",
       "parameters": {
         "type": "object",
@@ -5679,15 +4625,92 @@
       "phase_status": "phase_implemented",
       "scope": "public_example",
       "confidence": "medium",
-      "source_file": "libs/dibaso_examples/src/dibaso_examples/customer_vendor_bank_accounts_extension.py",
-      "line_number": "163",
+      "source_file": "libs/dibaso_examples/src/dibaso_examples/extension_previews.py",
+      "line_number": "510",
       "kind": "fastapi_route"
     }
   },
   {
     "type": "function",
     "function": {
-      "name": "doc_enforcer__dibaso_examples__customer_vendor_bank_accounts_extension__customer_vendor_bank_accounts_from_prompt",
+      "name": "doc_enforcer__dibaso_examples__extension_previews__customer_bundle_spec",
+      "description": "[GET /customer-bundle/spec]",
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      }
+    },
+    "metadata": {
+      "implementation_status": "implemented",
+      "phase_status": "phase_implemented",
+      "scope": "public_example",
+      "confidence": "medium",
+      "source_file": "libs/dibaso_examples/src/dibaso_examples/extension_previews.py",
+      "line_number": "516",
+      "kind": "fastapi_route"
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "doc_enforcer__dibaso_examples__extension_previews__customer_notes_from_prompt",
+      "description": "[POST /customer-notes/from-prompt]",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "body": {
+            "type": "object",
+            "description": "Type: PromptRequest"
+          }
+        },
+        "required": [
+          "body"
+        ]
+      }
+    },
+    "metadata": {
+      "implementation_status": "implemented",
+      "phase_status": "phase_implemented",
+      "scope": "public_example",
+      "confidence": "medium",
+      "source_file": "libs/dibaso_examples/src/dibaso_examples/extension_previews.py",
+      "line_number": "522",
+      "kind": "fastapi_route"
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "doc_enforcer__dibaso_examples__extension_previews__customer_linkedin_from_prompt",
+      "description": "[POST /customer-linkedin/from-prompt]",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "body": {
+            "type": "object",
+            "description": "Type: PromptRequest"
+          }
+        },
+        "required": [
+          "body"
+        ]
+      }
+    },
+    "metadata": {
+      "implementation_status": "implemented",
+      "phase_status": "phase_implemented",
+      "scope": "public_example",
+      "confidence": "medium",
+      "source_file": "libs/dibaso_examples/src/dibaso_examples/extension_previews.py",
+      "line_number": "535",
+      "kind": "fastapi_route"
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "doc_enforcer__dibaso_examples__extension_previews__customer_vendor_bank_accounts_from_prompt",
       "description": "[POST /customer-vendor-bank-accounts/from-prompt]",
       "parameters": {
         "type": "object",
@@ -5707,8 +4730,36 @@
       "phase_status": "phase_implemented",
       "scope": "public_example",
       "confidence": "medium",
-      "source_file": "libs/dibaso_examples/src/dibaso_examples/customer_vendor_bank_accounts_extension.py",
-      "line_number": "169",
+      "source_file": "libs/dibaso_examples/src/dibaso_examples/extension_previews.py",
+      "line_number": "546",
+      "kind": "fastapi_route"
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "doc_enforcer__dibaso_examples__extension_previews__customer_bundle_from_prompts",
+      "description": "[POST /customer-bundle/from-prompts]",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "body": {
+            "type": "object",
+            "description": "Type: BundlePromptRequest"
+          }
+        },
+        "required": [
+          "body"
+        ]
+      }
+    },
+    "metadata": {
+      "implementation_status": "implemented",
+      "phase_status": "phase_implemented",
+      "scope": "public_example",
+      "confidence": "medium",
+      "source_file": "libs/dibaso_examples/src/dibaso_examples/extension_previews.py",
+      "line_number": "556",
       "kind": "fastapi_route"
     }
   },
@@ -5754,7 +4805,7 @@
       "scope": "public_example",
       "confidence": "high",
       "source_file": "libs/dibaso_examples/src/dibaso_examples/master_data.py",
-      "line_number": "30",
+      "line_number": "29",
       "kind": "pydantic_model"
     }
   },
@@ -5845,7 +4896,7 @@
       "scope": "public_example",
       "confidence": "high",
       "source_file": "libs/dibaso_examples/src/dibaso_examples/master_data.py",
-      "line_number": "39",
+      "line_number": "38",
       "kind": "pydantic_model"
     }
   },
@@ -5873,7 +4924,367 @@
       "scope": "public_example",
       "confidence": "medium",
       "source_file": "libs/dibaso_examples/src/dibaso_examples/master_data.py",
-      "line_number": "462",
+      "line_number": "403",
+      "kind": "fastapi_route"
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "doc_enforcer__dibaso_examples__master_data_chat__ChatCreateRequest",
+      "description": "[Data Model \u2014 1 fields]",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "description": "Type: str"
+          }
+        },
+        "required": []
+      }
+    },
+    "metadata": {
+      "implementation_status": "implemented",
+      "phase_status": "phase_implemented",
+      "scope": "public_example",
+      "confidence": "high",
+      "source_file": "libs/dibaso_examples/src/dibaso_examples/master_data_chat.py",
+      "line_number": "48",
+      "kind": "pydantic_model"
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "doc_enforcer__dibaso_examples__master_data_chat__ChatCreateResponse",
+      "description": "[Data Model \u2014 7 fields]",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "completed",
+              "awaiting_user_confirmation"
+            ],
+            "description": "Type: Literal['completed', 'awaiting_user_confirmation']"
+          },
+          "response_id": {
+            "type": "string",
+            "description": "Type: str"
+          },
+          "answer": {
+            "type": "string",
+            "description": "Type: str | None"
+          },
+          "confirmation_required": {
+            "type": "object",
+            "description": "Type: dict | None"
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "Type: dict"
+            },
+            "description": "Type: list[dict]"
+          },
+          "request_id": {
+            "type": "string",
+            "description": "Type: str | None"
+          },
+          "trace_id": {
+            "type": "string",
+            "description": "Type: str | None"
+          }
+        },
+        "required": [
+          "status",
+          "response_id"
+        ]
+      }
+    },
+    "metadata": {
+      "implementation_status": "implemented",
+      "phase_status": "phase_implemented",
+      "scope": "public_example",
+      "confidence": "high",
+      "source_file": "libs/dibaso_examples/src/dibaso_examples/master_data_chat.py",
+      "line_number": "52",
+      "kind": "pydantic_model"
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "doc_enforcer__dibaso_examples__master_data_chat__ChatResolveRequest",
+      "description": "[Data Model \u2014 2 fields]",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "response_id": {
+            "type": "string",
+            "description": "Type: str"
+          },
+          "decision": {
+            "type": "string",
+            "enum": [
+              "create_new_at_new_location",
+              "cancel"
+            ],
+            "description": "Type: Literal['create_new_at_new_location', 'cancel']"
+          }
+        },
+        "required": [
+          "response_id",
+          "decision"
+        ]
+      }
+    },
+    "metadata": {
+      "implementation_status": "implemented",
+      "phase_status": "phase_implemented",
+      "scope": "public_example",
+      "confidence": "high",
+      "source_file": "libs/dibaso_examples/src/dibaso_examples/master_data_chat.py",
+      "line_number": "62",
+      "kind": "pydantic_model"
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "doc_enforcer__dibaso_examples__master_data_chat__HitlListItem",
+      "description": "[Data Model \u2014 4 fields]",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "response_id": {
+            "type": "string",
+            "description": "Type: str"
+          },
+          "status": {
+            "type": "string",
+            "description": "Type: str"
+          },
+          "payload": {
+            "type": "object",
+            "description": "Type: dict"
+          },
+          "created_at": {
+            "type": "string",
+            "description": "Type: str"
+          }
+        },
+        "required": [
+          "response_id",
+          "status",
+          "payload",
+          "created_at"
+        ]
+      }
+    },
+    "metadata": {
+      "implementation_status": "implemented",
+      "phase_status": "phase_implemented",
+      "scope": "public_example",
+      "confidence": "high",
+      "source_file": "libs/dibaso_examples/src/dibaso_examples/master_data_chat.py",
+      "line_number": "67",
+      "kind": "pydantic_model"
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "doc_enforcer__dibaso_examples__master_data_chat__HitlApproveRequest",
+      "description": "[Data Model \u2014 1 fields]",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "responseId": {
+            "type": "string",
+            "description": "Type: str"
+          }
+        },
+        "required": [
+          "responseId"
+        ]
+      }
+    },
+    "metadata": {
+      "implementation_status": "implemented",
+      "phase_status": "phase_implemented",
+      "scope": "public_example",
+      "confidence": "high",
+      "source_file": "libs/dibaso_examples/src/dibaso_examples/master_data_chat.py",
+      "line_number": "74",
+      "kind": "pydantic_model"
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "doc_enforcer__dibaso_examples__master_data_chat__HitlRejectRequest",
+      "description": "[Data Model \u2014 2 fields]",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "responseId": {
+            "type": "string",
+            "description": "Type: str"
+          },
+          "reason": {
+            "type": "string",
+            "description": "Type: str"
+          }
+        },
+        "required": [
+          "responseId"
+        ]
+      }
+    },
+    "metadata": {
+      "implementation_status": "implemented",
+      "phase_status": "phase_implemented",
+      "scope": "public_example",
+      "confidence": "high",
+      "source_file": "libs/dibaso_examples/src/dibaso_examples/master_data_chat.py",
+      "line_number": "78",
+      "kind": "pydantic_model"
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "doc_enforcer__dibaso_examples__master_data_chat__chat_create_contact",
+      "description": "[POST /chat]",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "body": {
+            "type": "object",
+            "description": "Type: ChatCreateRequest"
+          }
+        },
+        "required": [
+          "body"
+        ]
+      }
+    },
+    "metadata": {
+      "implementation_status": "implemented",
+      "phase_status": "phase_implemented",
+      "scope": "public_example",
+      "confidence": "medium",
+      "source_file": "libs/dibaso_examples/src/dibaso_examples/master_data_chat.py",
+      "line_number": "85",
+      "kind": "fastapi_route"
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "doc_enforcer__dibaso_examples__master_data_chat__chat_resolve_contact",
+      "description": "[POST /chat/resolve]",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "body": {
+            "type": "object",
+            "description": "Type: ChatResolveRequest"
+          }
+        },
+        "required": [
+          "body"
+        ]
+      }
+    },
+    "metadata": {
+      "implementation_status": "implemented",
+      "phase_status": "phase_implemented",
+      "scope": "public_example",
+      "confidence": "medium",
+      "source_file": "libs/dibaso_examples/src/dibaso_examples/master_data_chat.py",
+      "line_number": "169",
+      "kind": "fastapi_route"
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "doc_enforcer__dibaso_examples__master_data_chat__list_pending_hitl",
+      "description": "Return all PENDING HITL requests for the current tenant. [GET /hitl/pending]",
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      }
+    },
+    "metadata": {
+      "implementation_status": "implemented",
+      "phase_status": "phase_implemented",
+      "scope": "public_example",
+      "confidence": "high",
+      "source_file": "libs/dibaso_examples/src/dibaso_examples/master_data_chat.py",
+      "line_number": "259",
+      "kind": "fastapi_route"
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "doc_enforcer__dibaso_examples__master_data_chat__approve_hitl",
+      "description": "Approve a pending HITL request \u2014 creates the contact at the new location. [POST /hitl/approve]",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "body": {
+            "type": "object",
+            "description": "Type: HitlApproveRequest"
+          }
+        },
+        "required": [
+          "body"
+        ]
+      }
+    },
+    "metadata": {
+      "implementation_status": "implemented",
+      "phase_status": "phase_implemented",
+      "scope": "public_example",
+      "confidence": "high",
+      "source_file": "libs/dibaso_examples/src/dibaso_examples/master_data_chat.py",
+      "line_number": "287",
+      "kind": "fastapi_route"
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "doc_enforcer__dibaso_examples__master_data_chat__reject_hitl",
+      "description": "Reject a pending HITL request \u2014 cancels the contact creation. [POST /hitl/reject]",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "body": {
+            "type": "object",
+            "description": "Type: HitlRejectRequest"
+          }
+        },
+        "required": [
+          "body"
+        ]
+      }
+    },
+    "metadata": {
+      "implementation_status": "implemented",
+      "phase_status": "phase_implemented",
+      "scope": "public_example",
+      "confidence": "high",
+      "source_file": "libs/dibaso_examples/src/dibaso_examples/master_data_chat.py",
+      "line_number": "300",
       "kind": "fastapi_route"
     }
   },
@@ -6067,7 +5478,7 @@
       "scope": "public_example",
       "confidence": "medium",
       "source_file": "libs/dibaso_examples/src/dibaso_examples/ui_action_flows.py",
-      "line_number": "105",
+      "line_number": "104",
       "kind": "fastapi_route"
     }
   },
@@ -6095,7 +5506,7 @@
       "scope": "public_example",
       "confidence": "medium",
       "source_file": "libs/dibaso_examples/src/dibaso_examples/ui_action_flows.py",
-      "line_number": "140",
+      "line_number": "138",
       "kind": "fastapi_route"
     }
   },
@@ -6123,7 +5534,7 @@
       "scope": "public_example",
       "confidence": "medium",
       "source_file": "libs/dibaso_examples/src/dibaso_examples/ui_action_flows.py",
-      "line_number": "167",
+      "line_number": "165",
       "kind": "fastapi_route"
     }
   },
@@ -6151,7 +5562,7 @@
       "scope": "public_example",
       "confidence": "medium",
       "source_file": "libs/dibaso_examples/src/dibaso_examples/ui_action_flows.py",
-      "line_number": "200",
+      "line_number": "197",
       "kind": "fastapi_route"
     }
   },
@@ -6498,77 +5909,6 @@
   {
     "type": "function",
     "function": {
-      "name": "doc_enforcer__dibaso_ui_runtime__models__RecordResponse",
-      "description": "[Data Model \u2014 3 fields]",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "record": {
-            "type": "object",
-            "description": "Type: dict[str, Any]"
-          },
-          "etag": {
-            "type": "string",
-            "description": "Type: str"
-          },
-          "evaluatedConditions": {
-            "type": "object",
-            "additionalProperties": {
-              "type": "boolean"
-            },
-            "description": "Type: dict[str, bool]"
-          }
-        },
-        "required": [
-          "record"
-        ]
-      }
-    },
-    "metadata": {
-      "implementation_status": "implemented",
-      "phase_status": "phase_implemented",
-      "scope": "public_framework",
-      "confidence": "high",
-      "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/models.py",
-      "line_number": "27",
-      "kind": "pydantic_model"
-    }
-  },
-  {
-    "type": "function",
-    "function": {
-      "name": "doc_enforcer__dibaso_ui_runtime__models__PreferencesResponse",
-      "description": "[Data Model \u2014 2 fields]",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "preferences": {
-            "type": "object",
-            "description": "Type: dict[str, Any]"
-          },
-          "meta": {
-            "type": "object",
-            "description": "Type: dict[str, Any]"
-          }
-        },
-        "required": [
-          "preferences"
-        ]
-      }
-    },
-    "metadata": {
-      "implementation_status": "implemented",
-      "phase_status": "phase_implemented",
-      "scope": "public_framework",
-      "confidence": "high",
-      "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/models.py",
-      "line_number": "35",
-      "kind": "pydantic_model"
-    }
-  },
-  {
-    "type": "function",
-    "function": {
       "name": "doc_enforcer__dibaso_ui_runtime__models__PreferencesPutPayload",
       "description": "[Data Model \u2014 1 fields]",
       "parameters": {
@@ -6590,45 +5930,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/models.py",
-      "line_number": "40",
-      "kind": "pydantic_model"
-    }
-  },
-  {
-    "type": "function",
-    "function": {
-      "name": "doc_enforcer__dibaso_ui_runtime__models__CaptchaIssued",
-      "description": "[Data Model \u2014 3 fields]",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "challenge_id": {
-            "type": "string",
-            "description": "Type: str"
-          },
-          "question": {
-            "type": "string",
-            "description": "Type: str"
-          },
-          "expires_at": {
-            "type": "string",
-            "description": "Type: str"
-          }
-        },
-        "required": [
-          "challenge_id",
-          "question",
-          "expires_at"
-        ]
-      }
-    },
-    "metadata": {
-      "implementation_status": "implemented",
-      "phase_status": "phase_implemented",
-      "scope": "public_framework",
-      "confidence": "high",
-      "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/models.py",
-      "line_number": "44",
+      "line_number": "8",
       "kind": "pydantic_model"
     }
   },
@@ -6661,54 +5963,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/models.py",
-      "line_number": "50",
-      "kind": "pydantic_model"
-    }
-  },
-  {
-    "type": "function",
-    "function": {
-      "name": "doc_enforcer__dibaso_ui_runtime__models__AliasResolved",
-      "description": "[Data Model \u2014 4 fields]",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "entity": {
-            "type": "string",
-            "description": "Type: str"
-          },
-          "alias_kind": {
-            "type": "string",
-            "enum": [
-              "pk",
-              "business_key"
-            ],
-            "description": "Type: Literal['pk', 'business_key']"
-          },
-          "old_value": {
-            "type": "string",
-            "description": "Type: str"
-          },
-          "new_value": {
-            "type": "string",
-            "description": "Type: str"
-          }
-        },
-        "required": [
-          "entity",
-          "alias_kind",
-          "old_value",
-          "new_value"
-        ]
-      }
-    },
-    "metadata": {
-      "implementation_status": "implemented",
-      "phase_status": "phase_implemented",
-      "scope": "public_framework",
-      "confidence": "high",
-      "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/models.py",
-      "line_number": "55",
+      "line_number": "12",
       "kind": "pydantic_model"
     }
   },
@@ -6739,7 +5994,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/models.py",
-      "line_number": "62",
+      "line_number": "17",
       "kind": "pydantic_model"
     }
   },
@@ -6778,7 +6033,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/models.py",
-      "line_number": "66",
+      "line_number": "21",
       "kind": "pydantic_model"
     }
   },
@@ -6811,7 +6066,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/models.py",
-      "line_number": "72",
+      "line_number": "27",
       "kind": "pydantic_model"
     }
   },
@@ -6849,7 +6104,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/models.py",
-      "line_number": "77",
+      "line_number": "32",
       "kind": "pydantic_model"
     }
   },
@@ -6877,7 +6132,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/omnibar_router.py",
-      "line_number": "16",
+      "line_number": "12",
       "kind": "pydantic_model"
     }
   },
@@ -6910,7 +6165,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/omnibar_router.py",
-      "line_number": "27",
+      "line_number": "23",
       "kind": "fastapi_route"
     }
   },
@@ -6931,7 +6186,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/omnibar_router.py",
-      "line_number": "36",
+      "line_number": "32",
       "kind": "fastapi_route"
     }
   },
@@ -6959,7 +6214,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/omnibar_router.py",
-      "line_number": "43",
+      "line_number": "39",
       "kind": "fastapi_route"
     }
   },
@@ -6987,7 +6242,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py",
-      "line_number": "86",
+      "line_number": "65",
       "kind": "fastapi_route"
     }
   },
@@ -7020,7 +6275,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py",
-      "line_number": "96",
+      "line_number": "75",
       "kind": "fastapi_route"
     }
   },
@@ -7053,7 +6308,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py",
-      "line_number": "107",
+      "line_number": "86",
       "kind": "fastapi_route"
     }
   },
@@ -7086,7 +6341,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py",
-      "line_number": "127",
+      "line_number": "106",
       "kind": "fastapi_route"
     }
   },
@@ -7119,7 +6374,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py",
-      "line_number": "154",
+      "line_number": "130",
       "kind": "fastapi_route"
     }
   },
@@ -7157,7 +6412,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py",
-      "line_number": "165",
+      "line_number": "141",
       "kind": "fastapi_route"
     }
   },
@@ -7190,7 +6445,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py",
-      "line_number": "179",
+      "line_number": "155",
       "kind": "fastapi_route"
     }
   },
@@ -7223,7 +6478,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py",
-      "line_number": "194",
+      "line_number": "167",
       "kind": "fastapi_route"
     }
   },
@@ -7256,7 +6511,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py",
-      "line_number": "205",
+      "line_number": "178",
       "kind": "fastapi_route"
     }
   },
@@ -7289,7 +6544,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py",
-      "line_number": "229",
+      "line_number": "202",
       "kind": "fastapi_route"
     }
   },
@@ -7332,7 +6587,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py",
-      "line_number": "244",
+      "line_number": "217",
       "kind": "fastapi_route"
     }
   },
@@ -7365,7 +6620,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py",
-      "line_number": "266",
+      "line_number": "236",
       "kind": "fastapi_route"
     }
   },
@@ -7413,7 +6668,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py",
-      "line_number": "285",
+      "line_number": "255",
       "kind": "fastapi_route"
     }
   },
@@ -7446,7 +6701,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py",
-      "line_number": "315",
+      "line_number": "282",
       "kind": "fastapi_route"
     }
   },
@@ -7484,7 +6739,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py",
-      "line_number": "350",
+      "line_number": "311",
       "kind": "fastapi_route"
     }
   },
@@ -7522,7 +6777,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py",
-      "line_number": "368",
+      "line_number": "327",
       "kind": "fastapi_route"
     }
   },
@@ -7543,7 +6798,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py",
-      "line_number": "390",
+      "line_number": "346",
       "kind": "fastapi_route"
     }
   },
@@ -7576,7 +6831,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py",
-      "line_number": "402",
+      "line_number": "358",
       "kind": "fastapi_route"
     }
   },
@@ -7584,7 +6839,7 @@
     "type": "function",
     "function": {
       "name": "doc_enforcer__dibaso_ui_runtime__router__get_ui_labels",
-      "description": "Return the merged UI label catalog for ``locale``. [GET /labels/{locale}]",
+      "description": "Merged labels for ``locale``; ``scope`` is a key prefix except ``active`` (full catalog plus snapshot id). [GET /labels/{locale}]",
       "parameters": {
         "type": "object",
         "properties": {
@@ -7624,7 +6879,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py",
-      "line_number": "418",
+      "line_number": "371",
       "kind": "fastapi_route"
     }
   },
@@ -7632,7 +6887,7 @@
     "type": "function",
     "function": {
       "name": "doc_enforcer__dibaso_ui_runtime__router__post_i18n_miss",
-      "description": "Record frontend i18n missing-key events. [POST /telemetry/i18n-miss]",
+      "description": "[POST /telemetry/i18n-miss]",
       "parameters": {
         "type": "object",
         "properties": {
@@ -7653,9 +6908,9 @@
       "implementation_status": "implemented",
       "phase_status": "phase_implemented",
       "scope": "public_framework",
-      "confidence": "high",
+      "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py",
-      "line_number": "511",
+      "line_number": "413",
       "kind": "fastapi_route"
     }
   },
@@ -9800,34 +9055,6 @@
       "source_file": "apps/enterprise_core_gateway/src/enterprise_core_gateway/main.py",
       "line_number": "118",
       "kind": "fastapi_route"
-    }
-  },
-  {
-    "type": "function",
-    "function": {
-      "name": "doc_enforcer__register_ui_entities",
-      "description": "Register all example domain plugins against the UI runtime registry.",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "registry": {
-            "type": "object",
-            "description": "Type: EntityRegistry"
-          }
-        },
-        "required": [
-          "registry"
-        ]
-      }
-    },
-    "metadata": {
-      "implementation_status": "implemented",
-      "phase_status": "phase_implemented",
-      "scope": "public_example",
-      "confidence": "medium",
-      "source_file": "libs/dibaso_examples/src/dibaso_examples/__init__.py",
-      "line_number": "47",
-      "kind": "exported_function"
     }
   }
 ]

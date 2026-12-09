@@ -2,7 +2,7 @@
 
 This file indexes all `README.md` files in the repository and summarizes what each one contains so humans and agents can quickly understand how the repo is documented.
 
-**Generated:** 2026-12-08 22:13 UTC
+**Generated:** 2026-12-09 08:04 UTC
 
 ## Maintenance contract
 
@@ -108,7 +108,7 @@ This file indexes all `README.md` files in the repository and summarizes what ea
 ### [apps/ui_shell/README.md](apps/ui_shell/README.md)
 - **Title:** ui_shell
 - **Audience:** humans and AI agents
-- **Last reviewed:** 2026-05-28
+- **Last reviewed:** 2026-12-08
 - **Summary:** `ui_shell` is the public SvelteKit application shell that demonstrates the metadata-driven list/card UI model, omnibar behavior, session bootstrap, and dynamic routes for dibaso.
 - **Key sections:** Purpose, Responsibilities, What this component does not own, Local usage, Collaboration UI components, Workflow UI pages, …
 - **Use this file for:** component/service guide with responsibilities, local usage, and related docs
@@ -142,8 +142,8 @@ This file indexes all `README.md` files in the repository and summarizes what ea
 ### [libs/dibaso_collaboration/README.md](libs/dibaso_collaboration/README.md)
 - **Title:** dibaso_collaboration
 - **Audience:** humans and AI agents
-- **Last reviewed:** 2026-05-28
-- **Summary:** `dibaso_collaboration` is the shared collaboration library for the Collaboration Foundation. It contains contracts, domain models, repository functions, authorization helpers, event wrappers, and service orchestration — consumed by `core_api` routes and `job_worker` jobs.
+- **Last reviewed:** 2026-12-08
+- **Summary:** `dibaso_collaboration` is the shared collaboration library for the Collaboration Foundation: threads, comments, annotations and the notification inbox, used by `core_api` routes, `dibaso_workflows` and `dibaso_ui_runtime`. The `job_worker` fans its notification events out (`apps/job_worker/src/job_worker/collaboration_jobs.py`).
 - **Key sections:** Purpose, Responsibilities, Key modules, Related docs
 - **Use this file for:** shared library guide describing abstractions and intended consumers
 
@@ -230,9 +230,9 @@ This file indexes all `README.md` files in the repository and summarizes what ea
 ### [libs/dibaso_testkit/README.md](libs/dibaso_testkit/README.md)
 - **Title:** dibaso_testkit
 - **Audience:** humans and AI agents
-- **Last reviewed:** 2026-12-08
-- **Summary:** `dibaso_testkit` provides testing helpers for isolated, deterministic integration and system tests. Services never depend on it.
-- **Key sections:** Purpose, Contents, Related docs, Milestone status
+- **Last reviewed:** 2026-05-28
+- **Summary:** `dibaso_testkit` provides testing helpers for isolated, deterministic integration and system tests.
+- **Key sections:** Purpose, Responsibilities, Example uses, Related docs, Milestone status
 - **Use this file for:** shared library guide describing abstractions and intended consumers
 
 ### [libs/dibaso_ui_runtime/README.md](libs/dibaso_ui_runtime/README.md)
@@ -258,7 +258,7 @@ This file indexes all `README.md` files in the repository and summarizes what ea
 ### [packages/dibaso-chat/README.md](packages/dibaso-chat/README.md)
 - **Title:** @dibaso/chat
 - **Audience:** humans and AI agents
-- **Last reviewed:** 2026-05-28
+- **Last reviewed:** 2026-12-08
 - **Summary:** Omnibar, chat-shell, and related UI primitives for dibaso.
 - **Key sections:** Purpose, Responsibilities, Public surface, What not to do here, Development notes, Related docs
 - **Use this file for:** frontend package guide describing contracts, rendering, and integration boundaries
@@ -266,7 +266,7 @@ This file indexes all `README.md` files in the repository and summarizes what ea
 ### [packages/dibaso-formatting/README.md](packages/dibaso-formatting/README.md)
 - **Title:** @dibaso/formatting
 - **Audience:** humans and AI agents
-- **Last reviewed:** 2026-05-28
+- **Last reviewed:** 2026-12-08
 - **Summary:** Safe formatting and presentation-rule helpers for list/card rendering.
 - **Key sections:** Purpose, Responsibilities, Public surface, What not to do here, Development notes, Related docs
 - **Use this file for:** frontend package guide describing contracts, rendering, and integration boundaries
@@ -590,7 +590,7 @@ This file indexes all `README.md` files in the repository and summarizes what ea
 ### [tests/load/README.md](tests/load/README.md)
 - **Title:** Load tests
 - **Audience:** humans and AI agents
-- **Last reviewed:** 2026-12-08
+- **Last reviewed:** 2026-05-28
 - **Summary:** Load, stress, and resilience validation for the framework. This area is currently scaffolding-heavy — it should grow as Phase 1 sign-off approaches.
 - **Key sections:** Purpose, What belongs here, Current maturity, Running, Phase 1 sign-off relevance, Rules, …
 - **Use this file for:** test-scope guide describing what this test area covers

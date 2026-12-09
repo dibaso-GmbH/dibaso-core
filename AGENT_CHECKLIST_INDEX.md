@@ -2,7 +2,7 @@
 
 This file indexes all `AGENT_CHECKLIST.md` files in the repository and summarizes what each one contains so agents can quickly locate the right checklist for a given component.
 
-**Generated:** 2026-12-08 22:13 UTC
+**Generated:** 2026-12-09 08:04 UTC
 
 ## Maintenance contract
 
@@ -99,8 +99,8 @@ This file indexes all `AGENT_CHECKLIST.md` files in the repository and summarize
 ### [libs/dibaso_collaboration/AGENT_CHECKLIST.md](libs/dibaso_collaboration/AGENT_CHECKLIST.md)
 - **Title:** AGENT_CHECKLIST — dibaso_collaboration
 - **Audience:** AI coding agents
-- **Last reviewed:** 2026-04-15
-- **Summary:** Guard rails and mandatory checks for changes to `dibaso_collaboration` — the shared collaboration library providing models, services, authorization, and visibility scopes for threads, comments, annotations, groups, and notifications.
+- **Last reviewed:** 2026-12-08
+- **Summary:** Guard rails and mandatory checks for changes to `dibaso_collaboration` — the shared collaboration library providing models, services, authorization, and visibility scopes for threads, comments, annotations, and notifications.
 - **Key sections:** Purpose, Before making changes, After making changes, Cross-cutting rules (apply to all Python components), Related docs
 - **Use this file for:** shared library guide describing abstractions and intended consumers
 
@@ -187,7 +187,7 @@ This file indexes all `AGENT_CHECKLIST.md` files in the repository and summarize
 ### [libs/dibaso_testkit/AGENT_CHECKLIST.md](libs/dibaso_testkit/AGENT_CHECKLIST.md)
 - **Title:** dibaso_testkit — AGENT CHECKLIST
 - **Audience:** AI agents first, humans second
-- **Last reviewed:** 2026-12-08
+- **Last reviewed:** 2026-03-19
 - **Summary:** Guard rails and mandatory checks for changes to dibaso_testkit — testing helpers providing isolated, deterministic integration and system test fixtures.
 - **Key sections:** Purpose, Read before changing anything, Required outputs for non-trivial changes, Validation steps, Stop conditions, Required docs/artifacts to update, …
 - **Use this file for:** shared library guide describing abstractions and intended consumers
@@ -195,7 +195,7 @@ This file indexes all `AGENT_CHECKLIST.md` files in the repository and summarize
 ### [libs/dibaso_ui_runtime/AGENT_CHECKLIST.md](libs/dibaso_ui_runtime/AGENT_CHECKLIST.md)
 - **Title:** dibaso_ui_runtime — AGENT CHECKLIST
 - **Audience:** AI coding agents first, humans second.
-- **Last reviewed:** 2026-05-18
+- **Last reviewed:** 2026-12-08
 - **Summary:** `libs/dibaso_ui_runtime` is the **only** home for the framework-level generic entity UI runtime. It owns: - `EntityRegistry` and registration interfaces (`SchemaProvider`,
 - **Key sections:** Purpose, Before making changes, Cross-cutting rules, After making changes, Related docs
 - **Use this file for:** shared library guide describing abstractions and intended consumers
