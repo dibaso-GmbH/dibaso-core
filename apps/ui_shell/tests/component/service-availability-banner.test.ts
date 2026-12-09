@@ -5,9 +5,9 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
 import { catalog } from './_catalog';
-import ServiceAvailabilityBanner from '$lib/components/ServiceAvailabilityBanner.svelte';
-import { hydrateI18n } from '$lib/stores/i18n';
-import { fetchServiceAvailability, serviceAvailability } from '$lib/stores/serviceAvailability';
+import ServiceAvailabilityBanner from '../../src/lib/components/ServiceAvailabilityBanner.svelte';
+import { hydrateI18n } from '../../src/lib/stores/i18n';
+import { fetchServiceAvailability, serviceAvailability } from '../../src/lib/stores/serviceAvailability';
 
 beforeAll(() => hydrateI18n({ locale: 'en-US', bundle: catalog('en') }));
 

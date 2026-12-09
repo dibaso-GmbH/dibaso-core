@@ -5,7 +5,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 
 import { catalog } from './_catalog';
-import { hydrateI18n } from '$lib/stores/i18n';
+import { hydrateI18n } from '../../src/lib/stores/i18n';
 import { load as loadWorkflows } from '../../src/routes/(app)/workflows/+page.server';
 import { load as loadRun } from '../../src/routes/(app)/workflow-runs/[id]/+page.server';
 import RunPage from '../../src/routes/(app)/workflow-runs/[id]/+page.svelte';
