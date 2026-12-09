@@ -8,6 +8,7 @@ export default defineConfig({
   resolve: {
     alias: {
       '$app/navigation': fileURLToPath(new URL('./tests/component/_stubs/app/navigation.ts', import.meta.url)),
+      '$app/paths': fileURLToPath(new URL('./tests/component/_stubs/app/paths.ts', import.meta.url)),
     },
     conditions: ['browser'],
   },

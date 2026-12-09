@@ -2,21 +2,18 @@
   import { CardRenderer, EditableCardRenderer } from '@dibaso/ui-renderer';
   import { apiPost } from '#lib/api/client.ts';
   import { goto } from '$app/navigation';
+  import { resolve } from '$app/paths';
   import { t } from '#lib/stores/i18n.ts';
 
   let { data } = $props();
 
   function toggleMode() {
-    const next = data.mode === 'edit' ? 'view' : 'edit';
-    const url = next === 'edit'
-      ? `/e/${data.entity}/${data.id}?mode=edit`
-      : `/e/${data.entity}/${data.id}`;
-    goto(url, { refreshAll: true });
+    goto(data.mode === 'edit' ? resolve(`e/${data.entity}/${data.id}`) : resolve(`e/${data.entity}/${data.id}?mode=edit`), { refreshAll: true });
   }
 
   async function onSave(patch: Record<string, unknown>) {
     await apiPost(`/v1/ui/data/${data.entity}/${data.id}`, patch, 'PATCH');
-    await goto(`/e/${data.entity}/${data.id}`, { refreshAll: true });
+    await goto(resolve(`e/${data.entity}/${data.id}`), { refreshAll: true });
   }
 </script>
 
