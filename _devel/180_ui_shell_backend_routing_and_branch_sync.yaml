@@ -9,7 +9,8 @@
 # run while writing this plan. I have not observed the rendered DOM beyond the
 # user's screenshot. Verification is incomplete.
 
-status: PROPOSED
+status: IN_PROGRESS
+state_2026_12_09: "A and B done (#94). C, D and O1-O3 parked in plan 196."
 created: 2026-11-25
 revised: 2026-11-25   # rev 2: user answers to Q1-Q5 incorporated
 owner: claude-code session (awaiting user approval of phases A-D)
