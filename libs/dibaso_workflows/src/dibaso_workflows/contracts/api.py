@@ -1,14 +1,10 @@
 """Pydantic request/response DTOs for the workflow API surface."""
 
-from __future__ import annotations
-
 import uuid
 from datetime import datetime
 from typing import Literal
 
 from pydantic import BaseModel, Field
-
-# ── Definitions ──────────────────────────────────────────────────────────────
 
 
 class WorkflowDefinitionCreateRequest(BaseModel):
@@ -34,9 +30,6 @@ class WorkflowDefinitionResponse(BaseModel):
     created_by: str
 
 
-# ── Runs ─────────────────────────────────────────────────────────────────────
-
-
 class WorkflowRunStartRequest(BaseModel):
     input_json: dict | None = None
     trigger_kind: str = "MANUAL"
@@ -56,23 +49,6 @@ class WorkflowRunResponse(BaseModel):
     collab_thread_id: uuid.UUID | None = None
     primary_resource_urn: str | None = None
     run_revision: int = 1
-
-
-# ── Tasks ────────────────────────────────────────────────────────────────────
-
-
-class TaskInstanceResponse(BaseModel):
-    task_id: uuid.UUID
-    run_id: uuid.UUID
-    node_key: str
-    status: str
-    actor_kind: str
-    assignee_kind: str | None = None
-    assignee_ref: str | None = None
-    priority: int = 0
-    attempt: int = 0
-    started_at: datetime | None = None
-    ended_at: datetime | None = None
 
 
 class TaskApproveRequest(BaseModel):
@@ -100,14 +76,7 @@ class TaskRetryRequest(BaseModel):
 
 
 class TaskCallbackRequest(BaseModel):
-    """Asynchronous robot/external callback that resumes a WAITING_CALLBACK task.
-
-    ``kind`` is one of ``progress`` (feedback, task stays waiting), ``result``
-    (goal completed), ``failed`` (goal failed), or ``canceled`` (goal
-    preempted). ``sequence_token`` MUST match the token issued at dispatch to
-    guard against out-of-order / stale resumes. ``override`` lets an authorized
-    operator force completion when hardware is physically degraded.
-    """
+    """Robot callback resuming a WAITING_CALLBACK task; ``sequence_token`` must match the dispatch token."""
 
     sequence_token: str
     kind: str = "result"

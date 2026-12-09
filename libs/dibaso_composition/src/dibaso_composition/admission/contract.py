@@ -1,11 +1,4 @@
-"""Admission input/decision contract (plan 165 G1).
-
-``ExtensionAdmissionInput`` is the JSON document handed to the Rego policy and
-to the Python mirror. Keep this structure and the Rego ``input.*`` references
-in lockstep — the parity test asserts both evaluators agree.
-"""
-
-from __future__ import annotations
+"""Admission input/decision contract (plan 165 G1)."""
 
 from dataclasses import asdict, dataclass, field
 from typing import Any
@@ -37,7 +30,7 @@ class ArtifactFacts:
 
 @dataclass(slots=True)
 class TestFacts:
-    __test__ = False  # not a pytest test class
+    __test__ = False
     count: int = 0
     e2e_count: int = 0
 
@@ -47,11 +40,6 @@ class ProvenanceFacts:
     signed: bool = False
     has_sbom: bool = False
     has_provenance: bool = False
-
-
-@dataclass(slots=True)
-class LifecycleFacts:
-    has_uninstall_path: bool = False
 
 
 @dataclass(slots=True)
@@ -74,7 +62,6 @@ class ExtensionAdmissionInput:
     artifacts: ArtifactFacts = field(default_factory=ArtifactFacts)
     tests: TestFacts = field(default_factory=TestFacts)
     provenance: ProvenanceFacts = field(default_factory=ProvenanceFacts)
-    lifecycle: LifecycleFacts = field(default_factory=LifecycleFacts)
     approvals: Approvals = field(default_factory=Approvals)
     context: AdmissionContext = field(default_factory=AdmissionContext)
 
@@ -91,7 +78,7 @@ class AdmissionReason:
 
 @dataclass(frozen=True, slots=True)
 class AdmissionDecision:
-    verdict: str  # ALLOW | DENY | WARN
+    verdict: str
     denies: tuple[AdmissionReason, ...] = ()
     warns: tuple[AdmissionReason, ...] = ()
 

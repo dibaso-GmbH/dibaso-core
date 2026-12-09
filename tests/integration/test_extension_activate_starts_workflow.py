@@ -39,6 +39,11 @@ def _ctx(tenant_id: uuid.UUID) -> SecurityContext:
     )
 
 
+@pytest.fixture(autouse=True)
+def _dev_mode(monkeypatch):
+    monkeypatch.setenv("DIBASO_EXTENSION_DEV_MODE", "1")
+
+
 def _task_kind(task: dict) -> str:
     ij = task.get("input_json") or {}
     if isinstance(ij, str):
