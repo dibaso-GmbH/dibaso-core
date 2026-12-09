@@ -1,0 +1,131 @@
+# 195 — Mission realignment: one north star, a closed loop, business content
+#
+# Trigger: user 2026-12-09: the repo has drifted from its purpose and the value
+# of the north star is vague. The stated advantage is business know-how plus the
+# freedom to build business software from scratch, better than existing products.
+#
+# Findings were read on main (f14e223, 2026-12-09) and from git history.
+# Nothing was built or run for the analysis.
+
+status: IN_PROGRESS
+created: 2026-12-09
+decisions:
+  - "User 2026-12-09: Q1 yes, the recommended north-star wording and measure are accepted."
+  - "User 2026-12-09: Q2 all business content that is in the repo today is public; further domains are decided one by one."
+  - "User 2026-12-09: Q3 and Q4 are deferred; ask again once the work in flight (plans 181, 191, 192, 193) is finished."
+
+summary: >
+  The repo has built the gates of the north star but not the thing they gate,
+  and it has not put business knowledge on the roadmap. The safety components
+  exist and are tested in isolation; the one live activation path skips most
+  of them, and no agent in the repo authors an extension. Most effort since
+  the first commit went into tests, plans, tooling and platform breadth. The
+  only recent business work (address identity, plan 192) was not on the roadmap.
+
+mission_statements_found:
+  first_commit: "README.md:5 — framework for business systems that can change themselves safely under rules (unchanged since 337cab0)"
+  pitch_commented_out: "README.md:17-25 — 'Most business software is expensive because changing it is dangerous.' The only sentence that names a value; it was an HTML comment."
+  north_star: "README.md:9, ROADMAP.md:10, TECHNICAL_README.md:12 — AI agents can write extensions and tests without breaking production (added 2026-05-29)"
+  purpose: "README.md:84 — open framework for deterministic, agent-ready business applications"
+  agent_rules: "AGENTS.md invariant, docs/agents/PLATFORM.md:7 — LLMs propose; deterministic gates or a human decide"
+  assessment: >
+    Five wordings, all consistent, all describing a mechanism. None says who
+    benefits, what gets cheaper or faster, or how to tell that the north star
+    has been reached. "Business know-how" and "better than existing business
+    software" appear nowhere.
+
+findings:
+
+  D1_north_star_has_no_value_and_no_measure:
+    fact: "The north star states how change is made safe, not what a company gains. It has no acceptance test, so every plan can claim to serve it."
+    evidence: ["README.md:7-15", "ROADMAP.md:8-12", "README.md:202 says Phase 1 'Started', ROADMAP.md:89-90 says 'Complete'"]
+
+  D2_the_loop_is_not_closed_in_the_running_product:
+    claim: "README.md:15 and ROADMAP.md:79: the production-safety gates are 'implemented today', 'end to end'."
+    fact: >
+      Each gate exists as a library with tests. The only live path,
+      POST /v1/extensions/activate, uses admission and the approval workflow
+      and none of the others, and nothing upstream produces an agent-authored
+      extension.
+    library_only:
+      authoring_agent: "dibaso_composition.authoring (DraftWorkspace) is imported only by tests/unit/test_authoring_contract.py. No endpoint turns a request into an extension draft; agent_api /v1/chat routes two keywords to demo queries (apps/agent_api/src/agent_api/main.py:164-187)."
+      hermetic_preview: "libs/dibaso_composition/src/dibaso_composition/api.py:167-171 sets preview.passed = no hard conflicts; workflow_steps.py:283-296 reads that flag. HermeticPreviewRunner is constructed only in tests/integration/test_hermetic_preview_runner.py."
+      capsule_verifier: "api.py:166 hardcodes production False; workflow_steps.py:235 then passes without a capsule ('unpackaged_dev_activation'). No code path builds, signs and submits a capsule."
+      tests_at_promotion: "workflow_steps.py:366 calls execute_activation without suite_runner; activator.py:514-516: tests are skipped when it is None."
+      canary_and_quarantine: "stage (workflow_steps.py:314-338) sets a status marker; canary tenant scoping and HealthContract have no caller outside dibaso_composition.lifecycle."
+      snapshot_service: "No module outside dibaso_composition/snapshot_service.py imports it."
+      entry_point: "No caller of /v1/extensions/plan or /activate in apps/ui_shell, apps/mcp_server, apps/agent_api or packages."
+    in_the_live_path: "Static admission (OPA when installed, Python mirror otherwise), the approval workflow with deny-cannot-be-overridden, segregation of duties, the append-only approval ledger, migrations and snapshot publication."
+
+  D3_effort_went_to_process_and_breadth:
+    plans: "82 plans before this one (10 open, 72 archived). 3 topics concern a business capability: libpostal normalization (008), address identity (192), semantic engine (090: 1099 lines, proposed since 2026-03-20, no code). About 35 are remediation, audit, sign-off, CI, TLS or documentation governance (categorised by title)."
+    churn_since_first_commit: "133k lines added plus deleted, lockfiles and generated indexes excluded: tests 27.9k, _devel 19.0k, scripts 11.3k, dibaso_common 9.0k, dibaso_examples 8.1k, dibaso_ui_runtime 5.7k, dibaso_composition 5.5k, dibaso_workflows 5.3k. libs/dibaso_address holds 666 lines."
+    commits: "278 commits, 253 of them in 2026-12: CI, security triage, the plan 193 rewrite and cleanup around the public release, plus plan 192."
+    guidance_system: "237 of 1205 tracked files are Markdown; PROJECT_MAP.md, README_INDEX.md, AGENT_CHECKLIST_INDEX.md, LESSONS_LEARNED.md and the skill extractor serve coding agents, not users."
+    note: "The CI, security and cleanup work was needed for a public repo. The finding is the ratio, not any single plan."
+
+  D4_business_knowledge_is_not_represented:
+    fact: >
+      All domain code lives in libs/dibaso_examples and is labelled an example.
+      core.items, core.inventory_ledger and core.unpaid_invoices back three
+      read-only demo queries. The flagship is one master-data slice.
+      README.md:277 placed business logic in a private repository, so the
+      public repo carried the mechanism and none of the stated advantage.
+    off_roadmap: "The real domain work (libs/dibaso_address, dibaso_examples/match_scoring.py, plan 192) was absent from ROADMAP.md; Phase 5 still said 'no entity-resolution logic exists yet' (ROADMAP.md:306)."
+
+  D5_roadmap_does_not_steer:
+    evidence:
+      - "ROADMAP.md:3 last updated 2026-05-29."
+      - "ROADMAP.md:225,368 point to _devel/007_semantic_core_foundation_roadmap.yaml; the file is 090."
+      - "ROADMAP.md:256 'job_worker runs a heartbeat loop only'; it runs workflow, collaboration and reference-address loops."
+      - "ROADMAP.md:176 'AgentToolExecutor (still a placeholder)'; executors/agent_tool.py is a bounded tool loop."
+      - "Phases 3, 4, 6, 7 (semantic engine, Wasm skills, advanced agents, edge and robotics) have no code beyond an 80-line edge_gateway stub and wasm/README.md."
+
+  D6_from_scratch_was_spent_on_plumbing:
+    fact: >
+      A workflow engine (5.1k lines, plus a 1052-line Temporal comparison in
+      plan 130), a collaboration stack, three query-catalog libraries and Rust
+      hot paths were built before one business process runs end to end for a
+      user. The greenfield advantage is meant for business software; generic
+      infrastructure is where existing tools are already good.
+    judgement: "This is an assessment, not a defect: the engine works. The cost is that the differentiator has not started."
+
+north_star:
+  wording: >
+    A company changes its business software in hours instead of a consulting
+    project, and no change or upgrade breaks production: anyone may ask for a
+    change, an AI agent builds it as an extension with its tests, and
+    deterministic gates decide whether it goes live.
+  measure: >
+    One scenario on the running stack, kept green: a plain-language request
+    becomes a live extension in one tenant, passing every gate with no manual
+    wiring, and a deliberately harmful request is denied. Time from request to
+    live is reported.
+  second_axis: "Business content: the number of domains that run a real process end to end on the platform, starting with party and address identity."
+
+phases:
+  A_one_north_star:
+    scope: "One north-star section in README.md with value, beneficiary and measure; ROADMAP.md, TECHNICAL_README.md and PLATFORM.md link to it instead of restating it. The commented-out pitch becomes visible text."
+    result: "Done 2026-12-09 on docs/195-mission-realignment."
+  B_honest_status:
+    scope: "README.md and ROADMAP.md say what the live path does today (D2). ROADMAP.md names two tracks, the loop and business content, lists plan 192, and loses its stale statements (D5). docs/development/extension-authoring.md marks which steps are library-only. README.md:277 follows Q2."
+    kind: "Documentation only. Moving phases 3, 4, 6, 7 to a 'not scheduled' list waits for Q3."
+    result: "Done 2026-12-09 on the same branch: README.md status block and phase summary, ROADMAP.md (two tracks, Phase 0 gap, agent_tool delivered, new 'Business content' section, 090 reference, job_worker and Phase 5 state), status table in extension-authoring.md. Line numbers in the findings above refer to main before this change."
+  C_close_the_loop:
+    scope:
+      C1: "hermetic_preview step runs HermeticPreviewRunner and stores its evidence; the precomputed flag is removed."
+      C2: "The activation path builds and signs the capsule and verifies it; 'production' comes from deployment configuration, not a literal."
+      C3: "promote passes a suite runner, so extension and platform tests gate ACTIVE."
+      C4: "An authoring agent drafts into DraftWorkspace through AIRuntimeService."
+      C5: "The UI shell gets a request-a-change entry and shows the gate trail of the approval run."
+      C6: "The north-star scenario (positive and denied case) becomes a required e2e check."
+    order: "C1-C3 first: they make existing claims true. Then C4, C5, C6."
+    rules: "Each step gets its own plan and approval; extensions.instructions.md, ai-runtime-agentic.instructions.md and the admission parity invariant apply."
+  D_business_track:
+    scope: "Party and address identity moves out of dibaso_examples into a named domain package (own plan, after 192 is DONE). The next domain is chosen by the user from their business knowledge, not by the platform's needs (Q4)."
+  E_drift_guard:
+    scope: "Every new plan carries `serves: loop | business | maintenance` and one sentence on how it moves the measure; scripts/check_devel_plans.py rejects a plan without it (own approval). Whether new platform subsystems wait for C6 is Q3."
+
+open_questions:
+  Q3: "Deferred 2026-12-09. Move phases 3, 4, 6, 7 to a 'not scheduled' list and start no new platform subsystem until C6 is green? Recommendation: yes. Plan 193 is in flight and finishes first."
+  Q4: "Deferred 2026-12-09. Which business process should be the second flagship after master data? This is the place where the user's know-how sets the direction."

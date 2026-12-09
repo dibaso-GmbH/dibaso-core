@@ -1,6 +1,6 @@
 # dibaso-core — Technical Architecture
 
-> **Audience:** Contributors, integrators, AI agents | **Last reviewed:** 2026-05-29
+> **Audience:** Contributors, integrators, AI agents | **Last reviewed:** 2026-12-09
 
 For what dibaso is, quickstart, and how to contribute, see [`README.md`](README.md).
 For phase status and execution tracking, see [`ROADMAP.md`](ROADMAP.md).
@@ -9,9 +9,9 @@ This document describes **what is built, how the subsystems fit together, and th
 
 ## North Star
 
-The technical north star is explicit: dibaso-core is a business application platform where AI agents can author extensions and tests, but cannot break production.
+The north star, its measure and the current status are defined in [README.md](README.md#north-star). This section describes the technical path it requires.
 
-Agent output is treated as untrusted input until deterministic platform services prove otherwise. The safe path is:
+Agent output is treated as untrusted input until deterministic platform services prove otherwise. The target path is:
 
 1. An agent writes a draft extension capsule: manifest, migrations, UI diffs, MCP diffs, i18n catalogs, tests, security posture, and evidence.
 2. The platform validates the capsule with schemas, ownership ledgers, checksum verification, parser-backed SQL analysis, RLS/schema-isolation rules, and policy-as-code admission.
@@ -20,7 +20,7 @@ Agent output is treated as untrusted input until deterministic platform services
 5. Production accepts only immutable, digest-addressed, signed artifacts with SBOM/provenance, an admission ALLOW verdict, preview evidence, and approval where policy requires it.
 6. Runtime activation is tenant-scoped and snapshot-scoped, with staged rollout, quarantine, and rollback semantics.
 
-This is the core architectural line: LLMs may generate; deterministic services decide what becomes active. See [docs/development/extension-authoring.md](docs/development/extension-authoring.md) for the implemented authoring-to-activation pipeline.
+This is the core architectural line: LLMs may generate; deterministic services decide what becomes active. Not every step is in the live activation path yet: [docs/development/extension-authoring.md](docs/development/extension-authoring.md) describes the pipeline and states the status of each step.
 
 ## Operational Run And Test Checklist
 
