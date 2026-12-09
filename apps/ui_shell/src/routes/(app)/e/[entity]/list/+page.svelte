@@ -17,7 +17,7 @@
 
   const initialData = data.initialData as ListResponse;
 
-  const listQuery = createQuery<ListResponse>({
+  const listQuery = createQuery<ListResponse>(() => ({
     queryKey: ['ui-list', data.entity, data.listViewSchema.viewKey],
     queryFn: async () =>
       apiPost(`/v1/ui/data/${data.entity}/list`, {
@@ -28,9 +28,9 @@
         quickFilter: ''
       }) as Promise<ListResponse>,
     initialData
-  });
+  }));
 
-  const rows = $derived($listQuery.data?.rows ?? initialData?.rows ?? []);
+  const rows = $derived(listQuery.data?.rows ?? initialData?.rows ?? []);
 
   let selectedRows: Record<string, unknown>[] = $state([]);
   let showDeleteDialog = $state(false);
