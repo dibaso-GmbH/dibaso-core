@@ -51,10 +51,11 @@ Live AI scenarios are gated by `DIBASO_AI_LIVE=1` and SKIP otherwise.
 
 ```jsonc
 {
-  "summary": {"pass": 23, "fail": 0, "skip": 1, "xfail": 0},
+  "timestamp": 1765000000.0,
+  "counts": {"PASS": 23, "FAIL": 0, "SKIP": 1, "XFAIL": 0},
   "results": [
     {"id": "SCEN-BOOT-01", "name": "...", "status": "PASS",
-     "detail": "", "duration_ms": 1234, "extra": {}}
+     "detail": "", "duration_ms": 1234, "claim_id": ""}
   ]
 }
 ```
@@ -73,8 +74,10 @@ Statuses:
 1. Locate (or add) the claim id in `_devel/070_repo_claims_inventory.yaml`.
 2. Add a scenario entry under the matching group in
    `_devel/080_e2e_scenario_test_plan.yaml` referencing the claim id.
-3. Implement `scen_<group>_<n>()` in `tests/e2e/run_scenarios.py` and
-   register it in `SCENARIOS`.
+3. Implement `scen_<group>_<n>()` in `tests/e2e/run_scenarios.py`,
+   returning `(status, detail)`, and decorate it with
+   `@scenario("SCEN-<GROUP>-<N>", "<name>", "<claim id>")`, which
+   registers it in `SCENARIOS`, times it and turns an exception into FAIL.
 4. Verify locally with the offline mock first, then with live AI if
    relevant.
 5. Update the coverage badge in the parent plan if you crossed a
