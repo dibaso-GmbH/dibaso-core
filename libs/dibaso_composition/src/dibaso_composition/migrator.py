@@ -11,26 +11,6 @@ from dibaso_common.optional_deps import asyncpg
 logger = logging.getLogger(__name__)
 
 
-def classify_sql_migration(sql_text: str) -> str:
-    s = sql_text.upper()
-    if any(
-        tok in s
-        for tok in [
-            " DROP ",
-            "DROP COLUMN",
-            "DROP TABLE",
-            "ALTER COLUMN",
-            "RENAME COLUMN",
-            "DELETE FROM",
-            "TRUNCATE ",
-        ]
-    ):
-        return "DESTRUCTIVE"
-    if "ADD COLUMN" in s or "CREATE TABLE" in s or "CREATE INDEX" in s:
-        return "ADDITIVE_SAFE"
-    return "MANUAL"
-
-
 def _checksum(sql_text: str) -> str:
     return hashlib.sha256(sql_text.encode()).hexdigest()
 

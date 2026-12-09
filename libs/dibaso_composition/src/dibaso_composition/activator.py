@@ -144,9 +144,13 @@ def _build_plan_impl(
     migration_items: list[dict[str, Any]] = []
     migration_classes: list[str] = []
     for pkg in ordered_pkgs:
-        nodes = load_migration_capsules(
-            pkg, framework_objects=framework_objects, classifier=classifier
-        )
+        try:
+            nodes = load_migration_capsules(
+                pkg, framework_objects=framework_objects, classifier=classifier
+            )
+        except AppError as exc:
+            hard.append(Conflict("ERROR", exc.code, exc.message, dict(exc.meta or {})))
+            continue
         for node in nodes:
             try:
                 ledger.record(
@@ -263,7 +267,7 @@ def _build_plan_impl(
         extension_id=bundle.bundle_id,
         version=bundle.version,
         sql=AdmissionSqlFacts(
-            has_destructive=any(cls == "DESTRUCTIVE" for cls in migration_classes),
+            has_destructive=any(cls in {"DESTRUCTIVE", "UNKNOWN"} for cls in migration_classes),
             has_backfill=any(
                 cls in {"BACKFILL", "ADDITIVE_REQUIRES_BACKFILL"} for cls in migration_classes
             ),

@@ -15,8 +15,6 @@ from sqlglot import exp
 
 Classification = Literal["ADDITIVE_SAFE", "BACKFILL", "DESTRUCTIVE", "UNKNOWN"]
 
-_DESTRUCTIVE = (exp.Drop,)
-
 
 class SqlClassifier:
     """Parser-based SQL classifier for extension migration safety gates."""
@@ -25,51 +23,32 @@ class SqlClassifier:
         self._dialect = dialect
 
     def _parse(self, sql: str) -> list[exp.Expression]:
-        return [s for s in sqlglot.parse(sql, read=self._dialect) if s is not None]
+        try:
+            return [s for s in sqlglot.parse(sql, read=self._dialect) if s is not None]
+        except Exception:
+            return []
 
     def classify(self, sql: str) -> Classification:
-        try:
-            statements = self._parse(sql)
-        except Exception:
-            return "UNKNOWN"
+        statements = self._parse(sql)
         if not statements:
             return "UNKNOWN"
 
-        seen_additive = False
         seen_backfill = False
         for stmt in statements:
-            # DROP / TRUNCATE / destructive ALTER → DESTRUCTIVE
-            if isinstance(stmt, exp.Drop):
+            if isinstance(stmt, (exp.Drop, exp.TruncateTable, exp.Delete)):
                 return "DESTRUCTIVE"
-            if isinstance(stmt, exp.TruncateTable):
-                return "DESTRUCTIVE"
-            if isinstance(stmt, exp.Delete):
-                seen_backfill = True
-                continue
             if isinstance(stmt, exp.Alter):
                 for action in stmt.args.get("actions") or []:
-                    if isinstance(action, exp.Drop):
+                    if isinstance(
+                        action, (exp.Drop, exp.AlterColumn, exp.RenameColumn, exp.AlterRename)
+                    ):
                         return "DESTRUCTIVE"
-                    # column type change / rename are not additive-safe
-                    if isinstance(action, (exp.AlterColumn, exp.RenameColumn, exp.AlterRename)):
-                        return "DESTRUCTIVE"
-                seen_additive = True
-                continue
-            if isinstance(stmt, (exp.Create,)):
-                seen_additive = True
-                continue
-            if isinstance(stmt, exp.Update):
+            elif isinstance(stmt, (exp.Update, exp.Insert)):
                 seen_backfill = True
-                continue
-            if isinstance(stmt, exp.Insert):
-                seen_backfill = True
-                continue
+            elif not isinstance(stmt, exp.Create):
+                return "UNKNOWN"
 
-        if seen_backfill:
-            return "BACKFILL"
-        if seen_additive:
-            return "ADDITIVE_SAFE"
-        return "UNKNOWN"
+        return "BACKFILL" if seen_backfill else "ADDITIVE_SAFE"
 
     def _table_fqn(self, table: exp.Table) -> str:
         schema = table.args.get("db")
@@ -80,10 +59,7 @@ class SqlClassifier:
 
     def owned_objects(self, sql: str) -> tuple[str, ...]:
         """Tables/indexes created or altered (the objects this SQL owns)."""
-        try:
-            statements = self._parse(sql)
-        except Exception:
-            return ()
+        statements = self._parse(sql)
         owned: list[str] = []
         for stmt in statements:
             if isinstance(stmt, exp.Create):
@@ -111,10 +87,7 @@ class SqlClassifier:
         shared table (e.g. ``mdm.customer_profile_ext``) adds columns it owns,
         but it does not own the table itself, so ALTER targets are excluded.
         """
-        try:
-            statements = self._parse(sql)
-        except Exception:
-            return ()
+        statements = self._parse(sql)
         created: list[str] = []
         for stmt in statements:
             if isinstance(stmt, exp.Create):
@@ -128,10 +101,7 @@ class SqlClassifier:
 
     def references_objects(self, sql: str) -> tuple[str, ...]:
         """All table references found anywhere in the SQL."""
-        try:
-            statements = self._parse(sql)
-        except Exception:
-            return ()
+        statements = self._parse(sql)
         refs: list[str] = []
         for stmt in statements:
             for table in stmt.find_all(exp.Table):
@@ -139,10 +109,11 @@ class SqlClassifier:
         return tuple(dict.fromkeys(refs))
 
     def is_forbidden_against(self, sql: str, framework_objects: set[str]) -> tuple[str, ...]:
-        """Return framework objects this SQL mutates (CREATE/ALTER/DROP).
-
-        Reads of framework tables are allowed; only ownership mutation of a
-        framework-owned object is forbidden.
-        """
-        mutated = set(self.owned_objects(sql))
-        return tuple(sorted(mutated & framework_objects))
+        """Framework objects this SQL creates, alters or drops; reads are allowed."""
+        dropped = {
+            self._table_fqn(table)
+            for stmt in self._parse(sql)
+            if isinstance(stmt, exp.Drop)
+            for table in stmt.find_all(exp.Table)
+        }
+        return tuple(sorted((set(self.owned_objects(sql)) | dropped) & framework_objects))

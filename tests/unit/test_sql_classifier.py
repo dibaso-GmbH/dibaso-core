@@ -50,6 +50,21 @@ def test_insert_is_backfill(classifier: SqlClassifier) -> None:
     assert classifier.classify("INSERT INTO mdm.foo (a) VALUES (1);") == "BACKFILL"
 
 
+def test_delete_is_destructive(classifier: SqlClassifier) -> None:
+    assert classifier.classify("DELETE FROM mdm.foo;") == "DESTRUCTIVE"
+
+
+def test_unrecognised_statement_is_unknown_even_after_additive(classifier: SqlClassifier) -> None:
+    sql = "CREATE TABLE mdm.t (id int); DO $$ BEGIN DROP TABLE platform.tenant; END $$;"
+    assert classifier.classify(sql) == "UNKNOWN"
+
+
+def test_is_forbidden_against_detects_framework_drop(classifier: SqlClassifier) -> None:
+    assert classifier.is_forbidden_against("DROP TABLE platform.tenant;", {"platform.tenant"}) == (
+        "platform.tenant",
+    )
+
+
 def test_unparsable_is_unknown(classifier: SqlClassifier) -> None:
     assert classifier.classify("this is not sql ;;;") == "UNKNOWN"
 

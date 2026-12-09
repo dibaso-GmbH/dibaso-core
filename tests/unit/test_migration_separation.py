@@ -5,7 +5,6 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from dibaso_composition.migrator import _checksum, classify_sql_migration
 
 ALEMBIC_VERSIONS = Path("apps/core_api/alembic/versions")
 EXTENSION_KEYWORDS = {"customer_profile_ext", "bank_account", "party_bank_account"}
@@ -75,20 +74,6 @@ class TestAlembicSeparation:
                 assert val in ("None", ""), f"baseline down_revision should be None, got {val}"
                 return
         raise AssertionError("down_revision not found in 0001_baseline")
-
-
-class TestMigratorChecksum:
-    def test_checksum_deterministic(self):
-        sql = "CREATE TABLE test (id serial);"
-        assert _checksum(sql) == _checksum(sql)
-
-    def test_classify_additive(self):
-        assert classify_sql_migration("CREATE TABLE t (id int);") == "ADDITIVE_SAFE"
-        assert classify_sql_migration("ALTER TABLE t ADD COLUMN x text;") == "ADDITIVE_SAFE"
-
-    def test_classify_destructive(self):
-        assert classify_sql_migration("ALTER TABLE t DROP COLUMN x;") == "DESTRUCTIVE"
-        assert classify_sql_migration("DROP TABLE t;") == "DESTRUCTIVE"
 
 
 class TestActivatorPackageModelWiring:
@@ -175,8 +160,7 @@ class TestActivatorPackageModelWiring:
         classes = {item["classification"] for item in plan.migration_plan["items"]}
         assert "DESTRUCTIVE" in classes
 
-    def test_checksum_drift_is_rejected(self, tmp_path: Path):
-        from dibaso_common.errors import AppError
+    def test_checksum_drift_is_a_hard_conflict(self, tmp_path: Path):
         from dibaso_composition.activator import build_plan
 
         self._make_package(
@@ -186,12 +170,10 @@ class TestActivatorPackageModelWiring:
             declared_checksum="sha256:" + "0" * 64,
         )
         self._make_bundle(tmp_path, extension_ids=["drift-ext"])
-        with pytest.raises(AppError) as exc:
-            build_plan("test-bundle", examples_dir=str(tmp_path))
-        assert exc.value.code == "EXT_MIGRATION_DRIFT"
+        plan = build_plan("test-bundle", examples_dir=str(tmp_path))
+        assert "EXT_MIGRATION_DRIFT" in {c.code for c in plan.hard_conflicts}
 
-    def test_framework_object_mutation_is_rejected(self, tmp_path: Path):
-        from dibaso_common.errors import AppError
+    def test_framework_object_mutation_is_denied(self, tmp_path: Path):
         from dibaso_composition.activator import build_plan
 
         self._make_package(
@@ -201,9 +183,28 @@ class TestActivatorPackageModelWiring:
             declared_checksum=None,
         )
         self._make_bundle(tmp_path, extension_ids=["rogue-ext"])
-        with pytest.raises(AppError) as exc:
-            build_plan("test-bundle", examples_dir=str(tmp_path))
-        assert exc.value.code == "EXT_MIGRATION_FORBIDDEN_REF"
+        plan = build_plan("test-bundle", examples_dir=str(tmp_path))
+        assert "EXT_MIGRATION_FORBIDDEN_REF" in {c.code for c in plan.hard_conflicts}
+        assert plan.admission_facts["sql"]["framework_object_mutations"] == [
+            "platform.extension_package"
+        ]
+        assert plan.admission["verdict"] == "DENY"
+
+    @pytest.mark.parametrize(
+        "sql",
+        [
+            "DELETE FROM mdm.some_ext_table;",
+            "CREATE TABLE mdm.t (id int); DO $$ BEGIN DROP TABLE platform.tenant; END $$;",
+        ],
+    )
+    def test_delete_and_unclassifiable_sql_are_destructive(self, tmp_path: Path, sql: str):
+        from dibaso_composition.activator import build_plan
+
+        self._make_package(tmp_path, extension_id="sneaky-sql-ext", sql=sql)
+        self._make_bundle(tmp_path, extension_ids=["sneaky-sql-ext"])
+        plan = build_plan("test-bundle", examples_dir=str(tmp_path))
+        assert plan.admission_facts["sql"]["has_destructive"] is True
+        assert plan.admission["verdict"] == "DENY"
 
     def test_created_table_collision_is_a_hard_conflict(self, tmp_path: Path):
         from dibaso_composition.activator import build_plan

@@ -83,8 +83,8 @@ def load_migration_capsules(
                 "EXT_MIGRATION_FORBIDDEN_REF",
                 meta={
                     "owner": package.extension_id,
-                    "migration": spec.get("id", rel),
-                    "objects": ", ".join(forbidden),
+                    "artifact_key": spec.get("id", rel),
+                    "object": ", ".join(forbidden),
                 },
             )
 
