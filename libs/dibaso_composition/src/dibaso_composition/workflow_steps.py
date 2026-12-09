@@ -1,6 +1,7 @@
 """Composition system-step handlers (plan 170 C1)."""
 
 import json
+import uuid
 from typing import Any
 
 from dibaso_common.db.rls import rls_connection
@@ -29,13 +30,6 @@ from dibaso_composition.artifact import verify_capsule
 from dibaso_composition.artifact.contract import CapsuleArtifact, Provenance
 from dibaso_composition.artifact.verifier import dev_mode_enabled
 
-GATE_STATIC_ADMISSION = "static_admission"
-GATE_HERMETIC_PREVIEW = "hermetic_preview"
-GATE_VERIFY_ARTIFACT = "verify_artifact"
-GATE_STAGE = "stage"
-GATE_PROMOTE = "promote"
-GATE_QUARANTINE = "quarantine"
-
 
 async def _record_event(
     pool: Any,
@@ -53,9 +47,6 @@ async def _record_event(
     activation_id = run_input.get("activation_id")
     if not activation_id:
         return
-    workflow_run_id = run_input.get("workflow_run_id")
-    tenant_id = run_input.get("tenant_id")
-    capsule_digest = run_input.get("capsule_digest")
     actor = run_input.get("requested_by")
     sql = """
     INSERT INTO platform.extension_approval_event
@@ -73,9 +64,9 @@ async def _record_event(
         await conn.execute(
             sql,
             activation_id,
-            workflow_run_id,
-            tenant_id,
-            capsule_digest,
+            run_input.get("workflow_run_id"),
+            run_input.get("tenant_id"),
+            run_input.get("capsule_digest"),
             decision,
             gate,
             actor if _is_uuid(actor) else None,
@@ -86,10 +77,8 @@ async def _record_event(
 
 
 def _is_uuid(value: Any) -> bool:
-    import uuid as _uuid
-
     try:
-        _uuid.UUID(str(value))
+        uuid.UUID(str(value))
         return True
     except ValueError, TypeError, AttributeError:
         return False
@@ -156,7 +145,7 @@ async def static_admission(*, task_input: dict, pool: Any, ctx: SecurityContext)
         pool,
         ctx,
         run_input=run_input,
-        gate=GATE_STATIC_ADMISSION,
+        gate="static_admission",
         decision=decision.verdict,
         reason=("; ".join(r["code"] for r in denies) or None),
         data=result,
@@ -171,6 +160,7 @@ async def verify_artifact(*, task_input: dict, pool: Any, ctx: SecurityContext) 
     production = bool(run_input.get("production", False))
 
     if not production and not descriptor.get("tar_path") and dev_mode_enabled():
+        prov = descriptor.get("provenance") or {}
         result = {
             "verified": True,
             "reasons": [],
@@ -178,41 +168,33 @@ async def verify_artifact(*, task_input: dict, pool: Any, ctx: SecurityContext) 
             "capsule_digest": descriptor.get("digest"),
             "payload_digest": descriptor.get("digest"),
             "signer_identity": None,
-            "builder_id": (descriptor.get("provenance") or {}).get("builder_id"),
-            "source_ref": (descriptor.get("provenance") or {}).get("source_ref"),
+            "builder_id": prov.get("builder_id"),
+            "source_ref": prov.get("source_ref"),
             "resolved_dependency_digests": [],
         }
-        await _record_event(
-            pool,
-            ctx,
-            run_input=run_input,
-            gate=GATE_VERIFY_ARTIFACT,
-            decision="verified",
-            reason="unpackaged_dev_activation",
-            data=result,
-        )
-        return result
-
-    capsule = _build_capsule(descriptor)
-    vr = verify_capsule(capsule, production=production)
-    result = {
-        "verified": vr.ok,
-        "reasons": list(vr.failures),
-        "warnings": list(vr.warnings),
-        "capsule_digest": capsule.digest,
-        "payload_digest": capsule.provenance.artifact_digest,
-        "signer_identity": capsule.signer_identity,
-        "builder_id": capsule.provenance.builder_id,
-        "source_ref": capsule.provenance.source_ref,
-        "resolved_dependency_digests": list(capsule.provenance.dependencies),
-    }
+        reason = "unpackaged_dev_activation"
+    else:
+        capsule = _build_capsule(descriptor)
+        vr = verify_capsule(capsule, production=production)
+        result = {
+            "verified": vr.ok,
+            "reasons": list(vr.failures),
+            "warnings": list(vr.warnings),
+            "capsule_digest": capsule.digest,
+            "payload_digest": capsule.provenance.artifact_digest,
+            "signer_identity": capsule.signer_identity,
+            "builder_id": capsule.provenance.builder_id,
+            "source_ref": capsule.provenance.source_ref,
+            "resolved_dependency_digests": list(capsule.provenance.dependencies),
+        }
+        reason = "; ".join(vr.failures) or None
     await _record_event(
         pool,
         ctx,
         run_input=run_input,
-        gate=GATE_VERIFY_ARTIFACT,
-        decision=("verified" if vr.ok else "rejected"),
-        reason=("; ".join(vr.failures) or None),
+        gate="verify_artifact",
+        decision="verified" if result["verified"] else "rejected",
+        reason=reason,
         data=result,
     )
     return result
@@ -233,7 +215,7 @@ async def hermetic_preview(*, task_input: dict, pool: Any, ctx: SecurityContext)
         pool,
         ctx,
         run_input=run_input,
-        gate=GATE_HERMETIC_PREVIEW,
+        gate="hermetic_preview",
         decision=("passed" if passed else "failed"),
         evidence_ref=evidence_ref,
         data=result,
@@ -271,7 +253,7 @@ async def stage(*, task_input: dict, pool: Any, ctx: SecurityContext) -> dict:
         pool,
         ctx,
         run_input=run_input,
-        gate=GATE_STAGE,
+        gate="stage",
         decision=staged.value,
         data=result,
     )
@@ -303,7 +285,7 @@ async def promote(*, task_input: dict, pool: Any, ctx: SecurityContext) -> dict:
         pool,
         ctx,
         run_input=run_input,
-        gate=GATE_PROMOTE,
+        gate="promote",
         decision=state,
         data={"state": state},
     )
@@ -324,7 +306,7 @@ async def quarantine(*, task_input: dict, pool: Any, ctx: SecurityContext) -> di
         pool,
         ctx,
         run_input=run_input,
-        gate=GATE_QUARANTINE,
+        gate="quarantine",
         decision=state,
         reason=reason,
         data=result,
