@@ -5,8 +5,9 @@
 # for this plan; nothing was copied, built or run. The owner's notes name a customer; customer names
 # and data stay out of this public repository.
 
-status: PROPOSED
+status: OPEN
 created: 2026-12-09
+decisions: "User 2026-12-09: Q1-Q5 as recommended. The decoder and the writer mapping are the owner's own code and are published under Apache-2.0; KoSIT validator in its own container; one package libs/dibaso_einvoice; E1 receive before E2 issue; the owner's firm is the pilot."
 serves: business
 parent_plan: _devel/195_mission_realignment.yaml
 moves_measure: >
@@ -65,7 +66,7 @@ not_in_scope:
   - "A Peppol access point, a general ledger, payroll, dunning beyond open-item status."
   - "Prepayment invoices (also not covered by the ERP extension)."
 
-open_questions:
+open_questions_answered:
   Q1: "Licence: may the decoder, the Basic writer's mapping and the custom NAV objects be published under Apache-2.0 in this public repository? If they were written for a client, the client may hold rights. Recommendation: publish the decoder and the writer mapping (the owner's own work); use the NAV objects and the test guide as knowledge only."
   Q2: "Validator: KoSIT validator in its own container (recommended; the Schematron rules are XSLT 2.0 and need Saxon on Java), or only the Python checks (not a gate: codelists, schema and many conditional rules are missing)?"
   Q3: "Package: one package libs/dibaso_einvoice (recommended), or a format library and a separate billing domain package?"
