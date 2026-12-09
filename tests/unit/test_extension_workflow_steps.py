@@ -89,7 +89,7 @@ async def test_verify_artifact_pass(monkeypatch):
         "extension_id": "demo",
         "version": "1.0.0",
         "digest": "sha256:abc",
-        "tar_path": "/tmp/demo.tar",
+        "tar_path": "demo.tar",
         "provenance": {
             "builder_id": "github",
             "source_ref": "git+x",
@@ -117,7 +117,7 @@ async def test_verify_artifact_fail(monkeypatch):
     out = await ws.verify_artifact(
         task_input={
             "run_input": {
-                "capsule": {"digest": "sha256:zzz", "tar_path": "/tmp/x.tar"},
+                "capsule": {"digest": "sha256:zzz", "tar_path": "x.tar"},
                 "production": True,
             }
         },

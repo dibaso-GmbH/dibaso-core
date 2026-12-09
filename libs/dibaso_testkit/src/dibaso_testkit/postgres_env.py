@@ -3,10 +3,11 @@ from __future__ import annotations
 import contextlib
 import os
 import re
+import secrets
 import uuid
+from collections.abc import AsyncIterator, Iterable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import AsyncIterator, Iterable
 from urllib.parse import urlparse, urlunparse
 
 import asyncpg
@@ -77,20 +78,24 @@ class PostgresTestEnvFactory:
         *,
         image: str = "postgres:17-alpine",
         username: str = "dibaso",
-        password: str = "dibaso",
         base_db: str = "postgres",
         initdb_dir: Path | None = None,
         include_seed_sql: bool = False,
     ) -> None:
         self._image = image
         self._username = username
-        self._password = password
         self._base_db = base_db
         self._initdb_dir = initdb_dir
         self._include_seed_sql = include_seed_sql
 
         self._container: PostgresContainer | None = None
         self._base_dsn: str | None = None
+
+    @property
+    def _dsn(self) -> str:
+        if self._base_dsn is None:
+            raise RuntimeError("call astart() first")
+        return self._base_dsn
 
     def _iter_sql_files(self) -> Iterable[Path]:
         if self._initdb_dir is None:
@@ -114,7 +119,7 @@ class PostgresTestEnvFactory:
         container = PostgresContainer(
             image,
             username=self._username,
-            password=self._password,
+            password=secrets.token_urlsafe(16),
             dbname=self._base_db,
         )
         container.start()
@@ -128,8 +133,7 @@ class PostgresTestEnvFactory:
     @log_call("astart")
     async def astart(self) -> None:
         self.start()
-        assert self._base_dsn is not None
-        await _wait_ready(self._base_dsn)
+        await _wait_ready(self._dsn)
 
     def stop(self) -> None:
         if self._container is None:
@@ -139,8 +143,7 @@ class PostgresTestEnvFactory:
         self._base_dsn = None
 
     async def _create_db(self, dbname: str) -> None:
-        assert self._base_dsn is not None
-        admin_dsn = _replace_db(self._base_dsn, "postgres")
+        admin_dsn = _replace_db(self._dsn, "postgres")
         async with _connect(admin_dsn) as conn:
             # Ensure nobody is connected.
             await conn.execute(
@@ -150,8 +153,7 @@ class PostgresTestEnvFactory:
             await conn.execute(f'CREATE DATABASE "{dbname}"')
 
     async def _drop_db(self, dbname: str) -> None:
-        assert self._base_dsn is not None
-        admin_dsn = _replace_db(self._base_dsn, "postgres")
+        admin_dsn = _replace_db(self._dsn, "postgres")
         async with _connect(admin_dsn) as conn:
             await conn.execute(
                 "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = $1",
@@ -177,10 +179,8 @@ class PostgresTestEnvFactory:
     async def isolated_db(self) -> AsyncIterator[PostgresTestEnv]:
         """Async context manager returning a fresh, isolated database."""
 
-        assert self._container is not None and self._base_dsn is not None, "call astart() first"
-
         dbname = f"t_{uuid.uuid4().hex[:12]}"
-        db_dsn = _replace_db(self._base_dsn, dbname)
+        db_dsn = _replace_db(self._dsn, dbname)
 
         await self._create_db(dbname)
         try:

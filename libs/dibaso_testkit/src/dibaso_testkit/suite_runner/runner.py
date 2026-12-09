@@ -140,7 +140,9 @@ def run_suite(manifest: SuiteManifest) -> SuiteResult:
 
     # Suite passes if all *required* tests pass
     required_failures = [
-        r for r, tc in zip(results, manifest.tests) if tc.required and r.status != "PASSED"
+        r
+        for r, tc in zip(results, manifest.tests, strict=True)
+        if tc.required and r.status != "PASSED"
     ]
     suite_passed = len(required_failures) == 0
 

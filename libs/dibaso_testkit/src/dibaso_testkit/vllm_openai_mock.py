@@ -3,7 +3,8 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
 from dibaso_common.observability import log_call
 from fastapi import FastAPI, Header, HTTPException

@@ -247,7 +247,7 @@ def scen_obs_04() -> ScenarioResult:
             continue
         try:
             obj = json.loads(line)
-        except Exception:
+        except json.JSONDecodeError:
             continue
         keys = set(obj)
         if {"request_id", "method"}.issubset(keys) or "request_id" in keys:
