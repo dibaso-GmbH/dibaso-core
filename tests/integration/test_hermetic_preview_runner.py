@@ -6,8 +6,7 @@ that RLS isolates one preview tenant's rows from another. Uses the standard
 every other integration test in this repo).
 """
 
-from __future__ import annotations
-
+import asyncpg
 import pytest
 from dibaso_composition.preview import HermeticPreviewRunner
 from dibaso_composition.preview.contract import PASSED, SKIPPED, ScenarioResult
@@ -21,7 +20,6 @@ async def test_preview_disposable_schema_and_tenant_lifecycle(pg_env):
         runner = HermeticPreviewRunner(conn)
         await runner.provision()
 
-        # Disposable schema exists.
         exists = await conn.fetchval(
             "SELECT count(*)::int FROM information_schema.schemata WHERE schema_name = $1",
             runner.schema_name,
@@ -34,7 +32,6 @@ async def test_preview_disposable_schema_and_tenant_lifecycle(pg_env):
 
         await runner.teardown()
 
-        # Schema dropped, tenant rows removed.
         exists_after = await conn.fetchval(
             "SELECT count(*)::int FROM information_schema.schemata WHERE schema_name = $1",
             runner.schema_name,
@@ -59,18 +56,13 @@ async def test_preview_tenant_isolation_under_rls(pg_env):
         await runner_a.seed_synthetic_parties(2)
         await runner_b.seed_synthetic_parties(5)
 
-        # Operate as the non-owner role so RLS is enforced.
-        await conn.execute("SET ROLE dibaso_app")
+        app = await asyncpg.connect(pg_env.app_dsn)
         try:
-            await conn.execute("SELECT set_config('app.tenant_id', $1, false)", runner_a.tenant_id)
-            visible_a = await conn.fetchval("SELECT count(*)::int FROM mdm.party")
-            assert visible_a == 2
-
-            await conn.execute("SELECT set_config('app.tenant_id', $1, false)", runner_b.tenant_id)
-            visible_b = await conn.fetchval("SELECT count(*)::int FROM mdm.party")
-            assert visible_b == 5
+            for runner, parties in ((runner_a, 2), (runner_b, 5)):
+                await app.execute("SELECT set_config('app.tenant_id', $1, false)", runner.tenant_id)
+                assert await app.fetchval("SELECT count(*)::int FROM mdm.party") == parties
         finally:
-            await conn.execute("RESET ROLE")
+            await app.close()
 
         await runner_a.teardown()
         await runner_b.teardown()

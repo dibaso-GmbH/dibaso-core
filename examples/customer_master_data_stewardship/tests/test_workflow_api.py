@@ -1,18 +1,4 @@
-"""Integration tests for the Customer Master Data Stewardship workflow — example-level.
-
-These tests cover the canonical API and agent/HITL routes for the flagship
-workflow, exercising the deterministic seed data and verifying all four
-outcome paths.
-
-Note: The primary integration tests live at tests/integration/
-      test_customer_master_data_stewardship_api.py.  This file provides
-      the example-local test surface referenced by the workflow README.
-
-Requires: running PostgreSQL with mdm/workflow schemas, or dibaso_testkit
-disposable environments.
-"""
-
-from __future__ import annotations
+"""Example-local stewardship workflow tests; the primary ones are tests/integration/test_customer_master_data_stewardship_api.py."""
 
 import json
 from importlib.util import find_spec
@@ -39,19 +25,9 @@ def _load_seed_contacts() -> list[dict]:
     return data["contacts"]
 
 
-# ---------------------------------------------------------------------------
-# Fixtures
-# ---------------------------------------------------------------------------
-
-
 @pytest.fixture
 def seed_contacts():
     return _load_seed_contacts()
-
-
-# ---------------------------------------------------------------------------
-# API path tests
-# ---------------------------------------------------------------------------
 
 
 @pytest.mark.skipif(not HAS_CORE, reason="core_api not importable")
@@ -96,11 +72,6 @@ class TestWorkflowAPI:
         """contact_d should match an existing record."""
         d = next(c for c in seed_contacts if c["label"] == "contact_d")
         assert d["expected_outcome_after_a"] == "EXISTING_MATCH_FOUND"
-
-
-# ---------------------------------------------------------------------------
-# Evidence bundle tests
-# ---------------------------------------------------------------------------
 
 
 class TestEvidenceBundle:

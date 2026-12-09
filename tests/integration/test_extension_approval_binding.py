@@ -1,16 +1,9 @@
-"""B1 integration — extension_activation ↔ workflow_run binding and the
-append-only approval ledger round-trip under RLS.
-
-Uses the initdb baseline (which mirrors migration 0011) and the non-superuser
-``dibaso_app`` role so tenant isolation is actually enforced (the bootstrap
-owner bypasses ENABLE-but-not-FORCE RLS). Require Docker.
-"""
-
-from __future__ import annotations
+"""extension_activation to workflow_run binding and the append-only approval ledger, as ``dibaso_app`` under RLS."""
 
 import json
 import uuid
 
+import asyncpg
 import pytest
 
 
@@ -20,9 +13,8 @@ async def test_activation_workflow_run_binding_round_trips(pg_env):
     tenant_id = uuid.uuid4()
     run_id = uuid.uuid4()
     activation_id = uuid.uuid4()
-    conn = await pg_env.connect()
+    conn = await asyncpg.connect(pg_env.app_dsn)
     try:
-        await conn.execute("SET ROLE dibaso_app")
         await conn.execute("SELECT set_config('app.tenant_id', $1, false)", str(tenant_id))
         await conn.execute(
             "INSERT INTO platform.tenant(tenant_id, tenant_group_id, name) VALUES($1, $2, $3)",
@@ -47,7 +39,6 @@ async def test_activation_workflow_run_binding_round_trips(pg_env):
         assert row["status"] == "IN_APPROVAL"
         assert row["workflow_run_id"] == run_id
     finally:
-        await conn.execute("RESET ROLE")
         await conn.close()
 
 
@@ -58,11 +49,8 @@ async def test_approval_event_round_trips_and_is_tenant_isolated(pg_env):
     tenant_b = uuid.uuid4()
     run_id = uuid.uuid4()
     activation_id = uuid.uuid4()
-    conn = await pg_env.connect()
+    conn = await asyncpg.connect(pg_env.app_dsn)
     try:
-        await conn.execute("SET ROLE dibaso_app")
-
-        # Seed tenant A + an approval event under tenant A's context.
         await conn.execute("SELECT set_config('app.tenant_id', $1, false)", str(tenant_a))
         await conn.execute(
             "INSERT INTO platform.tenant(tenant_id, tenant_group_id, name) VALUES($1, $2, $3)",
@@ -82,7 +70,6 @@ async def test_approval_event_round_trips_and_is_tenant_isolated(pg_env):
             json.dumps({"k": "v"}),
         )
 
-        # Owning tenant sees the event.
         rows_a = await conn.fetch(
             "SELECT decision, gate FROM platform.extension_approval_event WHERE activation_id=$1",
             activation_id,
@@ -91,7 +78,6 @@ async def test_approval_event_round_trips_and_is_tenant_isolated(pg_env):
         assert rows_a[0]["decision"] == "approved"
         assert rows_a[0]["gate"] == "human_approval"
 
-        # Another tenant cannot see it (RLS isolation).
         await conn.execute("SELECT set_config('app.tenant_id', $1, false)", str(tenant_b))
         rows_b = await conn.fetch(
             "SELECT event_id FROM platform.extension_approval_event WHERE activation_id=$1",
@@ -99,5 +85,4 @@ async def test_approval_event_round_trips_and_is_tenant_isolated(pg_env):
         )
         assert rows_b == []
     finally:
-        await conn.execute("RESET ROLE")
         await conn.close()

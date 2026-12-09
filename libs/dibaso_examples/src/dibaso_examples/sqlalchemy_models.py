@@ -1,6 +1,13 @@
-from __future__ import annotations
+"""SQLAlchemy Core metadata for the example platform/mdm tables, mirrored by the query catalog."""
 
-from dibaso_common.db.sqlalchemy_core import NAMING_CONVENTION, _info
+from dibaso_common.db.sqlalchemy_core import (
+    _CREATED_AT,
+    _STATUS,
+    _TENANT_ID,
+    _UPDATED_AT,
+    NAMING_CONVENTION,
+    _info,
+)
 from sqlalchemy import (
     JSON,
     CheckConstraint,
@@ -24,28 +31,6 @@ from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 metadata = MetaData(naming_convention=NAMING_CONVENTION)
 
 
-# ── Shorthand aliases ────────────────────────────────────────────────────────
-def _TENANT_ID(desc="Tenant isolation key"):
-    return _info(desc)
-
-
-def _PK_UUID(desc):
-    return _info(desc)
-
-
-def _CREATED_AT():
-    return _info("Row creation timestamp")
-
-
-def _UPDATED_AT():
-    return _info("Row last-modified timestamp")
-
-
-def _STATUS(desc="Lifecycle status"):
-    return _info(desc)
-
-
-# ── PII helper ───────────────────────────────────────────────────────────────
 def _PII(desc, **kw):
     return _info(desc, classification="CONFIDENTIAL", **kw)
 
@@ -54,7 +39,6 @@ def _FIN(desc, masking="MASK_LAST4", **kw):
     return _info(desc, classification="FINANCIAL_SENSITIVE", masking=masking, **kw)
 
 
-# Framework/base examples
 platform_tenant = Table(
     "tenant",
     metadata,
@@ -88,7 +72,6 @@ platform_tenant = Table(
     schema="platform",
 )
 
-# MDM example tables
 party = Table(
     "party",
     metadata,
@@ -136,7 +119,6 @@ person = Table(
         server_default="{}",
         info=_PII("Phonetic token array for GIN search"),
     ),
-    # Phonetic / normalization columns added by migration 0007
     Column("title", Text, nullable=True, info=_PII("Salutation or title (Dr., Prof., etc.)")),
     Column(
         "surname_norm", Text, nullable=True, info=_PII("Normalized surname (lowered, stripped)")
@@ -239,7 +221,7 @@ location = Table(
         nullable=True,
         server_default="1",
         info=_info("Normalization pipeline version"),
-    ),  # migration 0010
+    ),
     Column(
         "created_at",
         DateTime(timezone=True),
@@ -737,21 +719,3 @@ bank_reconciliation_profile = Table(
     PrimaryKeyConstraint("tenant_id", "reconciliation_profile_id"),
     schema="mdm",
 )
-
-__all__ = [
-    "metadata",
-    "platform_tenant",
-    "party",
-    "person",
-    "organization",
-    "party_role",
-    "location",
-    "party_location",
-    "party_relationship",
-    "customer_profile_ext",
-    "bank_account",
-    "party_bank_account",
-    "direct_debit_mandate",
-    "payment_provider_link",
-    "bank_reconciliation_profile",
-]

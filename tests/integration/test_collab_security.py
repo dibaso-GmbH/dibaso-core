@@ -1,138 +1,113 @@
-"""Security integration tests for the Collaboration Foundation.
-
-Tests COLLAB-SEC-001 through SEC-004 enforcement.
-"""
-
-from __future__ import annotations
+"""COLLAB-SEC-001..003 on the production read and write paths, as the RLS-bound ``dibaso_app`` role."""
 
 import uuid
 
+import asyncpg
 import pytest
-from dibaso_collaboration.authorization import (
-    assert_mention_visibility,
-    can_access_with_scope,
-    check_visibility_inheritance,
-    is_internal_principal,
-    resolve_principal_boundary,
-)
-from dibaso_collaboration.models import PrincipalBoundary, VisibilityScope
+from dibaso_collaboration.contracts import CommentCreateRequest, ThreadCreateRequest
+from dibaso_collaboration.repository import get_comments, get_threads
+from dibaso_collaboration.services import add_comment_with_event, create_thread_with_event
+from dibaso_common.errors import AppError
 from dibaso_common.security.security_context import SecurityContext
 
+pytestmark = pytest.mark.integration
 
-def _ctx(
-    principal_type: str = "HUMAN", *, principal_boundary: str | None = None
-) -> SecurityContext:
+URN = "urn:dibaso:test:record:1"
+TENANT = uuid.uuid4()
+
+
+def _ctx(principal_type: str) -> SecurityContext:
     return SecurityContext(
-        subject="test-sub",
-        tenant_id=uuid.uuid4(),
+        subject="s",
+        tenant_id=TENANT,
         principal_id=uuid.uuid4(),
         principal_type=principal_type,
         roles=frozenset(),
         claims={},
-        principal_boundary=principal_boundary,
     )
 
 
-# ── COLLAB-SEC-001: Visibility inheritance ───────────────────────────────────
+@pytest.fixture
+async def app_pool(migrated_pool, pg_env):
+    async with asyncpg.create_pool(
+        pg_env.dsn, min_size=1, max_size=2, setup=lambda c: c.execute("SET ROLE dibaso_app")
+    ) as pool:
+        yield pool
 
 
-def test_visibility_inheritance_from_resource():
-    """A thread can only be equal to or stricter than the resource."""
-    # A TENANT_INTERNAL resource cannot host a GROUP_SHARED thread (looser)
-    assert (
-        check_visibility_inheritance(
-            VisibilityScope.TENANT_INTERNAL, VisibilityScope.TENANT_INTERNAL
-        )
-        is True
-    )
-    assert (
-        check_visibility_inheritance(
-            VisibilityScope.OWNER_CONFIDENTIAL, VisibilityScope.TENANT_INTERNAL
-        )
-        is True
-    )
-    assert (
-        check_visibility_inheritance(VisibilityScope.TENANT_INTERNAL, VisibilityScope.EXPLICIT_ACL)
-        is False
+async def _thread(pool, scope: str):
+    return await create_thread_with_event(
+        pool, _ctx("HUMAN"), ThreadCreateRequest(resource_urn=URN, visibility_scope=scope)
     )
 
 
-def test_stricter_subset_visibility_allowed():
-    """A thread whose scope is stricter than the resource is fine."""
-    assert (
-        check_visibility_inheritance(VisibilityScope.EXPLICIT_ACL, VisibilityScope.PROJECT_MEMBERS)
-        is True
-    )
-    assert (
-        check_visibility_inheritance(
-            VisibilityScope.OWNER_CONFIDENTIAL, VisibilityScope.GROUP_SHARED
-        )
-        is True
-    )
-
-
-# ── COLLAB-SEC-002: External blocked from internal ───────────────────────────
-
-
-def test_external_principal_denied_on_internal_content():
-    """EXTERNAL principals cannot read TENANT_INTERNAL or PROJECT_INTERNAL."""
+async def test_external_principal_cannot_read_or_comment_on_internal_thread(app_pool):
+    internal = await _thread(app_pool, "TENANT_INTERNAL")
+    shared = await _thread(app_pool, "GROUP_SHARED")
     vendor = _ctx("VENDOR")
-    customer = _ctx("CUSTOMER")
 
-    assert can_access_with_scope(vendor, VisibilityScope.TENANT_INTERNAL) is False
-    assert can_access_with_scope(vendor, VisibilityScope.PROJECT_INTERNAL) is False
-    assert can_access_with_scope(customer, VisibilityScope.TENANT_INTERNAL) is False
-    assert can_access_with_scope(customer, VisibilityScope.PROJECT_INTERNAL) is False
-
-    # But they can access group-shared and explicit-ACL
-    assert can_access_with_scope(vendor, VisibilityScope.GROUP_SHARED) is True
-    assert can_access_with_scope(customer, VisibilityScope.EXPLICIT_ACL) is True
-
-
-def test_principal_boundary_field_override():
-    """When principal_boundary is explicitly set, it overrides type-based logic."""
-    # A HUMAN that is marked EXTERNAL should be blocked from internal
-    human_external = _ctx("HUMAN", principal_boundary="EXTERNAL")
-    assert resolve_principal_boundary(human_external) == PrincipalBoundary.EXTERNAL
-    assert is_internal_principal(human_external) is False
-    assert can_access_with_scope(human_external, VisibilityScope.TENANT_INTERNAL) is False
-
-    # A VENDOR that is marked INTERNAL should be allowed
-    vendor_internal = _ctx("VENDOR", principal_boundary="INTERNAL")
-    assert resolve_principal_boundary(vendor_internal) == PrincipalBoundary.INTERNAL
-    assert is_internal_principal(vendor_internal) is True
-    assert can_access_with_scope(vendor_internal, VisibilityScope.TENANT_INTERNAL) is True
+    assert [t.thread_id for t in await get_threads(app_pool, vendor, URN)] == [shared.thread_id]
+    with pytest.raises(AppError) as read:
+        await get_comments(app_pool, vendor, internal.thread_id)
+    with pytest.raises(AppError) as write:
+        await add_comment_with_event(
+            app_pool, vendor, CommentCreateRequest(thread_id=internal.thread_id, body_markdown="x")
+        )
+    assert (read.value.code, write.value.code) == ("COLLAB_SCOPE_DENIED", "COLLAB_SCOPE_DENIED")
 
 
-# ── COLLAB-SEC-003: Mentions don't override visibility ───────────────────────
+async def test_external_principal_cannot_be_mentioned_in_internal_thread(app_pool, migrated_pool):
+    vendor_id = uuid.uuid4()
+    async with migrated_pool.acquire() as conn:
+        await conn.execute(
+            "INSERT INTO platform.principal_party_link (principal_id, party_id, link_type) VALUES ($1, $2, 'VENDOR')",
+            vendor_id,
+            uuid.uuid4(),
+        )
+    internal = await _thread(app_pool, "TENANT_INTERNAL")
+    shared = await _thread(app_pool, "GROUP_SHARED")
+
+    def mention(thread):
+        return CommentCreateRequest(
+            thread_id=thread.thread_id, body_markdown="@v", mentions=[vendor_id]
+        )
+
+    with pytest.raises(AppError) as denied:
+        await add_comment_with_event(app_pool, _ctx("HUMAN"), mention(internal))
+    assert denied.value.code == "COLLAB_MENTION_DENIED"
+    assert (await add_comment_with_event(app_pool, _ctx("HUMAN"), mention(shared))).mentions_json
 
 
-def test_mention_does_not_bypass_visibility():
-    """Mentioning an external principal in an internal thread should fail."""
-    ctx = _ctx("HUMAN")
-    with pytest.raises(PermissionError):
-        assert_mention_visibility(ctx, "VENDOR", VisibilityScope.TENANT_INTERNAL)
-    with pytest.raises(PermissionError):
-        assert_mention_visibility(ctx, "CUSTOMER", VisibilityScope.PROJECT_INTERNAL)
+async def test_principal_link_types_is_not_executable_without_a_grant(migrated_pool):
+    role = f"collab_probe_{uuid.uuid4().hex[:8]}"
+    async with migrated_pool.acquire() as conn:
+        await conn.execute(f"CREATE ROLE {role} NOLOGIN")
+        try:
+            await conn.execute(f"GRANT USAGE ON SCHEMA collab TO {role}")
+            async with conn.transaction():
+                await conn.execute(f"SET LOCAL ROLE {role}")
+                with pytest.raises(asyncpg.InsufficientPrivilegeError):
+                    await conn.fetch("SELECT * FROM collab.principal_link_types($1)", [TENANT])
+        finally:
+            await conn.execute(f"DROP OWNED BY {role}")
+            await conn.execute(f"DROP ROLE {role}")
 
 
-def test_mention_allowed_in_non_internal_scope():
-    """Mentioning an external principal in a non-internal scope is fine."""
-    ctx = _ctx("HUMAN")
-    assert_mention_visibility(ctx, "VENDOR", VisibilityScope.GROUP_SHARED)
-    assert_mention_visibility(ctx, "CUSTOMER", VisibilityScope.EXPLICIT_ACL)
-    assert_mention_visibility(ctx, "VENDOR", VisibilityScope.PROJECT_MEMBERS)
+async def test_thread_cannot_be_wider_than_its_resource(app_pool, migrated_pool):
+    async with migrated_pool.acquire() as conn:
+        group_id = await conn.fetchval(
+            "INSERT INTO collab.\"group\" (tenant_id, group_type, name) VALUES ($1, 'team', 'T') RETURNING group_id",
+            TENANT,
+        )
+        await conn.execute(
+            "INSERT INTO collab.resource_link (resource_urn, group_id, tenant_id, resource_kind, visibility_scope)"
+            " VALUES ($1, $2, $3, 'record', 'EXPLICIT_ACL')",
+            URN,
+            group_id,
+            TENANT,
+        )
 
-
-# ── COLLAB-SEC-004: Tenant isolation via RLS ─────────────────────────────────
-
-
-def test_cross_tenant_isolation():
-    """SecurityContext always carries tenant_id; RLS enforces isolation in DB.
-
-    This is a documentation/design test — actual RLS enforcement is tested
-    by the DB integration tests. Here we verify the SecurityContext always
-    has a tenant_id in normal usage.
-    """
-    ctx = _ctx("HUMAN")
-    assert ctx.tenant_id is not None
+    with pytest.raises(AppError) as wider:
+        await _thread(app_pool, "TENANT_INTERNAL")
+    assert wider.value.code == "COLLAB_SCOPE_WIDER_THAN_RESOURCE"
+    assert (await _thread(app_pool, "OWNER_CONFIDENTIAL")).visibility_scope == "OWNER_CONFIDENTIAL"

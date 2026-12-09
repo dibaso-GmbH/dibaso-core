@@ -59,9 +59,11 @@ phases:
     todo:
       - "Gate on the integration-docker skip count so a hollow required check fails (LESSONS_LEARNED 2026-12-08)."
       - "lint-imports never checks anything: the config errors out ('include_external_packages=True when there are external forbidden modules') and CI hides it with continue-on-error. With include_external_packages = True (found 2026-12-08, plan 192 P2) the only break is pre-existing: dibaso_composition.activator imports dibaso_examples.extension_pipeline (l.14) and dibaso_examples.sqlalchemy_models (l.640). Fix the config, move that wiring to the composition root, drop continue-on-error."
+      - "lint-imports: fixed by #74 (plan 193 B10), .importlinter repaired and the step blocking."
   C_dependabot:
     - "Close the 12 superseded and duplicate PRs with a one-line reason (Q2). Done 2026-12-03."
     - "Minor PRs: merge when green (user)."
+    - "2026-12-09 (plan 194 S5): minor/patch now arrive grouped per ecosystem (#77 cargo, #78 npm, #82 python); single minors #32 serde and #37 github-actions are covered by the groups. Majors stay single: #20, #33, #39, #40, #44, #45, #79, #80, #83."
     - "Majors one at a time, starting with the security-relevant ones: #39 happy-dom 21 (also clears the 11 node_modules errors of old plan 184), #40 starlette 1, #42 @sveltejs/kit 3; then #20, #33, #44, #45, #31. Each: read the changelog, fix breakage on the Dependabot branch, CI green, user merges."
   D_frontend:
     - "svelte-check: after #39, fix the remaining own-code errors (old 184), then make the step blocking."
@@ -74,6 +76,7 @@ phases:
     - "Dockerfiles (old 188): uid/gid 10001, HEALTHCHECK consistent with compose, verified rustup install, pinned uv; DL3008 accepted in .hadolint.yaml. Docker builds and a stack start approved 2026-12-03."
     - "Free-threaded image (old 185): no workaround (Q4). Research how psycopg supports the cp314t ABI upstream (C extension build, pure-Python mode with libpq, release plans) and propose a proper design; free-threaded-smoke stays advisory until then."
 
+    - "2026-12-09 (plan 194 S1): free-threaded-smoke moved to free-threaded.yml (manual) until the cp314t design lands."
 open_questions:
   Q1: "Close PR #47 unmerged and redo phase B on a fresh branch (recommended), or rewrite #47 in place with a force push (not allowed by rule 0)?"
   Q2: "Close the 12 superseded/duplicate Dependabot PRs listed above?"

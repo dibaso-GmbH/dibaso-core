@@ -21,6 +21,7 @@ created: 2026-11-25
 priority: highest
 owner: claude-code session (awaiting user approval)
 defers: "_devel/180_ui_shell_backend_routing_and_branch_sync.yaml (until P2 done)"
+state_2026_12_09: "P0 done (Actions, ruleset with 8 required checks, security stack). Repo public since 2026-12-09, so the P0 budget decision is moot. APACHE_2_0_REMINDER checked that day: no third-party Semgrep rule was ever committed (history holds only .semgrep/rules/python-guardrails.*). P1-P7 (contract graph) not started; plan 180 stays deferred behind P2."
 
 # ─────────────────────────────────────────────────────────────────────────────
 critical_findings:
