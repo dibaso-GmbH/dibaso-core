@@ -85,6 +85,12 @@ deny_reasons contains {"code": "EXT_PROVENANCE_REQUIRED", "message": msg} if {
 	msg := "production activation requires a signed capsule"
 }
 
+deny_reasons contains {"code": "EXT_PROVENANCE_REQUIRED", "message": msg} if {
+	input.context.production
+	not input.provenance.has_provenance
+	msg := "production activation requires SLSA provenance"
+}
+
 deny_reasons contains {"code": "EXT_SBOM_REQUIRED", "message": msg} if {
 	input.context.production
 	not input.provenance.has_sbom

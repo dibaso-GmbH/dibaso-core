@@ -114,6 +114,12 @@ def evaluate_admission_python(inp: ExtensionAdmissionInput) -> AdmissionDecision
                 "production activation requires a signed capsule",
             )
         )
+    if inp.context.production and not inp.provenance.has_provenance:
+        denies.append(
+            AdmissionReason(
+                "EXT_PROVENANCE_REQUIRED", "production activation requires SLSA provenance"
+            )
+        )
     if inp.context.production and not inp.provenance.has_sbom:
         denies.append(
             AdmissionReason("EXT_SBOM_REQUIRED", "production activation requires an SBOM")
@@ -148,7 +154,11 @@ def evaluate_admission_python(inp: ExtensionAdmissionInput) -> AdmissionDecision
         verdict = "WARN"
     else:
         verdict = "ALLOW"
-    return AdmissionDecision(verdict=verdict, denies=tuple(denies), warns=tuple(warns))
+    return AdmissionDecision(verdict=verdict, denies=_ordered(denies), warns=_ordered(warns))
+
+
+def _ordered(reasons: list[AdmissionReason]) -> tuple[AdmissionReason, ...]:
+    return tuple(sorted(set(reasons), key=lambda r: (r.code, r.message)))
 
 
 def evaluate_admission(
