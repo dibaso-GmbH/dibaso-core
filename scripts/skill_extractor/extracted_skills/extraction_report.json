@@ -14,23 +14,23 @@
       "observability_ai_runtime",
       "ux_ui_performance"
     ],
-    "files_scanned_count": 655,
-    "tools_extracted_count": 255,
+    "files_scanned_count": 645,
+    "tools_extracted_count": 248,
     "tools_rejected_count": 3,
-    "tools_flagged_count": 6,
-    "schemas_emitted_count": 261
+    "tools_flagged_count": 5,
+    "schemas_emitted_count": 253
   },
   "phase_summary": {
-    "phase_implemented": 261
+    "phase_implemented": 253
   },
   "scope_summary": {
-    "public_framework": 230,
-    "public_example": 26,
+    "public_framework": 211,
+    "public_example": 37,
     "public_contract": 5
   },
   "confidence_summary": {
-    "high": 130,
-    "medium": 118,
+    "high": 124,
+    "medium": 116,
     "low": 13
   },
   "stale_excluded": [
@@ -46,12 +46,7 @@
     "apps/agent_api/README.md",
     "apps/agent_api/src/agent_api/__init__.py",
     "apps/agent_api/src/agent_api/ai_runtime_demo.py",
-    "apps/agent_api/src/agent_api/customer_bundle_redesign.py",
-    "apps/agent_api/src/agent_api/customer_linkedin_redesign.py",
-    "apps/agent_api/src/agent_api/customer_notes_redesign.py",
-    "apps/agent_api/src/agent_api/customer_vendor_bank_accounts_redesign.py",
     "apps/agent_api/src/agent_api/main.py",
-    "apps/agent_api/src/agent_api/master_data_chat.py",
     "apps/core_api/AGENT_CHECKLIST.md",
     "apps/core_api/Dockerfile",
     "apps/core_api/README.md",
@@ -77,7 +72,6 @@
     "apps/core_api/src/core_api/__init__.py",
     "apps/core_api/src/core_api/collaboration_api.py",
     "apps/core_api/src/core_api/main.py",
-    "apps/core_api/src/core_api/master_data_example.py",
     "apps/core_api/src/core_api/push_api.py",
     "apps/core_api/src/core_api/seed_demo.py",
     "apps/core_api/src/core_api/settings_api.py",
@@ -543,14 +537,11 @@
     "libs/dibaso_examples/README.md",
     "libs/dibaso_examples/src/dibaso_examples/__init__.py",
     "libs/dibaso_examples/src/dibaso_examples/_customer_sql.py",
-    "libs/dibaso_examples/src/dibaso_examples/customer_extension_bundle.py",
-    "libs/dibaso_examples/src/dibaso_examples/customer_linkedin_extension.py",
-    "libs/dibaso_examples/src/dibaso_examples/customer_notes_extension.py",
     "libs/dibaso_examples/src/dibaso_examples/customer_ui_plugin.py",
-    "libs/dibaso_examples/src/dibaso_examples/customer_vendor_bank_accounts_extension.py",
-    "libs/dibaso_examples/src/dibaso_examples/extension_pipeline.py",
+    "libs/dibaso_examples/src/dibaso_examples/extension_previews.py",
     "libs/dibaso_examples/src/dibaso_examples/extensions_model.py",
     "libs/dibaso_examples/src/dibaso_examples/master_data.py",
+    "libs/dibaso_examples/src/dibaso_examples/master_data_chat.py",
     "libs/dibaso_examples/src/dibaso_examples/match_scoring.py",
     "libs/dibaso_examples/src/dibaso_examples/rust_hooks.py",
     "libs/dibaso_examples/src/dibaso_examples/session_api.py",
@@ -584,7 +575,6 @@
     "libs/dibaso_testkit/src/dibaso_testkit/postgres_env.py",
     "libs/dibaso_testkit/src/dibaso_testkit/suite_runner/__init__.py",
     "libs/dibaso_testkit/src/dibaso_testkit/suite_runner/manifest.py",
-    "libs/dibaso_testkit/src/dibaso_testkit/suite_runner/reporters.py",
     "libs/dibaso_testkit/src/dibaso_testkit/suite_runner/runner.py",
     "libs/dibaso_testkit/src/dibaso_testkit/vllm_openai_mock.py",
     "libs/dibaso_ui_runtime/AGENT_CHECKLIST.md",
@@ -741,16 +731,10 @@
       "source": "apps/enterprise_core_gateway/src/enterprise_core_gateway/main.py",
       "reason": "From scaffold-only app: enterprise_core_gateway",
       "verdict": "flag_human_review"
-    },
-    {
-      "name": "register_ui_entities",
-      "source": "libs/dibaso_examples/src/dibaso_examples/__init__.py",
-      "reason": "Docstring references SQL mutation (INSERT/UPDATE/DELETE)",
-      "verdict": "flag_human_review"
     }
   ],
   "catalog_summary": {
-    "tools": 261,
+    "tools": 253,
     "components": 44,
     "resources": 97,
     "prompts": 6

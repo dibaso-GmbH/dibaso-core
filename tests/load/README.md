@@ -1,7 +1,7 @@
 # Load tests
 
 **Audience:** humans and AI agents
-**Last reviewed:** 2026-05-28
+**Last reviewed:** 2026-12-08
 
 ## Purpose
 
@@ -16,21 +16,12 @@ Load, stress, and resilience validation for the framework. This area is currentl
 
 ## Current maturity
 
-Two load test files exist:
-
-- `test_ai_runtime_load.py` — Narrow AI-runtime focused placeholder (skipped by default).
-- `phase1_runtime_load_validation.py` — Broader Phase 1 bounded load scenarios covering the flagship workflow and AI demo endpoints under concurrent load with offline mocks.
-
-Load thresholds are documented in `docs/testing/phase1_load_thresholds.md`.
+`test_ai_runtime_load.py` runs bounded concurrent load against the agent_api AI demo endpoints with the offline mock (happy path, rate-limit failure mode, metrics after load). It runs in the default unit suite. Thresholds: `docs/testing/phase1_load_thresholds.md`.
 
 ## Running
 
 ```bash
-# Run all Phase 1 load validation
-pytest tests/load/phase1_runtime_load_validation.py -v -m phase1
-
-# Run all load tests
-pytest tests/load -v
+.venv/bin/python -m pytest tests/load -q
 ```
 
 ## Phase 1 sign-off relevance

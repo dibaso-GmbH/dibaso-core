@@ -97,5 +97,4 @@ jobs:
       - name: Install import-linter
         run: uv pip install import-linter
       - name: Run import-linter
-        continue-on-error: true
         run: uv run lint-imports

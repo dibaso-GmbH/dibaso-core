@@ -21,8 +21,8 @@ services:
 
   core-api:
     environment:
-      DIBASO_ENFORCE_HTTPS_REDIRECT: "true"
-      DIBASO_ALLOWED_HOSTS: "api.dibaso.test"
+      DIBASO_ENFORCE_HTTPS_REDIRECT: "false"
+      DIBASO_ALLOWED_HOSTS: "api.dibaso.test,core-api,core-api:8010,localhost"
 
   agent-api:
     environment:

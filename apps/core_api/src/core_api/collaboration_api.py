@@ -1,7 +1,5 @@
 """Collaboration Foundation API routes."""
 
-from __future__ import annotations
-
 import uuid
 from typing import Any
 
@@ -51,9 +49,6 @@ async def _require_pool() -> Any:
     return _pool
 
 
-# ── Threads ──────────────────────────────────────────────────────────────────
-
-
 @router.post("/threads", response_model=ThreadResponse, status_code=201)
 @log_call("create_thread")
 async def create_thread(
@@ -74,9 +69,6 @@ async def list_threads(
 ) -> list[ThreadResponse]:
     with start_named_span("collab.list_threads", attributes={"dibaso.entity": "thread"}):
         return await get_threads(pool, ctx, resource_urn)
-
-
-# ── Comments ─────────────────────────────────────────────────────────────────
 
 
 @router.post("/comments", response_model=CommentResponse, status_code=201)
@@ -101,9 +93,6 @@ async def list_comments(
         return await get_comments(pool, ctx, thread_id)
 
 
-# ── Annotations ──────────────────────────────────────────────────────────────
-
-
 @router.post("/annotations", response_model=AnnotationResponse, status_code=201)
 @log_call("create_annotation")
 async def create_annotation(
@@ -124,9 +113,6 @@ async def list_annotations(
 ) -> list[AnnotationResponse]:
     with start_named_span("collab.list_annotations", attributes={"dibaso.entity": "annotation"}):
         return await get_annotations(pool, ctx, resource_urn)
-
-
-# ── Inbox ────────────────────────────────────────────────────────────────────
 
 
 @router.get("/inbox", response_model=list[InboxItemResponse])
@@ -162,9 +148,6 @@ async def dismiss(
     with start_named_span("collab.dismiss_inbox", attributes={"dibaso.entity": "inbox"}):
         await dismiss_inbox(pool, ctx, inbox_id)
     return Response(status_code=204)
-
-
-# ── SSE Stream ───────────────────────────────────────────────────────────────
 
 
 @router.get("/stream")
