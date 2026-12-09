@@ -2,20 +2,11 @@
 segregation-of-duties (self-approval forbidden). Require Docker + Alembic.
 """
 
-from __future__ import annotations
-
 import json
 import uuid
-from pathlib import Path
 
 import pytest
-
-alembic = pytest.importorskip("alembic")
-asyncpg = pytest.importorskip("asyncpg")
-
 import yaml
-from alembic import command
-from alembic.config import Config
 from core_api.workflow_api import approve_task, reject_task
 from dibaso_common.db.rls import rls_connection
 from dibaso_common.errors import AppError
@@ -86,20 +77,6 @@ def _ctx(tenant_id: uuid.UUID, subject: str = "author") -> SecurityContext:
     )
 
 
-@pytest.fixture
-async def migrated_pg(pg_env, monkeypatch):
-    repo_root = Path(__file__).resolve().parents[2]
-    cfg = Config(str(repo_root / "apps" / "core_api" / "alembic.ini"))
-    cfg.set_main_option("script_location", str(repo_root / "apps" / "core_api" / "alembic"))
-    monkeypatch.setenv("DIBASO_ALEMBIC_DATABASE_URL", pg_env.dsn)
-    command.upgrade(cfg, "head")
-    pool = await asyncpg.create_pool(pg_env.dsn, min_size=1, max_size=4)
-    try:
-        yield pg_env, pool
-    finally:
-        await pool.close()
-
-
 async def _seed_run_with_waiting_approval(
     pool, tenant_id, *, require_distinct=False, author="author"
 ):
@@ -136,7 +113,6 @@ async def _seed_run_with_waiting_approval(
             json.dumps(run_input),
             author,
         )
-        # admission already COMPLETED; approve is WAITING_APPROVAL.
         await conn.execute(
             "INSERT INTO workflow.biz_task_instance "
             "(tenant_id, run_id, node_key, iteration, status, actor_kind, "
@@ -163,8 +139,8 @@ async def _seed_run_with_waiting_approval(
 
 @pytest.mark.integration
 @pytest.mark.asyncio
-async def test_reject_transitions_to_rejected_and_routes_quarantine(migrated_pg):
-    _, pool = migrated_pg
+async def test_reject_transitions_to_rejected_and_routes_quarantine(migrated_pool):
+    pool = migrated_pool
     tenant_id = uuid.uuid4()
     run_id, task_id = await _seed_run_with_waiting_approval(pool, tenant_id)
     ctx = _ctx(tenant_id, subject="reviewer")
@@ -186,7 +162,6 @@ async def test_reject_transitions_to_rejected_and_routes_quarantine(migrated_pg)
         assert decision["decision"] == "rejected"
         assert decision["decided_by"] == "reviewer"
 
-        # TASK_REJECTED event recorded.
         ev = await conn.fetchval(
             "SELECT count(*) FROM workflow.biz_run_event "
             "WHERE run_id=$1 AND event_type='TASK_REJECTED'",
@@ -194,7 +169,6 @@ async def test_reject_transitions_to_rejected_and_routes_quarantine(migrated_pg)
         )
         assert ev == 1
 
-        # Rejection routed to the quarantine branch (not promote).
         nodes = {
             r["node_key"]
             for r in await conn.fetch(
@@ -207,14 +181,13 @@ async def test_reject_transitions_to_rejected_and_routes_quarantine(migrated_pg)
 
 @pytest.mark.integration
 @pytest.mark.asyncio
-async def test_rejected_run_is_unsuccessful_after_quarantine(migrated_pg):
-    _, pool = migrated_pg
+async def test_rejected_run_is_unsuccessful_after_quarantine(migrated_pool):
+    pool = migrated_pool
     tenant_id = uuid.uuid4()
     run_id, task_id = await _seed_run_with_waiting_approval(pool, tenant_id)
     ctx = _ctx(tenant_id, subject="reviewer")
 
     await reject_task(task_id, TaskRejectRequest(reason="x"), ctx=ctx, pool=pool)
-    # Complete the quarantine compensation task, then resume to finalize.
     async with rls_connection(pool, ctx) as conn:
         await conn.execute(
             "UPDATE workflow.biz_task_instance SET status='COMPLETED', output_json=$2 "
@@ -230,23 +203,21 @@ async def test_rejected_run_is_unsuccessful_after_quarantine(migrated_pg):
         status = await conn.fetchval(
             "SELECT status FROM workflow.biz_workflow_run WHERE run_id=$1", run_id
         )
-    assert status == "FAILED"  # rejection => unsuccessful outcome
+    assert status == "FAILED"
 
 
 @pytest.mark.integration
 @pytest.mark.asyncio
-async def test_self_approval_forbidden_when_distinct_required(migrated_pg):
-    _, pool = migrated_pg
+async def test_self_approval_forbidden_when_distinct_required(migrated_pool):
+    pool = migrated_pool
     tenant_id = uuid.uuid4()
     run_id, task_id = await _seed_run_with_waiting_approval(
         pool, tenant_id, require_distinct=True, author="alice"
     )
-    # Author tries to approve their own request.
     author_ctx = _ctx(tenant_id, subject="alice")
     with pytest.raises(AppError, match="WF_APPROVAL_SELF_APPROVAL_FORBIDDEN"):
         await approve_task(task_id, TaskApproveRequest(), ctx=author_ctx, pool=pool)
 
-    # A distinct approver succeeds.
     other_ctx = _ctx(tenant_id, subject="bob")
     out = await approve_task(task_id, TaskApproveRequest(reason="ok"), ctx=other_ctx, pool=pool)
     assert out["status"] == "APPROVED"
@@ -254,8 +225,8 @@ async def test_self_approval_forbidden_when_distinct_required(migrated_pg):
 
 @pytest.mark.integration
 @pytest.mark.asyncio
-async def test_self_approval_allowed_when_distinct_not_required(migrated_pg):
-    _, pool = migrated_pg
+async def test_self_approval_allowed_when_distinct_not_required(migrated_pool):
+    pool = migrated_pool
     tenant_id = uuid.uuid4()
     run_id, task_id = await _seed_run_with_waiting_approval(
         pool, tenant_id, require_distinct=False, author="alice"

@@ -80,6 +80,7 @@ Tests cover: visibility inheritance, principal boundary, mention visibility (7 t
 | Setting | Default | Description |
 |---------|---------|-------------|
 | `DIBASO_COLLAB_POLL_SECONDS` | `5` | Job worker poll interval for collaboration events |
+| `DIBASO_COLLAB_ATTEMPT_RETENTION_DAYS` | `30` | Age after which the hourly job worker cleanup deletes push delivery attempts |
 | `DIBASO_HEARTBEAT_SECONDS` | `15` | Heartbeat loop interval |
 
 ## Related docs
