@@ -41,12 +41,16 @@ line-length = 100
 extend-exclude = [".semgrep"]
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "UP", "B", "SIM"]
-ignore = ["E501", "UP042"]
+select = ["E", "F", "I", "UP", "B", "SIM", "S"]
+ignore = ["E501", "UP042", "S101", "S110", "S112", "S311", "S603", "S607"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["E402", "S101", "S105", "S106"]
-"**/tests/**" = ["E402", "S101", "S105", "S106"]
+"tests/**" = ["E402", "S101", "S105", "S106", "S310", "S311", "S603", "S607"]
+"**/tests/**" = ["E402", "S101", "S105", "S106", "S310", "S311", "S603", "S607"]
+"scripts/**" = ["S310", "S311", "S603", "S607"]
+"apps/*/alembic/**" = ["S603", "S608"]
+"apps/**/main.py" = ["S104"]
+"libs/dibaso_testkit/**" = ["S603"]
 
 [tool.ruff.lint.flake8-bugbear]
 extend-immutable-calls = ["fastapi.Body", "fastapi.Depends", "fastapi.Query"]

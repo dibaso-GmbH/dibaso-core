@@ -29,7 +29,7 @@ function backendRequest(event: BackendEvent, path: string, init: RequestInit = {
 
 export async function backendJson(event: BackendEvent, path: string, init: RequestInit = {}) {
   const response = await backendRequest(event, path, init);
-  if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
+  if (!response.ok) throw Object.assign(new Error(`${response.status} ${response.statusText}`), { status: response.status });
   return response.json();
 }
 

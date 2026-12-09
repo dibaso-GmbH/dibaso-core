@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { t } from '$lib/stores/i18n';
+  import { t } from '#lib/stores/i18n.ts';
   export let evidence: Array<{ title: string; summary?: string }> = [];
 </script>
 
@@ -9,7 +9,7 @@
     <p>{$t('panel.evidence.empty')}</p>
   {:else}
     <ul>
-      {#each evidence as item}
+      {#each evidence as item, i (i)}
         <li><strong>{item.title}</strong>{#if item.summary}<br />{item.summary}{/if}</li>
       {/each}
     </ul>

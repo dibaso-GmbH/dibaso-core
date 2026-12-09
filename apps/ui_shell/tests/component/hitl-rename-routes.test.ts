@@ -5,9 +5,9 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 
 import { catalog } from './_catalog';
-import ApprovalDrawer from '$lib/components/ApprovalDrawer.svelte';
-import { hydrateI18n } from '$lib/stores/i18n';
-import RenameDialog from '$lib/ui/RenameDialog.svelte';
+import ApprovalDrawer from '#lib/components/ApprovalDrawer.svelte';
+import { hydrateI18n } from '#lib/stores/i18n.ts';
+import RenameDialog from '#lib/ui/RenameDialog.svelte';
 import TaskPage from '../../src/routes/(app)/tasks/[taskId]/+page.svelte';
 import { GET as agentProxy } from '../../src/routes/api/backend/agent/[...path]/+server';
 

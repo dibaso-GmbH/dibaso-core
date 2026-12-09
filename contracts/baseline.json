@@ -1,0 +1,47 @@
+[
+ {
+  "rule": "CG-ROUTE-001",
+  "file": "apps/ui_shell/src/routes/(app)/e/[entity]/list/+page.svelte",
+  "detail": "POST /api/backend/v1/ui/preferences/{}/default -> core-api"
+ },
+ {
+  "rule": "CG-ROUTE-002",
+  "file": "apps/ui_shell/src/lib/components/NotificationCenter.svelte",
+  "detail": "/e/{}"
+ },
+ {
+  "rule": "CG-ROUTE-003",
+  "file": "apps/ui_shell/src/lib/collaboration/eventSource.ts",
+  "detail": "`${API_BASE}/v1/collab/stream`"
+ },
+ {
+  "rule": "CG-ROUTE-003",
+  "file": "apps/ui_shell/src/lib/ui/ColumnChooser.svelte",
+  "detail": "path"
+ },
+ {
+  "rule": "CG-ROUTE-003",
+  "file": "apps/ui_shell/src/lib/ui/SectionChooser.svelte",
+  "detail": "path"
+ },
+ {
+  "rule": "CG-ROUTE-003",
+  "file": "apps/ui_shell/src/routes/(app)/+layout.svelte",
+  "detail": "route"
+ },
+ {
+  "rule": "CG-ROUTE-003",
+  "file": "apps/ui_shell/src/routes/(app)/e/[entity]/[id]/+page.svelte",
+  "detail": "url"
+ },
+ {
+  "rule": "CG-ROUTE-003",
+  "file": "apps/ui_shell/src/routes/(app)/e/[entity]/list/+page.svelte",
+  "detail": "url"
+ },
+ {
+  "rule": "CG-ROUTE-003",
+  "file": "packages/dibaso-ui-renderer/src/FieldRenderer.svelte",
+  "detail": "value"
+ }
+]

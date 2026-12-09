@@ -2,14 +2,14 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { formatDateTime } from '@dibaso/formatting';
-  import { locale, t } from '$lib/stores/i18n';
+  import { locale, t } from '#lib/stores/i18n.ts';
   import {
     createAnnotation,
     getAnnotations,
     buildSelector,
     type AnnotationResponse,
     type AnnotationRequest,
-  } from '$lib/collaboration/annotations';
+  } from '#lib/collaboration/annotations.ts';
 
   export let resourceUrn: string;
 

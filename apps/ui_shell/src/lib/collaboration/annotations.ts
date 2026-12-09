@@ -1,6 +1,6 @@
 // Collaboration annotation requests (create, list by resource URN, selector payloads).
 
-import { apiGet, apiPost } from '$lib/api/client';
+import { apiGet, apiPost } from '#lib/api/client.ts';
 
 export interface AnnotationRequest {
   resource_urn: string;

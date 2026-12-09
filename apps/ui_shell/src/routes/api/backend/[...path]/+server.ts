@@ -1,5 +1,5 @@
 import type { RequestHandler } from './$types';
-import { proxyBackend } from '$lib/server/backend';
+import { proxyBackend } from '#lib/server/backend.ts';
 
 const handler: RequestHandler = (event) => proxyBackend(event, `/${event.params.path}${event.url.search}`);
 

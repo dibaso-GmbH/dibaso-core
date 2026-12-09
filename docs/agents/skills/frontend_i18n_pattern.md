@@ -35,7 +35,7 @@ hardcoded strings.
 ## Missing-key telemetry
 
 - The frontend translator queues a cache-miss event
-  (`$lib/i18n/missTelemetry.ts`, deduped per `locale+key`, flushed every
+  (`#lib/i18n/missTelemetry.ts`, deduped per `locale+key`, flushed every
   5s / 20 events / on `pagehide`) and posts it to
   `POST /v1/ui/telemetry/i18n-miss` (rate-limited per IP →
   `UI_TELEMETRY_RATE_LIMITED`, 429).

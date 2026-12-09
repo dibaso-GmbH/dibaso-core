@@ -3,7 +3,7 @@
 import uuid
 
 import pytest
-from mcp.shared.context import RequestContext
+from mcp.server.context import ServerRequestContext
 from mcp_server.main import _ctx_security
 from starlette.requests import Request
 
@@ -15,8 +15,13 @@ class _Ctx:
             request = Request(
                 {"type": "http", "headers": [(k.encode(), v.encode()) for k, v in headers.items()]}
             )
-            self.request_context = RequestContext(
-                request_id=1, meta=None, session=None, lifespan_context=None, request=request
+            self.request_context = ServerRequestContext(
+                session=None,
+                lifespan_context=None,
+                protocol_version="2025-11-25",
+                method="tools/call",
+                request_id=1,
+                request=request,
             )
 
 

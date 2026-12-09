@@ -218,7 +218,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/mcp_server/src/mcp_server/main.py",
-      "line_number": "97",
+      "line_number": "100",
       "kind": "mcp_tool"
     }
   },
@@ -239,7 +239,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/mcp_server/src/mcp_server/main.py",
-      "line_number": "118",
+      "line_number": "121",
       "kind": "mcp_tool"
     }
   },
@@ -267,7 +267,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "apps/mcp_server/src/mcp_server/main.py",
-      "line_number": "147",
+      "line_number": "150",
       "kind": "mcp_tool"
     }
   },
@@ -320,7 +320,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "apps/mcp_server/src/mcp_server/main.py",
-      "line_number": "199",
+      "line_number": "202",
       "kind": "mcp_tool"
     }
   },
@@ -373,7 +373,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "apps/mcp_server/src/mcp_server/main.py",
-      "line_number": "255",
+      "line_number": "258",
       "kind": "mcp_tool"
     }
   },
@@ -406,7 +406,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "apps/mcp_server/src/mcp_server/main.py",
-      "line_number": "318",
+      "line_number": "321",
       "kind": "mcp_tool"
     }
   },
@@ -454,7 +454,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "apps/mcp_server/src/mcp_server/main.py",
-      "line_number": "382",
+      "line_number": "385",
       "kind": "mcp_tool"
     }
   },
@@ -482,7 +482,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "apps/mcp_server/src/mcp_server/main.py",
-      "line_number": "419",
+      "line_number": "422",
       "kind": "mcp_tool"
     }
   },
@@ -503,7 +503,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "apps/mcp_server/src/mcp_server/main.py",
-      "line_number": "455",
+      "line_number": "458",
       "kind": "mcp_tool"
     }
   },
@@ -541,7 +541,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "apps/mcp_server/src/mcp_server/main.py",
-      "line_number": "481",
+      "line_number": "484",
       "kind": "mcp_tool"
     }
   },
@@ -584,7 +584,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "apps/mcp_server/src/mcp_server/main.py",
-      "line_number": "523",
+      "line_number": "526",
       "kind": "mcp_tool"
     }
   },
@@ -617,7 +617,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "apps/mcp_server/src/mcp_server/main.py",
-      "line_number": "553",
+      "line_number": "556",
       "kind": "mcp_tool"
     }
   },
@@ -3697,7 +3697,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_composition/src/dibaso_composition/api.py",
-      "line_number": "29",
+      "line_number": "30",
       "kind": "pydantic_model"
     }
   },
@@ -3729,7 +3729,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_composition/src/dibaso_composition/api.py",
-      "line_number": "34",
+      "line_number": "35",
       "kind": "pydantic_model"
     }
   },
@@ -3757,7 +3757,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_composition/src/dibaso_composition/api.py",
-      "line_number": "41",
+      "line_number": "42",
       "kind": "fastapi_route"
     }
   },
@@ -3785,7 +3785,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_composition/src/dibaso_composition/api.py",
-      "line_number": "60",
+      "line_number": "61",
       "kind": "fastapi_route"
     }
   },
@@ -3823,7 +3823,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_composition/src/dibaso_composition/api.py",
-      "line_number": "78",
+      "line_number": "79",
       "kind": "fastapi_route"
     }
   },
@@ -3856,7 +3856,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_composition/src/dibaso_composition/api.py",
-      "line_number": "100",
+      "line_number": "101",
       "kind": "fastapi_route"
     }
   },
@@ -3884,7 +3884,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_composition/src/dibaso_composition/api.py",
-      "line_number": "114",
+      "line_number": "115",
       "kind": "fastapi_route"
     }
   },
@@ -6242,7 +6242,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py",
-      "line_number": "65",
+      "line_number": "66",
       "kind": "fastapi_route"
     }
   },
@@ -6275,7 +6275,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py",
-      "line_number": "75",
+      "line_number": "76",
       "kind": "fastapi_route"
     }
   },
@@ -6308,7 +6308,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py",
-      "line_number": "86",
+      "line_number": "87",
       "kind": "fastapi_route"
     }
   },
@@ -6341,7 +6341,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py",
-      "line_number": "106",
+      "line_number": "107",
       "kind": "fastapi_route"
     }
   },
@@ -6374,7 +6374,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py",
-      "line_number": "130",
+      "line_number": "131",
       "kind": "fastapi_route"
     }
   },
@@ -6412,7 +6412,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py",
-      "line_number": "141",
+      "line_number": "142",
       "kind": "fastapi_route"
     }
   },
@@ -6445,7 +6445,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py",
-      "line_number": "155",
+      "line_number": "156",
       "kind": "fastapi_route"
     }
   },
@@ -6478,7 +6478,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py",
-      "line_number": "167",
+      "line_number": "168",
       "kind": "fastapi_route"
     }
   },
@@ -6511,7 +6511,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py",
-      "line_number": "178",
+      "line_number": "179",
       "kind": "fastapi_route"
     }
   },
@@ -6544,7 +6544,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py",
-      "line_number": "202",
+      "line_number": "203",
       "kind": "fastapi_route"
     }
   },
@@ -6587,7 +6587,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py",
-      "line_number": "217",
+      "line_number": "218",
       "kind": "fastapi_route"
     }
   },
@@ -6620,7 +6620,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py",
-      "line_number": "236",
+      "line_number": "237",
       "kind": "fastapi_route"
     }
   },
@@ -6668,7 +6668,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py",
-      "line_number": "255",
+      "line_number": "256",
       "kind": "fastapi_route"
     }
   },
@@ -6701,7 +6701,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py",
-      "line_number": "282",
+      "line_number": "283",
       "kind": "fastapi_route"
     }
   },
@@ -6739,7 +6739,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py",
-      "line_number": "311",
+      "line_number": "312",
       "kind": "fastapi_route"
     }
   },
@@ -6777,7 +6777,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py",
-      "line_number": "327",
+      "line_number": "328",
       "kind": "fastapi_route"
     }
   },
@@ -6798,7 +6798,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py",
-      "line_number": "346",
+      "line_number": "347",
       "kind": "fastapi_route"
     }
   },
@@ -6831,7 +6831,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py",
-      "line_number": "358",
+      "line_number": "359",
       "kind": "fastapi_route"
     }
   },
@@ -6879,7 +6879,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py",
-      "line_number": "371",
+      "line_number": "372",
       "kind": "fastapi_route"
     }
   },
@@ -6910,7 +6910,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py",
-      "line_number": "413",
+      "line_number": "414",
       "kind": "fastapi_route"
     }
   },

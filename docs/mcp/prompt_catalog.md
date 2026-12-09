@@ -25,7 +25,7 @@ The MCP server currently exposes **tools** only (documented in [tool_catalog.md]
 
 When adding MCP prompts, follow this pattern:
 
-1. Register the prompt in `apps/mcp_server/src/mcp_server/main.py` using FastMCP's `@mcp.prompt()` decorator.
+1. Register the prompt in `apps/mcp_server/src/mcp_server/main.py` using `MCPServer`'s `@mcp.prompt()` decorator.
 2. Document the prompt in this file with name, description, arguments, and example output.
 3. Update `apps/mcp_server/public_catalog.json` with the new prompt entry.
 
