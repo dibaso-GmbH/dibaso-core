@@ -2,7 +2,7 @@
 #
 # State read 2026-12-09 from main, the Actions API and the ruleset.
 
-status: IN_PROGRESS
+status: DONE
 created: 2026-12-09
 decisions: "User 2026-12-09: repo made public (Actions minutes free); do S1, S5, S6. Selective triggering (S2-S4) dropped: it trades checks for minutes that no longer cost anything."
 
@@ -21,5 +21,7 @@ dropped:
   S2_no_push_rerun: "Kept: with strict up-to-date checks off, the run on main catches two PRs that pass alone and break together."
   S3_drafts: "No saving left; early feedback on drafts is worth more."
   S4_paths: "Cross-links (Python tests read frontend files, catalogs generated from Markdown, the release zip covers nearly every file) make a path map fragile; a missed path merges a broken change green. Revisit only if minutes cost money again."
+
+result: "#76 merged 2026-12-09. free-threaded-smoke no longer runs on PRs; rust-bindings blocking; Dependabot opened grouped PRs #77 (cargo), #78 (npm), #82 (python) the same day."
 
 done_when: "No PR run contains free-threaded-smoke; a failing Rust build fails the required rust-bindings check; Dependabot opens grouped minor/patch PRs."

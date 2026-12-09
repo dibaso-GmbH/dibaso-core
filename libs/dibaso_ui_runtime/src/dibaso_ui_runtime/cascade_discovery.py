@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from typing import Any, Literal
 
-from dibaso_common.db.sql import quote_ident
+from dibaso_common.db.sql import ident_sql
 from dibaso_common.errors import AppError
 from dibaso_common.observability import log_call
 
@@ -16,10 +16,13 @@ _TOTAL_BY_KIND = {
     "blocker": "blockers",
     "history_preserved": "historyPreserved",
 }
-_HISTORY_FILTERS = {
-    ("audit", "event_log"): "object_id = ANY($1::text[])",
+_HISTORY_COUNTS = {
+    ("audit", "event_log"): (
+        "SELECT count(*) FROM audit.event_log WHERE object_id = ANY($1::text[])"
+    ),
     ("collab", "notification_event"): (
-        "resource_urn = ANY(SELECT 'urn:dibaso:entity:' || x FROM unnest($1::text[]) AS x)"
+        "SELECT count(*) FROM collab.notification_event WHERE resource_urn"
+        " = ANY(SELECT 'urn:dibaso:entity:' || x FROM unnest($1::text[]) AS x)"
     ),
 }
 
@@ -82,8 +85,11 @@ async def discover_cascade(
             continue
         child_col = fk["child_cols"][fk["parent_cols"].index(pk_column)]
         count = await conn.fetchval(
-            f"SELECT count(*) FROM {quote_ident(fk['child_schema'], fk['child_table'])} "
-            f"WHERE {quote_ident(child_col)} = ANY($1::uuid[])",
+            ident_sql(
+                "SELECT count(*) FROM {t} WHERE {c} = ANY($1::uuid[])",
+                t=(fk["child_schema"], fk["child_table"]),
+                c=child_col,
+            ),
             pk_values,
         )
         roots.append(
@@ -94,12 +100,10 @@ async def discover_cascade(
                 count,
             )
         )
-    for (schema, table), where in _HISTORY_FILTERS.items():
+    for (schema, table), sql in _HISTORY_COUNTS.items():
         try:
             async with conn.transaction():
-                count = await conn.fetchval(
-                    f"SELECT count(*) FROM {quote_ident(schema, table)} WHERE {where}", pk_values
-                )
+                count = await conn.fetchval(sql, pk_values)
         except Exception:
             count = 0
         if count:

@@ -8,7 +8,7 @@ dependencies = [
   "dibaso-collaboration>=0.1.0",
   "dibaso-ai-runtime>=0.1.0",
   "cel-python>=0.1",
-  "pydantic>=2.7",
+  "pydantic>=2.14.4",
   "asyncpg>=0.30",
   "pyyaml>=6.0",
   # Full JSON-Schema validation of agent tool args/outputs. Without it

@@ -3,7 +3,7 @@
   import { onMount } from 'svelte';
   import { get } from 'svelte/store';
   import { beforeNavigate } from '$app/navigation';
-  import { t } from '$lib/stores/i18n';
+  import { t } from '#lib/stores/i18n.ts';
 
   export function useDirtyGuard() {
     let dirty = $state(false);

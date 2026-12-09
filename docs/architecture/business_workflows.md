@@ -90,12 +90,13 @@ Database-aware scheduling primitives using `SELECT ... FOR UPDATE SKIP LOCKED`:
 
 | Function | Purpose |
 |----------|---------|
-| `claim_ready_tasks` | Claims READY tasks for execution (prevents double-pickup) |
-| `start_task_attempt` | Creates an attempt record and transitions task to RUNNING |
+| `claim_ready_tasks` | Moves due QUEUED/RETRY_WAIT tasks to RUNNING in one UPDATE (no double pickup) |
+| `start_task_attempt` | Counts the attempt and opens its record with a first heartbeat |
 | `complete_task` | Records success output, transitions to COMPLETED |
 | `fail_task` | Records error, applies retry policy or transitions to FAILED |
 | `timeout_tasks` | Scans for tasks past deadline, marks TIMED_OUT |
 | `emit_run_event` | Appends to the run event timeline |
+| `heartbeat_task_attempt` / `sweep_stuck_heartbeats` | Keep a running attempt alive; fail or retry tasks whose worker went silent |
 
 ---
 

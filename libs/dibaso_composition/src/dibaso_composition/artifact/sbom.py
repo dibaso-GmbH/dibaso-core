@@ -1,13 +1,4 @@
-"""CycloneDX SBOM generation for capsule artifacts (plan 165 G3).
-
-Prefers the real ``syft`` binary (CycloneDX JSON output). When ``syft`` is not
-available we fall back to a deterministic, minimal CycloneDX document derived
-from the declarative artifact files so the pipeline still produces a valid SBOM
-shape offline. The deterministic fallback is clearly marked so verifiers and
-operators can tell a real scan from a stub.
-"""
-
-from __future__ import annotations
+"""CycloneDX SBOM generation for capsule artifacts (plan 165 G3)."""
 
 import hashlib
 import json
@@ -63,10 +54,7 @@ def _deterministic_sbom(source_dir: Path, *, extension_id: str) -> dict[str, Any
 
 
 def generate_sbom(source_dir: str | Path, *, extension_id: str) -> dict[str, Any]:
-    """Produce a CycloneDX SBOM dict for *source_dir*.
-
-    Uses ``syft`` when present, otherwise a deterministic fallback.
-    """
+    """Produce a CycloneDX SBOM dict for *source_dir*."""
 
     src = Path(source_dir)
     if not src.is_dir():
@@ -87,7 +75,6 @@ def generate_sbom(source_dir: str | Path, *, extension_id: str) -> dict[str, Any
             )
             return doc
         except subprocess.CalledProcessError, subprocess.TimeoutExpired, json.JSONDecodeError:
-            # Fall through to the deterministic fallback on any syft failure.
             pass
 
     return _deterministic_sbom(src, extension_id=extension_id)

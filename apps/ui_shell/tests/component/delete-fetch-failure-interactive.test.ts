@@ -4,7 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mount, tick, unmount } from 'svelte';
 
-import DeleteDialog from '$lib/ui/DeleteDialog.svelte';
+import DeleteDialog from '#lib/ui/DeleteDialog.svelte';
 
 let host: HTMLDivElement;
 

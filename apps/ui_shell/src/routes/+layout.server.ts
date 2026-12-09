@@ -1,6 +1,6 @@
 // Request locale (resolved in hooks.server.ts) and its active label bundle, so the first server-rendered paint is already localised.
 import type { LayoutServerLoad } from './$types';
-import { backendJson } from '$lib/server/backend';
+import { backendJson } from '#lib/server/backend.ts';
 
 export const load: LayoutServerLoad = async (event) => {
   const { locale } = event.locals;

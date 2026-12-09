@@ -14,7 +14,7 @@
   export let rowData: Row[] = [];
   export let quickFilterText = '';
   export let editable = false;
-  export let onStateChange: ((state: unknown) => void) | undefined = undefined;
+  export let onStateChange: ((state: { columnState: unknown; filterModel: unknown; sortModel: unknown }) => void) | undefined = undefined;
   export let onActivateRow: ((pk: string, row: Row) => void) | undefined = undefined;
   export let onSelectionChange: ((rows: Row[]) => void) | undefined = undefined;
 

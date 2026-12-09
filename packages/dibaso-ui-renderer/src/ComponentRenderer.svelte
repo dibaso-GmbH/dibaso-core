@@ -24,15 +24,15 @@
       <table class="inline-grid">
         <thead>
           <tr>
-            {#each columns as col}
+            {#each columns as col (col)}
               <th>{col}</th>
             {/each}
           </tr>
         </thead>
         <tbody>
-          {#each rows as row}
+          {#each rows as row, i (i)}
             <tr>
-              {#each columns as col}
+              {#each columns as col (col)}
                 <td>{row[col] ?? ''}</td>
               {/each}
             </tr>
@@ -47,7 +47,7 @@
   {:else if component.kind === 'relation_summary'}
     {#if summary}
       <dl class="relation-summary">
-        {#each Object.entries(summary) as [key, value]}
+        {#each Object.entries(summary) as [key, value] (key)}
           <div>
             <dt>{key}</dt>
             <dd>{value ?? ''}</dd>
