@@ -94,6 +94,43 @@ async def test_ai_step_missing_template_path_raises(path: str) -> None:
         await _execute(_FakeService("x"), {"user": "{{ " + path + " }}"}, run_input={"a": 1})
 
 
+@pytest.mark.parametrize(
+    ("zone", "classification", "sent"),
+    [
+        ("", None, False),
+        ("", "PERSONAL", False),
+        ("", "PUBLIK", False),
+        ("", "INTERNAL", True),
+        ("LOCAL", None, True),
+        ("LOCAL", "PERSONAL", True),
+    ],
+)
+async def test_ai_step_enforces_the_ai_clearance(monkeypatch, zone, classification, sent) -> None:
+    monkeypatch.setenv("DIBASO_AI_CLEARANCE_MODE", "enforce")
+    monkeypatch.setenv("DIBASO_AI_ZONE", zone)
+    service = _FakeService("ok")
+    mapping = {"user": "{{ run.input_json.name }} {{ upstream.prior.city }}"}
+    if classification:
+        mapping["classification"] = classification
+    run = _execute(
+        service, mapping, run_input={"name": "Meyer"}, upstream={"prior": {"city": "Ulm"}}
+    )
+    if sent:
+        await run
+    else:
+        with pytest.raises(AppError, match="WF_AI_DATA_NOT_CLEARED") as refused:
+            await run
+        assert refused.value.meta["paths"] == "run.input_json.name, upstream.prior.city"
+    assert len(service.requests) == sent
+
+
+async def test_ai_step_without_inserted_data_runs_on_an_external_model(monkeypatch) -> None:
+    monkeypatch.setenv("DIBASO_AI_CLEARANCE_MODE", "enforce")
+    service = _FakeService("ok")
+    await _execute(service, {"user": "ping"})
+    assert len(service.requests) == 1
+
+
 def test_task_mapping_carries_ai_budget_and_output_schema() -> None:
     path = Path(__file__).resolve().parents[2] / "examples/workflows/ai_extract_company_facts.yaml"
     compiled = compile_workflow(path.read_text(encoding="utf-8"))

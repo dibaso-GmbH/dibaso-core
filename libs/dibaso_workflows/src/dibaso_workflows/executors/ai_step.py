@@ -7,6 +7,11 @@ node's ``ai_budget`` and ``output_schema`` JSON Schema stored there by the launc
 a dotted lookup only (strings inserted as is, other values as JSON text); a missing path raises
 ``WF_AI_TEMPLATE_PATH_MISSING``.
 
+AI data clearance (plan 199): inserted run data has the class of its column (``CONFIDENTIAL``) unless
+``mapping.classification`` states another. The model is external unless ``DIBASO_AI_ZONE=LOCAL``; data
+an external model may not read is logged, and under ``DIBASO_AI_CLEARANCE_MODE=enforce`` the step
+fails with ``WF_AI_DATA_NOT_CLEARED`` before any call.
+
 Output_json: ``text``, ``structured`` (parsed JSON when ``output_schema`` is set), ``usage``,
 ``model_used``, ``provider_used``, ``attempts``, ``upstream_request_id``.
 """
@@ -28,9 +33,12 @@ from dibaso_ai_runtime import (
     build_default_runtime_service,
 )
 from dibaso_ai_runtime.errors import AIRuntimeError
+from dibaso_common.db import metadata
 from dibaso_common.errors import AppError
 from dibaso_common.observability import log_call
+from dibaso_common.security.clearance import ai_level, column_labels
 from dibaso_common.security.security_context import SecurityContext
+from dibaso_common.settings import get_setting
 
 from dibaso_workflows.contracts.dsl import AITaskBudget
 from dibaso_workflows.executors.base import ExecutorResult, TaskExecutor, task_envelope
@@ -42,6 +50,11 @@ _REPAIR_SYSTEM_SUFFIX = (
     "JSON Schema. Do not include any prose, code fences, or commentary outside the JSON."
 )
 _TEMPLATE = re.compile(r"\{\{(.*?)\}\}")
+_LABELS = column_labels(metadata)
+_SOURCE = {
+    "run": _LABELS["workflow.biz_workflow_run.input_json"],
+    "upstream": _LABELS["workflow.biz_task_instance.output_json"],
+}
 
 
 def _coerce_int(value: Any, default: int) -> int:
@@ -119,6 +132,32 @@ class AIStepExecutor(TaskExecutor):
             raise AppError("WF_AI_MISSING_PROMPT", meta={"node": node_key, "field": "user"})
         user = _render(mapping["user"], envelope, node_key)
         system = _render(mapping.get("system") or "", envelope, node_key)
+        zone = "LOCAL" if get_setting("DIBASO_AI_ZONE").upper() == "LOCAL" else "EXTERNAL"
+        declared = mapping.get("classification")
+        withheld = sorted(
+            {
+                path.strip()
+                for path in _TEMPLATE.findall(mapping["user"] + (mapping.get("system") or ""))
+                if ai_level(
+                    *((declared, None) if declared else _SOURCE[path.strip().split(".")[0]]), zone
+                )
+                != "CLEAR"
+            }
+        )
+        if withheld:
+            mode = get_setting("DIBASO_AI_CLEARANCE_MODE", "observe")
+            log.info(
+                "ai_clearance",
+                extra={
+                    "event": "ai_clearance",
+                    "payload": {"node": node_key, "zone": zone, "mode": mode, "withheld": withheld},
+                },
+            )
+            if mode == "enforce":
+                raise AppError(
+                    "WF_AI_DATA_NOT_CLEARED",
+                    meta={"node": node_key, "paths": ", ".join(withheld)},
+                )
         provider_alias = mapping.get("provider_alias") or os.getenv(
             "DIBASO_AI_PROVIDER_ALIAS", "openai_compat"
         )
