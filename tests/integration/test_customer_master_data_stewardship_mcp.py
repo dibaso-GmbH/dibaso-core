@@ -2,6 +2,7 @@
 
 import asyncio
 import contextlib
+import dataclasses
 import uuid
 
 import mcp_server.main as mcp_main
@@ -92,6 +93,34 @@ async def test_mcp_customer_search(pg_pool, mcp_tenant):
     result = await mcp_main.customer_search(_McpCtx(), query="Meyer")
 
     assert any(m["last_name"] == "Meyer" for m in result["matches"])
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("local_clients", ["", "erp-assistant"])
+async def test_mcp_customer_search_enforces_the_ai_clearance(
+    pg_pool, mcp_tenant, monkeypatch, local_clients
+):
+    async def _caller(*_a, **_k):
+        return dataclasses.replace(mcp_tenant, claims={"azp": "erp-assistant"})
+
+    monkeypatch.setattr(mcp_main, "_ctx_security", _caller)
+    monkeypatch.setenv("DIBASO_AI_CLEARANCE_MODE", "enforce")
+    monkeypatch.setenv("DIBASO_AI_LOCAL_MCP_CLIENTS", local_clients)
+    async with rls_connection(pg_pool, mcp_tenant) as conn:
+        await create_or_merge_contact(conn, tenant_id=mcp_tenant.tenant_id, **_MEYER)
+
+    result = await mcp_main.customer_search(_McpCtx(), query="Meyer")
+
+    if local_clients:
+        assert result["matches"][0]["last_name"] == "Meyer"
+        assert "withheld" not in result
+    else:
+        assert result["matches"][0].keys() == {"party_id", "score"}
+        assert result["withheld"] == [
+            "mdm.location.city",
+            "mdm.person.first_name",
+            "mdm.person.last_name",
+        ]
 
 
 @pytest.mark.integration

@@ -75,7 +75,7 @@ party = Table(
     "party",
     metadata,
     Column("tenant_id", UUID(as_uuid=True), nullable=False, info=_TENANT_ID()),
-    Column("party_id", UUID(as_uuid=True), nullable=False, info=_PII("Party identifier")),
+    Column("party_id", UUID(as_uuid=True), nullable=False, info=_INT("Party identifier")),
     Column(
         "party_type",
         Text,
@@ -105,7 +105,7 @@ person = Table(
     "person",
     metadata,
     Column("tenant_id", UUID(as_uuid=True), nullable=False, info=_TENANT_ID()),
-    Column("party_id", UUID(as_uuid=True), nullable=False, info=_PII("FK to mdm.party")),
+    Column("party_id", UUID(as_uuid=True), nullable=False, info=_INT("FK to mdm.party")),
     Column("first_name", Text, nullable=False, info=_PII("Given name")),
     Column("last_name", Text, nullable=False, info=_PII("Family name")),
     Column(
@@ -161,7 +161,7 @@ organization = Table(
     "organization",
     metadata,
     Column("tenant_id", UUID(as_uuid=True), nullable=False, info=_TENANT_ID()),
-    Column("party_id", UUID(as_uuid=True), nullable=False, info=_PII("FK to mdm.party")),
+    Column("party_id", UUID(as_uuid=True), nullable=False, info=_INT("FK to mdm.party")),
     Column("legal_name", Text, nullable=False, info=_PII("Legal entity name")),
     Column("legal_name_key", Text, nullable=False, info=_PII("Computed canonical legal name key")),
     Column("vat_number", Text, nullable=True, info=_PII("VAT registration number")),
@@ -176,7 +176,7 @@ party_role = Table(
     "party_role",
     metadata,
     Column("tenant_id", UUID(as_uuid=True), nullable=False, info=_TENANT_ID()),
-    Column("party_id", UUID(as_uuid=True), nullable=False, info=_PII("FK to mdm.party")),
+    Column("party_id", UUID(as_uuid=True), nullable=False, info=_INT("FK to mdm.party")),
     Column("role_code", Text, nullable=False, info=_INT("Role code (CUSTOMER, VENDOR, etc.)")),
     Column(
         "valid_from",
@@ -197,7 +197,7 @@ location = Table(
     "location",
     metadata,
     Column("tenant_id", UUID(as_uuid=True), nullable=False, info=_TENANT_ID()),
-    Column("location_id", UUID(as_uuid=True), nullable=False, info=_PII("Location identifier")),
+    Column("location_id", UUID(as_uuid=True), nullable=False, info=_INT("Location identifier")),
     Column("country_code", Text, nullable=False, info=_INT("ISO 3166-1 alpha-2 country code")),
     Column("postal_code", Text, nullable=False, info=_PII("Postal/ZIP code")),
     Column("city", Text, nullable=False, info=_PII("City name")),
@@ -250,8 +250,8 @@ party_location = Table(
     "party_location",
     metadata,
     Column("tenant_id", UUID(as_uuid=True), nullable=False, info=_TENANT_ID()),
-    Column("party_id", UUID(as_uuid=True), nullable=False, info=_PII("FK to mdm.party")),
-    Column("location_id", UUID(as_uuid=True), nullable=False, info=_PII("FK to mdm.location")),
+    Column("party_id", UUID(as_uuid=True), nullable=False, info=_INT("FK to mdm.party")),
+    Column("location_id", UUID(as_uuid=True), nullable=False, info=_INT("FK to mdm.location")),
     Column(
         "valid_from",
         Date,
@@ -282,19 +282,19 @@ party_relationship = Table(
         "relationship_id",
         UUID(as_uuid=True),
         nullable=False,
-        info=_PII("Relationship record identifier"),
+        info=_INT("Relationship record identifier"),
     ),
     Column(
         "from_party_id",
         UUID(as_uuid=True),
         nullable=False,
-        info=_PII("Source party of the relationship"),
+        info=_INT("Source party of the relationship"),
     ),
     Column(
         "to_party_id",
         UUID(as_uuid=True),
         nullable=False,
-        info=_PII("Target party of the relationship"),
+        info=_INT("Target party of the relationship"),
     ),
     Column("relationship_type", Text, nullable=False, info=_PII("Relationship type code")),
     Column(
@@ -315,7 +315,7 @@ customer_profile_ext = Table(
     "customer_profile_ext",
     metadata,
     Column("tenant_id", UUID(as_uuid=True), nullable=False, info=_TENANT_ID()),
-    Column("party_id", UUID(as_uuid=True), nullable=False, info=_PII("FK to mdm.party")),
+    Column("party_id", UUID(as_uuid=True), nullable=False, info=_INT("FK to mdm.party")),
     Column("customer_no", Text, nullable=False, info=_PII("Human-readable customer number")),
     Column(
         "delivery_instructions", Text, nullable=True, info=_CONF("Default delivery instructions")

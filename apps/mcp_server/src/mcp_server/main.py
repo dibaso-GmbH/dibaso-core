@@ -1,13 +1,20 @@
-"""MCP server: master-data and workflow tools over the deterministic core; tools return error dicts, never raise."""
+"""MCP server: master-data and workflow tools over the deterministic core; tools return error dicts, never raise.
+
+Every tool result passes the AI data clearance of plan 199: ``public_catalog.json`` names the column behind each output property.
+"""
 
 import contextlib
+import functools
 import json
+import logging
 import uuid
+from pathlib import Path
 from typing import Any
 
 import uvicorn
 from dibaso_collaboration.contracts import CommentCreateRequest
 from dibaso_collaboration.services import add_comment_with_event
+from dibaso_common.db import metadata as framework_metadata
 from dibaso_common.db.pool import create_pool, load_database_dsn
 from dibaso_common.db.rls import rls_connection
 from dibaso_common.error_messages import resolve_message
@@ -22,12 +29,14 @@ from dibaso_common.observability import (
     log_call,
     metrics_response,
 )
+from dibaso_common.security.clearance import clear, column_labels
 from dibaso_common.security.deps import get_security_context
 from dibaso_common.security.guardrails import enforce_safe_auth_configuration
 from dibaso_common.security.security_context import SecurityContext
 from dibaso_common.settings import get_bool, get_setting
 from dibaso_examples.master_data import create_or_merge_contact, force_create_contact, locate
 from dibaso_examples.rust_hooks import PlaceAliasResolverPy, get_contact_normalizer
+from dibaso_examples.sqlalchemy_models import metadata as example_metadata
 from dibaso_party.text import canonical_token, cologne_phonetic
 from dibaso_workflows import control as workflow_control
 from dibaso_workflows.contracts.statuses import TaskStatus
@@ -50,6 +59,14 @@ _transport_security = TransportSecuritySettings(
     allowed_origins=["http://127.0.0.1:*", "http://localhost:*", "http://[::1]:*"],
 )
 _pool = None
+_OUTPUT_SCHEMAS = {
+    entry["name"]: entry["output_schema"]
+    for entry in json.loads(
+        (Path(__file__).parents[2] / "public_catalog.json").read_text(encoding="utf-8")
+    )["tools"]
+}
+_LABELS = column_labels(framework_metadata, example_metadata)
+log = logging.getLogger("dibaso.mcp.clearance")
 
 
 async def _ctx_security(ctx: Context, access_token: str | None) -> SecurityContext:
@@ -60,6 +77,39 @@ async def _ctx_security(ctx: Context, access_token: str | None) -> SecurityConte
     if access_token and not (authorization or "").lower().startswith("bearer "):
         authorization = f"Bearer {access_token}"
     return await get_security_context(request, authorization=authorization)
+
+
+def tool(fn):
+    """Register ``fn`` as an MCP tool whose result is cleared for the calling client's zone."""
+
+    @functools.wraps(fn)
+    async def cleared_call(ctx: Context, *args: Any, **kwargs: Any) -> dict[str, Any]:
+        result = await fn(ctx, *args, **kwargs)
+        if "error_code" in result:
+            return result
+        sec = await _ctx_security(ctx, kwargs.get("access_token"))
+        client = sec.claims.get("azp")
+        local = client and client in get_setting("DIBASO_AI_LOCAL_MCP_CLIENTS", "").split(",")
+        zone = "LOCAL" if local else "EXTERNAL"
+        mode = get_setting("DIBASO_AI_CLEARANCE_MODE", "observe")
+        cleared, withheld = clear(result, _OUTPUT_SCHEMAS[fn.__name__], _LABELS, zone)
+        if not withheld:
+            return result
+        log.info(
+            "ai_clearance",
+            extra={
+                "event": "ai_clearance",
+                "payload": {
+                    "tool": fn.__name__,
+                    "zone": zone,
+                    "mode": mode,
+                    "withheld": sorted(withheld),
+                },
+            },
+        )
+        return cleared | {"withheld": sorted(withheld)} if mode == "enforce" else result
+
+    return mcp.tool()(log_call(fn.__name__)(cleared_call))
 
 
 def mcp_task_approval_enabled() -> bool:
@@ -91,8 +141,7 @@ def _parse_uuid(value: str, field: str, sec: SecurityContext) -> uuid.UUID | dic
         return _mcp_error("VALIDATION_INVALID_REQUEST", sec, detail=f"{field} must be a UUID")
 
 
-@mcp.tool()
-@log_call("check_inventory_levels")
+@tool
 async def check_inventory_levels(
     ctx: Context, item_id: str, access_token: str | None = None
 ) -> dict[str, Any]:
@@ -112,8 +161,7 @@ async def check_inventory_levels(
     }
 
 
-@mcp.tool()
-@log_call("generate_unpaid_invoice_report")
+@tool
 async def generate_unpaid_invoice_report(
     ctx: Context, access_token: str | None = None
 ) -> dict[str, Any]:
@@ -141,8 +189,7 @@ async def generate_unpaid_invoice_report(
     }
 
 
-@mcp.tool()
-@log_call("customer_search")
+@tool
 async def customer_search(
     ctx: Context, query: str, access_token: str | None = None
 ) -> dict[str, Any]:
@@ -194,8 +241,7 @@ async def customer_search(
     }
 
 
-@mcp.tool()
-@log_call("customer_preview_create")
+@tool
 async def customer_preview_create(
     ctx: Context,
     first_name: str,
@@ -250,8 +296,7 @@ async def customer_preview_create(
     }
 
 
-@mcp.tool()
-@log_call("customer_commit_create")
+@tool
 async def customer_commit_create(
     ctx: Context,
     first_name: str,
@@ -313,8 +358,7 @@ async def customer_commit_create(
     }
 
 
-@mcp.tool()
-@log_call("customer_resolve_duplicate")
+@tool
 async def customer_resolve_duplicate(
     ctx: Context,
     response_id: str,
@@ -377,8 +421,7 @@ async def customer_resolve_duplicate(
     }
 
 
-@mcp.tool()
-@log_call("start_workflow")
+@tool
 async def start_workflow(
     ctx: Context,
     slug: str,
@@ -414,8 +457,7 @@ async def start_workflow(
     }
 
 
-@mcp.tool()
-@log_call("get_workflow_status")
+@tool
 async def get_workflow_status(
     ctx: Context,
     run_id: str,
@@ -450,8 +492,7 @@ async def get_workflow_status(
     }
 
 
-@mcp.tool()
-@log_call("list_pending_approvals")
+@tool
 async def list_pending_approvals(
     ctx: Context,
     access_token: str | None = None,
@@ -476,8 +517,7 @@ async def list_pending_approvals(
     }
 
 
-@mcp.tool()
-@log_call("approve_task")
+@tool
 async def approve_task(
     ctx: Context,
     task_id: str,
@@ -518,8 +558,7 @@ async def approve_task(
         return _mcp_error_from(exc, sec, task_id=task_id)
 
 
-@mcp.tool()
-@log_call("rewind_run")
+@tool
 async def rewind_run(
     ctx: Context,
     run_id: str,
@@ -548,8 +587,7 @@ async def rewind_run(
         return _mcp_error_from(exc, sec, run_id=run_id)
 
 
-@mcp.tool()
-@log_call("add_workflow_comment")
+@tool
 async def add_workflow_comment(
     ctx: Context,
     run_id: str,

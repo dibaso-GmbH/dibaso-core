@@ -18,6 +18,11 @@ Guard rails and mandatory checks for changes to mcp_server — the Model Context
 ## Required outputs for non-trivial changes
 - update MCP tool docs and tests when tool shape changes: `docs/mcp/tool_catalog.md`
   **and** `apps/mcp_server/public_catalog.json`
+- register a tool with `@tool`, never `@mcp.tool()`: it clears the result for
+  the caller's zone
+- every output property in `public_catalog.json` carries `x-column` (the column
+  it comes from) or `x-classification`; without it the AI data clearance
+  withholds the value and `tests/test_mcp_clearance.py` fails
 - workflow tools must call `dibaso_workflows.control` / the launcher. Do not
   re-implement run, approval or rewind SQL in the MCP server.
 - return errors via `_mcp_error(...)` (`error_code` + localised `error`); never

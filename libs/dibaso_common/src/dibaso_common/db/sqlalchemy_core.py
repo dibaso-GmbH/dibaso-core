@@ -1072,7 +1072,7 @@ platform_environment_reference = Table(
         "value",
         Text,
         nullable=False,
-        info=_CONF("Reference value", visibility="OWNER_CONFIDENTIAL"),
+        info=_CONF("Reference value", visibility="OWNER_CONFIDENTIAL", masking="HIDE"),
     ),
     Column(
         "description",

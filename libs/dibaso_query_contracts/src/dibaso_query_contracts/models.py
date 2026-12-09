@@ -55,7 +55,7 @@ EXTERNAL_AI_LEVEL = {
     FieldClassification.PUBLIC: AiLevel.CLEAR,
     FieldClassification.INTERNAL: AiLevel.CLEAR,
     FieldClassification.PERSONAL: AiLevel.PLACEHOLDER,
-    FieldClassification.CONFIDENTIAL: AiLevel.NONE,
+    FieldClassification.CONFIDENTIAL: AiLevel.AGGREGATE,
     FieldClassification.FINANCIAL_SENSITIVE: AiLevel.AGGREGATE,
     FieldClassification.HR_SENSITIVE: AiLevel.NONE,
 }
