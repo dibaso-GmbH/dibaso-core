@@ -70,6 +70,8 @@ CREATE TABLE IF NOT EXISTS mdm.organization (
   FOREIGN KEY (tenant_id, party_id) REFERENCES mdm.party(tenant_id, party_id) ON DELETE CASCADE
 );
 
+CREATE INDEX IF NOT EXISTS idx_organization_name_key_trgm ON mdm.organization USING GIN (legal_name_key gin_trgm_ops);
+
 CREATE TABLE IF NOT EXISTS mdm.party_role (
   tenant_id uuid NOT NULL,
   party_id uuid NOT NULL,

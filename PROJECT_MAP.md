@@ -51,6 +51,7 @@ Auto-generated AST-derived index of every Python module. Run
 - **`0020_location_address_ref_checked_at.py`** — mdm.location.address_ref_checked_at (plan 192 P5)
 - **`0021_street_alias.py`** — mdm.street_alias: steward-approved street spellings per tenant (plan 192 P6)
 - **`0022_einvoice.py`** — einvoice.document and einvoice.event: the append-only e-invoice archive (plan 198 E1a)
+- **`0023_organization_name_trgm.py`** — Trigram index on mdm.organization.legal_name_key for supplier match candidates (plan 200 P2)
 - **`20260226_0001_add_notes_to_customer_profile_ext.py`** — add notes column to mdm.customer_profile_ext
 - **`20260226_0002_add_linkedin_profile_url_to_customer_profile_ext.py`** — add linkedin_profile_url column to mdm.customer_profile_ext
 - **`20260226_0003_create_party_bank_accounts_tables.py`** — create party bank accounts tables
@@ -362,7 +363,8 @@ Auto-generated AST-derived index of every Python module. Run
 ## `libs/dibaso_party/src/dibaso_party`
 
 - **`__init__.py`** — Party matching (plan 200): name keys and duplicate scoring shared by master data and e-invoices.
-- **`scoring.py`** — Duplicate-contact scoring: phonetic surname, given-name tokens and address, routed by extension thresholds.
+- **`organizations.py`** — Organizations in mdm: ranked match candidates for a name, VAT ID and address, and the creation of a new one with its role and location.
+- **`scoring.py`** — Duplicate scoring: persons by phonetic surname, given names and address; organizations by VAT ID, name key and address.
 - **`text.py`** — Name text keys: accents stripped, canonical upper-case tokens and the Cologne phonetic code.
 
 ## `libs/dibaso_query_catalog/src/dibaso_query_catalog`
@@ -585,6 +587,7 @@ Auto-generated AST-derived index of every Python module. Run
 - **`test_mcp_workflow_tools_integration.py`** — MCP workflow tools against real Postgres: same invariants as core_api REST, and the approve_task gate end to end.
 - **`test_metrics_endpoints.py`** — Every service app serves Prometheus metrics at /metrics.
 - **`test_migration_initdb_parity.py`** — Alembic head has one catalog on fresh and pre-0018 initdb volumes and after a downgrade round trip.
+- **`test_organization_candidates.py`** — Organization candidates from Postgres (plan 200 P2): trigram prefilter, VAT ID, one entry per party, and creation with role and shared location.
 - **`test_query_catalog_db.py`** — Query catalog against Postgres, called the way its callers call it.
 - **`test_request_context_headers.py`** — core_api stamps x-request-id and traceparent on /health and /metrics responses.
 - **`test_rls_isolation.py`** — Tenant isolation under RLS, connected as the non-superuser ``dibaso_app``.
@@ -715,6 +718,7 @@ Auto-generated AST-derived index of every Python module. Run
 - **`test_observability_operators.py`** — Tests for the structured-call logging operator.
 - **`test_observability_redaction.py`** — Defines: test_redacts_sensitive_fields
 - **`test_omnibar_service.py`** — OmnibarService with a stubbed pool: resolver registration, dispatch, search fallback, command logging, verb classifier.
+- **`test_organization_matching.py`** — Organization keys and scoring (plan 200 P2): legal forms, umlaut spellings, word order, VAT IDs and addresses.
 - **`test_ownership_prefix_registry.py`** — Plan 160 E1 — ownership prefix registry unit tests.
 - **`test_preview_required_mode.py`** — Unit tests for preview required-mode gating + evidence (plan 165 G2).
 - **`test_pseudo_locale.py`** — Unit tests for the en-XA QA pseudo-locale (plan 165 F0).

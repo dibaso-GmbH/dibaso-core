@@ -1,5 +1,6 @@
 """Name text keys: accents stripped, canonical upper-case tokens and the Cologne phonetic code."""
 
+import hashlib
 import re
 import unicodedata
 
@@ -71,3 +72,29 @@ def cologne_phonetic(name: str) -> str:
         result.append(str(code))
         prev_code = code
     return "".join(result) if result else "0"
+
+
+_UMLAUTS = str.maketrans({"ß": "ss", "ẞ": "SS"})
+_DROPPED = re.compile(
+    r"\b(?:GESELLSCHAFT MIT BESCHRANKTER HAFTUNG|AKTIENGESELLSCHAFT|AB|AG|AND|BV|CO|EK|ET|EV|GBR"
+    r"|GES|GMBH|HAFTUNGSBESCHRANKT|INC|KG|KGAA|LIMITED|LLC|LTD|MBH|OHG|PLC|SA|SAGL|SARL|SAS|SE|SPA"
+    r"|UG|UND)\b"
+)
+_SINGLE_LETTERS = re.compile(r"\b([A-Z]) (?=[A-Z]\b)")
+_GERMAN_VOWELS = re.compile(r"(A|O|U)E")
+
+
+def organization_key(name: str) -> str:
+    """Legal name without legal form, joiners and punctuation, German vowel spellings folded: 'Müller & Söhne GmbH & Co. KG' -> 'MULLER SOHNE'."""
+    text = _SINGLE_LETTERS.sub(r"\1", canonical_token(name.translate(_UMLAUTS)))
+    return " ".join(_DROPPED.sub(" ", _GERMAN_VOWELS.sub(r"\1", text)).split())
+
+
+def vat_key(vat_id: str | None) -> str:
+    """VAT ID as upper-case letters and digits only: 'de 123 456 789' -> 'DE123456789'."""
+    return re.sub(r"[^A-Z0-9]", "", (vat_id or "").upper())
+
+
+def address_hash(country: str, postcode: str, city: str, street_line: str) -> str:
+    """The contact normalizer's address hash over already normalized address parts."""
+    return hashlib.sha256(f"{country}|{postcode}|{city}|{street_line}".encode()).hexdigest()
