@@ -1,3 +1,4 @@
+<!-- User settings: profile, password reset and email change via the backend, preferences (locale cookie for SSR, en-XA is the QA pseudo-locale). -->
 <script lang="ts">
   import { onMount } from 'svelte';
   import { apiGet, apiPost } from '$lib/api/client';
@@ -45,14 +46,7 @@
         ui_density,
         notification_prefs: prefs
       }, 'PATCH');
-      // Persist the chosen locale to a cookie so SSR can pick it up on
-      // the next request, and switch the bundle immediately for this
-      // session.
-      try {
-        document.cookie = `dibaso_locale=${encodeURIComponent(locale_code)}; path=/; max-age=31536000; SameSite=Lax`;
-      } catch {
-        /* document may be undefined in tests */
-      }
+      document.cookie = `dibaso_locale=${encodeURIComponent(locale_code)}; path=/; max-age=31536000; SameSite=Lax`;
       await setLocale(locale_code);
       message = $t('page.settings.toast.preferences_saved');
     } catch (e) {
@@ -89,9 +83,8 @@
     message = '';
     error = '';
     try {
-      const result = await apiPost('/v1/me/settings/email-change/verify-status', {});
-      const status = result?.status ?? $t('common.unknown');
-      message = $t('page.settings.toast.email_status', { status });
+      const { status } = await apiPost('/v1/me/settings/email-change/verify-status', {});
+      message = $t(`page.settings.toast.email_status_${status}`);
     } catch (e) {
       error = e instanceof Error ? e.message : $t('page.settings.error.email_status');
     }
@@ -119,8 +112,8 @@
       <input type="email" data-testid="new-email" bind:value={new_email} placeholder={$t('page.settings.placeholder.new_email')} />
     </label>
     <div class="actions">
-      <button type="button" data-testid="btn-request-email-change" on:click={requestEmailChange}>{$t('page.settings.action.request_email_update')}</button>
-      <button type="button" data-testid="btn-check-email-status" on:click={checkEmailStatus}>{$t('page.settings.action.check_verification')}</button>
+      <button type="button" data-testid="btn-request-email-change" onclick={requestEmailChange}>{$t('page.settings.action.request_email_update')}</button>
+      <button type="button" data-testid="btn-check-email-status" onclick={checkEmailStatus}>{$t('page.settings.action.check_verification')}</button>
     </div>
   </section>
 
@@ -128,7 +121,7 @@
     <h2>{$t('page.settings.section.security')}</h2>
     <p>{$t('page.settings.security.notice')}</p>
     <div class="actions">
-      <button type="button" data-testid="btn-request-password-reset" on:click={requestPasswordReset}>{$t('page.settings.action.send_password_reset')}</button>
+      <button type="button" data-testid="btn-request-password-reset" onclick={requestPasswordReset}>{$t('page.settings.action.send_password_reset')}</button>
     </div>
   </section>
 
@@ -139,7 +132,6 @@
       <select bind:value={locale_code}>
         <option value="en-US">English (US)</option>
         <option value="de-DE">Deutsch (DE)</option>
-        <!-- Plan 165 F0: QA-only pseudo-locale for i18n coverage / layout overflow. -->
         <option value="en-XA">Pseudo (en-XA, QA)</option>
       </select>
     </label>
@@ -163,7 +155,7 @@
     </label>
 
     <div class="actions">
-      <button type="button" data-testid="btn-save-preferences" disabled={saving} on:click={savePreferences}>
+      <button type="button" data-testid="btn-save-preferences" disabled={saving} onclick={savePreferences}>
         {saving ? $t('page.settings.action.saving') : $t('page.settings.action.save_preferences')}
       </button>
     </div>
@@ -202,16 +194,6 @@
     padding: 0.55rem 0.8rem;
     font: inherit;
     font-weight: 600;
-  }
-  a {
-    display: inline-flex;
-    align-items: center;
-    border: 1px solid #94a3b8;
-    border-radius: 8px;
-    padding: 0.55rem 0.8rem;
-    color: #0f172a;
-    text-decoration: none;
-    background: #f8fafc;
   }
   .error { color: #b42318; }
   .ok { color: #047857; }

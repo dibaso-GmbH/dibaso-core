@@ -1,6 +1,8 @@
+<!-- Annotation sidebar for one resource URN: lists annotations and adds whole-resource, quote or position annotations. -->
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { t } from '$lib/stores/i18n';
+  import { formatDateTime } from '@dibaso/formatting';
+  import { locale, t } from '$lib/stores/i18n';
   import {
     createAnnotation,
     getAnnotations,
@@ -9,7 +11,6 @@
     type AnnotationRequest,
   } from '$lib/collaboration/annotations';
 
-  /** The resource URN to show annotations for. */
   export let resourceUrn: string;
 
   let annotations: AnnotationResponse[] = [];
@@ -63,7 +64,7 @@
           {#if ann.body_markdown}
             <p class="body">{ann.body_markdown}</p>
           {/if}
-          <span class="meta">{new Date(ann.created_at).toLocaleString()}</span>
+          <span class="meta">{formatDateTime(ann.created_at, $locale)}</span>
         </li>
       {/each}
     </ul>

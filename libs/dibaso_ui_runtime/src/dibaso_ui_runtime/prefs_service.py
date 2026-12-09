@@ -1,15 +1,4 @@
-"""Sparse-override user preferences service.
-
-Storage model: ``ui.user_view_preference.payload`` holds ONLY the diff
-between the role-profile default and the user's override. An empty diff
-means the row is deleted (so DB never holds empty ``{}`` rows after
-reset). The runtime always returns the *effective* (merged) preferences
-to the client.
-
-See _devel/010_execution_plan.yaml DR02.
-"""
-
-from __future__ import annotations
+"""Per-user view preferences, stored sparsely: ``ui.user_view_preference`` holds only the diff to the role-profile defaults and no row when there is none; reads return the merged result."""
 
 import json
 from typing import Any
@@ -20,62 +9,40 @@ from dibaso_common.observability import log_call
 from dibaso_common.optional_deps import asyncpg
 from dibaso_common.security.security_context import SecurityContext
 
-__all__ = [
-    "compute_sparse_diff",
-    "merge_with_defaults",
-    "PreferencesService",
-]
+_DELETE_SQL = "DELETE FROM ui.user_view_preference WHERE entity_key = $1 AND view_key = $2"
 
 
 def compute_sparse_diff(payload: dict[str, Any], defaults: dict[str, Any]) -> dict[str, Any]:
-    """Return the keys/values from *payload* that differ from *defaults*.
-
-    Top-level comparison only. Containers (lists, dicts) are compared by
-    value equality.
-    """
-    diff: dict[str, Any] = {}
-    for key, value in payload.items():
-        if defaults.get(key) != value:
-            diff[key] = value
-    return diff
+    return {k: v for k, v in payload.items() if defaults.get(k) != v}
 
 
 def merge_with_defaults(diff: dict[str, Any], defaults: dict[str, Any]) -> dict[str, Any]:
-    merged = dict(defaults)
-    merged.update(diff)
-    return merged
+    return defaults | diff
+
+
+def _effective(diff: dict[str, Any], defaults: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "preferences": merge_with_defaults(diff, defaults),
+        "meta": {"hasOverride": bool(diff), "source": "user" if diff else "defaults"},
+    }
 
 
 class PreferencesService:
-    """CRUD wrapper around ``ui.user_view_preference``."""
-
     def __init__(self, pool: asyncpg.Pool) -> None:
         self._pool = pool
 
     @log_call("get")
     async def get(
-        self,
-        ctx: SecurityContext,
-        entity: str,
-        view_key: str,
-        defaults: dict[str, Any],
+        self, ctx: SecurityContext, entity: str, view_key: str, defaults: dict[str, Any]
     ) -> dict[str, Any]:
         async with rls_connection(self._pool, ctx) as conn:
-            row = await conn.fetchrow(
-                """
-                SELECT payload FROM ui.user_view_preference
-                WHERE entity_key = $1 AND view_key = $2
-                """,
+            payload = await conn.fetchval(
+                "SELECT payload FROM ui.user_view_preference WHERE entity_key = $1 AND view_key = $2",
                 entity,
                 view_key,
             )
-        diff = (row and json.loads(row["payload"])) or {}
-        if not isinstance(diff, dict):
-            diff = {}
-        return {
-            "preferences": merge_with_defaults(diff, defaults),
-            "meta": {"hasOverride": bool(diff), "source": "user" if diff else "defaults"},
-        }
+        diff = json.loads(payload) if payload else {}
+        return _effective(diff if isinstance(diff, dict) else {}, defaults)
 
     @log_call("put")
     async def put(
@@ -90,16 +57,7 @@ class PreferencesService:
             raise AppError("PREFS_PAYLOAD_INVALID")
         diff = compute_sparse_diff(payload, defaults)
         async with rls_connection(self._pool, ctx) as conn:
-            if not diff:
-                await conn.execute(
-                    """
-                    DELETE FROM ui.user_view_preference
-                    WHERE entity_key = $1 AND view_key = $2
-                    """,
-                    entity,
-                    view_key,
-                )
-            else:
+            if diff:
                 await conn.execute(
                     """
                     INSERT INTO ui.user_view_preference
@@ -113,24 +71,11 @@ class PreferencesService:
                     view_key,
                     json.dumps(diff),
                 )
-        return {
-            "preferences": merge_with_defaults(diff, defaults),
-            "meta": {"hasOverride": bool(diff), "source": "user" if diff else "defaults"},
-        }
+            else:
+                await conn.execute(_DELETE_SQL, entity, view_key)
+        return _effective(diff, defaults)
 
     @log_call("delete")
-    async def delete(
-        self,
-        ctx: SecurityContext,
-        entity: str,
-        view_key: str,
-    ) -> None:
+    async def delete(self, ctx: SecurityContext, entity: str, view_key: str) -> None:
         async with rls_connection(self._pool, ctx) as conn:
-            await conn.execute(
-                """
-                DELETE FROM ui.user_view_preference
-                WHERE entity_key = $1 AND view_key = $2
-                """,
-                entity,
-                view_key,
-            )
+            await conn.execute(_DELETE_SQL, entity, view_key)

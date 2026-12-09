@@ -6150,77 +6150,6 @@
   {
     "type": "function",
     "function": {
-      "name": "doc_enforcer__dibaso_ui_runtime__models__RecordResponse",
-      "description": "[Data Model \u2014 3 fields]",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "record": {
-            "type": "object",
-            "description": "Type: dict[str, Any]"
-          },
-          "etag": {
-            "type": "string",
-            "description": "Type: str"
-          },
-          "evaluatedConditions": {
-            "type": "object",
-            "additionalProperties": {
-              "type": "boolean"
-            },
-            "description": "Type: dict[str, bool]"
-          }
-        },
-        "required": [
-          "record"
-        ]
-      }
-    },
-    "metadata": {
-      "implementation_status": "implemented",
-      "phase_status": "phase_implemented",
-      "scope": "public_framework",
-      "confidence": "high",
-      "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/models.py",
-      "line_number": "27",
-      "kind": "pydantic_model"
-    }
-  },
-  {
-    "type": "function",
-    "function": {
-      "name": "doc_enforcer__dibaso_ui_runtime__models__PreferencesResponse",
-      "description": "[Data Model \u2014 2 fields]",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "preferences": {
-            "type": "object",
-            "description": "Type: dict[str, Any]"
-          },
-          "meta": {
-            "type": "object",
-            "description": "Type: dict[str, Any]"
-          }
-        },
-        "required": [
-          "preferences"
-        ]
-      }
-    },
-    "metadata": {
-      "implementation_status": "implemented",
-      "phase_status": "phase_implemented",
-      "scope": "public_framework",
-      "confidence": "high",
-      "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/models.py",
-      "line_number": "35",
-      "kind": "pydantic_model"
-    }
-  },
-  {
-    "type": "function",
-    "function": {
       "name": "doc_enforcer__dibaso_ui_runtime__models__PreferencesPutPayload",
       "description": "[Data Model \u2014 1 fields]",
       "parameters": {
@@ -6242,45 +6171,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/models.py",
-      "line_number": "40",
-      "kind": "pydantic_model"
-    }
-  },
-  {
-    "type": "function",
-    "function": {
-      "name": "doc_enforcer__dibaso_ui_runtime__models__CaptchaIssued",
-      "description": "[Data Model \u2014 3 fields]",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "challenge_id": {
-            "type": "string",
-            "description": "Type: str"
-          },
-          "question": {
-            "type": "string",
-            "description": "Type: str"
-          },
-          "expires_at": {
-            "type": "string",
-            "description": "Type: str"
-          }
-        },
-        "required": [
-          "challenge_id",
-          "question",
-          "expires_at"
-        ]
-      }
-    },
-    "metadata": {
-      "implementation_status": "implemented",
-      "phase_status": "phase_implemented",
-      "scope": "public_framework",
-      "confidence": "high",
-      "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/models.py",
-      "line_number": "44",
+      "line_number": "8",
       "kind": "pydantic_model"
     }
   },
@@ -6313,54 +6204,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/models.py",
-      "line_number": "50",
-      "kind": "pydantic_model"
-    }
-  },
-  {
-    "type": "function",
-    "function": {
-      "name": "doc_enforcer__dibaso_ui_runtime__models__AliasResolved",
-      "description": "[Data Model \u2014 4 fields]",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "entity": {
-            "type": "string",
-            "description": "Type: str"
-          },
-          "alias_kind": {
-            "type": "string",
-            "enum": [
-              "pk",
-              "business_key"
-            ],
-            "description": "Type: Literal['pk', 'business_key']"
-          },
-          "old_value": {
-            "type": "string",
-            "description": "Type: str"
-          },
-          "new_value": {
-            "type": "string",
-            "description": "Type: str"
-          }
-        },
-        "required": [
-          "entity",
-          "alias_kind",
-          "old_value",
-          "new_value"
-        ]
-      }
-    },
-    "metadata": {
-      "implementation_status": "implemented",
-      "phase_status": "phase_implemented",
-      "scope": "public_framework",
-      "confidence": "high",
-      "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/models.py",
-      "line_number": "55",
+      "line_number": "12",
       "kind": "pydantic_model"
     }
   },
@@ -6391,7 +6235,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/models.py",
-      "line_number": "62",
+      "line_number": "17",
       "kind": "pydantic_model"
     }
   },
@@ -6430,7 +6274,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/models.py",
-      "line_number": "66",
+      "line_number": "21",
       "kind": "pydantic_model"
     }
   },
@@ -6463,7 +6307,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/models.py",
-      "line_number": "72",
+      "line_number": "27",
       "kind": "pydantic_model"
     }
   },
@@ -6501,7 +6345,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/models.py",
-      "line_number": "77",
+      "line_number": "32",
       "kind": "pydantic_model"
     }
   },
@@ -6529,7 +6373,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/omnibar_router.py",
-      "line_number": "16",
+      "line_number": "12",
       "kind": "pydantic_model"
     }
   },
@@ -6562,7 +6406,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/omnibar_router.py",
-      "line_number": "27",
+      "line_number": "23",
       "kind": "fastapi_route"
     }
   },
@@ -6583,7 +6427,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/omnibar_router.py",
-      "line_number": "36",
+      "line_number": "32",
       "kind": "fastapi_route"
     }
   },
@@ -6611,7 +6455,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/omnibar_router.py",
-      "line_number": "43",
+      "line_number": "39",
       "kind": "fastapi_route"
     }
   },
@@ -6639,7 +6483,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py",
-      "line_number": "86",
+      "line_number": "65",
       "kind": "fastapi_route"
     }
   },
@@ -6672,7 +6516,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py",
-      "line_number": "96",
+      "line_number": "75",
       "kind": "fastapi_route"
     }
   },
@@ -6705,7 +6549,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py",
-      "line_number": "107",
+      "line_number": "86",
       "kind": "fastapi_route"
     }
   },
@@ -6738,7 +6582,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py",
-      "line_number": "127",
+      "line_number": "106",
       "kind": "fastapi_route"
     }
   },
@@ -6771,7 +6615,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py",
-      "line_number": "154",
+      "line_number": "130",
       "kind": "fastapi_route"
     }
   },
@@ -6809,7 +6653,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py",
-      "line_number": "165",
+      "line_number": "141",
       "kind": "fastapi_route"
     }
   },
@@ -6842,7 +6686,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py",
-      "line_number": "179",
+      "line_number": "155",
       "kind": "fastapi_route"
     }
   },
@@ -6875,7 +6719,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py",
-      "line_number": "194",
+      "line_number": "167",
       "kind": "fastapi_route"
     }
   },
@@ -6908,7 +6752,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py",
-      "line_number": "205",
+      "line_number": "178",
       "kind": "fastapi_route"
     }
   },
@@ -6941,7 +6785,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py",
-      "line_number": "229",
+      "line_number": "202",
       "kind": "fastapi_route"
     }
   },
@@ -6984,7 +6828,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py",
-      "line_number": "244",
+      "line_number": "217",
       "kind": "fastapi_route"
     }
   },
@@ -7017,7 +6861,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py",
-      "line_number": "266",
+      "line_number": "236",
       "kind": "fastapi_route"
     }
   },
@@ -7065,7 +6909,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py",
-      "line_number": "285",
+      "line_number": "255",
       "kind": "fastapi_route"
     }
   },
@@ -7098,7 +6942,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py",
-      "line_number": "315",
+      "line_number": "282",
       "kind": "fastapi_route"
     }
   },
@@ -7136,7 +6980,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py",
-      "line_number": "350",
+      "line_number": "311",
       "kind": "fastapi_route"
     }
   },
@@ -7174,7 +7018,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py",
-      "line_number": "368",
+      "line_number": "327",
       "kind": "fastapi_route"
     }
   },
@@ -7195,7 +7039,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py",
-      "line_number": "390",
+      "line_number": "346",
       "kind": "fastapi_route"
     }
   },
@@ -7228,7 +7072,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py",
-      "line_number": "402",
+      "line_number": "358",
       "kind": "fastapi_route"
     }
   },
@@ -7236,7 +7080,7 @@
     "type": "function",
     "function": {
       "name": "doc_enforcer__dibaso_ui_runtime__router__get_ui_labels",
-      "description": "Return the merged UI label catalog for ``locale``. [GET /labels/{locale}]",
+      "description": "Merged labels for ``locale``; ``scope`` is a key prefix except ``active`` (full catalog plus snapshot id). [GET /labels/{locale}]",
       "parameters": {
         "type": "object",
         "properties": {
@@ -7276,7 +7120,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py",
-      "line_number": "418",
+      "line_number": "371",
       "kind": "fastapi_route"
     }
   },
@@ -7284,7 +7128,7 @@
     "type": "function",
     "function": {
       "name": "doc_enforcer__dibaso_ui_runtime__router__post_i18n_miss",
-      "description": "Record frontend i18n missing-key events. [POST /telemetry/i18n-miss]",
+      "description": "[POST /telemetry/i18n-miss]",
       "parameters": {
         "type": "object",
         "properties": {
@@ -7305,9 +7149,9 @@
       "implementation_status": "implemented",
       "phase_status": "phase_implemented",
       "scope": "public_framework",
-      "confidence": "high",
+      "confidence": "medium",
       "source_file": "libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py",
-      "line_number": "511",
+      "line_number": "413",
       "kind": "fastapi_route"
     }
   },
@@ -8431,7 +8275,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_rust_bindings/src/lib.rs",
-      "line_number": "12",
+      "line_number": "15",
       "kind": "rust_pyfunction"
     }
   },
@@ -8459,7 +8303,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_rust_bindings/src/lib.rs",
-      "line_number": "79",
+      "line_number": "114",
       "kind": "rust_pyfunction"
     }
   },
@@ -8487,7 +8331,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_rust_bindings/src/lib.rs",
-      "line_number": "84",
+      "line_number": "119",
       "kind": "rust_pyfunction"
     }
   },
@@ -8515,7 +8359,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_rust_bindings/src/lib.rs",
-      "line_number": "89",
+      "line_number": "124",
       "kind": "rust_pyfunction"
     }
   },
@@ -8548,7 +8392,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_rust_bindings/src/lib.rs",
-      "line_number": "94",
+      "line_number": "129",
       "kind": "rust_pyfunction"
     }
   },
@@ -8581,7 +8425,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_rust_bindings/src/lib.rs",
-      "line_number": "100",
+      "line_number": "134",
       "kind": "rust_pyfunction"
     }
   },
@@ -8614,7 +8458,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_rust_bindings/src/lib.rs",
-      "line_number": "105",
+      "line_number": "139",
       "kind": "rust_pyfunction"
     }
   },
@@ -8647,7 +8491,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_rust_bindings/src/lib.rs",
-      "line_number": "110",
+      "line_number": "144",
       "kind": "rust_pyfunction"
     }
   },
@@ -8685,7 +8529,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_rust_bindings/src/lib.rs",
-      "line_number": "115",
+      "line_number": "149",
       "kind": "rust_pyfunction"
     }
   },
@@ -8728,7 +8572,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_rust_bindings/src/lib.rs",
-      "line_number": "120",
+      "line_number": "154",
       "kind": "rust_pyfunction"
     }
   },
@@ -8756,7 +8600,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_rust_bindings/src/lib.rs",
-      "line_number": "126",
+      "line_number": "164",
       "kind": "rust_pyfunction"
     }
   },
@@ -8784,7 +8628,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_rust_bindings/src/lib.rs",
-      "line_number": "132",
+      "line_number": "169",
       "kind": "rust_pyfunction"
     }
   },
@@ -8832,7 +8676,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_rust_bindings/src/lib.rs",
-      "line_number": "139",
+      "line_number": "175",
       "kind": "rust_pyfunction"
     }
   },
@@ -8860,7 +8704,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "libs/dibaso_rust_bindings/src/lib.rs",
-      "line_number": "175",
+      "line_number": "212",
       "kind": "rust_pyfunction"
     }
   },

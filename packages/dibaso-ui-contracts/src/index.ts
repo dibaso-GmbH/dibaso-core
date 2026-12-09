@@ -1,10 +1,7 @@
+// Zod contracts for the UI metadata API (entity schemas, list/card views, delete preview, preferences, omnibar); the backend stays authoritative.
+
 import { z } from 'zod';
 
-/**
- * Validation rule for FieldSchema.validation.
- * See _devel/010_execution_plan.yaml DR06 for precedence rules.
- * Backend is authoritative. Frontend uses these as UX hints only.
- */
 export const FieldValidationRule = z.object({
   kind: z.enum(['regex','minLength','maxLength','min','max','enum']),
   value: z.unknown(),
@@ -26,14 +23,12 @@ export const FieldSchema = z.object({
   filterable: z.boolean().default(false),
   portalVisibility: z.enum(['internal','customer','vendor','none']).optional(),
   importance: z.enum(['primary','secondary','extended']).optional(),
-  // P0 additive (021):
   computedFrom: z.array(z.string()).optional(),
   dependsOn: z.array(z.string()).optional(),
-  condition: z.string().optional(),               // CEL; server-evaluated only
-  defaultValue: z.unknown().optional(),           // new-record initialisation
+  condition: z.string().optional(),
+  defaultValue: z.unknown().optional(),
   formatHint: z.enum(['plain','email','phone','url','postal','currency','percent']).optional(),
   validation: z.object({ rules: z.array(FieldValidationRule) }).optional(),
-  // P0 additive (022 — multilingual labels):
   labelKey: z.string().optional()
 });
 export type FieldSchema = z.infer<typeof FieldSchema>;
@@ -50,11 +45,9 @@ export const EntitySchema = z.object({
     cardinality: z.enum(['one','many']),
     via: z.string().optional()
   })).default([]),
-  // P0 additive (021):
   businessKeyField: z.string().optional(),
   pkRenameEnabled: z.boolean().default(false),
   cardViewKey: z.string().default('default'),
-  // P0 additive (022 — delete + cascade + multilingual labels):
   titleKey: z.string().optional(),
   titlePluralKey: z.string().optional(),
   deleteEnabled: z.boolean().default(false),
@@ -62,10 +55,6 @@ export const EntitySchema = z.object({
 });
 export type EntitySchema = z.infer<typeof EntitySchema>;
 
-/**
- * Cascade descriptors for the generic delete preview.
- * See _devel/020_delete_cascade_plan.yaml section 3.
- */
 export const CascadeKind = z.enum(['cascade','detach','blocker','history_preserved']);
 export type CascadeKind = z.infer<typeof CascadeKind>;
 
@@ -137,8 +126,6 @@ export const ListColumnSchema = z.object({
   formatter: z.string().optional(),
   editable: z.boolean().optional(),
   conditionalFormatting: z.array(FormattingRule).optional(),
-  // E4 additive (160 — key-first labels): when present, the UI resolves the
-  // header text from the i18n catalog and `headerName` is the fallback.
   headerKey: z.string().optional()
 });
 export type ListColumnSchema = z.infer<typeof ListColumnSchema>;
@@ -167,7 +154,6 @@ export type ComponentSchema = z.infer<typeof ComponentSchema>;
 export const SectionSchema = z.object({
   key: z.string(),
   title: z.string(),
-  // E4 additive (160 — key-first labels):
   titleKey: z.string().optional(),
   kind: z.enum(['section','accordion']).default('section'),
   importance: z.enum(['primary','secondary','extended']).default('primary'),
@@ -179,11 +165,8 @@ export type SectionSchema = z.infer<typeof SectionSchema>;
 export const TabSchema = z.object({
   key: z.string(),
   title: z.string(),
-  // E4 additive (160 — key-first labels):
   titleKey: z.string().optional(),
   sections: z.array(SectionSchema).default([]),
-  // 162 R1 additive — extension ui_diffs may contribute tab-level components
-  // (e.g. inline_grid / relation_summary) without an enclosing section.
   components: z.array(ComponentSchema).optional()
 });
 export type TabSchema = z.infer<typeof TabSchema>;
@@ -245,26 +228,3 @@ export const OmnibarResolution = z.object({
 });
 export type OmnibarResolution = z.infer<typeof OmnibarResolution>;
 
-export const OmnibarExecuteResponse = z.object({
-  mode: z.enum(['navigate','report','chat','hitl','noop']),
-  payload: z.unknown().optional()
-});
-export type OmnibarExecuteResponse = z.infer<typeof OmnibarExecuteResponse>;
-
-export const OmnibarHistoryEntry = z.object({
-  log_id: z.string(),
-  created_at: z.string(),
-  original_query: z.string(),
-  refined_query: z.string().nullable().optional(),
-  query_parameters: z.unknown().optional(),
-  query_response_references: z.unknown().optional()
-});
-export type OmnibarHistoryEntry = z.infer<typeof OmnibarHistoryEntry>;
-
-export const OmnibarHistoryResponse = z.object({
-  rows: z.array(OmnibarHistoryEntry),
-  total: z.number(),
-  limit: z.number(),
-  offset: z.number()
-});
-export type OmnibarHistoryResponse = z.infer<typeof OmnibarHistoryResponse>;

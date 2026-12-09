@@ -1,12 +1,6 @@
-import { test, expect } from '@playwright/test';
+// /settings with the backend mocked at the network boundary: identity actions go through the backend, no Keycloak handoff.
 
-/**
- * E2E coverage for /settings — verifies the user settings UI delegates all
- * identity-provider actions to the backend (no Keycloak URL handoff).
- *
- * These tests mock the backend API at the network boundary so they do not
- * require a running core_api instance or Keycloak.
- */
+import { test, expect } from '@playwright/test';
 
 const SETTINGS_FIXTURE = {
   tenant_id: '00000000-0000-0000-0000-000000000001',
@@ -102,11 +96,9 @@ test.describe('/settings — security-hardened identity flows', () => {
     await installApiMocks(page);
     await page.goto('/settings');
 
-    // Wait for the profile section to render (covers slow first paint).
     await expect(page.getByTestId('settings-profile')).toBeVisible();
     await expect(page.getByTestId('settings-security')).toBeVisible();
 
-    // No legacy "Open Keycloak Account" link and no popup-style targets.
     await expect(page.locator('a[target="_blank"]')).toHaveCount(0);
     const html = await page.content();
     expect(html).not.toContain('window.open');

@@ -63,13 +63,7 @@ docker compose -f compose/docker-compose.yml \
    ```bash
    scripts/generate_local_tls.sh
    ```
-   This creates per-subdomain certificates in `secrets/tls/local/`.
-   Alternatively, generate a single wildcard certificate:
-   ```bash
-   mkcert -cert-file secrets/tls/local/dibaso.test.crt \
-          -key-file secrets/tls/local/dibaso.test.key \
-          '*.dibaso.test' dibaso.test
-   ```
+   This creates the wildcard certificate `secrets/tls/local/dibaso.test.crt` (`*.dibaso.test`) that Caddy loads.
 3. **Add /etc/hosts entries:**
    ```
    127.0.0.1  app.dibaso.test api.dibaso.test agent.dibaso.test auth.dibaso.test mcp.dibaso.test knowledge.dibaso.test

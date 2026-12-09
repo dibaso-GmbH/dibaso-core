@@ -1,52 +1,27 @@
-<!--
-  dirtyState — generic edit-form helper (plan 100 P4)
-
-  Warns before navigation (or before a view-pref change that discards
-  unsaved input) when the form has unsaved changes.
-
-  Usage:
-    import { useDirtyGuard } from '$lib/ui/dirty_state';
-    const { dirty, markDirty, markClean } = useDirtyGuard();
-
-    <input oninput={markDirty} ... />
-    <button onclick={() => { save(); markClean(); }}>Save</button>
-
-  Wires browser-level beforeunload + SvelteKit beforeNavigate.
-  DOM hook: a hidden marker element with data-testid="dirty-state-marker"
-  data-dirty="true|false" so Playwright tests can observe state changes.
--->
+<!-- Unsaved-changes guard: useDirtyGuard() asks before navigation and page unload while a form is dirty; the component renders a hidden data-dirty marker for tests. -->
 <script lang="ts" module>
+  import { onMount } from 'svelte';
+  import { get } from 'svelte/store';
   import { beforeNavigate } from '$app/navigation';
-  import { onDestroy, onMount } from 'svelte';
-  import { tSync } from '$lib/ui/i18n';
+  import { t } from '$lib/stores/i18n';
 
   export function useDirtyGuard() {
     let dirty = $state(false);
-
-    function markDirty() { dirty = true; }
-    function markClean() { dirty = false; }
-    function isDirty() { return dirty; }
-
-    const beforeUnload = (e: BeforeUnloadEvent) => {
-      if (dirty) {
-        e.preventDefault();
-        // Modern browsers ignore the string but require returnValue to be set.
-        e.returnValue = '';
-      }
-    };
-
+    beforeNavigate(({ cancel }) => {
+      if (dirty && !confirm(get(t)('ui.dirty.discard_prompt'))) cancel();
+    });
     onMount(() => {
-      window.addEventListener('beforeunload', beforeUnload);
-      beforeNavigate(({ cancel }) => {
-        // i18n-ignore: confirm() prompt — translated via tSync at module load when integrated
-        if (dirty && !confirm(tSync('en', 'ui.dirty.discard_prompt'))) cancel();
-      });
+      const onBeforeUnload = (e: BeforeUnloadEvent) => dirty && e.preventDefault();
+      window.addEventListener('beforeunload', onBeforeUnload);
+      return () => window.removeEventListener('beforeunload', onBeforeUnload);
     });
-    onDestroy(() => {
-      try { window.removeEventListener('beforeunload', beforeUnload); } catch { /* SSR */ }
-    });
-
-    return { get dirty() { return dirty; }, markDirty, markClean, isDirty };
+    return {
+      get dirty() {
+        return dirty;
+      },
+      markDirty: () => (dirty = true),
+      markClean: () => (dirty = false)
+    };
   }
 </script>
 

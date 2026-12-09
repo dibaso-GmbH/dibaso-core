@@ -9,8 +9,6 @@ suppressions per rule, and writes the GitHub job summary. Findings never fail th
 a missing or unreadable expected report does. --update-baseline stores the current set.
 """
 
-from __future__ import annotations
-
 import argparse
 import hashlib
 import json

@@ -18,6 +18,7 @@ import contextlib
 from typing import Any
 
 import pytest
+from dibaso_common.errors import AppError
 from dibaso_ui_runtime import (
     DeleteEntityRegistration,
     DeleteService,
@@ -82,7 +83,7 @@ def patched_delete(monkeypatch):
     async def fake_notif(pool, ctx, **kwargs):
         notif_calls.append(kwargs)
 
-    async def fake_discover(*, ctx, conn, principal_table, pk_values, pk_column):
+    async def fake_discover(*, conn, principal_table, pk_values, pk_column):
         return [], {
             "autoDelete": 0,
             "detach": 0,
@@ -220,3 +221,68 @@ def test_invalid_delete_mode_rejected() -> None:
         read_records=_read_records,
     )
     assert reg.delete_mode == "archive"  # field accepts string; validated at commit-time
+
+
+@pytest.mark.asyncio
+async def test_preview_token_of_another_entity_is_rejected(patched_delete) -> None:
+    pk = "dddddddd-dddd-dddd-dddd-dddddddddddd"
+    svc = DeleteService(token_store=PreviewTokenStore(), pool=_FakeConn())
+    vendor, customer = (
+        DeleteEntityRegistration(
+            entity_key=key, principal_table="mdm.party", read_records=_read_records
+        )
+        for key in ("vendor", "customer")
+    )
+    preview = await svc.preview(
+        ctx=_Ctx(), registration=vendor, pk_values=[pk], confirmation_text="Vendor"
+    )
+    with pytest.raises(AppError) as exc:
+        await svc.commit(
+            ctx=_Ctx(),
+            registration=customer,
+            pk_values=[pk],
+            if_match_etags=["etag-x"],
+            preview_token=preview.preview_token,
+            confirmation_text="Customer",
+            expected_confirmation_text="Customer",
+        )
+    assert exc.value.code == "ENTITY_DELETE_PREVIEW_DIVERGED"
+
+
+def test_issue_purges_expired_preview_tokens() -> None:
+    tokens = PreviewTokenStore(ttl_seconds=-1)
+    first, _ = tokens.issue(entity_key="customer", pk_values=["a"], impact_signature="")
+    tokens.issue(entity_key="customer", pk_values=["b"], impact_signature="")
+    assert first not in tokens._items
+
+
+@pytest.mark.asyncio
+async def test_delete_error_messages_fill_their_placeholders(patched_delete, monkeypatch) -> None:
+    import dibaso_ui_runtime.delete_service as ds
+
+    async def blocked(**_kwargs):
+        node = ds.CascadeNode("mdm.contract", "entity.contract.title_plural", "blocker", 3)
+        return [node], {"autoDelete": 0, "detach": 0, "blockers": 3, "historyPreserved": 0}
+
+    reg = DeleteEntityRegistration(
+        entity_key="customer", principal_table="mdm.party", read_records=_read_records
+    )
+    svc = DeleteService(token_store=PreviewTokenStore(), pool=_FakeConn())
+    with pytest.raises(AppError) as empty:
+        await svc.preview(ctx=_Ctx(), registration=reg, pk_values=[], confirmation_text="C")
+    preview = await svc.preview(
+        ctx=_Ctx(), registration=reg, pk_values=["p"], confirmation_text="C"
+    )
+    monkeypatch.setattr(ds, "discover_cascade", blocked)
+    with pytest.raises(AppError) as fk:
+        await svc.commit(
+            ctx=_Ctx(),
+            registration=reg,
+            pk_values=["p"],
+            if_match_etags=["etag-x"],
+            preview_token=preview.preview_token,
+            confirmation_text="C",
+            expected_confirmation_text="C",
+        )
+    assert empty.value.message == "Entity 'customer' does not support delete."
+    assert fk.value.message == "Delete blocked by 3 row(s) in 'mdm.contract'."

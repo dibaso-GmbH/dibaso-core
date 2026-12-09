@@ -1,10 +1,4 @@
-"""ui.entity_identifier_alias CRUD + lookup.
-
-Preserves old PK / business-key lookups after a rename without mutating
-history tables (audit.event_log / collab.notification_event).
-"""
-
-from __future__ import annotations
+"""``ui.entity_identifier_alias``: old PK / business-key values stay resolvable after a rename without rewriting append-only history."""
 
 from typing import Literal
 
@@ -12,10 +6,6 @@ from dibaso_common.db.rls import rls_connection
 from dibaso_common.observability import log_call
 from dibaso_common.optional_deps import asyncpg
 from dibaso_common.security.security_context import SecurityContext
-
-__all__ = ["AliasService", "AliasKind"]
-
-AliasKind = Literal["pk", "business_key"]
 
 
 class AliasService:
@@ -28,7 +18,7 @@ class AliasService:
         ctx: SecurityContext,
         *,
         entity: str,
-        alias_kind: AliasKind,
+        alias_kind: Literal["pk", "business_key"],
         old_value: str,
         new_value: str,
     ) -> None:
@@ -49,11 +39,7 @@ class AliasService:
 
     @log_call("resolve")
     async def resolve(
-        self,
-        ctx: SecurityContext,
-        *,
-        entity: str,
-        old_value: str,
+        self, ctx: SecurityContext, *, entity: str, old_value: str
     ) -> dict[str, str] | None:
         async with rls_connection(self._pool, ctx) as conn:
             row = await conn.fetchrow(

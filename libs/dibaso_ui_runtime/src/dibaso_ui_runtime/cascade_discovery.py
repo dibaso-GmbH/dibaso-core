@@ -1,98 +1,68 @@
-"""Cascade discovery for generic entity delete (P1 implementation).
+"""Delete cascade discovery: FK children from pg_constraint plus append-only history rows, reported and never mutated; a history table the schema lacks counts as zero."""
 
-Discovers what depends on the row(s) targeted for deletion:
-
-1. Real FK children via ``pg_constraint`` (with confdeltype partition into
-   ``cascade`` / ``detach`` / ``blocker``).
-2. Plugin-declared logical cascades (object-store files, derived caches, …).
-3. Append-only history references — always reported as ``history_preserved``
-   and NEVER mutated.
-
-All counts are RLS-bound via ``rls_connection(pool, ctx)``.
-
-See ``_devel/020_delete_cascade_plan.yaml`` sections 7 + 8.
-"""
-
-from __future__ import annotations
-
-from collections.abc import Awaitable, Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any, Literal
 
 from dibaso_common.db.sql import quote_ident
 from dibaso_common.errors import AppError
 from dibaso_common.observability import log_call
 
-__all__ = [
-    "CascadeKind",
-    "CascadeNode",
-    "CascadeDeclaration",
-    "discover_cascade",
-]
-
 CascadeKind = Literal["cascade", "detach", "blocker", "history_preserved"]
 
-# pg_constraint.confdeltype mapping
-_CONFDELTYPE_TO_KIND: dict[str, CascadeKind] = {
-    "c": "cascade",  # ON DELETE CASCADE
-    "n": "detach",  # ON DELETE SET NULL
-    "d": "detach",  # ON DELETE SET DEFAULT (treated as detach for v1)
-    "a": "blocker",  # ON DELETE NO ACTION
-    "r": "blocker",  # ON DELETE RESTRICT
+_KIND_BY_CONFDELTYPE: dict[str, CascadeKind] = {"c": "cascade", "n": "detach", "d": "detach"}
+_TOTAL_BY_KIND = {
+    "cascade": "autoDelete",
+    "detach": "detach",
+    "blocker": "blockers",
+    "history_preserved": "historyPreserved",
 }
-
-
-@dataclass(frozen=True)
-class CascadeDeclaration:
-    """Plugin-declared logical cascade (non-DB, e.g. object store)."""
-
-    entity_key: str
-    table_name: str
-    label_key: str
-    kind: CascadeKind
-    count_callable: Callable[..., Awaitable[int]]
+_HISTORY_FILTERS = {
+    ("audit", "event_log"): "object_id = ANY($1::text[])",
+    ("collab", "notification_event"): (
+        "resource_urn = ANY(SELECT 'urn:dibaso:entity:' || x FROM unnest($1::text[]) AS x)"
+    ),
+}
 
 
 @dataclass
 class CascadeNode:
-    entity_key: str
     table_name: str
     label_key: str
     kind: CascadeKind
     row_count: int
-    children: list[CascadeNode] = field(default_factory=list)
-    sample: list[dict[str, Any]] | None = None
 
 
-async def _fk_children(conn: Any, principal_table: str) -> list[dict[str, Any]]:
-    """Return FK constraints whose target is ``principal_table``."""
+@log_call("discover_cascade")
+async def discover_cascade(
+    *, conn: Any, principal_table: str, pk_values: list[str], pk_column: str
+) -> tuple[list[CascadeNode], dict[str, int]]:
+    """Cascade roots and totals for ``pk_values``; ``conn`` must be an RLS connection."""
     parent_schema, _, parent_name = principal_table.partition(".")
     if not parent_name:
         raise AppError(
             "ENTITY_DELETE_NOT_SUPPORTED",
             meta={
                 "reason": "principal_table must be schema.table",
+                "entity": principal_table,
                 "principal_table": principal_table,
             },
         )
-
-    rows = await conn.fetch(
+    fks = await conn.fetch(
         """
         SELECT
-            con.conname                    AS constraint_name,
-            ns_c.nspname                   AS child_schema,
-            rel_c.relname                  AS child_table,
-            con.confdeltype                AS confdeltype,
+            ns_c.nspname          AS child_schema,
+            rel_c.relname         AS child_table,
+            con.confdeltype::text AS confdeltype,
             (
               SELECT array_agg(att.attname ORDER BY u.ord)
               FROM unnest(con.conkey) WITH ORDINALITY AS u(attnum, ord)
               JOIN pg_attribute att ON att.attrelid = con.conrelid AND att.attnum = u.attnum
-            )                              AS child_cols,
+            )                     AS child_cols,
             (
               SELECT array_agg(att.attname ORDER BY u.ord)
               FROM unnest(con.confkey) WITH ORDINALITY AS u(attnum, ord)
               JOIN pg_attribute att ON att.attrelid = con.confrelid AND att.attnum = u.attnum
-            )                              AS parent_cols
+            )                     AS parent_cols
         FROM pg_constraint con
         JOIN pg_class      rel_p ON rel_p.oid = con.confrelid
         JOIN pg_namespace  ns_p  ON ns_p.oid  = rel_p.relnamespace
@@ -106,135 +76,39 @@ async def _fk_children(conn: Any, principal_table: str) -> list[dict[str, Any]]:
         parent_schema,
         parent_name,
     )
-    return [dict(r) for r in rows]
-
-
-@log_call("discover_cascade")
-async def discover_cascade(
-    *,
-    ctx: Any,
-    conn: Any,
-    principal_table: str,
-    pk_values: list[str],
-    pk_column: str = "party_id",
-    plugin_declarations: list[CascadeDeclaration] | None = None,
-    history_tables: tuple[str, ...] = (
-        "audit.event_log",
-        "collab.notification_event",
-        "workflow.biz_run_event",
-    ),
-    max_depth: int = 4,
-) -> tuple[list[CascadeNode], dict[str, int]]:
-    """Build the cascade tree and totals for ``pk_values``.
-
-    The caller MUST already be inside ``rls_connection(...)`` so that
-    every count is tenant-bound.
-    """
-    if max_depth < 1:
-        raise AppError("ENTITY_DELETE_CASCADE_TOO_DEEP", meta={"max_depth": max_depth})
-    if not pk_values:
-        return [], {"autoDelete": 0, "detach": 0, "blockers": 0, "historyPreserved": 0}
-
-    fks = await _fk_children(conn, principal_table)
     roots: list[CascadeNode] = []
-    totals = {"autoDelete": 0, "detach": 0, "blockers": 0, "historyPreserved": 0}
-
     for fk in fks:
-        # asyncpg may return pg "char" as bytes; normalise to str.
-        raw = fk["confdeltype"]
-        confdel = raw.decode("ascii") if isinstance(raw, (bytes, bytearray)) else str(raw)
-        kind = _CONFDELTYPE_TO_KIND.get(confdel, "blocker")
-        # Pick the child column aligned with the parent pk_column ordinal.
-        try:
-            idx = list(fk["parent_cols"]).index(pk_column)
-        except ValueError:
+        if pk_column not in fk["parent_cols"]:
             continue
-        child_col = fk["child_cols"][idx]
-        child_table = f"{fk['child_schema']}.{fk['child_table']}"
-        count_row = await conn.fetchrow(
-            f"SELECT count(*) AS n FROM {quote_ident(fk['child_schema'], fk['child_table'])} "
+        child_col = fk["child_cols"][fk["parent_cols"].index(pk_column)]
+        count = await conn.fetchval(
+            f"SELECT count(*) FROM {quote_ident(fk['child_schema'], fk['child_table'])} "
             f"WHERE {quote_ident(child_col)} = ANY($1::uuid[])",
             pk_values,
         )
-        n = int(count_row["n"]) if count_row else 0
-        node = CascadeNode(
-            entity_key=child_table,
-            table_name=child_table,
-            label_key=f"entity.{fk['child_table']}.title_plural",
-            kind=kind,
-            row_count=n,
+        roots.append(
+            CascadeNode(
+                f"{fk['child_schema']}.{fk['child_table']}",
+                f"entity.{fk['child_table']}.title_plural",
+                _KIND_BY_CONFDELTYPE.get(fk["confdeltype"], "blocker"),
+                count,
+            )
         )
-        roots.append(node)
-        if kind == "cascade":
-            totals["autoDelete"] += n
-        elif kind == "detach":
-            totals["detach"] += n
-        else:
-            totals["blockers"] += n
-
-    # Plugin-declared logical cascades.
-    for decl in plugin_declarations or ():
+    for (schema, table), where in _HISTORY_FILTERS.items():
         try:
-            n = int(await decl.count_callable(ctx=ctx, pk_values=pk_values))
-        except Exception as exc:  # noqa: BLE001 — plugin contract boundary
-            raise AppError(
-                "ENTITY_DELETE_NOT_SUPPORTED",
-                meta={
-                    "reason": "plugin cascade callable failed",
-                    "plugin": decl.entity_key,
-                    "error_text": str(exc)[:200],
-                },
-            ) from exc
-        node = CascadeNode(
-            entity_key=decl.entity_key,
-            table_name=decl.table_name,
-            label_key=decl.label_key,
-            kind=decl.kind,
-            row_count=n,
-        )
-        roots.append(node)
-        if decl.kind == "cascade":
-            totals["autoDelete"] += n
-        elif decl.kind == "detach":
-            totals["detach"] += n
-        else:
-            totals["blockers"] += n
-
-    # History tables: report-only. NEVER mutated. We do a TEXT contains-check
-    # for object_id / resource_urn so the dialog can warn the user that
-    # historical entries about this record will remain.
-    for tbl in history_tables:
-        h_schema, _, h_name = tbl.partition(".")
-        if not h_name:
-            continue
-        try:
-            if h_name == "event_log":
-                row = await conn.fetchrow(
-                    f"SELECT count(*) AS n FROM {quote_ident(h_schema, h_name)} "
-                    f"WHERE object_id = ANY($1::text[])",
-                    pk_values,
+            async with conn.transaction():
+                count = await conn.fetchval(
+                    f"SELECT count(*) FROM {quote_ident(schema, table)} WHERE {where}", pk_values
                 )
-            elif h_name == "notification_event":
-                row = await conn.fetchrow(
-                    f"SELECT count(*) AS n FROM {quote_ident(h_schema, h_name)} "
-                    f"WHERE resource_urn = ANY(SELECT 'urn:dibaso:entity:' || x FROM unnest($1::text[]) AS x)",
-                    pk_values,
+        except Exception:
+            count = 0
+        if count:
+            roots.append(
+                CascadeNode(
+                    f"{schema}.{table}", f"entity.{table}.title_plural", "history_preserved", count
                 )
-            else:
-                row = None
-        except Exception:  # noqa: BLE001 — table may not exist in some envs
-            row = None
-        n = int(row["n"]) if row else 0
-        if n == 0:
-            continue
-        node = CascadeNode(
-            entity_key=tbl,
-            table_name=tbl,
-            label_key=f"entity.{h_name}.title_plural",
-            kind="history_preserved",
-            row_count=n,
-        )
-        roots.append(node)
-        totals["historyPreserved"] += n
-
+            )
+    totals = dict.fromkeys(_TOTAL_BY_KIND.values(), 0)
+    for node in roots:
+        totals[_TOTAL_BY_KIND[node.kind]] += node.row_count
     return roots, totals

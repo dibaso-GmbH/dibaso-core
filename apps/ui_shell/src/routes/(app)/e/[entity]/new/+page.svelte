@@ -1,3 +1,4 @@
+<!-- Customer create form with explicit fields (primary key and address are not schema-editable); opens the new card on success. -->
 <script lang="ts">
   import { goto } from '$app/navigation';
   import { apiPost } from '$lib/api/client';
@@ -5,10 +6,7 @@
 
   let { data } = $props();
 
-  // Customer create form ── deliberately explicit (the schema only
-  // marks a few fields as `editable`; for create we also need the
-  // primary key + address).
-  let form: Record<string, string> = {
+  let form: Record<string, string> = $state({
     customer_no: '',
     first_name: '',
     last_name: '',
@@ -17,9 +15,9 @@
     postal_code: '',
     city: '',
     country_code: ''
-  };
-  let saving = false;
-  let error: string | null = null;
+  });
+  let saving = $state(false);
+  let error: string | null = $state(null);
 
   async function submit(e: Event) {
     e.preventDefault();
@@ -46,7 +44,7 @@
   <span class="mode-badge" data-testid="mode-badge" data-mode="create">{$t('entity.mode.creating')}</span>
 </header>
 
-<form class="edit-card" data-testid="new-form" on:submit={submit}>
+<form class="edit-card" data-testid="new-form" onsubmit={submit}>
   <fieldset>
     <legend>{$t('entity.section.identity')}</legend>
     <label data-testid="field-customer_no">
