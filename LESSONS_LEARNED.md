@@ -41,6 +41,17 @@ for the full discipline and how to format an entry.
 
 ## Entries
 
+### 2026-12-10 — Reported a known, already planned gap as a new finding
+
+- **Author:** Claude session (plan 199, AI data clearance)
+- **Task:** Report phase C2c and the gap found on the way: the engine does not check the role a task is assigned to.
+- **Artifact(s):** [_devel/199_ai_data_clearance.yaml](_devel/199_ai_data_clearance.yaml) (`C2c_finding`), [_devel/197_business_proof_for_extensions.yaml](_devel/197_business_proof_for_extensions.yaml) (F15, `P0_role_assignee`), pull request 127
+- **What was wrong:** the gap was reported to the user and in the pull request as a finding that needs a new plan item, and "eight nodes" was counted where nine name a role. Plan 197 had stated it the day before as F15, with a decided phase that makes the check general. C2c added an opt-in run input for the same check without saying that this phase will remove it.
+- **Why it happened:** the code was searched for `assignee_ref`, the plans were not; the count came from memory of a grep, not from its output.
+- **Impact if shipped:** a second plan for one decision, and a run input that looks permanent.
+- **What will be done better next time:** before a gap is called a finding, `grep -rn` its key term in `_devel/`; a number in a report is copied from the command that produced it.
+- **Repo guardrails added:** none; plan 197 `P0_role_assignee` now holds what C2c built, the measurement and the seven answers.
+
 ### 2026-12-10 — Plan 199 recommended an approver role the engine never checks; a revoke left its grant script behind
 
 - **Author:** Claude session (plan 199, AI data clearance)
