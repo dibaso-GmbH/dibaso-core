@@ -203,6 +203,8 @@ The `audit.py` module provides `write_audit_event` which persists to `audit.even
 
 The application roles may insert and read `audit.event_log`, never update or delete it (migration 0025). `AI_DATA_CLEARANCE` rows record what each model call carried: one per MCP tool result (`object_type` `mcp_tool`) and per `ai_step` (`workflow_node`), with zone, mode, each column or prompt path with its classification, level and count, and what was withheld; no value and no prompt text ([plan 199](../../_devel/199_ai_data_clearance.yaml)).
 
+A tenant admin reads the sum with `GET /v1/ai/clearance/disclosures?since=YYYY-MM-DD` (core_api): one row per purpose (tool or workflow node), recipient (MCP client or provider/model), zone and field, with the field's classification and level, the number of calls, the calls and values that were sent, and the first and last time. It is the source for the tenant's record of processing; it states what the platform sent, not what a provider did with it.
+
 ## Related Docs
 - [Compose README](../../compose/README.md)
 - [MCP Tool Schemas](./mcp_tool_schemas.md)

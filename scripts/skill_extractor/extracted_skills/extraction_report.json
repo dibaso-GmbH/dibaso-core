@@ -14,23 +14,23 @@
       "observability_ai_runtime",
       "ux_ui_performance"
     ],
-    "files_scanned_count": 669,
-    "tools_extracted_count": 255,
+    "files_scanned_count": 670,
+    "tools_extracted_count": 256,
     "tools_rejected_count": 4,
     "tools_flagged_count": 5,
-    "schemas_emitted_count": 260
+    "schemas_emitted_count": 261
   },
   "phase_summary": {
-    "phase_implemented": 260
+    "phase_implemented": 261
   },
   "scope_summary": {
-    "public_framework": 218,
+    "public_framework": 219,
     "public_example": 37,
     "public_contract": 5
   },
   "confidence_summary": {
     "high": 124,
-    "medium": 122,
+    "medium": 123,
     "low": 14
   },
   "stale_excluded": [
@@ -78,6 +78,7 @@
     "apps/core_api/alembic/versions/20260226_0002_add_linkedin_profile_url_to_customer_profile_ext.py",
     "apps/core_api/alembic/versions/20260226_0003_create_party_bank_accounts_tables.py",
     "apps/core_api/src/core_api/__init__.py",
+    "apps/core_api/src/core_api/ai_clearance_api.py",
     "apps/core_api/src/core_api/collaboration_api.py",
     "apps/core_api/src/core_api/main.py",
     "apps/core_api/src/core_api/push_api.py",
@@ -763,7 +764,7 @@
     }
   ],
   "catalog_summary": {
-    "tools": 260,
+    "tools": 261,
     "components": 47,
     "resources": 101,
     "prompts": 6
