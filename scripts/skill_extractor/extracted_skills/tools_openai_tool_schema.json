@@ -108,7 +108,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/main.py",
-      "line_number": "176",
+      "line_number": "180",
       "kind": "fastapi_route"
     }
   },
@@ -136,7 +136,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/main.py",
-      "line_number": "195",
+      "line_number": "199",
       "kind": "fastapi_route"
     }
   },
@@ -157,7 +157,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/main.py",
-      "line_number": "226",
+      "line_number": "230",
       "kind": "fastapi_route"
     }
   },
@@ -190,7 +190,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/main.py",
-      "line_number": "277",
+      "line_number": "281",
       "kind": "fastapi_route"
     }
   },
@@ -718,6 +718,34 @@
       "confidence": "medium",
       "source_file": "apps/agent_api/src/agent_api/ai_runtime_demo.py",
       "line_number": "89",
+      "kind": "fastapi_route"
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "doc_enforcer__core_api__ai_clearance_api__get_disclosures",
+      "description": "[GET /disclosures]",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "since": {
+            "type": "object",
+            "description": "Type: date"
+          }
+        },
+        "required": [
+          "since"
+        ]
+      }
+    },
+    "metadata": {
+      "implementation_status": "implemented",
+      "phase_status": "phase_implemented",
+      "scope": "public_framework",
+      "confidence": "medium",
+      "source_file": "apps/core_api/src/core_api/ai_clearance_api.py",
+      "line_number": "40",
       "kind": "fastapi_route"
     }
   },

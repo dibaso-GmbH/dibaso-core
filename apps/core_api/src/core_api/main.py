@@ -49,6 +49,8 @@ from dibaso_ui_runtime import (
 from fastapi import Depends, FastAPI, Query
 from fastapi.middleware.cors import CORSMiddleware
 
+from core_api.ai_clearance_api import router as ai_clearance_router
+from core_api.ai_clearance_api import set_pool as set_ai_clearance_pool
 from core_api.collaboration_api import router as collaboration_router
 from core_api.collaboration_api import set_pool as set_collaboration_pool
 from core_api.push_api import router as push_router
@@ -102,6 +104,7 @@ async def lifespan(app: FastAPI):
         set_workflow_pool,
         set_einvoice_pool,
         set_tenant_settings_pool,
+        set_ai_clearance_pool,
     ):
         set_pool(_pool)
 
@@ -157,6 +160,7 @@ app.include_router(settings_router)
 app.include_router(workflow_router)
 app.include_router(einvoice_router)
 app.include_router(tenant_settings_router)
+app.include_router(ai_clearance_router)
 
 
 @app.get("/health")

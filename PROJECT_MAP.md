@@ -61,6 +61,7 @@ Auto-generated AST-derived index of every Python module. Run
 ## `apps/core_api/src/core_api`
 
 - **`__init__.py`** — _(no module docstring or top-level definitions)_
+- **`ai_clearance_api.py`** — AI clearance routes (plan 199 C2): tenant admins read what models received, per purpose, recipient, zone and field.
 - **`collaboration_api.py`** — Collaboration Foundation API routes.
 - **`main.py`** — Core API composition root: pools, routers, middleware, extension runtimes and demo routes.
 - **`push_api.py`** — Web push subscription and test-notification routes for the current principal.
@@ -552,6 +553,7 @@ Auto-generated AST-derived index of every Python module. Run
 - **`conftest.py`** — Integration fixtures: ``ui_app`` mounts the UI runtime, ``migrated_pool`` is a pool on a database at Alembic head, ``validator_url`` serves the KoSIT validator container.
 - **`test_address_identity.py`** — Defines: test_resolve, test_reload_retires_missing_rows, test_street_alias_resolves_for_its_tenant_only
 - **`test_address_ref_backfill.py`** — Address-ref backfill after a reference load and the steward review it opens (plan 192 P5).
+- **`test_ai_clearance_disclosures.py`** — GET /v1/ai/clearance/disclosures (plan 199 C2): a tenant admin reads what models received, summed per purpose, recipient, zone and field.
 - **`test_ai_clearance_record.py`** — The AI clearance record (plan 199 C2): written by the application role, readable by its tenant only, never rewritten.
 - **`test_ai_runtime_demo_api.py`** — agent_api AI demo chat answers through the OpenAI-compatible offline mock.
 - **`test_ai_runtime_metrics.py`** — An AI demo call shows up in agent_api's Prometheus metrics with provider and model labels.
