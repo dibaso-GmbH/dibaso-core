@@ -5,7 +5,7 @@ description = "Optional infrastructure-layer gateway/facade for the external ORP
 requires-python = ">=3.14,<3.15"
 dependencies = [
   "fastapi>=0.165.2",
-  "uvicorn[standard]>=0.30",
+  "uvicorn[standard]>=0.55.0",
   "dibaso-common>=0.1.0",
   "dibaso-enterprise-core-client>=0.1.0",
   "dibaso-enterprise-core-contracts>=0.1.0",
