@@ -22,7 +22,7 @@ dibaso-ai-runtime = { workspace = true }
 dibaso-enterprise-core-client = { workspace = true }
 
 [build-system]
-requires = ["setuptools>=70"]
+requires = ["setuptools>=84.2.1"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
