@@ -13,7 +13,7 @@ status: DONE
 state_2026_12_09: "A and B done (#94). Closed 2026-12-09 by plan 195 priorities: C, D and O2 are part of 195 C5; O1 and O3 are parked in plan 196."
 created: 2026-11-25
 revised: 2026-11-25   # rev 2: user answers to Q1-Q5 incorporated
-owner: claude-code session (awaiting user approval of phases A-D)
+owner: agent session (awaiting user approval of phases A-D)
 
 findings:
 
@@ -98,7 +98,7 @@ decisions:  # user answers 2026-11-25
   Q1_seed_example_workflows: "YES: the dev demo seed registers example workflow definitions."
   Q2_enterprise_core: >
     YES, enable it. The user sets DIBASO_ENTERPRISE_CORE_ENABLED=true in their
-    own .env (Claude does not edit .env). How to emulate Enterprise Core,
+    own .env (the agent does not edit .env). How to emulate Enterprise Core,
     e.g. driven by a coding agent, stays OPEN (O1).
   Q3_approvals: "Show everything (master-data HITL + workflow approvals). Layout is reworked later; keep it minimal."
   Q4_i18n: "YES: fix the hardcoded strings."

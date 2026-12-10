@@ -1,0 +1,31 @@
+# 201 — No AI attribution in commits, PRs, plans and lessons
+#
+# User decision 2026-12-10: no assistant or vendor name as author anywhere in
+# the repo or on GitHub. Past commit history stays as it is (rewriting it needs
+# a force push, which AGENTS.md rule 0 forbids); what matters is that it does
+# not happen again.
+
+status: DONE
+created: 2026-12-10
+owner: agent session (approved by the user 2026-12-10)
+
+changes:
+  - "AGENTS.md coding rules: 'No AI attribution' rule, shared by every agent."
+  - ".claude/settings.json: attribution off (commit, pr, sessionUrl) for every Claude Code session in this repo, on any machine."
+  - "LESSONS_LEARNED.md: 25 assistant-named 'Author:' lines and the template example reworded to 'AI session'; the lessons are unchanged."
+  - "_devel/archive 010, 020, 180, 181: assistant-named owner/who/author lines reworded to 'agent' or 'AI session'."
+  - "GitHub (no repo change): the assistant's 'Generated with' footer removed from the 79 PR descriptions that had it."
+
+kept:
+  - "CLAUDE.md and every reference to it: the file Claude Code loads its rules from."
+  - "Technical names: .claude/ paths, the anthropic SDK ban (Semgrep, lint), anthropic_tool_schema export, 'Claude Desktop' or 'Claude/Copilot-style' as MCP client examples."
+  - "349 assistant 'Co-Authored-By' commit trailers on main: history is not rewritten."
+
+seven_answers:
+  defect_proven: "349 of 537 commits on main carry the trailer (GitHub shows them as co-authored); 79 PRs ended with the footer; 25 lessons and 4 archived plans named the assistant as author."
+  who_is_harmed: "The repo owner: a public repo that reads as written by a vendor tool rather than by dibaso."
+  what_it_moves: "Wording only: the lines listed under changes. No code, test, gate or data changes."
+  wrong_tie: "None: 'AI session' states what is known (an AI wrote it) without naming a vendor."
+  fix_of_a_fix: "No."
+  worth_it: "One rule line and a 7-line settings file; it stops new trailers and footers at the source for Claude Code and states the rule for every other agent."
+  proven_for_every_case: "Each reworded line was read; technical references were kept, see kept."

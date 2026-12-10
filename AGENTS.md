@@ -43,6 +43,7 @@ No code before the item holds the seven answers. When they say no, the item is c
 - No hardcoded UI strings; user-facing dates, numbers, currency via `dibaso_common.locale.formatters`.
 - No `eval`/`exec` (use `cel-python`); keep RLS/auth in every query; notifications only via `collab.notification_event` → inbox → `job_worker`.
 - `LESSONS_LEARNED.md` is append-only: read its top for unfamiliar areas; before the session ends, prepend an entry for each non-trivial AI error (wrong placement, hallucinated schema, contradiction, wrong invariant, foreign pattern) per `docs/agents/skills/lessons_learned_discipline.md`.
+- **No AI attribution** in commits, PRs, issues, plans or lessons: no `Co-Authored-By` trailer for an assistant, no "Generated with ..." footer, no assistant or vendor name as author or owner; write "AI session" or "agent". Claude Code reads this from `.claude/settings.json` (`attribution` off).
 
 ## Cleanup — before finishing
 - After `docker build` or `docker compose build`, prune that session's build artifacts: `docker builder prune -f --filter "until=1h"` (or `--filter "label=..."`) and `docker image prune -f`. Never `docker system prune -a` or `--volumes`: active images, shared caches and volumes stay.

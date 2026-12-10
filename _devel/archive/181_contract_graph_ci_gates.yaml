@@ -19,7 +19,7 @@
 status: DONE
 created: 2026-11-25
 priority: highest
-owner: claude-code session (awaiting user approval)
+owner: agent session (awaiting user approval)
 defers: "_devel/180_ui_shell_backend_routing_and_branch_sync.yaml (until P2 done)"
 state_2026_12_09: "P0 done (Actions, ruleset with 8 required checks, security stack). Repo public since 2026-12-09, so the P0 budget decision is moot. APACHE_2_0_REMINDER checked that day: no third-party Semgrep rule was ever committed (history holds only .semgrep/rules/python-guardrails.*). P1-P2 done (#88); P3-P7 parked in plan 196. Closed 2026-12-09 by plan 195 priorities; the route gate runs through tests/contracts/test_ui_shell_backend_routing.py."
 
@@ -139,7 +139,7 @@ design:
     - "Static route resolution covers APIRouter(prefix)+decorators and include_router(symbol). Factories (build_router, build_omnibar_router) are resolved by an explicit mapping in topology.yaml."
 
 # ─────────────────────────────────────────────────────────────────────────────
-phases:  # one commit per phase, one file at a time; nothing run by Claude unless asked
+phases:  # one commit per phase, one file at a time; nothing run by the agent unless asked
 
   P0_prerequisites:
     blocking: true
@@ -155,23 +155,23 @@ phases:  # one commit per phase, one file at a time; nothing run by Claude unles
     APACHE_2_0_REMINDER: "BEFORE dibaso-core is published under Apache-2.0: re-check the Semgrep Rules License v1.0 (not open source) for the runtime-fetched third-party rules; keep them uncommitted, or replace them with Apache/LGPL-licensed rules or our own. The same reminder sits in the header of .github/workflows/security.yml and in scripts/security/install_tools.sh."
     steps:
       - id: "P0-S1"
-        who: "claude (plan-approved code change)"
+        who: "agent (plan-approved code change)"
         file: ".github/workflows/e2e-scenarios.yml"
         change: "Triggers: workflow_dispatch only (drop the pull_request trigger)."
       - id: "P0-S2"
-        who: "claude"
+        who: "agent"
         file: ".github/workflows/codeql.yml, .github/workflows/dependency-review.yml"
         change: "Job-level guard: run only when repository variable CODE_SECURITY_ENABLED == 'true' (unset = skip). Header comment: replaced by security.yml."
       - id: "P0-S3"
-        who: "claude"
+        who: "agent"
         file: ".github/workflows/release.yml"
         change: "Attestation step guarded by repository variable ATTESTATIONS_ENABLED == 'true'."
       - id: "P0-S4"
-        who: "claude"
+        who: "agent"
         file: ".github/CODEOWNERS"
         change: "@dibaso/core-team -> @dibaso-GmbH/core-team and @dibaso/infra-team -> @dibaso-GmbH/infra-team (current slugs do not resolve). Add /.semgrep/ and /.github/security/ to core-team."
       - id: "P0-S5"
-        who: "claude"
+        who: "agent"
         files:
           - ".github/workflows/security.yml (new)"
           - "scripts/security/install_tools.sh (new): pinned versions + SHA256 verification"
@@ -184,13 +184,13 @@ phases:  # one commit per phase, one file at a time; nothing run by Claude unles
         who: "user"
         action: "Enable Dependabot alerts + security updates (free on private repos). Security settings are outside the agent's grant."
       - id: "P0-S7"
-        who: "claude (grant a) or user via scripts/github_admin/apply_github_settings.py"
+        who: "agent (grant a) or user via scripts/github_admin/apply_github_settings.py"
         action: "Enable GitHub Actions with default workflow permissions = read."
       - id: "P0-S8"
-        who: "claude (grant b)"
+        who: "agent (grant b)"
         action: "Open the PR with S1-S5. It triggers the first ci run. Read logs, write a triage plan for failures (expected: rust bindings vs dibaso-common hard import, CF4). User approves, then fix."
       - id: "P0-S9"
-        who: "claude (grant c) or user via the admin script with --ruleset"
+        who: "agent (grant c) or user via the admin script with --ruleset"
         action: "Once ci is green: create the main ruleset (PR required; required checks ci-python / lint-and-tests, ci-frontend / frontend, ci-release-build / release-verify, devel-taxonomy, later security and contract-graph; block force-push and deletion; org-admin bypass for emergencies)."
     order: "S6 (user, anytime) | S1-S5 in one PR (pushed, not yet opened) -> S7 -> S8 (opening the PR runs CI) -> triage plan -> fixes -> S9"
     admin_script: "S6, S7 and S9 are declared in scripts/github_admin/phase0_settings.yaml and applied by scripts/github_admin/apply_github_settings.py (dry run by default; --apply; --ruleset is CI-gated and create-only; DELETE impossible by construction). The billing limit stays manual (no documented API)."

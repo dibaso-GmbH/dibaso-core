@@ -23,7 +23,7 @@ for the full discipline and how to format an entry.
 ```markdown
 ### YYYY-MM-DD — short title
 
-- **Author:** which assistant produced the error (e.g. "Copilot/Claude session"),
+- **Author:** which assistant produced the error (e.g. "AI session"),
   or "human review" if a human caught it.
 - **Task:** one sentence describing what was being attempted.
 - **Artifact(s):** files / plans / commits where the error appeared
@@ -43,7 +43,7 @@ for the full discipline and how to format an entry.
 
 ### 2026-12-10 — Plan 199 recommended an approver role the engine never checks; a revoke left its grant script behind
 
-- **Author:** Claude session (plan 199, AI data clearance)
+- **Author:** AI session (plan 199, AI data clearance)
 - **Task:** Build phase C2c: the release of a column toward external models, approved by a tenant admin.
 - **Artifact(s):** [_devel/199_ai_data_clearance.yaml](_devel/199_ai_data_clearance.yaml) (Q7, `C2c_finding`), [libs/dibaso_workflows/src/dibaso_workflows/control.py](libs/dibaso_workflows/src/dibaso_workflows/control.py), [infra/postgres/initdb/99_grants.sql](infra/postgres/initdb/99_grants.sql)
 - **What was wrong:** (1) Q7 recommended "the role tenant_admin approves" as if `assignee_kind: ROLE` on a node made it so. Nothing compares a task's `assignee_ref` with the approver: any user of the tenant can approve any waiting task. (2) Migration 0025 (C2a) revoked UPDATE and DELETE on `audit.event_log`, while `99_grants.sql`, which the initdb README tells operators to re-run on an existing database, grants both again on every table of the schema.
@@ -54,7 +54,7 @@ for the full discipline and how to format an entry.
 
 ### 2026-12-09 — Plan 199 claimed a fallback could cross from a local to a cloud model
 
-- **Author:** Claude session (plan 199, AI data clearance)
+- **Author:** AI session (plan 199, AI data clearance)
 - **Task:** Build phase C1b: bind the model fallback to the zone of the provider.
 - **Artifact(s):** [_devel/199_ai_data_clearance.yaml](_devel/199_ai_data_clearance.yaml) (F7, `design.enforcement.routing`), [libs/dibaso_ai_runtime/src/dibaso_ai_runtime/runtime_service.py](libs/dibaso_ai_runtime/src/dibaso_ai_runtime/runtime_service.py)
 - **What was wrong:** F7 said a call meant for the on-premises model can end at the cloud one, and the plan designed a zone per provider and a zone-bound fallback. `build_default_runtime_service` builds every provider with the one configured base URL; `provider_alias` only labels the request, and a fallback target changes the model name on the same endpoint.
@@ -65,7 +65,7 @@ for the full discipline and how to format an entry.
 
 ### 2026-12-09 — Plan 199 preset contradicted its own zone rule; keys labelled as personal data
 
-- **Author:** Claude session (plan 199, AI data clearance)
+- **Author:** AI session (plan 199, AI data clearance)
 - **Task:** Build phase C1a: decide the level of a column per zone and clear MCP tool results.
 - **Artifact(s):** [_devel/199_ai_data_clearance.yaml](_devel/199_ai_data_clearance.yaml), [libs/dibaso_query_contracts/src/dibaso_query_contracts/models.py](libs/dibaso_query_contracts/src/dibaso_query_contracts/models.py), [libs/dibaso_examples/src/dibaso_examples/sqlalchemy_models.py](libs/dibaso_examples/src/dibaso_examples/sqlalchemy_models.py), [libs/dibaso_common/src/dibaso_common/db/__init__.py](libs/dibaso_common/src/dibaso_common/db/__init__.py)
 
@@ -96,7 +96,7 @@ for the full discipline and how to format an entry.
 
 ### 2026-12-09 — Plan 199 renamed a stored classification and left free text without a label
 
-- **Author:** Claude session (plan 199, AI data clearance)
+- **Author:** AI session (plan 199, AI data clearance)
 - **Task:** Plan and build phase C0: every column states its classification.
 - **Artifact(s):** [_devel/199_ai_data_clearance.yaml](_devel/199_ai_data_clearance.yaml), [libs/dibaso_query_contracts/src/dibaso_query_contracts/models.py](libs/dibaso_query_contracts/src/dibaso_query_contracts/models.py)
 
@@ -120,7 +120,7 @@ for the full discipline and how to format an entry.
 
 ### 2026-12-09 — claimed a four-eyes rule without reading the check
 
-- **Author:** Claude session.
+- **Author:** AI session.
 - **Task:** summarising plan 198 E1a (inbound e-invoice review) for the user.
 - **Artifact(s):** the E1a summary message; [control.py](libs/dibaso_workflows/src/dibaso_workflows/control.py) `enforce_distinct_approver`; [_devel/200_party_matching_and_self_approval.yaml](_devel/200_party_matching_and_self_approval.yaml) F2.
 - **What was wrong:** the summary said the engine forbids the uploader from approving their own review. The check applies only when the run input carries `require_distinct_approver: true`, which `einvoice-inbound` does not set, so self-approval was allowed.
@@ -131,7 +131,7 @@ for the full discipline and how to format an entry.
 
 ### 2026-12-09 — Plan 197 proposed a scenario runner beside the workflow engine
 
-- **Author:** Claude session, caught by the user in the review of the plan.
+- **Author:** AI session, caught by the user in the review of the plan.
 - **Task:** Plan business scenarios, a standard suite and declared human decisions for extensions (plan 197).
 - **Artifact(s):** `_devel/197_business_proof_for_extensions.yaml` (first version, PR #108), [libs/dibaso_workflows/README.md](libs/dibaso_workflows/README.md), [docs/agents/skills/workflow_engine_pattern.md](docs/agents/skills/workflow_engine_pattern.md).
 - **What was wrong:** The plan designed an own scenario format and an own runner in `dibaso_composition.preview`. The runner was to answer human tasks, and the plan asked for approval of it as a new deciding principal. The engine already has all of it: ordered steps, CEL conditions, human decisions under segregation of duties, a decision without a person (`auto_approve`) and the audit history.
@@ -142,7 +142,7 @@ for the full discipline and how to format an entry.
 
 ### 2026-12-09 — Plan 192 P6: "RLS scopes the join" was wrong on the worker path
 
-- **Author:** Claude session (plan 192 P6 design), caught by the implementing Claude session.
+- **Author:** AI session (plan 192 P6 design), caught by the implementing AI session.
 - **Task:** Let `dibaso_address.resolver.resolve()` match through a tenant-scoped `mdm.street_alias`.
 - **Artifact(s):** [_devel/192_address_identity.yaml](_devel/192_address_identity.yaml) (P6 facts and D2), [libs/dibaso_address/src/dibaso_address/resolver.py](libs/dibaso_address/src/dibaso_address/resolver.py).
 - **What was wrong:** The design said that resolve() "runs on the tenant's connection, so a tenant table under RLS can join in", and it put no tenant predicate in the alias subquery. However, the backfill that calls resolve() runs in `job_worker` as `dibaso_worker`, which has BYPASSRLS, and the integration tests connect as superuser. On those paths the policy filters nothing, so one tenant's alias would have resolved another tenant's addresses.
@@ -153,7 +153,7 @@ for the full discipline and how to format an entry.
 
 ### 2026-12-09 — Plan 193 wave 3: stale environments, parallel migration numbers, and circling
 
-- **Author:** Claude session (plan 193 waves 2-3), caught by CI, by the session and by the user.
+- **Author:** AI session (plan 193 waves 2-3), caught by CI, by the session and by the user.
 - **Task:** Update, verify and merge about 20 plan 193 PRs while batch agents worked in parallel.
 - **Artifact(s):** [apps/core_api/alembic/versions/0018_rls_app_roles.py](apps/core_api/alembic/versions/0018_rls_app_roles.py), [apps/ui_shell/tests/component/](apps/ui_shell/tests/component/), [_devel/196_parked_backlog.yaml](_devel/196_parked_backlog.yaml).
 - **What was wrong:**
@@ -173,7 +173,7 @@ for the full discipline and how to format an entry.
 
 ### 2026-12-09 — Repo analysis and a new plan made on a local branch 181 commits behind main
 
-- **Author:** Claude session, caught by the same session before anything was pushed.
+- **Author:** AI session, caught by the same session before anything was pushed.
 - **Task:** Analyse how far the repo drifted from its mission and write the realignment plan (195).
 - **Artifact(s):** [_devel/195_mission_realignment.yaml](_devel/195_mission_realignment.yaml), first
   written as `_devel/194_mission_realignment.yaml` on the stale checkout.
@@ -194,7 +194,7 @@ for the full discipline and how to format an entry.
 
 ### 2026-12-09 — Agents left their worktrees, scratch output and disk usage behind
 
-- **Author:** human review (user), on a Claude session.
+- **Author:** human review (user), on an AI session.
 - **Task:** Plan 193 waves 1-2: parallel batch agents, a merge script that builds Rust wheels and runs
   Docker integration suites per PR.
 - **Artifact(s):** `.claude/worktrees/` (16 agent worktrees, 1.7 GB), the session scratchpad (Rust
@@ -212,7 +212,7 @@ for the full discipline and how to format an entry.
 
 ### 2026-12-08 — Tests that pass on inputs and doubles production never produces
 
-- **Author:** Claude session (found by plan 193 batch agents B2, B11, B12).
+- **Author:** AI session (found by plan 193 batch agents B2, B11, B12).
 - **Task:** Plan 193 rewrite of the query catalog, MCP server and Rust bindings.
 - **Artifact(s):** [apps/mcp_server/tests](apps/mcp_server/tests), [crates/dibaso_rust_core](crates/dibaso_rust_core),
   [libs/dibaso_query_catalog](libs/dibaso_query_catalog).
@@ -231,7 +231,7 @@ for the full discipline and how to format an entry.
 
 ### 2026-12-08 — "Unused" proven with a grep cut short by `head`
 
-- **Author:** Claude session (plan 193 batch B6).
+- **Author:** AI session (plan 193 batch B6).
 - **Task:** Remove dead code from `libs/dibaso_common`.
 - **Artifact(s):** [libs/dibaso_common/src/dibaso_common/observability](libs/dibaso_common/src/dibaso_common/observability).
 - **What was wrong:** `observability.current_span_id` was deleted as unused; `dibaso_enterprise_core_client`
@@ -244,7 +244,7 @@ for the full discipline and how to format an entry.
 
 ### 2026-12-08 — Parallel agents shared one scratchpad and generators scanned agent worktrees
 
-- **Author:** Claude session (coordinator).
+- **Author:** AI session (coordinator).
 - **Task:** Plan 193: run rewrite batches in parallel background agents and merge their PRs.
 - **Artifact(s):** [README_INDEX.md](README_INDEX.md), [AGENT_CHECKLIST_INDEX.md](AGENT_CHECKLIST_INDEX.md),
   [PROJECT_MAP.md](PROJECT_MAP.md) on PR #61.
@@ -261,7 +261,7 @@ for the full discipline and how to format an entry.
 
 ### 2026-12-08 — A security fix scoped to the entry points the audit had found
 
-- **Author:** Claude session.
+- **Author:** AI session.
 - **Task:** Plan 193 S0, BUG-02: extension activation without human approval.
 - **Artifact(s):** [_devel/193_senior_minimal_rewrite.yaml](_devel/193_senior_minimal_rewrite.yaml),
   [libs/dibaso_workflows/src/dibaso_workflows/executors/system_step.py](libs/dibaso_workflows/src/dibaso_workflows/executors/system_step.py).
@@ -279,7 +279,7 @@ for the full discipline and how to format an entry.
 
 ### 2026-12-08 — Test data invented from memory and an assumed unique source id
 
-- **Author:** Claude session.
+- **Author:** AI session.
 - **Task:** Plan 192 P3: providers AT, CZ, FR for the address-identity tool.
 - **Artifact(s):** [tests/unit/test_address_street.py](tests/unit/test_address_street.py),
   [tests/integration/test_address_identity.py](tests/integration/test_address_identity.py),
@@ -301,7 +301,7 @@ for the full discipline and how to format an entry.
 
 ### 2026-12-08 — An identifier normaliser merged distinct house numbers; only the full register showed it
 
-- **Author:** Claude session.
+- **Author:** AI session.
 - **Task:** Plan 192 P2: normalise street lines so they resolve to official address ids.
 - **Artifact(s):** [libs/dibaso_address/src/dibaso_address/street.py](libs/dibaso_address/src/dibaso_address/street.py),
   [_devel/192_address_identity.yaml](_devel/192_address_identity.yaml).
@@ -322,7 +322,7 @@ for the full discipline and how to format an entry.
 
 ### 2026-12-08 — Integration tests that never ran hid invented schema and broken SQL
 
-- **Author:** earlier AI sessions (code and tests); found by a Claude session (plan 191 B0).
+- **Author:** earlier AI sessions (code and tests); found by an AI session (plan 191 B0).
 - **Task:** Make `dibaso-testkit` installable so the Docker-backed integration tests run (88 of 100 were skipping).
 - **Artifact(s):** [libs/dibaso_testkit/pyproject.toml](libs/dibaso_testkit/pyproject.toml), [apps/mcp_server/src/mcp_server/main.py](apps/mcp_server/src/mcp_server/main.py), [libs/dibaso_examples/src/dibaso_examples/master_data.py](libs/dibaso_examples/src/dibaso_examples/master_data.py), [tests/integration/test_extension_activation_runner.py](tests/integration/test_extension_activation_runner.py), [_devel/191_post_ci_cleanup.yaml](_devel/191_post_ci_cleanup.yaml) (B0).
 - **What was wrong:** The testkit had no `[build-system]`, so uv never installed it and every Docker test skipped, locally and in the required CI check. Behind that: an INSERT into a non-existent `workflow.hitl_request.kind` column, SQL placeholders off by one in `customer_search`, jsonb read as a Python list, a test importing a non-existent `PostgresEnvFactory`, RLS tests running as superuser, and tests asserting matching behaviour the code never had.
@@ -333,7 +333,7 @@ for the full discipline and how to format an entry.
 
 ### 2026-12-03 — CI-triage fixes introduced the next CI or scanner finding
 
-- **Author:** Claude session
+- **Author:** AI session
 - **Task:** Make the first CI runs of the Phase 0 security stack green (plan 182, PRs #25-#29).
 - **Artifact(s):** [_devel/182_first_ci_run_triage.yaml](_devel/182_first_ci_run_triage.yaml) (D1, D2, F1, G3), [.github/workflows/release.yml](.github/workflows/release.yml), [scripts/skill_extractor/preflight.py](scripts/skill_extractor/preflight.py)
 
@@ -360,7 +360,7 @@ for the full discipline and how to format an entry.
 
 ### 2026-11-23 — dev-fast stack could not start: the 2026-05-29 dependency lesson was applied to one service only
 
-- **Author:** Claude Code session (user report: "dev fast up gives a lot of access errors"). The defects were introduced by earlier AI sessions.
+- **Author:** AI session (user report: "dev fast up gives a lot of access errors"). The defects were introduced by earlier AI sessions.
 - **Task:** Make `scripts/dev_fast_up.sh` bring up the full dev-fast stack.
 - **Artifact(s):** [apps/*/Dockerfile](apps/), [apps/mocks/enterprise_core_mock/Dockerfile](apps/mocks/enterprise_core_mock/Dockerfile), [libs/dibaso_composition/pyproject.toml](libs/dibaso_composition/pyproject.toml), [libs/dibaso_workflows/pyproject.toml](libs/dibaso_workflows/pyproject.toml), [apps/job_worker/pyproject.toml](apps/job_worker/pyproject.toml), [compose/docker-compose.dev-fast.yml](compose/docker-compose.dev-fast.yml), [infra/otel/otel-collector.yml](infra/otel/otel-collector.yml), [scripts/dev_fast_up.sh](scripts/dev_fast_up.sh).
 - **What was wrong:** (1) The 2026-05-29 fix made `dibaso-common` hard-depend on `dibaso-rust-bindings` but added `COPY crates` / `Cargo.toml` to the core-api Dockerfile only. agent-api, mcp-server, job-worker, edge-gateway and enterprise-core-gateway could not build, and the enterprise-core-mock (`pip install libs/dibaso_common`) could not resolve the workspace-only package at all. (2) Undeclared imports that only the full host `.venv` satisfied: `sqlglot` (core-api crashed at import), `dibaso_composition` in job-worker (lifespan crash), `packaging`, the `docker` SDK (the shell sandbox would fail closed in job-worker), and `jsonschema`. Without `jsonschema`, `tool_registry._validate` and `ai_step` silently fell back to a top-level type check in every container, so agent tool args/outputs and LLM outputs were not fully schema-validated. (3) The dev-fast overlay's `profiles: []` does not clear the base `profiles: ["full"]` (Compose merges the lists), so job-worker and the mock never started despite the overlay's comment. It needs `!reset []`. (4) The OTel config used the `logging` exporter, removed in the pinned collector v0.111, so the collector exited at start. (5) `dev_fast_up.sh` / `ensure_dev_fast.sh` ran `up` without `--build`. Compose tried to pull the local-only `dibaso/*:local` images ("pull access denied", the errors the user saw) and reused stale images. (6) `tests/e2e/test_ecore_rag_mock.py` runs checks and `sys.exit()` at import. Its pytest guard skipped only while the mock was *unreachable*, so with a healthy stack the unit-suite collection crashed (INTERNALERROR).
@@ -371,7 +371,7 @@ for the full discipline and how to format an entry.
 
 ### 2026-11-23 — MCP workflow tools duplicated core_api SQL and silently dropped approval invariants
 
-- **Author:** Claude Code session (doc-drift review → MCP workflow tool fix). The defect was introduced by an earlier AI session that added the MCP workflow tools.
+- **Author:** AI session (doc-drift review → MCP workflow tool fix). The defect was introduced by an earlier AI session that added the MCP workflow tools.
 - **Task:** Document the six MCP workflow tools; the review surfaced that they were hand-copied re-implementations of the core_api workflow routes.
 - **Artifact(s):** [apps/mcp_server/src/mcp_server/main.py](apps/mcp_server/src/mcp_server/main.py), [apps/core_api/src/core_api/workflow_api.py](apps/core_api/src/core_api/workflow_api.py), [libs/dibaso_workflows/src/dibaso_workflows/control.py](libs/dibaso_workflows/src/dibaso_workflows/control.py), [docs/architecture/mcp_task_approval_gate.md](docs/architecture/mcp_task_approval_gate.md).
 - **What was wrong:** (1) MCP `approve_task` skipped `_enforce_distinct_approver`, so any token holder could self-approve a run that required a distinct approver. It also never wrote the decision to `output_json` (downstream gateways reading `approve.decision` saw nothing) and never resumed the run. (2) MCP `start_workflow` skipped idempotency, `RUN_STARTED`, the collab thread and the task-input envelope, even though `dibaso_workflows.launcher` existed and its docstring named the MCP tool as a caller. (3) All tools returned raw `{'error': ...}` dicts, breaking error-handling-rules §4, while matching `MCP_*` codes sat unused in the catalogs. (4) `rewind_run` (REST and MCP alike) re-inserted the rewound node at the default `iteration = 0`, which collides with `uq_biz_task_instance_node_iteration`. Rewinding any already-materialized node failed, and no test covered rewind. (5) An AI-facing surface could approve human tasks at all, with no operator decision behind it.
@@ -636,7 +636,7 @@ Before any `include_router` removal: (1) grep the UI-shell `fetch(` and `$lib/ap
 
 ### 2026-05-18 — Two etag sources for the same record caused spurious OPTIMISTIC_LOCK_CONFLICT
 
-- **Author:** Copilot/Claude session implementing the generic delete (P1).
+- **Author:** AI session implementing the generic delete (P1).
 - **Task:** Wire `DeleteDialog.svelte` → `DELETE /v1/ui/data/customer/{pk}` end-to-end.
 - **Artifact(s):**
   [apps/ui_shell/src/lib/ui/DeleteDialog.svelte](apps/ui_shell/src/lib/ui/DeleteDialog.svelte),
@@ -649,7 +649,7 @@ Before any `include_router` removal: (1) grep the UI-shell `fetch(` and `$lib/ap
 
 ### 2026-05-18 — asyncpg returns pg `"char"` as bytes, not str — broke cascade discovery
 
-- **Author:** Copilot/Claude session implementing the generic delete (P1).
+- **Author:** AI session implementing the generic delete (P1).
 - **Task:** Read `pg_constraint.confdeltype` to classify FK children as cascade/detach/blocker.
 - **Artifact(s):**
   [libs/dibaso_ui_runtime/src/dibaso_ui_runtime/cascade_discovery.py](libs/dibaso_ui_runtime/src/dibaso_ui_runtime/cascade_discovery.py).
@@ -661,7 +661,7 @@ Before any `include_router` removal: (1) grep the UI-shell `fetch(` and `$lib/ap
 
 
 
-- **Author:** Copilot/Claude session working on the customer list page.
+- **Author:** AI session working on the customer list page.
 - **Task:** Diagnose why `/e/customer/list` showed no rows even though
   the seed data had 15 customer records.
 - **Artifact(s):**
@@ -778,7 +778,7 @@ Before any `include_router` removal: (1) grep the UI-shell `fetch(` and `$lib/ap
 
 
 
-- **Author:** Copilot/Claude session producing
+- **Author:** AI session producing
    [_devel/archive/019_generic_entity_ui_pattern_plan.yaml](_devel/archive/019_generic_entity_ui_pattern_plan.yaml).
 - **Task:** Write a plan for a generic metadata-driven UI runtime
   (drill-down, edit mode, rename, per-user prefs) that applies to all
