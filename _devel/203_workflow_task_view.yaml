@@ -1,0 +1,48 @@
+# 203 — A view of a workflow task: what is to be decided, and the decision
+#
+# Trigger: plan 199 C3, user 2026-12-10. The approver of an extension activation should get all data
+# about the columns it creates ("just provide all data; for help they ask the local assistant").
+# Reading the code for that showed that no screen shows the content of any workflow task.
+# The user decided: "write the task view plan".
+#
+# Method: read-only pass over main 3188efe. Nothing was built or run. UI statements come from the
+# source; the rendered DOM was not observed.
+
+status: PROPOSED
+created: 2026-12-10
+serves: business
+parent_plan: _devel/195_mission_realignment.yaml
+
+findings:
+  F1_no_task_content: "The only screen with workflow task actions is the run page (apps/ui_shell/src/routes/(app)/workflow-runs/[id]/+page.svelte). Per task it lists node, status, actor, attempt and times. The route behind it (GET /v1/workflow-runs/{run_id}, apps/core_api/src/core_api/workflow_api.py:174) selects no task input or output. So the screen shows nothing of what a task asks to decide."
+  F2_actions: "For WAITING_APPROVAL the run page offers approve only: no reject, no reason, although the routes take a reason (workflow_api.py:269, 287). For WAITING_INPUT it offers a submit button that posts an empty object. In einvoice-inbound the next gateway reads review.decision; with an empty answer the CEL evaluation fails and raises WF_CEL_EVALUATION_FAILED (dibaso_workflows/runtime.py:191). Read in the code, not run."
+  F3_no_way_in: "No route lists waiting tasks or runs: core_api has GET /v1/workflows and GET /v1/workflow-runs/{run_id} only. The UI reaches a run from the workflows page after a start, or from a notification (NotificationCenter.svelte), and notifications about waiting tasks reach nobody (plan 197 F15). The MCP tool list_pending_approvals lists WAITING_APPROVAL tasks of the tenant (apps/mcp_server/src/mcp_server/main.py:505); WAITING_INPUT tasks it does not list."
+  F4_forms_named_nowhere: "Six form_template names appear in examples/workflows (extension_approval_form, research_approval_form, customer_dedupe_review_form, product_draft_form, product_review_form, product_approval_form) and none is defined anywhere. A form task has no declaration of its fields; the submit route takes any object (TaskSubmitRequest.output_json, dibaso_workflows/contracts/api.py:64)."
+  F5_count: "Ten human_form nodes in eight definitions under examples/workflows: approval mode in ai-field-release, address-ref-review, street-alias-review, extension-approval and agentic-research; form mode (stated or by default) in einvoice-inbound review, customer-dedupe human_review and the three product-development nodes."
+  F6_not_this_page: "apps/ui_shell/src/routes/(app)/tasks/[taskId] is not a workflow task page. It posts to /v1/hitl/approve and /v1/hitl/reject of the example chat (libs/dibaso_examples/src/dibaso_examples/master_data_chat.py:285) and shows only the id."
+  F7_data_is_there: "A task row holds input_json (the node's mapping, the run input and the outputs of the nodes before it) and output_json (biz_task_instance, dibaso_common/db/sqlalchemy_core.py:298). GET /v1/workflow-runs/{run_id} already returns the run's input_json, context_json and output_json to any user of the tenant. So showing a task's input exposes nothing that is not readable today."
+
+proposal:
+  T1_routes: "GET /v1/workflow-tasks: the tenant's tasks in WAITING_APPROVAL or WAITING_INPUT with run, workflow slug, node, assignee_ref, created_at, and whether the caller holds the role. GET /v1/workflow-tasks/{task_id}: the task with its input and, when decided, its output and who decided. Both under RLS, both in dibaso_workflows' read model; no new data."
+  T2_page: "One page per task in apps/ui_shell: the task's input as a readable list (nested values as nested lists, a key's label from ui_messages workflow.field.<key>, the key itself when no label exists); approve and reject with a reason for WAITING_APPROVAL; the declared fields for WAITING_INPUT. A list page 'Tasks' in the navigation. The run page links each waiting task to its page and loses its own buttons."
+  T3_form_fields: "A form node declares its fields in input_mapping.fields (key, kind text|choice|reference, choices, required). It travels in input_mapping, so no DSL change. submit_task checks the answer against the declaration (AppError WF_FORM_INVALID). Declared first for einvoice-inbound review (decision accept|reject, supplier_party_id or 'new', reason), the node plan 200 built; the other form nodes get fields when their workflow is worked on. form_template is removed from the six nodes, since nothing reads it."
+  T4_extension_facts: "Plan 199 C3b part (a): the admission facts list each created column with classification and masking from model and manifest and what a local and an external model read. Shown by T2 without code of its own."
+  not_in_scope: "Who may decide (plan 197 P0); who is notified (plan 197 F15); a help button that asks the local assistant about a task (asked for by the user; a later item once T2 exists, through AIRuntimeService and the clearance)."
+
+seven_answers:
+  defect_proven: "F1, F2, F3, read in the code on main 3188efe: an approver of an extension, an AI field release, an address reference or an e-invoice supplier sees no content of the case on screen and cannot reject there; a form task answered from the screen sends an empty object, which in einvoice-inbound fails the next condition (F2)."
+  who_is_harmed: "Every person who decides a workflow task, and the plans that put a person in the loop (197, 198, 199, 200): their human step can be decided only through the API or blind."
+  what_it_moves: "Two new routes and two new pages; the run page's two buttons become links. One form node gains declared fields (einvoice review); submit_task rejects an answer that does not fit a declaration, and a node without one keeps today's behaviour. form_template leaves six nodes, read by no code. Tests that pin the run page's buttons (apps/ui_shell/tests/component/workflow-pages.test.ts) change."
+  wrong_tie: "None. The view shows what the task and run state; it decides nothing. The list marks tasks the caller holds no role for instead of hiding them, so no task disappears before plan 197 P0 provisions roles."
+  fix_of_a_fix: "No."
+  worth_it: "Every human decision of the platform goes through this view. Cost: two read routes, two pages, a field check in submit_task, ui_messages for field labels."
+  proven_for_every_case: "Rendering is generic over the task's JSON; a value without a label shows its key. The field check applies only to nodes that declare fields."
+
+phases:
+  P1_read: "T1 routes, T2 list and task page with approve and reject; run page links. Integration test of both routes; component test of the task page."
+  P2_forms: "T3 field declaration, check in submit_task, form rendering; einvoice review declared. Integration test: a review answered through the declared fields reaches the decision; an empty answer is refused with WF_FORM_INVALID."
+  P3_extension_facts: "T4 (plan 199 C3b)."
+
+questions:
+  Q1: "Who sees the list? Recommendation: every waiting task of the tenant, those the caller holds no role for marked and their buttons disabled, until plan 197 P0; then only one's own. Alternative: only one's own from the start, which today shows tenant_admin one task kind and everyone else nothing."
+  Q2: "Order against plan 197 P0 (role check). Recommendation: 203 P1 first, so that the people who will hold the roles can see what they decide; P0 after C3 as decided. Alternative: P0 first."
