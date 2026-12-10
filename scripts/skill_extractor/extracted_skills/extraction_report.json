@@ -14,7 +14,7 @@
       "observability_ai_runtime",
       "ux_ui_performance"
     ],
-    "files_scanned_count": 668,
+    "files_scanned_count": 669,
     "tools_extracted_count": 255,
     "tools_rejected_count": 4,
     "tools_flagged_count": 5,
@@ -73,6 +73,7 @@
     "apps/core_api/alembic/versions/0022_einvoice.py",
     "apps/core_api/alembic/versions/0023_organization_name_trgm.py",
     "apps/core_api/alembic/versions/0024_tenant_setting.py",
+    "apps/core_api/alembic/versions/0025_audit_event_log_insert_only.py",
     "apps/core_api/alembic/versions/20260226_0001_add_notes_to_customer_profile_ext.py",
     "apps/core_api/alembic/versions/20260226_0002_add_linkedin_profile_url_to_customer_profile_ext.py",
     "apps/core_api/alembic/versions/20260226_0003_create_party_bank_accounts_tables.py",

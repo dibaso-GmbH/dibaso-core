@@ -23,7 +23,11 @@ A model reads every tool result, so each result passes the clearance of
   not masked `HIDE`.
 - `DIBASO_AI_CLEARANCE_MODE=enforce` removes the other values and adds
   `withheld`, the sorted list of columns left out. Unset or `observe`, the
-  result is sent unchanged and the same decision is logged (`event: ai_clearance`).
+  result is sent unchanged.
+- Every result leaves one `AI_DATA_CLEARANCE` row in the tenant's audit log
+  (`audit.event_log`, insert-only for the application): the tool, the zone,
+  the mode, the client id, each column with its classification, its level and
+  the number of values, and the columns withheld. It holds no value.
 - `null` values and error results pass unchanged.
 
 `customer_search` for an external caller in `enforce`:

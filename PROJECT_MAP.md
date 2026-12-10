@@ -53,6 +53,7 @@ Auto-generated AST-derived index of every Python module. Run
 - **`0022_einvoice.py`** — einvoice.document and einvoice.event: the append-only e-invoice archive (plan 198 E1a)
 - **`0023_organization_name_trgm.py`** — Trigram index on mdm.organization.legal_name_key for supplier match candidates (plan 200 P2)
 - **`0024_tenant_setting.py`** — platform.tenant_setting: one JSON value per tenant and key, changed by tenant admins (plan 200 P4)
+- **`0025_audit_event_log_insert_only.py`** — audit.event_log is insert-only for dibaso_app and dibaso_worker (plan 199 C2)
 - **`20260226_0001_add_notes_to_customer_profile_ext.py`** — add notes column to mdm.customer_profile_ext
 - **`20260226_0002_add_linkedin_profile_url_to_customer_profile_ext.py`** — add linkedin_profile_url column to mdm.customer_profile_ext
 - **`20260226_0003_create_party_bank_accounts_tables.py`** — create party bank accounts tables
@@ -104,6 +105,7 @@ Auto-generated AST-derived index of every Python module. Run
 
 ## `apps/mcp_server/tests`
 
+- **`test_mcp_clearance.py`** — Every MCP tool registers through ``tool`` and every output property names a declared column or a class, so the AI data clearance decides it (plan 199 C1).
 - **`test_mcp_http_security.py`** — HTTP layer of the MCP server: operator-allowed hosts reach the MCP transport, shared HTTP security applies.
 - **`test_mcp_server_auth_helpers.py`** — Security context of an MCP tool call: bearer token and locale come from the HTTP request.
 - **`test_mcp_workflow_tools.py`** — MCP tools without Docker: the approve_task gate (docs/architecture/mcp_task_approval_gate.md) and error dicts instead of raised errors.
@@ -238,6 +240,7 @@ Auto-generated AST-derived index of every Python module. Run
 ## `libs/dibaso_common/src/dibaso_common/security`
 
 - **`__init__.py`** — Security context, auth dependencies and Keycloak adapters.
+- **`clearance.py`** — AI data clearance (plan 199): the level a model in a zone gets of a column, a payload filtered by it, and the audit record of what a model call carried.
 - **`deps.py`** — FastAPI dependencies that build the SecurityContext from a Keycloak JWT (or dev headers) and gate roles.
 - **`guardrails.py`** — Startup check that refuses dev auth or disabled audience checks outside local/dev/test.
 - **`keycloak.py`** — Keycloak RS256 JWT verification against the realm JWKS (cached for ten minutes).
@@ -524,6 +527,7 @@ Auto-generated AST-derived index of every Python module. Run
 
 - **`test_agent_tool_compiles.py`** — H1 — a workflow with an agent_tool node compiles (no WF_TASK_KIND_UNSUPPORTED);
 - **`test_agentic_research_definition.py`** — H4 — the CORE agentic_research example workflow definition.
+- **`test_ai_clearance_policy.py`** — Plan 199 C1: ``policy/ai_clearance/clearance.rego`` and ``ai_level`` give the same level for every case.
 - **`test_enterprise_core_mock_contract.py`** — Contract compliance tests — validate mock responses match contract DTOs.
 - **`test_extension_admission_policy.py`** — Plan 165 G1 — extension admission policy contract tests.
 - **`test_extension_artifact_verifier.py`** — Contract tests for the capsule artifact verifier (plan 165 G3).
@@ -548,6 +552,7 @@ Auto-generated AST-derived index of every Python module. Run
 - **`conftest.py`** — Integration fixtures: ``ui_app`` mounts the UI runtime, ``migrated_pool`` is a pool on a database at Alembic head, ``validator_url`` serves the KoSIT validator container.
 - **`test_address_identity.py`** — Defines: test_resolve, test_reload_retires_missing_rows, test_street_alias_resolves_for_its_tenant_only
 - **`test_address_ref_backfill.py`** — Address-ref backfill after a reference load and the steward review it opens (plan 192 P5).
+- **`test_ai_clearance_record.py`** — The AI clearance record (plan 199 C2): written by the application role, readable by its tenant only, never rewritten.
 - **`test_ai_runtime_demo_api.py`** — agent_api AI demo chat answers through the OpenAI-compatible offline mock.
 - **`test_ai_runtime_metrics.py`** — An AI demo call shows up in agent_api's Prometheus metrics with provider and model labels.
 - **`test_ai_runtime_retry_fallback.py`** — AI demo chat maps each mock failure mode to its AppError and succeeds in ``ok`` mode.
@@ -654,6 +659,7 @@ Auto-generated AST-derived index of every Python module. Run
 - **`test_agent_tool_allowlist.py`** — H1 — agent_tool allowlist guard (fail closed, nothing executed).
 - **`test_agent_tool_budget.py`** — H1 — agent_tool budget cut-off (fail closed).
 - **`test_agent_tool_executor.py`** — H1 — agent_tool bounded tool-calling executor.
+- **`test_ai_clearance.py`** — AI data clearance (plan 199 C1): levels per zone and the payload filter.
 - **`test_ai_error_classification.py`** — Defines: test_every_ai_code_is_in_the_catalog, test_ai_error_reads_the_table
 - **`test_ai_runtime_config.py`** — AI runtime config: env over settings.toml [ai] over the model registry over defaults.
 - **`test_ai_runtime_openai_compatible.py`** — Defines: test_openai_compatible_provider_from_mock_app, _provider, _call, test_upstream_failure_codes, test_malformed_body
