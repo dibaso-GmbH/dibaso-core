@@ -19,10 +19,12 @@ dependencies = [
   "sqlalchemy>=2.0",
   "pywebpush>=2.0",
   "dibaso-rust-bindings",
+  "dibaso-query-contracts>=0.1.0",
 ]
 
 [tool.uv.sources]
 dibaso-rust-bindings = { workspace = true }
+dibaso-query-contracts = { workspace = true }
 
 [build-system]
 requires = ["setuptools>=70"]

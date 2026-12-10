@@ -24,7 +24,7 @@ principal_party_link = Table(
     "principal_party_link",
     metadata,
     Column("principal_id", UUID(as_uuid=True), primary_key=True, info=_PII("Principal identity")),
-    Column("party_id", UUID(as_uuid=True), nullable=False, info=_PII("Business-party identity")),
+    Column("party_id", UUID(as_uuid=True), nullable=False, info=_INT("Business-party identity")),
     Column(
         "link_type",
         Text,

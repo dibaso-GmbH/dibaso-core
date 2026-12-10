@@ -41,6 +41,37 @@ for the full discipline and how to format an entry.
 
 ## Entries
 
+### 2026-12-09 — Plan 199 preset contradicted its own zone rule; keys labelled as personal data
+
+- **Author:** Claude session (plan 199, AI data clearance)
+- **Task:** Build phase C1a: decide the level of a column per zone and clear MCP tool results.
+- **Artifact(s):** [_devel/199_ai_data_clearance.yaml](_devel/199_ai_data_clearance.yaml), [libs/dibaso_query_contracts/src/dibaso_query_contracts/models.py](libs/dibaso_query_contracts/src/dibaso_query_contracts/models.py), [libs/dibaso_examples/src/dibaso_examples/sqlalchemy_models.py](libs/dibaso_examples/src/dibaso_examples/sqlalchemy_models.py), [libs/dibaso_common/src/dibaso_common/db/__init__.py](libs/dibaso_common/src/dibaso_common/db/__init__.py)
+
+#### What was wrong
+1. The preset mapped `CONFIDENTIAL` to `NONE`, and the zone rule said a local model reads every field whose level is not `NONE`. Free text and workflow input are `CONFIDENTIAL`, so the local model could have read neither.
+2. C0 labelled 12 surrogate keys of parties and locations `PERSONAL`. With the filter on, an external agent got search hits it could not refer to.
+3. C0 reported 439 labelled columns. The catalogue scan saw 347: the collaboration tables were declared but never imported into the shared metadata, and the count was taken by importing both modules by hand.
+4. The first clearing decorator was named `_tool`. The skill registry finds MCP tools by the decorator name `tool`, so the regenerated tool schema lost all 12 tools. Caught in the diff before the commit.
+
+#### Why it happened
+1. The table was written per class, without reading it once per zone.
+2. The label was chosen by the table a column belongs to, not by what its value says.
+3. The number came from a one-off script, not from the path the product uses (`scan_metadata`).
+4. The generated files were regenerated without reading who scans the file that changed.
+
+#### Impact if shipped
+- Enforcement would have made the on-premises model useless for comments and workflow input, and the customer tools useless for every external agent.
+- `catalog-audit` would have kept hiding 92 columns from its reviewer.
+
+#### What will be done better next time
+1. A policy table is checked as a full grid (class x masking x zone) before it is written into a plan; the parity test now does that.
+2. A label follows the content of the value: a random key is not the person.
+3. A count quoted in a plan is taken from the command a user runs (`make catalog-audit`), not from an ad-hoc import.
+4. The diff of a regenerated file is read before it is committed; lost entries are a finding, not noise.
+
+#### Repo guardrails added
+- `tests/contracts/test_ai_clearance_policy.py` (56 cases, Rego equals Python), `tests/unit/test_ai_clearance.py::test_labels_come_from_the_column_metadata` (collaboration and core columns come from one metadata), `apps/mcp_server/tests/test_mcp_clearance.py`.
+
 ### 2026-12-09 — Plan 199 renamed a stored classification and left free text without a label
 
 - **Author:** Claude session (plan 199, AI data clearance)

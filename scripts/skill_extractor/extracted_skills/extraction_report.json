@@ -14,7 +14,7 @@
       "observability_ai_runtime",
       "ux_ui_performance"
     ],
-    "files_scanned_count": 667,
+    "files_scanned_count": 668,
     "tools_extracted_count": 255,
     "tools_rejected_count": 4,
     "tools_flagged_count": 5,
@@ -468,6 +468,7 @@
     "libs/dibaso_common/src/dibaso_common/runtime/executors.py",
     "libs/dibaso_common/src/dibaso_common/runtime/free_threading.py",
     "libs/dibaso_common/src/dibaso_common/security/__init__.py",
+    "libs/dibaso_common/src/dibaso_common/security/clearance.py",
     "libs/dibaso_common/src/dibaso_common/security/deps.py",
     "libs/dibaso_common/src/dibaso_common/security/guardrails.py",
     "libs/dibaso_common/src/dibaso_common/security/keycloak.py",

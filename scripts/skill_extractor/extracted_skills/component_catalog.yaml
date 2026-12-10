@@ -72,8 +72,7 @@
   phase: phase_1
   has_readme: true
   has_agent_checklist: true
-  stable_surfaces:
-  - apps/mcp_server/src/mcp_server/main.py
+  stable_surfaces: []
   validation_command: uv run pytest tests/ -k mcp_server
   source_file: apps/mcp_server/README.md
 - component_id: apps/mocks

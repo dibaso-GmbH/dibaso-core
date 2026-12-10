@@ -518,6 +518,7 @@ version = "0.1.0"
 source = { editable = "libs/dibaso_common" }
 dependencies = [
     { name = "asyncpg" },
+    { name = "dibaso-query-contracts" },
     { name = "dibaso-rust-bindings" },
     { name = "fastapi" },
     { name = "httpx" },
@@ -536,6 +537,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "asyncpg", specifier = ">=0.30" },
+    { name = "dibaso-query-contracts", editable = "libs/dibaso_query_contracts" },
     { name = "dibaso-rust-bindings", editable = "libs/dibaso_rust_bindings" },
     { name = "fastapi", specifier = ">=0.165.2" },
     { name = "httpx", specifier = ">=0.27" },
