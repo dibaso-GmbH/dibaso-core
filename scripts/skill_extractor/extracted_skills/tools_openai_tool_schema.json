@@ -108,7 +108,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/main.py",
-      "line_number": "180",
+      "line_number": "183",
       "kind": "fastapi_route"
     }
   },
@@ -136,7 +136,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/main.py",
-      "line_number": "199",
+      "line_number": "202",
       "kind": "fastapi_route"
     }
   },
@@ -157,7 +157,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/main.py",
-      "line_number": "230",
+      "line_number": "233",
       "kind": "fastapi_route"
     }
   },
@@ -190,7 +190,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/main.py",
-      "line_number": "281",
+      "line_number": "284",
       "kind": "fastapi_route"
     }
   },
@@ -218,7 +218,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/mcp_server/src/mcp_server/main.py",
-      "line_number": "143",
+      "line_number": "154",
       "kind": "mcp_tool"
     }
   },
@@ -239,7 +239,7 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/mcp_server/src/mcp_server/main.py",
-      "line_number": "163",
+      "line_number": "174",
       "kind": "mcp_tool"
     }
   },
@@ -267,7 +267,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "apps/mcp_server/src/mcp_server/main.py",
-      "line_number": "191",
+      "line_number": "202",
       "kind": "mcp_tool"
     }
   },
@@ -320,7 +320,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "apps/mcp_server/src/mcp_server/main.py",
-      "line_number": "243",
+      "line_number": "254",
       "kind": "mcp_tool"
     }
   },
@@ -373,7 +373,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "apps/mcp_server/src/mcp_server/main.py",
-      "line_number": "298",
+      "line_number": "309",
       "kind": "mcp_tool"
     }
   },
@@ -406,7 +406,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "apps/mcp_server/src/mcp_server/main.py",
-      "line_number": "360",
+      "line_number": "371",
       "kind": "mcp_tool"
     }
   },
@@ -454,7 +454,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "apps/mcp_server/src/mcp_server/main.py",
-      "line_number": "423",
+      "line_number": "434",
       "kind": "mcp_tool"
     }
   },
@@ -482,7 +482,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "apps/mcp_server/src/mcp_server/main.py",
-      "line_number": "459",
+      "line_number": "470",
       "kind": "mcp_tool"
     }
   },
@@ -503,7 +503,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "apps/mcp_server/src/mcp_server/main.py",
-      "line_number": "494",
+      "line_number": "505",
       "kind": "mcp_tool"
     }
   },
@@ -541,7 +541,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "apps/mcp_server/src/mcp_server/main.py",
-      "line_number": "519",
+      "line_number": "530",
       "kind": "mcp_tool"
     }
   },
@@ -584,7 +584,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "apps/mcp_server/src/mcp_server/main.py",
-      "line_number": "560",
+      "line_number": "571",
       "kind": "mcp_tool"
     }
   },
@@ -617,7 +617,7 @@
       "scope": "public_framework",
       "confidence": "high",
       "source_file": "apps/mcp_server/src/mcp_server/main.py",
-      "line_number": "589",
+      "line_number": "600",
       "kind": "mcp_tool"
     }
   },
@@ -745,7 +745,94 @@
       "scope": "public_framework",
       "confidence": "medium",
       "source_file": "apps/core_api/src/core_api/ai_clearance_api.py",
-      "line_number": "40",
+      "line_number": "46",
+      "kind": "fastapi_route"
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "doc_enforcer__core_api__ai_clearance_api__ReleaseRequest",
+      "description": "[Data Model \u2014 3 fields]",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "column": {
+            "type": "string",
+            "description": "Type: str"
+          },
+          "until": {
+            "type": "object",
+            "description": "Type: date"
+          },
+          "reason": {
+            "type": "string",
+            "description": "Type: str"
+          }
+        },
+        "required": [
+          "column",
+          "until",
+          "reason"
+        ]
+      }
+    },
+    "metadata": {
+      "implementation_status": "implemented",
+      "phase_status": "phase_implemented",
+      "scope": "public_framework",
+      "confidence": "high",
+      "source_file": "apps/core_api/src/core_api/ai_clearance_api.py",
+      "line_number": "54",
+      "kind": "pydantic_model"
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "doc_enforcer__core_api__ai_clearance_api__get_fields",
+      "description": "[GET /fields]",
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      }
+    },
+    "metadata": {
+      "implementation_status": "implemented",
+      "phase_status": "phase_implemented",
+      "scope": "public_framework",
+      "confidence": "medium",
+      "source_file": "apps/core_api/src/core_api/ai_clearance_api.py",
+      "line_number": "61",
+      "kind": "fastapi_route"
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "doc_enforcer__core_api__ai_clearance_api__post_release",
+      "description": "[POST /releases]",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "body": {
+            "type": "object",
+            "description": "Type: ReleaseRequest"
+          }
+        },
+        "required": [
+          "body"
+        ]
+      }
+    },
+    "metadata": {
+      "implementation_status": "implemented",
+      "phase_status": "phase_implemented",
+      "scope": "public_framework",
+      "confidence": "medium",
+      "source_file": "apps/core_api/src/core_api/ai_clearance_api.py",
+      "line_number": "81",
       "kind": "fastapi_route"
     }
   },

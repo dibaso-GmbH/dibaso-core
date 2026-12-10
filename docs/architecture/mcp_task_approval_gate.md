@@ -73,6 +73,7 @@ The tool applies these gates in order:
 | 1 | `DIBASO_MCP_ALLOW_TASK_APPROVAL` is truthy (`1`, `true`, `yes`, `on`). Checked **first**, before authentication or any database access. | `MCP_TASK_APPROVAL_DISABLED` |
 | 2 | Caller's `principal_type` is `HUMAN` (allow-list; `AGENT`, `VENDOR`, `CUSTOMER` and any future type are refused) | `MCP_TASK_APPROVAL_PRINCIPAL_FORBIDDEN` |
 | 3 | `task_id` is a UUID | `VALIDATION_INVALID_REQUEST` |
+| 4 | Role: if the run has `require_assignee_role: true`, the approver must hold the role the task is assigned to. This is shared with REST. | `WF_APPROVAL_ROLE_REQUIRED` |
 | 4 | Segregation of duties: if the run has `require_distinct_approver: true`, the approver must not be the requester. This is shared with REST. | `WF_APPROVAL_SELF_APPROVAL_FORBIDDEN` |
 | 5 | Task exists and is `WAITING_APPROVAL` (shared with REST) | `MCP_TASK_NOT_FOUND` |
 

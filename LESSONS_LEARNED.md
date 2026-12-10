@@ -41,6 +41,17 @@ for the full discipline and how to format an entry.
 
 ## Entries
 
+### 2026-12-10 — Plan 199 recommended an approver role the engine never checks; a revoke left its grant script behind
+
+- **Author:** Claude session (plan 199, AI data clearance)
+- **Task:** Build phase C2c: the release of a column toward external models, approved by a tenant admin.
+- **Artifact(s):** [_devel/199_ai_data_clearance.yaml](_devel/199_ai_data_clearance.yaml) (Q7, `C2c_finding`), [libs/dibaso_workflows/src/dibaso_workflows/control.py](libs/dibaso_workflows/src/dibaso_workflows/control.py), [infra/postgres/initdb/99_grants.sql](infra/postgres/initdb/99_grants.sql)
+- **What was wrong:** (1) Q7 recommended "the role tenant_admin approves" as if `assignee_kind: ROLE` on a node made it so. Nothing compares a task's `assignee_ref` with the approver: any user of the tenant can approve any waiting task. (2) Migration 0025 (C2a) revoked UPDATE and DELETE on `audit.event_log`, while `99_grants.sql`, which the initdb README tells operators to re-run on an existing database, grants both again on every table of the schema.
+- **Why it happened:** (1) the definitions name roles and the task row stores them, so the check was assumed; `approve_task` was read only for the distinct-approver rule. (2) the privilege was changed where migrations live, without searching for every place that grants it.
+- **Impact if shipped:** (1) a release of personal data to an external model decided by any second user. (2) an audit log that is rewritable again after a documented maintenance step.
+- **What will be done better next time:** a recommendation that names who decides quotes the line that refuses everyone else; a revoke is followed by `git grep GRANT` for the same object.
+- **Repo guardrails added:** `require_assignee_role` with [tests/integration/test_ai_field_release.py](tests/integration/test_ai_field_release.py) (a non-admin is refused); the revoke in `99_grants.sql`. The role check for the other workflows is open, see `C2c_finding`.
+
 ### 2026-12-09 — Plan 199 claimed a fallback could cross from a local to a cloud model
 
 - **Author:** Claude session (plan 199, AI data clearance)

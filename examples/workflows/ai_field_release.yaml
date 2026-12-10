@@ -1,0 +1,51 @@
+metadata:
+  slug: ai-field-release
+  version: 0.1.0
+  name: "AI Field Release"
+  description: >-
+    Release of one column toward AI models outside the premises until a day
+    (plan 199 C2). A tenant admin other than the requester approves; only an
+    approved request is stored, a rejected one changes nothing.
+  owner: platform
+  source_kind: PLATFORM
+  enabled: true
+
+inputs_schema:
+  type: object
+  required: [column, until, reason, require_distinct_approver, require_assignee_role]
+  properties:
+    column: { type: string }
+    until: { type: string, format: date }
+    reason: { type: string }
+    require_distinct_approver: { type: boolean }
+    require_assignee_role: { type: boolean }
+  additionalProperties: false
+
+nodes:
+  - node_type: task
+    node_key: review
+    task_kind: human_form
+    actor_kind: HUMAN
+    assignee_kind: ROLE
+    assignee_ref: tenant_admin
+    input_mapping:
+      mode: approval
+
+  - node_type: gateway
+    node_key: decision_gate
+    gateway_type: if
+    condition_cel: "review.decision == 'approved'"
+
+  - node_type: task
+    node_key: apply
+    task_kind: system_step
+    actor_kind: SYSTEM
+    input_mapping:
+      purpose: ai.release_field
+
+edges:
+  - from_node: review
+    to_node: decision_gate
+  - from_node: decision_gate
+    to_node: apply
+    condition_cel: "review.decision == 'approved'"

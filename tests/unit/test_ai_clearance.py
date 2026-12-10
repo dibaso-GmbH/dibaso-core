@@ -56,7 +56,7 @@ def test_level(classification, masking, zone, level):
 
 
 def test_an_external_model_gets_only_clear_values():
-    cleared, columns = clear(PAYLOAD, SCHEMA, LABELS, "EXTERNAL")
+    cleared, columns = clear(PAYLOAD, SCHEMA, LABELS, "EXTERNAL", ())
     assert cleared == {"matches": [{"party_id": "p1", "score": 0.9}]}
     assert columns == {
         "mdm.party.party_id": {"classification": "INTERNAL", "level": "CLEAR", "count": 1},
@@ -78,7 +78,7 @@ def test_an_external_model_gets_only_clear_values():
 
 
 def test_a_local_model_reads_everything_but_hidden_and_unlabelled_values():
-    cleared, columns = clear(PAYLOAD, SCHEMA, LABELS, "LOCAL")
+    cleared, columns = clear(PAYLOAD, SCHEMA, LABELS, "LOCAL", ())
     assert cleared == {
         "matches": [{"party_id": "p1", "last_name": "Meier", "score": 0.9}],
         "comments": ["call back on Monday"],
@@ -90,8 +90,25 @@ def test_a_local_model_reads_everything_but_hidden_and_unlabelled_values():
     }
 
 
+def test_a_released_column_is_read_by_an_external_model_unless_hidden():
+    cleared, columns = clear(
+        PAYLOAD,
+        SCHEMA,
+        LABELS,
+        "EXTERNAL",
+        {"mdm.person.last_name", "mdm.bank_account.iban_normalized", "mdm.person.shoe_size"},
+    )
+    assert cleared == {"matches": [{"party_id": "p1", "last_name": "Meier", "score": 0.9}]}
+    assert columns["mdm.person.last_name"] == {
+        "classification": "PERSONAL",
+        "level": "CLEAR",
+        "count": 1,
+    }
+    assert ai_level("HR_SENSITIVE", "NONE", "EXTERNAL", True) is AiLevel.NONE
+
+
 def test_null_and_empty_values_pass():
-    assert clear({"matches": [], "comments": None}, SCHEMA, LABELS, "EXTERNAL") == (
+    assert clear({"matches": [], "comments": None}, SCHEMA, LABELS, "EXTERNAL", ()) == (
         {"matches": [], "comments": None},
         {},
     )

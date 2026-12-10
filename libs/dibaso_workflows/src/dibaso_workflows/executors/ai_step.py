@@ -8,7 +8,7 @@ a dotted lookup only (strings inserted as is, other values as JSON text); a miss
 ``WF_AI_TEMPLATE_PATH_MISSING``.
 
 AI data clearance (plan 199): inserted run data has the class of its column (``CONFIDENTIAL``) unless
-``mapping.classification`` states another. The model is external unless ``DIBASO_AI_ZONE=LOCAL``; data
+``mapping.classification`` states another; the tenant may release that column. The model is external unless ``DIBASO_AI_ZONE=LOCAL``; data
 an external model may not read fails the step with ``WF_AI_DATA_NOT_CLEARED`` before any call under
 ``DIBASO_AI_CLEARANCE_MODE=enforce``. Every step leaves an ``AI_DATA_CLEARANCE`` audit row: the paths
 with classification and level, the prompt hash, and under ``withheld`` every path when the call was refused.
@@ -38,7 +38,12 @@ from dibaso_ai_runtime.errors import AIRuntimeError
 from dibaso_common.db import metadata
 from dibaso_common.errors import AppError
 from dibaso_common.observability import log_call
-from dibaso_common.security.clearance import ai_level, column_labels, record_clearance
+from dibaso_common.security.clearance import (
+    active_releases,
+    ai_level,
+    column_labels,
+    record_clearance,
+)
 from dibaso_common.security.security_context import SecurityContext
 from dibaso_common.settings import get_setting
 
@@ -54,8 +59,8 @@ _REPAIR_SYSTEM_SUFFIX = (
 _TEMPLATE = re.compile(r"\{\{(.*?)\}\}")
 _LABELS = column_labels(metadata)
 _SOURCE = {
-    "run": _LABELS["workflow.biz_workflow_run.input_json"],
-    "upstream": _LABELS["workflow.biz_task_instance.output_json"],
+    "run": "workflow.biz_workflow_run.input_json",
+    "upstream": "workflow.biz_task_instance.output_json",
 }
 
 
@@ -140,16 +145,18 @@ class AIStepExecutor(TaskExecutor):
         model_alias = mapping.get("model_alias") or os.getenv("DIBASO_AI_MODEL_ALIAS", "default")
         zone = "LOCAL" if get_setting("DIBASO_AI_ZONE").upper() == "LOCAL" else "EXTERNAL"
         mode = get_setting("DIBASO_AI_CLEARANCE_MODE", "observe")
+        released = await active_releases(pool, ctx)
         columns = {}
         for path in _TEMPLATE.findall(mapping["user"] + (mapping.get("system") or "")):
+            column = _SOURCE[path.strip().split(".")[0]]
             classification, masking = (
                 (mapping["classification"], None)
                 if mapping.get("classification")
-                else _SOURCE[path.strip().split(".")[0]]
+                else _LABELS[column]
             )
             columns[path.strip()] = {
                 "classification": classification,
-                "level": ai_level(classification, masking, zone),
+                "level": ai_level(classification, masking, zone, column in released),
                 "count": 1,
             }
         refused = sorted(

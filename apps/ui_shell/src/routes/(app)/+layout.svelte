@@ -47,6 +47,7 @@
   <div slot="top" class="topbar-shell">
     <nav class="topnav" aria-label={$t('nav.home')}>
       <a href={resolve('workflows')}>{$t('nav.workflows')}</a>
+      <a href={resolve('ai-access')}>{$t('nav.ai_access')}</a>
       <a href={resolve('settings')}>{$t('nav.settings')}</a>
     </nav>
     <Omnibar
