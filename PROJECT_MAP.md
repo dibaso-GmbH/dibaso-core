@@ -663,7 +663,7 @@ Auto-generated AST-derived index of every Python module. Run
 - **`test_agent_tool_allowlist.py`** — H1 — agent_tool allowlist guard (fail closed, nothing executed).
 - **`test_agent_tool_budget.py`** — H1 — agent_tool budget cut-off (fail closed).
 - **`test_agent_tool_executor.py`** — H1 — agent_tool bounded tool-calling executor.
-- **`test_ai_clearance.py`** — AI data clearance (plan 199 C1): levels per zone and the payload filter.
+- **`test_ai_clearance.py`** — AI data clearance (plan 199 C1, C3): levels per zone, the payload filter, and labels equal in manifest and model.
 - **`test_ai_error_classification.py`** — Defines: test_every_ai_code_is_in_the_catalog, test_ai_error_reads_the_table
 - **`test_ai_runtime_config.py`** — AI runtime config: env over settings.toml [ai] over the model registry over defaults.
 - **`test_ai_runtime_openai_compatible.py`** — Defines: test_openai_compatible_provider_from_mock_app, _provider, _call, test_upstream_failure_codes, test_malformed_body
