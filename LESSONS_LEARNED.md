@@ -41,6 +41,17 @@ for the full discipline and how to format an entry.
 
 ## Entries
 
+### 2026-12-09 — Plan 199 claimed a fallback could cross from a local to a cloud model
+
+- **Author:** Claude session (plan 199, AI data clearance)
+- **Task:** Build phase C1b: bind the model fallback to the zone of the provider.
+- **Artifact(s):** [_devel/199_ai_data_clearance.yaml](_devel/199_ai_data_clearance.yaml) (F7, `design.enforcement.routing`), [libs/dibaso_ai_runtime/src/dibaso_ai_runtime/runtime_service.py](libs/dibaso_ai_runtime/src/dibaso_ai_runtime/runtime_service.py)
+- **What was wrong:** F7 said a call meant for the on-premises model can end at the cloud one, and the plan designed a zone per provider and a zone-bound fallback. `build_default_runtime_service` builds every provider with the one configured base URL; `provider_alias` only labels the request, and a fallback target changes the model name on the same endpoint.
+- **Why it happened:** the registry file lists three providers with three URLs and the fallback loop switches `provider_alias`; the factory that turns a request into an endpoint was not read.
+- **Impact if shipped:** a registry key and a fallback rule for a case that cannot occur, and a zone that could contradict the endpoint whenever `DIBASO_AI_BASE_URL` overrides the registry.
+- **What will be done better next time:** a fact about routing is taken from the function that opens the connection, not from configuration that names alternatives.
+- **Repo guardrails added:** none; the plan records it as `C1b_decisions` (1) and (2).
+
 ### 2026-12-09 — Plan 199 preset contradicted its own zone rule; keys labelled as personal data
 
 - **Author:** Claude session (plan 199, AI data clearance)
