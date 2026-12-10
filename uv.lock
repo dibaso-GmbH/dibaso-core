@@ -560,6 +560,7 @@ source = { editable = "libs/dibaso_composition" }
 dependencies = [
     { name = "asyncpg" },
     { name = "dibaso-common" },
+    { name = "dibaso-query-contracts" },
     { name = "dibaso-query-introspection" },
     { name = "dibaso-workflows" },
     { name = "docker" },
@@ -576,6 +577,7 @@ dependencies = [
 requires-dist = [
     { name = "asyncpg", specifier = ">=0.29.0" },
     { name = "dibaso-common", editable = "libs/dibaso_common" },
+    { name = "dibaso-query-contracts", editable = "libs/dibaso_query_contracts" },
     { name = "dibaso-query-introspection", editable = "libs/dibaso_query_introspection" },
     { name = "dibaso-workflows", editable = "libs/dibaso_workflows" },
     { name = "docker", specifier = ">=7.0" },

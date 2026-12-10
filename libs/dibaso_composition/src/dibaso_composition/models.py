@@ -73,6 +73,7 @@ class ExtensionPackage:
     artifacts: dict[str, Any] = field(default_factory=dict)
     match_config: dict[str, Any] = field(default_factory=dict)
     mcp_endpoints: list[dict[str, Any]] = field(default_factory=list)
+    catalog_columns: list[dict[str, Any]] = field(default_factory=list)
     root_dir: str = ""
     depends: tuple[DependencyEdge, ...] = ()
     pre_depends: tuple[DependencyEdge, ...] = ()

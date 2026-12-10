@@ -22,6 +22,22 @@ def test_create_table_is_additive_safe(classifier: SqlClassifier) -> None:
     assert classifier.owned_objects(sql) == ("mdm.bank_account",)
 
 
+def test_created_columns_names_what_create_table_and_add_column_define(
+    classifier: SqlClassifier,
+) -> None:
+    sql = """
+    CREATE TABLE mdm.link (id uuid PRIMARY KEY, party_id uuid REFERENCES mdm.party (party_id));
+    ALTER TABLE mdm.link ADD COLUMN note text;
+    CREATE INDEX ix_link_party ON mdm.link (party_id);
+    ALTER TABLE mdm.link DROP COLUMN note;
+    """
+    assert classifier.created_columns(sql) == (
+        "mdm.link.id",
+        "mdm.link.party_id",
+        "mdm.link.note",
+    )
+
+
 def test_drop_table_is_destructive(classifier: SqlClassifier) -> None:
     assert classifier.classify("DROP TABLE mdm.foo;") == "DESTRUCTIVE"
 

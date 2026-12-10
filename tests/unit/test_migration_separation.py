@@ -161,6 +161,41 @@ class TestActivatorPackageModelWiring:
         classes = {item["classification"] for item in plan.migration_plan["items"]}
         assert "DESTRUCTIVE" in classes
 
+    def test_a_created_column_without_a_classification_denies_admission(self, tmp_path: Path):
+        import json
+
+        from dibaso_composition.activator import build_plan
+
+        self._make_package(
+            tmp_path,
+            extension_id="labels-ext",
+            sql="CREATE TABLE mdm.labels_ext (id uuid PRIMARY KEY, iban text, note text, wage text);",
+        )
+        manifest_path = next(tmp_path.rglob("extension.manifest.json"))
+        manifest = json.loads(manifest_path.read_text())
+        manifest["catalog_metadata"] = {
+            "columns": [
+                {"table_fqn": "mdm.labels_ext", "column_name": "id", "classification": "INTERNAL"},
+                {"table_fqn": "mdm.labels_ext", "column_name": "note", "classification": "SECRET"},
+                {
+                    "table_fqn": "mdm.labels_ext",
+                    "column_name": "wage",
+                    "classification": "HR_SENSITIVE",
+                },
+            ]
+        }
+        manifest_path.write_text(json.dumps(manifest))
+        self._make_bundle(tmp_path, extension_ids=["labels-ext"])
+
+        plan = build_plan("test-bundle", examples_dir=str(tmp_path))
+
+        assert plan.admission["verdict"] == "DENY"
+        assert [
+            d["message"].rsplit(" ", 1)[1]
+            for d in plan.admission["denies"]
+            if d["code"] == "EXT_COLUMN_CLASSIFICATION_REQUIRED"
+        ] == ["mdm.labels_ext.iban", "mdm.labels_ext.note"]
+
     def test_checksum_drift_is_a_hard_conflict(self, tmp_path: Path):
         from dibaso_composition.activator import build_plan
 

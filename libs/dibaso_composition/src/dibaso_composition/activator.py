@@ -14,6 +14,7 @@ from dibaso_common.errors import AppError
 from dibaso_common.observability import log_call
 from dibaso_common.optional_deps import asyncpg
 from dibaso_common.ownership.prefix_registry import is_framework_ui_key
+from dibaso_query_contracts.models import FieldClassification
 
 from .admission import ExtensionAdmissionInput, evaluate_admission
 from .admission.contract import ArtifactFacts as AdmissionArtifactFacts
@@ -160,7 +161,13 @@ def _build_plan_impl(
     migration_items: list[dict[str, Any]] = []
     migration_classes: list[str] = []
     migration_sql: dict[str, str] = {}
+    unlabelled_columns: list[str] = []
     for pkg in ordered_pkgs:
+        labelled = {
+            f"{c.get('table_fqn')}.{c.get('column_name')}"
+            for c in pkg.catalog_columns
+            if c.get("classification") in FieldClassification
+        }
         try:
             nodes = load_migration_capsules(
                 pkg, framework_objects=framework_objects, classifier=classifier
@@ -172,6 +179,9 @@ def _build_plan_impl(
             sql_text = Path(node.path).read_text()
             rel = os.path.relpath(node.path, pkg.root_dir)
             migration_sql[f"{node.extension_id}/{rel}"] = sql_text
+            unlabelled_columns += [
+                c for c in classifier.created_columns(sql_text) if c not in labelled
+            ]
             try:
                 ledger.record(
                     extension_id=node.extension_id,
@@ -282,6 +292,7 @@ def _build_plan_impl(
                 for c in hard
                 if c.code == "EXT_SCHEMA_ISOLATION" and (c.details or {}).get("object")
             ],
+            unlabelled_columns=unlabelled_columns,
         ),
         artifacts=AdmissionArtifactFacts(
             has_inprocess_python="EXT_INPROCESS_CODE_FORBIDDEN" in admission_codes

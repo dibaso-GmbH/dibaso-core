@@ -152,12 +152,22 @@ def test_deny_wins_over_warn() -> None:
     assert d.verdict == "DENY"
 
 
+def test_unlabelled_column_is_deny() -> None:
+    d = evaluate_admission_python(
+        _clean_input(sql=SqlFacts(unlabelled_columns=["mdm.x.b", "mdm.x.a"]))
+    )
+    assert d.verdict == "DENY"
+    assert [r.message.rsplit(" ", 1)[1] for r in d.denies] == ["mdm.x.a", "mdm.x.b"]
+    assert d.reason_codes() == {"EXT_COLUMN_CLASSIFICATION_REQUIRED"}
+
+
 # ── REAL OPA parity (availability-gated) ────────────────────────────────
 
 _OPA_FIXTURES = [
     _clean_input(),
     _clean_input(i18n=I18nFacts(namespace_collisions=["customer."])),
     _clean_input(sql=SqlFacts(out_of_schema_objects=["public.thing"])),
+    _clean_input(sql=SqlFacts(unlabelled_columns=["mdm.x.b", "mdm.x.a"])),
     _clean_input(artifacts=ArtifactFacts(has_inprocess_python=True)),
     _clean_input(sql=SqlFacts(has_backfill=True)),
     _clean_input(

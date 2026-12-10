@@ -21,6 +21,7 @@
   "EXT_DESTRUCTIVE_MIGRATION": "A destructive migration requires explicit human approval.",
   "EXT_MCP_EGRESS_FORBIDDEN": "MCP egress host {host} is not on the allowlist.",
   "EXT_TESTS_REQUIRED": "The extension must ship at least one test.",
+  "EXT_COLUMN_CLASSIFICATION_REQUIRED": "Every column the extension creates must state its classification in the manifest (catalog_metadata.columns).",
   "EXT_PROVENANCE_REQUIRED": "Production activation requires a signed capsule.",
   "EXT_SBOM_REQUIRED": "Production activation requires an SBOM.",
   "EXT_UNINSTALL_PATH_REQUIRED": "The extension must declare an uninstall or deactivation path.",

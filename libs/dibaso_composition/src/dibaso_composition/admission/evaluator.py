@@ -65,6 +65,13 @@ def evaluate_admission_python(inp: ExtensionAdmissionInput) -> AdmissionDecision
                 f"object created outside permitted schema: {obj}",
             )
         )
+    for column in inp.sql.unlabelled_columns:
+        denies.append(
+            AdmissionReason(
+                "EXT_COLUMN_CLASSIFICATION_REQUIRED",
+                f"column has no classification in catalog_metadata.columns: {column}",
+            )
+        )
     if inp.sql.has_destructive and not inp.approvals.destructive_migration:
         denies.append(
             AdmissionReason(

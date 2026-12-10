@@ -66,6 +66,14 @@ framework-object mutations, schema-isolation violations, unapproved destructive
 migrations, in-process Python, MCP egress to non-allow-listed hosts, missing
 tests, and (in production) a missing signature, SLSA provenance or SBOM.
 
+Every column a migration creates (`CREATE TABLE`, `ADD COLUMN`) needs an entry
+in the manifest under `catalog_metadata.columns` with `table_fqn`,
+`column_name` and `classification` (`PUBLIC`, `INTERNAL`, `PERSONAL`,
+`CONFIDENTIAL`, `FINANCIAL_SENSITIVE` or `HR_SENSITIVE`). A column without one
+is denied with `EXT_COLUMN_CLASSIFICATION_REQUIRED`, which names it. The
+classification says what the data is; what an AI model may read of it follows
+from it ([plan 199](../../_devel/199_ai_data_clearance.yaml)).
+
 ### 3. Hermetic preview (`dibaso_composition.preview`)
 
 `HermeticPreviewRunner` provisions a **disposable Postgres schema + disposable
@@ -163,6 +171,7 @@ agent-generated test suite is never sufficient on its own:
 | Framework i18n-key collision | `EXT_NAMESPACE_COLLISION` DENY |
 | Framework-object mutation (exfiltration) | `EXT_MIGRATION_FORBIDDEN_REF` DENY |
 | Out-of-schema object | `EXT_SCHEMA_ISOLATION` DENY |
+| New column without a classification | `EXT_COLUMN_CLASSIFICATION_REQUIRED` DENY |
 | In-process Python | `EXT_INPROCESS_CODE_FORBIDDEN` DENY |
 | Self-serving tests without provenance/SBOM | `EXT_PROVENANCE_REQUIRED` + `EXT_SBOM_REQUIRED` DENY |
 | Self-serving e2e without preview evidence | Capsule verifier rejects in production |
