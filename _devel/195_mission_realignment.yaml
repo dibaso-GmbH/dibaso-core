@@ -164,7 +164,7 @@ priorities:
     M1: "Engine correctness, raised from routine: reject timer and subworkflow nodes in the compiler (plan 197 F10, F12), tenant-scoped workflow worker, fencing in complete_task, and the workflow.hitl_request / report_job tables that migration 0004 drops while MCP and example routes still write to them (found by reading, verify first)."
     M2: "Operations a partner can run: backup and restore with a restore test, production Keycloak profile, upgrade runbook across versions, tenant administration."
     M3: "Phase E: check_devel_plans.py requires `serves:` on new plans."
-    M4: "Dependabot: majors one at a time (#40 starlette, #20 cryptography); grouped minors and #84-#86 when green. Then plan 196 W1 and the rest of B14 and B16."
+    M4: "Dependabot: done 2026-12-10 (#84-#86 and #37 merged; #40 starlette and #20 cryptography closed as overtaken, plan 196 review_2026_12_10). Next: plan 196 W1 and the rest of B14 and B16."
   not_build:
     - "A deep in-house coding agent or agent framework."
     - "A Peppol access point (use a certified partner) and a German general ledger (export to DATEV)."

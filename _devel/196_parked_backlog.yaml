@@ -20,14 +20,14 @@ items:
     source: "B14 (#91), owner: workflow engine"
     open:
       - "workflow_trigger_loop creates the run and root task with raw SQL instead of the launcher: no input envelope, task_kind defaults to system_step, no RUN_STARTED."
-      - "Pulled by plan 195 priorities (L2, before C4): agent_tool reads task['input_json'] as a dict and expects ai_budget / tool_budget; claimed rows carry a JSON string and no budgets, so it fails on the DB path. ai_step was fixed by plan 192 P6 D0 (envelope, mapping budgets, templates)."
+      - "Pulled by plan 195 priorities (L3, before C4): agent_tool reads task['input_json'] as a dict and expects ai_budget / tool_budget; claimed rows carry a JSON string and no budgets, so it fails on the DB path. ai_step was fixed by plan 192 P6 D0 (envelope, mapping budgets, templates)."
       - "workflow_jobs runs with _WORKER_CTX (tenant None) across tenants; works only because dibaso_worker bypasses RLS. Decide: keep (documented) or per-tenant contexts like collab_poll_loop."
       - "Decision: at-least-once execution. A zombie worker can complete a task the sweep already retried; fencing token or attempt check in complete_task."
       - "fail_task ignores non_retryable_error_codes."
       - "Approve/reject through core_api sends no run completed/failed notification; only the worker path does."
       - "Crash window between claim and start_task_attempt leaves a task RUNNING without an attempt (kept small by claiming one task at a time)."
       - "complete_task uses two transactions."
-      - "Pulled by plan 195 priorities (M2): timer and subworkflow nodes are in the DSL and nothing executes them. Checked 2026-12-09 with compile and compute_ready_tasks on examples/workflows/product_development_new_item.yaml: after the task before the timer nothing is ready and transition_run_status gives COMPLETED. Decide: execute them, or reject them in the compiler like unsupported task kinds."
+      - "Pulled by plan 195 priorities (M1): timer and subworkflow nodes are in the DSL and nothing executes them. Checked 2026-12-09 with compile and compute_ready_tasks on examples/workflows/product_development_new_item.yaml: after the task before the timer nothing is ready and transition_run_status gives COMPLETED. Decide: execute them, or reject them in the compiler like unsupported task kinds."
       - "Decision: unused envelopes in contracts/engine.py (TaskResult, SignalEnvelope, SubmitEnvelope, RunStateEnvelope) are named by the workflow-engine instructions; scheduler.check_timeout and contracts/approval.py are test-only. Drop or wire up."
 
   B15_composition_admission:
@@ -54,10 +54,38 @@ items:
     - "D9: free-threaded build parked (no cp314t psycopg-binary wheel, psycopg#1253); check quarterly, free-threaded.yml runs on demand."
     - "plan 193 found_not_fixed, later_batch list: still open where no PR closed it."
 
+  review_2026_12_10:
+    source: "Review of LESSONS_LEARNED.md, the open plans and the open pull requests by an AI session on 2026-12-10, after AGENTS.md rule 6 'prove before improving' (#121). Facts were read on main 863c98e."
+    main_point: "The repository produces fixes, rules and plans faster than it proves that any of them is needed, and plan 195 L0, the north-star scenario as a failing test, does not exist yet. Rule 6 is the filter for the first; L0 is the next loop item for the second. Everything below is secondary to these two."
+    measured: "LESSONS_LEARNED.md, 33 entries (16 from May, 2 from November, the rest from December): about 7 state something that was not read in the code to its end, about 6 report a green test that never ran the real path, about 4 are a narrow fix that caused the next finding. About 15 guardrail fields end in 'none yet' or TODO."
+    open:
+      R1_supplier_match_without_vat_id:
+        state: "PROPOSED, not approved. Narrows one branch of plan 200 P2, live since #120 and #122. Nothing was changed."
+        defect: "Read and run on main. dibaso_party/scoring.py score_organization returns MATCH with reason name_address when at most one side carries a VAT ID, the name keys are equal and the address score is at least 0.8, which score_address gives for the same city and postcode without any street. organization_key drops the legal form and folds AE, OE and UE to the vowel. So these pairs score MATCH 0.94 when one side has no VAT ID: 'Muster Technik GmbH' and 'Muster Technik GmbH & Co. KG' (asserted as MATCH in tests/unit/test_organization_matching.py:55), 'Schmidt AG' and 'Schmidt SE', 'Bauer GmbH' and 'Baur GmbH', 'Aero Service GmbH' and 'Aro Service GmbH'. The first pair is the common German structure of a KG and its general partner: two legal entities, usually at one address, the general partner often without a VAT ID. The names are constructed; how often this occurs in a real supplier register is not measured, because the repository holds none."
+        who_is_harmed: "einvoice.match_supplier treats exactly one MATCH as matched, and examples/workflows/einvoice_inbound.yaml then accepts the invoice without the review (condition match.matched == true). The accounts-payable clerk and the bookkeeping receive an invoice booked on another legal entity, stated as fact, with no task that shows the doubt."
+        what_the_fix_moves: "One branch, scoring.py:257-258. Callers of score_organization: find_organizations in dibaso_party/organizations.py only, used by einvoice.match_supplier and by the candidate list of the review form. Tests that assert MATCH by name and address: tests/unit/test_organization_matching.py:55-57, tests/integration/test_organization_candidates.py:33 (vat_id=None) and tests/integration/test_einvoice_inbound.py test_spelling_variant_without_vat_id_matches_at_the_same_address. Invoices with a seller VAT ID equal to a stored one are not moved (reason vat_id). Invoices without a usable VAT ID on one side move from accepted to review."
+        wrong_tie: "The change removes one: a supplier stated as identified on name and postcode alone. It adds none; a review is a gap that is listed."
+        fix_of_a_fix: "No third rule. It narrows the plan 200 rule itself: name and address propose, the VAT ID decides."
+        worth_it: "Cost: a few lines, five test expectations, and more review tasks for suppliers stored without a VAT ID. Unknown: how many invoices that is for a real tenant. Measure it on the pilot firm's supplier register (plan 198) before or with the change."
+        proven_for_every_case: "After the change MATCH is given only by the same VAT ID, which the data states. Everything else is REVIEW or NONE and shown with its score and reason."
+        proposal: "name_address gives at most REVIEW. Change the test expectations, add a LESSONS_LEARNED entry (a threshold decided where it may only propose). Pull as part of plan 195 B2 before the first pilot invoice."
+      R2_plan_199_outside_priorities: "Decision for the user. Plan 199 (AI data clearance, serves: business) is not in the plan 195 priorities list and ran on 2026-12-09 and 2026-12-10 through C2c and C3a (#125, #126, #127, #129) beside plan 198, against the rule 'one loop item in flight, plus at most one business and one maintenance item'. Either add it to the list with its place, or pause it after C3 until L0 exists."
+      R3_L0_not_started: "Plan 195 L0 is the first loop item and nothing of it exists. No other loop item is in flight. It needs its own plan and approval (plan 195 rules)."
+      R4_two_agent_rules: "PROPOSED, not approved; rule 6 applies to it too. Two lines for AGENTS.md that answer the two other recurring patterns in `measured`: a claim about behaviour names the function that was read to its end and the condition that decides; a test counts as proof only when it was seen passing, not skipping, through the real entry point. Evidence: the entries counted above. Cost: two rules every agent reads on every task. Not decided whether they move anything rule 6 and hard rule 5 do not already cover."
+      R5_attestation_permission: "Unconfirmed, from the read of #37 (GitHub Actions majors, merged 2026-12-10). The attest job in .github/workflows/release.yml grants contents: read, id-token: write, attestations: write and runs only when the repository variable ATTESTATIONS_ENABLED is 'true', which is not set. The attest action of the new major also asks for artifact-metadata: write. Whether attesting a zip fails without it has not been run. Check on the first release with attestations switched on; codeql v4, dependency-review v5 and download-artifact v8 have not run either, for the same reason (CODE_SECURITY_ENABLED not set, no release since)."
+    closed_no_fix:
+      - "LESSONS_LEARNED.md format: five entries without a heading, a file schema that differs from the skill's, about 15 guardrail fields left open. The file is append-only and every entry is readable; no reader is harmed."
+      - "Contract graph as a help for lessons: about 7 of 33 entries ask who else calls or writes something; plan_181 below already holds the scope. `contract_graph check` on main reports 19 new findings, all CG-ROUTE-003, and runs in no CI job: stays with plan_181 P7."
+      - "A gate on the number of skipped tests: no case read where a skip hid a failure on main."
+    done:
+      - "AGENTS.md hard rule 6 and its section (#121)."
+      - "Pointers in this file corrected against plan 195: agent_tool is L3, timer nodes M1, Dependabot M4."
+      - "Plan 195 M4, Dependabot part: #84, #85, #86 and #37 merged; #40 (starlette) and #20 (cryptography) closed as overtaken, main already locked newer versions. Lockfile checked on main after the merges (check_lockfiles.py, uv lock --check)."
+
   from_closed_plans:
     source: "Plans archived 2026-12-09 by plan 195 priorities; their open rest is listed here."
     plan_192_P4b: "Germany against the licensed DATAFACTORY file, once bought (_devel/archive/192_address_identity.yaml P4b)."
-    plan_191: "Dependabot majors one at a time (pulled as M3); svelte-check and ESLint steps blocking; free-threaded image (D9, quarterly)."
+    plan_191: "Dependabot: done 2026-12-10 (pulled as M4, see review_2026_12_10.done). Open: svelte-check and ESLint steps blocking; free-threaded image (D9, quarterly)."
     plan_181:
       open: "Contract graph P3-P7 (packages, table ownership, infra, MCP docs, own CI job), P8 optional. Not scheduled: tooling, plan 195 Q3."
       scope_2026_12_09: "User decision: no full symbol and reference index of the code, and the skills in docs/agents/skills/ stay. The graph grows only by edges that text search and imports cannot see, each one a gate. About 7 of the 26 LESSONS_LEARNED entries ask 'who else calls, writes or reads this'; the rest are test realism, stale environments, runtime behaviour and design intent, which no graph answers."
