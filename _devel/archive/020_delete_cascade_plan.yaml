@@ -3,7 +3,7 @@
 # Status:        execution plan (extends 010; no superseding)
 # Extends:       _devel/010_execution_plan.yaml
 # Date:          2026-05-18
-# Author:        Copilot/Claude session, after self-review pass (see section 13).
+# Author:        AI session, after self-review pass (see section 13).
 #
 # This plan adds a generic DELETE capability (single record + cascade) to the
 # dibaso_ui_runtime from 010, plus a multilingual label catalog so every UI

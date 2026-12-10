@@ -2,14 +2,14 @@
 # =========================================================
 # Status:        execution baseline (supersedes 018, 019, 020)
 # Supersedes:    _devel/archive/018_entity_ui_drilldown_edit_prefs_plan.yaml
-#                _devel/archive/019_generic_entity_ui_pattern_plan.yaml   (Claude — superseded)
+#                _devel/archive/019_generic_entity_ui_pattern_plan.yaml   (AI — superseded)
 #                _devel/archive/020_generic_entity_ui_runtime_plan.yaml   (ChatGPT — architectural source)
 # Date:          2026-05-18
-# Authoring AI:  Copilot/Claude, after critical analysis of 019 vs 020 (see LESSONS_LEARNED.md).
+# Authoring AI:  AI session, after critical analysis of 019 vs 020 (see LESSONS_LEARNED.md).
 #
 # This plan merges:
 #   - The architectural decisions of 020 (ChatGPT)  — better placement, reset semantics, history immutability, auth model, etag, defaultValue, validation
-#   - The operational depth of 019 (Claude)          — exhaustive error catalog, frontend specifics, CEL evaluation rules, captcha details, dirty-guard coverage, lint test
+#   - The operational depth of 019 (AI)              — exhaustive error catalog, frontend specifics, CEL evaluation rules, captcha details, dirty-guard coverage, lint test
 #   - The discipline of LESSONS_LEARNED.md           — every defect found in 019 becomes a checkable rule here.
 
 meta:
@@ -22,7 +22,7 @@ meta:
 
   architectural_source: _devel/archive/020_generic_entity_ui_runtime_plan.yaml
   operational_source:   _devel/archive/019_generic_entity_ui_pattern_plan.yaml
-  lessons_anchor:       LESSONS_LEARNED.md (entry "2026-05-18 — Generic UI runtime plan (Claude/019)")
+  lessons_anchor:       LESSONS_LEARNED.md (entry "2026-05-18 — Generic UI runtime plan (019)")
 
   guardrails_applied:
     - Framework runtime in a NEW shared library libs/dibaso_ui_runtime; never in dibaso_examples.
