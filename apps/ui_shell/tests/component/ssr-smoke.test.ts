@@ -4,12 +4,12 @@ import { describe, expect, it } from 'vitest';
 import { render } from 'svelte/server';
 
 import { catalog } from './_catalog';
-import { hydrateI18n } from '$lib/stores/i18n';
-import ColumnChooser from '$lib/ui/ColumnChooser.svelte';
-import SectionChooser from '$lib/ui/SectionChooser.svelte';
-import RenameDialog from '$lib/ui/RenameDialog.svelte';
-import DirtyStateGuard from '$lib/ui/DirtyStateGuard.svelte';
-import DeleteDialog from '$lib/ui/DeleteDialog.svelte';
+import { hydrateI18n } from '#lib/stores/i18n.ts';
+import ColumnChooser from '#lib/ui/ColumnChooser.svelte';
+import SectionChooser from '#lib/ui/SectionChooser.svelte';
+import RenameDialog from '#lib/ui/RenameDialog.svelte';
+import DirtyStateGuard from '#lib/ui/DirtyStateGuard.svelte';
+import DeleteDialog from '#lib/ui/DeleteDialog.svelte';
 
 const noop = () => {};
 const count = (body: string, testid: string) => (body.match(new RegExp(`data-testid="${testid}`, 'g')) ?? []).length;

@@ -1,11 +1,49 @@
 # MCP Tool Catalog
 
 **Audience:** developers, integrators, AI agents  
-**Last reviewed:** 2026-12-08
+**Last reviewed:** 2026-12-09
 
 ## Purpose
 
 Complete catalog of all MCP tools registered in `apps/mcp_server`.  Each tool includes its input parameters, output schema, and behavioral notes.
+
+---
+
+## AI data clearance
+
+A model reads every tool result, so each result passes the clearance of
+[plan 199](../../_devel/199_ai_data_clearance.yaml) before it leaves the server.
+
+- Each output property in `public_catalog.json` names the column it comes from
+  (`x-column`) or, for a value no column holds, its class (`x-classification`).
+  The label of that column decides. A property with neither is withheld.
+- The caller is in zone `EXTERNAL` unless its OAuth client id (`azp` claim) is
+  listed in `DIBASO_AI_LOCAL_MCP_CLIENTS`. An external caller reads the classes
+  `PUBLIC` and `INTERNAL`; a local one reads every column that is labelled and
+  not masked `HIDE`.
+- `DIBASO_AI_CLEARANCE_MODE=enforce` removes the other values and adds
+  `withheld`, the sorted list of columns left out. Unset or `observe`, the
+  result is sent unchanged.
+- Every result leaves one `AI_DATA_CLEARANCE` row in the tenant's audit log
+  (`audit.event_log`, insert-only for the application): the tool, the zone,
+  the mode, the client id, each column with its classification, its level and
+  the number of values, and the columns withheld. It holds no value.
+- `null` values and error results pass unchanged.
+
+`customer_search` for an external caller in `enforce`:
+
+```json
+{
+  "tenant_id": "uuid",
+  "matches": [{"party_id": "uuid", "score": 0.57}],
+  "request_id": "string",
+  "trace_id": "string",
+  "withheld": ["mdm.location.city", "mdm.person.first_name", "mdm.person.last_name"]
+}
+```
+
+Placeholders for names and aggregates for amounts are later phases of the plan;
+until then such values are withheld, not replaced.
 
 ---
 

@@ -1,0 +1,70 @@
+# 196 — Parked backlog after plan 193
+#
+# Work found during plan 193 (waves 0-3, B14-B16) and the open rest of older plans, parked on 2026-12-09
+# so that plan 192 P5 can go ahead. Nothing here is scheduled. Pick an item, write its own plan (or phase),
+# get approval, then do it. Items that live in another plan are pointers, not copies.
+# Since 2026-12-09 the order of work is plan 195 `priorities`; an item here is pulled only when
+# that list names it or when it blocks a listed item.
+
+status: OPEN
+created: 2026-12-09
+decision: "User 2026-12-09: close off plan 193, park everything else in one list so it is not forgotten, start plan 192 P5."
+
+items:
+  W1_sqlalchemy_collab:
+    source: "B16 (#103)"
+    what: "libs/dibaso_common db/sqlalchemy_collab.py is imported nowhere, so the collab tables are missing from SCHEMA_METADATA, catalog-audit and the query catalog. Columns and the inbox unique constraint match 0017."
+    next: "Import it where sqlalchemy_core is collected, rerun catalog-audit, regenerate the query catalog."
+
+  B14_workflow_engine:
+    source: "B14 (#91), owner: workflow engine"
+    open:
+      - "workflow_trigger_loop creates the run and root task with raw SQL instead of the launcher: no input envelope, task_kind defaults to system_step, no RUN_STARTED."
+      - "Pulled by plan 195 priorities (L2, before C4): agent_tool reads task['input_json'] as a dict and expects ai_budget / tool_budget; claimed rows carry a JSON string and no budgets, so it fails on the DB path. ai_step was fixed by plan 192 P6 D0 (envelope, mapping budgets, templates)."
+      - "workflow_jobs runs with _WORKER_CTX (tenant None) across tenants; works only because dibaso_worker bypasses RLS. Decide: keep (documented) or per-tenant contexts like collab_poll_loop."
+      - "Decision: at-least-once execution. A zombie worker can complete a task the sweep already retried; fencing token or attempt check in complete_task."
+      - "fail_task ignores non_retryable_error_codes."
+      - "Approve/reject through core_api sends no run completed/failed notification; only the worker path does."
+      - "Crash window between claim and start_task_attempt leaves a task RUNNING without an attempt (kept small by claiming one task at a time)."
+      - "complete_task uses two transactions."
+      - "Pulled by plan 195 priorities (M2): timer and subworkflow nodes are in the DSL and nothing executes them. Checked 2026-12-09 with compile and compute_ready_tasks on examples/workflows/product_development_new_item.yaml: after the task before the timer nothing is ready and transition_run_status gives COMPLETED. Decide: execute them, or reject them in the compiler like unsupported task kinds."
+      - "Decision: unused envelopes in contracts/engine.py (TaskResult, SignalEnvelope, SubmitEnvelope, RunStateEnvelope) are named by the workflow-engine instructions; scheduler.check_timeout and contracts/approval.py are test-only. Drop or wire up."
+
+  B15_composition_admission:
+    source: "B15 (#96), owner decisions"
+    moved: "Preview not run, no suite runner, no cosign key: these are plan 195 C1, C3 (plan 197) and C2."
+    open:
+      - "FRAMEWORK_OWNED_OBJECTS is incomplete for the mdm framework tables."
+      - "AdmissionReason has no meta, so {prefix}/{host} templates render raw."
+      - "A promote retry after a mid-execution failure hits EXT_INVALID_LIFECYCLE_TRANSITION."
+      - "ExtensionLifecycle and SnapshotService are test-only but documented; keep or remove."
+
+  B16_migrations:
+    source: "B16 (#103); existing revisions are never edited, so each fix is a doc note or a new revision"
+    open:
+      - "0018 downgrade on a fresh initdb volume drops the extension_activation policy and disables RLS that initdb created; it leaves the dibaso_worker grants."
+      - "0017 header says only dibaso_app may execute collab.principal_link_types; dibaso_worker and the owner can too (harmless, worker bypasses RLS)."
+      - "0001 header says 'run alembic stamp head' for fresh Docker databases; the migrator runs upgrade head, and stamping would skip 0003-0018."
+    done: "Bank tables without RLS: migration 0019 (plan 193 close-off)."
+
+  decisions_follow_up:
+    - "#99 (D4-A): the write-SQL check in dibaso_query_catalog/compiler.py blocks DO and COMMENT as whole words, case-insensitive, so a SELECT with a column or alias named comment is rejected. Match statement starts or use the SQL parser."
+    - "#100 (D8-A): stream_options {include_usage: true} not sent, so vLLM/OpenAI streams report no tokens; Mistral (default) may reject the field. Also: first_token is false for OpenAI's role-only first chunk; retry backoff is not capped by the remaining deadline."
+    - "D5: Enterprise Core client stays without retries and without a token until a real upstream exists; add the bearer token in the integration milestone."
+    - "D9: free-threaded build parked (no cp314t psycopg-binary wheel, psycopg#1253); check quarterly, free-threaded.yml runs on demand."
+    - "plan 193 found_not_fixed, later_batch list: still open where no PR closed it."
+
+  from_closed_plans:
+    source: "Plans archived 2026-12-09 by plan 195 priorities; their open rest is listed here."
+    plan_192_P4b: "Germany against the licensed DATAFACTORY file, once bought (_devel/archive/192_address_identity.yaml P4b)."
+    plan_191: "Dependabot majors one at a time (pulled as M3); svelte-check and ESLint steps blocking; free-threaded image (D9, quarterly)."
+    plan_181:
+      open: "Contract graph P3-P7 (packages, table ownership, infra, MCP docs, own CI job), P8 optional. Not scheduled: tooling, plan 195 Q3."
+      scope_2026_12_09: "User decision: no full symbol and reference index of the code, and the skills in docs/agents/skills/ stay. The graph grows only by edges that text search and imports cannot see, each one a gate. About 7 of the 26 LESSONS_LEARNED entries ask 'who else calls, writes or reads this'; the rest are test realism, stale environments, runtime behaviour and design intent, which no graph answers."
+      when_pulled: "P4 first, in two steps: module -WRITES-> table edges shown by `contract_graph query` (facts, no decision needed), then the ownership rule CG-DATA-001 (needs the owner decision, 181 Q3). Then P6, and the check step of P7, because `contract_graph check` runs in no CI job."
+      measured_2026_12_09: "On main 5479e33, single-line literal SQL outside tests and alembic: workflow.* is written by 7 files outside libs/dibaso_workflows (core_api/workflow_api, job_worker/workflow_jobs, dibaso_composition api and workflow_definitions, mcp_server/main, dibaso_examples master_data_chat and ui_action_flows), among them the hitl_request and report_job writers of plan 195 M1. The 12 MCP tools match public_catalog.json and tool_catalog.md, and nothing checks that (CG-DOC-001)."
+      with_plan_195_M1: "Recommended 2026-12-09: when plan 195 M1 is picked, the first step of P4 (writer edges, no rule) joins it as a prerequisite. M1 has to verify who still writes workflow.hitl_request and report_job, and that step lists every writer instead of the ones found by reading."
+      language_server: "Not covered by the graph and recorded nowhere else: references and call hierarchy from a type checker or language server such as pyright, for the question 'is this every caller' (LESSONS_LEARNED 2026-12-08, security fix scoped to the audited entry points). None is configured: no pyright or mypy settings in any pyproject.toml, pre-commit or workflow. Not scheduled."
+    plan_180: "O1 Enterprise Core emulation; O3 raw toLocale* dates in workflows page and ApprovalDrawer. C, D and O2 are part of plan 195 C5."
+    plan_130: "Grafana dashboards and runbook for stuck tasks; signal/submit/state routes; in-flight run migration V1 -> V2; workflow SQL on SQLAlchemy Core. The execution loop moves with plan 197 P3."
+    e2e_specs: "_devel/070 and 080 are the data of tests/e2e/run_scenarios.py, not plans: move them to tests/e2e/ with plan 195 C6."

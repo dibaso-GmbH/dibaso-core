@@ -18,6 +18,7 @@ from dibaso_common.observability import (
 from .circuit import CircuitBreakerRegistry
 from .concurrency import ConcurrencyRegistry
 from .config import AIRuntimeConfig, load_ai_runtime_config
+from .deadlines import Deadline
 from .errors import AIRuntimeError, ai_error
 from .models import AIChatRequest, AIChatResponse, AIStreamChunk
 from .openai_compatible import OpenAICompatibleProvider
@@ -77,6 +78,7 @@ class AIRuntimeService:
         ):
             started = time.perf_counter()
             status = "ok"
+            tokens: dict = {}
             update_request_context(
                 ai_provider_alias=request.provider_alias,
                 ai_model_alias=request.model_alias,
@@ -86,7 +88,7 @@ class AIRuntimeService:
                 "ai.request", attributes={f"ai.{key}": value for key, value in labels.items()}
             ):
                 try:
-                    yield
+                    yield tokens
                 except Exception:
                     status = "error"
                     raise
@@ -96,15 +98,28 @@ class AIRuntimeService:
                         **labels,
                         status=status,
                         duration_seconds=time.perf_counter() - started,
+                        **tokens,
                     )
 
-    async def _call_chat_once(self, request: AIChatRequest) -> AIChatResponse:
+    async def _call_chat_once(self, request: AIChatRequest, deadline: Deadline) -> AIChatResponse:
+        deadline.ensure_remaining(
+            provider_alias=request.provider_alias,
+            model_alias=request.model_alias,
+            operation=request.operation,
+            minimum_seconds=0.05,
+        )
         self._admit(request, request.operation)
 
         async def attempt() -> AIChatResponse:
             provider = self.provider_factory(request)
-            async with self._metered_slot(request, request.operation):
-                return await provider.chat(request)
+            async with self._metered_slot(request, request.operation) as tokens:
+                response = await provider.chat(
+                    request.model_copy(
+                        update={"deadline_ms": int(deadline.remaining_seconds() * 1000)}
+                    )
+                )
+                tokens.update(response.usage.model_dump(exclude={"total_tokens"}))
+                return response
 
         try:
             result = await retry_async(
@@ -125,8 +140,9 @@ class AIRuntimeService:
 
     @log_call("chat")
     async def chat(self, request: AIChatRequest) -> AIChatResponse:
+        deadline = Deadline(total_ms=request.deadline_ms)
         try:
-            return await self._call_chat_once(request)
+            return await self._call_chat_once(request, deadline)
         except AIRuntimeError as exc:
             targets = self.policy.fallback_chain.targets
             for target in targets:
@@ -142,7 +158,8 @@ class AIRuntimeService:
                                 "provider_alias": target.provider_alias,
                                 "model_alias": target.model_alias,
                             }
-                        )
+                        ),
+                        deadline,
                     )
                 except AIRuntimeError:
                     continue
@@ -171,11 +188,13 @@ class AIRuntimeService:
         operation = "chat.stream"
         self._admit(request, operation)
         provider = self.provider_factory(request)
-        async with self._metered_slot(request, operation):
+        async with self._metered_slot(request, operation) as tokens:
             started = time.perf_counter()
             first_seen = False
             try:
                 async for chunk in provider.stream_chat(request):
+                    if chunk.usage:
+                        tokens.update(chunk.usage.model_dump(exclude={"total_tokens"}))
                     if chunk.content and not first_seen:
                         first_seen = True
                         record_ai_first_token(

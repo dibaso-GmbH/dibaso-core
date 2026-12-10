@@ -53,7 +53,7 @@
 - component_id: apps/job_worker
   component_type: app
   path: apps/job_worker
-  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-12-09'
   implementation_scope: public_framework
   implementation_status: implemented
   phase: phase_3.5
@@ -72,8 +72,7 @@
   phase: phase_1
   has_readme: true
   has_agent_checklist: true
-  stable_surfaces:
-  - apps/mcp_server/src/mcp_server/main.py
+  stable_surfaces: []
   validation_command: uv run pytest tests/ -k mcp_server
   source_file: apps/mcp_server/README.md
 - component_id: apps/mocks
@@ -188,7 +187,7 @@
 - component_id: examples/workflows
   component_type: example
   path: examples/workflows
-  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-12-09'
   implementation_scope: public_example
   implementation_status: implemented
   phase: phase_2
@@ -227,7 +226,7 @@
   component_type: infra
   path: infra/garage
   purpose: '**Audience:** operators, developers, and AI agents **Last reviewed:**
-    2026-05-28'
+    2026-12-09'
   implementation_scope: public_framework
   implementation_status: implemented
   phase: phase_0
@@ -262,6 +261,19 @@
   stable_surfaces: []
   validation_command: ''
   source_file: infra/keycloak/README.md
+- component_id: infra/kosit
+  component_type: infra
+  path: infra/kosit
+  purpose: '**Audience:** operators, developers, and AI agents **Last reviewed:**
+    2026-12-09'
+  implementation_scope: public_framework
+  implementation_status: implemented
+  phase: phase_0
+  has_readme: true
+  has_agent_checklist: false
+  stable_surfaces: []
+  validation_command: ''
+  source_file: infra/kosit/README.md
 - component_id: infra/otel
   component_type: infra
   path: infra/otel
@@ -304,7 +316,7 @@
 - component_id: libs/dibaso_address
   component_type: lib
   path: libs/dibaso_address
-  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-12-08'
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-12-09'
   implementation_scope: public_framework
   implementation_status: implemented
   phase: phase_2
@@ -329,7 +341,7 @@
 - component_id: libs/dibaso_collaboration
   component_type: lib
   path: libs/dibaso_collaboration
-  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-12-08'
   implementation_scope: public_framework
   implementation_status: implemented
   phase: phase_2
@@ -363,6 +375,19 @@
   - libs/dibaso_composition/src/dibaso_composition/__init__.py
   validation_command: uv run pytest tests/ -k dibaso_composition
   source_file: libs/dibaso_composition/README.md
+- component_id: libs/dibaso_einvoice
+  component_type: lib
+  path: libs/dibaso_einvoice
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-12-09'
+  implementation_scope: public_framework
+  implementation_status: implemented
+  phase: phase_2
+  has_readme: true
+  has_agent_checklist: true
+  stable_surfaces:
+  - libs/dibaso_einvoice/src/dibaso_einvoice/__init__.py
+  validation_command: uv run pytest tests/ -k dibaso_einvoice
+  source_file: libs/dibaso_einvoice/README.md
 - component_id: libs/dibaso_enterprise_core_client
   component_type: lib
   path: libs/dibaso_enterprise_core_client
@@ -392,7 +417,7 @@
 - component_id: libs/dibaso_examples
   component_type: lib
   path: libs/dibaso_examples
-  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-12-09'
   implementation_scope: public_framework
   implementation_status: implemented
   phase: phase_1
@@ -402,10 +427,22 @@
   - libs/dibaso_examples/src/dibaso_examples/__init__.py
   validation_command: uv run pytest tests/ -k dibaso_examples
   source_file: libs/dibaso_examples/README.md
+- component_id: libs/dibaso_party
+  component_type: lib
+  path: libs/dibaso_party
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-12-09'
+  implementation_scope: public_framework
+  implementation_status: implemented
+  phase: phase_2
+  has_readme: true
+  has_agent_checklist: true
+  stable_surfaces: []
+  validation_command: uv run pytest tests/ -k dibaso_party
+  source_file: libs/dibaso_party/README.md
 - component_id: libs/dibaso_query_catalog
   component_type: lib
   path: libs/dibaso_query_catalog
-  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-12-09'
   implementation_scope: public_framework
   implementation_status: implemented
   phase: phase_2
@@ -453,7 +490,7 @@
 - component_id: libs/dibaso_testkit
   component_type: lib
   path: libs/dibaso_testkit
-  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-05-28'
+  purpose: '**Audience:** humans and AI agents **Last reviewed:** 2026-12-08'
   implementation_scope: public_mock
   implementation_status: implemented
   phase: phase_1

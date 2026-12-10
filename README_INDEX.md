@@ -2,7 +2,7 @@
 
 This file indexes all `README.md` files in the repository and summarizes what each one contains so humans and agents can quickly understand how the repo is documented.
 
-**Generated:** 2026-12-09 07:56 UTC
+**Generated:** 2026-12-09 19:19 UTC
 
 ## Maintenance contract
 
@@ -11,14 +11,14 @@ This file indexes all `README.md` files in the repository and summarizes what ea
 - Recommended repo implementation: run this generator in a pre-commit hook and in CI, and fail the build if the generated file differs from the checked-in copy.
 - Prefer a small, consistent metadata block in every README: `Audience`, `Last reviewed`, `Purpose`, `Responsibilities / What lives here`, `Related docs`, and `Phase relevance` where applicable.
 
-**Indexed README.md count:** 96
+**Indexed README.md count:** 101
 
 ## Root
 
 ### [README.md](README.md)
 - **Title:** dibaso-core (Apache 2.0)
-- **Audience:** Contributors, integrators, AI agents | **Last reviewed:** 2026-05-29
-- **Last reviewed:** 2026-05-29
+- **Audience:** Contributors, integrators, AI agents | **Last reviewed:** 2026-12-09
+- **Last reviewed:** 2026-12-09
 - **Summary:** dibaso-core is an open framework for building deterministic, agent-ready business applications. It provides metadata-driven UI, MCP-native tool surfaces, governed extension composition, and a fully self-hostable stack — so teams can ship business software that is safe to extend, safe for AI, and safe to run on-prem.
 - **Key sections:** North Star, Try it, Run And Test Locally, Purpose, Why this exists, What makes it different, …
 - **Use this file for:** repo entry point and high-level product/framework overview
@@ -84,7 +84,7 @@ This file indexes all `README.md` files in the repository and summarizes what ea
 ### [apps/job_worker/README.md](apps/job_worker/README.md)
 - **Title:** job_worker
 - **Audience:** humans and AI agents
-- **Last reviewed:** 2026-05-28
+- **Last reviewed:** 2026-12-09
 - **Summary:** `job_worker` is a **scaffold** for the framework-side background execution surface. It is the right place for scheduled jobs, long-running tasks, and maintenance work that should not run on synchronous API request paths.
 - **Key sections:** Purpose, Responsibilities, What this component does not own, Local usage, Key endpoints, Job contract, …
 - **Use this file for:** component/service guide with responsibilities, local usage, and related docs
@@ -126,7 +126,7 @@ This file indexes all `README.md` files in the repository and summarizes what ea
 ### [libs/dibaso_address/README.md](libs/dibaso_address/README.md)
 - **Title:** dibaso_address
 - **Audience:** humans and AI agents
-- **Last reviewed:** 2026-12-08
+- **Last reviewed:** 2026-12-09
 - **Summary:** Resolves postal addresses to official reference ids: country providers, sources, import and a deterministic resolver. - **Street key** (`street.py`): `split_street_line` and the language-neutral `street_key`
 - **Key sections:** Purpose, Configuration, Data and attribution, Dependencies, Related docs
 - **Use this file for:** shared library guide describing abstractions and intended consumers
@@ -142,8 +142,8 @@ This file indexes all `README.md` files in the repository and summarizes what ea
 ### [libs/dibaso_collaboration/README.md](libs/dibaso_collaboration/README.md)
 - **Title:** dibaso_collaboration
 - **Audience:** humans and AI agents
-- **Last reviewed:** 2026-05-28
-- **Summary:** `dibaso_collaboration` is the shared collaboration library for the Collaboration Foundation. It contains contracts, domain models, repository functions, authorization helpers, event wrappers, and service orchestration — consumed by `core_api` routes and `job_worker` jobs.
+- **Last reviewed:** 2026-12-08
+- **Summary:** `dibaso_collaboration` is the shared collaboration library for the Collaboration Foundation: threads, comments, annotations and the notification inbox, used by `core_api` routes, `dibaso_workflows` and `dibaso_ui_runtime`. The `job_worker` fans its notification events out (`apps/job_worker/src/job_worker/collaboration_jobs.py`).
 - **Key sections:** Purpose, Responsibilities, Key modules, Related docs
 - **Use this file for:** shared library guide describing abstractions and intended consumers
 
@@ -171,6 +171,14 @@ This file indexes all `README.md` files in the repository and summarizes what ea
 - **Key sections:** Purpose, Responsibilities, Current scope, Key modules, Related docs, Event envelope integration
 - **Use this file for:** shared library guide describing abstractions and intended consumers
 
+### [libs/dibaso_einvoice/README.md](libs/dibaso_einvoice/README.md)
+- **Title:** dibaso_einvoice
+- **Audience:** humans and AI agents
+- **Last reviewed:** 2026-12-09
+- **Summary:** - **Decode** (`decode(data)`): XRechnung 3.0 in UBL syntax, `Invoice` and `CreditNote`, also inside a Peppol Standard Business Document; returns `DecodedInvoice` (decoder info, invoice, findings). `to_dict` gives JSON without empty values; `json_schema()` describes it, with the BT/BG number,
+- **Key sections:** Purpose, Tests
+- **Use this file for:** shared library guide describing abstractions and intended consumers
+
 ### [libs/dibaso_enterprise_core_client/README.md](libs/dibaso_enterprise_core_client/README.md)
 - **Title:** dibaso_enterprise_core_client
 - **Audience:** humans and AI agents
@@ -190,16 +198,24 @@ This file indexes all `README.md` files in the repository and summarizes what ea
 ### [libs/dibaso_examples/README.md](libs/dibaso_examples/README.md)
 - **Title:** dibaso_examples
 - **Audience:** humans and AI agents
-- **Last reviewed:** 2026-05-28
+- **Last reviewed:** 2026-12-09
 - **Summary:** `dibaso_examples` contains public, runnable example logic used to demonstrate how the framework is meant to be extended and consumed. This library is the **runtime home** for example domains — it provides the actual routers, metadata, and endpoints that power the example scenarios.
 - **Key sections:** Purpose, Responsibilities, Typical contents, Public flagship workflow, Related docs
+- **Use this file for:** shared library guide describing abstractions and intended consumers
+
+### [libs/dibaso_party/README.md](libs/dibaso_party/README.md)
+- **Title:** dibaso_party
+- **Audience:** humans and AI agents
+- **Last reviewed:** 2026-12-09
+- **Summary:** - **Text keys** (`text.py`): `strip_accents`, `canonical_token` (upper-case ASCII tokens) and `cologne_phonetic` (Kölner Phonetik; the Rust binding `dibaso_rust.encode_cologne` must agree). - **Person scoring** (`scoring.py`): `score_name` (surname exact, Cologne code or Jaro-Winkler,
+- **Key sections:** Purpose, Tests
 - **Use this file for:** shared library guide describing abstractions and intended consumers
 
 ### [libs/dibaso_query_catalog/README.md](libs/dibaso_query_catalog/README.md)
 - **Title:** dibaso_query_catalog
 - **Audience:** humans and AI agents
-- **Last reviewed:** 2026-05-28
-- **Summary:** This library implements the core query catalog pipeline: - **Compiler** (`compiler.py`): Turns `QuerySpec` definitions into compiled `QueryContract` entries stored in `platform.query_catalog`. - **Repository** (`repository.py`): Async CRUD for `platform.query_catalog` and `platform.query_catalog_audit`.
+- **Last reviewed:** 2026-12-09
+- **Summary:** This library implements the core query catalog pipeline: - **Compiler** (`compiler.py`): Turns `QuerySpec` definitions into compiled `QueryContract` entries stored in `platform.query_catalog`. - **Repository** (`repository.py`): Inserts compiled contracts into `platform.query_catalog`.
 - **Key sections:** Purpose, Dependencies, Related docs
 - **Use this file for:** shared library guide describing abstractions and intended consumers
 
@@ -230,9 +246,9 @@ This file indexes all `README.md` files in the repository and summarizes what ea
 ### [libs/dibaso_testkit/README.md](libs/dibaso_testkit/README.md)
 - **Title:** dibaso_testkit
 - **Audience:** humans and AI agents
-- **Last reviewed:** 2026-05-28
-- **Summary:** `dibaso_testkit` provides testing helpers for isolated, deterministic integration and system tests.
-- **Key sections:** Purpose, Responsibilities, Example uses, Related docs, Milestone status
+- **Last reviewed:** 2026-12-08
+- **Summary:** `dibaso_testkit` provides testing helpers for isolated, deterministic integration and system tests. Services never depend on it.
+- **Key sections:** Purpose, Contents, Related docs, Milestone status
 - **Use this file for:** shared library guide describing abstractions and intended consumers
 
 ### [libs/dibaso_ui_runtime/README.md](libs/dibaso_ui_runtime/README.md)
@@ -247,10 +263,10 @@ This file indexes all `README.md` files in the repository and summarizes what ea
 ### [libs/dibaso_workflows/README.md](libs/dibaso_workflows/README.md)
 - **Title:** dibaso_workflows
 - **Audience:** humans and AI agents
-- **Last reviewed:** 2026-05-28
+- **Last reviewed:** 2026-12-09
 - **Summary:** production-ready native track (N0–N6, N9, N10 complete — see `_devel/130_native_vs_temporal.yaml`)
 - **Purpose section:** ⚠ missing
-- **Key sections:** TL;DR, Why another workflow engine?, Architecture at a glance, Module map, The deterministic zone (and why it matters), Status, outcome, and i18n — one source of truth, …
+- **Key sections:** TL;DR, Why the platform has a workflow engine, Why a native engine?, Architecture at a glance, Module map, The deterministic zone (and why it matters), …
 - **Use this file for:** shared library guide describing abstractions and intended consumers
 
 ## Packages
@@ -316,8 +332,8 @@ This file indexes all `README.md` files in the repository and summarizes what ea
 ### [infra/garage/README.md](infra/garage/README.md)
 - **Title:** infra/garage
 - **Audience:** operators, developers, and AI agents
-- **Last reviewed:** 2026-05-28
-- **Summary:** Garage (S3-compatible object storage) configuration for local and on-prem development. Garage serves as the framework's object-storage abstraction layer for artifacts, evidence, and reports.
+- **Last reviewed:** 2026-12-09
+- **Summary:** Garage (S3-compatible object storage) configuration for local and on-prem development. Garage is the planned object-storage layer for artifacts, evidence, and reports; no service uses it yet.
 - **Key sections:** Purpose, Key files, Role in framework, Current maturity, Runtime defaults (local compose), Automatic bootstrap in compose, …
 - **Use this file for:** infrastructure/operator guide for local stack components and runtime support
 
@@ -335,6 +351,14 @@ This file indexes all `README.md` files in the repository and summarizes what ea
 - **Last reviewed:** 2026-05-28
 - **Summary:** Reference Keycloak realm/bootstrap assets for local and on-prem development. This directory provides the identity provider configuration used by the compose stack.
 - **Key sections:** Purpose, Key files, Realm export purpose, Local dev assumptions, Security warnings, Related docs
+- **Use this file for:** infrastructure/operator guide for local stack components and runtime support
+
+### [infra/kosit/README.md](infra/kosit/README.md)
+- **Title:** infra/kosit
+- **Audience:** operators, developers, and AI agents
+- **Last reviewed:** 2026-12-09
+- **Summary:** The KoSIT validator, the official checker for XRechnung (EN 16931), as an internal daemon for plan 198 (`_devel/198_e_rechnung.yaml`). It is the deterministic gate of every e-invoice: the dibaso_einvoice decoder's findings are a reading aid, this verdict decides.
+- **Key sections:** Purpose, Key files, Contract
 - **Use this file for:** infrastructure/operator guide for local stack components and runtime support
 
 ### [infra/otel/README.md](infra/otel/README.md)
@@ -356,9 +380,9 @@ This file indexes all `README.md` files in the repository and summarizes what ea
 ### [infra/postgres/initdb/README.md](infra/postgres/initdb/README.md)
 - **Title:** infra/postgres/initdb
 - **Audience:** operators, developers, and AI agents
-- **Last reviewed:** 2026-05-28
+- **Last reviewed:** 2026-12-09
 - **Summary:** Bootstrap SQL files for local development and framework-owned base schema setup.
-- **Key sections:** Purpose, Key files, Usage notes, Safety rules, Related docs
+- **Key sections:** Purpose, Key files, Usage notes, Database roles, Safety rules, Related docs
 - **Use this file for:** infrastructure/operator guide for local stack components and runtime support
 
 ### [infra/prometheus/README.md](infra/prometheus/README.md)
@@ -465,7 +489,7 @@ This file indexes all `README.md` files in the repository and summarizes what ea
 ### [examples/workflows/README.md](examples/workflows/README.md)
 - **Title:** Workflow Examples
 - **Audience:** humans and AI agents
-- **Last reviewed:** 2026-05-28
+- **Last reviewed:** 2026-12-09
 - **Summary:** Sample workflow definitions for the `dibaso_workflows` DSL. Each YAML file is valid against `WorkflowDefinitionDSL` and can be used as a starting point for your own workflows.
 - **Purpose section:** ⚠ missing
 - **Key sections:** Catalog, Validate a definition, Run a definition end-to-end (in-process), Test timer / retry behavior in microseconds, Replaying an existing run, Related docs
@@ -571,6 +595,14 @@ This file indexes all `README.md` files in the repository and summarizes what ea
 - **Key sections:** Purpose, Testing pyramid, Running tests, Phase sign-off relevance, Rules, Related docs, …
 - **Use this file for:** test-scope guide describing what this test area covers
 
+### [tests/fixtures/einvoice/handmade/README.md](tests/fixtures/einvoice/handmade/README.md)
+- **Title:** Hand-made invoices
+- **Audience:** ⚠ missing
+- **Last reviewed:** ⚠ missing
+- **Summary:** Invoices written by hand in the structure an ERP export of XRechnung 3.0 produces (sample data, no real companies). The KoSIT validator 1.6.3 with the XRechnung configuration 3.0.2 accepts all of them without a message (`validator_results.json`).
+- **Purpose section:** ⚠ missing
+- **Use this file for:** test-scope guide describing what this test area covers
+
 ### [tests/fixtures/extensions/bad_destructive_migration/README.md](tests/fixtures/extensions/bad_destructive_migration/README.md)
 - **Title:** Bad Destructive Migration Fixture
 - **Audience:** ⚠ missing
@@ -590,7 +622,7 @@ This file indexes all `README.md` files in the repository and summarizes what ea
 ### [tests/load/README.md](tests/load/README.md)
 - **Title:** Load tests
 - **Audience:** humans and AI agents
-- **Last reviewed:** 2026-05-28
+- **Last reviewed:** 2026-12-08
 - **Summary:** Load, stress, and resilience validation for the framework. This area is currently scaffolding-heavy — it should grow as Phase 1 sign-off approaches.
 - **Key sections:** Purpose, What belongs here, Current maturity, Running, Phase 1 sign-off relevance, Rules, …
 - **Use this file for:** test-scope guide describing what this test area covers
@@ -636,8 +668,8 @@ This file indexes all `README.md` files in the repository and summarizes what ea
 ### [compose/README.md](compose/README.md)
 - **Title:** Local compose stack
 - **Audience:** humans and AI agents
-- **Last reviewed:** 2026-05-28
-- **Summary:** The compose stack defines the complete local development environment. Services are organized into a **basic** (default) profile and a **full** profile.
+- **Last reviewed:** 2026-12-09
+- **Summary:** The compose stack defines the complete local development environment. Services are organized into a **basic** (default) profile, a **full** profile and a **storage** profile for the planned Garage object storage.
 - **Key sections:** Purpose, Validate first, Host prerequisites (even with Docker), Docker daemon socket and rootless setups, Building images on IPv6-only / restricted-DNS hosts, Profiles and modes, …
 - **Use this file for:** local deployment instructions for the multi-service stack
 
@@ -649,6 +681,14 @@ This file indexes all `README.md` files in the repository and summarizes what ea
 - **Last reviewed:** 2026-05-28
 - **Summary:** This directory contains operational helper scripts for local development, release packaging, artifact verification, lockfile checks, and convenience tooling.
 - **Key sections:** Purpose, Important scripts, CI usage, Required preflight, Rule, Related docs
+- **Use this file for:** utility script index and usage guide
+
+### [scripts/contract_graph/README.md](scripts/contract_graph/README.md)
+- **Title:** Contract graph
+- **Audience:** humans and AI agents
+- **Last reviewed:** 2026-12-09
+- **Summary:** Deterministic check of cross-boundary contracts (plan `_devel/archive/181_contract_graph_ci_gates.yaml`). It extracts facts from the code (FastAPI routes, UI calls and links, SvelteKit pages) without network, Docker or Node, and compares them with the human-owned manifest `contracts/topology.yaml`. Known violations sit in `contracts/baseline.json`, which may only shrink.
+- **Key sections:** Purpose, Commands, Rules, Model, Baseline, Known limits, …
 - **Use this file for:** utility script index and usage guide
 
 ### [scripts/skill_extractor/README.md](scripts/skill_extractor/README.md)
@@ -671,13 +711,17 @@ This file indexes all `README.md` files in the repository and summarizes what ea
 
 ## Metadata compliance
 
-**4 file(s)** are missing one or more recommended metadata fields:
+**8 file(s)** are missing one or more recommended metadata fields:
 
 | File | Missing |
 |------|--------|
 | [examples/workflows/README.md](examples/workflows/README.md) | Purpose section |
+| [infra/kosit/README.md](infra/kosit/README.md) | Related docs / See also |
+| [libs/dibaso_einvoice/README.md](libs/dibaso_einvoice/README.md) | Related docs / See also |
+| [libs/dibaso_party/README.md](libs/dibaso_party/README.md) | Related docs / See also |
 | [libs/dibaso_ui_runtime/README.md](libs/dibaso_ui_runtime/README.md) | Audience, Last reviewed, Purpose section, Related docs / See also |
 | [libs/dibaso_workflows/README.md](libs/dibaso_workflows/README.md) | Purpose section |
+| [tests/fixtures/einvoice/handmade/README.md](tests/fixtures/einvoice/handmade/README.md) | Audience, Last reviewed, Purpose section, Related docs / See also |
 | [tests/fixtures/extensions/bad_destructive_migration/README.md](tests/fixtures/extensions/bad_destructive_migration/README.md) | Audience, Last reviewed, Purpose section, Related docs / See also |
 
 ## Suggested automation

@@ -4,26 +4,16 @@ loop ``iteration`` column (migration 0010), and the approval resume path.
 Require Docker (``pg_env``) + Alembic.
 """
 
-from __future__ import annotations
-
 import json
 import uuid
-from pathlib import Path
 
 import pytest
-
-alembic = pytest.importorskip("alembic")
-asyncpg = pytest.importorskip("asyncpg")
-
 import yaml
-from alembic import command
-from alembic.config import Config
 from dibaso_common.db.rls import rls_connection
 from dibaso_common.security.security_context import SecurityContext
 from dibaso_workflows.compiler import compile as compile_workflow
 from dibaso_workflows.scheduler import materialize_next_tasks
 
-# Approval-shaped diamond: admission -> gate -> preview -> gate -> approve | quarantine.
 _APPROVAL_YAML = yaml.dump(
     {
         "nodes": [
@@ -103,21 +93,6 @@ def _ctx(tenant_id: uuid.UUID) -> SecurityContext:
     )
 
 
-@pytest.fixture
-async def migrated_pg(pg_env, monkeypatch):
-    repo_root = Path(__file__).resolve().parents[2]
-    cfg = Config(str(repo_root / "apps" / "core_api" / "alembic.ini"))
-    cfg.set_main_option("script_location", str(repo_root / "apps" / "core_api" / "alembic"))
-    monkeypatch.setenv("DIBASO_ALEMBIC_DATABASE_URL", pg_env.dsn)
-    command.upgrade(cfg, "head")
-
-    pool = await asyncpg.create_pool(pg_env.dsn, min_size=1, max_size=4)
-    try:
-        yield pg_env, pool
-    finally:
-        await pool.close()
-
-
 async def _seed_run(pool, tenant_id: uuid.UUID, *, input_json: dict | None = None):
     ctx = _ctx(tenant_id)
     workflow_id = uuid.uuid4()
@@ -165,8 +140,7 @@ async def _complete(pool, ctx, run_id, node_key, output: dict):
 
 @pytest.mark.integration
 @pytest.mark.asyncio
-async def test_iteration_column_and_unique_index_present(migrated_pg):
-    pg_env, _ = migrated_pg
+async def test_iteration_column_and_unique_index_present(pg_env, migrated_pool):
     conn = await pg_env.connect()
     try:
         cols = {
@@ -190,8 +164,8 @@ async def test_iteration_column_and_unique_index_present(migrated_pg):
 
 @pytest.mark.integration
 @pytest.mark.asyncio
-async def test_allow_branch_progresses_to_human_approval(migrated_pg):
-    _, pool = migrated_pg
+async def test_allow_branch_progresses_to_human_approval(migrated_pool):
+    pool = migrated_pool
     tenant_id = uuid.uuid4()
     _, run_id = await _seed_run(pool, tenant_id)
     ctx = _ctx(tenant_id)
@@ -205,7 +179,6 @@ async def test_allow_branch_progresses_to_human_approval(migrated_pg):
     await _complete(pool, ctx, run_id, "preview", {"passed": True})
     assert await materialize_next_tasks(pool, ctx, run_id, tenant_id, compiled) == ["approve"]
 
-    # quarantine must never have been materialized on the happy path.
     async with rls_connection(pool, ctx) as conn:
         rows = {
             r["node_key"]
@@ -216,7 +189,6 @@ async def test_allow_branch_progresses_to_human_approval(migrated_pg):
     assert "quarantine" not in rows
     assert {"admission", "preview", "approve"} <= rows
 
-    # GATEWAY_DECISION events recorded for both gateways.
     async with rls_connection(pool, ctx) as conn:
         decisions = {
             r["node_key"]: json.loads(r["data_json"])
@@ -234,8 +206,8 @@ async def test_allow_branch_progresses_to_human_approval(migrated_pg):
 
 @pytest.mark.integration
 @pytest.mark.asyncio
-async def test_deny_branch_routes_to_quarantine(migrated_pg):
-    _, pool = migrated_pg
+async def test_deny_branch_routes_to_quarantine(migrated_pool):
+    pool = migrated_pool
     tenant_id = uuid.uuid4()
     _, run_id = await _seed_run(pool, tenant_id)
     ctx = _ctx(tenant_id)
@@ -258,8 +230,8 @@ async def test_deny_branch_routes_to_quarantine(migrated_pg):
 
 @pytest.mark.integration
 @pytest.mark.asyncio
-async def test_materialization_is_idempotent(migrated_pg):
-    _, pool = migrated_pg
+async def test_materialization_is_idempotent(migrated_pool):
+    pool = migrated_pool
     tenant_id = uuid.uuid4()
     _, run_id = await _seed_run(pool, tenant_id)
     ctx = _ctx(tenant_id)
@@ -270,7 +242,7 @@ async def test_materialization_is_idempotent(migrated_pg):
     first = await materialize_next_tasks(pool, ctx, run_id, tenant_id, compiled)
     second = await materialize_next_tasks(pool, ctx, run_id, tenant_id, compiled)
     assert first == ["preview"]
-    assert second == []  # no duplicate insert, gateway decision not re-emitted
+    assert second == []
 
     async with rls_connection(pool, ctx) as conn:
         count = await conn.fetchval(

@@ -90,12 +90,13 @@ Database-aware scheduling primitives using `SELECT ... FOR UPDATE SKIP LOCKED`:
 
 | Function | Purpose |
 |----------|---------|
-| `claim_ready_tasks` | Claims READY tasks for execution (prevents double-pickup) |
-| `start_task_attempt` | Creates an attempt record and transitions task to RUNNING |
+| `claim_ready_tasks` | Moves due QUEUED/RETRY_WAIT tasks to RUNNING in one UPDATE (no double pickup) |
+| `start_task_attempt` | Counts the attempt and opens its record with a first heartbeat |
 | `complete_task` | Records success output, transitions to COMPLETED |
 | `fail_task` | Records error, applies retry policy or transitions to FAILED |
 | `timeout_tasks` | Scans for tasks past deadline, marks TIMED_OUT |
 | `emit_run_event` | Appends to the run event timeline |
+| `heartbeat_task_attempt` / `sweep_stuck_heartbeats` | Keep a running attempt alive; fail or retry tasks whose worker went silent |
 
 ---
 
@@ -107,7 +108,7 @@ Pluggable task executors registered by node type:
 |----------|-----------|----------|
 | `HumanFormExecutor` | `human_form` | Returns `WAITING_INPUT`; resumes on submit/approve |
 | `AgentToolExecutor` | `agent_tool` | Invokes MCP tool (placeholder) |
-| `AIStepExecutor` | `ai_step` | Calls an LLM via `dibaso_ai_runtime`; optional JSON-Schema structured output with bounded repair loop. Honors `AITaskBudget` (max_tokens, deadline_ms, max_repair_attempts, temperature). Maps provider failures to `WF_AI_PROVIDER_FAILED`; schema-repair exhaustion to `WF_AI_OUTPUT_INVALID`. Never imports `httpx` directly. |
+| `AIStepExecutor` | `ai_step` | Calls an LLM via `dibaso_ai_runtime`; optional JSON-Schema structured output with bounded repair loop. Reads the task envelope's `mapping`; `system`/`user` render `{{ run.input_json.<path> }}` and `{{ upstream.<node>.<path> }}` (missing path: `WF_AI_TEMPLATE_PATH_MISSING`). Honors `AITaskBudget` (max_tokens, deadline_ms, max_repair_attempts, temperature), stored in the mapping. Maps provider failures to `WF_AI_PROVIDER_FAILED`; schema-repair exhaustion to `WF_AI_OUTPUT_INVALID`. Never imports `httpx` directly. |
 | `SystemStepExecutor` | `system_step` | Calls a deterministic function |
 | `RobotCallExecutor` | `robot_call` | STUB — raises `NotImplementedError` |
 | `ExternalCallExecutor` | `external_call` | Delegates to gateway client (placeholder) |

@@ -40,14 +40,14 @@
     <h1>{record[cardViewSchema.header.titleField] ?? resolveLabel(t, entitySchema.titleKey, entitySchema.title)}</h1>
   </header>
 
-  {#each cardViewSchema.tabs as tab}
+  {#each cardViewSchema.tabs as tab (tab.key)}
     <section class="tab">
       <h2>{resolveLabel(t, tab.titleKey, tab.title)}</h2>
-      {#each tab.sections ?? [] as section}
+      {#each tab.sections ?? [] as section (section.key)}
         <fieldset>
           <legend>{resolveLabel(t, section.titleKey, section.title)}</legend>
           <div class="fields">
-            {#each section.fields ?? [] as key}
+            {#each section.fields ?? [] as key (key)}
               {#if fieldMap.has(key)}
                 {@const field = fieldMap.get(key) as FieldSchema}
                 <label class="field" data-testid={`field-${key}`}>

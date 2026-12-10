@@ -1,0 +1,26 @@
+[project]
+name = "dibaso-party"
+version = "0.1.0"
+description = "Party matching (plan 200): name keys and duplicate scoring for persons and organizations."
+readme = "README.md"
+requires-python = ">=3.14"
+license = { text = "Apache-2.0" }
+authors = [{ name = "dibaso GmbH" }]
+dependencies = [
+  "dibaso-address>=0.1.0",
+  "dibaso-common>=0.1.0",
+]
+
+[tool.uv.sources]
+dibaso-address = { workspace = true }
+dibaso-common = { workspace = true }
+
+[build-system]
+requires = ["setuptools>=84.2.1"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]

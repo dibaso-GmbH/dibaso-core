@@ -16,23 +16,18 @@ Auto-generated AST-derived index of every Python module. Run
 ## `apps/agent_api/src/agent_api`
 
 - **`__init__.py`** — _(no module docstring or top-level definitions)_
-- **`ai_runtime_demo.py`** — Defines: _demo_enabled, AIDemoRequest, build_demo_service, ai_demo_chat, ai_demo_stream
-- **`customer_bundle_redesign.py`** — Defines: BundlePromptRequest, redesign_customer_bundle_from_prompts
-- **`customer_linkedin_redesign.py`** — Defines: RedesignPromptRequest, redesign_customer_linkedin_from_prompt
-- **`customer_notes_redesign.py`** — Defines: RedesignPromptRequest, redesign_customer_notes_from_prompt
-- **`customer_vendor_bank_accounts_redesign.py`** — Defines: PromptRequest, customer_vendor_bank_accounts_from_prompt
-- **`main.py`** — Defines: ChatRequest, ChatResponse, lifespan, _ai_runtime_error_handler, health
-- **`master_data_chat.py`** — Defines: PendingReview, set_pool, ChatCreateRequest, ChatCreateResponse, ChatResolveRequest
+- **`ai_runtime_demo.py`** — Gated /v1/ai/demo routes: chat and NDJSON stream through AIRuntimeService, optionally against the testkit vLLM mock.
+- **`main.py`** — agent_api composition root: AI demo, extension preview and master-data chat routes plus the inventory/invoice chat MVP.
 
 ## `apps/agent_api/tests`
 
-- **`test_agent_api_health.py`** — Defines: test_health
+- **`test_agent_api_health.py`** — agent_api /health answers without a database.
 - **`test_ai_demo_gate.py`** — Demo routes: off unless DIBASO_ENABLE_DEMO_ENDPOINTS, authenticated when on.
 - **`test_ai_error_envelope.py`** — AI runtime errors answer with their HTTP status and the catalog message in the request locale.
 
 ## `apps/core_api/alembic`
 
-- **`env.py`** — Defines: get_url, run_migrations_offline, run_migrations_online
+- **`env.py`** — Alembic environment for the core schema (version table ``alembic_version_core``).
 
 ## `apps/core_api/alembic/versions`
 
@@ -50,6 +45,15 @@ Auto-generated AST-derived index of every Python module. Run
 - **`0012_extension_snapshot_is_active.py`** — extension snapshot is_active flag (plan 170 F1 schema-drift fix)
 - **`0013_reference_addresses.py`** — reference addresses and mdm.location.address_ref (plan 192 P2)
 - **`0014_reference_address_numbers.py`** — reference address house-number forms (plan 192 P3)
+- **`0017_collab_fanout.py`** — collab fan-out bookkeeping and mention lookup (plan 193 BUG-07, BUG-10)
+- **`0018_rls_app_roles.py`** — RLS that holds for the non-superuser runtime roles (plan 193 BUG-01, BUG-22)
+- **`0019_bank_tables_rls.py`** — Tenant RLS on the bank-account tables of revision 20260226_0003 (plan 193)
+- **`0020_location_address_ref_checked_at.py`** — mdm.location.address_ref_checked_at (plan 192 P5)
+- **`0021_street_alias.py`** — mdm.street_alias: steward-approved street spellings per tenant (plan 192 P6)
+- **`0022_einvoice.py`** — einvoice.document and einvoice.event: the append-only e-invoice archive (plan 198 E1a)
+- **`0023_organization_name_trgm.py`** — Trigram index on mdm.organization.legal_name_key for supplier match candidates (plan 200 P2)
+- **`0024_tenant_setting.py`** — platform.tenant_setting: one JSON value per tenant and key, changed by tenant admins (plan 200 P4)
+- **`0025_audit_event_log_insert_only.py`** — audit.event_log is insert-only for dibaso_app and dibaso_worker (plan 199 C2)
 - **`20260226_0001_add_notes_to_customer_profile_ext.py`** — add notes column to mdm.customer_profile_ext
 - **`20260226_0002_add_linkedin_profile_url_to_customer_profile_ext.py`** — add linkedin_profile_url column to mdm.customer_profile_ext
 - **`20260226_0003_create_party_bank_accounts_tables.py`** — create party bank accounts tables
@@ -57,13 +61,14 @@ Auto-generated AST-derived index of every Python module. Run
 ## `apps/core_api/src/core_api`
 
 - **`__init__.py`** — _(no module docstring or top-level definitions)_
+- **`ai_clearance_api.py`** — AI clearance routes (plan 199 C2): tenant admins read what models received, per purpose, recipient, zone and field.
 - **`collaboration_api.py`** — Collaboration Foundation API routes.
-- **`main.py`** — Defines: mount_ui_runtime, lifespan, health, metrics, diagnostics_services
-- **`master_data_example.py`** — _(no module docstring or top-level definitions)_
-- **`push_api.py`** — Defines: set_pool, _require_pool, _require_identity, PushSubscriptionKeys, PushSubscriptionRegistration
-- **`seed_demo.py`** — Demo seed runner (plan 162 R3).
-- **`settings_api.py`** — Defines: set_pool, set_admin_client, _reset_rate_limiters_for_tests, _get_admin_client, _require_pool
-- **`workflow_api.py`** — Workflow control plane API routes.
+- **`main.py`** — Core API composition root: pools, routers, middleware, extension runtimes and demo routes.
+- **`push_api.py`** — Web push subscription and test-notification routes for the current principal.
+- **`seed_demo.py`** — Migrator step: apply each example capsule's idempotent ``artifacts.demo_seed`` SQL when
+- **`settings_api.py`** — Current-user settings routes: preferences, password reset and email change via Keycloak.
+- **`tenant_settings_api.py`** — Tenant settings routes (plan 200 P4): tenant admins read and change the settings the domain packages declare.
+- **`workflow_api.py`** — Workflow REST routes: definitions, runs and task actions over ``dibaso_workflows.control``.
 
 ## `apps/core_api/tests`
 
@@ -73,6 +78,7 @@ Auto-generated AST-derived index of every Python module. Run
 - **`test_push_api.py`** — Defines: FakeConn, _dev_auth, test_public_key_endpoint_reports_disabled_without_vapid, test_register_push_subscription_persists_current_principal_subscription, test_send_test_push_notification_deletes_expired_subscriptions
 - **`test_robot_callback_signature.py`** — Robot callbacks without a configured secret are accepted in dev auth mode only.
 - **`test_settings_api.py`** — Defines: FakeConn, FakeAdmin, _dev_auth, _reset_settings_state, test_get_settings_returns_profile_and_preferences
+- **`test_tenant_settings_api.py`** — Tenant settings routes (plan 200 P4): only declared keys, only their type, only tenant admins.
 
 ## `apps/edge_gateway/src/edge_gateway`
 
@@ -87,11 +93,11 @@ Auto-generated AST-derived index of every Python module. Run
 ## `apps/job_worker/src/job_worker`
 
 - **`__init__.py`** — _(no module docstring or top-level definitions)_
-- **`collaboration_jobs.py`** — Collaboration background jobs for the job_worker.
+- **`collaboration_jobs.py`** — Collaboration jobs: fan notification events out to inboxes, mark inbox rows pushed, expire old delivery attempts.
 - **`contracts.py`** — Job worker contract definitions.
-- **`main.py`** — Defines: _demo_cpu_work, _check_overdue_invoices, _run_cpu_demo, heartbeat_loop, collab_poll_loop
+- **`main.py`** — Defines: _demo_cpu_work, _check_overdue_invoices, _run_cpu_demo, heartbeat_loop, lifespan
 - **`reference_address_jobs.py`** — Scheduled load of official reference addresses (plan 192).
-- **`workflow_jobs.py`** — Workflow background jobs for the job_worker.
+- **`workflow_jobs.py`** — Workflow loops of the job worker.
 
 ## `apps/mcp_server/src/mcp_server`
 
@@ -100,6 +106,7 @@ Auto-generated AST-derived index of every Python module. Run
 
 ## `apps/mcp_server/tests`
 
+- **`test_mcp_clearance.py`** — Every MCP tool registers through ``tool`` and every output property names a declared column or a class, so the AI data clearance decides it (plan 199 C1).
 - **`test_mcp_http_security.py`** — HTTP layer of the MCP server: operator-allowed hosts reach the MCP transport, shared HTTP security applies.
 - **`test_mcp_server_auth_helpers.py`** — Security context of an MCP tool call: bearer token and locale come from the HTTP request.
 - **`test_mcp_workflow_tools.py`** — MCP tools without Docker: the approve_task gate (docs/architecture/mcp_task_approval_gate.md) and error dicts instead of raised errors.
@@ -116,7 +123,7 @@ Auto-generated AST-derived index of every Python module. Run
 
 ## `examples/customer_master_data_stewardship/tests`
 
-- **`test_workflow_api.py`** — Integration tests for the Customer Master Data Stewardship workflow — example-level.
+- **`test_workflow_api.py`** — Example-local stewardship workflow tests; the primary ones are tests/integration/test_customer_master_data_stewardship_api.py.
 
 ## `libs/dibaso_address/src/dibaso_address`
 
@@ -156,15 +163,13 @@ Auto-generated AST-derived index of every Python module. Run
 ## `libs/dibaso_collaboration/src/dibaso_collaboration`
 
 - **`__init__.py`** — dibaso_collaboration — Shared Collaboration Foundation library.
-- **`authorization.py`** — Authorization helpers for the Collaboration Foundation.
-- **`contracts.py`** — Pydantic request/response contracts for the Collaboration API.
-- **`events.py`** — Collaboration-specific event wrappers around the platform EventEnvelope.
-- **`models.py`** — Domain enums for the Collaboration Foundation.
-- **`repository.py`** — Async repository functions for collaboration tables.
-- **`selectors.py`** — W3C Web Annotation-inspired selector validation.
-- **`services.py`** — High-level service functions that combine repository + authorization + events.
-- **`sse.py`** — SSE helper for streaming collaboration events.
-- **`testing.py`** — Test helpers and factories for collaboration fixtures.
+- **`authorization.py`** — Visibility rules COLLAB-SEC-001..003: a thread is never wider than its resource, and external principals never see, nor are mentioned in, internal-only content.
+- **`contracts.py`** — Request and response models of the collaboration API.
+- **`models.py`** — Collaboration enums: visibility scopes, thread kinds and states, inbox delivery states, selector types, principal boundary.
+- **`repository.py`** — Collaboration reads and notification writes; every query runs in ``rls_connection`` and binds the caller's tenant (and principal for inbox rows).
+- **`selectors.py`** — Annotation selectors after the W3C Web Annotation model: one field rule table per selector type.
+- **`services.py`** — Threads, comments and annotations: checked against the visibility rules, written, and announced as a ``collab.<kind>.created`` notification event.
+- **`sse.py`** — Server-sent events for the caller's new inbox rows, polled every two seconds.
 
 ## `libs/dibaso_common/src/dibaso_common`
 
@@ -177,6 +182,7 @@ Auto-generated AST-derived index of every Python module. Run
 - **`phonetic.py`** — Phonetic encoders (Soundex, Metaphone, Cologne) backed by Rust, with Python fallbacks as the parity oracle.
 - **`responses.py`** — Default FastAPI response class; FastAPI >= 0.111 serialises via Pydantic, so ORJSONResponse is not needed.
 - **`settings.py`** — Settings lookup: environment variable first, then ``settings.toml`` (read once per process), then the default.
+- **`tenant_settings.py`** — Tenant settings (plan 200 P4): one JSON value per tenant and key in platform.tenant_setting; every change is audited.
 
 ## `libs/dibaso_common/src/dibaso_common/db`
 
@@ -235,6 +241,7 @@ Auto-generated AST-derived index of every Python module. Run
 ## `libs/dibaso_common/src/dibaso_common/security`
 
 - **`__init__.py`** — Security context, auth dependencies and Keycloak adapters.
+- **`clearance.py`** — AI data clearance (plan 199): the level a model in a zone gets of a column, a payload filtered by it, and the audit record of what a model call carried.
 - **`deps.py`** — FastAPI dependencies that build the SecurityContext from a Keycloak JWT (or dev headers) and gate roles.
 - **`guardrails.py`** — Startup check that refuses dev auth or disabled audience checks outside local/dev/test.
 - **`keycloak.py`** — Keycloak RS256 JWT verification against the realm JWKS (cached for ten minutes).
@@ -258,31 +265,30 @@ Auto-generated AST-derived index of every Python module. Run
 
 ## `libs/dibaso_composition/src/dibaso_composition`
 
-- **`__init__.py`** — _(no module docstring or top-level definitions)_
-- **`activator.py`** — Defines: ActivationStatus, build_plan, _build_plan_impl, _insert_test_runs, activate_bundle
+- **`__init__.py`** — Extension composition: package discovery, activation planning and execution, runtime i18n/UI loading.
+- **`activator.py`** — Builds activation plans and runs a staged activation: migrations, test-run rows, snapshot publication.
 - **`agent_web_tools.py`** — Read-only agent web tools (H2) — egress-allowlist gated.
-- **`api.py`** — Defines: set_pool, PlanRequest, ActivateRequest, list_packages, list_bundles
-- **`conflict_detector.py`** — Defines: _load_json, _is_field_definition_patch, detect_conflicts
+- **`api.py`** — Composition HTTP API: list packages and bundles, plan and activate a bundle, promote an activation.
+- **`conflict_detector.py`** — Hard and soft conflicts between the artifacts of the selected packages.
 - **`framework_objects.py`** — Canonical framework-owned database objects (plan 165 Phase B / F1).
 - **`i18n_loader.py`** — Manifest-driven extension i18n loader (plan 160 E2).
-- **`manifest.py`** — Defines: _parse_edges, _parse_provides, _validate_match_config, load_extension_manifest, load_bundle_manifest
-- **`merger.py`** — Defines: _load_json, merge_effective_snapshot
+- **`manifest.py`** — Parses extension.yaml and bundle.yaml into the composition model.
+- **`merger.py`** — Merges the ordered packages' artifacts into one effective snapshot.
 - **`migration_capsule.py`** — Migration capsule loader (plan 160 E2b).
 - **`migration_graph.py`** — Per-extension migration graph + ordering (plan 160 E2b).
-- **`migrator.py`** — Defines: classify_sql_migration, _checksum, build_migration_plan, _check_migration_state, _record_migration
-- **`models.py`** — Defines: DependencyEdge, CapabilityDecl, ExtensionPackage, ExtensionBundle, Conflict
+- **`migrator.py`** — Applies an activation's migration SQL once per extension version, failing on checksum drift.
+- **`models.py`** — Data model of extension packages, bundles, conflicts, snapshots and activation plans.
 - **`observability.py`** — Composition/activation observability — spans, metrics, and structured logging.
 - **`ownership_ledger.py`** — Package ownership ledger (plan 160 E0).
 - **`package_resolver.py`** — Dependency / version resolution for extension packages (plan 160 E0).
-- **`planner.py`** — Defines: resolve_order, _resolve_order_impl
-- **`registry.py`** — Defines: default_examples_dir, package_registry_key, bundle_registry_key, _semver_key, _register_unique
-- **`rollback.py`** — Defines: explain_rollback_policy
+- **`planner.py`** — Deterministic dependency order of the selected packages.
+- **`registry.py`** — Discovers extension packages and bundles on disk and looks them up by id and version.
 - **`runtime_loader.py`** — Extension lifecycle isolation for runtime i18n loading (plan 160 E6).
-- **`signing.py`** — Artifact checksums and ed25519 manifest signing (plan 160 E0).
-- **`snapshot.py`** — Defines: stable_hash, publish_snapshot
+- **`signing.py`** — ``sha256:<hex>`` checksums of extension files, migration SQL and capsules.
+- **`snapshot.py`** — Publishes the effective extension snapshot as the tenant's active runtime snapshot.
 - **`snapshot_service.py`** — Per-tenant active-snapshot service (plan 165 G5 + D2).
 - **`sql_classifier.py`** — SQL classification via a real parser (sqlglot) — plan 160 E2b.
-- **`validator.py`** — Defines: _manifest_schema, validate_manifest_dict, validate_manifest_file, validate_package, validate_bundle
+- **`validator.py`** — JSON-schema and bundle-level validation of extension manifests.
 - **`version_range.py`** — Version constraints and ranges for extension dependency resolution.
 - **`workflow_definitions.py`** — CORE workflow definition seeding (plan 170 E1).
 - **`workflow_steps.py`** — Composition system-step handlers (plan 170 C1).
@@ -326,8 +332,19 @@ Auto-generated AST-derived index of every Python module. Run
 ## `libs/dibaso_composition/src/dibaso_composition/sandbox`
 
 - **`__init__.py`** — Ephemeral gVisor-gated Docker sandbox (plan 170 H3).
-- **`runner.py`** — Ephemeral gVisor-gated Docker sandbox (plan 170 H3) — executor/boundary
+- **`runner.py`** — Ephemeral gVisor-gated Docker sandbox (plan 170 H3), executor layer, not the deterministic zone.
 - **`shell_tool.py`** — ``shell.run`` agent tool (plan 170 H3) — argv-allowlisted, gVisor-sandboxed.
+
+## `libs/dibaso_einvoice/src/dibaso_einvoice`
+
+- **`__init__.py`** — E-invoice formats (plan 198): decode an inbound XRechnung (UBL) into the EN 16931 model with plausibility findings.
+- **`checks.py`** — Plausibility checks on the decoded invoice.
+- **`detect.py`** — Safe parsing and format recognition of an inbound e-invoice: XRechnung UBL Invoice and CreditNote, also inside a Peppol SBDH envelope; CII and PDF are recognised and refused.
+- **`inbound.py`** — Inbound e-invoices (plan 198 E1a, plan 200 P3/P4): receipt into the append-only archive, its routes and the einvoice-inbound system steps.
+- **`model.py`** — Pydantic model of an XRechnung invoice (EN 16931 semantic model + XRechnung 3.0 extension).
+- **`payment_terms.py`** — BT-20 Zahlungsbedingungen: Skonto lines in the XRechnung syntax (BR-DE-18).
+- **`ubl.py`** — Reader for XRechnung in UBL 2.1 syntax (Invoice and CreditNote).
+- **`validation.py`** — KoSIT validator client (plan 198 E0b): posts an e-invoice to the validator daemon and returns its verdict, messages and report.
 
 ## `libs/dibaso_enterprise_core_client/src/dibaso_enterprise_core_client`
 
@@ -339,30 +356,30 @@ Auto-generated AST-derived index of every Python module. Run
 
 ## `libs/dibaso_examples/src/dibaso_examples`
 
-- **`__init__.py`** — Defines: register_customer_core_capsule, register_ui_entities
-- **`_customer_sql.py`** — Pure SQL/schema helpers for the customer domain.
-- **`customer_extension_bundle.py`** — Defines: build_customer_bundle_example, customer_bundle_spec
-- **`customer_linkedin_extension.py`** — Defines: _customer_linkedin_manifest, _customer_contact_badge_manifest, build_customer_linkedin_example, CustomerLinkedinFromPromptRequest, customer_linkedin_spec
-- **`customer_notes_extension.py`** — Defines: _customer_notes_manifest, _customer_logistics_banner_manifest, _customer_notes_conflict_manifest, build_customer_notes_example, CustomerNotesFromPromptRequest
-- **`customer_ui_plugin.py`** — Customer entity plugin for dibaso_ui_runtime.
-- **`customer_vendor_bank_accounts_extension.py`** — Defines: _bank_manifest, _load_json, build_customer_vendor_bank_accounts_example, PromptRequest, customer_vendor_bank_accounts_spec
-- **`extension_pipeline.py`** — Defines: _is_additive_sql, build_zero_downtime_delivery_pipeline
-- **`extensions_model.py`** — Defines: ExtensionPatch, ExtensionManifest, ExtensionConflict, ExtensionExecutionPlan, _field_signature
-- **`master_data.py`** — Defines: ContactCreateRequest, ContactCreateResponse, UpsertResult, _normalized_address_dict, _reset_place_alias_cache
-- **`match_scoring.py`** — Match scoring pipeline — five-tier duplicate detection.
-- **`rust_hooks.py`** — Defines: NameToken, ContactNormalization, ContactNormalizer, _strip_accents, _canonical_token
-- **`session_api.py`** — Defines: get_session, get_session_claims
-- **`sqlalchemy_models.py`** — Defines: _TENANT_ID, _PK_UUID, _CREATED_AT, _UPDATED_AT, _STATUS
-- **`ui_action_flows.py`** — Defines: set_pool, _require_pool, OmnibarExecuteRequest, ReportJobCreate, HitlDecision
+- **`__init__.py`** — Example customer domain plugged into the framework; only apps/*/main.py wires it in.
+- **`_customer_sql.py`** — Customer schema, list-query and record SQL helpers over an RLS-scoped asyncpg connection.
+- **`customer_ui_plugin.py`** — Customer entity plugin for dibaso_ui_runtime (schema, read, write, rename, delete, omnibar).
+- **`extension_previews.py`** — Previews of the customer extension packages under examples/ (notes, LinkedIn, bank accounts, notes+LinkedIn bundle) and their routes.
+- **`extensions_model.py`** — Deterministic ordering and conflict detection for field/UI/tool extension manifests in the preview examples.
+- **`master_data.py`** — Master-data contact example: normalize, score against existing persons, then merge, flag for review or create.
+- **`master_data_chat.py`** — HITL chat example: create a contact from a chat message and hold possible duplicates for human review.
+- **`rust_hooks.py`** — Contact normalization: Rust backend with a pure-Python fallback, and place aliases.
+- **`session_api.py`** — Session routes: the caller's principal, tenancy, roles, scopes and feature flags.
+- **`sqlalchemy_models.py`** — SQLAlchemy Core metadata for the example platform/mdm tables, mirrored by the query catalog.
+- **`ui_action_flows.py`** — UI action example routes: omnibar intent routing, report jobs and HITL approve/reject on workflow tables.
+
+## `libs/dibaso_party/src/dibaso_party`
+
+- **`__init__.py`** — Party matching (plan 200): name keys and duplicate scoring shared by master data and e-invoices.
+- **`organizations.py`** — Organizations in mdm: ranked match candidates for a name, VAT ID and address, and the creation of a new one with its role and location.
+- **`scoring.py`** — Duplicate scoring: persons by phonetic surname, given names and address; organizations by VAT ID, name key and address.
+- **`text.py`** — Name text keys: accents stripped, canonical upper-case tokens and the Cologne phonetic code.
 
 ## `libs/dibaso_query_catalog/src/dibaso_query_catalog`
 
-- **`__init__.py`** — dibaso_query_catalog — Compiler, repository, loader, and cache for the query catalog.
-- **`cache.py`** — Query contract cache keyed by (snapshot_id, query_key); snapshots are immutable, so no TTL.
+- **`__init__.py`** — dibaso_query_catalog — Compiler, catalog writer, and validation for the query catalog.
 - **`compiler.py`** — Compile source-controlled query specs into read-only QueryContract entries.
-- **`env_reference.py`** — CRUD for platform.environment_reference.
-- **`repository.py`** — platform.query_catalog access and audit trail; every load verifies sql_text against sha256.
-- **`runtime_loader.py`** — Resolve approved query contracts at runtime through a snapshot-keyed cache.
+- **`repository.py`** — Store compiled query contracts in platform.query_catalog.
 - **`validation.py`** — Join safety, classification gates, and deterministic approval rules.
 
 ## `libs/dibaso_query_contracts/src/dibaso_query_contracts`
@@ -379,16 +396,15 @@ Auto-generated AST-derived index of every Python module. Run
 
 ## `libs/dibaso_testkit/src/dibaso_testkit`
 
-- **`__init__.py`** — dibaso-testkit
-- **`postgres_env.py`** — Defines: _normalize_pg_url, _replace_db, _connect, _wait_ready, PostgresTestEnv
-- **`vllm_openai_mock.py`** — Defines: _deterministic_vector, create_vllm_openai_mock_app
+- **`__init__.py`** — Test infrastructure, kept out of dibaso_common so services never pull Docker or Testcontainers.
+- **`postgres_env.py`** — One Postgres container per test session; each test gets a fresh database built from the initdb SQL.
+- **`vllm_openai_mock.py`** — Offline OpenAI-compatible (vLLM) mock: chat, streaming, tool calls, embeddings and failure modes.
 
 ## `libs/dibaso_testkit/src/dibaso_testkit/suite_runner`
 
-- **`__init__.py`** — dibaso suite runner — manifest-driven test execution for framework, extension, and bundle suites.
-- **`manifest.py`** — Suite manifest parsing and validation.
-- **`reporters.py`** — Reporters for suite runner results — DB persistence and structured output.
-- **`runner.py`** — Suite runner — executes test cases from a parsed SuiteManifest.
+- **`__init__.py`** — Manifest-driven framework, extension and bundle test suites.
+- **`manifest.py`** — Parse and validate a ``dibaso-suite-manifest/v1`` suite manifest.
+- **`runner.py`** — Run each test case of a SuiteManifest as a subprocess; the suite passes when every required case passes.
 
 ## `libs/dibaso_ui_runtime/src/dibaso_ui_runtime`
 
@@ -423,40 +439,40 @@ Auto-generated AST-derived index of every Python module. Run
 - **`_sandbox_check.py`** — Static deterministic-zone sandbox check.
 - **`clock.py`** — Deterministic clock and jitter abstractions for the native runtime.
 - **`compiler.py`** — Workflow DAG compiler: YAML → CompiledWorkflow.
-- **`control.py`** — Workflow control-plane operations shared by every caller surface.
+- **`control.py`** — Workflow control plane shared by the HTTP API and the MCP server: start, decide, resume and rewind runs.
 - **`launcher.py`** — Reusable workflow run launcher (boundary code).
 - **`notifications.py`** — Workflow notification helpers that delegate to collab services.
-- **`replayer.py`** — Native replay & versioning — Temporal-philosophy ideas
-- **`runtime.py`** — Core workflow runtime logic — pure functions, no DB, no network.
-- **`scheduler.py`** — Scheduler primitives — DB-aware but service-agnostic.
+- **`replayer.py`** — Native replay and interpreter versioning: replay checks, ``patched()`` gates and the event projection.
+- **`runtime.py`** — Core workflow runtime logic: readiness, CEL gateways, retry timing and run status, as pure functions.
+- **`scheduler.py`** — Scheduler primitives: claim, attempt, complete/fail, sweeps, run events and DAG materialisation.
 - **`testing.py`** — ``native_time_skipping`` pytest fixture — Temporal-style time-skipping
 
 ## `libs/dibaso_workflows/src/dibaso_workflows/contracts`
 
-- **`__init__.py`** — Workflow contracts: status enums, DSL models, and API DTOs.
+- **`__init__.py`** — Workflow contracts: status enums, DSL models, engine-neutral envelopes and API DTOs.
 - **`api.py`** — Pydantic request/response DTOs for the workflow API surface.
-- **`approval.py`** — Engine-neutral approval substrate (plan 170 A3).
+- **`approval.py`** — Engine-neutral, JSON-serialisable approval payloads (plan 170 A3) for any approval workflow.
 - **`dsl.py`** — Pydantic models for the workflow definition DSL.
-- **`engine.py`** — Engine-neutral contracts shared by the native runtime and any future adapter.
-- **`statuses.py`** — Status enums and actor kinds for the workflow module.
+- **`engine.py`** — Engine-neutral contracts: the only coupling between the native runtime and any future adapter.
+- **`statuses.py`** — Workflow run/task status enums and their metadata (terminality, outcome, badge colour, i18n key).
 
 ## `libs/dibaso_workflows/src/dibaso_workflows/executors`
 
 - **`__init__.py`** — Pluggable task executors.
 - **`agent_tool.py`** — Agent tool executor (H1) — bounded tool-calling loop.
-- **`ai_step.py`** — AI step executor — runs an LLM call through dibaso_ai_runtime.
+- **`ai_step.py`** — AI step executor — runs one LLM call through dibaso_ai_runtime.AIRuntimeService (no raw httpx or SDKs).
 - **`base.py`** — Base executor ABC.
 - **`external_call.py`** — External call executor — not yet implemented in native runtime.
 - **`human_form.py`** — Human form executor — pauses the task for a human decision.
 - **`robot_call.py`** — Robot call executor (plan 170, I1).
 - **`system_step.py`** — System step executor — deterministic function execution via a registry.
-- **`tool_registry.py`** — Agent tool registry (H2) — executor layer, NOT the deterministic zone.
+- **`tool_registry.py`** — Agent tool registry (executor layer): JSON-schema-described tools whose arguments and outputs are validated around every call.
 
 ## `scripts`
 
 - **`_release_common.py`** — Paths banned from a release artifact, matched per path segment at any depth (package_release, verify_artifact).
 - **`audit_readme_dates.py`** — Exit 1 if a README's **Last reviewed:** date predates its last git commit; --fix rewrites those dates.
-- **`backfill_phonetic_columns.py`** — Backfill surname_norm, given_names_norm, given_name_tokens, title and surname_cologne on mdm.person
+- **`backfill_phonetic_columns.py`** — Recompute the name keys of every mdm.person row from first_name and last_name with the Rust normaliser,
 - **`bench_workflow_projection.py`** — Median ms per call of the Python fallback vs the Rust binding for workflow event projection (R09) at
 - **`check_devel_plans.py`** — Lint _devel/ (plan 110 P1): only YAML plans plus README.md, unique NNN_ prefixes not reused from
 - **`check_lockfiles.py`** — Fail unless uv.lock and pnpm-lock.yaml in the working directory are real resolved lockfiles.
@@ -473,6 +489,15 @@ Auto-generated AST-derived index of every Python module. Run
 - **`package_release.py`** — Zip the repo into a release artifact without banned paths and inject a fresh artifact-manifest.json.
 - **`verify_artifact.py`** — Verify a release zip: required files and docs, no banned paths, manifest count, real lockfiles, compose services, v0.1.0 notes.
 - **`verify_skill_registry.py`** — Regenerate the skill registry into a temp dir; exit 1 on drift from or invalid entries in the checked-in catalogs.
+
+## `scripts/contract_graph`
+
+- **`__init__.py`** — Contract graph (plan 181): extracted repo facts checked against contracts/topology.yaml, ratcheted by contracts/baseline.json.
+- **`__main__.py`** — Contract graph CLI (plan 181).
+- **`extract_py_routes.py`** — Extract FastAPI routes per service by AST: route decorators, include_router chains and the
+- **`extract_ui_calls.py`** — Extract UI HTTP calls, navigation links (goto, href), SvelteKit pages and SvelteKit endpoints by
+- **`model.py`** — Contract graph model: nodes, edges and violations with deterministic JSON serialisation.
+- **`rules_routes.py`** — Route rules: CG-ROUTE-001 (a UI call reaches a route of the service its proxy prefix targets),
 
 ## `scripts/github_admin`
 
@@ -497,22 +522,24 @@ Auto-generated AST-derived index of every Python module. Run
 
 ## `tests`
 
-- **`conftest.py`** — Defines: pg_factory, pg_env, _seed_place_aliases_sql, seed_place_aliases, seed_reference_addresses
+- **`conftest.py`** — Shared fixtures: one Postgres container per session, a fresh initdb database per test, seeds and dev auth.
 
 ## `tests/contracts`
 
 - **`test_agent_tool_compiles.py`** — H1 — a workflow with an agent_tool node compiles (no WF_TASK_KIND_UNSUPPORTED);
 - **`test_agentic_research_definition.py`** — H4 — the CORE agentic_research example workflow definition.
+- **`test_ai_clearance_policy.py`** — Plan 199 C1: ``policy/ai_clearance/clearance.rego`` and ``ai_level`` give the same level for every case.
 - **`test_enterprise_core_mock_contract.py`** — Contract compliance tests — validate mock responses match contract DTOs.
 - **`test_extension_admission_policy.py`** — Plan 165 G1 — extension admission policy contract tests.
 - **`test_extension_artifact_verifier.py`** — Contract tests for the capsule artifact verifier (plan 165 G3).
 - **`test_extension_uninstall_clean.py`** — Plan 162 R6 — extension clean-uninstall contract.
 - **`test_generic_approval_payloads.py`** — A3 contract tests — generic approval payload shapes are stable and
-- **`test_ui_runtime_router.py`** — Contract tests for the dibaso_ui_runtime FastAPI router.
+- **`test_ui_runtime_router.py`** — Contract tests for the dibaso_ui_runtime router against stub plugins, without a database.
+- **`test_ui_shell_backend_routing.py`** — Plan 180 F1-F3: the UI shell's workflow loaders, service diagnostics and HITL calls reach the
 
 ## `tests/e2e`
 
-- **`run_scenarios.py`** — End-to-end scenario runner for dibaso-core dev-fast deployment.
+- **`run_scenarios.py`** — End-to-end scenarios against the dev-fast stack; prints a summary and writes tests/e2e/last_run.json.
 - **`test_customer_flow.py`** — Customer hero-flow e2e test.
 - **`test_ecore_rag_mock.py`** — End-to-end test for the vLLM-backed Enterprise Core RAG mock.
 - **`test_omnibar_command_log.py`** — End-to-end test for the omnibar command-log feature.
@@ -523,42 +550,44 @@ Auto-generated AST-derived index of every Python module. Run
 
 ## `tests/integration`
 
-- **`conftest.py`** — Integration fixtures that need the service apps; ``ui_app`` mounts the UI runtime per test pool.
-- **`test_address_identity.py`** — Defines: test_resolve, test_reload_retires_missing_rows
-- **`test_ai_runtime_demo_api.py`** — Defines: test_ai_runtime_demo_chat_uses_openai_compatible_mock
-- **`test_ai_runtime_metrics.py`** — Defines: test_ai_metrics_surface
-- **`test_ai_runtime_retry_fallback.py`** — Defines: test_ai_demo_chat_returns_error_or_success_under_mock_failure_modes, test_ai_demo_chat_succeeds_with_ok_mock, test_ai_demo_chat_upstream_5xx_returns_error
-- **`test_ai_runtime_streaming.py`** — Defines: test_ai_demo_stream_endpoint_returns_ndjson, test_ai_demo_stream_abort_returns_error
-- **`test_ai_runtime_trace_correlation.py`** — Defines: test_request_id_and_traceparent_echo
+- **`conftest.py`** — Integration fixtures: ``ui_app`` mounts the UI runtime, ``migrated_pool`` is a pool on a database at Alembic head, ``validator_url`` serves the KoSIT validator container.
+- **`test_address_identity.py`** — Defines: test_resolve, test_reload_retires_missing_rows, test_street_alias_resolves_for_its_tenant_only
+- **`test_address_ref_backfill.py`** — Address-ref backfill after a reference load and the steward review it opens (plan 192 P5).
+- **`test_ai_clearance_disclosures.py`** — GET /v1/ai/clearance/disclosures (plan 199 C2): a tenant admin reads what models received, summed per purpose, recipient, zone and field.
+- **`test_ai_clearance_record.py`** — The AI clearance record (plan 199 C2): written by the application role, readable by its tenant only, never rewritten.
+- **`test_ai_runtime_demo_api.py`** — agent_api AI demo chat answers through the OpenAI-compatible offline mock.
+- **`test_ai_runtime_metrics.py`** — An AI demo call shows up in agent_api's Prometheus metrics with provider and model labels.
+- **`test_ai_runtime_retry_fallback.py`** — AI demo chat maps each mock failure mode to its AppError and succeeds in ``ok`` mode.
+- **`test_ai_runtime_streaming.py`** — AI demo stream endpoint returns NDJSON chunks and survives an aborted upstream stream.
+- **`test_ai_runtime_trace_correlation.py`** — agent_api echoes x-request-id and returns a traceparent on an AI demo call.
+- **`test_ai_step_db_path.py`** — A stored definition with ai_step nodes runs through the job worker with a fake AIRuntimeService (plan 192 P6 D0).
 - **`test_ai_step_executor_onprem.py`** — Live integration test against on-prem vLLM endpoint.
 - **`test_alembic_customer_notes_revision.py`** — Defines: test_alembic_revision_adds_notes_column
 - **`test_all_services_health_metrics.py`** — Defines: test_services_expose_metrics_or_health_in_source
 - **`test_audit_trace_linking.py`** — Defines: test_write_audit_event_persists_trace
 - **`test_backfill_phonetic_columns.py`** — backfill_phonetic_columns against Postgres.
-- **`test_collab_security.py`** — Security integration tests for the Collaboration Foundation.
-- **`test_core_composition_framework_api.py`** — Defines: test_extensions_plan_endpoint_returns_bundle_plan, test_extensions_activate_endpoint_persists_plan_snapshot_and_activation
-- **`test_customer_extension_bundle_pipeline.py`** — Defines: test_customer_bundle_execution_plan_is_deterministic_and_non_conflicting, test_customer_bundle_spec_endpoint_exposes_zero_downtime_plan
-- **`test_customer_linkedin_extension_api.py`** — Defines: test_customer_linkedin_spec_endpoint_returns_generated_artifacts
-- **`test_customer_linkedin_extension_chat_preview.py`** — Defines: test_customer_linkedin_from_prompt_returns_preview
+- **`test_collab_content.py`** — Comments and annotations survive the round trip through their jsonb columns.
+- **`test_collab_notifications.py`** — Notification flow against a migrated Postgres: fan-out, push, cleanup, migration 0017, inbox and SSE.
+- **`test_collab_security.py`** — COLLAB-SEC-001..003 on the production read and write paths, as the RLS-bound ``dibaso_app`` role.
+- **`test_core_composition_framework_api.py`** — Extension plan and activate endpoints of core_api: bundle plan, persisted snapshot and activation.
+- **`test_customer_extension_previews.py`** — Extension preview routes: specs on core_api, prompt previews on agent_api, each returning the package artifacts.
 - **`test_customer_linkedin_extension_migration.py`** — Defines: test_customer_linkedin_example_includes_real_alembic_revision
 - **`test_customer_master_data_stewardship_api.py`** — Integration tests for the Customer Master Data Stewardship flagship workflow — API paths.
 - **`test_customer_master_data_stewardship_mcp.py`** — Customer master-data stewardship through the MCP tools, called as the MCP server runs them.
-- **`test_customer_notes_extension_api.py`** — Defines: test_customer_notes_spec_endpoint_returns_generated_artifacts
-- **`test_customer_notes_extension_chat_preview.py`** — Defines: test_customer_notes_from_prompt_returns_preview
 - **`test_customer_notes_extension_migration.py`** — Defines: test_customer_notes_example_includes_real_alembic_revision
 - **`test_customer_ui_plugin.py`** — Integration tests for the customer_ui_plugin against a live DB.
-- **`test_customer_vendor_bank_accounts_extension_api.py`** — Defines: test_customer_vendor_bank_accounts_spec_endpoint_returns_full_artifacts
-- **`test_customer_vendor_bank_accounts_extension_chat_preview.py`** — Defines: test_customer_vendor_bank_accounts_from_prompt_returns_preview
 - **`test_customer_vendor_bank_accounts_extension_migration.py`** — Defines: test_customer_vendor_bank_accounts_example_includes_real_alembic_revision
+- **`test_einvoice_inbound.py`** — Inbound e-invoice receipt (plans 198 E1a, 200): archive once, KoSIT validation, supplier match, the supplier review, the self-approval setting, and an archive the app role cannot change.
+- **`test_einvoice_validator.py`** — KoSIT validator container (infra/kosit) through dibaso_einvoice.validate: the recorded verdicts of the test suite hold live, a missing buyer reference is rejected, faults are AppErrors.
 - **`test_enterprise_core_capabilities.py`** — Integration tests — capability probe and ServiceRegistry.
 - **`test_enterprise_core_graceful_degradation.py`** — Integration tests — graceful degradation when Enterprise Core is unavailable.
 - **`test_enterprise_core_mock_context.py`** — Integration — the Enterprise Core mock builds its RAG context from a real dibaso schema.
 - **`test_enterprise_core_mock_integration.py`** — Integration tests — Enterprise Core mock + client end-to-end.
 - **`test_entity_identifier_alias_ddl.py`** — DDL sanity tests for ui.entity_identifier_alias.
-- **`test_error_envelope_redaction.py`** — Defines: test_error_envelope_does_not_leak_api_key, test_error_envelope_has_request_id
+- **`test_error_envelope_redaction.py`** — AI error envelopes carry a request id and never echo the provider API key.
 - **`test_extension_activate_starts_workflow.py`** — D1 + E1 integration — activation routes through the extension-approval
 - **`test_extension_activation_runner.py`** — Integration tests for the extension activation runner (B2).
-- **`test_extension_approval_binding.py`** — B1 integration — extension_activation ↔ workflow_run binding and the
+- **`test_extension_approval_binding.py`** — extension_activation to workflow_run binding and the append-only approval ledger, as ``dibaso_app`` under RLS.
 - **`test_extension_approval_e2e.py`** — F1 mandatory e2e — extension approval good path and reject path.
 - **`test_generate_query_catalog.py`** — generate_query_catalog write path against Postgres.
 - **`test_hermetic_preview_runner.py`** — Integration test for the hermetic preview runner (plan 165 G2).
@@ -567,18 +596,21 @@ Auto-generated AST-derived index of every Python module. Run
 - **`test_master_data_chat_hitl.py`** — Defines: test_master_data_chat_hitl_duplicate_review_flow
 - **`test_master_data_example.py`** — Defines: test_master_data_clean_slate_creates_party_and_location, test_master_data_known_address_links_existing_location, test_master_data_similar_name_new_address_requires_review, test_master_data_swiss_acid_test_finds_existing_match
 - **`test_mcp_workflow_tools_integration.py`** — MCP workflow tools against real Postgres: same invariants as core_api REST, and the approve_task gate end to end.
-- **`test_metrics_endpoints.py`** — Defines: test_metrics_endpoint_available, test_mcp_metrics_route_declared_if_dependency_missing
+- **`test_metrics_endpoints.py`** — Every service app serves Prometheus metrics at /metrics.
+- **`test_migration_initdb_parity.py`** — Alembic head has one catalog on fresh and pre-0018 initdb volumes and after a downgrade round trip.
+- **`test_organization_candidates.py`** — Organization candidates from Postgres (plan 200 P2): trigram prefilter, VAT ID, one entry per party, and creation with role and shared location.
 - **`test_query_catalog_db.py`** — Query catalog against Postgres, called the way its callers call it.
-- **`test_request_context_headers.py`** — Defines: test_health_returns_request_headers_and_metrics_endpoint_available
-- **`test_rls_isolation.py`** — Defines: test_postgres_rls_enforces_tenant_isolation
+- **`test_request_context_headers.py`** — core_api stamps x-request-id and traceparent on /health and /metrics responses.
+- **`test_rls_isolation.py`** — Tenant isolation under RLS, connected as the non-superuser ``dibaso_app``.
 - **`test_robot_call_callback.py`** — Integration test for plan 170 I1 — robot_call callback resume + safety.
-- **`test_session_api.py`** — Defines: test_session_endpoint
+- **`test_session_api.py`** — /v1/session reflects the dev-auth principal, tenancy, roles and scopes.
 - **`test_ssr_trace_propagation.py`** — Defines: test_backend_ts_forwards_request_headers
 - **`test_standard_suite_runner.py`** — Integration tests for the standard suite runner.
+- **`test_street_alias_proposals.py`** — AI street-alias proposals for unresolved locations and the steward review that stores them (plan 192 P6).
 - **`test_tenant_snapshot_service.py`** — Integration tests for the per-tenant snapshot service (plan 165 G5 + D2).
 - **`test_ui_customer_data_api.py`** — Defines: test_ui_customer_data_endpoints_return_list_and_card
 - **`test_ui_customer_metadata_api.py`** — Defines: test_ui_customer_schema_endpoint_reflects_extension_columns
-- **`test_ui_omnibar_execute_api.py`** — Defines: _headers, test_omnibar_execute_report, test_omnibar_execute_hitl, test_report_job_create_and_get, test_hitl_approve_reject_flow
+- **`test_ui_omnibar_execute_api.py`** — Omnibar execute (report and HITL modes), report jobs and the HITL approve flow on core_api.
 - **`test_ui_runtime_alias_db.py`** — Integration tests for AliasService against ui.entity_identifier_alias.
 - **`test_ui_runtime_app_wiring.py`** — Integration tests for the customer plugin mounted through core_api.main.mount_ui_runtime.
 - **`test_ui_runtime_cascade_db.py`** — discover_cascade against the initdb schema, which has no collab.notification_event, inside an RLS transaction.
@@ -594,6 +626,9 @@ Auto-generated AST-derived index of every Python module. Run
 ## `tests/lint`
 
 - **`test_authoring_no_raw_provider.py`** — Plan 165 G0 — authoring code must not call raw LLM provider SDKs.
+- **`test_compose_db_roles.py`** — Runtime services never connect as the database owner, so row-level security applies.
+- **`test_dockerfiles.py`** — Service images run as uid/gid 10001 and declare a HEALTHCHECK that compose does not contradict (plan 191 F_containers).
+- **`test_example_config_keys.py`** — settings.toml.example and .env.example list only keys something reads, and tls_mode matches the Caddyfile snippets (plan 193 BUG-24).
 - **`test_extension_e2e_scenarios.py`** — Plan 162 R4 — extension-owned e2e scenario contracts.
 - **`test_extension_manifest_schema.py`** — Plan 165 A5 — every example capsule manifest validates against the schema.
 - **`test_no_extension_keys_in_base_catalogs.py`** — Plan 160 E1 — base catalogs must not contain extension-owned keys/codes.
@@ -603,8 +638,7 @@ Auto-generated AST-derived index of every Python module. Run
 
 ## `tests/load`
 
-- **`phase1_runtime_load_validation.py`** — Phase 1 bounded load validation.
-- **`test_ai_runtime_load.py`** — Defines: test_ai_runtime_load_placeholder
+- **`test_ai_runtime_load.py`** — Bounded load on the agent_api AI demo endpoints with the offline mock; thresholds: docs/testing/phase1_load_thresholds.md.
 
 ## `tests/security`
 
@@ -627,32 +661,39 @@ Auto-generated AST-derived index of every Python module. Run
 - **`test_agent_tool_allowlist.py`** — H1 — agent_tool allowlist guard (fail closed, nothing executed).
 - **`test_agent_tool_budget.py`** — H1 — agent_tool budget cut-off (fail closed).
 - **`test_agent_tool_executor.py`** — H1 — agent_tool bounded tool-calling executor.
+- **`test_ai_clearance.py`** — AI data clearance (plan 199 C1): levels per zone and the payload filter.
 - **`test_ai_error_classification.py`** — Defines: test_every_ai_code_is_in_the_catalog, test_ai_error_reads_the_table
 - **`test_ai_runtime_config.py`** — AI runtime config: env over settings.toml [ai] over the model registry over defaults.
 - **`test_ai_runtime_openai_compatible.py`** — Defines: test_openai_compatible_provider_from_mock_app, _provider, _call, test_upstream_failure_codes, test_malformed_body
 - **`test_ai_runtime_service.py`** — AIRuntimeService resilience: retry, circuit breaker, fallback exhaustion, cancelled streams.
 - **`test_ai_runtime_tool_contract.py`** — H0 — AI runtime tool-calling contract.
-- **`test_ai_step_executor.py`** — Unit tests for AIStepExecutor — uses the in-process vLLM-compatible mock.
+- **`test_ai_step_executor.py`** — Unit tests for AIStepExecutor on the canonical task envelope, against the in-process vLLM mock or a fake service.
 - **`test_app_error_locale_envelopes.py`** — Plan 160 E3 — locale-aware AppError envelope tests.
-- **`test_architecture_imports.py`** — Plan 100 P7: architectural import boundary.
+- **`test_architecture_imports.py`** — Only apps/*/main.py may import dibaso_examples; framework libs and other app modules get it injected (AGENTS.md, .importlinter).
 - **`test_authoring_contract.py`** — Plan 165 G0 — agent authoring contract + narrow tool boundary.
-- **`test_bank_account_extension_planner.py`** — Defines: test_bank_account_extension_concurs_with_existing_customer_extensions, test_bank_account_example_defaults_to_hitl_promotion
+- **`test_bank_account_extension_planner.py`** — The bank-accounts preview concurs with the notes and LinkedIn extensions and defaults to HITL promotion.
 - **`test_catalog_ownership_isolation.py`** — Plan 100 P3/P7 guardrail: customer-owned keys/codes never live in base.
 - **`test_check_markdown_links.py`** — check_markdown_links excludes directories by their path inside the root only.
 - **`test_circuit_breaker.py`** — Defines: test_circuit_opens_after_threshold, test_circuit_stays_closed_under_threshold, test_circuit_resets_on_success, test_half_open_limits_trials
 - **`test_collab_authorization.py`** — Unit tests for dibaso_collaboration.authorization.
 - **`test_collab_contracts.py`** — Unit tests for dibaso_collaboration.contracts (Pydantic DTOs).
-- **`test_collab_events.py`** — Unit tests for dibaso_collaboration.events.
 - **`test_collab_selectors.py`** — Unit tests for dibaso_collaboration.selectors.
 - **`test_component_catalog.py`** — Unit tests for the component catalog generator.
+- **`test_compose_garage_optional.py`** — Garage starts only with the `storage` compose profile and no other service waits for it (plan 193 D10-A).
+- **`test_composition_error_meta.py`** — Every literal AppError in dibaso_composition passes the meta keys its en and de templates name.
 - **`test_composition_observability.py`** — Unit tests for Phase 2 composition/activation observability (B3).
 - **`test_concurrency_limits.py`** — Defines: test_concurrency_reject_mode_rejects_when_full
+- **`test_contract_graph.py`** — Unit tests for the contract graph extractors and route rules (plan 181 P1/P2) on small fixtures.
 - **`test_core_composition_framework.py`** — Defines: test_customer_master_data_bundle_discovery_is_versioned, test_customer_master_data_bundle_plan_is_deterministic, test_composition_plan_has_no_hard_conflicts_for_builtin_bundle, test_bundle_validation_requires_version_pin, test_discover_packages_rejects_duplicate_versioned_manifests
 - **`test_customer_sql_query_builder.py`** — Defines: test_customer_list_queries_honor_sort_filter_and_pagination, test_customer_list_queries_support_or_filter_groups
 - **`test_customer_ui_plugin_policy.py`** — Unit tests for the customer_ui_plugin policy + plugin assembly.
 - **`test_customer_writer_rename.py`** — Plan 100 P2 — argument-validation tests for `_CustomerWriter` and
+- **`test_db_sql.py`** — ident_sql fills a literal SQL template with quoted identifiers only.
 - **`test_deadlines.py`** — Defines: test_deadline_expires_when_no_time_left, test_deadline_remaining_decreases, test_deadline_with_large_budget
 - **`test_delete_immutability.py`** — Plan 100 P5: delete-path audit/notification immutability invariants.
+- **`test_dev_stack_http_security.py`** — The example env and the dev-secure overlay let ui-shell call core-api at http://core-api:8010 (plan 193 BUG-20) and each image HEALTHCHECK reach its service on localhost (plan 191 F_containers).
+- **`test_einvoice_decoder.py`** — dibaso_einvoice decoder: input safety, EN 16931 mapping, and the same verdict as the KoSIT validator on its test suite and on faulty variants.
+- **`test_einvoice_payment_terms.py`** — dibaso_einvoice Skonto syntax of XRechnung payment terms (BR-DE-18).
 - **`test_error_code_catalog_coverage.py`** — Guardrail: every ``AppError("CODE")`` raised and every ``AdmissionReason("CODE")``
 - **`test_error_message_contributors.py`** — Tests for composed AppError message catalog contributors (plan 030).
 - **`test_error_messages.py`** — Tests for error message resolution with locale fallback.
@@ -665,7 +706,8 @@ Auto-generated AST-derived index of every Python module. Run
 - **`test_extension_migration_capsules.py`** — Plan 160 E2b — migration capsule loader tests.
 - **`test_extension_ownership_ledger.py`** — Plan 160 E0 — ownership ledger + signing tests.
 - **`test_extension_package_contract.py`** — Plan 160 E0 — package contract (manifest schema + dependency edges).
-- **`test_extension_planner.py`** — Defines: test_customer_notes_extension_order_is_deterministic, test_customer_notes_conflict_is_reported, test_user_override_changes_order, test_customer_linkedin_extension_order_is_deterministic, test_customer_bundle_extensions_concur_without_overwrite
+- **`test_extension_planner.py`** — Execution plans of the customer extension previews: deterministic order, reported conflicts, overrides.
+- **`test_extension_preview_access.py`** — Extension preview routes need an authenticated principal and reject unsupported prompts with an AppError.
 - **`test_extension_ui_runtime.py`** — Unit tests for the lifecycle-isolated extension UI runtime (plan 162 R2).
 - **`test_extension_version_resolution.py`** — Plan 160 E0 — version constraint resolution tests.
 - **`test_extension_workflow_steps.py`** — C1 unit tests — composition system-step handlers.
@@ -675,6 +717,7 @@ Auto-generated AST-derived index of every Python module. Run
 - **`test_generate_project_map.py`** — generate_project_map output does not depend on the filesystem's directory listing order.
 - **`test_generate_query_catalog.py`** — generate_query_catalog dry run and the Makefile catalog-audit recipe.
 - **`test_human_form_approval_mode.py`** — A2 unit tests — human_form approval vs input mode selection.
+- **`test_job_worker_example_metadata.py`** — job_worker runs execute_activation, so its composition root must hand the example metadata to the catalog recompile.
 - **`test_locale_config.py`** — Tests for the locale configuration registry.
 - **`test_locale_formatters.py`** — Tests for locale-aware formatters.
 - **`test_match_scoring.py`** — Unit tests for the match scoring pipeline (L7).
@@ -687,13 +730,14 @@ Auto-generated AST-derived index of every Python module. Run
 - **`test_observability_operators.py`** — Tests for the structured-call logging operator.
 - **`test_observability_redaction.py`** — Defines: test_redacts_sensitive_fields
 - **`test_omnibar_service.py`** — OmnibarService with a stubbed pool: resolver registration, dispatch, search fallback, command logging, verb classifier.
+- **`test_organization_matching.py`** — Organization keys and scoring (plan 200 P2): legal forms, umlaut spellings, word order, VAT IDs and addresses.
 - **`test_ownership_prefix_registry.py`** — Plan 160 E1 — ownership prefix registry unit tests.
 - **`test_preview_required_mode.py`** — Unit tests for preview required-mode gating + evidence (plan 165 G2).
 - **`test_pseudo_locale.py`** — Unit tests for the en-XA QA pseudo-locale (plan 165 F0).
 - **`test_query_compiler.py`** — Tests for the query catalog compiler.
 - **`test_query_introspection.py`** — Tests for the query introspection pipeline.
-- **`test_query_runtime.py`** — Tests for the snapshot-keyed query contract cache.
 - **`test_query_validation.py`** — Tests for query validation (join safety and approval rules).
+- **`test_reference_address_loop.py`** — The reference address loop runs the address-ref backfill every cycle and survives its failure.
 - **`test_resource_prompt_catalog.py`** — Unit tests for resource and prompt catalog generators.
 - **`test_retry_policy.py`** — Defines: test_retry_async_retries_retryable
 - **`test_robot_call_executor.py`** — Unit tests for the robot_call executor (plan 170, I1).
@@ -714,9 +758,12 @@ Auto-generated AST-derived index of every Python module. Run
 - **`test_web_push.py`** — Defines: test_generate_vapid_keypair_returns_browser_and_server_material, test_normalize_push_subscription_rejects_missing_keys, test_build_web_push_payload_uses_default_data_and_assets, test_send_web_push_message_marks_410_as_expired, test_send_web_push_message_raises_when_pywebpush_is_missing
 - **`test_workflow_cel_typed_context.py`** — A0 unit tests — typed CEL context (FIT-GAP-02). No eval/exec.
 - **`test_workflow_contracts.py`** — Unit tests for workflow contracts: statuses, DSL, and API DTOs.
+- **`test_workflow_error_meta.py`** — Every literal ``AppError("CODE", meta={...})`` in dibaso_workflows fills every placeholder of its en/de template.
 - **`test_workflow_gateway_execution.py`** — A0 unit tests — gateway-aware branch materialization (FIT-GAP-01).
+- **`test_workflow_hitl_metrics.py`** — HITL metrics: an approval gate counts a request; approve and reject observe the time since the task was created.
 - **`test_workflow_native_hardening.py`** — Native engine hardening tests covering N0, N3, N4, N5, N9, N10 from
 - **`test_workflow_projection_parity.py`** — Parity + mapping-completeness tests for R09 native workflow projection.
 - **`test_workflow_runtime.py`** — Unit tests for workflow compiler, runtime, and executors.
 - **`test_workflow_statuses.py`** — Tests for the workflow status metadata layer.
 - **`test_workflow_task_input_envelope.py`** — A0 unit tests — canonical task-input envelope (FIT-GAP-03).
+- **`test_workflow_worker_heartbeat.py`** — The job worker heartbeats a running attempt and turns swept attempts into task events (BUG-30).

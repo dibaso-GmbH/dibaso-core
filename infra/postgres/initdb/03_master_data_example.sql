@@ -70,6 +70,8 @@ CREATE TABLE IF NOT EXISTS mdm.organization (
   FOREIGN KEY (tenant_id, party_id) REFERENCES mdm.party(tenant_id, party_id) ON DELETE CASCADE
 );
 
+CREATE INDEX IF NOT EXISTS idx_organization_name_key_trgm ON mdm.organization USING GIN (legal_name_key gin_trgm_ops);
+
 CREATE TABLE IF NOT EXISTS mdm.party_role (
   tenant_id uuid NOT NULL,
   party_id uuid NOT NULL,
@@ -90,6 +92,7 @@ CREATE TABLE IF NOT EXISTS mdm.location (
   normalized_json jsonb NOT NULL,
   address_hash text NOT NULL,
   address_ref text NULL,
+  address_ref_checked_at timestamptz NULL,
   norm_version integer NULL DEFAULT 1,
   created_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (tenant_id, location_id),
@@ -191,6 +194,17 @@ CREATE INDEX IF NOT EXISTS idx_ref_street_name_key
 CREATE INDEX IF NOT EXISTS idx_ref_address_street
     ON mdm.ref_address (country, ref_street_id);
 
+-- Steward-approved street spellings per tenant (plan 192 P6, migration 0021)
+CREATE TABLE IF NOT EXISTS mdm.street_alias (
+    tenant_id uuid NOT NULL,
+    country char(2) NOT NULL,
+    alias_key text NOT NULL,
+    ref_street_id text NOT NULL,
+    created_by text NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (tenant_id, country, alias_key, ref_street_id)
+);
+
 -- Tenant isolation via RLS
 ALTER TABLE mdm.party ENABLE ROW LEVEL SECURITY;
 ALTER TABLE mdm.person ENABLE ROW LEVEL SECURITY;
@@ -199,6 +213,7 @@ ALTER TABLE mdm.party_role ENABLE ROW LEVEL SECURITY;
 ALTER TABLE mdm.location ENABLE ROW LEVEL SECURITY;
 ALTER TABLE mdm.party_location ENABLE ROW LEVEL SECURITY;
 ALTER TABLE mdm.party_relationship ENABLE ROW LEVEL SECURITY;
+ALTER TABLE mdm.street_alias ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY mdm_party_tenant_isolation ON mdm.party USING (tenant_id = auth.current_tenant_id()) WITH CHECK (tenant_id = auth.current_tenant_id());
 CREATE POLICY mdm_person_tenant_isolation ON mdm.person USING (tenant_id = auth.current_tenant_id()) WITH CHECK (tenant_id = auth.current_tenant_id());
@@ -207,3 +222,4 @@ CREATE POLICY mdm_party_role_tenant_isolation ON mdm.party_role USING (tenant_id
 CREATE POLICY mdm_location_tenant_isolation ON mdm.location USING (tenant_id = auth.current_tenant_id()) WITH CHECK (tenant_id = auth.current_tenant_id());
 CREATE POLICY mdm_party_location_tenant_isolation ON mdm.party_location USING (tenant_id = auth.current_tenant_id()) WITH CHECK (tenant_id = auth.current_tenant_id());
 CREATE POLICY mdm_party_relationship_tenant_isolation ON mdm.party_relationship USING (tenant_id = auth.current_tenant_id()) WITH CHECK (tenant_id = auth.current_tenant_id());
+CREATE POLICY mdm_street_alias_tenant_isolation ON mdm.street_alias USING (tenant_id = auth.current_tenant_id());

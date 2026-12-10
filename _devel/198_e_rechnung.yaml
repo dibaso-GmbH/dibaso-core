@@ -1,0 +1,86 @@
+# 198 — E-Rechnung in & out on top of the party data (second flagship)
+#
+# Trigger: user 2026-12-09 answered plan 195 Q4 with "E-Rechnung in & out on top of the party data"
+# and pointed to the owner's existing e-invoicing work outside this repository. That work was read
+# for this plan; nothing was copied, built or run. The owner's notes name a customer; customer names
+# and data stay out of this public repository.
+
+status: OPEN
+created: 2026-12-09
+decisions: "User 2026-12-09: Q1-Q5 as recommended. The decoder and the writer mapping are the owner's own code and are published under Apache-2.0; KoSIT validator in its own container; one package libs/dibaso_einvoice; E1 receive before E2 issue; the owner's firm is the pilot."
+serves: business
+parent_plan: _devel/195_mission_realignment.yaml
+moves_measure: >
+  The second axis of the north star becomes "standard business scenarios that stay green across every
+  change and upgrade, and one pilot firm that receives and issues valid e-invoices on dibaso". This
+  plan delivers the first transactional record, the first scenarios whose expected results are set
+  by law (KoSIT validator, EN 16931), and the pilot.
+
+why_this_domain:
+  - "German B2B: receipt mandatory since 2025, issuance from 2027 (turnover above 800k EUR) and 2028 (all); EU ViDA reporting from 1 Jul 2030; national systems converge by 2035. The format changes on a fixed schedule, so every change exercises the upgrade gate (plan 195 L8)."
+  - "GoBD of 14 Jul 2025: the structured XML is the original and is kept 8 years."
+  - "Party master data is the precondition: seller and buyer identity, VAT ID, Leitweg-ID, electronic address, billing address."
+  - "The KoSIT validator is a deterministic gate written by the state: a test oracle no model can game."
+  - "Inbound invoice processing is where agent ROI is measured (AP payback 9-10 months, Gartner 2026); AI extracts and proposes, the validator and a human decide."
+
+existing_work:
+  # Owner's code outside this repository, read 2026-12-09.
+  decoder:
+    what: "Python package xrechnung_decoder, about 2.1k lines plus tests: reads XRechnung UBL Invoice and CreditNote (also inside a Peppol SBDH envelope) into a syntax-neutral pydantic model of EN 16931 with the XRechnung 3.0 extension; JSON schema with BT/BG number, German term and cardinality per key."
+    checks: "Plausibility findings with KoSIT rule ids: BR-01..65, BR-CO, BR-DE-1..31, sums with the validator's rounding, tax per category, line arithmetic, decimals, plus DEC-* decoder findings. A reading aid; it does not replace the validator."
+    safety: "Rejects DOCTYPE/ENTITY declarations and oversize files; stdlib XML only."
+    tests: "All 45 UBL invoices of the KoSIT XRechnung test suite (origin and licence in its NOTICE.md) with the validator result per file, plus four hand-made invoices (380 with Skonto and two VAT rates, 381 credit note, public buyer with Leitweg-ID, 384 corrected invoice), all accepted by KoSIT validator 1.6.3 with XRechnung configuration 3.0.2."
+    not_yet: "CII (XRechnung CII, ZUGFeRD / Factur-X XML) and PDF/A-3 are detected, not read."
+  writer:
+    what: "A LibreOffice Basic module that writes XRechnung 3.0 UBL from a timesheet invoice (VAT per project with categories S, AE, O; buyer reference BT-10; seller, bank and units from a setup sheet) and checks every file with the KoSIT validator; only ACCEPTABLE files are registered."
+    use: "Mapping reference for the Python UBL writer; the owner's own invoicing process is a candidate pilot (Q5)."
+  validator:
+    what: "KoSIT validator 1.6.3 standalone (Apache-2.0) with XRechnung configuration 3.0.2 / release 2026-08-31 (Apache-2.0), run on Java 21."
+  erp_extension:
+    what: "Custom objects of a Dynamics NAV extension for sending e-invoices: send management, batch send, process entry, mail via Microsoft Graph, outgoing log, setup; with a 1,000-line setup and test guide (sections F.0-F.12: posting, batch posting, sending, archive, test mode, error cases, robustness, DATEV unchanged, XML content, posting checks) and a list of known limits."
+    use: "Process knowledge and test cases only. The Microsoft base objects in the same folder are Microsoft's code and are never copied; customer names stay out."
+
+design:
+  invariant: "AI proposes, the validator and a human decide. No model output becomes an invoice, a posting or a supplier match without the deterministic check and, where the plan says so, a human_form decision."
+  placement: "One domain package libs/dibaso_einvoice: format layer (model, readers, writers, checks; no database) and domain layer (tables, services, system steps). Registered by apps/*/main.py; workflow definitions in examples/workflows/ until plan 197 lets a domain ship them."
+  validator_service: "KoSIT validator in its own container in its daemon (HTTP) mode, internal network only, image pinned by digest; the validation system step posts the XML and stores the report. No Java in the Python images."
+  archive: "einvoice.document: tenant, direction, sha256, original XML (and PDF if any), received or issued at, retention_until (8 years from the end of the calendar year), validator report. dibaso_app has INSERT and SELECT only, no UPDATE or DELETE; RLS per tenant. Becomes the first part of the evidence store."
+  numbering: "Gapless per tenant and number series: the number is drawn in the posting transaction from a row-locked counter; a posted document is immutable, corrections are credit notes (381) or corrected invoices (384)."
+  scenarios: "Each phase ships its standard scenarios (plan 197 P1 format once it exists, integration tests until then); expected results come from the validator and EN 16931, the test guide's cases F.2, F.8, F.11 and F.12 are the first source."
+
+phases:
+  E0_import:
+    scope: "Bring the decoder into libs/dibaso_einvoice in repo style (header-only comments, Python 3.14, ruff, AppError codes in en/de); KoSIT fixtures with their NOTICE; validator container and a system step that calls it."
+    depends_on: "Q1, Q2."
+    E0a_result: "2026-12-09, branch feat/198-e0-einvoice-format: format layer in libs/dibaso_einvoice (decode, to_dict, json_schema; model, UBL reader, checks, Skonto terms). Changes to the original: AppError codes EINVOICE_* (en, de) instead of German exceptions, defusedxml instead of the hand-written DOCTYPE scan, flat modules, no CLI, no unused options (strip_attachments, checks switch, source file). Tests: 45 KoSIT suite files and 4 hand-made invoices give the validator's rules and levels, 13 faulty variants too; full unit suite green."
+    E0b_result: "2026-12-09, branch feat/198-e0b-kosit-validator: infra/kosit image (validator 1.6.3 and XRechnung 3.0.2 configuration pinned by SHA-256, Temurin 21 JRE by digest, uid 10001, health check), compose service kosit-validator (full profile, on in dev-fast, internal port only), client dibaso_einvoice.validation.validate with EINVOICE_VALIDATOR_* codes. Integration test: all 49 recorded verdicts hold live, a missing buyer reference is rejected with BR-DE-15. Deviation: the system step moves to E1, where the inbound document it validates exists; a step without an input source would have no caller."
+    finding_messages: "Findings carry German messages from the original. Before E1 shows them to a user, they become ui_messages keys per rule id (en, de) with the values as meta."
+  E1_receive:
+    scope: "Upload and API route for an inbound e-invoice; workflow: detect, decode, validate (KoSIT), match the supplier through the party duplicate scoring, archive; a rejected file or an unmatched or ambiguous supplier goes to a human_form review. CII and ZUGFeRD / Factur-X (PDF/A-3 attachment) reader filling the same model."
+    later: "Inbound mailbox (IMAP) once the email integration exists (plan 195 M2 / product integration set)."
+    split: "E1a: XRechnung UBL receipt, archive, validation, supplier match and review (backend). E1b: CII and ZUGFeRD / Factur-X reader. E1c: finding and validator messages as ui_messages keys, then the review screen."
+    E1a_design:
+      tables: "Migration 0022 and initdb 05_einvoice.sql (idempotent, same grants): einvoice.document (tenant_id, document_id, direction in|out, sha256, content, decoded, received_by, received_at, retention_until = 31 Dec of the receipt year + 8; unique per tenant, direction and sha256) and einvoice.event (document_id, kind validated|accepted|rejected, data, report, recorded_by, recorded_at). Both append-only: dibaso_app and dibaso_worker hold USAGE, SELECT and INSERT, no UPDATE or DELETE; tenant RLS. Deviation from the archive line: the validator report and the decision are events, not columns, so the document row never changes; the document's state is its latest event."
+      route: "POST /api/v1/einvoice/inbound (raw XML body, role accounts_payable or tenant_admin): decode (an unreadable file is refused with its EINVOICE_* code and not archived), insert the document, start einvoice-inbound once per document; the same bytes again return the stored document. GET /api/v1/einvoice/documents/{id} returns the decoded invoice and its events."
+      workflow: "PLATFORM definition examples/workflows/einvoice_inbound.yaml: system step einvoice.validate (KoSIT daemon at DIBASO_KOSIT_VALIDATOR_URL, records the validated event), system step einvoice.match_supplier (exact seller VAT ID against mdm.organization; one match or none), gateway: accepted and matched -> system step einvoice.decide (accepted); otherwise human_form review (role accounts_payable) -> approved: einvoice.decide (accepted), rejected: einvoice.decide (rejected)."
+      supplier_match_superseded: "Superseded by plan 200 (2026-12-09): dibaso_party scores organizations; the review picks a candidate or creates the supplier. Original text: Exact VAT ID only, because the party duplicate scoring lives in dibaso_examples, which a framework package must not import. The scoring joins when the party package leaves the examples (plan 195 B1); until then an unmatched supplier goes to the review."
+      steps_registered: "apps/job_worker/main.py, platform_only."
+      E1a_result: "2026-12-09, branch feat/198-e1a-inbound: as designed; libs/dibaso_einvoice/inbound.py (receive, routes, STEPS), migration 0022 = initdb 05_einvoice.sql, examples/workflows/einvoice_inbound.yaml, steps registered in job_worker, router in core_api, EINVOICE_DOCUMENT_NOT_FOUND (en, de). A rejected review fails the run by engine convention (runtime.py: a REJECTED gate fails the run); the rejected event is recorded first. The review screen waits for E1c."
+      tests: "Integration test with the validator container: a clean invoice of a known supplier is accepted without review; an invoice the validator rejects goes to review and a rejection records the rejected event; a second upload of the same bytes starts no second run; dibaso_app cannot UPDATE or DELETE a document."
+  E2_issue:
+    scope: "Minimal sales documents: order, invoice, credit note 381, corrected invoice 384; VAT categories for DE first (S, Z, E, AE, K, G, O), AT and CH next; Leitweg-ID for public buyers. UBL writer first (XRechnung 3.0), golden files from the four hand-made invoices, round trip writer -> decoder gives the same model, KoSIT ACCEPTABLE is the posting gate. Then CII / ZUGFeRD output and the Swiss QR-bill. Outgoing log and test mode as in the ERP extension design. Sending by email; Peppol only through a certified partner access point."
+  E3_datev:
+    scope: "DATEV export (EXTF Buchungsstapel) of issued and received invoices, so no general ledger is built."
+  E4_bank:
+    scope: "camt.053 import and matching against open invoices; a match below the deterministic rules goes to a human review."
+
+not_in_scope:
+  - "A Peppol access point, a general ledger, payroll, dunning beyond open-item status."
+  - "Prepayment invoices (also not covered by the ERP extension)."
+
+open_questions_answered:
+  Q1: "Licence: may the decoder, the Basic writer's mapping and the custom NAV objects be published under Apache-2.0 in this public repository? If they were written for a client, the client may hold rights. Recommendation: publish the decoder and the writer mapping (the owner's own work); use the NAV objects and the test guide as knowledge only."
+  Q2: "Validator: KoSIT validator in its own container (recommended; the Schematron rules are XSLT 2.0 and need Saxon on Java), or only the Python checks (not a gate: codelists, schema and many conditional rules are missing)?"
+  Q3: "Package: one package libs/dibaso_einvoice (recommended), or a format library and a separate billing domain package?"
+  Q4: "Order: E1 receive first (recommended; mandatory since 2025, AI value in AP), or E2 issue first (the 2027 deadline)?"
+  Q5: "Pilot: is the owner's own firm (its timesheet invoicing already produces XRechnung) the pilot that receives and issues e-invoices on dibaso?"

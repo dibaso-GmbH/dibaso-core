@@ -1,10 +1,10 @@
 # Platform overview & how to work here
 
-> **Audience:** AI agents and contributors | **Last reviewed:** 2026-12-01
+> **Audience:** AI agents and contributors | **Last reviewed:** 2026-12-09
 >
 > Rules: [AGENTS.md](../../AGENTS.md). This file is on-demand reference.
 
-On-prem-first framework for business systems that change themselves safely under rules. **North star: LLMs propose; deterministic gates or a human decide** — in the **product** (AI-authored extensions and agentic workflow steps take effect only through deterministic platform gates) and for **you**: use the repo's guidance system (skills, checklists, lessons log, skill registry).
+On-prem-first framework for business systems that change themselves safely under rules. North star, measure and status: [README.md](../../README.md#north-star). **Working invariant: LLMs propose; deterministic gates or a human decide** — in the **product** (AI-authored extensions and agentic workflow steps take effect only through deterministic platform gates) and for **you**: use the repo's guidance system (skills, checklists, lessons log, skill registry).
 
 ## Layout
 ```
@@ -43,7 +43,7 @@ Read the matching rule file before touching anything with an LLM, a tool call, o
 | Touching | Read |
 |---|---|
 | LLM tool calls, `agent_tool`, web/shell tools | `agentic_workflow_pattern.md` |
-| `libs/dibaso_workflows` or its callers | `workflow_engine_pattern.md` |
+| `libs/dibaso_workflows` or its callers; designing a process, gate, approval or a test of one | `workflow_engine_pattern.md` |
 | An entity in the generic UI runtime | `entity_ui_runtime_pattern.md` |
 | User-facing strings in `ui_shell` / `packages/*` | `frontend_i18n_pattern.md` |
 | A UI bug or "it renders" claim | `ui_rendering_verification.md` |

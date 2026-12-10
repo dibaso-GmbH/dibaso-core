@@ -7,11 +7,11 @@ requires-python = ">=3.14,<3.15"
 license = { text = "Apache-2.0" }
 authors = [{ name = "dibaso GmbH" }]
 dependencies = [
-  "pydantic>=2.7",
+  "pydantic>=2.14.4",
 ]
 
 [build-system]
-requires = ["setuptools>=70"]
+requires = ["setuptools>=84.2.1"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]

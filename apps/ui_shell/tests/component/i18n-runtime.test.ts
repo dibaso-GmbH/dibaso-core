@@ -2,7 +2,7 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { get } from 'svelte/store';
-import { hydrateI18n, locale, setLocale, t } from '$lib/stores/i18n';
+import { hydrateI18n, locale, setLocale, t } from '#lib/stores/i18n.ts';
 
 const labels = (keys: Record<string, string>, bundle_etag: string) =>
   new Response(JSON.stringify({ keys, bundle_etag }), { headers: { 'content-type': 'application/json' } });

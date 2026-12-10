@@ -7,7 +7,7 @@ requires-python = ">=3.14"
 license = { text = "Apache-2.0" }
 authors = [{ name = "dibaso GmbH" }]
 dependencies = [
-  "asyncpg>=0.29.0",
+  "asyncpg>=0.32.0",
   "dibaso-common>=0.1.0",
   "dibaso-query-contracts>=0.1.0",
   "sqlalchemy>=2.0",
@@ -18,7 +18,7 @@ dibaso-common = { workspace = true }
 dibaso-query-contracts = { workspace = true }
 
 [build-system]
-requires = ["setuptools>=70"]
+requires = ["setuptools>=84.2.1"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]

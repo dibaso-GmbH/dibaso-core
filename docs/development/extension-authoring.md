@@ -1,6 +1,6 @@
 # Extension authoring → activation pipeline
 
-> **Audience:** Contributors, integrators, AI agents | **Last reviewed:** 2026-05-30
+> **Audience:** Contributors, integrators, AI agents | **Last reviewed:** 2026-12-09
 
 This document describes how an extension capsule travels from an AI-authored
 draft to a tenant-scoped production activation, and the deterministic gates it
@@ -10,6 +10,24 @@ must clear along the way. The guiding invariant is:
 
 Agent output is treated as untrusted input until it has been validated, tested
 in a hermetic preview, signed, scoped, and approved.
+
+## Status of each step (2026-12-09)
+
+The sections below describe each component as built. The only live entry,
+`POST /v1/extensions/activate`, does not call all of them yet:
+
+| Step | In the live activation path |
+| --- | --- |
+| 1. Agent authoring boundary | No. Library with unit tests; no agent authors an extension yet. The `from-prompt` example routes return prepared previews of three example extensions without calling a model. |
+| 2. Policy-as-code admission | Yes. |
+| 3. Hermetic preview | No. The run input carries `preview.passed` = "the plan has no hard conflicts"; `HermeticPreviewRunner` runs only in its integration test. |
+| 4. Trusted capsule artifact | Partly. The verify gate runs, but nothing builds or signs a capsule. In production (`DIBASO_ENV`) admission therefore denies every activation; outside production the gate passes without a capsule only with `DIBASO_EXTENSION_DEV_MODE=1` (`unpackaged_dev_activation`). |
+| 5. Promotion lifecycle | Partly. State transitions, migrations and snapshot publication run; the test suite at promotion is skipped (no suite runner), and canary scoping and health-based quarantine have no caller. |
+| 5a. Approval pipeline | Yes. |
+| 6. Per-tenant snapshot consistency | No. `SnapshotService` has no caller. |
+
+Closing these gaps is phase C of
+[_devel/195_mission_realignment.yaml](../../_devel/195_mission_realignment.yaml).
 
 ## Pipeline overview
 
@@ -40,11 +58,13 @@ A REAL OPA/Rego policy (`admission.rego`) produces an `ALLOW` / `WARN` / `DENY`
 verdict with reason codes. A deterministic Python mirror
 (`evaluate_admission_python`) locks the canonical semantics, and a parity test
 asserts both agree. `DENY` always wins over `WARN`, which wins over `ALLOW`.
+A `WARN` never blocks on its own: the activation goes on through the remaining
+gates to a human approver (no auto-approval). A `DENY` is final.
 
 Representative `DENY` rules: namespace collisions with framework keys,
 framework-object mutations, schema-isolation violations, unapproved destructive
 migrations, in-process Python, MCP egress to non-allow-listed hosts, missing
-tests, and (in production) missing provenance/SBOM or uninstall path.
+tests, and (in production) a missing signature, SLSA provenance or SBOM.
 
 ### 3. Hermetic preview (`dibaso_composition.preview`)
 
@@ -61,12 +81,12 @@ A capsule is an immutable, digest-addressed tarball bundling the payload
 (manifest + declarative artifacts), a **CycloneDX SBOM** (`syft`), a **SLSA-style
 provenance** attestation, the **admission verdict**, the **preview evidence**, and
 a detached **cosign signature**. Signing/verification uses the real `cosign`
-binary; the internal ed25519 signer is offline-dev-only behind
-`DIBASO_EXTENSION_DEV_MODE=1` and is **never** accepted in production.
+binary; an unsigned capsule is accepted only outside production with
+`DIBASO_EXTENSION_DEV_MODE=1`, **never** in production.
 
 The verifier (`verify_capsule`) is the production gate. It requires: the payload
 digest matches `provenance.artifact_digest`, the SBOM is present, the admission
-verdict is `ALLOW`, the capsule is cosign-signed and verifies, and hermetic
+verdict is `ALLOW` or `WARN` (never `DENY`), the capsule is cosign-signed and verifies, and hermetic
 preview evidence is present.
 
 ### 5. Promotion lifecycle (`dibaso_composition.lifecycle`)
@@ -144,7 +164,6 @@ agent-generated test suite is never sufficient on its own:
 | Framework-object mutation (exfiltration) | `EXT_MIGRATION_FORBIDDEN_REF` DENY |
 | Out-of-schema object | `EXT_SCHEMA_ISOLATION` DENY |
 | In-process Python | `EXT_INPROCESS_CODE_FORBIDDEN` DENY |
-| Missing uninstall path | `EXT_UNINSTALL_PATH_REQUIRED` DENY |
 | Self-serving tests without provenance/SBOM | `EXT_PROVENANCE_REQUIRED` + `EXT_SBOM_REQUIRED` DENY |
 | Self-serving e2e without preview evidence | Capsule verifier rejects in production |
 

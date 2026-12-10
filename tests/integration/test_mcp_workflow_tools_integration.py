@@ -2,17 +2,10 @@
 
 import json
 import uuid
-from pathlib import Path
-
-import pytest
-
-alembic = pytest.importorskip("alembic")
-asyncpg = pytest.importorskip("asyncpg")
 
 import mcp_server.main as mcp_main
+import pytest
 import yaml
-from alembic import command
-from alembic.config import Config
 from dibaso_common.db.rls import rls_connection
 from dibaso_common.security.security_context import SecurityContext
 from dibaso_workflows.contracts.engine import build_task_input_envelope
@@ -87,22 +80,8 @@ def _ctx(tenant_id: uuid.UUID, subject: str, principal_type: str = "HUMAN") -> S
 
 
 @pytest.fixture
-async def migrated_pg(pg_env, monkeypatch):
-    repo_root = Path(__file__).resolve().parents[2]
-    cfg = Config(str(repo_root / "apps" / "core_api" / "alembic.ini"))
-    cfg.set_main_option("script_location", str(repo_root / "apps" / "core_api" / "alembic"))
-    monkeypatch.setenv("DIBASO_ALEMBIC_DATABASE_URL", pg_env.dsn)
-    command.upgrade(cfg, "head")
-    pool = await asyncpg.create_pool(pg_env.dsn, min_size=1, max_size=4)
-    try:
-        yield pool
-    finally:
-        await pool.close()
-
-
-@pytest.fixture
-def mcp_as(monkeypatch, migrated_pg):
-    monkeypatch.setattr(mcp_main, "_pool", migrated_pg)
+def mcp_as(monkeypatch, migrated_pool):
+    monkeypatch.setattr(mcp_main, "_pool", migrated_pool)
 
     def _act(sec: SecurityContext) -> None:
         async def _fixed(*_a, **_k):
@@ -177,51 +156,51 @@ async def _task_status(pool, ctx, task_id):
         )
 
 
-async def test_approve_disabled_by_default_changes_nothing(migrated_pg, mcp_as, monkeypatch):
+async def test_approve_disabled_by_default_changes_nothing(migrated_pool, mcp_as, monkeypatch):
     monkeypatch.delenv(mcp_main.MCP_TASK_APPROVAL_SETTING, raising=False)
     tenant_id = uuid.uuid4()
-    _, task_id = await _seed(migrated_pg, tenant_id)
+    _, task_id = await _seed(migrated_pool, tenant_id)
     bob = _ctx(tenant_id, "bob")
     mcp_as(bob)
 
     out = await mcp_main.approve_task(_McpCtx(), task_id=str(task_id))
 
     assert out["error_code"] == "MCP_TASK_APPROVAL_DISABLED"
-    assert await _task_status(migrated_pg, bob, task_id) == "WAITING_APPROVAL"
+    assert await _task_status(migrated_pool, bob, task_id) == "WAITING_APPROVAL"
 
 
-async def test_self_approval_forbidden_over_mcp(migrated_pg, mcp_as, monkeypatch):
+async def test_self_approval_forbidden_over_mcp(migrated_pool, mcp_as, monkeypatch):
     monkeypatch.setenv(mcp_main.MCP_TASK_APPROVAL_SETTING, "1")
     tenant_id = uuid.uuid4()
-    _, task_id = await _seed(migrated_pg, tenant_id, author="alice", require_distinct=True)
+    _, task_id = await _seed(migrated_pool, tenant_id, author="alice", require_distinct=True)
     alice = _ctx(tenant_id, "alice")
     mcp_as(alice)
 
     out = await mcp_main.approve_task(_McpCtx(), task_id=str(task_id))
 
     assert out["error_code"] == "WF_APPROVAL_SELF_APPROVAL_FORBIDDEN"
-    assert await _task_status(migrated_pg, alice, task_id) == "WAITING_APPROVAL"
+    assert await _task_status(migrated_pool, alice, task_id) == "WAITING_APPROVAL"
 
 
-async def test_agent_principal_cannot_approve_over_mcp(migrated_pg, mcp_as, monkeypatch):
+async def test_agent_principal_cannot_approve_over_mcp(migrated_pool, mcp_as, monkeypatch):
     monkeypatch.setenv(mcp_main.MCP_TASK_APPROVAL_SETTING, "1")
     tenant_id = uuid.uuid4()
-    _, task_id = await _seed(migrated_pg, tenant_id)
+    _, task_id = await _seed(migrated_pool, tenant_id)
     bot = _ctx(tenant_id, "bot", principal_type="AGENT")
     mcp_as(bot)
 
     out = await mcp_main.approve_task(_McpCtx(), task_id=str(task_id))
 
     assert out["error_code"] == "MCP_TASK_APPROVAL_PRINCIPAL_FORBIDDEN"
-    assert await _task_status(migrated_pg, bot, task_id) == "WAITING_APPROVAL"
+    assert await _task_status(migrated_pool, bot, task_id) == "WAITING_APPROVAL"
 
 
 async def test_distinct_human_approval_records_decision_and_resumes(
-    migrated_pg, mcp_as, monkeypatch
+    migrated_pool, mcp_as, monkeypatch
 ):
     monkeypatch.setenv(mcp_main.MCP_TASK_APPROVAL_SETTING, "1")
     tenant_id = uuid.uuid4()
-    run_id, task_id = await _seed(migrated_pg, tenant_id, author="alice")
+    run_id, task_id = await _seed(migrated_pool, tenant_id, author="alice")
     bob = _ctx(tenant_id, "bob")
     mcp_as(bob)
 
@@ -230,7 +209,7 @@ async def test_distinct_human_approval_records_decision_and_resumes(
     )
     assert out == {"task_id": str(task_id), "status": "APPROVED"}
 
-    async with rls_connection(migrated_pg, bob) as conn:
+    async with rls_connection(migrated_pool, bob) as conn:
         row = await conn.fetchrow(
             "SELECT status, output_json FROM workflow.biz_task_instance WHERE task_id=$1",
             task_id,
@@ -262,9 +241,9 @@ async def test_distinct_human_approval_records_decision_and_resumes(
     assert "quarantine" not in nodes
 
 
-async def test_start_workflow_is_idempotent_and_emits_run_started_once(migrated_pg, mcp_as):
+async def test_start_workflow_is_idempotent_and_emits_run_started_once(migrated_pool, mcp_as):
     tenant_id = uuid.uuid4()
-    await _seed(migrated_pg, tenant_id)
+    await _seed(migrated_pool, tenant_id)
     alice = _ctx(tenant_id, "alice")
     mcp_as(alice)
 
@@ -276,7 +255,7 @@ async def test_start_workflow_is_idempotent_and_emits_run_started_once(migrated_
     assert first["reused"] is False
     assert second["reused"] is True
 
-    async with rls_connection(migrated_pg, alice) as conn:
+    async with rls_connection(migrated_pool, alice) as conn:
         started = await conn.fetchval(
             "SELECT count(*) FROM workflow.biz_run_event "
             "WHERE run_id=$1 AND event_type='RUN_STARTED'",
@@ -285,18 +264,18 @@ async def test_start_workflow_is_idempotent_and_emits_run_started_once(migrated_
     assert started == 1
 
 
-async def test_start_workflow_unknown_slug(migrated_pg, mcp_as):
+async def test_start_workflow_unknown_slug(migrated_pool, mcp_as):
     tenant_id = uuid.uuid4()
-    await _seed(migrated_pg, tenant_id)
+    await _seed(migrated_pool, tenant_id)
     mcp_as(_ctx(tenant_id, "alice"))
 
     out = await mcp_main.start_workflow(_McpCtx(), slug="does-not-exist")
     assert out["error_code"] == "MCP_DEFINITION_NOT_FOUND"
 
 
-async def test_rewind_and_status(migrated_pg, mcp_as):
+async def test_rewind_and_status(migrated_pool, mcp_as):
     tenant_id = uuid.uuid4()
-    run_id, _ = await _seed(migrated_pg, tenant_id)
+    run_id, _ = await _seed(migrated_pool, tenant_id)
     alice = _ctx(tenant_id, "alice")
     mcp_as(alice)
 
@@ -310,7 +289,7 @@ async def test_rewind_and_status(migrated_pg, mcp_as):
     missing = await mcp_main.get_workflow_status(_McpCtx(), run_id=str(uuid.uuid4()))
     assert missing["error_code"] == "MCP_RUN_NOT_FOUND"
 
-    async with rls_connection(migrated_pg, alice) as conn:
+    async with rls_connection(migrated_pool, alice) as conn:
         rows = await conn.fetch(
             "SELECT iteration, status FROM workflow.biz_task_instance "
             "WHERE run_id=$1 AND node_key='admission' ORDER BY iteration",
@@ -322,19 +301,19 @@ async def test_rewind_and_status(migrated_pg, mcp_as):
     assert again["run_revision"] == out["run_revision"] + 1
 
 
-async def test_rest_rewind_uses_same_fixed_path(migrated_pg):
+async def test_rest_rewind_uses_same_fixed_path(migrated_pool):
     from core_api.workflow_api import rewind_run as rest_rewind_run
     from dibaso_workflows.contracts.api import RunRewindRequest
 
     tenant_id = uuid.uuid4()
-    run_id, _ = await _seed(migrated_pg, tenant_id)
+    run_id, _ = await _seed(migrated_pool, tenant_id)
     alice = _ctx(tenant_id, "alice")
 
     out = await rest_rewind_run(
-        run_id, RunRewindRequest(from_node_key="approve"), ctx=alice, pool=migrated_pg
+        run_id, RunRewindRequest(from_node_key="approve"), ctx=alice, pool=migrated_pool
     )
     assert out["from_node_key"] == "approve"
-    async with rls_connection(migrated_pg, alice) as conn:
+    async with rls_connection(migrated_pool, alice) as conn:
         statuses = [
             r["status"]
             for r in await conn.fetch(
@@ -346,9 +325,9 @@ async def test_rest_rewind_uses_same_fixed_path(migrated_pg):
     assert statuses == ["CANCELED", "QUEUED"]
 
 
-async def test_list_pending_approvals_reports_gate_state(migrated_pg, mcp_as, monkeypatch):
+async def test_list_pending_approvals_reports_gate_state(migrated_pool, mcp_as, monkeypatch):
     tenant_id = uuid.uuid4()
-    _, task_id = await _seed(migrated_pg, tenant_id)
+    _, task_id = await _seed(migrated_pool, tenant_id)
     mcp_as(_ctx(tenant_id, "bob"))
 
     monkeypatch.delenv(mcp_main.MCP_TASK_APPROVAL_SETTING, raising=False)

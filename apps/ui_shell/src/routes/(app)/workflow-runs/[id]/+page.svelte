@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { formatDateTime } from '@dibaso/formatting';
-	import { invalidateAll } from '$app/navigation';
-	import { apiPost } from '$lib/api/client';
-	import { locale, t } from '$lib/stores/i18n';
+	import { refreshAll } from '$app/navigation';
+	import { apiPost } from '#lib/api/client.ts';
+	import { locale, t } from '#lib/stores/i18n.ts';
 	let { data } = $props();
 	let error = $state('');
 	const when = (iso: string | null) => (iso ? formatDateTime(iso, $locale) : '—');
@@ -12,7 +12,7 @@
 		error = '';
 		try {
 			await apiPost(`/v1/workflow-tasks/${taskId}/${action}`, {});
-			await invalidateAll();
+			await refreshAll();
 		} catch (e) {
 			error = (e as Error).message;
 		}
@@ -25,7 +25,9 @@
 	<p class="error">{error}</p>
 {/if}
 
-{#if data.run}
+{#if data.failed}
+	<p class="error">{$t('common.state.failed_to_load')}</p>
+{:else if data.run}
 	<section>
 		<h2>{data.run.slug} v{data.run.version}</h2>
 		<dl>

@@ -9,6 +9,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 EXCLUDED_DIRS = {
+    ".claude",
     ".git",
     ".venv",
     "node_modules",

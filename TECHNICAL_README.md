@@ -1,6 +1,6 @@
 # dibaso-core — Technical Architecture
 
-> **Audience:** Contributors, integrators, AI agents | **Last reviewed:** 2026-05-29
+> **Audience:** Contributors, integrators, AI agents | **Last reviewed:** 2026-12-09
 
 For what dibaso is, quickstart, and how to contribute, see [`README.md`](README.md).
 For phase status and execution tracking, see [`ROADMAP.md`](ROADMAP.md).
@@ -9,9 +9,9 @@ This document describes **what is built, how the subsystems fit together, and th
 
 ## North Star
 
-The technical north star is explicit: dibaso-core is a business application platform where AI agents can author extensions and tests, but cannot break production.
+The north star, its measure and the current status are defined in [README.md](README.md#north-star). This section describes the technical path it requires.
 
-Agent output is treated as untrusted input until deterministic platform services prove otherwise. The safe path is:
+Agent output is treated as untrusted input until deterministic platform services prove otherwise. The target path is:
 
 1. An agent writes a draft extension capsule: manifest, migrations, UI diffs, MCP diffs, i18n catalogs, tests, security posture, and evidence.
 2. The platform validates the capsule with schemas, ownership ledgers, checksum verification, parser-backed SQL analysis, RLS/schema-isolation rules, and policy-as-code admission.
@@ -20,7 +20,7 @@ Agent output is treated as untrusted input until deterministic platform services
 5. Production accepts only immutable, digest-addressed, signed artifacts with SBOM/provenance, an admission ALLOW verdict, preview evidence, and approval where policy requires it.
 6. Runtime activation is tenant-scoped and snapshot-scoped, with staged rollout, quarantine, and rollback semantics.
 
-This is the core architectural line: LLMs may generate; deterministic services decide what becomes active. See [docs/development/extension-authoring.md](docs/development/extension-authoring.md) for the implemented authoring-to-activation pipeline.
+This is the core architectural line: LLMs may generate; deterministic services decide what becomes active. Not every step is in the live activation path yet: [docs/development/extension-authoring.md](docs/development/extension-authoring.md) describes the pipeline and states the status of each step.
 
 ## Operational Run And Test Checklist
 
@@ -95,7 +95,7 @@ The framework treats change as a first-class lifecycle: extension packages, bund
 For AI-authored extensions, this layer is also the production safety boundary. Agents may create draft capsules, but admission must be deterministic: manifest schema validation, package dependency resolution, namespace ownership, SQL migration classification, RLS/schema isolation, MCP capability limits, extension-owned required-mode e2e scenarios, platform conformance tests, provenance/signature verification, and snapshot-scoped activation.
 
 ### Query catalog layer
-All SQL reads flow through a compiled, snapshot-aware **query catalog**. The `dibaso_query_introspection` library scans SQLAlchemy metadata and extension manifests to produce a column/relationship catalog. The `dibaso_query_catalog` library compiles YAML query specs into `QueryContract` objects with SHA-256 integrity hashes, join-safety validation, and deterministic approval rules. A runtime loader with in-process cache resolves queries by `(snapshot_id, query_key)`. SQL writes remain inline and are explicitly annotated `# WRITE — not catalog-managed`.
+The snapshot-aware **query catalog** describes read queries as compiled contracts. The `dibaso_query_introspection` library scans SQLAlchemy metadata and extension manifests to produce a column/relationship catalog. The `dibaso_query_catalog` library compiles YAML query specs into `QueryContract` objects with SHA-256 hashes, join-safety validation, and deterministic approval rules, and stores them in `platform.query_catalog`. The catalog is compiled and stored but not yet used at runtime: services still run their own SQL.
 
 ### Observability and AI runtime
 Request correlation (`x-request-id`, trace propagation), metrics, JSON logging, audit trace binding, and AI runtime policies (retries, deadlines, circuit breaking, concurrency guards, fallback strategies). Central to the framework's credibility as a safe agent-ready runtime.
@@ -123,7 +123,7 @@ Contact normalization uses a hybrid phonetic architecture:
 | Frontend | SvelteKit 5 (runes), AG Grid | Dynamic metadata-driven UI shell |
 | Database | PostgreSQL 17, Alembic | Business truth, multi-tenant RLS |
 | Identity | Keycloak | Authentication, coarse authorization |
-| Object storage | Garage (S3-compatible) | Document / attachment storage |
+| Object storage (planned) | Garage (S3-compatible) | Document / attachment storage; no service uses it yet, compose profile `storage` |
 | Observability | OpenTelemetry, Prometheus, Grafana | Traces, metrics, dashboards |
 | AI runtime | OpenAI-compatible providers, vLLM | LLM provider abstraction |
 | Packaging | Docker (one image per service), `uv`, `pnpm` | Build and deployment |
@@ -138,7 +138,7 @@ Contact normalization uses a hybrid phonetic architecture:
 |---------|---------|---------------|
 | `core_api` | Deterministic CRUD, metadata, composition activation, Alembic migrations | Operational |
 | `agent_api` | Prompt-driven extension redesign previews, master-data chat with HITL review, AI-runtime demo endpoints (orchestration of durable flows lives in `libs/dibaso_workflows`) | Operational |
-| `mcp_server` | FastMCP tool server exposing deterministic tools to AI agents | Operational — 12 tools shipped (master data, workflow/HITL, demo) |
+| `mcp_server` | MCPServer (MCP SDK 2) tool server exposing deterministic tools to AI agents | Operational — 12 tools shipped (master data, workflow/HITL, demo) |
 | `enterprise_core_gateway` | Gateway to ORPRA.AI Enterprise Core RAG module | Facade delegating to EnterpriseCoreClient |
 | `job_worker` | Background jobs: workflow scheduling, task execution, timeout sweeper, ontology compile (Phase 3) | Operational — 3 workflow loops |
 | `edge_gateway` | Edge/robot dispatch gateway, telemetry (Phase 7) | Design and stubs |
@@ -157,10 +157,10 @@ Contact normalization uses a hybrid phonetic architecture:
 | `dibaso_testkit` | Disposable Postgres environments, RLS-aware fixtures, API/DB assertion helpers |
 | `dibaso_query_contracts` | Shared Pydantic models, enums, and query spec types for the query catalog |
 | `dibaso_query_introspection` | SQLAlchemy/extension metadata scanning, column/relationship catalog compilation |
-| `dibaso_query_catalog` | Query compiler, runtime loader, cache, validation, and env references |
+| `dibaso_query_catalog` | Query compiler, catalog writer, and validation |
 | `dibaso_workflows` | Business workflow engine: YAML DSL, DAG compiler, runtime, scheduler, executors, notifications |
 
-**Planned (Phase 3) — `implementation_status: planned_only`:**
+**Not scheduled (Phase 3, plan 195) — `implementation_status: planned_only`:**
 
 | Library | Purpose |
 |---------|---------|
@@ -180,7 +180,7 @@ Contact normalization uses a hybrid phonetic architecture:
 
 ### Infrastructure (`infra/`)
 
-PostgreSQL (with RLS), Keycloak, Garage (S3), OpenTelemetry Collector, Prometheus, Grafana, Caddy (reverse proxy / TLS).
+PostgreSQL (with RLS), Keycloak, Garage (S3, planned, compose profile `storage`), OpenTelemetry Collector, Prometheus, Grafana, Caddy (reverse proxy / TLS).
 
 ---
 
@@ -338,7 +338,7 @@ See `_devel/006_collaboration_foundation_implementation.yaml` for the full plan.
 
 ---
 
-## Semantic Engine (Phase 3 — planned)
+## Semantic Engine (Phase 3 — not scheduled)
 
 The Semantic Engine adds a TBox/ABox semantic layer on top of the deterministic core:
 

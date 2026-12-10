@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import hashlib
 import itertools
 import json
@@ -9,6 +10,8 @@ import random
 from pathlib import Path
 
 import dibaso_rust
+import pytest
+from dibaso_common import phonetic
 from dibaso_common.matching import (
     _py_jaro_winkler,
     jaro_winkler,
@@ -16,8 +19,17 @@ from dibaso_common.matching import (
     levenshtein_similarity,
     score_candidates,
 )
-from dibaso_common.observability.redaction import redact_mapping
-from dibaso_common.phonetic import _py_soundex, batch_encode, cologne, metaphone, soundex
+from dibaso_common.observability.redaction import SENSITIVE_KEYS, redact_mapping, redact_value
+from dibaso_common.phonetic import (
+    _py_metaphone,
+    _py_soundex,
+    batch_encode,
+    cologne,
+    metaphone,
+    soundex,
+)
+from dibaso_examples.rust_hooks import PythonFallbackNormalizer, RustBackedNormalizer
+from dibaso_party.text import cologne_phonetic
 from dibaso_ui_runtime.etag import canonical_json, compute_etag
 from dibaso_workflows._sandbox_check import _scan_file_python
 from dibaso_workflows.replayer import _project_events_py, project_events
@@ -47,10 +59,26 @@ class TestPhonetic:
         individual = [cologne(n) for n in names]
         assert batched == individual
 
-    def test_python_soundex_fallback_matches_rust(self):
+    def test_python_fallbacks_match_rust(self):
         names = ["Ashcraft", "Tymczak", "Pfister", "Rubin", "Müller", "Öztürk", "Schwarz", "ßh"]
-        for name in names + _words():
+        for name in names + _words() + _fuzz_strings("ABCDEGHIKLMNOPQRSTUVWXYZäöüßé -.", 3000):
             assert _py_soundex(name) == dibaso_rust.encode_soundex(name), name
+            assert _py_metaphone(name) == dibaso_rust.encode_metaphone(name), name
+            assert cologne_phonetic(name) == dibaso_rust.encode_cologne(name), name
+
+    @pytest.mark.parametrize("encode", [_py_metaphone, dibaso_rust.encode_metaphone])
+    def test_metaphone_turns_a_leading_x_into_s(self, encode):
+        assert [encode(n) for n in ["Xaver", "Xavier", "X"]] == ["SFR", "SFR", "S"]
+
+    @pytest.mark.parametrize("rust", [True, False])
+    def test_none_encodes_as_empty_on_both_paths(self, monkeypatch, rust):
+        monkeypatch.setattr(phonetic, "_RUST", rust)
+        assert (soundex(None), metaphone(None)) == ("", "")
+
+    @pytest.mark.parametrize("encode", [cologne_phonetic, dibaso_rust.encode_cologne])
+    def test_cologne_rejects_none_on_both_paths(self, encode):
+        with pytest.raises(TypeError):
+            encode(None)
 
 
 # ── R02 matching ────────────────────────────────────────────────────────────
@@ -86,6 +114,72 @@ def _words() -> list[str]:
     return ["".join(p) for k in range(5) for p in itertools.product("ACDHRTWü", repeat=k)]
 
 
+def _rng() -> random.Random:
+    return random.Random(193)
+
+
+def _fuzz_strings(alphabet: str, count: int) -> list[str]:
+    rng = _rng()
+    return ["".join(rng.choices(alphabet, k=rng.randint(0, 12))) for _ in range(count)]
+
+
+# ── master-data contact normalisation ──────────────────────────────────────
+class TestContactNormalization:
+    BACKENDS = [PythonFallbackNormalizer(), RustBackedNormalizer()]
+
+    @staticmethod
+    def _normalize(backend, first_name, last_name, **address):
+        return backend.normalize(
+            **{"country_code": "DE", "street_line": "", "postal_code": "", "city": ""} | address,
+            first_name=first_name,
+            last_name=last_name,
+        )
+
+    @pytest.mark.parametrize("backend", BACKENDS)
+    @pytest.mark.parametrize(
+        ("first", "last", "title", "given", "surname"),
+        [
+            ("Prof. Dr. Anna", "Weber", "PROF DR", "ANNA", "WEBER"),
+            ("Dipl.-Ing. Dr. med. Max", "Muster", "DIPL ING DR MED", "MAX", "MUSTER"),
+            ("Hans", "Mueller-Luedenscheid", "", "HANS", "MUELLER LUEDENSCHEID"),
+            ("Ursula", "von der Leyen", "", "URSULA", "VON DER LEYEN"),
+            ("", "Prof. Dr. Anna Weber", "PROF DR", "", "ANNA WEBER"),
+            ("Dr. M.", "Weber", "DR", "M", "WEBER"),
+            ("M.", "Dupont", "", "M", "DUPONT"),
+            ("Madonna", "", "", "", "MADONNA"),
+            ("", "", "", "", ""),
+        ],
+    )
+    def test_splits_titles_given_names_and_surname(
+        self, backend, first, last, title, given, surname
+    ):
+        norm = self._normalize(backend, first, last)
+        assert (norm.title, norm.given_names_norm, norm.surname_norm) == (title, given, surname)
+
+    def test_python_fallback_matches_rust(self):
+        rng = _rng()
+        parts = ["", "Prof.", "Dr.", "med.", "Dipl.-Ing.", "Frau", "Anna", "H.", "Hans-Peter"]
+        parts += ["Müller-Lüdenscheid", "von", "der", "Xaver", "Weiß", "Cosic", "  "]
+        parts += _fuzz_strings("abcxyzäöüßé -.'", 50)
+        aliases = {"genf:ch": "Genève", "BERN:CH": "bern"}
+        for _ in range(3000):
+            first, last = (" ".join(rng.choices(parts, k=rng.randint(0, 3))) for _ in range(2))
+            address = {
+                "country_code": rng.choice(["ch", " CH ", "", "de."]),
+                "city": rng.choice(["Genf", "bern", "", "Zürich"]),
+                "street_line": rng.choice(parts),
+                "postal_code": rng.choice(["", "1204", "D-10115"]),
+                "place_aliases": rng.choice([None, {}, aliases]),
+            }
+            python, rust = (self._normalize(b, first, last, **address) for b in self.BACKENDS)
+            assert dataclasses.replace(rust, backend=python.backend) == python, (first, last)
+
+    @pytest.mark.parametrize("backend", BACKENDS)
+    def test_none_name_is_rejected_by_both_backends(self, backend):
+        with pytest.raises(TypeError):
+            self._normalize(backend, None, "Weber")
+
+
 # ── R03 canonical / etag ────────────────────────────────────────────────────
 class TestCanonical:
     def test_canonical_json_sorted_keys(self):
@@ -107,6 +201,13 @@ class TestCanonical:
         ).hexdigest()
         assert rust_path == expected
 
+    def test_rust_etag_keeps_python_number_text(self):
+        record = {"f": 1e-07, "g": 1e20, "big": 2**64, "x": 0.1, "z": -0.0}
+        assert (
+            dibaso_rust.etag_sha256(json.dumps(record))
+            == hashlib.sha256(canonical_json(record)).hexdigest()
+        )
+
 
 # ── R06 redaction ───────────────────────────────────────────────────────────
 class TestRedaction:
@@ -121,6 +222,22 @@ class TestRedaction:
         out = redact_mapping(payload)
         assert out["k0"] == "v0"
         assert "hunter2hunter" not in out["password"]
+
+    def test_python_and_rust_redact_scalars_alike(self):
+        rng = _rng()
+        scalars = [None, "", "x", "hunter2hunter", "ü€", True, False, 0, -7, 12345678, 2**64]
+        scalars += [1.5, 1e-07, 1e20, -0.0, 0.1]
+        keys = ["password", "Token", "IBAN", "name", "note"]
+        for _ in range(2000):
+            payload = {k: rng.choice(scalars) for k in rng.sample(keys, rng.randint(1, 5))}
+            payload["nested"] = [dict(payload), rng.choice(scalars)]
+            mode, preview = rng.choice(["mask", "drop"]), rng.randint(0, 5)
+            rust = dibaso_rust.redact_json(
+                json.dumps(payload, ensure_ascii=False), sorted(SENSITIVE_KEYS), mode, preview
+            )
+            assert json.loads(rust) == redact_value(
+                None, payload, mode=mode, preview_chars=preview
+            ), payload
 
 
 # ── R09 workflow projection ────────────────────────────────────────────────
@@ -140,7 +257,7 @@ class TestWorkflowProjection:
         assert out["final_task_statuses"]["a"] == "COMPLETED"
 
     def test_rust_python_parity_random_streams(self):
-        rng = random.Random(42)
+        rng = _rng()
         node_keys = ["a", "b", "c", "d"]
         event_types = [
             "TASK_QUEUED",

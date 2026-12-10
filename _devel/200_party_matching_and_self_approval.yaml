@@ -1,0 +1,47 @@
+# 200 — Fuzzy supplier matching for e-invoices, and a self-approval setting
+#
+# Trigger: user 2026-12-09, after plan 198 E1a: "we need to address the fuzzy duplicate matching
+# problem... if it doesn't work for examples it is a bit useless. Also include a configuration
+# reviewer_same_as_approver = TRUE / FALSE."
+#
+# Method: read-only pass over main a6121c3. Nothing was built or run.
+
+status: DONE
+created: 2026-12-09
+decisions: "User 2026-12-09: Q1 per tenant and workflow slug in platform.tenant_setting with a tenant_admin route and an audit event; Q2 four eyes on by default; Q3 'new supplier' creates the organization directly on the reviewer's choice."
+serves: business
+parent_plan: _devel/198_e_rechnung.yaml
+
+findings:
+  F1_scoring_is_person_only: "The duplicate scoring in dibaso_examples/match_scoring.py scores persons only: a Cologne-phonetic surname, given-name tokens and an address, routed to AUTO_MERGE, HITL_REVIEW or NO_MERGE (master_data.py create_or_merge_contact). Organizations have a table (mdm.organization: legal_name, legal_name_key, vat_number) but no code writes it and nothing scores it. So supplier matching has nothing to reuse, in the examples or anywhere else: a new organization scorer is needed, not only a move."
+  F2_four_eyes_is_opt_in: "Four eyes is opt-in per run: control.enforce_distinct_approver refuses an approval by the run's author only when the run input carries require_distinct_approver: true. extension-approval sets it; einvoice-inbound does not. So today the uploader of an invoice may approve its own review. The E1a summary said the opposite; that was wrong."
+  F3_building_blocks: "pg_trgm and fuzzystrmatch are installed (initdb 00); dibaso_common.matching has jaro_winkler (Rust-backed); dibaso_address resolves an address to an official address_ref; a human_form in form mode waits for input and core_api submit_task completes it with an output, so a reviewer can pick a supplier, not only approve."
+
+design:
+  P1_party_package: "Plan 195 B1, scoped to matching: new libs/dibaso_party. Moves match_scoring.py and the phonetic and token helpers it needs from dibaso_examples (rust_hooks._cologne_phonetic, _canonical_token) unchanged; dibaso_examples imports them from there; tests/unit/test_match_scoring.py moves with them. No behaviour change for contacts."
+  P2_organization_matching:
+    key: "organization_key(name): casefold, accents stripped, '&' -> 'und', punctuation dropped, legal-form tokens removed (GmbH, mbH, AG, KG, OHG, GbR, UG haftungsbeschränkt, e.K., e.V., SE, KGaA, & Co., Ltd, Inc, LLC, SA, SAS, Sàrl, S.p.A., B.V., AB). It fills legal_name_key."
+    score: "score_organization(input, candidate) in this order: same VAT ID -> match; both have VAT IDs and they differ -> no match (a VAT ID names one taxable entity); else name score (Jaro-Winkler on the keys, token-set overlap for word order) combined with the existing score_address, where the same address_ref counts as the same address. Routing MATCH / REVIEW / NONE with organization thresholds in MatchConfig (defaults set from the test cases, not guessed)."
+    candidates: "SQL prefilter per tenant: legal_name_key % input key (pg_trgm, GIN index on mdm.organization.legal_name_key) or the same VAT ID or the same postcode, at most 20 candidates, then scored in Python."
+    write_path: "create_or_match_organization(conn, ...) in dibaso_party: the first code that writes mdm.organization, party and party_role SUPPLIER; used by the review below and available to the examples."
+  P3_einvoice_match:
+    step: "einvoice.match_supplier calls score_organization with the seller's name (BT-27), VAT ID (BT-31) and postal address (BG-5). One MATCH -> the clean path as today. REVIEW or NONE -> the review gets the ranked candidates with their scores and reasons."
+    submit_check: "Found in P2: the core_api form-submit route checks no four eyes; only approve_task does. P3 moves submit into dibaso_workflows.control.submit_task with enforce_distinct_approver, and the route calls it."
+    review: "The review becomes a form task: the reviewer picks a candidate, or 'new supplier' (creates the organization from the invoice's seller data through create_or_match_organization), or rejects the invoice. einvoice.decide records the choice. No AI step: scoring is deterministic; an AI ranking can come later behind the same review."
+  P4_self_approval_setting:
+    name: "allow_self_approval (the user's reviewer_same_as_approver): may the person who submitted a run also decide its review."
+    scope: "Per tenant and per workflow slug, read when the run starts: receive() sets require_distinct_approver = not allow_self_approval in the run input; the engine check stays as it is. extension-approval is excluded and always requires a distinct approver (AGENTS.md invariants), enforced in code, not by convention."
+    storage: "platform.tenant_setting (tenant_id, key, value jsonb, updated_by, updated_at), key einvoice-inbound.allow_self_approval; default false (four eyes). Route PUT /v1/tenant/settings/{key}, role tenant_admin."
+    audit: "Changing the setting writes an audit event (who, when, old and new value)."
+  tests: "Unit: organization_key and score_organization on German, Swiss and Austrian supplier names (legal-form variants, word order, umlauts, typos, a different VAT ID). Integration: an invoice from 'Muster Technik GmbH' matches 'Muster-Technik GmbH & Co. KG' at the same address; a near match goes to review, the reviewer picks the candidate; 'new supplier' creates the organization; with allow_self_approval false the uploader's decision is refused with WF_APPROVAL_SELF_APPROVAL_FORBIDDEN, with true it passes; extension-approval refuses self-approval whatever the setting."
+
+phases:
+  - "P1 party package (move, no behaviour change). Result 2026-12-09, branch feat/200-p1-party-package: libs/dibaso_party with text.py (strip_accents, canonical_token, cologne_phonetic, now public) and scoring.py (git mv of match_scoring.py); dibaso_examples, mcp_server and the tests import from it; unit suite and the master-data integration tests unchanged and green."
+  - "P2 organization key, scorer, write path. Result 2026-12-09, branch feat/200-p2-organization-matching: organization_key, vat_key, address_hash (shared with the contact fallback normalizer) in text.py; score_organization in scoring.py; find_organizations and create_organization in organizations.py; Alembic 0023 = initdb 03 trigram index. Deviation from the design: thresholds are constants, not MatchConfig fields (no caller sets them), and a name MATCH needs the identical key, because a one-letter difference at the same place passed a 0.95 threshold in the tests."
+  - "P3 einvoice match and form review. Result 2026-12-09, branch feat/200-p3-supplier-review: control.submit_task with enforce_distinct_approver and decided_by/decided_at in the output, the core_api route calls it; einvoice.match_supplier ranks with find_organizations (matched only for exactly one MATCH); the review is a form task (decision accept|reject, supplier_party_id or 'new', reason); einvoice.decide creates a new supplier or checks the chosen one (EINVOICE_SUPPLIER_NOT_FOUND). A rejection now completes the run instead of failing it."
+  - "P4 self-approval setting. Result 2026-12-09, same branch: Alembic 0024 platform.tenant_setting (tenant RLS), dibaso_common.tenant_settings (read, write with TENANT_SETTING_CHANGED audit event), core_api GET/PUT /v1/tenant/settings/{key} for tenant_admin over the keys the domain packages declare (today only einvoice-inbound.allow_self_approval); an undeclared key such as extension-approval.allow_self_approval is TENANT_SETTING_NOT_FOUND, a wrong type TENANT_SETTING_INVALID."
+
+open_questions_answered:
+  Q1: "Where does allow_self_approval live? (a) recommended: a tenant setting table platform.tenant_setting (tenant_id, key, value, updated_by, updated_at) with a tenant_admin route and an audit event, per tenant and workflow slug; (b) one deployment-wide setting DIBASO_EINVOICE_ALLOW_SELF_APPROVAL in settings.toml, least code, no audit trail, same for all tenants."
+  Q2: "Default: four eyes on (allow_self_approval false, recommended: the usual internal control for accounts payable; the pilot firm switches it on), or off (today's behaviour)?"
+  Q3: "'New supplier' in the review: create the organization directly on the reviewer's choice (recommended), or open a separate master-data review so the supplier record gets its own approval?"

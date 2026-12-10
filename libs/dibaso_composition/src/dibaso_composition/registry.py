@@ -1,4 +1,4 @@
-from __future__ import annotations
+"""Discovers extension packages and bundles on disk and looks them up by id and version."""
 
 import os
 from pathlib import Path

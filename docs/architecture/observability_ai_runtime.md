@@ -80,6 +80,8 @@ All services expose `/metrics` in Prometheus exposition format.
 | `dibaso_hitl_requests_total` | Counter | service, kind, status |
 | `dibaso_hitl_decision_duration_seconds` | Histogram | service, kind, decision |
 
+`dibaso_workflows` records both with `service=dibaso-workflows`, `kind=workflow_task`: a `human_form` approval gate counts a request (`status=WAITING_APPROVAL`), and `control.approve_task` / `control.reject_task` observe the seconds since the task was created (`decision=approved|rejected`). The "HITL Requests" panel in `infra/grafana/dashboards/http-overview.json` plots the counter.
+
 ### Other Metrics
 | Metric | Type | Labels |
 |--------|------|--------|
@@ -147,7 +149,7 @@ AIChatRequest → AIRuntimeService
 ```
 
 ### Deadlines
-Every request carries `deadline_ms`. Each attempt starts its own `Deadline` of that length and needs at least 50 ms of it before the HTTP call; retries do not share one budget.
+Every request carries `deadline_ms`. `AIRuntimeService.chat` starts one `Deadline` that covers every retry and every fallback model; each attempt gets only the time left and needs at least 50 ms of it, otherwise it fails with `AI_DEADLINE_EXCEEDED` without calling the provider. The HTTP timeout of an attempt is `min(DIBASO_AI_TIMEOUT_SECONDS, time left)`.
 
 ### Retries
 `retry_async` implements jittered exponential backoff:
@@ -167,7 +169,7 @@ Semaphore-based limits with **queue** (await slot) or **reject** (immediate erro
 Configured via `model-registry.yaml` or `DIBASO_AI_FALLBACKS` env var. On primary failure, the service iterates fallback targets (skipping same-provider duplicates).
 
 ### Streaming
-`AIRuntimeService.stream_chat` records first-token latency. No retry after output starts. `asyncio.CancelledError` is trapped to record circuit failure on client disconnect.
+`AIRuntimeService.stream_chat` records first-token latency and sends the same `max_tokens`, `temperature` and tools as `chat`. `dibaso_ai_tokens_total` counts the `usage` of a chat response, and of a stream only when the provider sends `usage` in a chunk. No retry after output starts. `asyncio.CancelledError` is trapped to record circuit failure on client disconnect.
 
 ## Model Registry
 
@@ -198,6 +200,10 @@ Startup validation ensures required config fields are present and values are wit
 ## Audit
 
 The `audit.py` module provides `write_audit_event` which persists to `audit.event_log` with `request_id` and `trace_id` from the current request context. The `make_audit_payload` helper injects correlation fields into audit payloads.
+
+The application roles may insert and read `audit.event_log`, never update or delete it (migration 0025). `AI_DATA_CLEARANCE` rows record what each model call carried: one per MCP tool result (`object_type` `mcp_tool`) and per `ai_step` (`workflow_node`), with zone, mode, each column or prompt path with its classification, level and count, and what was withheld; no value and no prompt text ([plan 199](../../_devel/199_ai_data_clearance.yaml)).
+
+A tenant admin reads the sum with `GET /v1/ai/clearance/disclosures?since=YYYY-MM-DD` (core_api): one row per purpose (tool or workflow node), recipient (MCP client or provider/model), zone and field, with the field's classification and level, the number of calls, the calls and values that were sent, and the first and last time. It is the source for the tenant's record of processing; it states what the platform sent, not what a provider did with it.
 
 ## Related Docs
 - [Compose README](../../compose/README.md)

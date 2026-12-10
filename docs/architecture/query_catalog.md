@@ -2,7 +2,7 @@
 
 ## Overview
 
-The query catalog is a snapshot-aware, compiled registry of read-only SQL contracts. Every SELECT that leaves the application boundary is described by a `QueryContract` entry in `platform.query_catalog`, tied to an immutable `extension_snapshot`.
+The query catalog is a snapshot-aware, compiled registry of read-only SQL contracts. Each `QueryContract` entry in `platform.query_catalog` is tied to an immutable `extension_snapshot`. The catalog is compiled and stored but not yet used at runtime: services still run their own SQL.
 
 ## Core concepts
 
@@ -16,6 +16,7 @@ Every query contract is scoped to an `effective_snapshot_id`. When an extension 
 - SQLAlchemy `Column.info` dicts are the source of truth for core/example columns.
 - Extension manifest patches are the source of truth for extension-owned columns.
 - Every column carries 8 required metadata keys: `description`, `classification`, `visibility_scope`, `default_masking_policy`, `field_owner_kind`, `field_owner_id`, `queryable`, `writable`.
+- The classification has no default. The helper names it: `_INT` (keys, states, timestamps, technical configuration), `_PII` (identifies a person or business partner), `_CONF` (free text, opaque payloads, secrets), `_FIN` (bank and payment data). `EXTERNAL_AI_LEVEL` in `dibaso_query_contracts` maps each class to what a model outside the premises gets (`CLEAR`, `PLACEHOLDER`, `AGGREGATE`, `NONE`); `make catalog-audit` lists it per column. `dibaso_common.security.clearance` applies it to MCP tool results and to the run data an `ai_step` inserts into its prompt; a column masked `HIDE` is `NONE` in every zone ([plan 199](../../_devel/199_ai_data_clearance.yaml)).
 
 ### Relationship catalog
 `platform.relationship_catalog` stores declared join paths (ForeignKey-derived) with cardinality and depth cost. The compiler rejects any JOIN that does not reference a declared relationship.
@@ -23,8 +24,7 @@ Every query contract is scoped to an `effective_snapshot_id`. When an extension 
 ### Query catalog
 `platform.query_catalog` stores compiled read contracts with:
 - Deterministic hashing (`sha256` for SQL text, `query_revision_hash` for full spec).
-- Approval workflow (`PENDING` → `APPROVED` / `REJECTED`).
-- Immutable audit trail via `platform.query_catalog_audit`.
+- An `approval_status` column (compiled entries start as `PENDING`) and an audit table, `platform.query_catalog_audit`; no code changes the status yet.
 
 ## Compilation pipeline
 
@@ -39,14 +39,10 @@ Gateway contracts ────┤                      │
 Query specs (YAML) ──> compiler ──> query_catalog
 ```
 
-## Caching model
-
-The runtime loader uses an in-process cache keyed by `(effective_snapshot_id, query_key)`. Since snapshots are immutable, no TTL is needed — invalidation happens only when a new snapshot replaces the current one.
-
 ## Libraries
 
 | Library | Purpose |
 |---------|---------|
 | `dibaso_query_contracts` | Pydantic models, enums (leaf dependency) |
 | `dibaso_query_introspection` | Metadata scanning pipeline |
-| `dibaso_query_catalog` | Compiler, repository, loader, cache, validation |
+| `dibaso_query_catalog` | Compiler, catalog writer, validation |

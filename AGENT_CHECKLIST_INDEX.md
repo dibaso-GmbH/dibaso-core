@@ -2,7 +2,7 @@
 
 This file indexes all `AGENT_CHECKLIST.md` files in the repository and summarizes what each one contains so agents can quickly locate the right checklist for a given component.
 
-**Generated:** 2026-12-09 07:56 UTC
+**Generated:** 2026-12-09 19:19 UTC
 
 ## Maintenance contract
 
@@ -10,7 +10,7 @@ This file indexes all `AGENT_CHECKLIST.md` files in the repository and summarize
 - Regenerate it whenever a `AGENT_CHECKLIST.md` is added, removed, renamed, or materially changed.
 - Recommended repo implementation: run this generator in a pre-commit hook and in CI, and fail the build if the generated file differs from the checked-in copy.
 
-**Indexed AGENT_CHECKLIST.md count:** 30
+**Indexed AGENT_CHECKLIST.md count:** 32
 
 ## Apps
 
@@ -99,8 +99,8 @@ This file indexes all `AGENT_CHECKLIST.md` files in the repository and summarize
 ### [libs/dibaso_collaboration/AGENT_CHECKLIST.md](libs/dibaso_collaboration/AGENT_CHECKLIST.md)
 - **Title:** AGENT_CHECKLIST — dibaso_collaboration
 - **Audience:** AI coding agents
-- **Last reviewed:** 2026-04-15
-- **Summary:** Guard rails and mandatory checks for changes to `dibaso_collaboration` — the shared collaboration library providing models, services, authorization, and visibility scopes for threads, comments, annotations, groups, and notifications.
+- **Last reviewed:** 2026-12-08
+- **Summary:** Guard rails and mandatory checks for changes to `dibaso_collaboration` — the shared collaboration library providing models, services, authorization, and visibility scopes for threads, comments, annotations, and notifications.
 - **Key sections:** Purpose, Before making changes, After making changes, Cross-cutting rules (apply to all Python components), Related docs
 - **Use this file for:** shared library guide describing abstractions and intended consumers
 
@@ -128,6 +128,14 @@ This file indexes all `AGENT_CHECKLIST.md` files in the repository and summarize
 - **Key sections:** Purpose, Read before changing anything, Required outputs for non-trivial changes, Validation steps, Stop conditions, Required docs/artifacts to update, …
 - **Use this file for:** shared library guide describing abstractions and intended consumers
 
+### [libs/dibaso_einvoice/AGENT_CHECKLIST.md](libs/dibaso_einvoice/AGENT_CHECKLIST.md)
+- **Title:** Agent Checklist — dibaso_einvoice
+- **Audience:** AI agents first, humans second
+- **Last reviewed:** 2026-12-09
+- **Summary:** Guard rails for e-invoices (plan 198).
+- **Key sections:** Purpose, Stop conditions, Guardrails, See also
+- **Use this file for:** shared library guide describing abstractions and intended consumers
+
 ### [libs/dibaso_enterprise_core_client/AGENT_CHECKLIST.md](libs/dibaso_enterprise_core_client/AGENT_CHECKLIST.md)
 - **Title:** dibaso_enterprise_core_client — AGENT CHECKLIST
 - **Audience:** AI agents first, humans second
@@ -152,11 +160,19 @@ This file indexes all `AGENT_CHECKLIST.md` files in the repository and summarize
 - **Key sections:** Purpose, Read before changing anything, Required outputs for non-trivial changes, Validation steps, Never do this, Related docs
 - **Use this file for:** shared library guide describing abstractions and intended consumers
 
+### [libs/dibaso_party/AGENT_CHECKLIST.md](libs/dibaso_party/AGENT_CHECKLIST.md)
+- **Title:** Agent Checklist — dibaso_party
+- **Audience:** AI agents first, humans second
+- **Last reviewed:** 2026-12-09
+- **Summary:** Guard rails for party matching (plan 200).
+- **Key sections:** Purpose, Stop conditions, Guardrails, See also
+- **Use this file for:** shared library guide describing abstractions and intended consumers
+
 ### [libs/dibaso_query_catalog/AGENT_CHECKLIST.md](libs/dibaso_query_catalog/AGENT_CHECKLIST.md)
 - **Title:** Agent Checklist — dibaso_query_catalog
 - **Audience:** AI agents first, humans second
-- **Last reviewed:** 2026-03-25
-- **Summary:** Guard rails for the query catalog compiler, repository, runtime loader, and snapshot-aware cache.
+- **Last reviewed:** 2026-12-09
+- **Summary:** Guard rails for the query catalog compiler, catalog writer, and validation. The catalog is compiled and stored but not yet used at runtime.
 - **Key sections:** Purpose, Stop conditions, Guardrails, See also
 - **Use this file for:** shared library guide describing abstractions and intended consumers
 
@@ -187,7 +203,7 @@ This file indexes all `AGENT_CHECKLIST.md` files in the repository and summarize
 ### [libs/dibaso_testkit/AGENT_CHECKLIST.md](libs/dibaso_testkit/AGENT_CHECKLIST.md)
 - **Title:** dibaso_testkit — AGENT CHECKLIST
 - **Audience:** AI agents first, humans second
-- **Last reviewed:** 2026-03-19
+- **Last reviewed:** 2026-12-08
 - **Summary:** Guard rails and mandatory checks for changes to dibaso_testkit — testing helpers providing isolated, deterministic integration and system test fixtures.
 - **Key sections:** Purpose, Read before changing anything, Required outputs for non-trivial changes, Validation steps, Stop conditions, Required docs/artifacts to update, …
 - **Use this file for:** shared library guide describing abstractions and intended consumers
@@ -262,7 +278,7 @@ This file indexes all `AGENT_CHECKLIST.md` files in the repository and summarize
 
 ## Metadata compliance
 
-All 30 files have the required metadata fields. ✅
+All 32 files have the required metadata fields. ✅
 ## Suggested automation
 
 1. Add this script as `scripts/generate_readme_index.py`.

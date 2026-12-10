@@ -2,6 +2,8 @@
 
 import asyncio
 import contextlib
+import dataclasses
+import json
 import uuid
 
 import mcp_server.main as mcp_main
@@ -10,7 +12,7 @@ from dibaso_common.db.rls import rls_connection
 from dibaso_common.security.security_context import SecurityContext
 from dibaso_examples.master_data import create_or_merge_contact
 from dibaso_examples.master_data import set_pool as set_master_data_pool
-from dibaso_examples.rust_hooks import _cologne_phonetic as _cologne
+from dibaso_party.text import cologne_phonetic as _cologne
 
 _SCHMIDT = {
     "first_name": "Maria",
@@ -92,6 +94,67 @@ async def test_mcp_customer_search(pg_pool, mcp_tenant):
     result = await mcp_main.customer_search(_McpCtx(), query="Meyer")
 
     assert any(m["last_name"] == "Meyer" for m in result["matches"])
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("local_clients", ["", "erp-assistant"])
+async def test_mcp_customer_search_enforces_the_ai_clearance(
+    pg_pool, mcp_tenant, monkeypatch, local_clients
+):
+    async def _caller(*_a, **_k):
+        return dataclasses.replace(mcp_tenant, claims={"azp": "erp-assistant"})
+
+    monkeypatch.setattr(mcp_main, "_ctx_security", _caller)
+    monkeypatch.setenv("DIBASO_AI_CLEARANCE_MODE", "enforce")
+    monkeypatch.setenv("DIBASO_AI_LOCAL_MCP_CLIENTS", local_clients)
+    async with rls_connection(pg_pool, mcp_tenant) as conn:
+        await create_or_merge_contact(conn, tenant_id=mcp_tenant.tenant_id, **_MEYER)
+
+    result = await mcp_main.customer_search(_McpCtx(), query="Meyer")
+
+    if local_clients:
+        assert result["matches"][0]["last_name"] == "Meyer"
+        assert "withheld" not in result
+    else:
+        assert result["matches"][0].keys() == {"party_id", "score"}
+        assert result["withheld"] == [
+            "mdm.location.city",
+            "mdm.person.first_name",
+            "mdm.person.last_name",
+        ]
+    async with rls_connection(pg_pool, mcp_tenant) as conn:
+        record = json.loads(
+            await conn.fetchval(
+                "SELECT payload::text FROM audit.event_log"
+                " WHERE event_type = 'AI_DATA_CLEARANCE' AND object_id = 'customer_search'"
+            )
+        )
+    assert (record["zone"], record["client"]) == (
+        "LOCAL" if local_clients else "EXTERNAL",
+        "erp-assistant",
+    )
+    assert record["columns"]["mdm.person.last_name"] == {
+        "classification": "PERSONAL",
+        "level": "CLEAR" if local_clients else "PLACEHOLDER",
+        "count": 1,
+    }
+    assert record["withheld"] == result.get("withheld", [])
+    assert "Meyer" not in json.dumps(record)
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("query", ["Müller-Lüdenscheid", "Prof. Anna Mueller Luedenscheidt"])
+async def test_mcp_customer_search_finds_a_double_surname(pg_pool, mcp_tenant, query):
+    async with rls_connection(pg_pool, mcp_tenant) as conn:
+        await create_or_merge_contact(
+            conn,
+            tenant_id=mcp_tenant.tenant_id,
+            **_MEYER | {"first_name": "Anna", "last_name": "Mueller-Luedenscheid"},
+        )
+
+    result = await mcp_main.customer_search(_McpCtx(), query=query)
+
+    assert [m["last_name"] for m in result["matches"]] == ["Mueller-Luedenscheid"]
 
 
 @pytest.mark.integration

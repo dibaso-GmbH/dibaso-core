@@ -1,28 +1,27 @@
 # dibaso-core (Apache 2.0)
 
-> **Audience:** Contributors, integrators, AI agents | **Last reviewed:** 2026-05-29
+> **Audience:** Contributors, integrators, AI agents | **Last reviewed:** 2026-12-09
 
 dibaso-core: An on-prem-first, agent-readable framework for business systems that can change themselves safely under rules.
 
+Most business software is expensive because changing it is dangerous. dibaso-core is built so that the system writes its own changes under your rules: AI proposes the change; deterministic rules decide what deploys.
+
 ## North Star
 
-dibaso-core exists to become a production-grade business application platform where AI agents can write extensions and tests without breaking production.
+A company changes its business software in hours instead of a consulting project, and no change or upgrade breaks production.
 
-That is the non-negotiable direction of the project: AI agents may propose, generate, and test extension packages, but production activation is decided by deterministic platform controls. An AI-authored extension must pass manifest/schema validation, ownership checks, parser-backed migration analysis, policy-as-code admission, hermetic preview tests, platform-owned conformance suites, provenance/signature verification, and staged rollout/quarantine controls before it can affect a tenant.
+Anyone may ask for a change in plain language. An AI agent builds it as an extension with its tests. Deterministic gates (validation, policy-as-code admission, a hermetic preview, signed artifacts, staged activation) decide whether it goes live. In short: agents generate; dibaso verifies, tests, signs, scopes, and activates under policy.
 
-In short: agents generate; dibaso verifies, tests, signs, scopes, and activates under policy.
+**How we know we are there.** One scenario on the running stack, kept green: a plain-language request becomes a live extension in one tenant, passing every gate with no manual wiring, and a deliberately harmful request is denied. The time from request to live is reported. The second measure is business content: the number of business domains that run a real process end to end on the platform, starting with party and address identity.
 
-These production-safety gates are implemented today: agent authoring contract with a narrow tool boundary, policy-as-code admission (OPA/Rego), hermetic preview environments with disposable schema/tenant and required-mode tests, trusted capsule artifacts (cosign signatures, CycloneDX SBOM, SLSA-style provenance), a promotion lifecycle with canary/quarantine/rollback, per-tenant snapshot-scoped runtime consistency, and an agentic red-team suite. See [docs/development/extension-authoring.md](docs/development/extension-authoring.md) for the authoring-to-activation pipeline.
+**Where we are (2026-12-09).** The scenario does not run yet.
 
-<!-- 
-Landing Page / Pitch :
+- In the live activation path: policy-as-code admission (OPA/Rego), the approval workflow in which a human cannot override a deterministic DENY, segregation of duties, an append-only approval ledger, migrations, and snapshot publication.
+- In the path but without its input: capsule verification (cosign, CycloneDX SBOM, SLSA-style provenance). Nothing builds or signs a capsule yet, so a production deployment denies every activation and a development stack activates only with an explicit dev flag.
+- Built and tested as libraries, not yet wired into that path: the agent authoring boundary, the hermetic preview runner, the test gate at promotion, canary and quarantine controls, and the per-tenant snapshot service.
+- Not built: an agent that authors an extension from a request. The `from-prompt` example endpoints return prepared previews of three example extensions and call no model.
 
-    dibaso-core is an on-prem framework for building business systems that can safely evolve under strict governance. AI proposes the change; deterministic rules decide what deploys.
-
-Demo :
-
-    "Most business software is expensive because changing it is dangerous. dibaso-core is an on-prem, agent-readable framework where the system safely writes its own changes under your rules."
--->
+Status per step: [docs/development/extension-authoring.md](docs/development/extension-authoring.md). The plan that closes the gap: [_devel/195_mission_realignment.yaml](_devel/195_mission_realignment.yaml).
 
 <!-- TODO: Add a screenshot or GIF here showing the UI shell, omnibar, and HITL flow -->
 
@@ -134,9 +133,10 @@ See `docs/examples/customer_master_data_stewardship.md` for the full contract, a
 
 ## Native workflow engine
 
-The framework ships its own deterministic, replay-safe workflow engine in
-[libs/dibaso_workflows/](libs/dibaso_workflows/README.md) — no external
-orchestrator required, just Postgres. Key properties:
+The workflow engine is where the north star's rule runs: every gate, approval, review and AI step
+is a node of a workflow definition, and every transition is recorded. It is the platform's own
+deterministic, replay-safe engine in [libs/dibaso_workflows/](libs/dibaso_workflows/README.md) — no
+external orchestrator required, just Postgres. Key properties:
 
 - Append-only `biz_run_event` history with `wf:{run_id}:node:{node_key}:attempt:{n}:event:{type}` idempotency keys.
 - AST-enforced *deterministic zone* (interpreter files may not import `random`/`httpx`/`asyncpg`, may not call `datetime.now()`/`uuid.uuid4()`, etc.).
@@ -194,18 +194,21 @@ tests/      unit, integration, and load-test scaffolding
 
 Use `ROADMAP.md` as the authoritative source of truth.
 
-### Current summary (2026-05-28)
+### Current summary (2026-12-09)
 
 The current repository is the **baseline** — historical Phase 0 (Foundation) and Phase 1 (Headless core + MCP MVP) are complete and archived in `docs/history/`.
 
-- **Phase 0 — Extension Lifecycle Completion:** 🟡 In progress
-- **Phase 1 — Collaboration Foundation:** 🔵 Started
+- **Phase 0 — Extension Lifecycle Completion (the loop):** 🟡 In progress
+- **Phase 1 — Collaboration Foundation:** ✅ Complete
+- **Phase 1.5 — Business Workflow Module:** ✅ Complete
+- **Phase 1.6 — AI-Enabled Workflows:** 🟡 In progress
 - **Phase 2 — External Service Boundaries and Enterprise-Core Integration:** 🟡 In progress
-- **Phase 3 — Semantic Foundation:** ⚪ Planned
-- **Phase 4 — Wasm Skills Runtime:** ⚪ Planned
+- **Business content — party and address identity:** 🟢 First slice delivered
+- **Phase 3 — Semantic Foundation:** ⚪ Not scheduled (plan 195)
+- **Phase 4 — Wasm Skills Runtime:** ⚪ Not scheduled (plan 195)
 - **Phase 5 — Master Data Entity Resolution:** ⚪ Planned
-- **Phase 6 — Advanced Agent Platform:** ⚪ Planned
-- **Phase 7 — Vertical Domain Packs and Edge Execution:** ⚪ Planned
+- **Phase 6 — Advanced Agent Platform:** ⚪ Not scheduled (plan 195)
+- **Phase 7 — Vertical Domain Packs and Edge Execution:** ⚪ Not scheduled (plan 195)
 
 ## Start here
 
@@ -274,4 +277,4 @@ Contributions are welcome, especially around framework hardening, test automatio
 
 - Code in this public repo is licensed under **Apache License 2.0**
 - `NOTICE` and `TRADEMARKS.MD` describe attribution and trademark boundaries
-- Proprietary ERP/business logic lives in a separate private repository
+- Business domains are published in this repo one by one; domain logic that is not published lives in a separate private repository

@@ -18,6 +18,22 @@ Never delete anything on GitHub or the remote: repositories, branches, tags, rel
 3. **Incremental:** one file or function at a time.
 4. **Anti-looping:** at most 2 retries, each with a different approach, then `TASK_FAILED: [reason]`. Finish with `TASK_COMPLETED: [summary]`.
 5. **UI honesty:** no UI claim without DOM/screenshot evidence; otherwise say "I have not observed the rendered DOM. Verification is incomplete."
+6. **Prove before improving:** no fix, refactor, new rule, guardrail or follow-up plan before its plan item holds the seven answers below.
+
+## 6. Prove an improvement is real and worth it — before making it
+Business data (names, addresses, invoices, master data) was entered by many people over years with no common procedure, and this code by many sessions. Patterns exist, and none holds everywhere: a match, a key or a check will never be 100% right. It must be complete, traceable and correctable. A rule that puts some cases right and others wrong is worse than a gap that is listed.
+
+Before proposing or building a change to existing behaviour (matching and normalising rules, gates, checks, agent rules, skills, refactors), answer these in writing in the plan item, with numbers measured on `origin/main` or on real data (a full register, an official test suite), never on invented examples:
+
+1. **Is the defect proven?** Name real cases, read in the code, a run or the data, where the result is wrong for a user or a gate - not unexpected, not untidy. A count that changed, a scanner or audit finding, a result you did not predict: none is a defect until a case is read.
+2. **Who is harmed?** Name the reader of the wrong result (a gate, a workflow decision, an agent, a person) and what goes wrong for it. If the information is still there, only in another field or form, there is no defect.
+3. **What does the fix move?** Every item it changes on current main or the full dataset (rows, keys, matches, callers, tests, decisions), not a sample; each one classified right, wrong or unknown by what the data states or the code does.
+4. **Does it add a wrong tie?** A wrong match, owner, approval or date stated as fact is worse than a gap (unknown, open, in review). A fix that adds a wrong tie is not built; its cases go to a human review.
+5. **Is it a fix of a fix?** When the defect comes from an earlier change of the same plan, say so and stop. Weigh narrowing or undoing that change against adding a rule on top - never a third rule to patch the second.
+6. **Is it worth it?** What it puts right against what it costs: code, a rule every reader must know, run and CI time, cases made unknown, cases newly wrong. Few cases, or cases a person settles in minutes from a list: list them (`_devel/196_parked_backlog.yaml`), do not encode them.
+7. **Is it proven for every case it decides?** A pattern that usually holds, a heuristic, a score or a threshold proposes; only what the data states, or what the code does, decides. A case the evidence does not prove keeps its result or goes to review, and is listed.
+
+No code before the item holds the seven answers. When they say no, the item is closed as "no fix" with its reason: a result, not a failure.
 
 ## Coding rules
 - **Minimal code, senior style** (`docs/agents/skills/senior_minimal_code.md`, every change). The least code that does the job: no helper used once, no option no caller passes, no branch for a case that does not occur, one shared function instead of a repeated one. No comment inside the code - the header is the only one. Leave each touched file smaller: drop dead code, unused imports and redundant docstrings, and fix any bug noticed in it.
@@ -28,9 +44,15 @@ Never delete anything on GitHub or the remote: repositories, branches, tags, rel
 - No `eval`/`exec` (use `cel-python`); keep RLS/auth in every query; notifications only via `collab.notification_event` → inbox → `job_worker`.
 - `LESSONS_LEARNED.md` is append-only: read its top for unfamiliar areas; before the session ends, prepend an entry for each non-trivial AI error (wrong placement, hallucinated schema, contradiction, wrong invariant, foreign pattern) per `docs/agents/skills/lessons_learned_discipline.md`.
 
+## Cleanup — before finishing
+- After `docker build` or `docker compose build`, prune that session's build artifacts: `docker builder prune -f --filter "until=1h"` (or `--filter "label=..."`) and `docker image prune -f`. Never `docker system prune -a` or `--volumes`: active images, shared caches and volumes stay.
+- Then run `docker system df` and report the reclaimed space in the final summary.
+- Remove the worktrees, local branches, scratch files and build outputs you created once their work is merged or abandoned; never another session's.
+
 ## Invariants
 - Only `apps/*/main.py` imports `dibaso_examples` (`.importlinter`).
 - LLM calls only via `AIRuntimeService` (`libs/dibaso_ai_runtime`); no provider SDKs, no agent frameworks (e.g. LangGraph).
+- Every process that orders steps, waits or records a decision (gates, approvals, reviews, tests of them) is a `dibaso_workflows` definition; no second runner, state machine or approval path (`docs/agents/skills/workflow_engine_pattern.md`).
 - `capability="mutating"` agent tools never run inline (`human_form` gate or `system_step`); `shell.run` only on gVisor `runsc`, never `runc`.
 - No human override of an OPA `DENY`; keep `admission.rego` and `evaluate_admission_python` in parity; extension changes are additive unless a destructive migration is approved.
 - MCP `approve_task` stays off by default (`DIBASO_MCP_ALLOW_TASK_APPROVAL`); no wider approval principals or new deciding tools without approval; tool changes update `docs/mcp/tool_catalog.md` and `apps/mcp_server/public_catalog.json`.
@@ -53,5 +75,5 @@ Copilot loads `.github/instructions/*.instructions.md` automatically; **Claude C
 
 ## On demand
 - `docs/agents/COMMANDS.md` (commands, gates, test gating), `docs/agents/PLATFORM.md` (layout, capabilities, workflow, planning).
-- Locate code: `PROJECT_MAP.md`, `scripts/skill_extractor/extracted_skills/component_catalog.yaml`. Skills: the matching file in `docs/agents/skills/`. Components: their `README.md` and `AGENT_CHECKLIST.md`.
+- Locate code: `PROJECT_MAP.md`, `scripts/skill_extractor/extracted_skills/component_catalog.yaml`. Who serves or calls a route: `.venv/bin/python -m scripts.contract_graph query <text>`. Skills: the matching file in `docs/agents/skills/`. Components: their `README.md` and `AGENT_CHECKLIST.md`.
 - Truth order: code > `ROADMAP.md` > component README > docs. Ignore `*_archive/` and `_devel/archive/`; `_devel/` holds plans.

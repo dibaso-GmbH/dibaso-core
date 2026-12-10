@@ -41,6 +41,164 @@ for the full discipline and how to format an entry.
 
 ## Entries
 
+### 2026-12-09 — Plan 199 claimed a fallback could cross from a local to a cloud model
+
+- **Author:** Claude session (plan 199, AI data clearance)
+- **Task:** Build phase C1b: bind the model fallback to the zone of the provider.
+- **Artifact(s):** [_devel/199_ai_data_clearance.yaml](_devel/199_ai_data_clearance.yaml) (F7, `design.enforcement.routing`), [libs/dibaso_ai_runtime/src/dibaso_ai_runtime/runtime_service.py](libs/dibaso_ai_runtime/src/dibaso_ai_runtime/runtime_service.py)
+- **What was wrong:** F7 said a call meant for the on-premises model can end at the cloud one, and the plan designed a zone per provider and a zone-bound fallback. `build_default_runtime_service` builds every provider with the one configured base URL; `provider_alias` only labels the request, and a fallback target changes the model name on the same endpoint.
+- **Why it happened:** the registry file lists three providers with three URLs and the fallback loop switches `provider_alias`; the factory that turns a request into an endpoint was not read.
+- **Impact if shipped:** a registry key and a fallback rule for a case that cannot occur, and a zone that could contradict the endpoint whenever `DIBASO_AI_BASE_URL` overrides the registry.
+- **What will be done better next time:** a fact about routing is taken from the function that opens the connection, not from configuration that names alternatives.
+- **Repo guardrails added:** none; the plan records it as `C1b_decisions` (1) and (2).
+
+### 2026-12-09 — Plan 199 preset contradicted its own zone rule; keys labelled as personal data
+
+- **Author:** Claude session (plan 199, AI data clearance)
+- **Task:** Build phase C1a: decide the level of a column per zone and clear MCP tool results.
+- **Artifact(s):** [_devel/199_ai_data_clearance.yaml](_devel/199_ai_data_clearance.yaml), [libs/dibaso_query_contracts/src/dibaso_query_contracts/models.py](libs/dibaso_query_contracts/src/dibaso_query_contracts/models.py), [libs/dibaso_examples/src/dibaso_examples/sqlalchemy_models.py](libs/dibaso_examples/src/dibaso_examples/sqlalchemy_models.py), [libs/dibaso_common/src/dibaso_common/db/__init__.py](libs/dibaso_common/src/dibaso_common/db/__init__.py)
+
+#### What was wrong
+1. The preset mapped `CONFIDENTIAL` to `NONE`, and the zone rule said a local model reads every field whose level is not `NONE`. Free text and workflow input are `CONFIDENTIAL`, so the local model could have read neither.
+2. C0 labelled 12 surrogate keys of parties and locations `PERSONAL`. With the filter on, an external agent got search hits it could not refer to.
+3. C0 reported 439 labelled columns. The catalogue scan saw 347: the collaboration tables were declared but never imported into the shared metadata, and the count was taken by importing both modules by hand.
+4. The first clearing decorator was named `_tool`. The skill registry finds MCP tools by the decorator name `tool`, so the regenerated tool schema lost all 12 tools. Caught in the diff before the commit.
+
+#### Why it happened
+1. The table was written per class, without reading it once per zone.
+2. The label was chosen by the table a column belongs to, not by what its value says.
+3. The number came from a one-off script, not from the path the product uses (`scan_metadata`).
+4. The generated files were regenerated without reading who scans the file that changed.
+
+#### Impact if shipped
+- Enforcement would have made the on-premises model useless for comments and workflow input, and the customer tools useless for every external agent.
+- `catalog-audit` would have kept hiding 92 columns from its reviewer.
+
+#### What will be done better next time
+1. A policy table is checked as a full grid (class x masking x zone) before it is written into a plan; the parity test now does that.
+2. A label follows the content of the value: a random key is not the person.
+3. A count quoted in a plan is taken from the command a user runs (`make catalog-audit`), not from an ad-hoc import.
+4. The diff of a regenerated file is read before it is committed; lost entries are a finding, not noise.
+
+#### Repo guardrails added
+- `tests/contracts/test_ai_clearance_policy.py` (56 cases, Rego equals Python), `tests/unit/test_ai_clearance.py::test_labels_come_from_the_column_metadata` (collaboration and core columns come from one metadata), `apps/mcp_server/tests/test_mcp_clearance.py`.
+
+### 2026-12-09 — Plan 199 renamed a stored classification and left free text without a label
+
+- **Author:** Claude session (plan 199, AI data clearance)
+- **Task:** Plan and build phase C0: every column states its classification.
+- **Artifact(s):** [_devel/199_ai_data_clearance.yaml](_devel/199_ai_data_clearance.yaml), [libs/dibaso_query_contracts/src/dibaso_query_contracts/models.py](libs/dibaso_query_contracts/src/dibaso_query_contracts/models.py)
+
+#### What was wrong
+1. The plan split `CONFIDENTIAL` into `PERSONAL` and `SECRET`. `CONFIDENTIAL` is stored in extension manifests, query specs and `platform.column_catalog`, so the split was a rename of stored values, against the rule that extension changes are additive.
+2. The plan's preset had a row "free text and attachments: none", but the label model had no way to say that a column is free text.
+3. The plan named a level `TOKEN`; the security lint (S105) reads that constant as a credential.
+
+#### Why it happened
+1. The label model was designed from the research report, before grepping where the existing values are stored and read.
+
+#### Impact if shipped
+- Existing manifests with `CONFIDENTIAL` would have failed validation, or the old value would have needed a silent mapping.
+
+#### What will be done better next time
+1. Before a plan changes an enum, grep every stored and shipped use of its values (manifests, YAML specs, migrations, fixtures) and state whether the change is additive.
+2. Each row of a policy table in a plan must name the label that selects it.
+
+#### Repo guardrails added
+- `tests/unit/test_query_introspection.py::TestSqlalchemyScan::test_every_classification_has_a_level` (a class without a level fails).
+
+### 2026-12-09 — claimed a four-eyes rule without reading the check
+
+- **Author:** Claude session.
+- **Task:** summarising plan 198 E1a (inbound e-invoice review) for the user.
+- **Artifact(s):** the E1a summary message; [control.py](libs/dibaso_workflows/src/dibaso_workflows/control.py) `enforce_distinct_approver`; [_devel/200_party_matching_and_self_approval.yaml](_devel/200_party_matching_and_self_approval.yaml) F2.
+- **What was wrong:** the summary said the engine forbids the uploader from approving their own review. The check applies only when the run input carries `require_distinct_approver: true`, which `einvoice-inbound` does not set, so self-approval was allowed.
+- **Why it happened:** the error code `WF_APPROVAL_SELF_APPROVAL_FORBIDDEN` and the call in `approve_task` were read as an unconditional rule; the early return on the flag was not read. The integration test used a different reviewer, so it never exercised the case.
+- **Impact if shipped:** the user would have planned a pilot around a control that did not exist.
+- **What will be done better next time:** before stating that a guard holds, read its function to the end and name the condition under which it applies; test the refused case, not only the allowed one.
+- **Repo guardrails added:** plan 200 P4 adds an integration test for both settings and for extension-approval.
+
+### 2026-12-09 — Plan 197 proposed a scenario runner beside the workflow engine
+
+- **Author:** Claude session, caught by the user in the review of the plan.
+- **Task:** Plan business scenarios, a standard suite and declared human decisions for extensions (plan 197).
+- **Artifact(s):** `_devel/197_business_proof_for_extensions.yaml` (first version, PR #108), [libs/dibaso_workflows/README.md](libs/dibaso_workflows/README.md), [docs/agents/skills/workflow_engine_pattern.md](docs/agents/skills/workflow_engine_pattern.md).
+- **What was wrong:** The plan designed an own scenario format and an own runner in `dibaso_composition.preview`. The runner was to answer human tasks, and the plan asked for approval of it as a new deciding principal. The engine already has all of it: ordered steps, CEL conditions, human decisions under segregation of duties, a decision without a person (`auto_approve`) and the audit history.
+- **Why it happened:** The session read the engine as one component (the thing behind extension approval) and not as the place where the rule of the product runs. No document said so: the README explained why the engine is native, not why the platform has one, and the skill's scope was "modification to `libs/dibaso_workflows/`", so a design task did not load it. The runner was a pattern from test tooling of other stacks, where the test driver stands outside the product.
+- **Impact if shipped:** A second orchestrator with its own format, evidence and way to decide human tasks; segregation of duties kept in two places; decisions outside the engine's history.
+- **What will be done better next time:** Before designing anything that orders steps, waits or decides, write it as a workflow definition first. Name what the engine lacks instead of building beside it.
+- **Repo guardrails added:** Invariant in [AGENTS.md](AGENTS.md); scope and first section of [workflow_engine_pattern.md](docs/agents/skills/workflow_engine_pattern.md); "Why the platform has a workflow engine" in the [engine README](libs/dibaso_workflows/README.md); a line in [extensions.instructions.md](.github/instructions/extensions.instructions.md). No mechanical check.
+
+### 2026-12-09 — Plan 192 P6: "RLS scopes the join" was wrong on the worker path
+
+- **Author:** Claude session (plan 192 P6 design), caught by the implementing Claude session.
+- **Task:** Let `dibaso_address.resolver.resolve()` match through a tenant-scoped `mdm.street_alias`.
+- **Artifact(s):** [_devel/192_address_identity.yaml](_devel/192_address_identity.yaml) (P6 facts and D2), [libs/dibaso_address/src/dibaso_address/resolver.py](libs/dibaso_address/src/dibaso_address/resolver.py).
+- **What was wrong:** The design said that resolve() "runs on the tenant's connection, so a tenant table under RLS can join in", and it put no tenant predicate in the alias subquery. However, the backfill that calls resolve() runs in `job_worker` as `dibaso_worker`, which has BYPASSRLS, and the integration tests connect as superuser. On those paths the policy filters nothing, so one tenant's alias would have resolved another tenant's addresses.
+- **Why it happened:** The design reasoned from the policy definition and not from the role that actually runs the query. Plan 192 P5 had already recorded that the worker connects as `dibaso_worker`, but the P6 design did not apply that fact.
+- **Impact if shipped:** Cross-tenant data influence: a tenant's steward-approved alias would have changed address identity for every tenant processed by the worker.
+- **What will be done better next time:** Code that runs in `job_worker` or under a superuser test pool filters by tenant explicitly (`tenant_id = auth.current_tenant_id()` or a bound `$n`). RLS is defence in depth there, not the filter. A test that checks for a cross-tenant leak runs as the bypassing role.
+- **Repo guardrails added:** `tests/integration/test_address_identity.py::test_street_alias_resolves_for_its_tenant_only` (superuser connection, two tenants).
+
+### 2026-12-09 — Plan 193 wave 3: stale environments, parallel migration numbers, and circling
+
+- **Author:** Claude session (plan 193 waves 2-3), caught by CI, by the session and by the user.
+- **Task:** Update, verify and merge about 20 plan 193 PRs while batch agents worked in parallel.
+- **Artifact(s):** [apps/core_api/alembic/versions/0018_rls_app_roles.py](apps/core_api/alembic/versions/0018_rls_app_roles.py), [apps/ui_shell/tests/component/](apps/ui_shell/tests/component/), [_devel/196_parked_backlog.yaml](_devel/196_parked_backlog.yaml).
+- **What was wrong:**
+  1. Local gates ran in the shared `.venv`, which still had mcp 1.x and an old Rust build. #95 failed with `ModuleNotFoundError: mcp.server.mcpserver` and was misread as a code fault.
+  2. Even after a per-branch `uv sync`, uv reused a cached `dibaso-rust-bindings` wheel, so Rust parity tests on #102 tested the old crate.
+  3. Two branches each wrote "the next" Alembic revision (#59's 0016 and #73's 0017, both on 0014). Merging both gave two heads.
+  4. Component tests imported `$lib/...`. svelte-check under SvelteKit 3 does not resolve `$lib` in `tests/`, so ci-frontend failed after the kit upgrade (#94).
+  5. Each finished batch turned its findings into a new round of PRs and decisions, and the session never closed the plan. The user had to say "you are circling".
+- **Why it happened:** The session assumed that one environment matches every branch, and that a migration number picked at branch time stays free. It treated every finding as work for now instead of something to record.
+- **Impact if shipped:** Wrong local verdicts (false failures and false passes on Rust parity). A broken `alembic upgrade head`. Plans that never reach DONE.
+- **What will be done better next time:**
+  1. Verify each branch in its own venv synced from that branch's lockfile, with `--reinstall-package dibaso-rust-bindings`.
+  2. Take the migration number right before merge, against `origin/main`, and check for a single head.
+  3. Frontend tests use relative imports.
+  4. A plan closes when its scope is merged. New findings go to a backlog plan, not into the current one.
+- **Repo guardrails added:** [tests/integration/test_migration_initdb_parity.py](tests/integration/test_migration_initdb_parity.py) (#103) runs `upgrade head` on a fresh DB. Backlog: [_devel/196_parked_backlog.yaml](_devel/196_parked_backlog.yaml). No guardrail yet for venv drift.
+
+### 2026-12-09 — Repo analysis and a new plan made on a local branch 181 commits behind main
+
+- **Author:** Claude session, caught by the same session before anything was pushed.
+- **Task:** Analyse how far the repo drifted from its mission and write the realignment plan (195).
+- **Artifact(s):** [_devel/195_mission_realignment.yaml](_devel/195_mission_realignment.yaml), first
+  written as `_devel/194_mission_realignment.yaml` on the stale checkout.
+- **What was wrong:** the analysis ran on the checked-out branch without a fetch. The summary given to
+  the user cited two root files that main no longer has and four prompt endpoints at their old place
+  (`agent_api`; on main they live in `dibaso_examples/extension_previews.py`), used line numbers and
+  counts from the old tree, and the plan took prefix 194, which main already uses. The correction then
+  told the user the endpoints were gone, after a grep of `apps/agent_api` only.
+- **Why it happened:** the session-start git status was taken as the state of the repo; `_devel/` was
+  listed locally only, and "193 is reserved" came from a note instead of from `origin/main`.
+- **Impact if shipped:** a plan with a duplicate prefix (failing `devel-taxonomy` after rebase) and
+  public findings that cite code which no longer exists.
+- **What will be done better next time:** before analysing the repo or numbering a plan, `git fetch`
+  and compare with `origin/main` (`git rev-list --count HEAD..origin/main`); take plan prefixes and
+  evidence from `origin/main`, and work in a worktree from it when the checkout is behind. Before
+  saying code is gone, grep the whole repo for its route or symbol.
+- **Repo guardrails added:** none yet — TODO: a pre-plan step in `docs/agents/PLATFORM.md` "Planning".
+
+### 2026-12-09 — Agents left their worktrees, scratch output and disk usage behind
+
+- **Author:** human review (user), on a Claude session.
+- **Task:** Plan 193 waves 1-2: parallel batch agents, a merge script that builds Rust wheels and runs
+  Docker integration suites per PR.
+- **Artifact(s):** `.claude/worktrees/` (16 agent worktrees, 1.7 GB), the session scratchpad (Rust
+  target dirs, gitleaks downloads, a merge worktree), Docker data on `/var`.
+- **What was wrong:** no worktree, local branch or scratch output was removed after its PR merged, and
+  nothing checked or reported disk use; `/var` reached 99% (474 MB free) with Docker data on it before
+  the user cleaned up by hand.
+- **Why it happened:** "done" meant "PR merged"; cleanup was never a step, and nothing measured what a
+  session left on disk.
+- **Impact if shipped:** a full `/var` stops Docker and can corrupt running containers and their
+  volumes, including the user's dev stack.
+- **What will be done better next time:** prune after Docker builds with `until=1h` filters, report
+  `docker system df`, remove own worktrees, branches and scratch output once their PR merges.
+- **Repo guardrails added:** [AGENTS.md](AGENTS.md) section "Cleanup — before finishing".
+
 ### 2026-12-08 — Tests that pass on inputs and doubles production never produces
 
 - **Author:** Claude session (found by plan 193 batch agents B2, B11, B12).

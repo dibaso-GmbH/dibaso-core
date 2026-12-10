@@ -1,7 +1,7 @@
 # dibaso_examples
 
 **Audience:** humans and AI agents
-**Last reviewed:** 2026-05-28
+**Last reviewed:** 2026-12-09
 
 ## Purpose
 
@@ -21,6 +21,8 @@
 | Extension preview helpers | Endpoints showing how extension metadata is surfaced |
 | UI metadata/data example endpoints | Metadata-driven list/card rendering examples |
 | Session/bootstrap example endpoints | Auth/session demonstration routes |
+| Address-ref backfill (`master_data.py`) | `backfill_address_refs` gives locations their official `address_ref` after a reference load, or opens an `address-ref-review` steward review (merge into the location holding the ref, replace or clear a retired ref); the platform-only system step `apply_address_ref_review` applies an approved review (plan 192 P5) |
+| Street-alias proposals (`master_data.py`) | Opt-in (`DIBASO_ADDRESS_ALIAS_PROPOSALS_PER_CYCLE`): after the backfill, up to that many `street-alias-review` runs per tenant for locations still unresolved after the latest load (one per postcode, alias key and load; postcodes with more than 200 official street names are skipped). `check_street_alias_proposal` keeps only a listed candidate, `apply_street_alias` stores the approved `mdm.street_alias` and queues the tenant's unresolved locations of that country for the next backfill (plan 192 P6) |
 
 ## Public flagship workflow
 

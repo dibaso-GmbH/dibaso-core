@@ -13,8 +13,9 @@ pub mod redact;
 pub mod sandbox;
 pub mod workflow_projection;
 
-const TITLES: [&str; 14] = [
-    "PROF", "DR", "ING", "MAG", "LIC", "HERR", "FRAU", "HR", "FR", "MR", "MRS", "MS", "MME", "M",
+const TITLES: [&str; 16] = [
+    "PROF", "DR", "MED", "DIPL", "ING", "MAG", "LIC", "HERR", "FRAU", "HR", "FR", "MR", "MRS",
+    "MS", "MISS", "MME",
 ];
 
 pub struct NameToken {
@@ -48,12 +49,13 @@ pub fn canonical_token(value: &str) -> String {
         .join(" ")
 }
 
-fn strip_title(name: &str) -> (&str, &str) {
-    match name.split_once(' ') {
-        Some((word, rest)) if TITLES.contains(&word) => (rest, word),
-        None if TITLES.contains(&name) => ("", name),
-        _ => (name, ""),
-    }
+fn strip_title<'a>(words: &'a [&'a str]) -> (&'a [&'a str], &'a [&'a str]) {
+    words.split_at(
+        words
+            .iter()
+            .take_while(|word| TITLES.contains(word))
+            .count(),
+    )
 }
 
 /// `place_aliases` maps `ALIAS:CC` (any case) to the canonical city name, returned upper-cased.
@@ -77,10 +79,16 @@ pub fn normalize_contact(
         .map_or(city, |(_, canonical)| canonical.to_uppercase());
     let first = canonical_token(first_name);
     let last = canonical_token(last_name);
-    let full_name = format!("{first} {last}");
-    let (name, title) = strip_title(&full_name);
-    let mut given: Vec<&str> = name.split_whitespace().collect();
-    let surname_norm = given.pop().unwrap_or_default().to_string();
+    let words: Vec<&str> = first
+        .split_whitespace()
+        .chain(last.split_whitespace())
+        .collect();
+    let (title, name) = strip_title(&words);
+    let (given, surname) = name.split_at(
+        name.len()
+            .saturating_sub(last.split_whitespace().count().max(1)),
+    );
+    let surname_norm = surname.join(" ");
     let surname_cologne = phonetic::cologne(&surname_norm);
     let first_name_key = first.replace(' ', "");
     let last_name_key = last.replace(' ', "");
@@ -102,7 +110,7 @@ pub fn normalize_contact(
                 is_initial: token.len() == 1,
             })
             .collect(),
-        title: title.to_string(),
+        title: title.join(" "),
         country_code,
         postal_code,
         city,
@@ -162,11 +170,55 @@ mod tests {
     }
 
     #[test]
-    fn strips_one_leading_title_word() {
-        assert_eq!(strip_title("DR MAX MUSTER"), ("MAX MUSTER", "DR"));
-        assert_eq!(strip_title("MRS"), ("", "MRS"));
-        assert_eq!(strip_title("DRAGOS DINICUT"), ("DRAGOS DINICUT", ""));
-        assert_eq!(strip_title(" DR MUSTER"), (" DR MUSTER", ""));
+    fn strips_every_leading_title_word() {
+        for (name, title, rest) in [
+            ("PROF DR ANNA WEBER", "PROF DR", "ANNA WEBER"),
+            (
+                "DIPL ING DR MED MAX MUSTER",
+                "DIPL ING DR MED",
+                "MAX MUSTER",
+            ),
+            ("MRS", "MRS", ""),
+            ("DRAGOS DR DINICUT", "", "DRAGOS DR DINICUT"),
+            ("", "", ""),
+        ] {
+            let words: Vec<&str> = name.split_whitespace().collect();
+            let (t, r) = strip_title(&words);
+            assert_eq!(
+                (t.join(" "), r.join(" ")),
+                (title.into(), rest.into()),
+                "{name}"
+            );
+        }
+    }
+
+    #[test]
+    fn surname_keeps_every_last_name_word() {
+        for (first, last, title, given, surname) in [
+            ("Prof. Dr. Anna", "Weber", "PROF DR", "ANNA", "WEBER"),
+            (
+                "Hans",
+                "Müller-Lüdenscheid",
+                "",
+                "HANS",
+                "MULLER LUDENSCHEID",
+            ),
+            ("Ursula", "von der Leyen", "", "URSULA", "VON DER LEYEN"),
+            ("", "Prof. Dr. Anna Weber", "PROF DR", "", "ANNA WEBER"),
+            ("Madonna", "", "", "", "MADONNA"),
+            ("", "", "", "", ""),
+        ] {
+            let r = normalize("Bern", first, last, &[]);
+            assert_eq!(
+                (
+                    r.title.as_str(),
+                    r.given_names_norm.as_str(),
+                    r.surname_norm.as_str()
+                ),
+                (title, given, surname),
+                "{first} {last}"
+            );
+        }
     }
 
     #[test]

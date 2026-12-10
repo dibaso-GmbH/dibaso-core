@@ -1,0 +1,269 @@
+# 192 — Address identity: a general, country-pluggable reference resolver
+#
+# Why: with dibaso-testkit installed (plan 191 B0), 6 master-data integration
+# tests fail. User 2026-12-03: the tests are the spec; a failure is a bug.
+# Causes: given names have no phonetic tier (Rainer vs Reiner scores 0), and
+# location identity is a SHA-256 of the literal street, so
+# "Rhonestrasse 14, Genf" and "Rue du Rhône 14, Genève" are two locations.
+# User 2026-12-08: the first draft (Swiss only) is not good; it must be a
+# general tool with reference data per country; check DE, AT, CH (FR, CZ optional).
+#
+# Research 2026-12-03 and 2026-12-08 (sources in the chat). Nothing built or run.
+
+status: DONE
+closed: "2026-12-09 by plan 195 priorities: P1-P6 done; P4b waits for the DATAFACTORY purchase and is parked in plan 196."
+approved: "User 2026-12-08: general design approved (Q1); Germany uses Deutsche Post Direkt DATAFACTORY, bought later, so everything is built and tested against sample and mock data first (Q2); B0 merged with the 6 matching tests as strict xfail (Q3)."
+created: 2026-12-03
+revised: 2026-12-09
+blocks: "_devel/191_post_ci_cleanup.yaml B0 (4 of the 6 failing tests)"
+
+reference_data:
+  CH:
+    source: "swisstopo, Amtliches Verzeichnis der Gebäudeadressen"
+    open: "yes, free of charge"
+    licence: "free geodata terms of swisstopo (attribution to check)"
+    update: "daily"
+    format: "CSV, FileGDB, INTERLIS; api3.geo.admin.ch find (50 hits per call)"
+    address_id: "ADR_EGAID (address), STR_ESID (street), BDG_EGID (building)"
+    fields: "STN_LABEL (all official names, multilingual separated by /), STN_LANGUAGE de/fr/it/rm, ADR_NUMBER, ZIP_LABEL, COM_FOSNR, LV95 coordinates"
+    verified: "live API: Rue du Rhône 1204 Genève = ESID 10115978; Rhonestrasse: 0 hits"
+  AT:
+    source: "BEV, Österreichisches Adressregister, Adresse Relationale Tabellen (Stichtagsdaten)"
+    open: "yes, 'unentgeltlich'"
+    licence: "CC BY 4.0, notice '© Österreichisches Adressregister, Stichtagsdaten vom TT.MM.JJJJ'"
+    update: "twice a year (1 April, 1 October); postcode areas quarterly"
+    format: "CSV in ZIP (~95 MB); Straßen-, Gemeinde-, Ortschaftsverzeichnis free"
+    address_id: "Adresscode (7-digit, unique for every address) + Subcode per building"
+    fields_to_verify: "street name, street key, house number, PLZ, Ortschaft, Gemeindekennziffer: in the BEV interface description PDF (not read yet); bilingual names (Carinthia, Burgenland) not verified"
+  DE:
+    source: "no open national register. HK-DE (BKG / ZSHH) is licensed: free only for federal authorities"
+    open: "partial: 15 of 16 Länder publish house coordinates (Bayern only through basemap.de); basemap.de 'Adresse' covers all 16 Länder with 22.75 M points"
+    licence: "per Land: dl-de/zero-2.0 (NW, HE), dl-de/by-2.0 (BW, BE, BB, HH, RP, SL, SN, ST, TH), CC BY 4.0 (HB, NI, SH, basemap.de)"
+    update: "per Land, mostly yearly to half-yearly"
+    address_id: "none nationwide in open data; basemap.de has street, house number, Ort and coordinates but no postcode, no municipality key, no object ID"
+    postcode: "only 8 Länder include it (BE, BB, HB, HH, NW, SH, SL, SN); postal data is Deutsche Post's"
+    consequence: "Germany needs a derived identity (Land + municipality + official street name + house number) and a postcode-to-locality bridge that is not official open data"
+  FR:
+    source: "Base Adresse Nationale (BAN)"
+    open: "yes"
+    licence: "Licence Ouverte / Open Licence 2.0 (attribution)"
+    update: "daily, files per département"
+    format: "CSV (;), Addok, BAL; API Adresse (search, reverse)"
+    address_id: "id = clé d'interopérabilité (BAL format); id_fantoir for the street"
+    fields: "numero, rep, nom_voie, code_postal, code_insee, nom_commune, lon/lat"
+    note: "no alternative-language street names in the CSV schema"
+  CZ:
+    source: "ČÚZK, RÚIAN address points"
+    open: "yes, free, no registration"
+    licence: "CC BY 4.0"
+    update: "monthly (1st of the month)"
+    format: "CSV (;, UTF-8) nationwide ZIP or per municipality, ATOM download"
+    address_id: "Kód ADM (address point code)"
+    note: "binding (reference) data only through ISZR; the open export is not binding. Postcode field not verified yet"
+  others: "Fallback: today's normalized hash. OpenStreetMap / OpenAddresses cover more countries but ODbL is share-alike for derived databases: legal review before any use."
+
+sourcing:
+  principle: "Open sources are fetched by the import job itself (attribution recorded per load). Bought data is licensed per company, usually for internal use only, so the platform never ships it: each deployment brings its own licence and credentials and the provider adapter imports from there (bring your own licence)."
+  CH: "No purchase needed: swisstopo (free, daily) plus optionally the Swiss Post 'Street directory with sorting data' (free with a business account, refreshed every 14 days, adds postal sorting data)."
+  AT: "BEV relational tables free twice a year. Fresher data: BEV paid update contracts, or Post AG ADRESS DATA (licence tiers: up to 20 named users, company, group; price per offer)."
+  FR: "No purchase needed: BAN, daily."
+  CZ: "No purchase needed: RÚIAN, monthly."
+  DE:
+    zshh_hk_de: "Official HK-DE from ZSHH (LDBV Bayern) for all 16 Länder in one text file, incl. postal enrichment; private companies may license it; from 6,000 EUR, final fee by intended use; full set plus delta twice a year. Contact zshh@ldbv.bayern.de."
+    deutsche_post_direkt: "DATAFACTORY (postcode and complete street directory, STREETCODE with municipality key): updated monthly, internal-use licence, price on request (Troisdorf). Closes the postcode-to-street gap."
+    aggregators: "AZ Direct street and building dataset, GeoPostcodes (247 countries, weekly updates, yearly subscription), Precisely, Informatica (monthly DE reference data): one contract for several countries possible; house-number coverage, licence scope and price need quotes."
+    decision: "Deutsche Post Direkt DATAFACTORY (user 2026-12-08), licensed later; open Länder data and basemap.de stay available for coordinates. Until the licence exists, the DE provider runs on a mock source (see data_sources)."
+  maintenance: "One scheduled import per provider at the source cadence (CH daily, FR daily, CZ monthly, AT half-yearly, DE monthly / half-yearly); delta where offered, otherwise full load and diff. Each load records source, licence, as_of and row counts. Addresses that disappear are marked retired, never deleted, because locations reference them; a retired address on an active location raises a steward task."
+
+design:
+  principle: "Location identity comes from official reference data where it exists; the resolver is the same for every country, only the provider differs. No LLM on the identity path (AI proposes, deterministic gates decide)."
+  provider_contract:
+    - "One provider per country implements: download(as_of) -> rows in one normalized shape: country, ref_address_id, ref_street_id (nullable), street names with language, house number, postcode (nullable), locality, municipality code (nullable), coordinates, source, licence, as_of."
+    - "Providers CH, AT, FR, CZ map their official IDs; DE derives ref_address_id from Land + municipality + official street name + house number, merged from the Land sources and basemap.de, and marks the key as derived."
+    - "Import job in job_worker loads mdm.ref_street / mdm.ref_address per country (global tables, not tenant data), records source, licence and as_of per load, and never runs on the request path. Reference data is never committed to the repo."
+  resolver:
+    - "Input: country, postcode, locality, street, number. Candidate streets: same postcode (or same locality/municipality where the country has no postcode in its data, as DE in 8 Länder)."
+    - "Match steps: (1) exact on any official name, (2) language-neutral street key: compound split, street-type classes per language (STREET, LANE, PATH, SQUARE, AVENUE, QUAY; lexicon per language de/fr/it/rm/cs/...), articles dropped, place-adjective folding; the key only selects among official names of the candidate area. Then the house number."
+    - "Exactly one result -> address_ref '<CC>:<ref_address_id>'. None or several -> unresolved: keep today's address_hash and send same-area near-matches to steward review."
+    - "Later, optional: AI proposals (AIRuntimeService) for unresolved addresses, approved by a steward into a tenant-scoped mdm.street_alias that the resolver then uses."
+  data_sources:
+    - "Every provider reads through one source interface with three kinds, chosen per country in settings: sample (repo fixtures), open (fetched from the public URL), licensed (fetched from a customer-configured location with that customer's credentials). The import job, the tables and the resolver never know which kind ran."
+    - "sample: a small dataset per provider in the provider's own raw layout, shipped as package data (libs/dibaso_address/src/dibaso_address/samples/<cc>.csv). Real open-data rows where the licence allows redistribution with attribution (recorded in the package README), synthetic otherwise; no row is copied from a licensed source. It covers the xfail tests and the street-key cases."
+    - "DE before purchase: the DATAFACTORY adapter is written against a mock DATAFACTORY file whose layout is defined in the repo (fields: PLZ, Ort, Ortsteil, Strasse, Hausnummernbereich, AGS, Strassenschluessel) and marked 'assumed layout'. A layout test pins it. On purchase, the real record description from Deutsche Post Direkt replaces the assumed layout; only the parser and the pinned layout test change, the provider contract and everything after it stay."
+    - "The record description and a sample file are requested only at purchase (user 2026-12-08, Q4); until then the assumed layout stands."
+    - "A mock provider server is not needed: sources are files; the licensed kind is a file location plus credentials, exercised in tests with a local file."
+  given_names: "_given_name_factor gets a phonetic tier: same token count and equal Cologne codes per token -> 0.9. Language-specific phonetics for non-German names is a follow-up."
+  persisted_hashes: "Expand / dual-write / backfill / contract: add mdm.location.address_ref (partial UNIQUE per tenant), write both, backfill in batches in job_worker, locations that resolve to the same ref become steward merge reviews (never automatic), address_hash stays for unresolved addresses."
+  tests: "Integration tests load the sample sources through the real import job (no hand-inserted reference rows), so the import path is tested too; stewardship API tests also get seed_place_aliases; expected outcomes unchanged; the strict xfail markers are removed as each phase makes its tests pass. Unit tests per provider parser against its sample file, and for the street key."
+
+phases:
+  P1: "Given-name phonetic tier. Done 2026-12-08: _given_name_factor returns 0.9 when the Cologne codes of all tokens match in order; 2 integration tests no longer xfail."
+  P2:
+    summary: "Source interface (sample / open / licensed), provider contract, reference tables, import job, resolver, address_ref expand + dual-write; provider CH on sample data, open source switchable; the 4 address tests pass."
+    facts_2026-12-08:
+      - "swisstopo CSV: https://data.geo.admin.ch/ch.swisstopo.amtliches-gebaeudeadressverzeichnis/amtliches-gebaeudeadressverzeichnis_ch/amtliches-gebaeudeadressverzeichnis_ch_2056.csv.zip (144 MB zip, 469 MB CSV, 3.31 M rows; 3.26 M real, 51 k planned). UTF-8 with BOM, ';', quoted fields may contain ';'. Header: ADR_EGAID;STR_ESID;BDG_EGID;ADR_EDID;STN_LABEL;ADR_NUMBER;BDG_CATEGORY;BDG_NAME;ZIP_LABEL;COM_FOSNR;COM_NAME;COM_CANTON;ADR_STATUS;ADR_OFFICIAL;ADR_MODIFIED;ADR_EASTING;ADR_NORTHING."
+      - "Multilingual streets: 11,230 rows with STN_LABEL 'A / B' (e.g. 'Bahnhofstrasse / Rue de la Gare', 2502 Biel/Bienne, ESID 10175984); the order differs between CSV and API."
+      - "Test addresses (real rows): Rue du Rhône 14, 1204 Genève = EGAID 101456133 / ESID 10115978; Rue de Lausanne 15, 1201 Genève = 101485303 / 10106513; Bahnhofstrasse 1, 8001 Zürich = 101168982 / 10006621."
+    results_2026-12-08:
+      - "Implemented S1-S10 on branch feat/192-p2-address-identity; the 4 address tests pass without xfail; no xfail marker is left in the repo."
+      - "Real-data check (full swisstopo file): the first house_number folded '1.1' (annex, ADR_OFFICIAL=false) into '11'; separators between digits are now kept ('1.1'). Postcode + house number + street_key ambiguity fell from 0.84 % to 0.097 % (3,108 of 3.19 M); most of the rest differ only by locality (several villages per postcode), hence the locality narrowing; 548 are true register duplicates and stay unresolved."
+      - "street_key: only the first street-type word sets the class ('Rue du Chemin-de-Fer' -> STREET:CHEMIN FER)."
+      - "Every swisstopo address has exactly one postcode; RefAddress.postcode is a single value."
+      - "Full load (CH=open, local run): 3,310,842 addresses and 195,471 street names in 173 s, reload 199 s with 0 retired, 1.2 GB; resolve 0.5-2 ms. Parsing runs in worker-thread batches so job_worker's event loop is not blocked."
+      - "master_data.locate(conn, tenant_id, norm, street_line) resolves and finds the location by address_ref or address_hash (expand-phase dual read); 'same address' in the exact tier and in score_address is now 'same location_id'. Query spec mdm.location/lookup_by_hash became mdm.location/lookup_by_identity; the MCP preview uses locate."
+    placement: "New framework library libs/dibaso_address (general tool, any domain may use it; added to the import-linter framework contract). dibaso_examples.master_data and job_worker depend on it."
+    steps:
+      - "S1 dibaso_address.street: split_street_line (street name and house number, number first or last) and street_key (canonical token, type classes per language, articles dropped, German compound split, place-adjective folding). Unit tests."
+      - "S2 dibaso_address.sources: resolve a configured source (sample | open | path or URL for licensed) to a local file; DIBASO_REFERENCE_ADDRESS_SOURCES, e.g. 'CH=open'. Sample files ship as package data."
+      - "S3 dibaso_address.providers.ch: parse the swisstopo CSV (csv module, BOM, quoted fields) into rows: ref_address_id, ref_street_id, street names (split on ' / '), house number, postcode, locality, municipality code, status. Sample ch.csv in the real layout with the real rows above plus a few neighbours, attribution in the package README. Unit test on the sample; one local run over the full file (not in CI)."
+      - "S4 Schema (Alembic 0013 + initdb 03 parity, framework-owned objects): mdm.ref_address_load (load log: country, source kind, source, licence, as_of, counts), mdm.ref_address (country, ref_address_id, ref_street_id, house_number, postcode, locality, municipality_code, status, retired_at, load_id), mdm.ref_street_name (country, ref_street_id, name, street_key), mdm.location.address_ref with partial UNIQUE (tenant_id, address_ref). Reference tables are global (no tenant_id, no RLS). Coordinates are left out of P2 (not needed for identity)."
+      - "S5 dibaso_address.importer: load(conn, country, source) in one transaction: COPY into temp tables, upsert, rows missing from a full load become retired (never deleted), one load record. Integration test on the sample."
+      - "S6 dibaso_address.resolver: resolve(conn, country, postcode, locality, street_line) -> '<CC>:<ref_address_id>' or None: candidates by country, postcode, house number and street_key; several distinct addresses -> narrow by exact canonical name, then by locality (a narrowing that keeps nothing is skipped); one left -> ref, else None. Integration tests: unique, bilingual, colloquial translation, locality, ambiguous, none, retired."
+      - "S7 master_data: resolve before matching; address identity = address_ref when resolved, else address_hash, used in the exact tier, candidate scoring and the location lookup; force_create writes address_ref. MCP customer_preview_create uses the same location lookup instead of its own SQL."
+      - "S8 job_worker: reference_address_loop loads each configured country at DIBASO_REFERENCE_ADDRESS_INTERVAL_S (default 1 day); no sources configured -> no-op."
+      - "S9 Tests: seed_reference_addresses fixture loads the CH sample through the importer; the 4 address tests drop xfail."
+      - "S10 Docs: libs/dibaso_address README + AGENT_CHECKLIST, PROJECT_MAP, component catalog, docs/agents pointers; skill catalogs regenerated."
+  P3:
+    summary: "Providers AT, FR, CZ on sample data, open sources switchable."
+    approved: "User 2026-12-08: go ahead with P3 as proposed (D1-D5, S1-S10)."
+    facts_2026-12-08:
+      AT:
+        - "Open file (current, undated name): https://data.bev.gv.at/download/Adressregister/Adresse_Relationale_Tabellen_Stichtagsdaten.zip (119 MB, record date 01.10.2026 in Aktualitaetsstand.txt). UTF-8 with BOM, ';', quoted. Tables ADRESSE (ADRCD, GKZ, OKZ, PLZ, SKZ, HNR_ADR_ZUSAMMEN, ...), STRASSE (SKZ unique, STRASSENNAME, STRASSENNAMENZUSATZ, SZUSADRBEST, ZUSTELLORT), ORTSCHAFT, GEMEINDE; interface description PDF V1.5 in the zip."
+        - "Attribution must carry the record date: '© Österreichisches Adressregister, Stichtagsdaten vom <date>' (CC BY 4.0)."
+        - "Full register: 2,529,222 addresses, every one with a street code (villages without streets use the locality as street), 138,112 streets, one name each (no second-language names). Numbers: 99 % plain or with a letter; ranges '12 - 14'; 'GNR 1512' parcel-number addresses; 5,463 streets with a name suffix (SZUSADRBEST=1: suffix is part of the name)."
+        - "Ambiguity postcode + number + key: 0.280 %; 98 % of it differs by ZUSTELLORT (the postal locality; PLZ + Zustellort + street is unique by regulation), so locality narrowing leaves about 150 register duplicates (0.006 %). 39 % of street names have no type word (village names, 'Am ...')."
+      CZ:
+        - "Open file: https://vdp.cuzk.cz/vymenny_format/csv/<YYYYMMDD>_OB_ADR_csv.zip, date = last day of the previous month (20261130: 63 MB, 6,258 CSV files, one per municipality). Encoding cp1250, ';'. Fields: Kód ADM, Kód obce, Název obce, Kód části obce, Název části obce, Kód ulice, Název ulice, Typ SO (č.p. / č.ev.), Číslo domovní, Číslo orientační, Znak čísla orientačního, PSČ, coordinates."
+        - "Full register: 3,024,881 addresses; 48 % without a street name (village part + building number); 13 % č.ev. (temporary-building numbers in the same range as č.p.); 18 % with an orientation number; PSČ always present."
+        - "Accepting every number form for every address: 3.4 % ambiguous. Postal convention (a bare number is the orientation number where one exists, 'č.p./č.o.' is accepted, č.ev. carries the prefix 'ev.'): 0.090 %."
+        - "Czech type words (náměstí, třída, nábřeží) and their abbreviations are not in the key lexicon yet."
+      FR:
+        - "Open file: https://adresse.data.gouv.fr/data/ban/adresses/latest/csv/adresses-france.csv.gz (949 MB gzip, daily); per département adresses-<dep>.csv.gz. UTF-8, ';'. Fields: id (clé d'interopérabilité), id_fantoir, numero, rep, nom_voie, code_postal, code_insee, nom_commune, libelle_acheminement, alias, nom_ld, coordinates. Licence Ouverte 2.0."
+        - "Measured on 75, 67, 13 (952,377 addresses): rep is 'B'/'T' in Paris and 'bis'/'ter' in Marseille; alias is empty in all three; type words BOULEVARD, IMPASSE, ROUTE, PASSAGE, TRAVERSE, COURS, VILLA, CITE ... and their abbreviations are not in the key lexicon."
+        - "Ambiguity: Paris 0 %, Bouches-du-Rhône 0.081 %, Bas-Rhin 6.8 %, of which 99.5 % differ by commune (villages sharing a postcode, 'Rue Principale'), so locality narrowing leaves about 100 BAN duplicates (same address under two street ids)."
+        - "The id is the BAL interoperability key (commune_street_number); it changes when the street code changes (e.g. temporary codes like 67497_86chuy). A changed id is a retired address plus a new one; locations that referenced the old id go to the P5 steward path."
+        - "National size not measured yet (S9 measures it); expect tens of millions of rows and several GB, so a deployment may prefer département files (a path or URL source)."
+    design_changes:
+      - "D1 House-number forms (CZ needs several per address): new table mdm.ref_address_number (country, ref_address_id, house_number), primary key on all three; RefAddress.house_numbers is a tuple whose first entry stays the official form in mdm.ref_address.house_number. The resolver matches on any form. Additive migration 0014 + initdb + framework-owned objects; CH keeps one form per address."
+      - "D2 Provider contract: open_url() and licence(path) become functions (CZ's URL carries the month, AT's licence carries the record date); CH returns its constants."
+      - "D3 Street-key lexicon: French and Czech type words with abbreviations (BOULEVARD/BD, AVENUE/AV, IMPASSE/IMP, ROUTE/RTE, PASSAGE, COURS, TRAVERSE, PLACE/PL ...; NAMESTI/NAM, TRIDA/TR, NABREZI/NABR, ULICE/UL). A type stays its own class unless it is a cross-language equivalent; collision counts on the full files may not rise."
+      - "D4 Resolver: the postcode is compared without spaces ('110 00' = '11000')."
+      - "D5 FR house numbers: numero + rep, with bis/ter/quater also as b/t/q, so '10 bis' and '10b' are the same form."
+    results_2026-12-08:
+      - "Implemented S1-S10 on branch feat/192-p3-at-fr-cz; providers AT, CZ, FR on real-row samples; files.py reads zip, directory, gzip or plain sources."
+      - "Full loads (scratch Postgres, not CI): AT 2,529,222 addresses in 163 s; CZ 3,024,881 in 225 s; FR département 13 459,536 addresses in 65 s; FR national file 26.13 M rows, parse alone 7 min 16 s (full national load estimated at about 30 min and 10 GB, not run: local disk)."
+      - "Resolve took 9-16 ms on the postcode-first plan; indexes idx_ref_street_name_key (country, street_key) and idx_ref_address_street (country, ref_street_id) in 0014 bring it to 0.7 ms."
+      - "After a fresh CZ load one resolve ran 16 minutes on stale statistics; the importer now runs ANALYZE on the reference tables at the end of each load (resolve 0.8-2.9 ms after fresh AT/CZ/FR loads)."
+      - "BAN ids are not unique: département 13 has 654 ids listed twice (460,663 rows, 459,536 ids), the same postal address with one row per position (entrée, parcelle). The upsert takes each id once (DISTINCT ON) and address_count counts distinct addresses; the FR sample carries such a pair (13002_0597_00256)."
+      - "The BAN national file has one line of invalid UTF-8; every provider decodes with errors='replace'."
+      - "Lexicon: SENTIER -> PATH merged 'Chemin X' and 'Sentier X' (distinct streets) and raised CH ambiguity by 34; removed, CH back to its baseline. Rule: a lexicon change is measured on the full files before it is kept."
+      - "BAN alias is empty in every measured file, so FR loads nom_voie only. Known miss: BAN names La Canebière 'Voie la canebiere', so '1 la Canebière, 13001 Marseille' resolves to None (address_hash fallback)."
+      - "A first CZ test used an invented address (Vodičkova 681/14 Praha, not in RÚIAN); replaced by the real U Hradiska 6 / 42/6 collision in Olomouc."
+    steps:
+      - "S1 D1 schema (migration 0014, initdb, framework objects) and importer/resolver on mdm.ref_address_number; CH tests unchanged."
+      - "S2 D2 contract change for CH; D4 postcode."
+      - "S3 D3 lexicon; unit tests; re-measure CH collisions (no increase)."
+      - "S4 Provider AT: join ADRESSE + STRASSE in parse; ref_address_id ADRCD, ref_street_id SKZ, names STRASSENNAME (+ name with suffix when SZUSADRBEST=1), number HNR_ADR_ZUSAMMEN, postcode PLZ, locality ZUSTELLORT, municipality GKZ, licence with the record date. Sample of real rows (CC BY 4.0) incl. a locality-split pair; parser unit test."
+      - "S5 Provider CZ: all CSVs in the zip, cp1250; street = Název ulice, else Název části obce (street id prefixed to keep the two code spaces apart); number forms per postal convention; postcode PSČ; locality Název obce; municipality Kód obce. Sample of real rows (CC BY 4.0) incl. č.p./č.o., č.ev. and a streetless village; parser unit test."
+      - "S6 Provider FR: id, id_fantoir, nom_voie (+ alias when set), numbers per D5, code_postal, nom_commune, code_insee. Sample of real rows (Licence Ouverte) incl. bis/ter and a commune-split pair; parser unit test."
+      - "S7 Integration tests per country through the importer: unique, translation or abbreviation, locality split, ambiguous, none; CZ: '681/14', '14' and 'ev. 12' forms."
+      - "S8 Attribution for all samples in the package README; config examples (CH=open,AT=open,CZ=open,FR=open)."
+      - "S9 Local full-file runs (not in CI): AT and CZ full load and resolve timing; FR national parse count plus a département load; results recorded here."
+      - "S10 Docs, PROJECT_MAP, indexes, catalogs; local gates per COMMANDS.md; PR."
+  P4:
+    summary: "Provider DE: DATAFACTORY adapter on a synthetic mock file in an assumed layout (licensed source only, no open download)."
+    status: APPROVED
+    approved: "User 2026-12-08: go ahead with P4 as proposed (BUILDINGS, D1-D4, S1-S3)."
+    facts_2026-12-08:
+      - "deutschepost.de DATAFACTORY page (EN/DE): modules BASIC (postcodes, towns, districts, official municipality keys), STREETCODE (1.2 M street names with postcode, town, municipality key), BUILDINGS ('around 21 million addresses, including house numbers'; 'each data record contains a unique building ID, postal code, town/city, town district, street name and house number'; municipality key on request), GEOCODE (coordinates, yearly), AUTOCOMPLETE (API). BASIC, STREETCODE, BUILDINGS update quarterly (not monthly as noted above); format 'txt files'; BUILDINGS use 'for internal analysis, comparing addresses, or setting up a database system'."
+      - "Not public: record layout, building-ID format, whether one building ID carries several addresses (corner houses), whether IDs stay stable across quarterly updates, licence and price."
+      - "address_ref is plain text without a foreign key (0013), so a derived id needs no schema change."
+    decision: "User 2026-12-08: the assumed layout models DATAFACTORY BUILDINGS."
+    question: "Which module the assumed layout models: BUILDINGS (one row per address, fits the existing address tables, resolver unchanged) or STREETCODE (streets with house-number ranges: new section table, range lookup in the resolver, derived id street + number, existence of a house number not checkable)."
+    design_if_buildings:
+      - "D1 providers/de.py: SAMPLE de.txt, a synthetic mock (invented ids, real public street names and postcodes) in an assumed ';'-separated UTF-8 layout GEBAEUDE_ID;PLZ;ORT;ORTSTEIL;STRASSE;HAUSNUMMER;HAUSNUMMERNZUSATZ;AGS, marked 'assumed layout' in the module and README; a unit test pins the header."
+      - "D2 ref_address_id = GEBAEUDE_ID + ':' + house number (a building with several addresses stays several addresses); ref_street_id = AGS (or PLZ) + ':' + canonical street name (no street key in the product description); locality ORT; municipality AGS."
+      - "D3 DE has no open source: open_url() raises AppError REFERENCE_ADDRESS_NO_OPEN_SOURCE (en/de catalogs); DE loads only from sample or a licensed path/URL. licence(path) records 'Deutsche Post Direkt DATAFACTORY BUILDINGS, licensed for internal use'."
+      - "D4 Coordinates (GEOCODE, Länder open data, basemap.de) stay out: identity needs none and the schema has no coordinates."
+    steps_if_buildings:
+      - "S1 Provider de + mock sample + error codes; unit tests (parse, pinned layout, open source refused)."
+      - "S2 Integration resolve cases on the mock: 'Str.' abbreviation, compound street name, letter suffix 12a / 12 a, two villages under one postcode (locality narrowing), corner building with two addresses, unknown number -> None."
+      - "S3 README (DE licensed only, mock synthetic, never commit licensed rows), checklist, plan results; local gates per COMMANDS.md; PR."
+    results_2026-12-08:
+      - "Implemented S1-S3 on branch feat/192-p4-de: providers/de.py on the assumed layout, synthetic mock samples/de.txt (8 addresses incl. a corner building MOCK0004 with Hauptstraße 12 and Basler Straße 1, 12 / 12a, two villages under postcode 54619), error REFERENCE_ADDRESS_NO_OPEN_SOURCE (en/de); importer, resolver and schema unchanged."
+      - "Tests: parse, pinned header, building with two addresses, DE=open refused; 9 integration resolve cases ('Friedrichstr.', 'Bahnhof-Str.', '12 a', locality split, wrong locality and unknown number -> None)."
+      - "Open for P4b: real layout and encoding, building-ID format, ID stability across quarterly updates, whether several addresses share a building ID with the same number."
+  P4b: "After purchase: replace the assumed layout with the real record description, run the import against the licensed file, compare counts and a sample of resolutions with the mock-based expectations."
+  P5:
+    summary: "Backfill mdm.location.address_ref after each reference load; every clash, replaced or retired ref becomes a steward review (business workflow); an approved review is applied by a system step. AI alias proposals move to P6."
+    status: DONE
+    approved: "User 2026-12-09: start 192 P5."
+    corrections_2026-12-09:
+      - "Migration number is 0020, not 0015 (renamed in D1 and S1); down_revision 0019, the bank-tables RLS migration on branch fix/193-bank-tables-rls; if 0019 is not on main when P5 is done, down_revision is the current head and there stays exactly one head."
+      - "apply_address_ref_review is registered with register_system_step(..., platform_only=True): ensure_core_workflow_definition seeds the definition with source_kind PLATFORM, so tenant extension workflows cannot call the step (added to D5)."
+      - "Tenant context: the system-step handler gets a per-tenant ctx from workflow_jobs._run_task and uses rls_connection(pool, ctx). Services run as the NOBYPASSRLS role dibaso_app; the job worker runs as dibaso_worker."
+    facts_2026-12-08:
+      - "uq_location_address_ref is UNIQUE (tenant_id, address_ref): a second location resolving to a ref another location holds cannot be written; the clash must become a review."
+      - "The supported human-review mechanism is a business workflow run with a human_form node (dibaso_workflows.launcher.start_workflow_run, idempotency_key; definitions seeded per tenant with dibaso_composition.workflow_definitions.ensure_core_workflow_definition). workflow.hitl_request is legacy (dropped by alembic 0004, still created by initdb) and is not used."
+      - "No background code starts a workflow run yet; workflow_trigger_loop and collab_poll_loop show the pattern: list tenants across RLS, then a per-tenant SecurityContext through rls_connection."
+      - "Only mdm.party_location references mdm.location (FK ON DELETE CASCADE, PK tenant_id, party_id, location_id, valid_from)."
+      - "Gaps, not fixed in P5: assignee_kind ROLE is not resolved to inbox recipients (fan-out uses collab.resource_link only) and approve_task does not check the assignee role; pending steward tasks are listed by MCP list_pending_approvals (WAITING_APPROVAL), there is no core_api list route (plan 180 F5)."
+    design:
+      - "D1 Migration 0020 (additive) + initdb parity: mdm.location.address_ref_checked_at timestamptz NULL. A location is (re)checked when it has no ref, or its ref is retired, and it was not checked since the latest mdm.ref_address_load.as_of of its country, so unresolved locations are retried once per new load, not every cycle."
+      - "D2 Backfill in dibaso_examples.master_data (owner of mdm.location and locate), called from job_worker's reference_address_loop after the country loads of a cycle (wired in apps/job_worker main.py, the only place allowed to import dibaso_examples). Per tenant with pending locations, per-tenant SecurityContext through rls_connection, batches of 500 by location_id; each location is resolved with the same resolve() as create_or_merge_contact."
+      - "D3 Outcomes per location: new ref not held by another location -> write address_ref; ref held by another location -> review 'merge' (survivor = holder, duplicate = this location); current ref retired and resolve returns another ref -> review 'replace'; current ref retired and nothing resolves -> review 'clear'. checked_at is set in every case."
+      - "D4 One workflow definition examples/workflows/address_ref_review.yaml (slug address-ref-review): human_form review (approval mode, assignee_kind ROLE, assignee_ref master_data_steward, never auto_approve) -> gateway decision == 'approved' -> system_step purpose apply_address_ref_review; rejected -> end. Input: action, address_ref (old/new), both location rows' address fields as shown to the steward. Seeded lazily per tenant before the first start; idempotency_key address-ref-review:<tenant>:<location_id>:<action>:<ref> so a recheck never opens a second review."
+      - "D5 apply_address_ref_review (system step registered with platform_only=True, one transaction under the tenant context): merge = repoint party_location from duplicate to survivor (links the survivor already has on the same party and valid_from are dropped), then delete the duplicate location (the run's input and decision are the audit record); replace = set the new ref (if it is now held by another location, the step fails and the steward sees why); clear = set address_ref NULL so the location falls back to address_hash."
+      - "D6 Out of scope: role-based inbox recipients and an assignee-role check on approve (existing workflow gaps, recorded above); the SQLAlchemy model gains address_ref and address_ref_checked_at to end the drift."
+    steps:
+      - "S1 Migration 0020 + initdb + SQLAlchemy model."
+      - "S2 Workflow YAML address-ref-review + per-tenant seeding; system step apply_address_ref_review registered in job_worker."
+      - "S3 Backfill (D1-D3) in master_data, called from reference_address_loop."
+      - "S4 Integration tests: two locations created before reference data (Rhonestrasse 14 Genf / Rue du Rhône 14 Genève) -> one ref written, one merge review; second backfill opens no second review; approved merge repoints party_location and removes the duplicate; partial reload retires a held ref -> clear review; rejected review changes nothing."
+      - "S5 READMEs (dibaso_address, dibaso_examples, job_worker), workflow catalog/README, plan results; local gates per COMMANDS.md; PR."
+    results_2026-12-09:
+      - "S1 Migration 0020 adds mdm.location.address_ref_checked_at (additive, IF NOT EXISTS, downgrade drops it); down_revision 0019 (bank-tables RLS, PR 104), one head; initdb 03 carries the column; the SQLAlchemy model gains address_ref and address_ref_checked_at."
+      - "S2 examples/workflows/address_ref_review.yaml (slug address-ref-review, source_kind PLATFORM): human_form review in approval mode (assignee ROLE master_data_steward) -> gateway decision == 'approved' -> system_step apply_address_ref_review; a rejection ends the run (FAILED) without changes. The backfill seeds it with ensure_core_workflow_definition before each start and starts it with start_workflow_run(platform=True), trigger SYSTEM. job_worker main.py registers apply_address_ref_review with platform_only=True; the handler works under the task's tenant ctx through rls_connection; merge copies the duplicate's party_location rows to the survivor (ON CONFLICT DO NOTHING) and deletes the duplicate (cascade), replace/clear set address_ref; a ref now held by another location raises MASTER_DATA_ADDRESS_REF_CONFLICT (en/de, 409), a missing location MASTER_DATA_NOT_FOUND."
+      - "S3 dibaso_examples.master_data.backfill_address_refs: tenants from mdm.location, per tenant ctx, keyset batches of 500; pending = no ref or retired ref, and not checked since the country's latest load; resolve() on the stored location fields; free ref written, held ref -> merge, retired ref -> replace or clear; checked_at set after the review start so a failed start is retried. reference_address_loop(pool, backfill) runs it after every cycle (also without configured sources) and logs a failure; main.py passes the function."
+      - "S4 tests/integration/test_address_ref_backfill.py (3 tests, driven by the real job_worker _run_task): clash -> one ref + one merge review, a reload and second backfill reuse it, approval merges (one location left, both parties linked to it); partial reload retires the ref -> clear review, rejection changes nothing; approved clear drops the ref. tests/unit/test_reference_address_loop.py (2 cases): the loop runs the backfill each cycle and survives its failure. All new tests failed before the change (missing functions, missing loop parameter)."
+      - "S5 READMEs (dibaso_address, dibaso_examples, job_worker, examples/workflows), docs/examples/customer_master_data_stewardship.md, PROJECT_MAP, indexes and catalogs regenerated; gates per COMMANDS.md green locally."
+      - "Not covered by a test: the replace branch (needs a reference reload that moves an address to a new id) and the MASTER_DATA_ADDRESS_REF_CONFLICT path."
+  P6:
+    summary: "Optional AI street-alias proposals for locations the backfill could not resolve; a steward approves each into a tenant-scoped mdm.street_alias that resolve() then uses."
+    status: DONE
+    approved: "User 2026-12-09: start P6; Q1 (b) fix ai_step first, then run the proposal as an ai_step node."
+    facts_2026-12-09:
+      - "The workflow ai_step does not run from a stored definition: the task row carries the envelope as a JSON string {task_kind, mapping, run_input, upstream}, ai_step reads input_json as a dict with top-level user/system keys, input_mapping templates ({{ run.input_json.x }}) are not rendered, and the node's ai_budget and output_schema are not stored with the task. Only the live on-prem smoke test calls the executor, directly. Plan 196 B14 item 2."
+      - "resolve() matches on (country, postcode, house number, street_key) against mdm.ref_street_name and is not tenant-scoped; it runs on the tenant's connection, so a tenant table under RLS can join in."
+      - "Unresolved after P5: address_ref NULL and address_ref_checked_at after the latest load of the country (master_data.backfill_address_refs)."
+      - "Addresses are personal data; the provider is whatever AIRuntimeService is configured with (default on-prem/EU)."
+    question: "Q1 Where the LLM call runs: (a) in the backfill through AIRuntimeService.chat, or (b) fix ai_step on the DB path first and run the proposal as an ai_step node. Answer: (b)."
+    design:
+      - "D0 ai_step on the DB path (own PR first, workflow-engine rules). (1) The executor reads the canonical envelope like system_step (JSON string or dict; fields from mapping). (2) system/user strings may hold {{ run.input_json.<path> }} and {{ upstream.<node_key>.<path> }}: dotted lookup into run_input and upstream only, values inserted as JSON text for dicts/lists; no expressions, no eval; a missing path raises a new AppError code (en, de). (3) launcher and scheduler store the node's ai_budget and output_schema in the persisted mapping through one shared helper, so the replayer reads stored data (additive, no envelope key change). (4) Integration test: a stored definition with an ai_step node runs through job_worker _run_task with a fake AIRuntimeService; the example ai_extract_company_facts compiles and its templates render. agent_tool keeps its gap (plan 196)."
+      - "D1 Migration 0021 (additive) + initdb parity: mdm.street_alias (tenant_id, country, alias_key, ref_street_id, created_by, created_at), PK (tenant_id, country, alias_key), RLS on tenant_id = auth.current_tenant_id() like 0019, grants via the mdm default privileges."
+      - "D2 resolve(): the street condition becomes n.street_key = key OR a.ref_street_id IN (SELECT ref_street_id FROM mdm.street_alias WHERE country = $1 AND alias_key = key). Without aliases the result is unchanged (CH/AT/CZ/FR/DE tests unchanged)."
+      - "D3 Start (master_data, after backfill): opt-in DIBASO_ADDRESS_ALIAS_PROPOSALS_PER_CYCLE (default 0 = off), per tenant at most that many unresolved locations per cycle. Candidates: official streets with an address in the location's postcode (cap 200; more -> skip). Run input: country, postcode, locality, street_line, alias_key = street_key(street), candidates [{ref_street_id, name}]. idempotency_key street-alias-review:<tenant>:<country>:<alias_key>:<latest load as_of>."
+      - "D4 Workflow examples/workflows/street_alias_review.yaml (slug street-alias-review, PLATFORM): ai_step propose (temperature 0, output_schema {ref_street_id: string|null, reason: string}, prompt from run input via D0 templates) -> system_step check_street_alias_proposal (platform_only; the id must be one of run_input.candidates, else valid=false) -> gateway valid -> human_form review (approval, assignee_kind ROLE master_data_steward, never auto_approve; shows address, proposed street, reason) -> gateway approved -> system_step apply_street_alias (platform_only). AI proposes; code and the steward decide."
+      - "D5 apply_street_alias: insert the alias (ON CONFLICT DO NOTHING) and reset address_ref_checked_at of the tenant's unresolved locations in that country, so the next backfill resolves them through the P5 path (clashes become P5 merge reviews)."
+      - "D6 Out of scope: alias removal UI, global aliases, agent_tool envelope gap, ROLE inbox recipients (P5 gap)."
+    steps:
+      - "S0 PR 1: D0 (ai_step DB path) with tests that fail before."
+      - "S1 PR 2 (on PR 1): migration 0021 + initdb + RLS test."
+      - "S2 resolve() alias join; tests: alias resolves, no alias unchanged."
+      - "S3 Start logic in master_data with a fake AIRuntimeService (no live LLM in CI): off by default, cap, candidate cap, one run per alias per load."
+      - "S4 Workflow + check/apply steps registered in job_worker main.py; integration through _run_task: valid proposal approved -> alias -> next backfill resolves; invalid id -> no review; rejected -> nothing."
+      - "S5 READMEs (dibaso_workflows ai_step, dibaso_address, dibaso_examples, job_worker, examples/workflows), env var docs, plan results; gates; PRs."
+    results_2026-12-09:
+      - "S0 (PR #107, feat/192-p6-ai-step-db-path): AIStepExecutor reads the canonical envelope through executors.base.task_envelope (shared with system_step); user/system come from mapping and render {{ run.input_json.<path> }} and {{ upstream.<node_key>.<path> }} by dotted lookup (strings as is, other values as JSON text; a missing path raises WF_AI_TEMPLATE_PATH_MISSING, en/de). contracts.engine.task_mapping(node) adds the node's ai_budget and output_schema JSON Schema to the stored mapping; launcher and scheduler both use it. Replayer, projection and interpreter version unchanged. Tests: tests/unit/test_ai_step_executor.py (9, the old cases moved to the envelope shape) and tests/integration/test_ai_step_db_path.py (2, real job_worker _run_task, fake AIRuntimeService: the example ai_extract_company_facts from a stored definition, and a downstream ai_step rendering an upstream output); all failed before the change."
+      - "S1 Migration 0021 (down_revision 0020, one head): mdm.street_alias (tenant_id, country, alias_key, ref_street_id, created_by, created_at), PK (tenant_id, country, alias_key, ref_street_id), RLS policy mdm_street_alias_tenant_isolation USING tenant_id = auth.current_tenant_id() like 0019; idempotent because initdb 03 creates the same table and policy; downgrade drops it. mdm.street_alias is listed in dibaso_composition FRAMEWORK_OWNED_OBJECTS. Test: tests/integration/test_rls_isolation.py::test_street_alias_is_tenant_isolated (dibaso_app sees and writes only its tenant; downgrade to 0020 drops the table)."
+      - "S2 resolve(): n.street_key = key OR a.ref_street_id IN (aliases of the connection's tenant for country and key). Test: tests/integration/test_address_identity.py::test_street_alias_resolves_for_its_tenant_only ('Via del Rodano 14, 1204 Ginevra' resolves to CH:101456133 for the alias tenant, None for another); the 36 existing resolve cases are unchanged."
+      - "S3 master_data._propose_street_aliases runs per tenant at the end of backfill_address_refs when DIBASO_ADDRESS_ALIAS_PROPOSALS_PER_CYCLE > 0 (get_int, default 0): it streams the tenant's locations with no ref checked after the latest load of their country, skips those that resolve now (duplicates waiting in a P5 merge review) and postcodes with no or more than 200 official street names, and starts street-alias-review with the D3 run input and the idempotency key street-alias-review:<tenant>:<country>:<postcode>:<alias_key>:<latest load as_of>; an alias of the same key for another street does not stop a proposal; only new runs count towards the cap, so later cycles reach the next alias keys."
+      - "S4 examples/workflows/street_alias_review.yaml (PLATFORM): ai_step propose (budget 256 tokens, temperature 0, output_schema {ref_street_id: string|null, reason}) -> system_step check_street_alias_proposal (valid only if the id is a listed candidate; returns the candidate names and the reason for the steward) -> gateway check.valid -> human_form review (approval, ROLE master_data_steward) -> gateway approved -> system_step apply_street_alias (inserts the alias ON CONFLICT DO NOTHING with created_by = the review's decided_by, resets address_ref_checked_at of the tenant's locations without a ref in that country). Both steps are registered in job_worker main.py with platform_only=True. tests/integration/test_street_alias_proposals.py (7, real _run_task, fake AIRuntimeService): off by default; approved proposal -> alias -> next backfill writes the ref (prompt rendered from the run input); id outside the candidates -> run COMPLETED without a review; rejected -> run FAILED, nothing stored, no second run in the same load; cap 1 per cycle reaches both alias keys in two cycles and a reload starts a new run; candidate cap skips the postcode; the same alias key in postcodes 1204 and 1201 gets one run per postcode, both approvals store an alias (Rue du Rhône and Rue de Lausanne) and the next backfill resolves both locations. All new tests failed before the change (the two-postcode test, added after review on PR #109, failed with one run instead of two)."
+      - "S5 READMEs (dibaso_workflows in PR #107, dibaso_address incl. the env var, dibaso_examples, job_worker, examples/workflows), docs/examples/customer_master_data_stewardship.md, plan 196 B14 item 2 narrowed to agent_tool; PROJECT_MAP, indexes and catalogs regenerated; gates per COMMANDS.md green locally."
+    deviations:
+      - "D2: the alias subquery also filters s.tenant_id = auth.current_tenant_id(). RLS alone does not scope it: the job worker connects as dibaso_worker (BYPASSRLS), where the backfill calls resolve(), so without the filter one tenant's alias would resolve another tenant's addresses."
+      - "D3: the start runs inside backfill_address_refs, per tenant after its batches, not as a separate call from reference_address_loop; locations that resolve now are skipped (they wait in a P5 merge review), which the design did not cover."
+      - "D1/D3: the alias PK is (tenant_id, country, alias_key, ref_street_id), not (tenant_id, country, alias_key), and the idempotency key carries the postcode. With the designed key a street spelling that names different streets in two postcodes could get only one alias: the second run was never started (same idempotency key), and an approved second alias was dropped by ON CONFLICT DO NOTHING while the run reported it applied. resolve() is unchanged: its postcode filter picks the matching street, and two aliased streets in one postcode give several ids, which stay unresolved."
+      - "D0: ai_step keeps _coerce_int/_coerce_float only because agent_tool imports them (agent_tool keeps its gap); the executor itself reads the budget through AITaskBudget defaults. The old top-level input contract is gone, so the live on-prem test now passes an envelope mapping."
+
+open_questions: {}

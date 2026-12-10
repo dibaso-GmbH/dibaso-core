@@ -30,6 +30,17 @@ def test_compile_is_deterministic_and_pending():
         ("INSERT INTO test.widget (name) VALUES ($1)", "INSERT"),
         ("DELETE FROM test.widget WHERE id = $1", "DELETE"),
         ("SELECT 1;\ndelete\nFROM test.widget", "DELETE"),
+        ("MERGE INTO test.widget USING test.part ON true WHEN MATCHED THEN DELETE", "MERGE"),
+        ("CREATE TABLE test.widget_copy AS SELECT 1", "CREATE"),
+        ("GRANT SELECT ON test.widget TO public", "GRANT"),
+        ("REVOKE SELECT ON test.widget FROM public", "REVOKE"),
+        ("COPY test.widget TO STDOUT", "COPY"),
+        ("CALL test.rebuild_widgets()", "CALL"),
+        ("DO $$ BEGIN PERFORM 1; END $$", "DO"),
+        ("COMMENT ON TABLE test.widget IS 'x'", "COMMENT"),
+        ("REFRESH MATERIALIZED VIEW test.widget_mv", "REFRESH"),
+        ("VACUUM test.widget", "VACUUM"),
+        ("SELECT 1;\nlock TABLE test.widget", "LOCK"),
     ],
 )
 def test_write_sql_rejected(sql: str, operation: str):

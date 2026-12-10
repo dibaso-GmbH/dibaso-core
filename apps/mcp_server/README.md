@@ -66,11 +66,12 @@ carries no bearer token. Error messages follow the request's `Accept-Language`.
 | Setting | Default | Effect |
 |---------|---------|--------|
 | `DIBASO_MCP_ALLOW_TASK_APPROVAL` | `0` (off) | Lets `approve_task` approve workflow tasks. While off, it returns `MCP_TASK_APPROVAL_DISABLED`. `list_pending_approvals` reports the state as `approval_via_mcp_enabled`. |
+| `DIBASO_AI_CLEARANCE_MODE` | `observe` | `enforce` removes from every tool result the values the caller's zone may not read and lists their columns under `withheld`; `observe` sends the result unchanged. Both modes record the decision in the tenant's audit log. `.env.example` sets `enforce`, so a new installation enforces and an upgraded one observes until its `.env` says otherwise. See [AI data clearance](../../docs/mcp/tool_catalog.md#ai-data-clearance). |
+| `DIBASO_AI_LOCAL_MCP_CLIENTS` | empty | Comma-separated OAuth client ids (`azp` claim) of MCP clients whose model runs on the premises. Every other caller is external. |
 | `DIBASO_ALLOWED_HOSTS` | empty | Host names accepted by `TrustedHostMiddleware` and by the MCP transport's DNS-rebinding check, in addition to `localhost`/`127.0.0.1`/`[::1]`. Set it to the public MCP host (e.g. `mcp.<domain>`) behind Caddy, or `/mcp` answers 421. |
 
-Set it in the MCP server's environment (`.env` for Docker Compose) or as
-`dibaso_mcp_allow_task_approval` in `settings.toml`. Restart the server after
-changing it.
+Set them in the MCP server's environment (`.env` for Docker Compose) or as
+the lower-cased name in `settings.toml`. Restart the server after a change.
 
 ## Security: approving tasks over MCP is opt-in
 

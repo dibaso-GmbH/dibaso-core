@@ -19,24 +19,24 @@
       "output_schema": {
         "type": "object",
         "properties": {
-          "tenant_id": {"type": "string"},
+          "tenant_id": {"type": "string", "x-column": "platform.tenant.tenant_id"},
           "matches": {
             "type": "array",
             "items": {
               "type": "object",
               "properties": {
-                "party_id": {"type": "string"},
-                "first_name": {"type": "string"},
-                "last_name": {"type": "string"},
-                "city": {"type": ["string", "null"]},
-                "score": {"type": ["number", "null"]}
+                "party_id": {"type": "string", "x-column": "mdm.party.party_id"},
+                "first_name": {"type": "string", "x-column": "mdm.person.first_name"},
+                "last_name": {"type": "string", "x-column": "mdm.person.last_name"},
+                "city": {"type": ["string", "null"], "x-column": "mdm.location.city"},
+                "score": {"type": ["number", "null"], "x-classification": "INTERNAL"}
               }
             }
           },
-          "request_id": {"type": "string"},
-          "trace_id": {"type": "string"},
-          "error_code": {"type": "string"},
-          "error": {"type": "string"}
+          "request_id": {"type": "string", "x-classification": "INTERNAL"},
+          "trace_id": {"type": "string", "x-classification": "INTERNAL"},
+          "error_code": {"type": "string", "x-classification": "INTERNAL"},
+          "error": {"type": "string", "x-classification": "INTERNAL"}
         }
       }
     },
@@ -60,15 +60,15 @@
       "output_schema": {
         "type": "object",
         "properties": {
-          "outcome": {"type": "string", "enum": ["created", "existing_address", "existing_match", "duplicate_requires_review"]},
-          "party_id": {"type": ["string", "null"]},
+          "outcome": {"type": "string", "enum": ["created", "existing_address", "existing_match", "duplicate_requires_review"], "x-classification": "INTERNAL"},
+          "party_id": {"type": ["string", "null"], "x-column": "mdm.party.party_id"},
           "normalized_address": {
             "type": "object",
             "properties": {
-              "country_code": {"type": "string"},
-              "postal_code": {"type": "string"},
-              "city": {"type": "string"},
-              "street_line": {"type": "string"}
+              "country_code": {"type": "string", "x-column": "mdm.location.country_code"},
+              "postal_code": {"type": "string", "x-column": "mdm.location.postal_code"},
+              "city": {"type": "string", "x-column": "mdm.location.city"},
+              "street_line": {"type": "string", "x-column": "mdm.location.street_line"}
             }
           },
           "duplicates": {
@@ -76,14 +76,14 @@
             "items": {
               "type": "object",
               "properties": {
-                "party_id": {"type": "string"}
+                "party_id": {"type": "string", "x-column": "mdm.party.party_id"}
               }
             }
           },
-          "request_id": {"type": "string"},
-          "trace_id": {"type": "string"},
-          "error_code": {"type": "string"},
-          "error": {"type": "string"}
+          "request_id": {"type": "string", "x-classification": "INTERNAL"},
+          "trace_id": {"type": "string", "x-classification": "INTERNAL"},
+          "error_code": {"type": "string", "x-classification": "INTERNAL"},
+          "error": {"type": "string", "x-classification": "INTERNAL"}
         }
       }
     },
@@ -107,14 +107,14 @@
       "output_schema": {
         "type": "object",
         "properties": {
-          "status": {"type": "string", "enum": ["created", "merged", "awaiting_user_confirmation", "existing_match"]},
-          "party_id": {"type": ["string", "null"]},
-          "response_id": {"type": ["string", "null"]},
-          "message": {"type": "string"},
-          "request_id": {"type": "string"},
-          "trace_id": {"type": "string"},
-          "error_code": {"type": "string"},
-          "error": {"type": "string"}
+          "status": {"type": "string", "enum": ["created", "merged", "awaiting_user_confirmation", "existing_match"], "x-classification": "INTERNAL"},
+          "party_id": {"type": ["string", "null"], "x-column": "mdm.party.party_id"},
+          "response_id": {"type": ["string", "null"], "x-classification": "INTERNAL"},
+          "message": {"type": "string", "x-classification": "INTERNAL"},
+          "request_id": {"type": "string", "x-classification": "INTERNAL"},
+          "trace_id": {"type": "string", "x-classification": "INTERNAL"},
+          "error_code": {"type": "string", "x-classification": "INTERNAL"},
+          "error": {"type": "string", "x-classification": "INTERNAL"}
         }
       }
     },
@@ -134,13 +134,13 @@
       "output_schema": {
         "type": "object",
         "properties": {
-          "status": {"type": "string", "enum": ["created", "cancelled"]},
-          "party_id": {"type": ["string", "null"]},
-          "message": {"type": "string"},
-          "request_id": {"type": "string"},
-          "trace_id": {"type": "string"},
-          "error_code": {"type": "string"},
-          "error": {"type": "string"}
+          "status": {"type": "string", "enum": ["created", "cancelled"], "x-classification": "INTERNAL"},
+          "party_id": {"type": ["string", "null"], "x-column": "mdm.party.party_id"},
+          "message": {"type": "string", "x-classification": "INTERNAL"},
+          "request_id": {"type": "string", "x-classification": "INTERNAL"},
+          "trace_id": {"type": "string", "x-classification": "INTERNAL"},
+          "error_code": {"type": "string", "x-classification": "INTERNAL"},
+          "error": {"type": "string", "x-classification": "INTERNAL"}
         }
       }
     },
@@ -159,20 +159,20 @@
       "output_schema": {
         "type": "object",
         "properties": {
-          "tenant_id": {"type": ["string", "null"]},
-          "item_id": {"type": "string"},
+          "tenant_id": {"type": ["string", "null"], "x-column": "platform.tenant.tenant_id"},
+          "item_id": {"type": "string", "x-classification": "INTERNAL"},
           "by_warehouse": {
             "type": "array",
             "items": {
               "type": "object",
               "properties": {
-                "warehouse_id": {"type": "string"},
-                "qty": {"type": "string"}
+                "warehouse_id": {"type": "string", "x-classification": "INTERNAL"},
+                "qty": {"type": "string", "x-classification": "FINANCIAL_SENSITIVE"}
               }
             }
           },
-          "error_code": {"type": "string"},
-          "error": {"type": "string"}
+          "error_code": {"type": "string", "x-classification": "INTERNAL"},
+          "error": {"type": "string", "x-classification": "INTERNAL"}
         }
       }
     },
@@ -190,23 +190,23 @@
       "output_schema": {
         "type": "object",
         "properties": {
-          "tenant_id": {"type": ["string", "null"]},
+          "tenant_id": {"type": ["string", "null"], "x-column": "platform.tenant.tenant_id"},
           "rows": {
             "type": "array",
             "items": {
               "type": "object",
               "properties": {
-                "invoice_id": {"type": "string"},
-                "customer_id": {"type": "string"},
-                "due_date": {"type": "string", "format": "date"},
-                "amount": {"type": "string"},
-                "currency": {"type": "string"},
-                "status": {"type": "string"}
+                "invoice_id": {"type": "string", "x-classification": "INTERNAL"},
+                "customer_id": {"type": "string", "x-classification": "INTERNAL"},
+                "due_date": {"type": "string", "format": "date", "x-classification": "INTERNAL"},
+                "amount": {"type": "string", "x-classification": "FINANCIAL_SENSITIVE"},
+                "currency": {"type": "string", "x-classification": "INTERNAL"},
+                "status": {"type": "string", "x-classification": "INTERNAL"}
               }
             }
           },
-          "error_code": {"type": "string"},
-          "error": {"type": "string"}
+          "error_code": {"type": "string", "x-classification": "INTERNAL"},
+          "error": {"type": "string", "x-classification": "INTERNAL"}
         }
       }
     },
@@ -229,14 +229,14 @@
       "output_schema": {
         "type": "object",
         "properties": {
-          "run_id": {"type": "string"},
-          "slug": {"type": "string"},
-          "status": {"type": "string"},
-          "version": {"type": "string"},
-          "reused": {"type": "boolean"},
-          "collab_thread_id": {"type": ["string", "null"]},
-          "error_code": {"type": "string"},
-          "error": {"type": "string"}
+          "run_id": {"type": "string", "x-column": "workflow.biz_workflow_run.run_id"},
+          "slug": {"type": "string", "x-column": "workflow.biz_workflow_run.slug"},
+          "status": {"type": "string", "x-column": "workflow.biz_workflow_run.status"},
+          "version": {"type": "string", "x-column": "workflow.biz_workflow_run.version"},
+          "reused": {"type": "boolean", "x-classification": "INTERNAL"},
+          "collab_thread_id": {"type": ["string", "null"], "x-column": "workflow.biz_workflow_run.collab_thread_id"},
+          "error_code": {"type": "string", "x-classification": "INTERNAL"},
+          "error": {"type": "string", "x-classification": "INTERNAL"}
         }
       }
     },
@@ -255,17 +255,50 @@
       "output_schema": {
         "type": "object",
         "properties": {
-          "run": {"type": "object"},
+          "run": {
+            "type": "object",
+            "properties": {
+              "run_id": {"x-column": "workflow.biz_workflow_run.run_id"},
+              "slug": {"x-column": "workflow.biz_workflow_run.slug"},
+              "version": {"x-column": "workflow.biz_workflow_run.version"},
+              "status": {"x-column": "workflow.biz_workflow_run.status"},
+              "started_at": {"x-column": "workflow.biz_workflow_run.started_at"},
+              "ended_at": {"x-column": "workflow.biz_workflow_run.ended_at"},
+              "trigger_kind": {"x-column": "workflow.biz_workflow_run.trigger_kind"},
+              "collab_thread_id": {"x-column": "workflow.biz_workflow_run.collab_thread_id"},
+              "run_revision": {"x-column": "workflow.biz_workflow_run.run_revision"}
+            }
+          },
           "tasks": {
             "type": "array",
-            "items": {"type": "object"}
+            "items": {
+              "type": "object",
+              "properties": {
+                "task_id": {"x-column": "workflow.biz_task_instance.task_id"},
+                "node_key": {"x-column": "workflow.biz_task_instance.node_key"},
+                "status": {"x-column": "workflow.biz_task_instance.status"},
+                "actor_kind": {"x-column": "workflow.biz_task_instance.actor_kind"},
+                "attempt": {"x-column": "workflow.biz_task_instance.attempt"},
+                "started_at": {"x-column": "workflow.biz_task_instance.started_at"},
+                "ended_at": {"x-column": "workflow.biz_task_instance.ended_at"}
+              }
+            }
           },
           "recent_events": {
             "type": "array",
-            "items": {"type": "object"}
+            "items": {
+              "type": "object",
+              "properties": {
+                "event_type": {"x-column": "workflow.biz_run_event.event_type"},
+                "from_status": {"x-column": "workflow.biz_run_event.from_status"},
+                "to_status": {"x-column": "workflow.biz_run_event.to_status"},
+                "actor": {"x-column": "workflow.biz_run_event.actor"},
+                "created_at": {"x-column": "workflow.biz_run_event.created_at"}
+              }
+            }
           },
-          "error_code": {"type": "string"},
-          "error": {"type": "string"}
+          "error_code": {"type": "string", "x-classification": "INTERNAL"},
+          "error": {"type": "string", "x-classification": "INTERNAL"}
         }
       }
     },
@@ -288,18 +321,18 @@
             "items": {
               "type": "object",
               "properties": {
-                "task_id": {"type": "string"},
-                "run_id": {"type": "string"},
-                "node_key": {"type": "string"},
-                "assignee_ref": {"type": ["string", "null"]},
-                "slug": {"type": "string"},
-                "version": {"type": "string"}
+                "task_id": {"type": "string", "x-column": "workflow.biz_task_instance.task_id"},
+                "run_id": {"type": "string", "x-column": "workflow.biz_workflow_run.run_id"},
+                "node_key": {"type": "string", "x-column": "workflow.biz_task_instance.node_key"},
+                "assignee_ref": {"type": ["string", "null"], "x-column": "workflow.biz_task_instance.assignee_ref"},
+                "slug": {"type": "string", "x-column": "workflow.biz_workflow_run.slug"},
+                "version": {"type": "string", "x-column": "workflow.biz_workflow_run.version"}
               }
             }
           },
-          "approval_via_mcp_enabled": {"type": "boolean"},
-          "error_code": {"type": "string"},
-          "error": {"type": "string"}
+          "approval_via_mcp_enabled": {"type": "boolean", "x-classification": "INTERNAL"},
+          "error_code": {"type": "string", "x-classification": "INTERNAL"},
+          "error": {"type": "string", "x-classification": "INTERNAL"}
         }
       }
     },
@@ -320,10 +353,10 @@
       "output_schema": {
         "type": "object",
         "properties": {
-          "task_id": {"type": "string"},
-          "status": {"type": "string", "enum": ["APPROVED"]},
-          "error_code": {"type": "string"},
-          "error": {"type": "string"}
+          "task_id": {"type": "string", "x-column": "workflow.biz_task_instance.task_id"},
+          "status": {"type": "string", "enum": ["APPROVED"], "x-column": "workflow.biz_task_instance.status"},
+          "error_code": {"type": "string", "x-classification": "INTERNAL"},
+          "error": {"type": "string", "x-classification": "INTERNAL"}
         }
       },
       "security": {
@@ -351,11 +384,11 @@
       "output_schema": {
         "type": "object",
         "properties": {
-          "run_id": {"type": "string"},
-          "run_revision": {"type": "integer"},
-          "from_node_key": {"type": "string"},
-          "error_code": {"type": "string"},
-          "error": {"type": "string"}
+          "run_id": {"type": "string", "x-column": "workflow.biz_workflow_run.run_id"},
+          "run_revision": {"type": "integer", "x-column": "workflow.biz_workflow_run.run_revision"},
+          "from_node_key": {"type": "string", "x-classification": "INTERNAL"},
+          "error_code": {"type": "string", "x-classification": "INTERNAL"},
+          "error": {"type": "string", "x-classification": "INTERNAL"}
         }
       }
     },
@@ -375,10 +408,10 @@
       "output_schema": {
         "type": "object",
         "properties": {
-          "comment_id": {"type": "string"},
-          "thread_id": {"type": "string"},
-          "error_code": {"type": "string"},
-          "error": {"type": "string"}
+          "comment_id": {"type": "string", "x-column": "collab.comment.comment_id"},
+          "thread_id": {"type": "string", "x-column": "collab.thread.thread_id"},
+          "error_code": {"type": "string", "x-classification": "INTERNAL"},
+          "error": {"type": "string", "x-classification": "INTERNAL"}
         }
       }
     }

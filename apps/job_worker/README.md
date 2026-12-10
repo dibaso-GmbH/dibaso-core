@@ -1,7 +1,7 @@
 # job_worker
 
 **Audience:** humans and AI agents  
-**Last reviewed:** 2026-05-28
+**Last reviewed:** 2026-12-09
 
 ## Purpose
 `job_worker` is a **scaffold** for the framework-side background execution surface. It is the right place for scheduled jobs, long-running tasks, and maintenance work that should not run on synchronous API request paths.
@@ -60,15 +60,15 @@ The exact dispatch mechanism is not yet implemented. Candidates:
 ### Integration with collaboration (006)
 
 The collaboration foundation is implemented in `collaboration_jobs.py`:
-- **Fan-out**: polls `collab.notification_event` for unprocessed events, resolves recipients via group membership, and inserts `notification_inbox` rows (idempotent via `ON CONFLICT DO NOTHING`)
-- **Push delivery**: polls pending inbox items and marks them `DELIVERED`
-- **Cleanup**: expires old delivery attempts older than a configurable threshold
+- **Fan-out**: takes up to 100 events with `fanned_out_at IS NULL`, gives every current member (`active_from`/`active_to`) of the groups linked to the event's resource one `notification_inbox` row, except the actor and, for internal-only content (the scope of the event's thread, else of the resource link), vendor and customer principals; it stamps `fanned_out_at`, in one statement; events without recipients are stamped too, and the unique (tenant, principal, event) key keeps retries free of duplicates
+- **Push delivery**: marks up to 100 pending inbox rows `DELIVERED` and records a `push` attempt for each; no Web Push message is sent yet
+- **Cleanup**: once an hour, deletes delivery attempts older than `DIBASO_COLLAB_ATTEMPT_RETENTION_DAYS` (default: 30)
 
-The poll loop runs alongside the heartbeat loop via `collab_poll_loop()` in `main.py`. Poll interval is controlled by `DIBASO_COLLAB_POLL_SECONDS` (default: 5s).
+The poll loop runs alongside the heartbeat loop via `collab_poll_loop()` in `collaboration_jobs.py`. Poll interval is controlled by `DIBASO_COLLAB_POLL_SECONDS` (default: 5s).
 
 ### Reference addresses (plan 192)
 
-`reference_address_loop()` (`reference_address_jobs.py`) loads each country in `DIBASO_REFERENCE_ADDRESS_SOURCES` through `dibaso_address` every `DIBASO_REFERENCE_ADDRESS_INTERVAL_S` seconds (default: 1 day). No configured sources means the loop only sleeps; a failing country is logged and the others still load.
+`reference_address_loop()` (`reference_address_jobs.py`) loads each country in `DIBASO_REFERENCE_ADDRESS_SOURCES` through `dibaso_address` every `DIBASO_REFERENCE_ADDRESS_INTERVAL_S` seconds (default: 1 day); a failing country is logged and the others still load. After the loads of a cycle it runs the address-ref backfill that `main.py` passes in (`dibaso_examples.master_data.backfill_address_refs`); its reviews are `address-ref-review` workflow runs, applied by the platform-only system step `apply_address_ref_review` registered in `main.py`. With `DIBASO_ADDRESS_ALIAS_PROPOSALS_PER_CYCLE` > 0 the backfill also starts `street-alias-review` runs (plan 192 P6); their `ai_step` runs in this worker through `AIRuntimeService`, and the platform-only system steps `check_street_alias_proposal` and `apply_street_alias` are registered in `main.py` too.
 
 ## Depends on
 - `libs/dibaso_common`

@@ -1,8 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { apiGet, apiPost } from '$lib/api/client';
+  import { apiGet, apiPost } from '#lib/api/client.ts';
   import { formatDateTime } from '@dibaso/formatting';
-  import { locale, t } from '$lib/stores/i18n';
+  import { locale, t } from '#lib/stores/i18n.ts';
 
   interface HitlItem {
     response_id: string;

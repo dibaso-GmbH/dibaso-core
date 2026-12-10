@@ -1,0 +1,186 @@
+# 197 — Business proof for extensions: scenarios that the workflow engine runs
+#
+# Trigger: user 2026-12-09. Four ideas based on the experience of draqos, the
+# creator of dibaso-core, with business software in production:
+#   I1 run a standard business suite with and without the extension; only
+#      failures that are new with the extension block it
+#   I2 each business domain ships a test library ("create customer, post order")
+#   I3 extensions state business rules as given/when/then tests against the API
+#   I4 a test that reaches a human step it did not declare fails
+#
+# They are ideas, not requirements. Each one was checked against the rules of
+# this repo (AGENTS.md, extensions.instructions.md, extension-authoring.md);
+# parts that contradict them are dropped below, with the reason.
+#
+# Revised 2026-12-09 after the user's review. The first version designed its own
+# scenario format and its own runner, and asked to let that runner answer human
+# tasks. That is what the workflow engine is for. Now a scenario is a workflow
+# run, and the engine runs it. See `decisions`.
+#
+# Facts were read on main (74f3368, 2026-12-09). Nothing was built. One fact
+# (F12) was checked with the engine's pure functions.
+
+status: OPEN
+created: 2026-12-09
+serves: loop
+moves_measure: >
+  The north-star scenario needs a deterministic answer to "does this change
+  break standard behaviour, and does it do what was asked". Today no gate
+  answers either. This plan defines that answer and details plan 195 step C3.
+parent_plan: _devel/195_mission_realignment.yaml
+
+summary: >
+  A business scenario is a run of a workflow definition with a declared input,
+  declared human decisions, declared model proposals and an expected end. The
+  workflow engine runs it: business steps are system steps, conditions are CEL,
+  a human decision is a human_form node. The preview runs the platform's
+  standard scenarios and the extension's own on the tenant's current
+  composition and on the candidate, and the difference decides. No second
+  format, no second runner, no new principal that decides.
+
+decisions:
+  D0_no_extra_runner: "User 2026-12-09: the integrated workflow engine is the place for this. No runner beside it. If the engine is not good enough, the question is Temporal, not a workaround."
+  D1_known_failures: "User 2026-12-09 (was Q1): a standard scenario that already fails on the current composition does not block. It is listed and a person approves it, in a node of the extension-approval workflow."
+  D2_declared_decisions: "User 2026-12-09 (was Q2): the idea is sensible; it has to live in the workflow engine. Designed below as `declared_decisions`."
+  D3_declared_proposals: "User 2026-12-09 (was Q3): yes, the same rule for models as for people, in the workflow engine."
+  D4_approved_native: "User 2026-12-09: plan approved, including the conditions of `declared_decisions`. The engine stays native; the tripwire of engine_assessment holds."
+  D5_role_assignee: "User 2026-12-09: the role-based assignee (F15) belongs to this plan, as phase P0_role_assignee before P4; notifications and decisions stay on the workflow path."
+
+facts:
+  F1_preview_runs_nothing: "HermeticPreviewRunner creates an empty schema and a tenant row and seeds bare mdm.party rows; it does not apply the candidate composition and executes no scenario. Results are handed in by the caller (libs/dibaso_composition/src/dibaso_composition/preview/runner.py:29-104)."
+  F2_scenarios_are_ui_only: "An extension declares artifacts.e2e_scenarios (libs/dibaso_composition/schema/extension.manifest.schema.json:77). The only assertion is a text in the page, and the only executor is a Playwright spec (apps/ui_shell/tests/e2e/extension-index.spec.ts). Admission counts declared files, not results (activator.py:291, EXT_NO_E2E_SCENARIOS)."
+  F3_standard_suite_is_a_label: "activator.py:60 STANDARD_TEST_SUITE is a constant naming three repo test files; _insert_test_runs (activator.py:360) stores them as QUEUED rows and nothing runs them. Each example extension also carries deployment/standard_suite.manifest.json, so the extension names its own standard suite."
+  F4_suite_runner_runs_commands: "dibaso_testkit.suite_runner executes the `command` string of each manifest case as a subprocess (suite_runner/runner.py:45-49)."
+  F5_promote_tests_after_migrations: "execute_activation would call a suite runner after the tenant's migrations ran and before publication (activator.py:539), that is on the live tenant."
+  F6_extension_ddl_is_shared: "Example migrations alter shared tables (examples/customer_notes_extension/sql: ALTER TABLE mdm.customer_profile_ext ADD COLUMN). A preview inside the tenant database would apply a candidate's DDL before approval."
+  F7_no_business_builders: "dibaso_testkit holds infrastructure only. Contact creation is written out at 14 call sites in three integration test files."
+  F8_engine_has_the_parts: "Steps: system_step with a registry of named handlers (executors/system_step.py:39). Conditions: CEL on gateways and edges over the run input and the output of every earlier node (scheduler.py:440). Human decisions: human_form in approval mode, decided through control.approve_task / reject_task under segregation of duties (control.py:143, 234, 260). A decision without a person: auto_approve, a SYSTEM decision in PLATFORM runs (executors/human_form.py:49). History: append-only biz_run_event."
+  F9_task_execution_is_in_the_app: "The function that executes one claimed task is private to the job worker (apps/job_worker/src/job_worker/workflow_jobs.py:151). It calls every executor with run={} and context={} (line 161), and no executor reads `context`."
+  F10_end_of_a_run: "A failed step fails the run (runtime.py:226). A condition that is not met leaves the nodes behind it unreached, and the run still ends COMPLETED. So 'the scenario passed' cannot be read from the run status alone."
+  F11_no_workflow_artifact: "An extension cannot ship a workflow definition: the manifest's artifacts are migrations, i18n, metadata_patches, ui_diffs, mcp_diffs, sql_migration, tests, demo_seed, e2e_scenarios, security (extension.manifest.schema.json:66)."
+  F12_declared_not_executed: "timer and subworkflow nodes are in the DSL (contracts/dsl.py:86, 94) and nothing executes them. Checked with compile and compute_ready_tasks on examples/workflows/product_development_new_item.yaml: after the task before the timer nothing is ready and the run status is COMPLETED. Parked as a finding in plan 196 (pull request 110)."
+  F13_first_subject: "examples/workflows/address_ref_review.yaml is a business workflow with a human approval and a step that runs only when the review is approved. It is the first real subject for a scenario with a declared decision."
+  F14_steps_are_open_to_tenants: "A system step that is not platform_only can be called by any tenant definition (system_step.py:93; LESSONS_LEARNED 2026-12-08, 'A security fix scoped to the entry points the audit had found')."
+  F15_role_assignee_not_enforced: "A human_form node names its decider as assignee_kind ROLE with assignee_ref (address-ref-review: master_data_steward), but nothing uses it. When the task waits, job_worker emits workflow.task.waiting_approval with resource_urn urn:dibaso:workflow:run:<run_id> and assignee_ref only in data_json (workflow_jobs.py:185, notifications.py:17). Fan-out gives inbox rows only to members of groups linked to that resource through collab.resource_link (collaboration_jobs.py:59), and no code outside tests and seeds creates such links, so the event reaches nobody. control.enforce_distinct_approver checks only approver != requester; approve_task and reject_task do not check the role. F8's 'segregation of duties' is therefore only the requester check, and a declared decision's `as:` would be checked against nothing."
+
+philosophy_check:
+
+  I1_standard_suite_with_and_without:
+    fits: "A platform-owned proof is what 'an agent-generated test suite is never sufficient on its own' asks for. Comparing two compositions is deterministic."
+    dropped:
+      - "A maintained list of tolerated failures. It is a gate with a hole that is edited by hand and only grows. The baseline is measured in the same run and never stored."
+      - "The extension naming its own standard suite (F3). The author would choose the examination. The platform owns the suite; the extension package does not mention it."
+      - "Suite cases as shell commands in the activation path (F4). A service that executes commands named in a manifest contradicts declarative-only extensions."
+      - "Running the suite at promotion on the live tenant (F5). Business tests write business data. The suite runs in the preview only; promotion checks evidence bound to the capsule digest."
+    kept: "'Only new failures block' (D1). Blocking on a failure that already exists would also block its fix."
+
+  I2_domain_test_library:
+    fits: "Business knowledge becomes a named, reusable vocabulary for people and for the authoring agent."
+    dropped:
+      - "A test-only library per domain. The steps are system steps of the domain package. A tenant's business workflow and a scenario call the same step."
+      - "Libraries for domains that do not exist (minimal-code rule). The first steps cover party and address identity; each later domain brings its own in its own plan."
+
+  I3_behaviour_scenarios:
+    fits: "Declarative, readable by the approver, conditions in CEL, a refusal expected as an AppError code."
+    tension: "The author of the extension writes its scenarios. They are evidence for the approver and never replace admission or the standard suite. A deterministic check limits empty ones: for every extension that is new or changed in the candidate, at least one of its scenarios must not pass on the baseline."
+    dropped:
+      - "An own scenario format (given/when/then lists) and an own runner. Dropped in the review (D0): the workflow DSL has steps and conditions, and the engine runs them."
+      - "Free-form HTTP steps. A scenario uses registered steps only, so it cannot name a host or a route."
+
+  I4_undeclared_human_steps:
+    fits: "Human gates are part of the behaviour. A test that approves silently would hide them."
+    dropped:
+      - "A runner that calls approve_task. It would be a new principal that decides. Dropped in the review (D0, D2)."
+    rule: "Strict in both directions: a human task that is reached and not declared fails the scenario, and a declared decision that is not used fails it too."
+    touches_invariant: "AGENTS.md: no wider approval principals or new deciding tools without approval. `declared_decisions` widens the engine's own path for a decision without a person (auto_approve). It is acceptable only under the conditions listed there, and approving this plan approves exactly that."
+
+design:
+  scenario: >
+    A small declarative record: `workflow` (the slug of the definition it
+    runs), `input`, `decisions`, `proposals`, `expect`. The workflow is either
+    a business workflow of the composition, tested as it is, or a
+    scenario-only definition built from business steps and conditions.
+  example_shape: |
+    workflow: address-ref-review
+    input: {action: clear, address_ref: null, location: {...}, survivor: null}
+    decisions:
+      review: {decision: rejected, as: master_data_steward}
+    expect:
+      not_reached: [apply]
+  expect: "The end of the run (F10): the run status, the nodes that must and must not be reached, CEL conditions over node outputs, or a failure at a named node with an AppError code (a refusal that the business rule demands). Evaluated over the run's history with the engine's CEL evaluator."
+  business_steps: "A step is a system_step purpose that calls the service function a user request calls, under the run's tenant and RLS, never as the database owner. Registered by apps/*/main.py as today (only main.py may import dibaso_examples). Because any tenant definition can call it (F14), a step enforces what the API route enforces."
+  execution: "The engine runs a scenario like any run. The function that executes one claimed task moves from the job worker into dibaso_workflows (F9). The worker loop and the preview step call the same function."
+  declared_decisions:
+    how: "In approval mode the human_form executor reads the scenario's declarations from the executor context. A declared decision is applied as declared and recorded in the task output and in the history as declared, the way auto_approve records a SYSTEM decision. A human task without a declaration fails with an AppError code instead of waiting."
+    conditions:
+      - "The declarations reach the executor only through the executor context. Only the preview step sets it; the worker passes none (F9). No run input, API route or MCP tool can set it."
+      - "A preview database is disposable. A decision in it changes no tenant data."
+      - "The definitions of the extension pipeline (extension-approval) are not seeded into a preview database. A scenario can therefore never decide a promotion or stand in for a policy DENY."
+      - "Segregation of duties and the role are checked as in approve_task (P0_role_assignee): a scenario whose declared approver is the requester, or whose `as:` is not the node's assignee role, fails."
+  declared_proposals: "The same for models (D3): in a preview the ai_step executor returns the output the scenario declares for that node, after the validation against output_schema that a model's output gets. An ai_step without a declaration fails; an unused declaration fails the scenario. No model is called in a preview."
+  packaging: "A new manifest artifact `scenarios` (additive): scenario records and scenario-only definitions. A scenario-only definition may contain system_step and gateway nodes only, and is never seeded into a tenant. artifacts.e2e_scenarios stays what it is, the UI check. Standard scenarios are owned by the platform and live with their domain."
+  preview_environment: "A disposable database, not a schema in the tenant database (F6). One for the baseline (the tenant's active composition) and one for the candidate. Each scenario creates its own data through steps; no demo seed."
+  gate_rule:
+    standard_scenario: "pass then fail: the preview fails. fail then fail: a known failure (D1). fail then pass: recorded."
+    known_failures: "extension-approval gets a human_form node `known_failures_review`, reached through a gateway when the preview reports known failures. auto_approve never satisfies it."
+    extension_scenario: "Must pass on the candidate. Per new or changed extension at least one scenario must not pass on the baseline; otherwise the preview fails with 'scenarios do not test the change'."
+    determinism: "No retries. A scenario that gives two results on the same composition is a platform defect and leaves the suite through a pull request, never through the run."
+  evidence: "A scenario's result is the history of its run: status, failing node, error code, decisions and proposals used. Per scenario the preview evidence holds the baseline result and the candidate result. The approval form shows an extension's scenario as its ordered steps, conditions and declarations."
+
+engine_assessment:
+  needed_by_this_plan:
+    - "Role-based assignee: recipients and the decider's role come from the task (F15, P0_role_assignee)."
+    - "Task execution as a library function (F9)."
+    - "Declarations in the executor context for human_form and ai_step."
+    - "Evaluation of `expect` over a run's history."
+  not_needed_now: "subworkflow and timer nodes (F12). A scenario that mixes its own steps with an existing workflow needs subworkflow nodes; that waits for the first real case."
+  temporal:
+    criteria_of_plan_130: "Promote for long timers, high signal frequency, deterministic replay as a requirement, in-flight versioning of orchestration code, high fan-out or operator-grade history inspection. This plan needs none of them."
+    what_it_would_give: "Child workflows and a test environment with declared activity results."
+    what_it_would_not: "The YAML DSL, human tasks, segregation of duties, PLATFORM definitions, CEL and RLS stay code of this repo, run as one interpreter workflow. It adds a stateful service to an on-prem-first product, and plan 130 lists Python 3.14 support as unverified; its spike (N7) was never run."
+    decision: "Stay native for this plan (D4)."
+    tripwire: "If scenarios turn out to need subworkflow nodes and timers or signals, run the spike of plan 130 before building them natively. Plan 130: no unbounded private Temporal."
+
+phases:
+  done_before: "Pull request 110 states in the engine README, AGENTS.md and the workflow skill why the platform has a workflow engine."
+  P0_role_assignee:
+    scope: "(1) Fan-out of workflow.task.* events also gives an inbox row to the current members of the tenant's collab group with group_type ROLE and name = the task's assignee_ref (assignee_kind ROLE), deduplicated with the resource-link recipients, the actor excluded. (2) control.approve_task and reject_task refuse a decider who is not a member of that group, with a new AppError code (en, de), next to enforce_distinct_approver. (3) Tests: a waiting address-ref-review task reaches the steward group and nobody else; a non-member's approve and reject are refused; a member's pass; a task without assignee_kind ROLE behaves as today."
+    depends_on: "Nothing. Own pull request; workflow-engine rules. Prerequisite of P4."
+    open:
+      - "How a ROLE group is provisioned per tenant (seed, admin route or Keycloak sync) is decided in this phase."
+      - "Roles already come from the token: SecurityContext.roles, checked with has_any_role, and master_data_steward is such a role (dibaso_examples/customer_ui_plugin.py:54). No table maps principals to roles, so recipients need the group. The decider check has two candidates: the token role, as the API routes do, or the group. Recommended: the token role decides who may approve; the group only says who is told. Then one role has one source of truth for authorization."
+  P1_scenario_contract:
+    scope: "Schema of the scenario record; manifest artifact `scenarios`; validation when the manifest is loaded; docs/development/extension-authoring.md. Two scenarios for address-ref-review (approved, rejected) are written, not yet run."
+    depends_on: "Nothing."
+  P2_business_steps:
+    scope: "First system steps for party and address identity, wrapping existing service functions, with the authorization of the matching API route. The three integration test files of F7 call them where that shortens them."
+    depends_on: "P1. Moves with the domain when plan 195 phase D moves it out of dibaso_examples."
+  P3_engine_runs_scenarios:
+    scope: "Task execution moves into dibaso_workflows; `expect` evaluation. First user is CI: the standard scenarios of the first domain run against a disposable database on every pull request."
+    depends_on: "P1, P2. Useful before the loop is closed."
+  P4_declared_decisions:
+    scope: "Executor context; the human_form path of `declared_decisions` with its four conditions; both strict rules; the two address-ref-review scenarios run."
+    depends_on: "P3, P0_role_assignee."
+  P5_differential_gate:
+    scope: "The hermetic_preview step builds baseline and candidate, starts the scenario runs in both, applies gate_rule and stores the evidence. `known_failures_review` in extension-approval. STANDARD_TEST_SUITE, the QUEUED test-run rows and the extension-owned standard_suite manifests are removed."
+    depends_on: "P3 and plan 195 C1 (preview wired into the activation path)."
+  P6_declared_proposals:
+    scope: "The ai_step path of `declared_proposals`."
+    depends_on: "P4."
+  P7_admission:
+    scope: "An extension that changes data or rules must ship a scenario. Rego and Python stay in parity; one abuse case (an extension whose scenarios pass without it)."
+    depends_on: "P5. Own approval."
+  tests: "Written and run per AGENT_TEST_MODE at the time of each phase."
+  rules: "Each phase is its own pull request. workflow-engine.instructions.md, extensions.instructions.md, ai-runtime-agentic.instructions.md and errors-localisation.instructions.md apply."
+
+limits:
+  - "An empty preview tenant has no tenant data and no tenant setup. The suite proves behaviour of the composition, not of the tenant's data."
+  - "The whole run has to stay in minutes or the north star's 'hours' is spent in the gate. The preview step runs many scenario runs inside one task and needs its own timeout; scenario selection by touched domain is not designed here."
+  - "Standard scenarios hold business knowledge. The rule of plan 195 (domains are published one by one) applies to them."
+  - "A workflow definition is longer to read than a given/when/then list. The approval form has to make it readable; a second format would not."
+  - "A scenario cannot cross an agent_tool or robot_call node. Declaring their results is not designed here."
+
+upgrade_gate: "The same run answers the second half of the north star: before a platform upgrade, every tenant's stored extension scenarios and the standard suite run on the new version. Scheduled as plan 195 L8 (2026-12-09); the address-ref-review scenarios are joined by the e-invoice scenarios of plan 198."
+
+changes_to_other_plans:
+  plan_195_C3: "Was: 'promote passes a suite runner, so extension and platform tests gate ACTIVE.' Changed with the approval of this plan: 'the scenarios run in the preview on baseline and candidate (plan 197); promote requires that evidence and runs no test on the live tenant.'"

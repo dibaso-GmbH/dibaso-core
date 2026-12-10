@@ -1,6 +1,16 @@
-from __future__ import annotations
+"""SQLAlchemy Core metadata for the example platform/mdm tables, mirrored by the query catalog."""
 
-from dibaso_common.db.sqlalchemy_core import NAMING_CONVENTION, _info
+from dibaso_common.db.sqlalchemy_core import (
+    _CONF,
+    _CREATED_AT,
+    _INT,
+    _PII,
+    _STATUS,
+    _TENANT_ID,
+    _UPDATED_AT,
+    NAMING_CONVENTION,
+    _info,
+)
 from sqlalchemy import (
     JSON,
     CheckConstraint,
@@ -24,37 +34,10 @@ from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 metadata = MetaData(naming_convention=NAMING_CONVENTION)
 
 
-# ── Shorthand aliases ────────────────────────────────────────────────────────
-def _TENANT_ID(desc="Tenant isolation key"):
-    return _info(desc)
-
-
-def _PK_UUID(desc):
-    return _info(desc)
-
-
-def _CREATED_AT():
-    return _info("Row creation timestamp")
-
-
-def _UPDATED_AT():
-    return _info("Row last-modified timestamp")
-
-
-def _STATUS(desc="Lifecycle status"):
-    return _info(desc)
-
-
-# ── PII helper ───────────────────────────────────────────────────────────────
-def _PII(desc, **kw):
-    return _info(desc, classification="CONFIDENTIAL", **kw)
-
-
 def _FIN(desc, masking="MASK_LAST4", **kw):
-    return _info(desc, classification="FINANCIAL_SENSITIVE", masking=masking, **kw)
+    return _info(desc, "FINANCIAL_SENSITIVE", masking=masking, **kw)
 
 
-# Framework/base examples
 platform_tenant = Table(
     "tenant",
     metadata,
@@ -68,9 +51,9 @@ platform_tenant = Table(
         "tenant_group_id",
         UUID(as_uuid=True),
         nullable=True,
-        info=_info("Parent tenant group for multi-org setups"),
+        info=_INT("Parent tenant group for multi-org setups"),
     ),
-    Column("name", Text, nullable=False, info=_info("Human-readable tenant name")),
+    Column("name", Text, nullable=False, info=_PII("Human-readable tenant name")),
     Column(
         "status",
         Text,
@@ -88,24 +71,23 @@ platform_tenant = Table(
     schema="platform",
 )
 
-# MDM example tables
 party = Table(
     "party",
     metadata,
     Column("tenant_id", UUID(as_uuid=True), nullable=False, info=_TENANT_ID()),
-    Column("party_id", UUID(as_uuid=True), nullable=False, info=_PII("Party identifier")),
+    Column("party_id", UUID(as_uuid=True), nullable=False, info=_INT("Party identifier")),
     Column(
         "party_type",
         Text,
         nullable=False,
-        info=_PII("Party type discriminator (PERSON/ORGANIZATION)"),
+        info=_INT("Party type discriminator (PERSON/ORGANIZATION)"),
     ),
     Column(
         "dedupe_status",
         Text,
         nullable=False,
         server_default="UNVERIFIED",
-        info=_PII("Deduplication verification status"),
+        info=_INT("Deduplication verification status"),
     ),
     Column(
         "created_at",
@@ -123,7 +105,7 @@ person = Table(
     "person",
     metadata,
     Column("tenant_id", UUID(as_uuid=True), nullable=False, info=_TENANT_ID()),
-    Column("party_id", UUID(as_uuid=True), nullable=False, info=_PII("FK to mdm.party")),
+    Column("party_id", UUID(as_uuid=True), nullable=False, info=_INT("FK to mdm.party")),
     Column("first_name", Text, nullable=False, info=_PII("Given name")),
     Column("last_name", Text, nullable=False, info=_PII("Family name")),
     Column(
@@ -136,7 +118,6 @@ person = Table(
         server_default="{}",
         info=_PII("Phonetic token array for GIN search"),
     ),
-    # Phonetic / normalization columns added by migration 0007
     Column("title", Text, nullable=True, info=_PII("Salutation or title (Dr., Prof., etc.)")),
     Column(
         "surname_norm", Text, nullable=True, info=_PII("Normalized surname (lowered, stripped)")
@@ -180,7 +161,7 @@ organization = Table(
     "organization",
     metadata,
     Column("tenant_id", UUID(as_uuid=True), nullable=False, info=_TENANT_ID()),
-    Column("party_id", UUID(as_uuid=True), nullable=False, info=_PII("FK to mdm.party")),
+    Column("party_id", UUID(as_uuid=True), nullable=False, info=_INT("FK to mdm.party")),
     Column("legal_name", Text, nullable=False, info=_PII("Legal entity name")),
     Column("legal_name_key", Text, nullable=False, info=_PII("Computed canonical legal name key")),
     Column("vat_number", Text, nullable=True, info=_PII("VAT registration number")),
@@ -195,16 +176,16 @@ party_role = Table(
     "party_role",
     metadata,
     Column("tenant_id", UUID(as_uuid=True), nullable=False, info=_TENANT_ID()),
-    Column("party_id", UUID(as_uuid=True), nullable=False, info=_PII("FK to mdm.party")),
-    Column("role_code", Text, nullable=False, info=_PII("Role code (CUSTOMER, VENDOR, etc.)")),
+    Column("party_id", UUID(as_uuid=True), nullable=False, info=_INT("FK to mdm.party")),
+    Column("role_code", Text, nullable=False, info=_INT("Role code (CUSTOMER, VENDOR, etc.)")),
     Column(
         "valid_from",
         Date,
         nullable=False,
         server_default=func.current_date(),
-        info=_PII("Role validity start"),
+        info=_INT("Role validity start"),
     ),
-    Column("valid_to", Date, nullable=True, info=_PII("Role validity end (null = open-ended)")),
+    Column("valid_to", Date, nullable=True, info=_INT("Role validity end (null = open-ended)")),
     PrimaryKeyConstraint("tenant_id", "party_id", "role_code", "valid_from"),
     ForeignKeyConstraint(
         ["tenant_id", "party_id"], ["mdm.party.tenant_id", "mdm.party.party_id"], ondelete="CASCADE"
@@ -216,8 +197,8 @@ location = Table(
     "location",
     metadata,
     Column("tenant_id", UUID(as_uuid=True), nullable=False, info=_TENANT_ID()),
-    Column("location_id", UUID(as_uuid=True), nullable=False, info=_PII("Location identifier")),
-    Column("country_code", Text, nullable=False, info=_PII("ISO 3166-1 alpha-2 country code")),
+    Column("location_id", UUID(as_uuid=True), nullable=False, info=_INT("Location identifier")),
+    Column("country_code", Text, nullable=False, info=_INT("ISO 3166-1 alpha-2 country code")),
     Column("postal_code", Text, nullable=False, info=_PII("Postal/ZIP code")),
     Column("city", Text, nullable=False, info=_PII("City name")),
     Column("street_line", Text, nullable=False, info=_PII("Street address line")),
@@ -234,12 +215,24 @@ location = Table(
         info=_PII("SHA-256 hash of normalized address for dedup"),
     ),
     Column(
+        "address_ref",
+        Text,
+        nullable=True,
+        info=_PII("Official reference address <CC>:<id>, unique per tenant where set"),
+    ),
+    Column(
+        "address_ref_checked_at",
+        DateTime(timezone=True),
+        nullable=True,
+        info=_INT("When the address-ref backfill last checked this location"),
+    ),
+    Column(
         "norm_version",
         Integer,
         nullable=True,
         server_default="1",
-        info=_info("Normalization pipeline version"),
-    ),  # migration 0010
+        info=_INT("Normalization pipeline version"),
+    ),
     Column(
         "created_at",
         DateTime(timezone=True),
@@ -257,17 +250,17 @@ party_location = Table(
     "party_location",
     metadata,
     Column("tenant_id", UUID(as_uuid=True), nullable=False, info=_TENANT_ID()),
-    Column("party_id", UUID(as_uuid=True), nullable=False, info=_PII("FK to mdm.party")),
-    Column("location_id", UUID(as_uuid=True), nullable=False, info=_PII("FK to mdm.location")),
+    Column("party_id", UUID(as_uuid=True), nullable=False, info=_INT("FK to mdm.party")),
+    Column("location_id", UUID(as_uuid=True), nullable=False, info=_INT("FK to mdm.location")),
     Column(
         "valid_from",
         Date,
         nullable=False,
         server_default=func.current_date(),
-        info=_PII("Assignment validity start"),
+        info=_INT("Assignment validity start"),
     ),
     Column(
-        "valid_to", Date, nullable=True, info=_PII("Assignment validity end (null = open-ended)")
+        "valid_to", Date, nullable=True, info=_INT("Assignment validity end (null = open-ended)")
     ),
     PrimaryKeyConstraint("tenant_id", "party_id", "location_id", "valid_from"),
     ForeignKeyConstraint(
@@ -289,19 +282,19 @@ party_relationship = Table(
         "relationship_id",
         UUID(as_uuid=True),
         nullable=False,
-        info=_PII("Relationship record identifier"),
+        info=_INT("Relationship record identifier"),
     ),
     Column(
         "from_party_id",
         UUID(as_uuid=True),
         nullable=False,
-        info=_PII("Source party of the relationship"),
+        info=_INT("Source party of the relationship"),
     ),
     Column(
         "to_party_id",
         UUID(as_uuid=True),
         nullable=False,
-        info=_PII("Target party of the relationship"),
+        info=_INT("Target party of the relationship"),
     ),
     Column("relationship_type", Text, nullable=False, info=_PII("Relationship type code")),
     Column(
@@ -322,22 +315,22 @@ customer_profile_ext = Table(
     "customer_profile_ext",
     metadata,
     Column("tenant_id", UUID(as_uuid=True), nullable=False, info=_TENANT_ID()),
-    Column("party_id", UUID(as_uuid=True), nullable=False, info=_PII("FK to mdm.party")),
+    Column("party_id", UUID(as_uuid=True), nullable=False, info=_INT("FK to mdm.party")),
     Column("customer_no", Text, nullable=False, info=_PII("Human-readable customer number")),
     Column(
-        "delivery_instructions", Text, nullable=True, info=_PII("Default delivery instructions")
+        "delivery_instructions", Text, nullable=True, info=_CONF("Default delivery instructions")
     ),
     Column(
         "notes",
         Text,
         nullable=True,
-        info=_PII("Free-text notes (extension-added)", owner_kind="extension"),
+        info=_CONF("Free-text notes (extension-added)", owner_kind="extension"),
     ),
     Column(
         "linkedin_profile_url",
         Text,
         nullable=True,
-        info=_PII("LinkedIn profile URL (extension-added)", owner_kind="extension"),
+        info=_CONF("LinkedIn profile URL (extension-added)", owner_kind="extension"),
     ),
     Column(
         "created_at",
@@ -737,21 +730,3 @@ bank_reconciliation_profile = Table(
     PrimaryKeyConstraint("tenant_id", "reconciliation_profile_id"),
     schema="mdm",
 )
-
-__all__ = [
-    "metadata",
-    "platform_tenant",
-    "party",
-    "person",
-    "organization",
-    "party_role",
-    "location",
-    "party_location",
-    "party_relationship",
-    "customer_profile_ext",
-    "bank_account",
-    "party_bank_account",
-    "direct_debit_mandate",
-    "payment_provider_link",
-    "bank_reconciliation_profile",
-]

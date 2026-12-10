@@ -2,7 +2,7 @@
 
 > A small, deterministic, replay-safe, **Temporal-compatible-by-contract** native workflow engine for Python — built to ship inside a monorepo without an external orchestrator, and to be promoted to Temporal later without rewriting your workflow definitions.
 
-**Last reviewed:** 2026-05-28
+**Last reviewed:** 2026-12-09
 **Status:** production-ready native track (N0–N6, N9, N10 complete — see `_devel/130_native_vs_temporal.yaml`)
 **Audience:** humans and AI agents
 
@@ -26,7 +26,22 @@ That is the entire surface you need to **run** a workflow. The rest of this READ
 
 ---
 
-## Why another workflow engine?
+## Why the platform has a workflow engine
+
+The rule of dibaso is: AI proposes; deterministic gates or humans decide. The workflow engine is where that rule runs. A run is a proposal on its way to a decision: steps check it (`system_step`), a model or an agent may add to it (`ai_step`, `agent_tool`), a person approves or rejects it (`human_form`), and every transition lands in the append-only `biz_run_event` history.
+
+So every process that orders steps, waits, asks a person or a model, or records a decision is a workflow definition run by this engine:
+
+- the promotion of an extension (`extension-approval`: admission, preview, artifact verification, approval, stage, promote)
+- business approvals and reviews (for example `address-ref-review`)
+- AI and agent steps, whose results take effect only through a later gate or step
+- planned: business scenarios that test an extension in the preview (plan 197)
+
+Do not build a second runner, state machine, approval path or test driver beside it. A new gate is a `system_step` handler, a new decision is a `human_form` node, a new process is a definition. If the engine lacks what a process needs, extend the engine or raise the Temporal question (`_devel/130_native_vs_temporal.yaml`). Do not work around it.
+
+---
+
+## Why a native engine?
 
 We needed:
 
@@ -105,7 +120,7 @@ The **deterministic zone** (everything inside the dashed box on the diagram abov
 | `executors/`                            | Per-`task_kind` executors (`human_form`, `ai_step`, `system_step`, `agent_tool`, `robot_call`, `external_call`). `get_executor()` raises `AppError("WF_UNKNOWN_TASK_KIND")` for an unregistered kind; the compiler rejects kinds outside `NATIVE_SUPPORTED_TASK_KINDS` with `WF_TASK_KIND_UNSUPPORTED`. |
 | `notifications.py`                      | Indirection to `dibaso_collaboration` — no direct push/email                                     |
 | `launcher.py`                           | `start_workflow_run()`: the single run-start path (definition lookup, idempotency, root task envelope, `RUN_STARTED`) |
-| `control.py`                            | Control-plane operations shared by every surface (core_api REST **and** the MCP server): `start_run` (launcher + collab thread), `approve_task` (segregation of duties, decision record, resume), `rewind_run`, `resume_run`, `recompute_run_status`. Surface-specific policy, such as the MCP approval opt-in ([mcp_task_approval_gate.md](../../docs/architecture/mcp_task_approval_gate.md)), stays in the surface. |
+| `control.py`                            | Control-plane operations shared by every surface (core_api REST **and** the MCP server): `start_run` (launcher + collab thread), `approve_task` (segregation of duties, decision record, resume), `reject_task`, both recording the HITL decision metric, `rewind_run`, `resume_run`, `materialize_run`, `recompute_run_status`. Surface-specific policy, such as the MCP approval opt-in ([mcp_task_approval_gate.md](../../docs/architecture/mcp_task_approval_gate.md)), stays in the surface. |
 
 ---
 
@@ -117,7 +132,7 @@ The four files listed in `_sandbox_check.DETERMINISTIC_ZONE_FILES` are the **int
 - **Forbidden calls**: `datetime.now`, `datetime.utcnow`, `time.time`, `time.monotonic`, `time.perf_counter`, `uuid.uuid4`, `uuid.uuid1`, `os.urandom`.
 - **Forbidden builtins**: `open`, `input`.
 
-These are checked by `scan_deterministic_zone()`, wired into `tests/unit/test_runtime_deterministic_zone_lint.py`. A violation fails CI.
+These are checked by `scan_deterministic_zone()`, wired into `tests/unit/test_workflow_native_hardening.py`. A violation fails CI.
 
 If you need *time* in the interpreter, take a `Clock` parameter. If you need *jitter*, take a `JitterSource`. The scheduler injects production implementations; tests and the replayer inject `FrozenClock`/`FixedJitter`.
 
@@ -189,6 +204,14 @@ Runs pinned to v1 see `legacy_path()` forever; new runs (pinned to v2 at compile
 
 ---
 
+## Task input envelope and `ai_step`
+
+Every task row stores `input_json = {task_kind, mapping, run_input, upstream}` (`build_task_input_envelope`). The launcher (root task) and the scheduler (downstream tasks) build `mapping` with `task_mapping(node)`: the node's `input_mapping` plus its `ai_budget` and `output_schema` JSON Schema, so an executor and a retry read stored data, never the recompiled definition.
+
+`ai_step` reads `user`, `system`, `provider_alias`, `model_alias`, `ai_budget` and `output_schema` from `mapping`. `system` and `user` may hold `{{ run.input_json.<path> }}` and `{{ upstream.<node_key>.<path> }}`: a dotted lookup only (no expressions, no eval), strings inserted as is and other values as JSON text; a missing path fails the task with `WF_AI_TEMPLATE_PATH_MISSING`. Inserted run data has the class of its column, `CONFIDENTIAL`, unless the node states another in `mapping.classification`. The model is outside the premises unless `DIBASO_AI_ZONE=LOCAL`; with `DIBASO_AI_CLEARANCE_MODE=enforce`, data such a model may not read fails the task with `WF_AI_DATA_NOT_CLEARED` before any call. Every step leaves an `AI_DATA_CLEARANCE` row in `audit.event_log`: run, node, provider, model, zone, mode, each inserted path with its classification and level, every path under `withheld` when the call was refused, and the SHA-256 of the prompt, never its text ([plan 199](../../_devel/199_ai_data_clearance.yaml)). `agent_tool` still reads its prompt from the top level of `input_json` (plan 196 B14).
+
+---
+
 ## Cancellation and human-in-the-loop
 
 - `await request_run_cancellation(pool, ctx, run_id)` flips `biz_workflow_run.cancellation_requested_at`.
@@ -200,7 +223,7 @@ Runs pinned to v1 see `legacy_path()` forever; new runs (pinned to v2 at compile
 
 ## Operations
 
-- **Heartbeats**: long-running activities call `heartbeat_task_attempt(...)` periodically; `sweep_stuck_heartbeats(...)` recovers attempts whose worker died.
+- **Heartbeats**: `start_task_attempt` stamps the first heartbeat and the job worker calls `heartbeat_task_attempt(...)` every `DIBASO_WF_HEARTBEAT_SECONDS` (30) while an executor runs; its timeout sweeper calls `sweep_stuck_heartbeats(...)`, which fails the attempt after 300 s of silence and fails or retries the task with `WF_HEARTBEAT_TIMEOUT`.
 - **Visibility**: `biz_workflow_run` carries `source_engine` (`'native'` / `'temporal'`), `runtime`, `interpreter_version`, plus indexes on `(tenant_id, status)` and `(tenant_id, started_at)`.
 - **Payload policy**: `assert_no_secrets(payload)` rejects forbidden keys (`password`, `api_key`, `bearer_token`, …). `assert_payload_size(payload, limit_bytes=…)` enforces a 256 KiB inline cap by default.
 
@@ -213,14 +236,15 @@ The library expects a `workflow.*` schema with at least:
 - `biz_workflow_run`, `biz_task_instance`, `biz_task_attempt`, `biz_run_event`
 - Partial unique index `(tenant_id, run_id, event_key) WHERE event_key IS NOT NULL`
 - `source_engine`, `runtime`, `interpreter_version`, `cancellation_requested_at` columns on `biz_workflow_run`
-- `heartbeat_at` on `biz_task_attempt`
+- `last_heartbeat_at` and `heartbeat_timeout_seconds` on `biz_task_attempt`
 
 The full DDL lives in this repo's Alembic chain:
 
 - `apps/core_api/alembic/versions/0004_business_workflow_schema.py` — base schema.
 - `apps/core_api/alembic/versions/0008_native_workflow_engine_hardening.py` — hardening additions (event_key index, heartbeat columns, runtime attribution, cancellation, visibility indexes).
+- `apps/core_api/alembic/versions/0010_workflow_task_iteration.py` — `iteration` on `biz_task_instance` for loops and rewinds.
 
-Copy both into your target repo's migration chain when porting.
+Copy all three into your target repo's migration chain when porting.
 
 ---
 
@@ -260,11 +284,13 @@ Minimum set you need to copy:
 libs/dibaso_workflows/                          # the engine itself
 libs/dibaso_common/src/dibaso_common/errors.py  # AppError + resolve_message
 libs/dibaso_common/src/dibaso_common/locale/    # formatters & i18n loader
-libs/dibaso_common/src/dibaso_common/security.py  # SecurityContext + rls_connection
+libs/dibaso_common/src/dibaso_common/security/security_context.py  # SecurityContext
+libs/dibaso_common/src/dibaso_common/db/rls.py  # rls_connection
 libs/dibaso_common/src/dibaso_common/error_messages/{en,de}.json
 libs/dibaso_common/src/dibaso_common/ui_messages/{en,de}.json
 apps/core_api/alembic/versions/0004_business_workflow_schema.py
 apps/core_api/alembic/versions/0008_native_workflow_engine_hardening.py
+apps/core_api/alembic/versions/0010_workflow_task_iteration.py
 ```
 
 External Python dependencies (all permissively licensed):
@@ -274,11 +300,12 @@ asyncpg          # used by scheduler.py only
 pydantic >= 2    # contracts
 pyyaml           # DSL loader
 cel-python       # gateway condition evaluation (NEVER eval/exec)
+jsonschema       # agent tool and AI output validation
 ```
 
 Then:
 
-1. Apply both Alembic migrations to your Postgres.
+1. Apply the three Alembic migrations to your Postgres.
 2. Provide a `SecurityContext` (`tenant_id`, `principal`, `locale`) per request.
 3. Wire your job worker loop to call `claim_ready_tasks` → executor → `complete_task` / `fail_task` → `materialize_next_tasks` in a loop.
 4. Run `scan_deterministic_zone()` from your CI to enforce the interpreter boundary on any extension you add.
@@ -300,11 +327,17 @@ A run can be migrated by writing a `RUNTIME_HANDOFF` event with the new `runtime
 
 ---
 
+## Declared in the DSL, not executed
+
+`timer` and `subworkflow` nodes parse and compile, and nothing in `runtime.py` or `scheduler.py` executes them. A run does not get past such a node: the nodes after it are never reached, and the run still ends `COMPLETED` once the tasks before it are done (`_devel/196_parked_backlog.yaml`, B14).
+
+---
+
 ## What this library is NOT
 
 - **Not a generic distributed scheduler.** Single-process, single-Postgres-cluster. Sharding is out of scope.
 - **Not a sagas-as-code framework.** Compensation is a bounded per-node escape hatch (`compensation_task_key`), not a SAGA pattern engine.
-- **Not a BPMN engine.** No XML, no graphical modeler, no BPMN execution semantics. The DSL is a small DAG with gateways, timers, and human/agent/system tasks.
+- **Not a BPMN engine.** No XML, no graphical modeler, no BPMN execution semantics. The DSL is a small DAG with gateways and human/agent/system tasks.
 - **Not a queue.** It uses Postgres rows as the queue (`biz_task_instance`). If you need millions of tasks/sec, promote to Temporal.
 
 ---

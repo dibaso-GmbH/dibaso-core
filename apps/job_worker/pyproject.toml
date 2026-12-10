@@ -4,27 +4,31 @@ version = "0.1.0"
 description = "dibaso background job worker (heartbeat, pruning, scheduled jobs)."
 requires-python = ">=3.14,<3.15"
 dependencies = [
-  "fastapi>=0.110",
-  "uvicorn[standard]>=0.30",
+  "fastapi>=0.165.2",
+  "uvicorn[standard]>=0.55.0",
   "asyncpg>=0.30",
   "dibaso-address>=0.1.0",
   "dibaso-common>=0.1.0",
+  "dibaso-einvoice>=0.1.0",
   "dibaso-collaboration>=0.1.0",
   "dibaso-workflows>=0.1.0",
   # extension approval system_steps, agent web tools, shell sandbox (main.py lifespan)
   "dibaso-composition>=0.1.0",
+  "dibaso-examples>=0.1.0",
   # local: dibaso-common
 ]
 
 [tool.uv.sources]
 dibaso-address = { workspace = true }
 dibaso-common = { workspace = true }
+dibaso-einvoice = { workspace = true }
 dibaso-collaboration = { workspace = true }
 dibaso-workflows = { workspace = true }
 dibaso-composition = { workspace = true }
+dibaso-examples = { workspace = true }
 
 [build-system]
-requires = ["setuptools>=70"]
+requires = ["setuptools>=84.2.1"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]

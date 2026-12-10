@@ -1,7 +1,7 @@
 # Workflow Examples
 
 **Audience:** humans and AI agents
-**Last reviewed:** 2026-05-28
+**Last reviewed:** 2026-12-09
 
 Sample workflow definitions for the `dibaso_workflows` DSL. Each YAML file is
 valid against `WorkflowDefinitionDSL` and can be used as a starting point for
@@ -14,6 +14,8 @@ your own workflows.
 | `product_development_new_item.yaml`           | Product development lifecycle            | 8     | if-gateway, loop, timer, multi-actor                      |
 | `customer_dedupe_then_extension_pivot.yaml`   | Customer dedup + extension activation    | 4     | switch-gateway, agent / human / system tasks              |
 | `ai_extract_company_facts.yaml`               | AI structured extraction with HITL guard | 3     | `ai_step` with `ai_budget` + `output_schema`              |
+| `address_ref_review.yaml`                     | Steward review of an address-ref change  | 3     | PLATFORM, approval `human_form`, platform-only system step |
+| `street_alias_review.yaml`                    | AI street-alias proposal, steward review | 6     | PLATFORM, `ai_step` with `output_schema` and run-input templates, check step, approval `human_form` |
 
 ## Validate a definition
 
