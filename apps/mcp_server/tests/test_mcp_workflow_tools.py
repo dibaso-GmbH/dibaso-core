@@ -103,8 +103,14 @@ async def test_approve_task_rejects_non_human_principals(
 
 @pytest.mark.parametrize("value", ["1", "true", "yes", "on", "TRUE"])
 async def test_approve_task_enabled_delegates_to_shared_control_with_mcp_channel(
-    value, approval_flag, exploding_pool, spy_approve, dev_auth
+    value, approval_flag, exploding_pool, spy_approve, dev_auth, monkeypatch
 ):
+    records: list[dict] = []
+
+    async def _record(pool, ctx, **record):
+        records.append(record)
+
+    monkeypatch.setattr(m, "record_clearance", _record)
     dev_auth("HUMAN")
     approval_flag(value)
     task_id = uuid.uuid4()
@@ -114,6 +120,20 @@ async def test_approve_task_enabled_delegates_to_shared_control_with_mcp_channel
     assert out == {"task_id": str(task_id), "status": "APPROVED"}
     assert spy_approve == [
         {"task_id": task_id, "reason": "ok", "evidence_ref": "ev-1", "channel": "mcp"}
+    ]
+    assert records == [
+        {
+            "purpose": "mcp_tool",
+            "name": "approve_task",
+            "zone": "EXTERNAL",
+            "mode": "observe",
+            "client": None,
+            "columns": {
+                "workflow.biz_task_instance.task_id": {"level": "CLEAR", "count": 1},
+                "workflow.biz_task_instance.status": {"level": "CLEAR", "count": 1},
+            },
+            "withheld": [],
+        }
     ]
 
 

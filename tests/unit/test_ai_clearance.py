@@ -56,30 +56,36 @@ def test_level(classification, masking, zone, level):
 
 
 def test_an_external_model_gets_only_clear_values():
-    cleared, withheld = clear(PAYLOAD, SCHEMA, LABELS, "EXTERNAL")
+    cleared, columns = clear(PAYLOAD, SCHEMA, LABELS, "EXTERNAL")
     assert cleared == {"matches": [{"party_id": "p1", "score": 0.9}]}
-    assert withheld == {
-        "mdm.person.last_name",
+    assert columns == {
+        "mdm.party.party_id": {"level": "CLEAR", "count": 1},
+        ".matches[].score": {"level": "CLEAR", "count": 1},
+        "mdm.person.last_name": {"level": "PLACEHOLDER", "count": 1},
+        "mdm.bank_account.iban_normalized": {"level": "NONE", "count": 1},
+        "collab.comment.body_markdown": {"level": "AGGREGATE", "count": 1},
+        "mdm.person.shoe_size": {"level": "NONE", "count": 1},
+        ".undeclared": {"level": "NONE", "count": 1},
+    }
+
+
+def test_a_local_model_reads_everything_but_hidden_and_unlabelled_values():
+    cleared, columns = clear(PAYLOAD, SCHEMA, LABELS, "LOCAL")
+    assert cleared == {
+        "matches": [{"party_id": "p1", "last_name": "Meier", "score": 0.9}],
+        "comments": ["call back on Monday"],
+    }
+    assert {c for c, d in columns.items() if d["level"] != "CLEAR"} == {
         "mdm.bank_account.iban_normalized",
-        "collab.comment.body_markdown",
         "mdm.person.shoe_size",
         ".undeclared",
     }
 
 
-def test_a_local_model_reads_everything_but_hidden_and_unlabelled_values():
-    cleared, withheld = clear(PAYLOAD, SCHEMA, LABELS, "LOCAL")
-    assert cleared == {
-        "matches": [{"party_id": "p1", "last_name": "Meier", "score": 0.9}],
-        "comments": ["call back on Monday"],
-    }
-    assert withheld == {"mdm.bank_account.iban_normalized", "mdm.person.shoe_size", ".undeclared"}
-
-
 def test_null_and_empty_values_pass():
     assert clear({"matches": [], "comments": None}, SCHEMA, LABELS, "EXTERNAL") == (
         {"matches": [], "comments": None},
-        set(),
+        {},
     )
 
 

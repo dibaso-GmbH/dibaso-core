@@ -8,9 +8,21 @@ from dibaso_ai_runtime import AIChatResponse
 from dibaso_common.errors import AppError
 from dibaso_workflows.compiler import compile as compile_workflow
 from dibaso_workflows.contracts.engine import build_task_input_envelope, task_mapping
+from dibaso_workflows.executors import ai_step
 from dibaso_workflows.executors.ai_step import AIStepExecutor
 
 _MOCK = {"provider_alias": "mock", "model_alias": "mock-model"}
+
+
+@pytest.fixture(autouse=True)
+def clearance_records(monkeypatch) -> list[dict]:
+    records: list[dict] = []
+
+    async def _record(pool, ctx, **record):
+        records.append(record)
+
+    monkeypatch.setattr(ai_step, "record_clearance", _record)
+    return records
 
 
 class _FakeService:
@@ -105,7 +117,9 @@ async def test_ai_step_missing_template_path_raises(path: str) -> None:
         ("LOCAL", "PERSONAL", True),
     ],
 )
-async def test_ai_step_enforces_the_ai_clearance(monkeypatch, zone, classification, sent) -> None:
+async def test_ai_step_enforces_the_ai_clearance(
+    monkeypatch, clearance_records, zone, classification, sent
+) -> None:
     monkeypatch.setenv("DIBASO_AI_CLEARANCE_MODE", "enforce")
     monkeypatch.setenv("DIBASO_AI_ZONE", zone)
     service = _FakeService("ok")
@@ -122,6 +136,12 @@ async def test_ai_step_enforces_the_ai_clearance(monkeypatch, zone, classificati
             await run
         assert refused.value.meta["paths"] == "run.input_json.name, upstream.prior.city"
     assert len(service.requests) == sent
+    [record] = clearance_records
+    assert (record["purpose"], record["name"], record["mode"]) == ("workflow_node", "n1", "enforce")
+    assert record["zone"] == (zone or "EXTERNAL")
+    assert set(record["columns"]) == {"run.input_json.name", "upstream.prior.city"}
+    assert bool(record["withheld"]) is not sent
+    assert "Meyer" not in json.dumps(record)
 
 
 async def test_ai_step_without_inserted_data_runs_on_an_external_model(monkeypatch) -> None:

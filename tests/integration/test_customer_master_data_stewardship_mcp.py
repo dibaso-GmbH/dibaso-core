@@ -3,6 +3,7 @@
 import asyncio
 import contextlib
 import dataclasses
+import json
 import uuid
 
 import mcp_server.main as mcp_main
@@ -121,6 +122,23 @@ async def test_mcp_customer_search_enforces_the_ai_clearance(
             "mdm.person.first_name",
             "mdm.person.last_name",
         ]
+    async with rls_connection(pg_pool, mcp_tenant) as conn:
+        record = json.loads(
+            await conn.fetchval(
+                "SELECT payload::text FROM audit.event_log"
+                " WHERE event_type = 'AI_DATA_CLEARANCE' AND object_id = 'customer_search'"
+            )
+        )
+    assert (record["zone"], record["client"]) == (
+        "LOCAL" if local_clients else "EXTERNAL",
+        "erp-assistant",
+    )
+    assert record["columns"]["mdm.person.last_name"] == {
+        "level": "CLEAR" if local_clients else "PLACEHOLDER",
+        "count": 1,
+    }
+    assert record["withheld"] == result.get("withheld", [])
+    assert "Meyer" not in json.dumps(record)
 
 
 @pytest.mark.integration

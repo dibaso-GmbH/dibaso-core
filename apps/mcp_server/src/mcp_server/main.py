@@ -1,12 +1,11 @@
 """MCP server: master-data and workflow tools over the deterministic core; tools return error dicts, never raise.
 
-Every tool result passes the AI data clearance of plan 199: ``public_catalog.json`` names the column behind each output property.
+Every tool result passes the AI data clearance of plan 199 and leaves an audit record: ``public_catalog.json`` names the column behind each output property.
 """
 
 import contextlib
 import functools
 import json
-import logging
 import uuid
 from pathlib import Path
 from typing import Any
@@ -29,7 +28,7 @@ from dibaso_common.observability import (
     log_call,
     metrics_response,
 )
-from dibaso_common.security.clearance import clear, column_labels
+from dibaso_common.security.clearance import clear, column_labels, record_clearance
 from dibaso_common.security.deps import get_security_context
 from dibaso_common.security.guardrails import enforce_safe_auth_configuration
 from dibaso_common.security.security_context import SecurityContext
@@ -66,7 +65,6 @@ _OUTPUT_SCHEMAS = {
     )["tools"]
 }
 _LABELS = column_labels(framework_metadata, example_metadata)
-log = logging.getLogger("dibaso.mcp.clearance")
 
 
 async def _ctx_security(ctx: Context, access_token: str | None) -> SecurityContext:
@@ -92,22 +90,22 @@ def tool(fn):
         local = client and client in get_setting("DIBASO_AI_LOCAL_MCP_CLIENTS", "").split(",")
         zone = "LOCAL" if local else "EXTERNAL"
         mode = get_setting("DIBASO_AI_CLEARANCE_MODE", "observe")
-        cleared, withheld = clear(result, _OUTPUT_SCHEMAS[fn.__name__], _LABELS, zone)
-        if not withheld:
-            return result
-        log.info(
-            "ai_clearance",
-            extra={
-                "event": "ai_clearance",
-                "payload": {
-                    "tool": fn.__name__,
-                    "zone": zone,
-                    "mode": mode,
-                    "withheld": sorted(withheld),
-                },
-            },
+        cleared, columns = clear(result, _OUTPUT_SCHEMAS[fn.__name__], _LABELS, zone)
+        withheld = sorted(
+            c for c, d in columns.items() if d["level"] != "CLEAR" and mode == "enforce"
         )
-        return cleared | {"withheld": sorted(withheld)} if mode == "enforce" else result
+        await record_clearance(
+            _pool,
+            sec,
+            purpose="mcp_tool",
+            name=fn.__name__,
+            zone=zone,
+            mode=mode,
+            client=client,
+            columns=columns,
+            withheld=withheld,
+        )
+        return cleared | {"withheld": withheld} if withheld else result
 
     return mcp.tool()(log_call(fn.__name__)(cleared_call))
 

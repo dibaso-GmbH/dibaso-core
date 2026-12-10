@@ -9,8 +9,9 @@ a dotted lookup only (strings inserted as is, other values as JSON text); a miss
 
 AI data clearance (plan 199): inserted run data has the class of its column (``CONFIDENTIAL``) unless
 ``mapping.classification`` states another. The model is external unless ``DIBASO_AI_ZONE=LOCAL``; data
-an external model may not read is logged, and under ``DIBASO_AI_CLEARANCE_MODE=enforce`` the step
-fails with ``WF_AI_DATA_NOT_CLEARED`` before any call.
+an external model may not read fails the step with ``WF_AI_DATA_NOT_CLEARED`` before any call under
+``DIBASO_AI_CLEARANCE_MODE=enforce``. Every step leaves an ``AI_DATA_CLEARANCE`` audit row: the paths
+with their level, the prompt hash, and under ``withheld`` the paths that stopped the call.
 
 Output_json: ``text``, ``structured`` (parsed JSON when ``output_schema`` is set), ``usage``,
 ``model_used``, ``provider_used``, ``attempts``, ``upstream_request_id``.
@@ -19,6 +20,7 @@ Output_json: ``text``, ``structured`` (parsed JSON when ``output_schema`` is set
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import json
 import logging
 import os
@@ -36,7 +38,7 @@ from dibaso_ai_runtime.errors import AIRuntimeError
 from dibaso_common.db import metadata
 from dibaso_common.errors import AppError
 from dibaso_common.observability import log_call
-from dibaso_common.security.clearance import ai_level, column_labels
+from dibaso_common.security.clearance import ai_level, column_labels, record_clearance
 from dibaso_common.security.security_context import SecurityContext
 from dibaso_common.settings import get_setting
 
@@ -132,36 +134,43 @@ class AIStepExecutor(TaskExecutor):
             raise AppError("WF_AI_MISSING_PROMPT", meta={"node": node_key, "field": "user"})
         user = _render(mapping["user"], envelope, node_key)
         system = _render(mapping.get("system") or "", envelope, node_key)
-        zone = "LOCAL" if get_setting("DIBASO_AI_ZONE").upper() == "LOCAL" else "EXTERNAL"
-        declared = mapping.get("classification")
-        withheld = sorted(
-            {
-                path.strip()
-                for path in _TEMPLATE.findall(mapping["user"] + (mapping.get("system") or ""))
-                if ai_level(
-                    *((declared, None) if declared else _SOURCE[path.strip().split(".")[0]]), zone
-                )
-                != "CLEAR"
-            }
-        )
-        if withheld:
-            mode = get_setting("DIBASO_AI_CLEARANCE_MODE", "observe")
-            log.info(
-                "ai_clearance",
-                extra={
-                    "event": "ai_clearance",
-                    "payload": {"node": node_key, "zone": zone, "mode": mode, "withheld": withheld},
-                },
-            )
-            if mode == "enforce":
-                raise AppError(
-                    "WF_AI_DATA_NOT_CLEARED",
-                    meta={"node": node_key, "paths": ", ".join(withheld)},
-                )
         provider_alias = mapping.get("provider_alias") or os.getenv(
             "DIBASO_AI_PROVIDER_ALIAS", "openai_compat"
         )
         model_alias = mapping.get("model_alias") or os.getenv("DIBASO_AI_MODEL_ALIAS", "default")
+        zone = "LOCAL" if get_setting("DIBASO_AI_ZONE").upper() == "LOCAL" else "EXTERNAL"
+        mode = get_setting("DIBASO_AI_CLEARANCE_MODE", "observe")
+        declared = mapping.get("classification")
+        columns = {
+            path.strip(): {
+                "level": ai_level(
+                    *((declared, None) if declared else _SOURCE[path.strip().split(".")[0]]), zone
+                ),
+                "count": 1,
+            }
+            for path in _TEMPLATE.findall(mapping["user"] + (mapping.get("system") or ""))
+        }
+        withheld = sorted(
+            path for path, d in columns.items() if d["level"] != "CLEAR" and mode == "enforce"
+        )
+        await record_clearance(
+            pool,
+            ctx,
+            purpose="workflow_node",
+            name=node_key,
+            run_id=str(task.get("run_id")),
+            zone=zone,
+            mode=mode,
+            provider=provider_alias,
+            model=model_alias,
+            columns=columns,
+            withheld=withheld,
+            prompt_sha256=hashlib.sha256(f"{system}\n{user}".encode()).hexdigest(),
+        )
+        if withheld:
+            raise AppError(
+                "WF_AI_DATA_NOT_CLEARED", meta={"node": node_key, "paths": ", ".join(withheld)}
+            )
         output_schema = mapping.get("output_schema")
         budget = AITaskBudget(**(mapping.get("ai_budget") or {}))
         service = self._service or build_default_runtime_service(service_name="workflow.ai_step")
