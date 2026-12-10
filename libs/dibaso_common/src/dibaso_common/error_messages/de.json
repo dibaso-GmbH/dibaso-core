@@ -21,6 +21,7 @@
   "EXT_DESTRUCTIVE_MIGRATION": "Eine destruktive Migration erfordert eine ausdrückliche Freigabe durch einen Menschen.",
   "EXT_MCP_EGRESS_FORBIDDEN": "Der MCP-Egress-Host {host} steht nicht auf der Freigabeliste.",
   "EXT_TESTS_REQUIRED": "Die Erweiterung muss mindestens einen Test mitliefern.",
+  "EXT_COLUMN_CLASSIFICATION_REQUIRED": "Jede Spalte, die die Erweiterung anlegt, muss ihre Klassifikation im Manifest angeben (catalog_metadata.columns).",
   "EXT_PROVENANCE_REQUIRED": "Die Aktivierung in Produktion erfordert eine signierte Kapsel.",
   "EXT_SBOM_REQUIRED": "Die Aktivierung in Produktion erfordert eine SBOM.",
   "EXT_UNINSTALL_PATH_REQUIRED": "Die Erweiterung muss einen Deinstallations- oder Deaktivierungspfad deklarieren.",

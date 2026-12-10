@@ -82,7 +82,7 @@ class ColumnCatalogEntry(BaseModel):
     column_type: str
     nullable: bool = True
     description: str = ""
-    classification: FieldClassification = FieldClassification.INTERNAL
+    classification: FieldClassification
     visibility_scope: VisibilityScope = VisibilityScope.TENANT_PUBLIC
     default_masking_policy: MaskingPolicy = MaskingPolicy.NONE
     field_owner_kind: OwnerKind = OwnerKind.CORE

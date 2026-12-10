@@ -28,7 +28,24 @@
     "capabilities": {"type": "array", "items": {"type": "string"}},
     "artifacts": {"$ref": "#/$defs/artifacts"},
     "security": {"$ref": "#/$defs/security"},
-    "catalog_metadata": {"type": "object"},
+    "catalog_metadata": {
+      "type": "object",
+      "properties": {
+        "columns": {
+          "description": "One entry per column the extension's migrations create; activation is denied without it (EXT_COLUMN_CLASSIFICATION_REQUIRED).",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["table_fqn", "column_name", "classification"],
+            "properties": {
+              "table_fqn": {"type": "string"},
+              "column_name": {"type": "string"},
+              "classification": {"enum": ["PUBLIC", "INTERNAL", "PERSONAL", "CONFIDENTIAL", "FINANCIAL_SENSITIVE", "HR_SENSITIVE"]}
+            }
+          }
+        }
+      }
+    },
     "match_config": {"type": "object"},
     "risk_class": {"type": "string"},
     "signature": {"type": "string"},

@@ -11,6 +11,7 @@ dependencies = [
   "asyncpg>=0.29.0",
   "pydantic>=2.8",
   "dibaso-common>=0.1.0",
+  "dibaso-query-contracts>=0.1.0",
   "dibaso-query-introspection>=0.1.0",
   "dibaso-workflows>=0.1.0",
   "opentelemetry-api>=1.20",
@@ -24,6 +25,7 @@ dependencies = [
 
 [tool.uv.sources]
 dibaso-common = { workspace = true }
+dibaso-query-contracts = { workspace = true }
 dibaso-query-introspection = { workspace = true }
 dibaso-workflows = { workspace = true }
 

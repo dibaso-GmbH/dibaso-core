@@ -88,6 +88,18 @@ class SqlClassifier:
                     created.append(self._table_fqn(table))
         return tuple(dict.fromkeys(created))
 
+    def created_columns(self, sql: str) -> tuple[str, ...]:
+        """Columns this SQL defines, as schema.table.column (CREATE TABLE and ADD COLUMN)."""
+        return tuple(
+            dict.fromkeys(
+                f"{self._table_fqn(table)}.{column.name}"
+                for stmt in self._parse(sql)
+                if isinstance(stmt, (exp.Create, exp.Alter))
+                and (table := stmt.find(exp.Table)) is not None
+                for column in stmt.find_all(exp.ColumnDef)
+            )
+        )
+
     def is_forbidden_against(self, sql: str, framework_objects: set[str]) -> tuple[str, ...]:
         """Framework-owned objects this SQL touches, plus objects it alters or drops in a framework schema."""
         created = set(self.created_objects(sql))

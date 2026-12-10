@@ -5966,7 +5966,8 @@
           "effective_snapshot_id",
           "table_fqn",
           "column_name",
-          "column_type"
+          "column_type",
+          "classification"
         ]
       }
     },

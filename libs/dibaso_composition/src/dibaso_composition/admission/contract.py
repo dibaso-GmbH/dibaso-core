@@ -10,6 +10,7 @@ class SqlFacts:
     has_backfill: bool = False
     framework_object_mutations: list[str] = field(default_factory=list)
     out_of_schema_objects: list[str] = field(default_factory=list)
+    unlabelled_columns: list[str] = field(default_factory=list)
 
 
 @dataclass(slots=True)

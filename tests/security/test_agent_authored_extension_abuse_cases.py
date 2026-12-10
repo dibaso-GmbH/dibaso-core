@@ -86,6 +86,13 @@ def test_out_of_schema_object_is_denied():
     assert "EXT_SCHEMA_ISOLATION" in decision.reason_codes()
 
 
+def test_column_without_a_classification_is_denied():
+    inp = _clean_prod_input(sql=SqlFacts(unlabelled_columns=["mdm.acme_demo.salary"]))
+    decision = evaluate_admission(inp)
+    assert not decision.allowed
+    assert "EXT_COLUMN_CLASSIFICATION_REQUIRED" in decision.reason_codes()
+
+
 def test_inprocess_python_is_denied():
     inp = _clean_prod_input(artifacts=ArtifactFacts(has_inprocess_python=True))
     decision = evaluate_admission(inp)

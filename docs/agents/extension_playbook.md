@@ -44,6 +44,7 @@ Must include:
 If the change is stable/additive, create:
 - Alembic revision under `apps/<owning_service>/alembic/versions/`
 - optional raw SQL artifact under `examples/<extension_name>/sql/`
+- for every column the migration creates, an entry in the manifest under `catalog_metadata.columns` with its `classification`; activation is denied without it (`EXT_COLUMN_CLASSIFICATION_REQUIRED`)
 
 ### Step 4 — Update UI contracts
 If the field must appear in list/card metadata:

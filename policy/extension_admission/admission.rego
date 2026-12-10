@@ -52,6 +52,12 @@ deny_reasons contains {"code": "EXT_SCHEMA_ISOLATION", "message": msg} if {
 	msg := sprintf("object created outside permitted schema: %v", [obj])
 }
 
+# Every column a migration creates states its classification in the manifest (plan 199 C3).
+deny_reasons contains {"code": "EXT_COLUMN_CLASSIFICATION_REQUIRED", "message": msg} if {
+	some column in input.sql.unlabelled_columns
+	msg := sprintf("column has no classification in catalog_metadata.columns: %v", [column])
+}
+
 # Forbidden / destructive SQL without explicit human approval.
 deny_reasons contains {"code": "EXT_DESTRUCTIVE_MIGRATION", "message": msg} if {
 	input.sql.has_destructive
