@@ -26,8 +26,8 @@ A model reads every tool result, so each result passes the clearance of
   result is sent unchanged.
 - Every result leaves one `AI_DATA_CLEARANCE` row in the tenant's audit log
   (`audit.event_log`, insert-only for the application): the tool, the zone,
-  the mode, the client id, each column with its level and the number of
-  values, and the columns withheld. It holds no value.
+  the mode, the client id, each column with its classification, its level and
+  the number of values, and the columns withheld. It holds no value.
 - `null` values and error results pass unchanged.
 
 `customer_search` for an external caller in `enforce`:

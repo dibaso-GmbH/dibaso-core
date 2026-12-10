@@ -139,8 +139,10 @@ async def test_ai_step_enforces_the_ai_clearance(
     [record] = clearance_records
     assert (record["purpose"], record["name"], record["mode"]) == ("workflow_node", "n1", "enforce")
     assert record["zone"] == (zone or "EXTERNAL")
-    assert set(record["columns"]) == {"run.input_json.name", "upstream.prior.city"}
-    assert bool(record["withheld"]) is not sent
+    assert {d["classification"] for d in record["columns"].values()} == {
+        classification or "CONFIDENTIAL"
+    }
+    assert record["withheld"] == ([] if sent else ["run.input_json.name", "upstream.prior.city"])
     assert "Meyer" not in json.dumps(record)
 
 

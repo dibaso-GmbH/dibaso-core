@@ -40,7 +40,7 @@ def ai_level(classification: str | None, masking: str | None, zone: Zone) -> AiL
 def clear(
     payload: Any, schema: Mapping[str, Any], labels: Mapping[str, tuple[str, str]], zone: Zone
 ) -> tuple[Any, dict[str, dict[str, Any]]]:
-    """``payload`` without the values a model in ``zone`` may not read, and each column it holds with its level and count.
+    """``payload`` without the values a model in ``zone`` may not read, and each column it holds with its classification, level and count.
 
     A schema leaf names its column (``x-column``) or, for a value that is no column, its
     classification (``x-classification``); a value with neither has level ``NONE``.
@@ -61,7 +61,9 @@ def clear(
         if value is None:
             return value
         level = ai_level(classification, masking, zone)
-        columns.setdefault(column or path, {"level": level, "count": 0})["count"] += 1
+        columns.setdefault(
+            column or path, {"classification": classification, "level": level, "count": 0}
+        )["count"] += 1
         return value if level is AiLevel.CLEAR else _DROP
 
     return walk(payload, schema, ""), columns
@@ -70,7 +72,7 @@ def clear(
 async def record_clearance(
     pool: Any, ctx: SecurityContext, *, purpose: str, name: str, **payload: Any
 ) -> None:
-    """One audit row per model call: zone, mode, each column with level and count, the columns not sent; never a value."""
+    """One audit row per model call: zone, mode, each column with classification, level and count, the columns not sent; never a value."""
     async with rls_connection(pool, ctx) as conn:
         await write_audit_event(
             conn,

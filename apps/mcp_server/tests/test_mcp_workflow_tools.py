@@ -129,8 +129,16 @@ async def test_approve_task_enabled_delegates_to_shared_control_with_mcp_channel
             "mode": "observe",
             "client": None,
             "columns": {
-                "workflow.biz_task_instance.task_id": {"level": "CLEAR", "count": 1},
-                "workflow.biz_task_instance.status": {"level": "CLEAR", "count": 1},
+                "workflow.biz_task_instance.task_id": {
+                    "classification": "INTERNAL",
+                    "level": "CLEAR",
+                    "count": 1,
+                },
+                "workflow.biz_task_instance.status": {
+                    "classification": "INTERNAL",
+                    "level": "CLEAR",
+                    "count": 1,
+                },
             },
             "withheld": [],
         }

@@ -11,7 +11,7 @@ AI data clearance (plan 199): inserted run data has the class of its column (``C
 ``mapping.classification`` states another. The model is external unless ``DIBASO_AI_ZONE=LOCAL``; data
 an external model may not read fails the step with ``WF_AI_DATA_NOT_CLEARED`` before any call under
 ``DIBASO_AI_CLEARANCE_MODE=enforce``. Every step leaves an ``AI_DATA_CLEARANCE`` audit row: the paths
-with their level, the prompt hash, and under ``withheld`` the paths that stopped the call.
+with classification and level, the prompt hash, and under ``withheld`` every path when the call was refused.
 
 Output_json: ``text``, ``structured`` (parsed JSON when ``output_schema`` is set), ``usage``,
 ``model_used``, ``provider_used``, ``attempts``, ``upstream_request_id``.
@@ -140,17 +140,19 @@ class AIStepExecutor(TaskExecutor):
         model_alias = mapping.get("model_alias") or os.getenv("DIBASO_AI_MODEL_ALIAS", "default")
         zone = "LOCAL" if get_setting("DIBASO_AI_ZONE").upper() == "LOCAL" else "EXTERNAL"
         mode = get_setting("DIBASO_AI_CLEARANCE_MODE", "observe")
-        declared = mapping.get("classification")
-        columns = {
-            path.strip(): {
-                "level": ai_level(
-                    *((declared, None) if declared else _SOURCE[path.strip().split(".")[0]]), zone
-                ),
+        columns = {}
+        for path in _TEMPLATE.findall(mapping["user"] + (mapping.get("system") or "")):
+            classification, masking = (
+                (mapping["classification"], None)
+                if mapping.get("classification")
+                else _SOURCE[path.strip().split(".")[0]]
+            )
+            columns[path.strip()] = {
+                "classification": classification,
+                "level": ai_level(classification, masking, zone),
                 "count": 1,
             }
-            for path in _TEMPLATE.findall(mapping["user"] + (mapping.get("system") or ""))
-        }
-        withheld = sorted(
+        refused = sorted(
             path for path, d in columns.items() if d["level"] != "CLEAR" and mode == "enforce"
         )
         await record_clearance(
@@ -164,12 +166,12 @@ class AIStepExecutor(TaskExecutor):
             provider=provider_alias,
             model=model_alias,
             columns=columns,
-            withheld=withheld,
+            withheld=sorted(columns) if refused else [],
             prompt_sha256=hashlib.sha256(f"{system}\n{user}".encode()).hexdigest(),
         )
-        if withheld:
+        if refused:
             raise AppError(
-                "WF_AI_DATA_NOT_CLEARED", meta={"node": node_key, "paths": ", ".join(withheld)}
+                "WF_AI_DATA_NOT_CLEARED", meta={"node": node_key, "paths": ", ".join(refused)}
             )
         output_schema = mapping.get("output_schema")
         budget = AITaskBudget(**(mapping.get("ai_budget") or {}))

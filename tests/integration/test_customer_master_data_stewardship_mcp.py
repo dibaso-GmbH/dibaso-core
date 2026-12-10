@@ -134,6 +134,7 @@ async def test_mcp_customer_search_enforces_the_ai_clearance(
         "erp-assistant",
     )
     assert record["columns"]["mdm.person.last_name"] == {
+        "classification": "PERSONAL",
         "level": "CLEAR" if local_clients else "PLACEHOLDER",
         "count": 1,
     }

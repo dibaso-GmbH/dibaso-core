@@ -59,13 +59,21 @@ def test_an_external_model_gets_only_clear_values():
     cleared, columns = clear(PAYLOAD, SCHEMA, LABELS, "EXTERNAL")
     assert cleared == {"matches": [{"party_id": "p1", "score": 0.9}]}
     assert columns == {
-        "mdm.party.party_id": {"level": "CLEAR", "count": 1},
-        ".matches[].score": {"level": "CLEAR", "count": 1},
-        "mdm.person.last_name": {"level": "PLACEHOLDER", "count": 1},
-        "mdm.bank_account.iban_normalized": {"level": "NONE", "count": 1},
-        "collab.comment.body_markdown": {"level": "AGGREGATE", "count": 1},
-        "mdm.person.shoe_size": {"level": "NONE", "count": 1},
-        ".undeclared": {"level": "NONE", "count": 1},
+        "mdm.party.party_id": {"classification": "INTERNAL", "level": "CLEAR", "count": 1},
+        ".matches[].score": {"classification": "INTERNAL", "level": "CLEAR", "count": 1},
+        "mdm.person.last_name": {"classification": "PERSONAL", "level": "PLACEHOLDER", "count": 1},
+        "mdm.bank_account.iban_normalized": {
+            "classification": "FINANCIAL_SENSITIVE",
+            "level": "NONE",
+            "count": 1,
+        },
+        "collab.comment.body_markdown": {
+            "classification": "CONFIDENTIAL",
+            "level": "AGGREGATE",
+            "count": 1,
+        },
+        "mdm.person.shoe_size": {"classification": None, "level": "NONE", "count": 1},
+        ".undeclared": {"classification": None, "level": "NONE", "count": 1},
     }
 
 

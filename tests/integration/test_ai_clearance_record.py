@@ -28,7 +28,13 @@ async def test_the_record_is_insert_only_and_tenant_scoped(migrated_pool, pg_env
     record = {
         "zone": "EXTERNAL",
         "mode": "enforce",
-        "columns": {"mdm.person.last_name": {"level": "PLACEHOLDER", "count": 3}},
+        "columns": {
+            "mdm.person.last_name": {
+                "classification": "PERSONAL",
+                "level": "PLACEHOLDER",
+                "count": 3,
+            }
+        },
         "withheld": ["mdm.person.last_name"],
     }
     async with asyncpg.create_pool(
