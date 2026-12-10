@@ -32,7 +32,7 @@ dibaso-workflows = { workspace = true }
 dibaso-rust-bindings = { workspace = true }
 
 [build-system]
-requires = ["setuptools>=70"]
+requires = ["setuptools>=84.2.1"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
