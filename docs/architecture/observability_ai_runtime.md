@@ -205,6 +205,8 @@ The application roles may insert and read `audit.event_log`, never update or del
 
 A tenant admin reads the sum with `GET /v1/ai/clearance/disclosures?since=YYYY-MM-DD` (core_api): one row per purpose (tool or workflow node), recipient (MCP client or provider/model), zone and field, with the field's classification and level, the number of calls, the calls and values that were sent, and the first and last time. It is the source for the tenant's record of processing; it states what the platform sent, not what a provider did with it.
 
+`GET /v1/ai/clearance/fields` lists every labelled column with its classification, its level toward a local and toward an external model, and the last day of a release in force; the UI shows it under "AI access". It holds labels, no data. `POST /v1/ai/clearance/releases` (`column`, `until`, `reason`) asks to open one column toward external models for at most 90 days and starts the `ai-field-release` workflow: a `tenant_admin` other than the requester approves, and only then the system step `ai.release_field` writes the release to the tenant setting `ai-clearance.releases`. A column that is unlabelled, already readable, masked `HIDE` or `HR_SENSITIVE` is refused with `AI_RELEASE_NOT_POSSIBLE`. A release past its last day is ignored.
+
 ## Related Docs
 - [Compose README](../../compose/README.md)
 - [MCP Tool Schemas](./mcp_tool_schemas.md)

@@ -14,23 +14,23 @@
       "observability_ai_runtime",
       "ux_ui_performance"
     ],
-    "files_scanned_count": 670,
-    "tools_extracted_count": 256,
+    "files_scanned_count": 673,
+    "tools_extracted_count": 259,
     "tools_rejected_count": 4,
     "tools_flagged_count": 5,
-    "schemas_emitted_count": 261
+    "schemas_emitted_count": 264
   },
   "phase_summary": {
-    "phase_implemented": 261
+    "phase_implemented": 264
   },
   "scope_summary": {
-    "public_framework": 219,
+    "public_framework": 222,
     "public_example": 37,
     "public_contract": 5
   },
   "confidence_summary": {
-    "high": 124,
-    "medium": 123,
+    "high": 125,
+    "medium": 125,
     "low": 14
   },
   "stale_excluded": [
@@ -144,6 +144,8 @@
     "apps/ui_shell/src/routes/(app)/+layout.svelte",
     "apps/ui_shell/src/routes/(app)/+page.server.ts",
     "apps/ui_shell/src/routes/(app)/+page.svelte",
+    "apps/ui_shell/src/routes/(app)/ai-access/+page.server.ts",
+    "apps/ui_shell/src/routes/(app)/ai-access/+page.svelte",
     "apps/ui_shell/src/routes/(app)/e/[entity]/[id]/+page.server.ts",
     "apps/ui_shell/src/routes/(app)/e/[entity]/[id]/+page.svelte",
     "apps/ui_shell/src/routes/(app)/e/[entity]/list/+page.server.ts",
@@ -495,6 +497,7 @@
     "libs/dibaso_composition/src/dibaso_composition/admission/contract.py",
     "libs/dibaso_composition/src/dibaso_composition/admission/evaluator.py",
     "libs/dibaso_composition/src/dibaso_composition/agent_web_tools.py",
+    "libs/dibaso_composition/src/dibaso_composition/ai_release.py",
     "libs/dibaso_composition/src/dibaso_composition/api.py",
     "libs/dibaso_composition/src/dibaso_composition/artifact/__init__.py",
     "libs/dibaso_composition/src/dibaso_composition/artifact/capsule.py",
@@ -764,7 +767,7 @@
     }
   ],
   "catalog_summary": {
-    "tools": 261,
+    "tools": 264,
     "components": 47,
     "resources": 101,
     "prompts": 6

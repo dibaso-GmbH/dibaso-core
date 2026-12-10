@@ -28,7 +28,12 @@ from dibaso_common.observability import (
     log_call,
     metrics_response,
 )
-from dibaso_common.security.clearance import clear, column_labels, record_clearance
+from dibaso_common.security.clearance import (
+    active_releases,
+    clear,
+    column_labels,
+    record_clearance,
+)
 from dibaso_common.security.deps import get_security_context
 from dibaso_common.security.guardrails import enforce_safe_auth_configuration
 from dibaso_common.security.security_context import SecurityContext
@@ -90,7 +95,13 @@ def tool(fn):
         local = client and client in get_setting("DIBASO_AI_LOCAL_MCP_CLIENTS", "").split(",")
         zone = "LOCAL" if local else "EXTERNAL"
         mode = get_setting("DIBASO_AI_CLEARANCE_MODE", "observe")
-        cleared, columns = clear(result, _OUTPUT_SCHEMAS[fn.__name__], _LABELS, zone)
+        cleared, columns = clear(
+            result,
+            _OUTPUT_SCHEMAS[fn.__name__],
+            _LABELS,
+            zone,
+            await active_releases(_pool, sec),
+        )
         withheld = sorted(
             c for c, d in columns.items() if d["level"] != "CLEAR" and mode == "enforce"
         )

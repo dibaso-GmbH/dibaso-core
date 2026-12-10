@@ -20,6 +20,7 @@ from dibaso_common.observability import (
 from dibaso_common.responses import DEFAULT_JSON_RESPONSE_CLASS
 from dibaso_common.runtime.executors import cpu_executor
 from dibaso_common.runtime.free_threading import explain_threading_mode
+from dibaso_common.security.clearance import column_labels
 from dibaso_common.security.deps import get_security_context
 from dibaso_common.security.guardrails import enforce_safe_auth_configuration
 from dibaso_common.security.security_context import SecurityContext
@@ -49,6 +50,7 @@ from dibaso_ui_runtime import (
 from fastapi import Depends, FastAPI, Query
 from fastapi.middleware.cors import CORSMiddleware
 
+from core_api.ai_clearance_api import LABELS as ai_clearance_labels
 from core_api.ai_clearance_api import router as ai_clearance_router
 from core_api.ai_clearance_api import set_pool as set_ai_clearance_pool
 from core_api.collaboration_api import router as collaboration_router
@@ -64,6 +66,7 @@ from core_api.workflow_api import set_pool as set_workflow_pool
 
 SERVICE_NAME = "core-api"
 SCHEMA_METADATA = [framework_metadata, example_metadata]
+ai_clearance_labels.update(column_labels(*SCHEMA_METADATA))
 
 _pool = None
 _EXAMPLES_ROOT = Path(__file__).resolve().parents[4] / "examples"

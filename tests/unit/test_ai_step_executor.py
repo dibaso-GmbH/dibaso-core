@@ -21,7 +21,11 @@ def clearance_records(monkeypatch) -> list[dict]:
     async def _record(pool, ctx, **record):
         records.append(record)
 
+    async def _released(pool, ctx):
+        return set()
+
     monkeypatch.setattr(ai_step, "record_clearance", _record)
+    monkeypatch.setattr(ai_step, "active_releases", _released)
     return records
 
 

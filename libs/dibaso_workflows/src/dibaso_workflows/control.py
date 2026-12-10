@@ -140,12 +140,12 @@ async def start_run(
     return started, thread_id
 
 
-async def enforce_distinct_approver(
+async def enforce_approver(
     pool: Any, ctx: SecurityContext, task_id: uuid.UUID, approver: str
 ) -> None:
-    """With ``require_distinct_approver`` in the run input, the approver must not be the run's author."""
+    """Run input ``require_distinct_approver``: the approver is not the run's author; ``require_assignee_role``: the approver holds the role the task is assigned to."""
     sql = """
-    SELECT r.input_json, r.created_by
+    SELECT r.input_json, r.created_by, t.assignee_ref
     FROM workflow.biz_task_instance t
     JOIN workflow.biz_workflow_run r ON r.run_id = t.run_id
     WHERE t.task_id = $1
@@ -156,6 +156,8 @@ async def enforce_distinct_approver(
         return
     run_input = row["input_json"]
     run_input = (json.loads(run_input) if isinstance(run_input, str) else run_input) or {}
+    if run_input.get("require_assignee_role") and not ctx.has_any_role(row["assignee_ref"]):
+        raise AppError("WF_APPROVAL_ROLE_REQUIRED", meta={"role": row["assignee_ref"]})
     if not run_input.get("require_distinct_approver"):
         return
     author = str(run_input.get("requested_by") or row["created_by"] or "")
@@ -245,7 +247,7 @@ async def approve_task(
     The decision lands in the task's ``output_json`` for gateways; ``channel`` (e.g. ``"mcp"``) is
     recorded on the decision and event when given.
     """
-    await enforce_distinct_approver(pool, ctx, task_id, actor_of(ctx))
+    await enforce_approver(pool, ctx, task_id, actor_of(ctx))
     return await _decide(
         pool,
         ctx,
@@ -276,7 +278,7 @@ async def submit_task(
 ) -> dict[str, Any]:
     """Complete a WAITING_INPUT form task under segregation of duties and resume the run; the output records ``decided_by`` and ``decided_at``."""
     actor = actor_of(ctx)
-    await enforce_distinct_approver(pool, ctx, task_id, actor)
+    await enforce_approver(pool, ctx, task_id, actor)
     now = datetime.now(UTC)
     output = {**output_json, "decided_by": actor, "decided_at": now.isoformat()}
     sql = """

@@ -14,9 +14,9 @@ from dibaso_common.security.clearance import ai_level
 from dibaso_query_contracts.models import FieldClassification, MaskingPolicy
 
 CASES = [
-    {"classification": classification, "masking": masking, "zone": zone}
-    for classification, masking, zone in product(
-        [*FieldClassification, "UNKNOWN"], MaskingPolicy, ["LOCAL", "EXTERNAL"]
+    {"classification": classification, "masking": masking, "zone": zone, "released": released}
+    for classification, masking, zone, released in product(
+        [*FieldClassification, "UNKNOWN"], MaskingPolicy, ["LOCAL", "EXTERNAL"], [False, True]
     )
 ]
 

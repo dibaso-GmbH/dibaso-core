@@ -31,3 +31,6 @@ BEGIN
   END LOOP;
 END
 $$;
+
+-- The audit log is insert-only for the roles that write it (same as Alembic 0025).
+REVOKE UPDATE, DELETE ON audit.event_log FROM dibaso_app, dibaso_worker;

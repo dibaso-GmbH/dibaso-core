@@ -480,3 +480,18 @@ CREATE TABLE IF NOT EXISTS platform.environment_reference (
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
+
+-- One JSON value per tenant and key, changed by tenant admins and by approved workflows (same as Alembic 0024).
+CREATE TABLE IF NOT EXISTS platform.tenant_setting (
+  tenant_id uuid NOT NULL,
+  key text NOT NULL,
+  value jsonb NOT NULL,
+  updated_by text NOT NULL,
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (tenant_id, key)
+);
+
+ALTER TABLE platform.tenant_setting ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_setting_tenant_isolation ON platform.tenant_setting;
+CREATE POLICY tenant_setting_tenant_isolation ON platform.tenant_setting
+  USING (tenant_id = auth.current_tenant_id());

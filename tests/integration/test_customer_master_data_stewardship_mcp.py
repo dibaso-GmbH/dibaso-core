@@ -5,11 +5,14 @@ import contextlib
 import dataclasses
 import json
 import uuid
+from datetime import date
 
 import mcp_server.main as mcp_main
 import pytest
 from dibaso_common.db.rls import rls_connection
+from dibaso_common.security.clearance import RELEASES
 from dibaso_common.security.security_context import SecurityContext
+from dibaso_common.tenant_settings import write_tenant_setting
 from dibaso_examples.master_data import create_or_merge_contact
 from dibaso_examples.master_data import set_pool as set_master_data_pool
 from dibaso_party.text import cologne_phonetic as _cologne
@@ -94,6 +97,21 @@ async def test_mcp_customer_search(pg_pool, mcp_tenant):
     result = await mcp_main.customer_search(_McpCtx(), query="Meyer")
 
     assert any(m["last_name"] == "Meyer" for m in result["matches"])
+
+
+@pytest.mark.integration
+async def test_mcp_customer_search_sends_a_released_column(pg_pool, mcp_tenant, monkeypatch):
+    monkeypatch.setenv("DIBASO_AI_CLEARANCE_MODE", "enforce")
+    async with rls_connection(pg_pool, mcp_tenant) as conn:
+        await create_or_merge_contact(conn, tenant_id=mcp_tenant.tenant_id, **_MEYER)
+        await write_tenant_setting(
+            conn, mcp_tenant, RELEASES, {"mdm.person.last_name": date.today().isoformat()}
+        )
+
+    result = await mcp_main.customer_search(_McpCtx(), query="Meyer")
+
+    assert result["matches"][0].keys() == {"party_id", "last_name", "score"}
+    assert result["withheld"] == ["mdm.location.city", "mdm.person.first_name"]
 
 
 @pytest.mark.integration

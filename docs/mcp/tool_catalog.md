@@ -21,6 +21,11 @@ A model reads every tool result, so each result passes the clearance of
   listed in `DIBASO_AI_LOCAL_MCP_CLIENTS`. An external caller reads the classes
   `PUBLIC` and `INTERNAL`; a local one reads every column that is labelled and
   not masked `HIDE`.
+- A column the tenant has released is read by an external caller like by a
+  local one, until the release's last day. A release is requested with
+  `POST /v1/ai/clearance/releases` (core_api) and decided in the
+  `ai-field-release` workflow by a tenant admin other than the requester;
+  `HR_SENSITIVE` columns and columns masked `HIDE` cannot be released.
 - `DIBASO_AI_CLEARANCE_MODE=enforce` removes the other values and adds
   `withheld`, the sorted list of columns left out. Unset or `observe`, the
   result is sent unchanged.
@@ -359,6 +364,7 @@ Approve a workflow task that is waiting for approval.
 | 1 | `DIBASO_MCP_ALLOW_TASK_APPROVAL` is enabled (checked before auth / DB) | `MCP_TASK_APPROVAL_DISABLED` |
 | 2 | Caller's `principal_type` is `HUMAN` | `MCP_TASK_APPROVAL_PRINCIPAL_FORBIDDEN` |
 | 3 | `task_id` is a UUID | `VALIDATION_INVALID_REQUEST` |
+| 4 | Run with `require_assignee_role: true` → approver holds the role the task is assigned to | `WF_APPROVAL_ROLE_REQUIRED` |
 | 4 | Run with `require_distinct_approver: true` → approver ≠ requester | `WF_APPROVAL_SELF_APPROVAL_FORBIDDEN` |
 | 5 | Task exists and is `WAITING_APPROVAL` | `MCP_TASK_NOT_FOUND` |
 

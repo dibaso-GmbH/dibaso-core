@@ -110,7 +110,11 @@ async def test_approve_task_enabled_delegates_to_shared_control_with_mcp_channel
     async def _record(pool, ctx, **record):
         records.append(record)
 
+    async def _released(pool, ctx):
+        return set()
+
     monkeypatch.setattr(m, "record_clearance", _record)
+    monkeypatch.setattr(m, "active_releases", _released)
     dev_auth("HUMAN")
     approval_flag(value)
     task_id = uuid.uuid4()

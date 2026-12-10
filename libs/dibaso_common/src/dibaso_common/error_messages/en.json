@@ -101,6 +101,7 @@
   "WF_SYSTEM_STEP_PURPOSE_MISSING": "System step is missing a 'purpose' in its input mapping.",
   "WF_SYSTEM_STEP_PURPOSE_UNKNOWN": "No system step handler is registered for purpose '{purpose}'. Available: {available}.",
   "WF_SYSTEM_STEP_PLATFORM_ONLY": "System step '{purpose}' runs only in platform workflows.",
+  "WF_APPROVAL_ROLE_REQUIRED": "Only a holder of the role '{role}' may decide this task.",
   "WF_APPROVAL_SELF_APPROVAL_FORBIDDEN": "The author of a request may not approve it (segregation of duties).",
   "WF_DUPLICATE_NODE": "Duplicate node_key: '{key}'.",
   "WF_INVALID_EDGE_SOURCE": "Edge from_node '{node}' not in nodes.",
@@ -247,6 +248,7 @@
   "EINVOICE_VALIDATOR_FAILED": "The KoSIT validator could not process the e-invoice (HTTP {status}).",
   "EINVOICE_DOCUMENT_NOT_FOUND": "E-invoice document {document_id} not found.",
   "EINVOICE_SUPPLIER_NOT_FOUND": "Supplier {party_id} is not an organization of this tenant.",
+  "AI_RELEASE_NOT_POSSIBLE": "Column {column} cannot be released to external AI models: it is unknown, already readable, hidden or HR data, or the last day is not within the next {max_days} days.",
   "TENANT_SETTING_NOT_FOUND": "Unknown tenant setting {key}.",
   "TENANT_SETTING_INVALID": "The value for tenant setting {key} has the wrong type."
 }
