@@ -21,6 +21,7 @@ items:
     open:
       - "workflow_trigger_loop creates the run and root task with raw SQL instead of the launcher: no input envelope, task_kind defaults to system_step, no RUN_STARTED."
       - "Pulled by plan 195 priorities (L3, before C4): agent_tool reads task['input_json'] as a dict and expects ai_budget / tool_budget; claimed rows carry a JSON string and no budgets, so it fails on the DB path. ai_step was fixed by plan 192 P6 D0 (envelope, mapping budgets, templates)."
+      - "When agent_tool reads database rows (L3): plan 199 C8_egress applies (no outbound tool where restricted data and outsider text meet; outbound arguments cleared); its seven answers are written with L3."
       - "workflow_jobs runs with _WORKER_CTX (tenant None) across tenants; works only because dibaso_worker bypasses RLS. Decide: keep (documented) or per-tenant contexts like collab_poll_loop."
       - "Decision: at-least-once execution. A zombie worker can complete a task the sweep already retried; fencing token or attempt check in complete_task."
       - "fail_task ignores non_retryable_error_codes."
