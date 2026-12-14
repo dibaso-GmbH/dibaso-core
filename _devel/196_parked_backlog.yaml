@@ -82,6 +82,11 @@ items:
       - "Pointers in this file corrected against plan 195: agent_tool is L3, timer nodes M1, Dependabot M4."
       - "Plan 195 M4, Dependabot part: #84, #85, #86 and #37 merged; #40 (starlette) and #20 (cryptography) closed as overtaken, main already locked newer versions. Lockfile checked on main after the merges (check_lockfiles.py, uv lock --check)."
 
+  clearance_cost_2026_12_14:
+    source: "Plan 199 C2d_cost (pointer, the design and numbers live there)."
+    open: "One transaction per MCP tool call; the day table of the AI disclosures; an upper bound on the extract's period; the second security-context resolution in the MCP wrapper."
+    when_pulled: "The database runs on another host or a tool call's latency is measured as a problem (transaction); an extract over 5 s on a real installation (day table, after measuring a partial index on event_type)."
+
   from_closed_plans:
     source: "Plans archived 2026-12-09 by plan 195 priorities; their open rest is listed here."
     plan_192_P4b: "Germany against the licensed DATAFACTORY file, once bought (_devel/archive/192_address_identity.yaml P4b)."
