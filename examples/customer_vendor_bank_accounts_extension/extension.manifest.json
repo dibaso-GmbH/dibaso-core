@@ -88,7 +88,7 @@
   "catalog_metadata": {
     "columns": [
       {"table_fqn": "mdm.bank_account", "column_name": "iban_normalized", "column_type": "TEXT", "classification": "FINANCIAL_SENSITIVE", "default_masking_policy": "HIDE", "description": "Normalized IBAN (raw)"},
-      {"table_fqn": "mdm.bank_account", "column_name": "iban_masked", "column_type": "TEXT", "classification": "FINANCIAL_SENSITIVE", "default_masking_policy": "MASK_LAST4", "description": "Masked IBAN for display"},
+      {"table_fqn": "mdm.bank_account", "column_name": "iban_masked", "column_type": "TEXT", "classification": "FINANCIAL_SENSITIVE", "default_masking_policy": "NONE", "description": "Masked IBAN for display"},
       {"table_fqn": "mdm.bank_account", "column_name": "account_holder_name_input", "column_type": "TEXT", "classification": "FINANCIAL_SENSITIVE", "default_masking_policy": "HIDE", "description": "Account holder name as entered"},
       {"table_fqn": "mdm.bank_account", "column_name": "account_holder_name_verified", "column_type": "TEXT", "classification": "FINANCIAL_SENSITIVE", "default_masking_policy": "HIDE", "description": "Account holder name verified by bank"},
       {"table_fqn": "mdm.bank_account", "column_name": "swift_bic", "column_type": "VARCHAR(11)", "classification": "FINANCIAL_SENSITIVE", "default_masking_policy": "NONE", "description": "SWIFT/BIC code"},

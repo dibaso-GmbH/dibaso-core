@@ -1,8 +1,12 @@
-"""AI data clearance (plan 199 C1): levels per zone and the payload filter."""
+"""AI data clearance (plan 199 C1, C3): levels per zone, the payload filter, and labels equal in manifest and model."""
+
+import json
+from pathlib import Path
 
 import pytest
 from dibaso_common.db import metadata
 from dibaso_common.security.clearance import ai_level, clear, column_labels
+from dibaso_examples.sqlalchemy_models import metadata as example_metadata
 from dibaso_query_contracts.models import AiLevel
 
 LABELS = {
@@ -119,3 +123,14 @@ def test_labels_come_from_the_column_metadata():
     assert labels["platform.environment_reference.value"] == ("CONFIDENTIAL", "HIDE")
     assert labels["workflow.biz_workflow_run.status"] == ("INTERNAL", "NONE")
     assert labels["collab.comment.body_markdown"] == ("CONFIDENTIAL", "NONE")
+
+
+def test_every_shipped_manifest_states_the_label_of_its_model():
+    model = column_labels(example_metadata)
+    stated = {
+        f"{c['table_fqn']}.{c['column_name']}": (c["classification"], c["default_masking_policy"])
+        for path in sorted(Path("examples").glob("*/extension.manifest.json"))
+        for c in json.loads(path.read_text())["catalog_metadata"]["columns"]
+    }
+    assert len(stated) == 74
+    assert {column: model.get(column) for column in stated} == stated

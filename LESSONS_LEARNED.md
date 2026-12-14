@@ -41,6 +41,17 @@ for the full discipline and how to format an entry.
 
 ## Entries
 
+### 2026-12-10 — Explained a masking policy by a screen effect no code has
+
+- **Author:** AI session (plan 199, AI data clearance)
+- **Task:** Explain to the user four columns whose masking differs between manifest and model.
+- **Artifact(s):** [_devel/199_ai_data_clearance.yaml](_devel/199_ai_data_clearance.yaml) (`four_columns_result`)
+- **What was wrong:** the explanation said a `MASK_LAST4` column shows as `••••k2Lq` on screen and that two of the four differences affect only the screen. No code masks a screen by `default_masking_policy`; only the clearance (`HIDE`) and the catalog compile read it. The user decided on that explanation; the decision holds, since the AI effect was stated correctly.
+- **Why it happened:** the name of the value was read as its behaviour; its readers were searched only after the report.
+- **Impact if shipped:** a reader believes values are masked on screen that are shown in full.
+- **What will be done better next time:** before stating what a setting does, `git grep` its readers and name them in the report.
+- **Repo guardrails added:** none.
+
 ### 2026-12-10 — Reported a known, already planned gap as a new finding
 
 - **Author:** Claude session (plan 199, AI data clearance)

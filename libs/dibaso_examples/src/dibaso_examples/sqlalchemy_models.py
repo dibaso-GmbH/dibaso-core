@@ -542,7 +542,9 @@ direct_debit_mandate = Table(
     ),
     Column("scheme", Text, nullable=False, info=_FIN("SEPA scheme (CORE, B2B)", masking="NONE")),
     Column("mandate_reference", Text, nullable=False, info=_FIN("Unique mandate reference")),
-    Column("creditor_identifier", Text, nullable=True, info=_FIN("Creditor identifier")),
+    Column(
+        "creditor_identifier", Text, nullable=True, info=_FIN("Creditor identifier", masking="NONE")
+    ),
     Column("signed_on", Date, nullable=True, info=_FIN("Date mandate was signed", masking="NONE")),
     Column("valid_from", Date, nullable=True, info=_FIN("Mandate validity start", masking="NONE")),
     Column("valid_to", Date, nullable=True, info=_FIN("Mandate validity end", masking="NONE")),
@@ -606,8 +608,18 @@ payment_provider_link = Table(
         nullable=False,
         info=_FIN("Payment provider name (Stripe, Mollie, etc.)", masking="NONE"),
     ),
-    Column("provider_account_id", Text, nullable=True, info=_FIN("Provider-side account ID")),
-    Column("provider_customer_id", Text, nullable=True, info=_FIN("Provider-side customer ID")),
+    Column(
+        "provider_account_id",
+        Text,
+        nullable=True,
+        info=_FIN("Provider-side account ID", masking="HIDE"),
+    ),
+    Column(
+        "provider_customer_id",
+        Text,
+        nullable=True,
+        info=_FIN("Provider-side customer ID", masking="HIDE"),
+    ),
     Column(
         "provider_payment_method_id",
         Text,
