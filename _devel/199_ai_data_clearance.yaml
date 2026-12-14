@@ -210,8 +210,47 @@ phases:
   C4_tokens:
     scope: "Conversation-scoped placeholders for PLACEHOLDER fields, seeded from the tenant's master data; restore in the final rendering only, never in the arguments of a tool that communicates outward; an answer with a placeholder that was never issued is rejected; the backstop scan."
     depends_on: "A flagship step that needs names at an external model. Plan 198 E1 if its AI step runs on a cloud model."
+  C2d_cost:
+    trigger: "User 2026-12-14: 'the way this is implemented, it can drag a performance problem with it. How can we put this functionality closer to the engine?' Then: write the plan, have an architecture reviewer test benefit and cost, take its notable points."
+    method: "Measured 2026-12-14 on main 64aff83 with a throwaway integration test (not committed): a PostgreSQL 17 test container, fsync and synchronous_commit on, 300 timed repetitions after 20 warm-up runs, synthetic rows of 12 columns, one tenant, no real data. Limits named by the review: the pool is the superuser, so RLS and auth.current_tenant_id() did not run; the log held AI rows only; each extract was timed once after a bulk insert. Network: a TCP proxy in front of the container; its round trip came out at 2.7 ms (asyncio cannot sleep 0.15 ms), so the counts of round trips are the result, not the milliseconds."
+    measured:
+      round_trips: "rls_connection sends BEGIN, seven separate set_config statements and COMMIT around the statements (libs/dibaso_common/db/rls.py), and 124 call sites use it. Through the proxy, an MCP tool call is about 11 round trips for its own query and about 36 with the clearance as built (release read and audit row in two more transactions). Seven settings in one statement: 5 for the query, 17 for today's three transactions. Settings merged and one transaction per call: 8."
+      per_call_local: "Without network (container on the same host), median: tool query 0.68 ms; with the clearance 3.85 ms, of which about 2.2 ms is the flushed commit of the audit row, which the record needs (C2a: no record, no result). The filter clear() takes 0.15 ms at 20 rows, 0.8 ms at 100 (the tools' row limits), 8 ms at 1000."
+      per_call_network: "At a round trip of 0.3 ms (a database on another host of the same network), the clearance as built adds about 25 round trips, 7.5 ms, plus the commit; seven settings in one statement save 6 round trips, 1.8 ms, on every request of the platform. The shipped compose stack runs the database on the same host (bridge round trip well under 0.1 ms), where all of this is about a millisecond. A model turn takes seconds."
+      record_read: "GET /v1/ai/clearance/disclosures aggregates every AI_DATA_CLEARANCE row of the period with jsonb_each; a row of 12 columns takes about 1.6 KB. 10 000 rows: 12 ms for 7 days, 68 ms for 90. 100 000 rows: 1.0 s for 90 days, 4.9 s for a year. 1 000 000 rows (1.6 GB): 0.9 s for 7 days, 12.7 s for 90, 72 s for a year. With other audit events in the log and RLS active it would be slower, not faster (the index is on tenant and time, not event type)."
+      day_table: "Prototype of a day table kept by an AFTER INSERT trigger: +0.8 ms per call, a year's extract in 20 ms. The review found it would fail calls (see review)."
+    review:
+      by: "An architecture review agent, 2026-12-14, given the code and this item, not the conclusions."
+      taken:
+        - "The day table is not built now: rule 6 question 1 has no case (no installation has the volume; 100 000 calls a year read in 4.9 s, a 7-day digest in about 0.1 s). Parked in plan 196 with the numbers, the corrected design and a trigger condition."
+        - "The prototype would have failed MCP calls: recipient is NULL when the token has no azp (dev logins carry no claims, security/deps.py), classification is NULL for an unlabelled leaf, and both were in a NOT NULL primary key; with 'no record, no result' the call fails. The parked design uses UNIQUE NULLS NOT DISTINCT (PostgreSQL 17)."
+        - "'Read-only for the application' would not have held: 99_grants.sql sets default privileges that give dibaso_app and dibaso_worker INSERT, UPDATE and DELETE on every new table in audit; a revoke is needed in the migration and in 99_grants.sql."
+        - "'first_at and last_at stay exact' was false as prototyped (last insert, not latest time); least/greatest instead. The day must be a UTC day: occurred_at::date depends on the TimeZone of the inserting session."
+        - "The first draft said the transactions cost under 1 ms; that holds only without a network. Remeasured through a proxy: round trips, not the commit, are the cost once the database is on another host."
+        - "Retention (Q13) bounds the read cost more than any rollup, and turning audit.event_log into monthly partitions is cheapest while it is empty."
+      not_taken:
+        - "'Merging the settings needs its own seven answers' is right; they are below (P0) rather than in a plan of its own, since the measurement that proves it is this one."
+        - "A scheduled rollup as a workflow: the review itself prefers the trigger for a later build; nothing changes."
+    proposal:
+      P0_one_statement: "rls_connection binds its seven settings with one SELECT set_config(...), set_config(...) instead of seven statements. No caller changes; rls.py gets shorter."
+      P0_seven_answers:
+        defect_proven: "Read in rls.py and measured: each of the 124 uses of rls_connection makes six round trips that one statement does without (tool query 11 round trips, 5 with one statement)."
+        who_is_harmed: "Every request and job that reads tenant data: about 1.8 ms each at a 0.3 ms round trip, about 0.3 ms on the shipped single-host stack; three times per MCP tool call while the clearance opens three transactions."
+        what_it_moves: "One function. The settings, their values and their transaction scope stay the same; the span db.rls.bind covers the one statement. Tests: the integration suite exercises it everywhere."
+        wrong_tie: "None; the same values are set."
+        fix_of_a_fix: "No."
+        worth_it: "A shorter function and six fewer round trips on every request; cost: one review."
+        proven_for_every_case: "set_config with is_local true behaves the same whether called in one SELECT or seven; the integration suite runs every RLS path."
+      parked:
+        - "One transaction per MCP tool call (tool query, release read and record together): saves about 22 round trips per call. Pulled when an installation runs the database on another host, or a tool call's latency is measured as a problem. Cost: the tool wrapper owns the connection and passes it to all tools."
+        - "The day table of the disclosures (design: UNIQUE NULLS NOT DISTINCT, UTC day, least/greatest for first/last, trigger WHEN event_type = 'AI_DATA_CLEARANCE', SECURITY DEFINER with search_path pg_catalog, fillfactor 80, revokes in migration and 99_grants.sql, a comparison test as dibaso_app with concurrent writers; backfill locks inserts for the time of the backfill). Pulled when an extract takes over 5 s on a real installation or the digest needs a longer period. First measure the partial index on event_type in a mixed log, which may suffice."
+        - "An upper bound on the extract's period; the second resolution of the security context in the MCP wrapper (cheap with cached keys)."
+      not_built: "synchronous_commit off for the record (a database crash would lose records of calls that happened); batching records in the process (an application crash would); the filter as views in PostgreSQL now (saves under 1 ms; belongs to C5)."
+      C5_note: "When C5 makes the compiled catalogue the agents' read path, the SELECT list per zone is fixed when a query is compiled, from platform.column_catalog, so a withheld column is not read at all; releases are passed as a setting of the transaction. Decided there, not here."
+    questions:
+      Q13: "Retention of audit.event_log, which the application may not delete from. Recommendation: partition it by month now, while no installation holds data (the primary key gains occurred_at; RLS and the insert-only grants apply to the partitions), so that a retention period later is an operator dropping old months, and a period query reads only its months. The period itself is a legal decision for later. Alternative: leave it unpartitioned until an installation needs it, and convert then, which rewrites the table under lock."
   C5_exposure_ladder:
-    scope: "The compiled query catalogue becomes the read path for agents (F4): named queries as tools, results as handles, aggregates with the minimum-frequency and dominance rule over fixed groupings."
+    scope: "The compiled query catalogue becomes the read path for agents (F4): named queries as tools, results as handles, aggregates with the minimum-frequency and dominance rule over fixed groupings. The SELECT list per zone is fixed at compile time from platform.column_catalog (see C2d_cost.C5_note)."
   C6_development_data:
     scope: "Coding agents get a synthetic seed: the business steps of plan 197 P2 run with Faker de_DE, so the application's own logic keeps the invariants and no real value is present. A masked copy of a production database is made only on demand to reproduce a customer-specific fault: identifiers replaced deterministically, free text and attachments dropped, canary values and a scan for real values as proof, an expiry date; it is treated as confidential."
     depends_on: "Plan 197 P2. The masked copy waits for a pilot that needs it."
