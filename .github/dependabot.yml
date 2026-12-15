@@ -1,6 +1,6 @@
 # Dependabot configuration for dibaso-core.
 # Weekly; minor and patch updates come as one PR per ecosystem, majors one PR each (plan 194 S5).
-# Security updates ignore the schedule.
+# Security updates ignore the schedule. Ignored versions and why: _devel/207_dependabot_majors_merge.yaml.
 version: 2
 
 updates:
@@ -37,6 +37,11 @@ updates:
     groups:
       npm-minor-patch:
         update-types: [minor, patch]
+    ignore:
+      - dependency-name: typescript
+        versions: ["7.0.x"]
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
     commit-message:
       prefix: "deps(npm)"
 
@@ -49,6 +54,9 @@ updates:
     groups:
       cargo-minor-patch:
         update-types: [minor, patch]
+    ignore:
+      - dependency-name: sha2
+        versions: ["0.11.*"]
     commit-message:
       prefix: "deps(cargo)"
 
