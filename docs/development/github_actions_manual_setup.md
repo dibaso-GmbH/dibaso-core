@@ -256,7 +256,7 @@ Implemented at `.github/dependabot.yml`.
 
 Configured ecosystems:
 - `github-actions`
-- `pip`
+- `uv`
 - `npm`
 - `cargo`
 - `docker`

@@ -54,7 +54,7 @@ ruleset update. Renaming a workflow or job key breaks the merge gate.
 
 ## Dependency Management
 
-- **Dependabot** monitors: `github-actions`, `pip`, `npm`, `cargo`, `docker`.
+- **Dependabot** monitors: `github-actions`, `uv`, `npm`, `cargo`, `docker`.
 - GitHub Actions updates are grouped into single PRs.
 - **Dependency Review** fails PRs that introduce dependencies with
   high-severity known vulnerabilities.
