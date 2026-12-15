@@ -48,8 +48,8 @@ importers:
         specifier: ^6.4.10
         version: 6.4.10(svelte@5.60.2(@typescript-eslint/types@8.75.0))
       ag-grid-community:
-        specifier: ^35.0.0
-        version: 35.1.0
+        specifier: ^37.0.0
+        version: 37.0.0
       svelte:
         specifier: ^5.60.2
         version: 5.60.2(@typescript-eslint/types@8.75.0)
@@ -109,8 +109,8 @@ importers:
         specifier: workspace:*
         version: link:../dibaso-ui-contracts
       ag-grid-community:
-        specifier: ^35.0.0
-        version: 35.1.0
+        specifier: ^37.0.0
+        version: 37.0.0
       svelte:
         specifier: ^5.60.2
         version: 5.60.2(@typescript-eslint/types@8.75.0)
@@ -539,11 +539,14 @@ packages:
     engines: {node: '>=0.4.0'}
     hasBin: true
 
-  ag-charts-types@13.1.0:
-    resolution: {integrity: sha512-DytRM3CXli+Y013SC1Mr8lQBrhVTACK+11ilDHOhwUM0sRpmGuR51XFGcBKOliW1Vas1AycP31Cm3Pp0jx3hqw==}
+  ag-charts-types@15.0.0:
+    resolution: {integrity: sha512-L4f3T+Lh4ae8fTMN6eHkwxd4UYb4M1STNSZuBXpbMBJc0qVLTx23nUlvjbJ7aoFtkLoHlV0WnEgizfLJP4m/PQ==}
 
-  ag-grid-community@35.1.0:
-    resolution: {integrity: sha512-yWFQfRNjv3KUBkHHzFdDOYGjPcDMU0B8Up4qG651diFlGRUGEGVs94SK73niWvk1FDZdpV9oWrwq3f30/qAoVg==}
+  ag-grid-community@37.0.0:
+    resolution: {integrity: sha512-SE0FIZf7ThOEpxWdPjvf4extYWeMpCL9h/4r+m8On83SAzAeOo6Qss3AUNAYwQ+d4H1bsC5RNEaGwlTsm00KHg==}
+
+  ag-stack@37.0.0:
+    resolution: {integrity: sha512-/EI0CPsmFKY/9LbvHWR/jdqXeeXjht9aLQ6xTeI11JCp8l8JYu4eHSAT+fPo/DbT3+wiwN7hyjzgDUZemo7eqQ==}
 
   ajv@6.15.0:
     resolution: {integrity: sha512-fgFx7Hfoq60ytK2c7DhnF8jIvzYgOMxfugjLOSMHjLIPgenqa7S7oaagATUq99mV6IYvN2tRmC0wnTYX6iPbMw==}
@@ -1831,11 +1834,14 @@ snapshots:
 
   acorn@8.19.0: {}
 
-  ag-charts-types@13.1.0: {}
+  ag-charts-types@15.0.0: {}
 
-  ag-grid-community@35.1.0:
+  ag-grid-community@37.0.0:
     dependencies:
-      ag-charts-types: 13.1.0
+      ag-charts-types: 15.0.0
+      ag-stack: 37.0.0
+
+  ag-stack@37.0.0: {}
 
   ajv@6.15.0:
     dependencies:

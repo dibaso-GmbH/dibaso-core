@@ -77,7 +77,7 @@ test.describe('extension e2e index (live stack)', () => {
       await page.goto(sc.entry_route);
 
       if (sc.navigate === 'first_customer_card') {
-        const firstRow = page.locator('.ag-center-cols-container .ag-row').first();
+        const firstRow = page.locator('.dibaso-grid .ag-row').first();
         const hasRows = await firstRow
           .waitFor({ state: 'visible', timeout: 3000 })
           .then(() => true)

@@ -67,11 +67,11 @@ p.on('console', m => {{
 await p.goto('{UI}/e/customer/list', {{ waitUntil: 'domcontentloaded', timeout: 15000 }});
 await p.waitForTimeout(2500);
 
-const initialRows = await p.$$eval('[data-testid="grid"] .ag-center-cols-container .ag-row', els => els.length).catch(() => 0);
+const initialRows = await p.$$eval('[data-testid="grid"] .ag-row', els => els.length).catch(() => 0);
 const deleteBtnHiddenInitially = (await p.$('[data-testid="delete-selected"]')) === null;
 
 // Click the LAST row's select checkbox.
-const lastRowCheckbox = await p.$('[data-testid="grid"] .ag-pinned-left-cols-container .ag-row:last-child [col-id="__select"] .ag-checkbox-input');
+const lastRowCheckbox = await p.$('[data-testid="grid"] .ag-row:last-child [col-id="__select"] .ag-checkbox-input');
 let clickedRow = false;
 if (lastRowCheckbox) {{
   await lastRowCheckbox.click();
@@ -123,7 +123,7 @@ if (dialogMounted && commitDisabledAfterType === false) {{
   await p.waitForTimeout(800);
   await p.goto('{UI}/e/customer/list', {{ waitUntil: 'domcontentloaded', timeout: 15000 }});
   await p.waitForTimeout(2500);
-  postRows = await p.$$eval('[data-testid="grid"] .ag-center-cols-container .ag-row', els => els.length).catch(() => 0);
+  postRows = await p.$$eval('[data-testid="grid"] .ag-row', els => els.length).catch(() => 0);
 }}
 
 console.log('::RESULT::' + JSON.stringify({{

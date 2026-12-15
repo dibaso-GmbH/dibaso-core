@@ -8,7 +8,7 @@
 # the AG Grid upgrade guides for 36 and 37, the GitHub advisory database and PyPI. No PR was changed and
 # nothing was built.
 
-status: IN_PROGRESS
+status: DONE
 created: 2026-12-15
 decision: "User 2026-12-15: 'approved, you may close them'. Plan approved as proposed (D1 a, D2 a, D3 a, D4 b); the agent closes #137, #138 and #140 (D5)."
 serves: maintenance
@@ -95,6 +95,18 @@ seven_answers_D4a:
 done_2026_12_15:
   merged: "#148 (plan), #149 (plans 202, 204, 205, 206 as PROPOSED), Dependabot minor and patch groups #134, #135, #139, #141, #142, and #143 (uvicorn), #144 (psycopg) after Dependabot rebased them. #150 (SECURITY.md: Dependabot watches uv) was merged separately."
   checked: "On main 9ab3cb8: scripts/check_lockfiles.py OK, uv lock --check OK. Main CI on 0c78bf2: ci and security green."
+
+result_2026_12_15:
+  S1: "#152 merged (2246560). Within minutes Dependabot closed #137, #138 and #140 itself ('no longer being updated by Dependabot'), which also shows the config parsed, the Cargo wildcard 0.11.* included. A comment on each PR gives the reason."
+  S3:
+    method: "A separate worktree as compose project dibaso-e2e: a fresh database per run, .env copied from .env.example, the AI mock, Node 22.24.0 and Playwright 1.66.0 Chromium. The same suites ran three times: on main 0c78bf2 (ag-grid 35.1.0), on 37.0.0 with the old selectors, and on 37.0.0 with the new ones."
+    dom_35: "/e/customer/list shows 5 customers as 10 .ag-row elements (5 in ag-pinned-left-cols-container, 5 in ag-center-cols-container), 5 row select checkboxes, grid height 560 px."
+    dom_37: "Same page and data: 5 .ag-row elements, one per row, all in ag-grid-scrolling-container, with the pinned select cell inside the row; 5 row select cells; height 560 px. The screenshot matches 35, except that row borders run across the full grid width (37 guide, 'Row Styling')."
+    old_selectors_on_37: "The ui_shell suite reports 18 passed and 4 skipped: the Bankkonten spec and three extension card scenarios skip with 'no seed rows' instead of failing. ui_smoke passes 1 of 3, test_ui_select_column 4/8 (rows=0), and test_ui_delete_flow never reaches the dialog."
+    change: "Drop the container class and keep .ag-row inside the grid host: [data-testid=\"grid\"] .ag-row in the Python probes, .dibaso-grid .ag-row in the Playwright specs and the agent probe. The fallback .dibaso-grid [data-row] matched nothing (no data-row anywhere in apps/ui_shell/src or packages) and is removed. On 35 the new selectors would count every row twice, so they belong with the 37 bump."
+    new_selectors_on_37: "Equal to the main baseline in every suite: ui_shell 22/22; ui_smoke 2/3 (same failing test); test_ui_select_column and test_ui_grid_render 7/8 each (the same pageerror check); test_ui_delete_flow the same timeout at delete-confirm-input; test_ui_customer_flow 0/6; run_scenarios.py identical per scenario (15 PASS, 9 FAIL, 5 SKIP)."
+    beyond_the_baseline_rule: "Two specs that fail on main were changed too, because they fail at the same later step before and after the change, so their grid selectors run and are proven. The ui_smoke card test fails at the card after the row click. test_ui_delete_flow fails at the confirm input after the row selection; its postRows count after a commit is never reached on main and stays unproven."
+  found_on_the_way: "Failures already on main and the e2e gaps are parked in plan 196 P207_e2e_and_dependencies, together with F5 glob and node_22_eol."
 
 sources:
   - "AG Grid, Upgrading to AG Grid 36: https://www.ag-grid.com/javascript-data-grid/upgrading-to-ag-grid-36/ (read 2026-12-15)"

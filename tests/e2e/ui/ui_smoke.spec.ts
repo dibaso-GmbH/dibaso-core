@@ -11,17 +11,16 @@ import { expect, test } from '@playwright/test';
 test.describe('UI shell — flagship routes', () => {
   test('customer list renders with at least one data row', async ({ page }) => {
     await page.goto('/e/customer/list');
-    // Either AG-Grid surface or the dibaso-grid wrapper, whichever is mounted.
-    const grid = page.locator('.ag-center-cols-container, .dibaso-grid');
+    const grid = page.locator('.dibaso-grid');
     await expect(grid).toBeVisible({ timeout: 15_000 });
-    const rows = page.locator('.ag-center-cols-container .ag-row, .dibaso-grid [data-row]');
+    const rows = page.locator('.dibaso-grid .ag-row');
     await expect(rows.first()).toBeVisible({ timeout: 15_000 });
     expect(await rows.count()).toBeGreaterThan(0);
   });
 
   test('customer detail card has non-zero height', async ({ page }) => {
     await page.goto('/e/customer/list');
-    const firstRow = page.locator('.ag-center-cols-container .ag-row, .dibaso-grid [data-row]').first();
+    const firstRow = page.locator('.dibaso-grid .ag-row').first();
     await firstRow.click();
     const card = page.locator('.dibaso-card, [data-testid="entity-card"]').first();
     await expect(card).toBeVisible({ timeout: 10_000 });

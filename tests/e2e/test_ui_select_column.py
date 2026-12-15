@@ -66,12 +66,12 @@ await p.waitForTimeout(2500);
 
 // DOM evidence
 const wrapperHeight = await p.$eval('.dibaso-grid', el => el.clientHeight).catch(() => 0);
-const rows = await p.$$eval('[data-testid="grid"] .ag-center-cols-container .ag-row', els => els.length).catch(() => 0);
+const rows = await p.$$eval('[data-testid="grid"] .ag-row', els => els.length).catch(() => 0);
 const selectHeaderExists = await p.$('[data-testid="grid"] [col-id="__select"]') !== null;
 // __select is pinned-left, so its cells render in the pinned-left container, not the center one.
-const selectCellsCount = await p.$$eval('[data-testid="grid"] .ag-pinned-left-cols-container [col-id="__select"]', els => els.length).catch(() => 0);
+const selectCellsCount = await p.$$eval('[data-testid="grid"] .ag-row [col-id="__select"]', els => els.length).catch(() => 0);
 const headerCheckbox = await p.$('[data-testid="grid"] .ag-header-cell[col-id="__select"] .ag-checkbox-input');
-const rowCheckboxes = await p.$$eval('[data-testid="grid"] .ag-pinned-left-cols-container [col-id="__select"] .ag-checkbox-input', els => els.length).catch(() => 0);
+const rowCheckboxes = await p.$$eval('[data-testid="grid"] .ag-row [col-id="__select"] .ag-checkbox-input', els => els.length).catch(() => 0);
 
 // Click the header checkbox -> all rows selected?
 let selectedAfterHeader = 0;
@@ -79,14 +79,14 @@ let firstRowCellEditableNotToggled = null;
 if (headerCheckbox) {{
   await headerCheckbox.click();
   await p.waitForTimeout(400);
-  selectedAfterHeader = await p.$$eval('[data-testid="grid"] .ag-center-cols-container .ag-row[aria-selected="true"]', els => els.length).catch(() => 0);
+  selectedAfterHeader = await p.$$eval('[data-testid="grid"] .ag-row[aria-selected="true"]', els => els.length).catch(() => 0);
   // Click on a non-select data cell — must NOT change selection (suppressRowClickSelection).
   const before = selectedAfterHeader;
-  const firstNonSelectCell = await p.$('[data-testid="grid"] .ag-center-cols-container .ag-row:first-child .ag-cell:not([col-id="__select"])');
+  const firstNonSelectCell = await p.$('[data-testid="grid"] .ag-row:first-child .ag-cell:not([col-id="__select"])');
   if (firstNonSelectCell) {{
     await firstNonSelectCell.click();
     await p.waitForTimeout(200);
-    const after = await p.$$eval('[data-testid="grid"] .ag-center-cols-container .ag-row[aria-selected="true"]', els => els.length).catch(() => 0);
+    const after = await p.$$eval('[data-testid="grid"] .ag-row[aria-selected="true"]', els => els.length).catch(() => 0);
     firstRowCellEditableNotToggled = (after === before);
   }}
 }}

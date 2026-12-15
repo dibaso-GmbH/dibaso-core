@@ -48,6 +48,16 @@ items:
       - "0001 header says 'run alembic stamp head' for fresh Docker databases; the migrator runs upgrade head, and stamping would skip 0003-0018."
     done: "Bank tables without RLS: migration 0019 (plan 193 close-off)."
 
+  P207_e2e_and_dependencies:
+    source: "Plan 207 (Dependabot majors), e2e baseline 2026-12-15 on main 0c78bf2"
+    open:
+      - "The e2e suites never run in CI: e2e-scenarios.yml is workflow_dispatch only and has 0 runs, so a dependency PR that breaks the UI DOM passes every PR check (plan 207 F1)."
+      - "Root 'pnpm ui:dom' and the CI step 'pnpm exec playwright test --config playwright.config.ts' cannot start, because the root package has no @playwright/test. tests/e2e/ui/ui_smoke.spec.ts runs only with NODE_PATH=apps/ui_shell/node_modules."
+      - "Failing on main: ui_smoke 'customer detail card has non-zero height' (no card after a single click); test_ui_delete_flow.py (times out waiting for delete-confirm-input); test_ui_customer_flow.py 0/6 (the core API answers 'Invalid host header', also shown in the Approvals panel); pageerror 'Method Not Allowed' on /e/customer/list, which fails the no-runtime-errors check of test_ui_grid_render.py and test_ui_select_column.py; run_scenarios.py 15/29 PASS, 9 FAIL."
+      - "test_ui_delete_flow.py check grid.row.count.dropped.by.one passes when nothing was deleted (post=-1, initial=0)."
+      - "glob 7.2.3 (GHSA-c6wh-w8c3-cv3g, fixed in 14.0.6) comes in only through @microsoft/eslint-formatter-sarif 3.1.0, which pulls in eslint 8.57.1 (plan 207 F5)."
+      - "Node 22 reaches end of life on 2027-04-30: move CI, apps/ui_shell/Dockerfile and @types/node to 24 (plan 207 F3, F5)."
+
   decisions_follow_up:
     - "#99 (D4-A): the write-SQL check in dibaso_query_catalog/compiler.py blocks DO and COMMENT as whole words, case-insensitive, so a SELECT with a column or alias named comment is rejected. Match statement starts or use the SQL parser."
     - "#100 (D8-A): stream_options {include_usage: true} not sent, so vLLM/OpenAI streams report no tokens; Mistral (default) may reject the field. Also: first_token is false for OpenAI's role-only first chunk; retry backoff is not capped by the remaining deadline."
