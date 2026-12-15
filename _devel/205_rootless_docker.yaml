@@ -1,0 +1,84 @@
+# 205 — Rootless Docker on developer machines: no passwordless root for an agent
+#
+# Trigger: user 2026-12-15, "make a plan to replace docker with rootless docker".
+#
+# Method: a read-only pass over main 1d68607 and the reference workstation (Ubuntu 24.04.5, kernel 7.0,
+# systemd 255, Docker 29.1.3 rootful, runsc release-20260525.0). Repo greps for daemon couplings
+# (docker.sock, DOCKER_HOST, privileged, runsc, cap_add, userns, host networking, ulimits, ports < 1024).
+# Agent session logs for this repo checked by command text only. gVisor facts from gvisor.dev and the
+# gVisor issue tracker, read 2026-12-15 (sources at the end). Nothing was built, installed or started.
+
+status: PROPOSED
+created: 2026-12-15
+serves: maintenance
+parent_plan: _devel/195_mission_realignment.yaml
+related: _devel/204_secrets_out_of_plaintext.yaml
+
+findings:
+  F1_docker_group_is_root: "The developer's OS user is in group docker; /var/run/docker.sock is root:docker 0660. Any process of that user, an AI agent included, can run 'docker run -v /:/host ...' and act as root on the host without a password. sudo needs a password; the Docker socket does not. This bypasses the one human gate the OS gives (AGENTS.md invariant: AI proposes, humans decide)."
+  F2_no_incident: "13 agent session logs for this repo hold 2 commands that touch the socket or privileged flags: both read-only inspection (docker info, ls -la /var/run/docker.sock). No escalation was observed. Docker commands agents did run: docker run 12, docker exec 9, docker compose 5, docker stop 6, others read-only."
+  F3_repo_has_no_daemon_coupling: "No compose service mounts docker.sock, runs privileged, adds capabilities, uses host networking or user namespaces. Every published port binds 127.0.0.1. So the stack itself needs no root-only Docker feature, with the three exceptions F4, F5, F6."
+  F4_ports_below_1024: "caddy publishes 127.0.0.1:80 and :443 (compose/docker-compose.yml, profile full; compose/docker-compose.dev-secure.yml). Rootless Docker cannot bind ports below net.ipv4.ip_unprivileged_port_start, which is 1024 on the workstation. Host fix, no repo change: sysctl net.ipv4.ip_unprivileged_port_start=80, or setcap cap_net_bind_service=ep on rootlesskit."
+  F5_opensearch_memlock: "opensearch (profile full) sets ulimits memlock -1 (unlimited). The user's hard memlock limit is 4058040 KiB, not unlimited. A rootless daemon cannot raise a limit above the user's hard limit, so the container is expected to fail to start. To verify in P2 before changing anything; fixes are a finite memlock or a limits.d entry on the host."
+  F6_shell_run_needs_runsc: "shell.run runs only on gVisor runsc and never falls back to runc (AGENTS.md invariant; libs/dibaso_composition/src/dibaso_composition/sandbox/runner.py). runsc is registered today in the rootful /etc/docker/daemon.json. tests/security/test_agent_shell_live_docker.py is a required local/staging gate (docs/agents/COMMANDS.md:61) and fails, not skips, without runsc. Inside the compose stack shell.run already fails closed: job-worker has no Docker socket mounted (apps/job_worker/src/job_worker/main.py:181)."
+  F7_runsc_under_rootless_is_broken: "gVisor issue #12575 'runsc doesn't work with rootless docker' is open (opened 2026-02-02, Docker 29.1.3, same version as the workstation). Error: 'cannot create sandbox: cannot read client sync file'. The reporter's only working config adds --ignore-cgroups and --TESTONLY-unsafe-nonroot; no maintainer has stated support; fix PR #14578 is open. gvisor.dev 'rootless' page describes the Docker/Podman rootless pattern but does not say dockerd-rootless works. A TESTONLY flag on the security sandbox is not acceptable. Conclusion: shell.run cannot move to rootless Docker today."
+  F8_host_prereqs: "Present: cgroup v2 with cpu, memory, pids delegated to the user (enough for the sandbox's nano_cpus, mem_limit, pids_limit), subuid/subgid ranges of 65536, dbus-user-session, the AppArmor rootlesskit profile (Ubuntu 24.04 restricts unprivileged user namespaces; kernel.apparmor_restrict_unprivileged_userns=1). Missing: uidmap (newuidmap), docker-ce-rootless-extras, slirp4netns or passt."
+  F9_bind_mounts_readable: "Rootless maps container users to subuids, so read-only bind mounts must be world-readable. All mounted sources (settings.toml.example, infra/*, infra/postgres/initdb/*) are 0664 or 0644 with umask 0002. No change needed. secrets/tls is absent on main; a developer who creates it must keep it readable by the caddy container user."
+  F10_separate_data_root: "A rootless daemon has its own data root (~/.local/share/docker). The 8 images (1.05 GB) and 2 named volumes (73 MB, dev Postgres and others) of the rootful daemon do not carry over. Images rebuild with --build (the scripts do). Dev database contents are lost unless dumped first."
+  F11_ci_unaffected: "GitHub-hosted runners run rootful Docker and cannot be changed; CI deselects the runsc live test already. Out of scope."
+  F12_does_not_hide_secrets: "Rootless does not close plan 204 F6: the rootless daemon belongs to the same OS user, so an agent can still docker inspect / docker exec env on running containers. Rootless removes host-root escalation, not access to the stack's own data."
+  F14_package_source: "The reference workstation runs Ubuntu's docker.io 29.1.3 (universe), with containerd 2.2.1 and docker-compose-v2 2.40.3 from Ubuntu. docker.io ships no dockerd-rootless.sh or dockerd-rootless-setuptool.sh (only check-config.sh and nuke-graph-directory.sh in /usr/share/docker.io/contrib). Ubuntu offers rootlesskit 1.1.1, uidmap, slirp4netns 1.2.1 and passt 2024-02-20 (older than the 2024-07-26 gVisor needs for passt networking; irrelevant while runsc stays rootful). docker-ce-rootless-extras exists only in Docker's own apt repository, together with docker-ce."
+  F13_stale_doc: "compose/README.md tells developers to export DOCKER_HOST=unix:///var/run/docker.sock (lines 45 and 59), which points at the rootful socket and would silently bypass a rootless setup."
+
+options_for_runsc:
+  A_two_daemons_rootful_behind_sudo:
+    what: "Rootless daemon is the default context and runs the stack. The rootful daemon stays only for runsc; the user leaves group docker, so the rootful socket answers only to 'sudo docker'. The runsc live gate is run as 'sudo -E .venv/bin/python -m pytest tests/security/test_agent_shell_live_docker.py' (or with DOCKER_HOST pointed at the root socket under sudo)."
+    gain: "F1 closed: reaching root needs the human's sudo password. The live gate stays runnable on the workstation, with a human act per run."
+    cost: "Two daemons on one host (only one runs the stack). One more line in COMMANDS.md. The gate can no longer be run by an agent alone in test mode on."
+  B_rootless_only_gate_moves_off_workstation:
+    what: "Rootful Docker is removed from the workstation. The runsc live gate runs only on a staging or dedicated host that is not a developer machine."
+    gain: "Simplest workstation. F1 closed."
+    cost: "No staging host exists in the repo today, so the required gate has nowhere to run until one does; that is a gap in a security gate, worse than F1 for the product."
+  C_wait_for_gvisor:
+    what: "Rootless now for the stack (as A); revisit when #12575 is fixed upstream and runsc runs under rootless Docker without TESTONLY flags."
+    note: "Not an alternative to A, a follow-up to it. Tracked in 196 parked backlog with the issue link."
+  recommendation: "A, with C as a parked follow-up."
+  decision: "C (user 2026-12-15). runsc moves to rootless Docker only when gVisor supports it without TESTONLY flags; the condition is the trigger below. Until then the interim is option A (Q4 answered (ii), 2026-12-15): rootless stack now, rootful daemon kept behind sudo for runsc only."
+
+trigger_for_C:
+  signals_propose: "Status on 2026-12-15: issue #12575 open, fix PR #14578 'Resolve runsc binary path early to fix rootless Docker' open and unmerged (last activity 2026-11-07), latest release release-20261207.4. A signal is PR #14578 merged or #12575 closed as fixed, then the first gVisor release tag that contains the merge commit. Read-only checks: 'gh api repos/gvisor/gvisor/pulls/14578 --jq .merged', 'gh api repos/gvisor/gvisor/issues/12575 --jq .state', 'gh api repos/gvisor/gvisor/compare/<merge_sha>...<release_tag> --jq .status' (behind or identical means the release holds the fix). A signal only proposes the switch."
+  test_decides: "On one dev machine with rootless Docker: install the candidate runsc release, register it in ~/.config/docker/daemon.json with no TESTONLY flag and no --ignore-cgroups, then all of: (1) 'docker run --rm --runtime=runsc hello-world' succeeds; (2) tests/security/test_agent_shell_live_docker.py passes; (3) a DockerSandboxRunner run proves the lockdown holds: no network, read-only root, user 65534, and the mem_limit, pids_limit and nano_cpus limits are enforced (a fork bomb stops at 64 pids, an allocation over 256m is killed). --ignore-cgroups would silently drop the limits, so (3) is required, not optional. Only when all three pass does C go ahead."
+  watching: "Either a manual check of the two gh commands at each monthly maintenance pass, or a scheduled agent run that executes them and reports a change. Entry with both links in _devel/196_parked_backlog.yaml."
+
+proposal:
+  P0_decisions: "D1: option C (decided 2026-12-15), option A as interim until trigger_for_C passes (Q4, decided 2026-12-15). D2: scope is all developer machines (decided 2026-12-15); production has no deployment in the repo yet (195 M2) and CI is out of scope (F11). D3: dev data may be discarded; the rootless stack starts from the seed SQL (decided 2026-12-15)."
+  P1_host_setup_human: "Done by the developer, needs sudo, not by an agent. Remove the rootful stack's dev data (docker compose down -v); no dump (D3, F10). Install uidmap and slirp4netns, and the rootless tooling per Q5 (F14). Run dockerd-rootless-setuptool.sh install; systemctl --user enable --now docker; loginctl enable-linger. Set net.ipv4.ip_unprivileged_port_start=80 in /etc/sysctl.d (F4). 'docker context use rootless'."
+  P2_measure: "In AGENT_TEST_MODE on, against the rootless daemon, never on shared data: build and bring up each compose combination the repo documents (base; --profile full; --profile with-mocks; base + dev-fast; base + dev-fast + dev-overlay; base + dev-secure), run the 'Before every push' local gates and the e2e scenario suite the CI runs. Record every failure with its log line in this plan. Expected only F5; anything else is a finding, not a fix."
+  P3_repo_changes: "Only what P2 proves broken, one file at a time: compose/README.md drops the rootful DOCKER_HOST advice and documents the rootless context and the two host settings (F4, F13); docs/operations/gvisor_runsc_provisioning.md gets a 'rootless workstations' section with D1 and the #12575 status (F7); docs/agents/COMMANDS.md:61 says how the runsc live gate runs under D1; opensearch memlock only if P2 confirms F5. No code change in libs/ or apps/: DockerSandboxRunner uses docker.from_env(), which follows DOCKER_HOST and the active context."
+  P4_close_the_gate_human: "With option A: 'sudo gpasswd -d <user> docker', log out and in, verify 'docker -H unix:///var/run/docker.sock info' fails without sudo and the runsc live gate passes with sudo. With option B: stop and disable the rootful docker.service and docker.socket."
+  P5_wrap_up: "Prune the rootful daemon's old images and build cache under sudo if no longer needed (human). Park C in _devel/196_parked_backlog.yaml. Lessons entry if any AI error occurred."
+  not_in_scope: "Hiding a running stack's environment from an agent (F12, plan 204 not_in_scope). Podman as a replacement (its runsc support has the same rootless question). CI runners (F11). Production hosts."
+
+seven_answers:
+  defect_proven: "F1, read on the reference workstation 2026-12-15: the developer's user is in group docker and the socket is root:docker 0660, so 'docker run -v /:/host' gives root without a password. No misuse was observed (F2); the defect is the missing human gate, not an incident."
+  who_is_harmed: "The developer and the company. An agent, including one steered by injected text from a fetched web page, an issue or a PR, can become root on the workstation silently: read every user's files, install persistence, change /etc/docker/daemon.json (for example re-register 'runsc' as runc). The sudo password, the only human gate, is skipped."
+  what_it_moves: "On the workstation: the default daemon (rootful to rootless), 8 images rebuilt, 2 named volumes recreated (F10), group membership. In the repo, on main 1d68607: 2 lines in compose/README.md, one section in docs/operations/gvisor_runsc_provisioning.md, one line in docs/agents/COMMANDS.md, and opensearch ulimits in compose/docker-compose.yml only if P2 confirms F5. Zero lines in libs/ or apps/. CI: no change. Sandbox: shell.run in the compose stack already fails closed and keeps doing so; the live runsc gate keeps running under D1 option A, with sudo."
+  wrong_tie: "None. It changes who can reach root, not what any code decides. The runsc invariant is kept: option A keeps runsc on a rootful daemon; no TESTONLY flag is used (F7)."
+  fix_of_a_fix: "No."
+  worth_it: "Repo cost is a few doc lines. Host cost is one setup per developer (about 30 minutes) and a sudo prompt for each run of the runsc live gate. Gain: no passwordless root for any agent process. Cases made unknown: none; the gate stays runnable."
+  proven_for_every_case: "Not yet: P2 runs every documented compose combination under rootless before any doc or compose line changes. Only F4 and F6/F7 are established; F5 is expected but unverified. Anything P2 finds broken is listed here, and a fix is proposed per case."
+
+open_questions:
+  Q1_runsc_option: "Answered 2026-12-15: C."
+  Q2_dev_data: "Answered 2026-12-15: all dev data may be discarded."
+  Q3_other_developers: "Answered 2026-12-15: all dev machines; the compose/README text is the rule."
+  Q5_package_source: "(i) Move every dev machine from Ubuntu docker.io to Docker's apt repository (docker-ce, docker-ce-cli, containerd.io, docker-compose-plugin, docker-buildx-plugin, docker-ce-rootless-extras): Docker's documented rootless route, extras matched to the engine version, one setup text for all machines; the rootful docker-ce daemon keeps runsc. (ii) Keep docker.io and add dockerd-rootless.sh and the setup tool by hand from the moby v29.1.3 source, with Ubuntu's rootlesskit 1.1.1: no repository change, but a hand-copied script per machine and a rootlesskit two major versions behind what Docker ships. Recommended: (i)."
+  Q4_interim_until_trigger: "Answered 2026-12-15: (ii). Until the trigger passes: (i) wait entirely, rootful stays and F1 stays open; (ii) rootless stack now, rootful kept behind sudo for the runsc gate only (option A as interim); (iii) rootless only now, the runsc live gate cannot run on dev machines until the trigger (option B as interim)."
+
+sources:
+  - "gVisor fix PR #14578: https://github.com/gvisor/gvisor/pull/14578 (open, unmerged on 2026-12-15)"
+  - "gVisor issue #12575, runsc doesn't work with rootless docker: https://github.com/google/gvisor/issues/12575 (open on 2026-12-15)"
+  - "gVisor rootless guide: https://gvisor.dev/docs/user_guide/rootless/"
+  - "gVisor install guide: https://gvisor.dev/docs/user_guide/install/"
+  - "Docker rootless troubleshooting (AppArmor on Ubuntu 24.04, port and storage limits): https://docs.docker.com/engine/security/rootless/troubleshoot/"
+  - "Docker rootless tips: https://docs.docker.com/engine/security/rootless/tips/"
