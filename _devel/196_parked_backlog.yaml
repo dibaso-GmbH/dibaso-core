@@ -85,8 +85,9 @@ items:
 
   clearance_cost_2026_12_14:
     source: "Plan 199 C2d_cost (pointer, the design and numbers live there)."
-    open: "One transaction per MCP tool call; the day table of the AI disclosures; an upper bound on the extract's period; the second security-context resolution in the MCP wrapper."
-    when_pulled: "The database runs on another host or a tool call's latency is measured as a problem (transaction); an extract over 5 s on a real installation (day table, after measuring a partial index on event_type)."
+    open: "C2d P0, the seven RLS settings in one statement (parked 2026-12-14, not a priority under plan 195: about 0.3 ms per request on the single-host stack); one transaction per MCP tool call; the day table of the AI disclosures; an upper bound on the extract's period; the second security-context resolution in the MCP wrapper."
+    when_pulled: "P0: when libs/dibaso_common/db/rls.py is next changed, or the database runs on another host. The database runs on another host or a tool call's latency is measured as a problem (transaction); an extract over 5 s on a real installation (day table, after measuring a partial index on event_type)."
+    Q13_partition_audit_log: "Plan 199 C2d Q13 (partition audit.event_log by month for retention), tied to plan 195 M2 on 2026-12-14: decided as part of M2, at the latest before the plan 198 pilot holds real data. Plan 199 C10's payload store keeps its own retention through monthly keys and does not wait for it."
 
   from_closed_plans:
     source: "Plans archived 2026-12-09 by plan 195 priorities; their open rest is listed here."
