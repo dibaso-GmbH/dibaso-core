@@ -23,7 +23,7 @@
     "@sveltejs/adapter-node": "^6.0.7",
     "@sveltejs/kit": "^3.5.2",
     "@tanstack/svelte-query": "^6.4.10",
-    "ag-grid-community": "^35.0.0",
+    "ag-grid-community": "^37.0.0",
     "svelte": "^5.60.2",
     "zod": "^4.6.7"
   },
