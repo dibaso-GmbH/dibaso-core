@@ -13,7 +13,7 @@ dependencies = [
   "dibaso-enterprise-core-client>=0.1.0",
   "sqlalchemy>=2.0",
   "alembic>=1.13",
-  "psycopg[binary]>=3.2",
+  "psycopg[binary]>=3.3.10",
   "dibaso-collaboration>=0.1.0",
   "dibaso-workflows>=0.1.0",
   # local: dibaso-common (installed from ../libs in Dockerfile / workspace)
