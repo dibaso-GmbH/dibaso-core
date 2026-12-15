@@ -10,7 +10,7 @@ test.describe('party-bank-accounts — promoted extension renders (de-DE)', () =
 
     await page.goto('/e/customer/list');
 
-    const firstRow = page.locator('.ag-center-cols-container .ag-row').first();
+    const firstRow = page.locator('.dibaso-grid .ag-row').first();
     const hasRow = await firstRow
       .waitFor({ state: 'visible', timeout: 5000 })
       .then(() => true)
