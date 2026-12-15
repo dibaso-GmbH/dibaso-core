@@ -470,7 +470,7 @@ requires-dist = [
     { name = "dibaso-common", editable = "libs/dibaso_common" },
     { name = "dibaso-enterprise-core-client", editable = "libs/dibaso_enterprise_core_client" },
     { name = "dibaso-examples", editable = "libs/dibaso_examples" },
-    { name = "fastapi", specifier = ">=0.167.0" },
+    { name = "fastapi", specifier = ">=0.168.0" },
     { name = "httpx", specifier = ">=0.27" },
     { name = "msgspec", specifier = ">=0.19" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.56.0" },
@@ -539,7 +539,7 @@ requires-dist = [
     { name = "asyncpg", specifier = ">=0.30" },
     { name = "dibaso-query-contracts", editable = "libs/dibaso_query_contracts" },
     { name = "dibaso-rust-bindings", editable = "libs/dibaso_rust_bindings" },
-    { name = "fastapi", specifier = ">=0.167.0" },
+    { name = "fastapi", specifier = ">=0.168.0" },
     { name = "httpx", specifier = ">=0.27" },
     { name = "opentelemetry-api", specifier = ">=1.26" },
     { name = "opentelemetry-exporter-otlp", specifier = ">=1.26" },
@@ -581,7 +581,7 @@ requires-dist = [
     { name = "dibaso-query-introspection", editable = "libs/dibaso_query_introspection" },
     { name = "dibaso-workflows", editable = "libs/dibaso_workflows" },
     { name = "docker", specifier = ">=7.0" },
-    { name = "fastapi", specifier = ">=0.167.0" },
+    { name = "fastapi", specifier = ">=0.168.0" },
     { name = "opentelemetry-api", specifier = ">=1.20" },
     { name = "opentelemetry-sdk", specifier = ">=1.20" },
     { name = "packaging", specifier = ">=24.0" },
@@ -619,7 +619,7 @@ requires-dist = [
     { name = "dibaso-enterprise-core-client", editable = "libs/dibaso_enterprise_core_client" },
     { name = "dibaso-examples", editable = "libs/dibaso_examples" },
     { name = "dibaso-workflows", editable = "libs/dibaso_workflows" },
-    { name = "fastapi", specifier = ">=0.167.0" },
+    { name = "fastapi", specifier = ">=0.168.0" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.3.10" },
     { name = "sqlalchemy", specifier = ">=2.0" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.56.0" },
@@ -638,7 +638,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "dibaso-common", editable = "libs/dibaso_common" },
-    { name = "fastapi", specifier = ">=0.167.0" },
+    { name = "fastapi", specifier = ">=0.168.0" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.56.0" },
 ]
 
@@ -664,7 +664,7 @@ requires-dist = [
     { name = "dibaso-composition", editable = "libs/dibaso_composition" },
     { name = "dibaso-party", editable = "libs/dibaso_party" },
     { name = "dibaso-workflows", editable = "libs/dibaso_workflows" },
-    { name = "fastapi", specifier = ">=0.167.0" },
+    { name = "fastapi", specifier = ">=0.168.0" },
     { name = "httpx", specifier = ">=0.29.0" },
     { name = "pydantic", specifier = ">=2.7" },
 ]
@@ -718,7 +718,7 @@ requires-dist = [
     { name = "dibaso-common", editable = "libs/dibaso_common" },
     { name = "dibaso-enterprise-core-client", editable = "libs/dibaso_enterprise_core_client" },
     { name = "dibaso-enterprise-core-contracts", editable = "libs/dibaso_enterprise_core_contracts" },
-    { name = "fastapi", specifier = ">=0.167.0" },
+    { name = "fastapi", specifier = ">=0.168.0" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.56.0" },
 ]
 
@@ -741,7 +741,7 @@ requires-dist = [
     { name = "asyncpg", specifier = ">=0.29" },
     { name = "dibaso-common", editable = "libs/dibaso_common" },
     { name = "dibaso-enterprise-core-contracts", editable = "libs/dibaso_enterprise_core_contracts" },
-    { name = "fastapi", specifier = ">=0.167.0" },
+    { name = "fastapi", specifier = ">=0.168.0" },
     { name = "httpx", specifier = ">=0.27" },
     { name = "pydantic", specifier = ">=2.6" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.56.0" },
@@ -779,7 +779,7 @@ requires-dist = [
     { name = "dibaso-rust-bindings", marker = "extra == 'rust'", editable = "libs/dibaso_rust_bindings" },
     { name = "dibaso-ui-runtime", editable = "libs/dibaso_ui_runtime" },
     { name = "dibaso-workflows", editable = "libs/dibaso_workflows" },
-    { name = "fastapi", specifier = ">=0.167.0" },
+    { name = "fastapi", specifier = ">=0.168.0" },
     { name = "pydantic", specifier = ">=2.8" },
     { name = "sqlalchemy", specifier = ">=2.0" },
 ]
@@ -812,7 +812,7 @@ requires-dist = [
     { name = "dibaso-einvoice", editable = "libs/dibaso_einvoice" },
     { name = "dibaso-examples", editable = "libs/dibaso_examples" },
     { name = "dibaso-workflows", editable = "libs/dibaso_workflows" },
-    { name = "fastapi", specifier = ">=0.167.0" },
+    { name = "fastapi", specifier = ">=0.168.0" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.56.0" },
 ]
 
@@ -926,7 +926,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "asyncpg", specifier = ">=0.29.0" },
-    { name = "fastapi", specifier = ">=0.167.0" },
+    { name = "fastapi", specifier = ">=0.168.0" },
     { name = "tenacity", specifier = ">=9.0.0" },
     { name = "testcontainers", specifier = ">=4.7.1" },
 ]
@@ -950,7 +950,7 @@ requires-dist = [
     { name = "cel-python", specifier = ">=0.1.5" },
     { name = "dibaso-collaboration", editable = "libs/dibaso_collaboration" },
     { name = "dibaso-common", editable = "libs/dibaso_common" },
-    { name = "fastapi", specifier = ">=0.167.0" },
+    { name = "fastapi", specifier = ">=0.168.0" },
     { name = "pydantic", specifier = ">=2.7" },
 ]
 
@@ -997,7 +997,7 @@ wheels = [
 
 [[package]]
 name = "fastapi"
-version = "0.167.0"
+version = "0.168.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "annotated-doc" },
@@ -1008,9 +1008,9 @@ dependencies = [
     { name = "typing-extensions" },
     { name = "typing-inspection" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/49/30/9373e95567a79f52586378b4465414ff3bd0459345e96040df6ae83552f2/fastapi-0.167.0.tar.gz", hash = "sha256:824ab1a0aaed21e2bfea98c9e4b77e673d5d75a26e7e2d61c599319b822cd432", size = 563190, upload-time = "2026-12-10T18:07:19.052Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/55/bd/f8baf322449c82a5482d7a14255fead0ce1f8466e7c609f905270c8a3f2c/fastapi-0.168.0.tar.gz", hash = "sha256:7f7f382445916c61eea70106ba4929099f661c17caf63f4e1d05e8013ec4e78d", size = 565019, upload-time = "2026-12-11T22:46:17.484Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/fb/fa/540a57fbe350fd72845ba9a037643ae7d99152a8dbf62d31904a5b802d7e/fastapi-0.167.0-py3-none-any.whl", hash = "sha256:22199e232db1f211319e78da9a3eaea1ed18e1060d9c712d194f430a86cf68da", size = 161793, upload-time = "2026-12-10T18:07:17.745Z" },
+    { url = "https://files.pythonhosted.org/packages/cb/0a/9fed16b3e438813648fab616ec85298f2b2293c6dc2fd489a3d31c7186b4/fastapi-0.168.0-py3-none-any.whl", hash = "sha256:9f16e57ab409c564c4e344bc40630150a37777f68166e83cac170ec23617bc98", size = 162023, upload-time = "2026-12-11T22:46:15.92Z" },
 ]
 
 [[package]]
