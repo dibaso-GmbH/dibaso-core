@@ -1,0 +1,103 @@
+# 207 — Dependabot major updates #136, #137, #138, #140: review and merge order
+#
+# Trigger: user 2026-12-15, "review all prs and create a merge plan". These four are every open PR on
+# the repository after that day's housekeeping (done_2026_12_15 below).
+#
+# Method: a read-only review by an AI session on main 0c78bf2 (CI green), covering the diff of each PR,
+# the log of every failing CI job, the ag-grid-community 37.0.0 tarball from npm (searched, not run),
+# the AG Grid upgrade guides for 36 and 37, the GitHub advisory database and PyPI. No PR was changed and
+# nothing was built.
+
+status: IN_PROGRESS
+created: 2026-12-15
+decision: "User 2026-12-15: 'approved, you may close them'. Plan approved as proposed (D1 a, D2 a, D3 a, D4 b); the agent closes #137, #138 and #140 (D5)."
+serves: maintenance
+parent_plan: _devel/195_mission_realignment.yaml
+related: _devel/196_parked_backlog.yaml
+
+summary: "Plan 195 M4 (Dependabot): every open dependency PR gets a decision, and main keeps every check green. One PR can be merged after a test-selector change (#136). Three should not be merged now (#137, #138, #140)."
+
+findings:
+  F1_pr136_ag_grid_37:
+    change: "ag-grid-community ^35.0.0 to ^37.0.0 in packages/dibaso-grid and apps/ui_shell, plus the lockfile: adds ag-stack 37.0.0 and moves ag-charts-types 13.1.0 to 15.0.0. Mergeable, every PR check green."
+    api_surface: "Our only use is in packages/dibaso-grid/src/GridRenderer.svelte: ModuleRegistry.registerModules([AllCommunityModule]), createGrid, setGridOption for rowData, quickFilterText and columnDefs, with theme 'legacy'. Two type imports (GridApi, GridOptions, ColDef). apps/ui_shell/src/lib/styles.css imports styles/ag-grid.css and styles/ag-theme-quartz.css. Neither upgrade guide removes any of these. Both CSS files are in the 37.0.0 tarball."
+    local_run_2026_12_15: "Under Node 22: svelte-check 0 errors (7 warnings, none ag-grid related), 48/48 component tests, vite build OK. No rendered grid was observed."
+    break: "The 36 guide, section 'DOM Structure', replaced the separate header, body and pinned containers with a single one. In the 37.0.0 tarball the classes ag-center-cols-container and ag-pinned-left-cols-container occur 0 times, in dist and in styles. They are used by tests/e2e/test_ui_select_column.py (6 selectors), tests/e2e/test_ui_delete_flow.py (3), tests/e2e/ui/ui_smoke.spec.ts (3), apps/ui_shell/tests/e2e/extension-index.spec.ts (1) and apps/ui_shell/tests/e2e/extension-approval-party-bank-accounts.spec.ts (1). The probe in .github/instructions/ui-verification.instructions.md also names .ag-center-cols-container .ag-row. Still present in 37: .ag-row, .ag-overlay-no-rows-center (tests/e2e/test_ui_grid_render.py), ag-row-container, ag-grid-scrolling-container. App code in apps/ui_shell/src and packages/ uses no affected class."
+    why_ci_is_green: "No PR check runs these specs. .github/workflows/e2e-scenarios.yml is workflow_dispatch only and has 0 runs, so how these specs behave on main is unknown too."
+    other_changes_read: "Legacy themes are deprecated in 37 and will be removed in a later major (37 guide, 'Deprecations' > 'Themes'). Migrating to the Theming API is a separate step, not needed for 37. Since 36, AllCommunityModule no longer includes ValidationModule, so dev console messages shrink to an error code and a link. In 37, legacy themes default --ag-cell-horizontal-border to none, row borders move to .ag-row, and click selection changes (a click on the only selected row deselects it, when enableClickSelection is on). The minimum TypeScript is 5.9.3; main has 6.0.3."
+  F2_pr137_typescript_7:
+    change: "typescript ^6.0.3 to 7.0.2 in apps/ui_shell, plus the lockfile."
+    ci: "Two checks fail. ci-frontend: svelte-kit sync reports 'Could not load TypeScript 7.0.2: SvelteKit needs TypeScript 7.1 or later', then svelte-check 4.7.9 crashes with TypeError reading 'newLine' (dist/src/ts6.js). scan: the gate fails because the eslint report is missing, since typescript-eslint does not run under TypeScript 7.0. Every other finding in that scan also appears in main's scan of 0c78bf2."
+    verdict: "Not mergeable with the current toolchain. Nothing in the repository can fix it; it waits for TypeScript 7.1 and for typescript-eslint and svelte-check to support it."
+  F3_pr138_types_node_26:
+    change: "@types/node ^22.10.2 to 26.6.12 in apps/ui_shell, plus the lockfile. CI green."
+    runtime: "Node 22 everywhere: .github/workflows/reusable-frontend-ci.yml, security.yml and e2e-scenarios.yml (node-version 22), and both stages of apps/ui_shell/Dockerfile (node:22-bookworm-slim)."
+    verdict: "Typings from Node 26 would let code that only exists in Node 26 pass the type check and then fail at runtime on Node 22. The type major should follow the runtime major."
+  F4_pr140_sha2_0_11:
+    change: "sha2 0.10 to 0.11 in crates/dibaso_rust_core/Cargo.toml. The lockfile moves from digest 0.10 and generic-array to digest 0.11 and hybrid-array. No other crate uses sha2 or digest."
+    ci: "Four checks fail with one cause. rust-bindings, ci-python lint-and-tests, integration-docker and lint-imports all stop at E0277: Array<u8, ...> does not implement LowerHex. It occurs at crates/dibaso_rust_core/src/canonical.rs:13 (etag_sha256) and src/lib.rs:104 (address_hash), both format!(\"{:x}\", Sha256::digest(...))."
+    stakes: "address_hash is stored (mdm.location, UNIQUE(tenant_id, address_hash)) and used for master-data lookups, and the etag guards UI edits. A fix must keep the lower-case hex bytes identical. Existing tests pin both against Python hashlib: tests/unit/test_rust_bindings_parity.py test_etag_matches_pure_python_reference, test_rust_etag_keeps_python_number_text, and test_python_fallback_matches_rust, which compares the full normalisation result (address_hash included) on 3000 fuzzed contacts."
+    advisories: "osv-scanner on main (security.yml, all lockfiles including Cargo.lock) reports no advisory for sha2 0.10.9 or any other crate. cargo-deny in CI checks bans, licenses and sources, not advisories."
+  F5_no_pr_for_these:
+    orjson: "orjson 3.13.0 (uv.lock and scripts/security/requirements.txt, required by libs/dibaso_common as orjson>=3.10) has 4 GitHub advisories published 2026-12-08 to 2026-12-10 (GHSA-8w9h-qcf8-jg86, GHSA-gxwc-9pfr-x84p, GHSA-xx49-6mph-j9xm, GHSA-x24x-6cph-g679), all for versions up to 3.13.0. PyPI has no newer release; 3.13.0 is from 2026-10-07. Nothing to merge yet. Dependabot should open a security update when a fixed version is released."
+    glob: "glob 7.2.3 (GHSA-c6wh-w8c3-cv3g, medium, fixed in 14.0.6) comes in only through @microsoft/eslint-formatter-sarif 3.1.0, a dev dependency used to write the CI scan report: it pulls in eslint 8.57.1, then file-entry-cache, flat-cache, rimraf 3 and glob 7. The advisory is about absolute ignore patterns under a path that contains braces. No PR covers it."
+    node_22_eol: "Node 22 reaches end of life on 2027-04-30. Moving the runtime to Node 24 (CI, Dockerfile, @types/node 24) is a separate maintenance item."
+
+decisions_needed:
+  D1_pr136:
+    options:
+      a: "Merge after a test-selector change: run the e2e baseline on main, then push the selector change for the 37 DOM onto the #136 branch (S3). Recommended."
+      b: "Stay on ag-grid 35: ignore 36 and above in Dependabot. Legacy themes stay deprecated, and every later upgrade needs the same selector change."
+      c: "Merge as it is. Not recommended: the five specs and the agent probe in F1 would find no rows."
+  D2_pr137:
+    options:
+      a: "Ignore typescript 7.0.x in .github/dependabot.yml. Dependabot proposes 7.1 when it is released, and CI shows whether the toolchain supports it. Recommended."
+      b: "Ignore every typescript major and come back to it by hand."
+  D3_pr138:
+    options:
+      a: "Ignore @types/node major updates, so the types stay on 22 like the runtime. The move to 24 comes with the runtime (F5 node_22_eol). Recommended."
+      b: "Merge #138. Not recommended (F3)."
+  D4_pr140:
+    options:
+      a: "Fix: one shared function in dibaso_rust_core that hex-encodes a SHA-256 digest, used at both call sites (about 5 lines). The existing parity tests prove the bytes stay identical."
+      b: "Ignore sha2 0.11.x until an advisory affects 0.10 or another crate needs digest 0.11. Recommended, under AGENTS.md rule 6: 0.10.9 has no defect and no advisory (seven_answers_D4a)."
+  D5_closing: "Closing a Dependabot PR makes Dependabot delete its branch. Under AGENTS.md rule 0, the user closes #137, #138 and #140 (and #136 under D1 b), or confirms that the agent may. After S1 merges, check whether Dependabot has already closed them."
+
+merge_plan:
+  S1_dependabot_ignores: "One small PR on .github/dependabot.yml with the ignore entries chosen in D2, D3 and D4 (D4 b only), together with this plan: typescript versions 7.0.x (npm x-range), @types/node update-types version-update:semver-major, sha2 versions 0.11.* (Cargo wildcard). The docs give each package manager's own range syntax but show no Cargo example, so after the merge, check the next Dependabot run for a config error. The file header points here for the reasons. Local check: the YAML parses. Merge when CI is green."
+  S2_close_superseded: "Per D5, the user closes #137, #138 and #140, or Dependabot does after S1."
+  S3_pr136:
+    baseline: "Start the local stack (./scripts/dev_fast_up.sh, demo data only) on main with ag-grid 35. Run corepack pnpm ui:dom and .venv/bin/python tests/e2e/run_scenarios.py, and record which specs pass. A spec that already fails on main is listed here, not fixed in this step."
+    observe: "Check out the #136 branch and rebuild the UI. On one grid page, record the 37 DOM (row container and the pinned select column) with a Playwright DOM dump and a screenshot."
+    change: "Replace the selectors from F1 with ones taken from the observed 37 DOM, in the five spec files and the probe line of ui-verification.instructions.md. Leave the LESSONS_LEARNED.md entries untouched (append-only). Rerun the same suites: every spec that passed in the baseline must pass again, with a screenshot of a populated grid."
+    push: "One commit on the #136 branch, no force push (Dependabot then stops rebasing it). Run the local pre-push gates (docs/agents/COMMANDS.md). Merge when CI is green, then prune the Docker builds of this step."
+  S4_after: "Fast-forward main, run scripts/check_lockfiles.py and uv lock --check, and confirm main CI is green. Set this plan to DONE with what was merged and closed. Add F5 glob and node_22_eol to plan 196, or to 195 M4 if the user schedules them."
+  order_reason: "S1 first: it stops the three PRs that will not merge from being rebased and re-run. S3 alone touches code and needs the stack. #136 shares no file with the other three PRs, so the order between S1 and S3 does not matter for conflicts."
+
+seven_answers_S3:
+  defect_proven: "Read on the 37.0.0 tarball. ag-center-cols-container and ag-pinned-left-cols-container occur 0 times there, and 14 selectors in five spec files plus the agent probe use them (F1)."
+  who_is_harmed: "The e2e specs: with .catch(() => 0) they count 0 rows and fail, or they wait for a locator that never appears. An agent that follows ui-verification.instructions.md reads an empty grid on a populated page and reports a UI defect that is not there."
+  what_it_moves: "14 selector lines in tests/e2e/test_ui_select_column.py, tests/e2e/test_ui_delete_flow.py, tests/e2e/ui/ui_smoke.spec.ts, apps/ui_shell/tests/e2e/extension-index.spec.ts and apps/ui_shell/tests/e2e/extension-approval-party-bank-accounts.spec.ts, plus one line in .github/instructions/ui-verification.instructions.md. No app or package code. tests/e2e/test_ui_grid_render.py and docs/agents/skills/ui_rendering_verification.md use .ag-row, which 37 keeps. Whether a row with a pinned column is still counted twice is to be observed in S3, not assumed."
+  wrong_tie: "None. Selectors come from the observed DOM, not from the guide's text."
+  fix_of_a_fix: "No."
+  worth_it: "About 15 lines and one local e2e run against a deprecated-theme line we cannot stay on for long. The baseline also gives the first record of these specs ever running."
+  proven_for_every_case: "Only for the specs that pass in the S3 baseline. A spec that fails on main stays as it is and is listed."
+
+seven_answers_D4a:
+  defect_proven: "No defect in behaviour: sha2 0.10.9 hashes correctly and has no advisory (F4). The only failure is that #140 does not compile."
+  who_is_harmed: "Nobody today."
+  what_it_moves: "2 call sites (canonical.rs:13, lib.rs:104). Output is byte-identical and pinned by 3 existing tests (F4 stakes)."
+  wrong_tie: "None, if the parity tests pass."
+  fix_of_a_fix: "No."
+  worth_it: "It costs little and keeps the crate on the current RustCrypto line, but it fixes nothing. Under rule 6 that means no fix now; the trigger to reopen is an advisory on 0.10 or a dependency that needs digest 0.11."
+  proven_for_every_case: "Yes for the bytes, through the parity tests, if built."
+
+done_2026_12_15:
+  merged: "#148 (plan), #149 (plans 202, 204, 205, 206 as PROPOSED), Dependabot minor and patch groups #134, #135, #139, #141, #142, and #143 (uvicorn), #144 (psycopg) after Dependabot rebased them. #150 (SECURITY.md: Dependabot watches uv) was merged separately."
+  checked: "On main 9ab3cb8: scripts/check_lockfiles.py OK, uv lock --check OK. Main CI on 0c78bf2: ci and security green."
+
+sources:
+  - "AG Grid, Upgrading to AG Grid 36: https://www.ag-grid.com/javascript-data-grid/upgrading-to-ag-grid-36/ (read 2026-12-15)"
+  - "AG Grid, Upgrading to AG Grid 37: https://www.ag-grid.com/javascript-data-grid/upgrading-to-ag-grid-37/ (read 2026-12-15)"
+  - "GitHub advisories GHSA-8w9h-qcf8-jg86, GHSA-gxwc-9pfr-x84p, GHSA-xx49-6mph-j9xm, GHSA-x24x-6cph-g679 (orjson) and GHSA-c6wh-w8c3-cv3g (glob), read through the GitHub API 2026-12-15"
+  - "Node.js release schedule: Node 22 end of life 2027-04-30"
