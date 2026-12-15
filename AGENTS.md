@@ -19,6 +19,7 @@ Never delete anything on GitHub or the remote: repositories, branches, tags, rel
 4. **Anti-looping:** at most 2 retries, each with a different approach, then `TASK_FAILED: [reason]`. Finish with `TASK_COMPLETED: [summary]`.
 5. **UI honesty:** no UI claim without DOM/screenshot evidence; otherwise say "I have not observed the rendered DOM. Verification is incomplete."
 6. **Prove before improving:** no fix, refactor, new rule, guardrail or follow-up plan before its plan item holds the seven answers below.
+7. **Adversarial review:** no merge and no "done" before reviewer sub-agents have tried to break the change (section 7).
 
 ## 6. Prove an improvement is real and worth it — before making it
 Business data (names, addresses, invoices, master data) was entered by many people over years with no common procedure, and this code by many sessions. Patterns exist, and none holds everywhere: a match, a key or a check will never be 100% right. It must be complete, traceable and correctable. A rule that puts some cases right and others wrong is worse than a gap that is listed.
@@ -34,6 +35,16 @@ Before proposing or building a change to existing behaviour (matching and normal
 7. **Is it proven for every case it decides?** A pattern that usually holds, a heuristic, a score or a threshold proposes; only what the data states, or what the code does, decides. A case the evidence does not prove keeps its result or goes to review, and is listed.
 
 No code before the item holds the seven answers. When they say no, the item is closed as "no fix" with its reason: a result, not a failure.
+
+## 7. Adversarial review — before a change counts as done
+Before an agent merges a PR, or reports a change or a plan as done, reviewer sub-agents try to break it. A working rule for agents, not a product process. Skip it for intermediate edits, throwaway prototypes, slices of a whole already reviewed, or when the user says so; say that it was skipped.
+- **Minimal context:** a reviewer gets where the change is (branch, diff or plan file) and its objective, nothing of the author's reasoning, so it does not inherit the author's assumptions.
+- **Reviewers by risk:** docs, tests or a plan: a catch-all reviewer; a plan also gets a claims reviewer that checks every statement about code or behaviour against file:line. Code: correctness, simplification and catch-all. Code over 200 non-test lines, or touching tenants/RLS, auth, approvals, admission, the sandbox, AI clearance, grants, secrets or CI/release workflows: also security and tests.
+- **Evidence only:** a finding cites file:line and states what happens, the consequence and the fix. A finding without evidence, or against the repo's precedent (check with grep), is dropped; a check at an untrusted boundary is never "redundant".
+- **Revert check:** the regression test of a bug fix runs with the production hunks reverted, in a separate worktree; a test that still passes proves nothing and blocks the merge. Execution follows `AGENT_TEST_MODE`; when it cannot run, say so.
+- **Settling:** the author applies clear findings and argues the rest with the reviewer. A finding is rejected only when the reviewer agrees; after three exchanges it goes to the user as disputed. A failed reviewer is rerun once, then reported as not run. Reviewers read and run tests; they write only in their own worktree.
+- **Rounds:** after applying findings, the gates run again and a new round starts with fresh context, until reviewers only repeat or nitpick.
+- **Report:** in the PR description or the hand-back: reviewers run and not run (why), findings fixed, rejected (why) and disputed.
 
 ## Coding rules
 - **Minimal code, senior style** (`docs/agents/skills/senior_minimal_code.md`, every change). The least code that does the job: no helper used once, no option no caller passes, no branch for a case that does not occur, one shared function instead of a repeated one. No comment inside the code - the header is the only one. Leave each touched file smaller: drop dead code, unused imports and redundant docstrings, and fix any bug noticed in it.
