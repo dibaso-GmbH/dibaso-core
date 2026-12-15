@@ -41,6 +41,17 @@ for the full discipline and how to format an entry.
 
 ## Entries
 
+### 2026-12-15 — Plan 206 counts taken by eye or from a sub-agent without a re-check
+
+- **Author:** AI session (plan 206, practices from gVisor), caught by the claims reviewer of the new rule 7.
+- **Task:** compare gVisor's repository practices with this repo and write the findings as a plan.
+- **Artifact(s):** [_devel/206_gvisor_practices.yaml](_devel/206_gvisor_practices.yaml).
+- **What was wrong:** four statements were false: "the last 60 merged PRs (#74 to #147)" (the range holds 67) with a type mix counted by eye that matched neither set; "4 of 13 admission rules have no parity fixture" (3; one fixture does trigger EXT_NO_E2E_SCENARIOS); "8 silent weakenings" beside a list of 10; "secret scanning is off" (it was switched on later the same day). A line range pointed at a docstring.
+- **Why it happened:** numbers were read off a listing instead of queried, a sub-agent's count was copied without opening the test, and a setting read in the morning was stated as current.
+- **Impact if shipped:** a public plan with wrong evidence for a decision; C4 would have asked for a fixture that exists.
+- **What will be done better next time:** every count in a plan comes from a command whose result is quoted, a sub-agent's figure is re-read before it is stated, and a repository setting carries the time it was read.
+- **Repo guardrails added:** the claims reviewer in [AGENTS.md](AGENTS.md) section 7.
+
 ### 2026-12-10 — Explained a masking policy by a screen effect no code has
 
 - **Author:** AI session (plan 199, AI data clearance)
