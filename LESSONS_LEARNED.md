@@ -48,7 +48,7 @@ for the full discipline and how to format an entry.
 - **Artifact(s):** the loaders below `apps/ui_shell/src/routes/(app)/` (`e/[entity]/*`, `reports/[reportKey]`, `workflow-runs/[id]`), [apps/ui_shell/Caddyfile](apps/ui_shell/Caddyfile), [apps/ui_shell/tests/component/loader-params.test.ts](apps/ui_shell/tests/component/loader-params.test.ts).
 - **What was wrong:** the loaders copied the template paths of the server loaders, for example `/v1/ui/data/${entity}/list`. SvelteKit decodes each route param, so a link with `..%2F` and `%3F` gave a param with `../` and `?`. The browser then resolved the dot segments, and the loader sent its POST to another API path, also to agent-api through the proxy.
 - **Why it happened:** the session checked that each client loader called the same path as the server loader for normal keys. It did not check a param with path characters, and it did not use the precedent of `+layout.ts`, which encodes its param.
-- **Impact if shipped:** a link that makes the browser of a user send a write with the identity of that user, for example the approval of a workflow task.
+- **Impact if shipped:** a link that makes the browser of a user send a write with the identity of that user, for example the approval of a workflow task. The server loaders on main have the same flaw toward core-api, and pull request 165 removes them.
 - **What will be done better next time:** when code puts a value from a URL into another URL, encode it with `encodeURIComponent`, and test it with a value that holds `../` and `?`. Also test each proxy between the browser and the API: the first fix encoded the params, and a second reviewer measured that Caddy decodes `%2F` and resolves the dot segments before it forwards.
 - **Repo guardrails added:** `apps/ui_shell/tests/component/loader-params.test.ts`, which fails for a loader that does not encode its param. The `(api)` snippet of `apps/ui_shell/Caddyfile` refuses `%2F` and `%5C` in an API path, and `tests/integration/test_ui_shell_image.py` fails without that rule.
 
@@ -58,19 +58,19 @@ for the full discipline and how to format an entry.
 - **Task:** give the reason of each human task: the false terms of the gateway conditions that the engine examined.
 - **Artifact(s):** [libs/dibaso_workflows/src/dibaso_workflows/measure.py](libs/dibaso_workflows/src/dibaso_workflows/measure.py), [tests/unit/test_workflow_measure.py](tests/unit/test_workflow_measure.py), [_devel/213_clerk_work_with_no_clerk.yaml](_devel/213_clerk_work_with_no_clerk.yaml) (`G1_measure_function`).
 - **What was wrong:** the measure evaluated the conditions on the context at the end of the run. Each round found a case where that context was not the context of the decision: a rewind or a manual retry (round 1), a robot override and a gateway with 2 in-edges (round 2), and a task with 2 in-edges before the gateway, which the engine starts when only 1 predecessor is done (round 3). In each case the measure stated a false term as a fact.
-- **Why it happened:** the session wrote the guards from the gateway node and its edges. It did not read `compute_ready_tasks` (`runtime.py:68-94`), which decides when a node starts and so which outputs exist at the decision.
+- **Why it happened:** the session wrote the guards from the gateway node and its edges. It did not read `compute_ready_tasks` (`libs/dibaso_workflows/src/dibaso_workflows/runtime.py:68-95`), which decides when a node starts and so which outputs exist at the decision.
 - **Impact if shipped:** a reason that names a check that the engine never made false, in the measure that decides which checks move to a gate.
 - **What will be done better next time:** before code replays a decision of the engine, read the function that decides when each input of that decision exists, and give "unknown" for each case that it does not prove. Test each guard with a case that fails without it.
 - **Repo guardrails added:** the unit cases of `test_the_measure_gives_a_reason_only_where_it_has_the_context_of_the_decision`, one for each guard.
 
-### 2026-12-24 — A port to a new formatter narrowed a key check of the log redaction
+### 2026-12-24 — A new Python formatter narrowed a key check of the log redaction
 
 - **Author:** AI session (plan 208 step S1), caught by a reviewer of rule 7 in round 3.
-- **Task:** move the Python log formatter to the optional Rust accelerator with the same output.
+- **Task:** add a Python log formatter with the same output as the Rust formatter, so that the Rust accelerator becomes optional.
 - **Artifact(s):** [libs/dibaso_common/src/dibaso_common/observability/redaction.py](libs/dibaso_common/src/dibaso_common/observability/redaction.py), [tests/unit/test_observability_redaction.py](tests/unit/test_observability_redaction.py).
-- **What was wrong:** the new check masked a value only when its key was a `str` with a sensitive name. Main compared `str(key)`, so a key of another type with a sensitive text, for example a `str` Enum, lost its mask.
+- **What was wrong:** the new check masked a value only when its key was a `str` with a sensitive name. Main compared `str(key)`, so a key that is not a `str` but whose `str()` is a sensitive name, for example `PurePath('password')`, lost its mask.
 - **Why it happened:** the session simplified the check for the types that the Rust path accepts, and did not test a key that is not a `str`.
-- **Impact if shipped:** a secret in a log line, for each caller that uses an Enum or another object as a key.
+- **Impact if shipped:** a secret in a log line, for each caller that uses a key that is not a `str` but whose `str()` is a sensitive name.
 - **What will be done better next time:** when a port simplifies a security check, keep each input type of the old check, and add a test for each type that the old check handled.
 - **Repo guardrails added:** the non-str key case in `tests/unit/test_observability_redaction.py`.
 
@@ -92,7 +92,7 @@ for the full discipline and how to format an entry.
 - **Artifact(s):** `apps/ui_shell/src/routes/(app)/reports/[reportKey]/+page.ts`.
 - **What was wrong:** `git add` skipped the new loader, because the local file `.git/info/exclude` has the line `reports/`. The commit had the removal of the server loader and no new loader.
 - **Why it happened:** the session did not compare `git status` with the list of files that the step changes.
-- **Impact if shipped:** a report page with no loader, and a build of another clone that fails.
+- **Impact if shipped:** a report page with no loader, so the page gets no job data.
 - **What will be done better next time:** after `git add`, compare the staged files with the step list, and run `git check-ignore -v` for each missing file.
 - **Repo guardrails added:** none. The session found it before the push.
 
