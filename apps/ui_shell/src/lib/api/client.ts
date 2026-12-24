@@ -15,7 +15,7 @@ async function apiRequest(path: string, method = 'GET', body?: unknown) {
   });
   if (!res.ok) {
     const detail = await parse(res).catch(() => null);
-    const message = typeof detail === 'string' ? detail : (detail?.error?.message ?? `${res.status} ${res.statusText}`);
+    const message = (typeof detail === 'string' ? detail : detail?.error?.message) || `${res.status} ${res.statusText}`;
     throw Object.assign(new Error(message), { status: res.status });
   }
   return parse(res);

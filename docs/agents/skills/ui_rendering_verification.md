@@ -12,7 +12,7 @@
 If testing rendering, you MUST present one of:
 1. **Live DOM Selectors:** `count(...)` and `getBoundingClientRect().height > 0` directly on the `dibaso-ui-shell-1` container.
 2. **Visual:** A screenshot confirming layout/CSS.
-3. **Component render tests:** Run the component tests (`svelte/server`). (Partial evidence only: the app has no server render, so they do not prove the page in the browser.)
+3. **Component render tests:** Run the component tests (happy-dom, and `svelte/server` in 3 files). (Partial evidence only: the app has no server render, so they do not prove the page in the browser.)
 
 If you lack this environment, explicitly state: *"I have not observed the rendered DOM. Verification is incomplete."*
 
