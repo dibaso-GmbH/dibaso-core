@@ -1,7 +1,5 @@
 """A0 unit tests — typed CEL context (FIT-GAP-02). No eval/exec."""
 
-from __future__ import annotations
-
 import pytest
 from dibaso_common.errors import AppError
 from dibaso_workflows.runtime import evaluate_cel
@@ -32,7 +30,6 @@ def test_nested_node_output_path():
 
 def test_list_and_map_values_preserve_type():
     ctx = {"picks": [3, 5, 2], "meta": {"shelf_empty": False}}
-    # sum() over a typed list
     assert bool(evaluate_cel("picks[0] + picks[1] + picks[2] >= 10", ctx)) is True
     assert bool(evaluate_cel("meta.shelf_empty == false", ctx)) is True
 
