@@ -172,6 +172,13 @@ decisions:
       b: "The edge Caddy of infra/caddy. Then dev-fast and Playwright need that service, and port 4173 goes."
       c: "core-api serves the files. Then agent-api calls need CORS or a second proxy."
     recommended: "a. It keeps the service name and the port for each stack and each test."
+  D8_bearer_path:
+    question: "Which parts of item B0a does the fix hold?"
+    options:
+      a: "(1) and (2): the backchannel option and the audience mapper of dibaso-local."
+      b: "(1), (2) and (3): also a 503 error code when Keycloak cannot be reached."
+      c: "(2) only, with KEYCLOAK_URL set to a URL that the browser and the containers both reach. No compose file has such a URL today."
+    recommended: "b. Without (3), an outage of Keycloak shows as an internal error of the API."
 
 not_taken:
   token_in_the_browser: "PKCE in the browser with the token in JavaScript. The user decided against it on 2026-12-21."
@@ -232,6 +239,24 @@ steps:
         - "Possible failure 2: the token has no audience dibaso-local, because the realm has no audience mapper (F7). A possible fix adds the mapper to dibaso-local."
         - "Each failure is a defect of the bearer path on main. Its fix gets its own item with the seven answers, before the other steps of part B."
       done_when: "A named stack and a recorded command give a 200 response with a bearer token, with the audience check on."
+      result_2026_12_24:
+        - "Stop point of B0: the bearer path fails on main, with 2 defects. Each later step of part B waits for item B0a."
+        - "Stack: the images of main (3b15240) in dev-fast, in a separate compose project with new volumes and the env file of .env.example. core-api, agent-api and mcp-server run with DIBASO_AUTH_MODE=keycloak. keycloak_verify_audience stays true."
+        - "Command: a password grant for the demo user of dibaso-local at http://localhost:8080/realms/dibaso/protocol/openid-connect/token, then GET http://localhost:8010/v1/session with the access token."
+        - "Defect 1 (F7, possible failure 1): the discovery document that core-api reads through KEYCLOAK_URL (http://keycloak:8080) gives the jwks_uri http://localhost:8080/realms/dibaso/protocol/openid-connect/certs. The core-api container cannot connect to it, and /v1/session gives 500 INTERNAL_UNEXPECTED, because keycloak.py:35-47 does not catch the httpx error."
+        - "Defect 2 (F7, possible failure 2): the access token has iss http://localhost:8080/realms/dibaso, azp dibaso-local and no aud claim. With the keys from the host, decode_and_verify_jwt refuses it with AUTH_INVALID_TOKEN 'Token is missing the \"aud\" claim'. With the audience check off, it accepts the token."
+        - "Measured on the same stack, with no change of code: KC_HOSTNAME_BACKCHANNEL_DYNAMIC=true on keycloak makes the discovery through http://keycloak:8080 give internal URLs for jwks_uri and the token endpoint, and the issuer stays http://localhost:8080/realms/dibaso. Then /v1/session gives 401 AUTH_INVALID_TOKEN (defect 2)."
+        - "Then an audience mapper on dibaso-local (oidc-audience-mapper, included.client.audience dibaso-local, access token only), added through the admin API of the local Keycloak, gives tokens with aud dibaso-local. Then /v1/session gives 200 with the token and 401 AUTH_MISSING_HEADER without it. agent-api accepts the same token: its route passes the token check and then fails on a table that this new database does not have."
+    B0a_bearer_path_fix:
+      scope: "Make the bearer path of main work in keycloak mode, before the other steps of part B (decision D8)."
+      seven_answers:
+        defect_proven: "Yes. 2 defects, read in a run on main (B0, result_2026_12_24): the key download fails in the container, and the tokens of dibaso-local have no audience."
+        who_is_harmed: "Each deployment that runs keycloak mode, which is each deployment that is not in dev mode: no token passes the check, so no user and no tool can call the API with a token. Part B cannot start."
+        what_does_the_fix_move: "(1) compose/docker-compose.yml, keycloak: KC_HOSTNAME_BACKCHANNEL_DYNAMIC 'true'. dev-fast and dev-secure use this service. The API then reaches the keys and the token endpoint through KEYCLOAK_URL. The browser URLs and the issuer do not change. (2) infra/keycloak/realm-export/dibaso-realm.json, client dibaso-local: an audience mapper for dibaso-local. Each access token of dibaso-local gets aud dibaso-local. The API reads aud only in keycloak.py:83-85, and guardrails.py:21-28 already requires the check. (3) Optional: keycloak.py:35-47 raises an AppError with a 503 status when Keycloak cannot be reached, so that the result is not 500 INTERNAL_UNEXPECTED. Each moved case is right: the check, the issuer and the claims do not change."
+        adds_a_wrong_tie: "No. The audience is the id of the same client, which the API already requires. The fix adds no identity source, no role and no claim that the API uses for a decision."
+        fix_of_a_fix: "No."
+        worth_it: "Yes. Without it, keycloak mode does not work at all. The cost: 1 compose line, 1 mapper of about 10 lines in the realm export, and for (3) a few lines with 1 new error code in en.json and de.json."
+        proven_for_every_case: "For dev-fast: yes, by the recorded command of B0. Not run: dev-secure and a Keycloak outside the repository. Keycloak imports the realm export only when the realm does not exist (command start-dev --import-realm, compose/docker-compose.yml). So a stack that imported the realm before gets the mapper only with a new database or a manual step, and the step list must say so."
     B1_realm:
       - "Add the client of D2 to infra/keycloak/realm-export/dibaso-realm.json, with exact redirect URIs for https://app.<domain>/api/backend/v1/auth/callback and http://localhost:4173/api/backend/v1/auth/callback, and no direct access grants. With D2 option b, the export holds a placeholder for the secret, not a value."
       - "The client gets the 3 claim mappers of dibaso-local, or the mappers move to a client scope that both clients use. It gets an audience mapper for the value of KEYCLOAK_CLIENT_ID."
