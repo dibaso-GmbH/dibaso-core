@@ -1,4 +1,4 @@
-<!-- Root layout: hydrates the SSR label bundle before the first paint, revalidates it after 5 minutes hidden, flushes i18n-miss telemetry on pagehide. -->
+<!-- Root layout: hydrates the label bundle of +layout.ts before the first paint, revalidates it after 5 minutes hidden, flushes i18n-miss telemetry on pagehide. -->
 <script lang="ts">
   import { onMount } from 'svelte';
   import { QueryClient, QueryClientProvider } from '@tanstack/svelte-query';

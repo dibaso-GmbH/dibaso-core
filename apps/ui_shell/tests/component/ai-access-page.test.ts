@@ -6,7 +6,7 @@ import { flushSync, mount, unmount } from 'svelte';
 
 import { catalog } from './_catalog';
 import { hydrateI18n } from '../../src/lib/stores/i18n';
-import { load } from '../../src/routes/(app)/ai-access/+page.server';
+import { load } from '../../src/routes/(app)/ai-access/+page';
 import Page from '../../src/routes/(app)/ai-access/+page.svelte';
 
 const fields = [
@@ -22,10 +22,11 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-it('load reads the fields from core-api', async () => {
+it('load reads the fields through the proxy', async () => {
   const fetch = vi.fn<typeof globalThis.fetch>(async () => new Response(JSON.stringify({ fields }), { headers: { 'content-type': 'application/json' } }));
-  const data = await load({ fetch, params: {}, locals: { backendAuthHeaders: {} } } as never);
-  expect(fetch.mock.calls[0][0]).toMatch(/\/v1\/ai\/clearance\/fields$/);
+  vi.stubGlobal('fetch', fetch);
+  const data = await load({} as never);
+  expect(fetch.mock.calls[0][0]).toBe('/api/backend/v1/ai/clearance/fields');
   expect(data).toEqual({ fields });
 });
 
