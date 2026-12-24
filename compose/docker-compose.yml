@@ -283,7 +283,6 @@ services:
     environment:
       DIBASO_API_BASE_URL: http://core-api:8010
       DIBASO_AGENT_API_BASE_URL: http://agent-api:8020
-      VITE_DIBASO_API_BASE_URL: https://api.dibaso.test
     depends_on:
       core-api:
         condition: service_started

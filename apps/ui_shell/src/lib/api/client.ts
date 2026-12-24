@@ -1,4 +1,4 @@
-// Browser JSON client for the same-origin /api/backend proxy; non-2xx responses throw with the backend error message.
+// Browser JSON client for the same-origin /api/backend proxy; non-2xx responses throw with the backend error message and the HTTP status.
 
 export const API_BASE = '/api/backend';
 
@@ -15,7 +15,8 @@ async function apiRequest(path: string, method = 'GET', body?: unknown) {
   });
   if (!res.ok) {
     const detail = await parse(res).catch(() => null);
-    throw new Error(typeof detail === 'string' ? detail : (detail?.error?.message ?? `${res.status} ${res.statusText}`));
+    const message = (typeof detail === 'string' ? detail : detail?.error?.message) || `${res.status} ${res.statusText}`;
+    throw Object.assign(new Error(message), { status: res.status });
   }
   return parse(res);
 }

@@ -23,11 +23,7 @@ hardcoded strings.
   `bundle_etag`. The `snapshot_id` is the tenant's resolved
   `effective_version` (see `dibaso_composition.snapshot_service` and
   `dibaso_ui_runtime.router.build_router(active_snapshot_resolver=...)`).
-- **First-paint locale, no English flash.** The server layout
-  (`+layout.server.ts`) preloads the active bundle by
-  cookie/`Accept-Language`, and `hooks.server.ts` stamps
-  `<html lang dir>` (including RTL) before hydration. The first
-  server-rendered paint must already be in the request locale.
+- **First-paint locale, no English flash.** The root `+layout.ts` (the app has no server render) reads the locale from the `dibaso_locale` cookie or `navigator.language`, sets `<html lang dir>` (including RTL) and loads the active label bundle before the first render. The first paint must already be in the request locale.
 - **Translations live in both locales.** Whenever you add a key, add it
   to **both** `en` and `de` catalogs. Untranslated keys are not a silent
   fallback — they are observable (see telemetry below).
@@ -54,8 +50,8 @@ hardcoded strings.
 ## Verification (UI is a DOM bug)
 
 - An i18n bug is a rendered-DOM bug. Confirm de-DE first paint contains
-  the German label and **does not** contain the English one via an SSR
-  DOM snapshot or a Playwright assertion — not by inspecting the API
+  the German label and **does not** contain the English one via a
+  Playwright assertion — not by inspecting the API
   JSON alone. See
   [ui_rendering_verification.md](ui_rendering_verification.md).
 

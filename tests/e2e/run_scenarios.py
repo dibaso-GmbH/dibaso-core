@@ -347,33 +347,10 @@ edges: []
     return "PASS", f"status={st}"
 
 
-@scenario("SCEN-UI-01", "UI shell SSR")
-def scen_ui_01():
-    st, h, _ = http_request(f"{UI_SHELL}/", timeout=15)
-    if st not in (200, 302, 307):
-        return "FAIL", f"status={st}"
-    return "PASS", f"status={st} ctype={h.get('content-type', '')}"
-
-
-@scenario("SCEN-UI-02", "/login renders")
-def scen_ui_02():
-    st, _, body = http_request(f"{UI_SHELL}/login", timeout=15)
-    if st != 200:
-        return "FAIL", f"status={st}"
-    size = len(body.decode("utf-8", "replace"))
-    return ("PASS", f"{size} bytes") if size >= 200 else ("FAIL", f"body too short: {size} bytes")
-
-
 @scenario("SCEN-UI-03", "UI /api/backend proxy")
 def scen_ui_03():
     st, _, body = http_request(f"{UI_SHELL}/api/backend/health", timeout=10)
     return ("PASS", "") if st == 200 else ("FAIL", f"status={st} body={body[:120]!r}")
-
-
-@scenario("SCEN-UI-04", "/workflows route")
-def scen_ui_04():
-    st = http_request(f"{UI_SHELL}/workflows", timeout=15)[0]
-    return ("PASS" if st in (200, 302, 307) else "FAIL"), f"status={st}"
 
 
 @scenario("SCEN-EXT-01", "enterprise-core-mock /health")

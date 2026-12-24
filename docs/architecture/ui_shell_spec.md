@@ -3,7 +3,7 @@
 This document defines the public framework frontend architecture introduced in v9.
 
 ## Stack
-- SvelteKit for app shell, layouts, SSR/hybrid routing
+- SvelteKit for app shell and layouts: a static build with client-side routing and no server render (plan 209)
 - TanStack Query for server state
 - AG Grid JavaScript core behind an internal Svelte wrapper
 - Custom metadata-driven card renderer

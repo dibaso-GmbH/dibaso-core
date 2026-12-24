@@ -1,12 +1,11 @@
-<!-- User settings: profile, password reset and email change via the backend, preferences (locale cookie for SSR, en-XA is the QA pseudo-locale). -->
+<!-- User settings: profile, password reset and email change via the backend, preferences (locale cookie, en-XA is the QA pseudo-locale). -->
 <script lang="ts">
-  import { onMount } from 'svelte';
-  import { apiGet, apiPost } from '#lib/api/client.ts';
+  import { apiPost } from '#lib/api/client.ts';
   import { t, setLocale } from '#lib/stores/i18n.ts';
 
   let { data } = $props();
 
-  let settings = $state(data.settings);
+  const { settings } = data;
   let saving = $state(false);
   let message = $state('');
   let error = $state(data.error ?? '');
@@ -16,23 +15,6 @@
   let ui_density = $state(settings?.preferences?.ui_density ?? 'comfortable');
   let notification_prefs = $state(JSON.stringify(settings?.preferences?.notification_prefs ?? {}, null, 2));
   let new_email = $state('');
-
-  onMount(async () => {
-    if (settings) return;
-    try {
-      const fresh = await apiGet('/v1/me/settings');
-      if (fresh && typeof fresh === 'object') {
-        settings = fresh as typeof settings;
-        locale_code = settings?.preferences?.locale_code ?? locale_code;
-        timezone = settings?.preferences?.timezone ?? timezone;
-        ui_density = settings?.preferences?.ui_density ?? ui_density;
-        notification_prefs = JSON.stringify(settings?.preferences?.notification_prefs ?? {}, null, 2);
-        error = '';
-      }
-    } catch (e) {
-      if (!error) error = e instanceof Error ? e.message : $t('page.settings.error.load');
-    }
-  });
 
   async function savePreferences() {
     saving = true;

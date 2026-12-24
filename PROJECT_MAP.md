@@ -481,7 +481,6 @@ Auto-generated AST-derived index of every Python module. Run
 - **`check_markdown_links.py`** — Exit 1 on relative markdown links that point to missing files.
 - **`check_no_hardcoded_strings.py`** — Grep guard (plan 120 P5, 152 P3): English text in user-facing Svelte files that bypasses t(...).
 - **`check_router_prefixes.py`** — Fail CI on two APIRouter(prefix=...) declarations with the same prefix under apps/ and libs/.
-- **`check_ui_dom.py`** — Live-stack SSR probe: fetch UI pages and count data-testid attributes on real elements (html.parser).
 - **`compute_extension_checksums.py`** — Set (or with --check verify) artifacts.migrations[].checksum = sha256:<hex> of each SQL file in every
 - **`generate_project_map.py`** — Rewrite PROJECT_MAP.md: every Python module with its docstring's first line or its first top-level names.
 - **`generate_query_catalog.py`** — Compile the query catalog from SQLAlchemy metadata and query specs into an extension snapshot.
@@ -608,7 +607,6 @@ Auto-generated AST-derived index of every Python module. Run
 - **`test_rls_isolation.py`** — Tenant isolation under RLS, connected as the non-superuser ``dibaso_app``.
 - **`test_robot_call_callback.py`** — Integration test for plan 170 I1 — robot_call callback resume + safety.
 - **`test_session_api.py`** — /v1/session reflects the dev-auth principal, tenancy, roles and scopes.
-- **`test_ssr_trace_propagation.py`** — Defines: test_backend_ts_forwards_request_headers
 - **`test_standard_suite_runner.py`** — Integration tests for the standard suite runner.
 - **`test_street_alias_proposals.py`** — AI street-alias proposals for unresolved locations and the steward review that stores them (plan 192 P6).
 - **`test_tenant_snapshot_service.py`** — Integration tests for the per-tenant snapshot service (plan 165 G5 + D2).
@@ -621,6 +619,7 @@ Auto-generated AST-derived index of every Python module. Run
 - **`test_ui_runtime_fk_discovery.py`** — Integration tests for fk_discovery against the live mdm schema.
 - **`test_ui_runtime_omnibar_db.py`** — OmnibarService against Postgres: a resolver that fails in SQL must not break the others.
 - **`test_ui_runtime_prefs_db.py`** — Integration tests for PreferencesService sparse-override semantics.
+- **`test_ui_shell_image.py`** — The ui-shell image (plan 209 A5): its Caddy proxy and its static files, against a stub upstream.
 - **`test_vllm_openai_mock.py`** — Defines: test_openai_sdk_can_talk_to_vllm_mock
 - **`test_workflow_approval_resume.py`** — Integration tests for plan 170 A0 — gateway-aware materialization, the
 - **`test_workflow_loop_accumulation.py`** — Integration test for plan 170 I2 — loop gateway state accumulation.

@@ -1,5 +1,5 @@
 # End-to-end scenarios, manual runs only (plan 181 P0-S1): boots dev-fast with the vLLM mock provider, runs
-# tests/e2e/run_scenarios.py and the UI DOM probes, uploads last_run.json and the Playwright report.
+# tests/e2e/run_scenarios.py and the Playwright DOM suite of tests/e2e/ui against the static ui-shell, uploads last_run.json and the Playwright report.
 # Chromium runs as the CI user; Playwright target URLs come only from playwright.config.ts, never from PR input.
 name: e2e-scenarios
 
@@ -86,40 +86,34 @@ jobs:
           path: tests/e2e/last_run.json
           if-no-files-found: warn
 
-      - name: Curl-based DOM probe
-        if: success()
-        continue-on-error: true
-        run: .venv/bin/python scripts/check_ui_dom.py
-
       - name: Set up Node 22
-        if: success()
+        if: ${{ !cancelled() }}
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
         with:
           node-version: "22"
 
       - name: Install pnpm
-        if: success()
+        if: ${{ !cancelled() }}
         run: corepack enable
 
       - name: Install pnpm deps
-        if: success()
+        if: ${{ !cancelled() }}
         run: pnpm install --frozen-lockfile
 
       - name: Install Playwright Chromium
-        if: success()
+        if: ${{ !cancelled() }}
         id: pw_install
         continue-on-error: true
         run: pnpm --filter @dibaso/ui-shell exec playwright install --with-deps chromium
 
       - name: Fallback to system google-chrome if Playwright install failed
-        if: steps.pw_install.outcome == 'failure'
+        if: ${{ !cancelled() && steps.pw_install.outcome == 'failure' }}
         run: |
           sudo apt-get update -y && sudo apt-get install -y google-chrome-stable || true
           echo "DIBASO_PW_CHANNEL=chrome" >> "$GITHUB_ENV"
 
       - name: Run Playwright DOM suite
-        if: success()
-        continue-on-error: true
+        if: ${{ !cancelled() }}
         env:
           DIBASO_SKIP_ENSURE: "1"
         run: pnpm exec playwright test --config playwright.config.ts

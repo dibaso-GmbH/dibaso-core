@@ -6,8 +6,6 @@ services:
 
   ui-shell:
     ports: ["127.0.0.1:4173:4173"]
-    environment:
-      VITE_DIBASO_API_BASE_URL: http://localhost:8010
 
   core-api-migrator:
     # Seed extension-owned demo data after migrations so the fully merged

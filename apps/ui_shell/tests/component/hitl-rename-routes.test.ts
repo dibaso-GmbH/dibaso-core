@@ -9,7 +9,6 @@ import ApprovalDrawer from '#lib/components/ApprovalDrawer.svelte';
 import { hydrateI18n } from '#lib/stores/i18n.ts';
 import RenameDialog from '#lib/ui/RenameDialog.svelte';
 import TaskPage from '../../src/routes/(app)/tasks/[taskId]/+page.svelte';
-import { GET as agentProxy } from '../../src/routes/api/backend/agent/[...path]/+server';
 
 const json = (body: unknown) =>
   new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } });
@@ -46,13 +45,6 @@ afterEach(() => {
 });
 
 describe('BUG-12 HITL routes', () => {
-  it('agent proxy forwards to agent-api', async () => {
-    const fetch = vi.fn<typeof globalThis.fetch>(async () => json([]));
-    const url = new URL('http://ui.test/api/backend/agent/v1/examples/master-data/hitl/pending');
-    await agentProxy({ fetch, url, params: { path: 'v1/examples/master-data/hitl/pending' }, request: new Request(url), locals: {} } as never);
-    expect(fetch.mock.calls[0][0]).toMatch(/:8020\/v1\/examples\/master-data\/hitl\/pending$/);
-  });
-
   it('ApprovalDrawer lists and approves through agent-api', async () => {
     const fetch = stubFetch((url) =>
       url.endsWith('/pending')

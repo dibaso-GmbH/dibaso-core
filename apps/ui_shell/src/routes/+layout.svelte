@@ -1,19 +1,16 @@
-<!-- Root layout: hydrates the SSR label bundle before the first paint, revalidates it after 5 minutes hidden, flushes i18n-miss telemetry on pagehide. -->
+<!-- Root layout: revalidates the label bundle of +layout.ts after 5 minutes hidden, flushes i18n-miss telemetry on pagehide. -->
 <script lang="ts">
   import { onMount } from 'svelte';
   import { QueryClient, QueryClientProvider } from '@tanstack/svelte-query';
   import ServiceAvailabilityBanner from '#lib/components/ServiceAvailabilityBanner.svelte';
   import { flush as flushI18nMiss } from '#lib/i18n/missTelemetry.ts';
-  import { hydrateI18n, locale, setLocale } from '#lib/stores/i18n.ts';
+  import { locale, setLocale } from '#lib/stores/i18n.ts';
   import { fetchServiceAvailability } from '#lib/stores/serviceAvailability.ts';
   import '#lib/styles.css';
 
-  let { data, children } = $props();
+  let { children } = $props();
 
   const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, gcTime: 300_000, refetchOnWindowFocus: false } } });
-
-  // svelte-ignore state_referenced_locally
-  hydrateI18n(data);
 
   onMount(() => {
     fetchServiceAvailability();

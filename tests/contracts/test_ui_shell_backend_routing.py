@@ -17,9 +17,9 @@ def targets():
 @pytest.mark.parametrize(
     ("file", "route"),
     [
-        (f"{UI}/routes/(app)/workflows/+page.server.ts", "core-api GET /v1/workflows"),
+        (f"{UI}/routes/(app)/workflows/+page.ts", "core-api GET /v1/workflows"),
         (
-            f"{UI}/routes/(app)/workflow-runs/[id]/+page.server.ts",
+            f"{UI}/routes/(app)/workflow-runs/[id]/+page.ts",
             "core-api GET /v1/workflow-runs/{run_id}",
         ),
         (f"{UI}/lib/stores/serviceAvailability.ts", "core-api GET /diagnostics/services"),

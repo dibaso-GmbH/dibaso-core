@@ -12,7 +12,7 @@
 If testing rendering, you MUST present one of:
 1. **Live DOM Selectors:** `count(...)` and `getBoundingClientRect().height > 0` directly on the `dibaso-ui-shell-1` container.
 2. **Visual:** A screenshot confirming layout/CSS.
-3. **SSR Probes:** Run component SSR tests or `scripts/check_ui_dom.py`. (Partial evidence only, does not prove client hydration).
+3. **Component render tests:** Run the component tests (happy-dom, and `svelte/server` in 3 files). (Partial evidence only: the app has no server render, so they do not prove the page in the browser.)
 
 If you lack this environment, explicitly state: *"I have not observed the rendered DOM. Verification is incomplete."*
 
@@ -34,11 +34,11 @@ stronger before claiming verification.
 | Claim type                                        | Sufficient evidence                                | Insufficient (do not accept) |
 |---------------------------------------------------|----------------------------------------------------|------------------------------|
 | Grid populated with ≥ N rows                      | Playwright `.ag-row` count assertion + screenshot  | API JSON row count; HTTP 200 |
-| Shell renders mode toggle / dialog opens          | SSR DOM probe (curl + selector) **or** Playwright  | Component unit test only     |
+| Shell renders mode toggle / dialog opens          | Playwright (`tests/e2e/ui/testids.spec.ts`)        | Component unit test only     |
 | Specific column visible in grid header            | Playwright `[col-id="…"]` selector OR DOM probe    | View JSON column array       |
-| Localised label appears (en/de)                   | SSR-render test with `locale=` prop + body match   | i18n.ts unit-test only       |
+| Localised label appears (en/de)                   | Component render with `locale=` prop + body match  | i18n.ts unit-test only       |
 | Dialog interactive failure renders error testid   | happy-dom mount + fetch stub + selector            | SSR render alone             |
-| Empty-state copy renders                          | curl + HTMLParser probe OR Playwright              | Backend `204 No Content`     |
+| Empty-state copy renders                          | Playwright                                         | Backend `204 No Content`     |
 | Hover/focus visual change                         | Playwright screenshot diff                         | CSS source review            |
 | Auth-gated page redirects unauthenticated user    | Playwright with cleared cookies                    | Route registration check     |
 | Form posts payload X on submit                    | Playwright form interaction + network mock         | Component code review        |

@@ -94,7 +94,7 @@ Starts the foundation services required for core development:
 | `core-api` | Main backend API |
 | `agent-api` | Agent/AI workflow API |
 | `mcp-server` | MCP (Model Context Protocol) server |
-| `ui-shell` | SvelteKit dynamic UI shell |
+| `ui-shell` | Static SvelteKit UI shell, served by Caddy with the `/api/backend` proxy |
 
 ### Full stack (`--profile full`)
 

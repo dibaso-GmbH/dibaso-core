@@ -27,6 +27,13 @@ function bannerText() {
 }
 
 describe('ServiceAvailabilityBanner', () => {
+  it('reads service diagnostics through the proxy', async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>(async () => new Response('{"services":{}}', { headers: { 'content-type': 'application/json' } }));
+    vi.stubGlobal('fetch', fetch);
+    await fetchServiceAvailability();
+    expect(fetch.mock.calls[0][0]).toBe('/api/backend/diagnostics/services');
+  });
+
   it('shows nothing when the diagnostics fetch fails', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 502 })));
     await fetchServiceAvailability();

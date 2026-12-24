@@ -34,9 +34,9 @@ All backend services emit and forward correlation headers:
 
 The `RequestContextMiddleware` binds these to a `RequestContext` contextvar on each request, making them available to logging, metrics, audit, and trace emission.
 
-### SSR Propagation
+### UI shell
 
-The SvelteKit UI shell generates `x-request-id` at the SSR boundary if the inbound request doesn't carry one. Both `x-request-id` and `traceparent` are forwarded to all backend API calls and echoed back to the browser.
+The UI shell has no server render (plan 209). The browser calls the backends through the Caddy proxy of the ui-shell image, which adds no `x-request-id` and no `traceparent`. The `RequestContextMiddleware` of each backend makes an `x-request-id` for a request that has none.
 
 ## Structured Logging
 

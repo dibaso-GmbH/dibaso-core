@@ -1,4 +1,4 @@
-// i18n store: SSR hydration, placeholder interpolation, raw-key fallback and locale switching via /v1/ui/labels?scope=active.
+// i18n store: hydration, placeholder interpolation, raw-key fallback and locale switching via /v1/ui/labels?scope=active.
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { get } from 'svelte/store';

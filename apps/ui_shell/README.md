@@ -4,7 +4,7 @@
 **Last reviewed:** 2026-12-08
 
 ## Purpose
-`ui_shell` is the public SvelteKit application shell that demonstrates the metadata-driven list/card UI model, omnibar behavior, session bootstrap, and dynamic routes for dibaso.
+`ui_shell` is the public SvelteKit application shell that demonstrates the metadata-driven list/card UI model, omnibar behavior, locale and label bootstrap in the browser, and dynamic routes for dibaso.
 
 ## Responsibilities
 - render list and card routes from backend metadata
@@ -44,9 +44,7 @@ All three consume `/v1/collab/*` endpoints from `core_api`. Only `NotificationCe
   `t()` translator with a namespaced key (`owner.surface.element`).
   `scripts/check_no_hardcoded_strings.py` and
   `apps/ui_shell/tests/e2e/i18n-coverage.spec.ts` fail on raw text.
-- **First-paint locale, no English flash.** The server layout preloads the
-  active label bundle and `hooks.server.ts` stamps `<html lang dir>` (including
-  RTL) before hydration.
+- **First-paint locale, no English flash.** The root `+layout.ts` (the app has no server render) reads the locale from the `dibaso_locale` cookie or `navigator.language`, sets `<html lang dir>` (including RTL) and loads the active label bundle before the first render.
 - **Snapshot-scoped, owned bundles.** Labels are delivered from
   `/v1/ui/labels/{locale}?scope=active`; framework keys and extension keys are
   owned by their respective catalogs and never cross over.
@@ -58,9 +56,9 @@ All three consume `/v1/collab/*` endpoints from `core_api`. Only `NotificationCe
 
 ## Key endpoints
 - Browser-facing routes under `/`.
-- `/api/backend/*` proxies to core-api (`DIBASO_API_BASE_URL`, default `http://core-api:8010`), query string included.
+- `/api/backend/*` proxies to core-api (`DIBASO_API_BASE_URL`, default `http://core-api:8010`), query string included. Each base URL holds only scheme, host and port.
 - `/api/backend/agent/*` proxies to agent-api (`DIBASO_AGENT_API_BASE_URL`, default `http://agent-api:8020`), used for the HITL approval queue.
-- Both proxies and the server loads use `src/lib/server/backend.ts`, which forwards only the identity and correlation headers.
+- The image is static files and a Caddy proxy (`Caddyfile`): it sets the upstream host as the Host header, removes the Cookie and Accept-Language request headers and the CORS response headers, limits a request body to 512 KiB, refuses a write from another origin, and refuses `%2F` or `%5C` in the path of an API request with 400.
 - Browser code calls the proxies through `src/lib/api/client.ts` (`apiGet`, `apiPost`, `apiDelete`).
 
 ## Depends on

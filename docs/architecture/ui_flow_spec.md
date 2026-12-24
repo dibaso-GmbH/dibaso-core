@@ -46,22 +46,19 @@ The UI depends on four endpoint families:
 **Trigger:** any authenticated app route.
 
 **SvelteKit files:**
-- `src/routes/+layout.server.ts`
-- `src/routes/(app)/+layout.server.ts`
+- `src/routes/+layout.ts`
 - `src/routes/(app)/+layout.svelte`
 
 **Sequence:**
-1. Browser requests route.
-2. SvelteKit validates session.
-3. SvelteKit calls `GET /v1/session`.
-4. Backend returns principal + tenant + roles + feature flags.
-5. App shell renders omnibar + drawers + navigation.
+1. Browser requests route. The ui-shell image sends the static `index.html`.
+2. `src/routes/+layout.ts` reads the locale (`dibaso_locale` cookie, else `navigator.language`) and loads `GET /v1/ui/labels/<locale>?scope=active` through `/api/backend`.
+3. App shell renders omnibar + drawers + navigation. The UI makes no session call. Plan 209 part B adds the login.
 
 ## Flow 1 — List page load
 
 **Route:** `/e/customer/list`
 
-**Server bootstrap calls:**
+**Loader calls (browser):**
 - `GET /v1/ui/entities/customer/schema`
 - `GET /v1/ui/views/customer/default/list`
 - `GET /v1/ui/role-profiles/customer/default`
@@ -71,7 +68,7 @@ The UI depends on four endpoint families:
 - `POST /v1/ui/data/customer/list`
 
 **Notes:**
-- Metadata is loaded server-side for first paint.
+- The page loader loads the metadata in the browser before the page renders.
 - Row data is managed client-side via TanStack Query.
 - Personalization state is persisted through `PUT /v1/ui/preferences/customer/default`.
 
@@ -79,14 +76,12 @@ The UI depends on four endpoint families:
 
 **Route:** `/e/customer/<id>`
 
-**Server bootstrap calls:**
+**Loader calls (browser):**
 - `GET /v1/ui/entities/customer/schema`
 - `GET /v1/ui/views/customer/default/card`
-- `GET /v1/ui/role-profiles/customer/default`
-- `GET /v1/ui/preferences/customer/default`
 - `GET /v1/ui/data/customer/<id>`
 
-**Result:** SvelteKit SSR renders the shell and the initial card payload.
+**Result:** The browser renders the shell and the initial card payload. The app has no server render (plan 209).
 
 ## Flow 3 — Omnibar resolve
 

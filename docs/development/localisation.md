@@ -147,9 +147,9 @@ When adding a new error code:
 The SvelteKit UI shell renders the user's locale at first paint with no English
 flash, and surfaces missing translations as a production signal:
 
-- **First-paint locale.** `+layout.server.ts` fetches the active label bundle
-  (`/v1/ui/labels/{locale}?scope=active`) by cookie/`Accept-Language`, and
-  `hooks.server.ts` stamps `<html lang dir>` (including RTL) before hydration.
+- **First-paint locale.** The root `+layout.ts` fetches the active label bundle
+  (`/v1/ui/labels/{locale}?scope=active`) for the `dibaso_locale` cookie or
+  `navigator.language`, and sets `<html lang dir>` (including RTL) before the first render.
 - **Active-snapshot bundle.** `scope=active` returns the full merged catalog
   (framework + every activated extension) plus a `snapshot_id` / `bundle_etag`
   and an `X-Dibaso-Snapshot` header. When a per-tenant snapshot resolver is
