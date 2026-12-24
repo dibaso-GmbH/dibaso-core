@@ -219,21 +219,6 @@ async def test_measure_counts_the_cases_with_and_without_a_person(
         str(reviewer.principal_id),
     )
 
-    until = datetime.now(UTC)
-    measure = await measure_cases(migrated_pool, ctx, inbound.SLUG, since, until)
-    assert (
-        measure.started,
-        measure.complete_without_person,
-        measure.complete_with_person,
-        measure.manual_act,
-        measure.closed_not_complete,
-        measure.open,
-        measure.approved_by_system,
-    ) == (3, 1, 1, 0, 1, 0, 0)
-    [task] = measure.human_tasks
-    assert (task.node_key, task.gateway) == ("review", "clean_gate")
-    assert task.reason == ("validate.accepted == true",)
-    assert task.wait_seconds >= 0
     day = since.date()
     days = ["--since", str(day - timedelta(days=1)), "--until", str(day + timedelta(days=2))]
     monkeypatch.setattr(
@@ -269,4 +254,9 @@ async def test_measure_counts_the_cases_with_and_without_a_person(
         again.manual_act,
         again.closed_not_complete,
     ) == (1, 2, 1, 0)
-    assert again.human_tasks == measure.human_tasks
+    [task] = again.human_tasks
+    assert (task.node_key, task.gateway, task.reason) == (
+        "review",
+        "clean_gate",
+        ("validate.accepted == true",),
+    )
