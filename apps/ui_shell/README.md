@@ -56,9 +56,9 @@ All three consume `/v1/collab/*` endpoints from `core_api`. Only `NotificationCe
 
 ## Key endpoints
 - Browser-facing routes under `/`.
-- `/api/backend/*` proxies to core-api (`DIBASO_API_BASE_URL`, default `http://core-api:8010`), query string included.
+- `/api/backend/*` proxies to core-api (`DIBASO_API_BASE_URL`, default `http://core-api:8010`), query string included. Each base URL holds only scheme, host and port.
 - `/api/backend/agent/*` proxies to agent-api (`DIBASO_AGENT_API_BASE_URL`, default `http://agent-api:8020`), used for the HITL approval queue.
-- The image is static files and a Caddy proxy (`Caddyfile`): it sets the upstream host as the Host header, removes the Cookie and Accept-Language request headers and the CORS response headers, limits a request body to 512 KiB, and refuses a write from another origin.
+- The image is static files and a Caddy proxy (`Caddyfile`): it sets the upstream host as the Host header, removes the Cookie and Accept-Language request headers and the CORS response headers, limits a request body to 512 KiB, refuses a write from another origin, and refuses `%2F` or `%5C` in the path of an API request with 400.
 - Browser code calls the proxies through `src/lib/api/client.ts` (`apiGet`, `apiPost`, `apiDelete`).
 
 ## Depends on

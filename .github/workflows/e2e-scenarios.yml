@@ -114,7 +114,6 @@ jobs:
 
       - name: Run Playwright DOM suite
         if: ${{ !cancelled() }}
-        continue-on-error: true
         env:
           DIBASO_SKIP_ENSURE: "1"
         run: pnpm exec playwright test --config playwright.config.ts

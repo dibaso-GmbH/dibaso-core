@@ -23,4 +23,4 @@ USER 10001:10001
 HEALTHCHECK --interval=5s --timeout=3s --start-period=10s --retries=5 \
   CMD ["wget", "-q", "--spider", "http://127.0.0.1:4173/"]
 EXPOSE 4173
-CMD ["sh", "-c", "export DIBASO_API_BASE_URL=\"${DIBASO_API_BASE_URL:-http://core-api:8010}\" DIBASO_AGENT_API_BASE_URL=\"${DIBASO_AGENT_API_BASE_URL:-http://agent-api:8020}\" && exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile"]
+CMD ["sh", "-c", "export DIBASO_API_BASE_URL=\"${DIBASO_API_BASE_URL:-http://core-api:8010}\" DIBASO_AGENT_API_BASE_URL=\"${DIBASO_AGENT_API_BASE_URL:-http://agent-api:8020}\" && exec caddy run --config /etc/caddy/Caddyfile"]

@@ -1,4 +1,4 @@
-// Active locale and label bundle (GET /v1/ui/labels/{locale}?scope=active, hydrated from SSR) behind the $t translator; misses are reported to i18n-miss telemetry; setLocale with an unchanged locale and ETag is a no-op.
+// Active locale and label bundle (GET /v1/ui/labels/{locale}?scope=active, loaded by the root +layout.ts) behind the $t translator; misses are reported to i18n-miss telemetry; setLocale with an unchanged locale and ETag is a no-op.
 
 import { derived, get, writable } from 'svelte/store';
 import { apiGet } from '#lib/api/client.ts';

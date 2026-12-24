@@ -145,6 +145,7 @@ def test_a_large_body_and_a_foreign_origin_are_refused(ui):
         ui.post("/api/backend/v1/x", headers={"Origin": "http://evil.example"}).status_code == 403
     )
     assert ui.post("/api/backend/v1/x", headers={"Origin": own}).status_code == 200
+    assert ui.get("/api/backend/v1/x", headers={"Origin": "http://evil.example"}).status_code == 200
     behind_tls = {"Host": "app.example", "Origin": "https://app.example"}
     assert ui.post("/api/backend/v1/x", headers=behind_tls).status_code == 200
 
@@ -157,7 +158,8 @@ def test_pages_get_the_fallback_and_assets_do_not(ui):
     for path in ("/_app/missing.js", "/_app/missing", "/api/other", "/missing.png"):
         assert ui.get(path).status_code == 404, path
     assert "immutable" not in ui.get("/_app/immutable/missing.js").headers.get("cache-control", "")
-    asset = re.search(r'/_app/immutable/[^"]+\.js', ui.get("/").text).group(0)
+    assets = re.findall(r'/_app/immutable/[^"]+\.js', ui.get("/").text)
+    asset = max(assets, key=lambda path: len(ui.get(path).content))
     response = ui.get(asset, headers={"Accept-Encoding": "gzip"})
     assert response.headers["cache-control"] == "public, max-age=31536000, immutable"
     assert response.headers["content-encoding"] == "gzip"

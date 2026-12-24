@@ -5,7 +5,7 @@
 
   let { data } = $props();
 
-  let settings = $state(data.settings);
+  const { settings } = data;
   let saving = $state(false);
   let message = $state('');
   let error = $state(data.error ?? '');

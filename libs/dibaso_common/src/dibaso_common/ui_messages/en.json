@@ -102,7 +102,6 @@
   "page.settings.error.password_reset": "Could not request password reset.",
   "page.settings.error.email_change": "Could not request email change.",
   "page.settings.error.email_status": "Could not check verification status.",
-  "page.settings.error.load": "Could not load settings.",
 
   "page.ai_access.title": "AI access",
   "page.ai_access.intro": "What an AI model may read of each field: a model on your premises and a model outside. The page shows labels, no data.",

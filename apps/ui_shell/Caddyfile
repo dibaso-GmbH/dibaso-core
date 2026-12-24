@@ -46,7 +46,7 @@
 		}
 		header @immutable Cache-Control "public, max-age=31536000, immutable"
 		header ?Cache-Control no-cache
-		encode zstd gzip
+		encode
 		file_server
 	}
 }

@@ -102,7 +102,6 @@
   "page.settings.error.password_reset": "Passwort-Zurücksetzung konnte nicht angefordert werden.",
   "page.settings.error.email_change": "E-Mail-Änderung konnte nicht angefordert werden.",
   "page.settings.error.email_status": "Bestätigungsstatus konnte nicht geprüft werden.",
-  "page.settings.error.load": "Einstellungen konnten nicht geladen werden.",
 
   "page.ai_access.title": "KI-Zugriff",
   "page.ai_access.intro": "Was ein KI-Modell von jedem Feld lesen darf: ein Modell im eigenen Haus und ein Modell außerhalb. Die Seite zeigt Kennzeichnungen, keine Daten.",
