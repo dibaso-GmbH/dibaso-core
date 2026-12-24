@@ -110,7 +110,7 @@ def select_gateway_branch(
     return fallback
 
 
-def _can_reach(compiled: CompiledWorkflow, start: str, target: str) -> bool:
+def can_reach(compiled: CompiledWorkflow, start: str, target: str) -> bool:
     seen: set[str] = set()
     stack = [start]
     while stack:
@@ -129,7 +129,7 @@ def loop_continue_exit_targets(
     """A loop gateway's (continue, exit) targets: the out-edge that leads back to it, and the one that does not."""
     continue_target = exit_target = None
     for to_node in compiled.adjacency.get(gateway_key, []):
-        if _can_reach(compiled, to_node, gateway_key):
+        if can_reach(compiled, to_node, gateway_key):
             continue_target = to_node
         else:
             exit_target = to_node
@@ -145,8 +145,8 @@ def loop_body_task_nodes(compiled: CompiledWorkflow, gateway_key: str) -> list[s
         k
         for k in compiled.topological_order
         if isinstance(compiled.nodes[k], TaskNode)
-        and _can_reach(compiled, continue_target, k)
-        and _can_reach(compiled, k, gateway_key)
+        and can_reach(compiled, continue_target, k)
+        and can_reach(compiled, k, gateway_key)
     ]
 
 
