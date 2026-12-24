@@ -46,7 +46,7 @@ def format_json_log_record(
 ) -> str:
     """The text of dibaso_rust.format_json_log_record: a payload that is not JSON is dropped, a status code outside u16 raises OverflowError, duration_ms is written as serde_json writes an f64.
 
-    Differences that no caller makes: Rust refuses a lone surrogate, a field that is not a str and a duration that is a str, drops a payload of 128 or more levels, and keeps the number text of a payload that json.dumps did not write.
+    Differences that no caller makes: Rust refuses a lone surrogate, a field that is not a str and a duration that is a str, drops a payload of 128 or more levels, and keeps the number text of a payload that json.dumps did not write, with a lower-case e and a signed exponent.
     """
     if status_code is not None:
         status_code = operator.index(status_code)

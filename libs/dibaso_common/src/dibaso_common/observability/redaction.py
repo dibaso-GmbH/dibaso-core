@@ -43,7 +43,7 @@ def _mask_text(value: str, preview: int) -> str:
 
 
 def redact_value(key: Any, value: Any, *, mode: str = "mask", preview_chars: int = 4) -> Any:
-    if isinstance(key, str) and key.lower() in SENSITIVE_KEYS:
+    if (key if isinstance(key, str) else str(key)).lower() in SENSITIVE_KEYS:
         if value is None:
             return None
         return "[REDACTED]" if mode == "drop" else _mask_text(str(value), preview_chars)

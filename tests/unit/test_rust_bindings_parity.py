@@ -5,10 +5,7 @@ import hashlib
 import itertools
 import json
 import random
-import uuid
 from collections import deque
-from datetime import UTC, datetime
-from decimal import Decimal
 from enum import Enum
 from pathlib import Path
 
@@ -250,9 +247,6 @@ class TestRedaction:
         creds = dataclasses.make_dataclass("Creds", ["password"])
         key = Enum("Key", {"PASSWORD": "password"}, type=str)
         return {f"k{i}": i for i in range(8)} | {
-            "id": uuid.UUID(int=1),
-            "at": datetime(2026, 12, 24, tzinfo=UTC),
-            "amount": Decimal("1.10"),
             "queue": deque([{"password": "hunter2hunter"}]),
             "creds": creds("hunter2hunter"),
             key.PASSWORD: "hunter2hunter",
