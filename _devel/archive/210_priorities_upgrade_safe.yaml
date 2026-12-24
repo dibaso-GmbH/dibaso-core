@@ -15,7 +15,7 @@
 # of work. 11 plans went to _devel/archive/ with this plan. Plan 196 holds their open items.
 
 status: SUPERSEDED
-superseded_2026_12_24: "_devel/213_clerk_work_with_no_clerk.yaml replaces this plan. No step of this plan was approved or committed. Plan 213 carries its rules, its table of file conflicts and its decision batches."
+superseded_2026_12_24: "_devel/213_clerk_work_with_no_clerk.yaml replaces this plan. No step of this plan was approved. Its step P0 (the archive of 11 plans) was committed for 10 of the 11 plans with steps P0 and P1 of plan 213 on 2026-12-24, because plan 198 stays in _devel/, so the state 'Not committed' below is the state of 2026-12-23. Plan 213 carries its rules, its table of file conflicts and its decision batches."
 created: 2026-12-23
 supersedes: _devel/archive/195_mission_realignment.yaml
 related:

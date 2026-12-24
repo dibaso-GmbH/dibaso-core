@@ -133,7 +133,7 @@ archived_2026_12_23:
   plans:
     plan_195:
       path: "_devel/archive/195_mission_realignment.yaml"
-      state: "IN_PROGRESS when archived. Plan 210 replaces it."
+      state: "IN_PROGRESS when archived. Plan 210 replaced it on 2026-12-23, and plan 213 replaced plan 210 on 2026-12-24."
       open:
         - "L0, the request-to-live case as a test that fails: a request in plain language becomes a live extension, and a harmful request is denied. The upgrade case is step U0 of plan 211."
         - "L1: the step hermetic_preview runs the scenarios in a disposable database. With decision U_D9 option a of plan 211, that plan builds only the database function for the upgrade gate."
@@ -176,7 +176,7 @@ archived_2026_12_23:
         - "C2d (cost of the clearance on the request path, pointer in clearance_cost_2026_12_14 above) and C2e (release scope for free-text columns)."
         - "C3b (the labels of the manifest reach the clearance and the approver) and C3c (the digest). C3b has a part result of 2026-12-10 (four_columns_result)."
         - "C4 (tokens), C5 (exposure ladder), C6 (development data), C7 (audience), C8 (egress), C9 (local and external models) and C10 (outbound record)."
-      decision_for_the_user: "R2 above is still open. Plan 210 lists it: the open phases are not scheduled, unless the user names phases that return."
+      decision_for_the_user: "R2 above is still open. Plan 213 lists it (decisions_for_the_owner.open_from_plan_196): the open phases are not scheduled, unless the user names phases that return."
       waits_for: "C3b: step U3 of plan 211, which also reads the manifest in build_plan. C6: step U5 of plan 211, which builds the business steps."
     plan_200:
       path: "_devel/archive/200_party_matching_and_self_approval.yaml"
@@ -209,7 +209,7 @@ archived_2026_12_23:
         - "P3: the measurement of rule 7 on the first 10 pull requests under it. The limit: if fewer than 3 of the 10 get a fixed finding above Nit, propose a smaller rule."
         - "C2: SECURITY.md, and private vulnerability reporting (Q2 open)."
         - "C3: fail-loud security defaults, one file for each commit (Q3 open)."
-        - "C4: enforce the synced files. Its part (a) installs opa in a CI job, so that the Rego parity test runs. Part (a) joins step U1 of plan 211, with question Q4 in batch 2 of plan 210. Q4 has 3 options: (i) run the parity test in CI and keep both rule sets, (ii) remove the Rego copy, (iii) install opa in the images."
+        - "C4: enforce the synced files. Its part (a) installs opa in a CI job, so that the Rego parity test runs. Part (a) joins step U1 of plan 211, with question Q4 in batch 2 of plan 213. Q4 has 3 options: (i) run the parity test in CI and keep both rule sets, (ii) remove the Rego copy, (iii) install opa in the images."
         - "Q5 is open: measure the call sites that run on the BYPASSRLS worker connection, to decide later if they get a mark."
       waits_for: "C3 changes the defaults of the proxy and auth settings: after part B of plan 209. C4 changes the applyTo lines and the rule table: after step S7 of plan 208."
     plan_207:
@@ -246,8 +246,6 @@ named_by_plan_213:
   stage_S4: "Plan 202, slices S1 to S3. Slice S4 of plan 202 is phase E2 of plan 198."
   measures: "A record of a later correction of a gate result, so that measure M2 of plan 213 becomes a number. Not designed."
   documents:
-    - "ROADMAP.md, 'Business content': the line that names plan 195, phase D."
-    - "docs/development/extension-authoring.md:30, which names plan 195 as the plan for the open steps."
     - "README.md, 'Where we are': the line 'policy-as-code admission (OPA/Rego)'. The code uses OPA only if the binary is on PATH, and in other cases the Python evaluator (libs/dibaso_composition/src/dibaso_composition/admission/evaluator.py:15-17, :157-160)."
   named_by_plan_211_and_absent_here:
     source: "A reviewer of plan 213, 2026-12-24. Plan 211, later_in_plan_196, names these 2 items, and this file did not hold them."
