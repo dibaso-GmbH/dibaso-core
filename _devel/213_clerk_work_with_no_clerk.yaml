@@ -380,6 +380,21 @@ steps:
     gate: "The test of G0 passes with the call of the script. This plan records the printed output of that test as the first values of stage S1."
     seven_answers: "As for G1. The step adds 1 script and changes no current behaviour."
 
+    state_2026_12_24:
+      - "Done on branch feat/213-g2-measure-script: scripts/measure_cases.py. It prints the 7 counts, and 1 line for each human task node, gateway and reason with the number of tasks and the median wait in seconds. Its options are --tenant, --slug, --since, --until (UTC days) and --database-url (default $DATABASE_URL)."
+      - "The test of G0 calls its function report with the database of the test and compares the printed lines. Local run: the e-invoice integration tests pass (9 passed)."
+    first_values_2026_12_24:
+      source: "The 3 cases of the test of G0. They are not real work (risk R10)."
+      printed:
+        - "started: 3"
+        - "complete_without_person: 1"
+        - "complete_with_person: 1"
+        - "manual_act: 0"
+        - "closed_not_complete: 1"
+        - "open: 0"
+        - "approved_by_system: 0"
+        - "human_task: node=review gateway=clean_gate reason=validate.accepted == true tasks=1 median_wait_seconds=<the time of the test run, under 20>"
+      M1: "1 of 3."
 not_scheduled:
   rule: "Plan 196 holds each item, with the step that it waits for."
   business: "The open phases of the AI data clearance (plan 199), with the exception of C8. Further processes after stage S4."

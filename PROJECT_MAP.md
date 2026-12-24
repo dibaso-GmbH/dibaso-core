@@ -488,6 +488,7 @@ Auto-generated AST-derived index of every Python module. Run
 - **`generate_readme_index.py`** — Generate README_INDEX.md (or AGENT_CHECKLIST_INDEX.md with --checklists); --check fails when it is stale.
 - **`generate_vapid_keys.py`** — Print a fresh Web Push VAPID keypair as DIBASO_WEB_PUSH_VAPID_* env lines plus the PEM private key.
 - **`import_geonames_aliases.py`** — Idempotently load GeoNames populated places and their alternate names into mdm.semantic_place(_alias).
+- **`measure_cases.py`** — Print the measure of plan 213 (M1, M3) for one tenant, workflow definition and period: counts and wait times, no row, no name and no actor.
 - **`package_release.py`** — Zip the repo into a release artifact without banned paths and inject a fresh artifact-manifest.json.
 - **`verify_artifact.py`** — Verify a release zip: required files and docs, no banned paths, manifest count, real lockfiles, compose services, v0.1.0 notes.
 - **`verify_skill_registry.py`** — Regenerate the skill registry into a temp dir; exit 1 on drift from or invalid entries in the checked-in catalogs.

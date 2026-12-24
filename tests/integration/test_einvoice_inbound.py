@@ -20,6 +20,8 @@ from dibaso_workflows.measure import measure_cases
 from dibaso_workflows.scheduler import claim_ready_tasks
 from job_worker.workflow_jobs import _WORKER_CTX, _run_task
 
+from scripts.measure_cases import report
+
 pytestmark = pytest.mark.integration
 
 XML = (
@@ -216,7 +218,8 @@ async def test_measure_counts_the_cases_with_and_without_a_person(
         str(reviewer.principal_id),
     )
 
-    measure = await measure_cases(migrated_pool, ctx, inbound.SLUG, since, datetime.now(UTC))
+    until = datetime.now(UTC)
+    measure = await measure_cases(migrated_pool, ctx, inbound.SLUG, since, until)
     assert (
         measure.started,
         measure.complete_without_person,
@@ -230,6 +233,20 @@ async def test_measure_counts_the_cases_with_and_without_a_person(
     assert (task.node_key, task.gateway) == ("review", "clean_gate")
     assert task.reason == ("validate.accepted == true",)
     assert task.wait_seconds >= 0
+    printed = (await report(migrated_pool, ctx.tenant_id, inbound.SLUG, since, until)).splitlines()
+    assert printed[:7] == [
+        "started: 3",
+        "complete_without_person: 1",
+        "complete_with_person: 1",
+        "manual_act: 0",
+        "closed_not_complete: 1",
+        "open: 0",
+        "approved_by_system: 0",
+    ]
+    assert printed[7].startswith(
+        "human_task: node=review gateway=clean_gate reason=validate.accepted == true tasks=1 "
+    )
+    assert len(printed) == 8
 
     monkeypatch.setenv("DIBASO_KOSIT_VALIDATOR_URL", validator_url)
     task_id = await migrated_pool.fetchval(
