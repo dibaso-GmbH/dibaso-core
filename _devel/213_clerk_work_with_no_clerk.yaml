@@ -331,26 +331,25 @@ steps:
   P0_plan_files:
     state: "Done in the work tree on 2026-12-24. Approved with batch 1 on the same day. Branch 1 of wave 1 commits it."
     change:
-      - "Plan 210 moved to _devel/archive/ with the status SUPERSEDED. It was never committed."
+      - "Plan 210 moved to _devel/archive/ with the status SUPERSEDED. It was not committed before 2026-12-24. Branch 1 commits it."
       - "Plan 198 moved back to _devel/. Its path changed back in ROADMAP.md, infra/kosit/README.md, the README and AGENT_CHECKLIST of dibaso_einvoice, and plan 196. README_INDEX.md was generated again."
       - "Plans 208, 209, 211 and 212 name this plan as parent_plan. Plan 212 states its new place."
       - "Plan 196 names this plan as the sequence. It holds the items of the process mining analysis and the list of the items that this plan names."
       - "G_D4: _devel/framework_port/ and _devel/migration_checklist_metrics.md are deleted. They were not tracked. README_INDEX.md was generated again."
       - "Plans 208, 209 and this plan have the status IN_PROGRESS and a record of the approval. Plans 211 and 212 stay PROPOSED, because batches 2 and 4 are open."
-    carried: "Step P0 of plan 210 (the archive of 11 plans on 2026-12-23) is also in the work tree and not committed. P0 and P1 of both plans go into the same commit."
+    carried: "Step P0 of plan 210 (the archive of 11 plans on 2026-12-23) was in the work tree and not committed. Branch 1 commits it with P0 and P1 of this plan, for 10 of the 11 plans, because plan 198 stays in _devel/."
     gate: "scripts/generate_readme_index.py with --check passes for both index files after the deletion of G_D4. scripts/check_devel_plans.py passes."
   P1_direction_text:
     state: "Done in the work tree on 2026-12-24. Approved with batch 1 on the same day. Branch 1 of wave 1 commits it."
     done:
       - "README.md, section 'North Star': the wording, the measures M1 to M6 with M2 as a list, the date and the first lines of 'Where we are', and the line that names the plan."
-      - "ROADMAP.md, section 'Strategic North Star': the wording, and the lanes as a proposal of this plan."
+      - "ROADMAP.md, section 'Strategic North Star': the wording, and the lanes, which the owner approved with batch 1 on 2026-12-24."
       - "ROADMAP.md, 'Business content — E-Rechnung in & out': the status. The line said 'Planned', and phases E0a, E0b and E1a have a recorded result."
+      - "ROADMAP.md, 'Business content', and docs/development/extension-authoring.md:30: the lines named plan 195, phases C and D. They now name items B1 and L0 to L7 of plan 195 in plan 196 (review of PR 157, round 2)."
     open:
-      - "ROADMAP.md, 'Business content': the line that names plan 195, phase D."
-      - "docs/development/extension-authoring.md:30, which names plan 195 as the plan for the open steps."
       - "README.md, 'Where we are': the line 'policy-as-code admission (OPA/Rego)'. The code uses OPA only if the binary is on PATH, and in other cases the Python evaluator (libs/dibaso_composition/src/dibaso_composition/admission/evaluator.py:15-17, :157-160). The text is older than this plan."
-      - "Plan 196 holds these 3 lines (named_by_plan_213, documents)."
-    gate: "scripts/generate_readme_index.py with --check passes. scripts/check_markdown_links.py is not a CI step. Against main fa1650c, the moves to _devel/archive/ break 11 links in LESSONS_LEARNED.md: 10 in entries before 2026-12-23 (plans 195, 197, 199, 200 and 206) and 1 in the entry of 2026-12-23 (plan 210). Entries of that file keep their links (docs/agents/COMMANDS.md:52). No other file of step P0 or P1 has a finding."
+      - "Plan 196 holds this line (named_by_plan_213, documents)."
+    gate: "scripts/generate_readme_index.py with --check passes. scripts/check_markdown_links.py is not a CI step. Against main fa1650c, the moves to _devel/archive/ break 10 links in LESSONS_LEARNED.md, all in entries before 2026-12-23 (plans 195, 197, 199, 200 and 206). Old entries of that file keep their links (docs/agents/COMMANDS.md:52). The entry of 2026-12-23 is new in the same pull request, so its link to plan 210 is corrected. No other file of step P0 or P1 has a finding."
   G0_measure_as_a_test_that_fails:
     scope: "An integration test with the validator container makes 3 cases of the definition einvoice-inbound for 1 tenant. Case 1: a clean invoice of a supplier that the VAT ID identifies. Case 2: an invoice that the validator rejects. Its run waits with the status WAITING_INPUT, so the test submits the review as tests/integration/test_einvoice_inbound.py:74-84 does. Case 3: a run that fails, because the validator is not reachable. The test also makes 1 run of a second tenant, which the counts must not hold. After the runs exist, the test imports the measure function and calls it for the first tenant. It expects 3 cases: 1 complete with no person, 1 complete with a person, and 1 failed. So M1 is 1 of 3. The reason of case 2 holds the term 'validate.accepted == true'. For case 1 and case 2 the test also compares the result with the decision event of einvoice.event. Its column recorded_by is 'system' for case 1 and the reviewer for case 2 (libs/dibaso_einvoice/src/dibaso_einvoice/inbound.py:223, tests/integration/test_einvoice_inbound.py:99, :154)."
     gate: "The test is in the integration job with a strict xfail mark that names ImportError, because the module of the measure function does not exist. An error in the cases is a different exception, so it fails the test. The job builds the validator image (tests/integration/conftest.py:43-51, .github/workflows/reusable-python-ci.yml:100-102)."
@@ -422,6 +421,7 @@ review_round_1:
     - "G_D4 moved to batch 1, because README_INDEX.md lists a file of a directory that is not tracked."
   dropped: "None."
   rejected: "1 finding of the claims reviewer: correct the link to plan 210 in the entry of 2026-12-23 of LESSONS_LEARNED.md. The reviewer agreed in 1 exchange. Old entries of LESSONS_LEARNED.md are append-only and keep their links (docs/agents/skills/lessons_learned_discipline.md:9, docs/agents/COMMANDS.md:52). The gate of step P1 states the finding, and the entry of 2026-12-24 in LESSONS_LEARNED.md names the new path of plan 210. The reviewer added 2 facts: LESSONS_LEARNED.md has 30 broken links, and the entry of 2026-12-23 is not committed."
+  reopened_2026_12_24: "The review of pull request 157, round 2, raised the finding again: the entry of 2026-12-23 is not on main, so it is not an old entry of LESSONS_LEARNED.md. The link is corrected in that pull request."
   disputed: "None."
   gates_after_round_1: "Each changed plan parses as YAML. scripts/check_devel_plans.py reports only the .md file of decision G_D4. scripts/generate_readme_index.py with --check passes for both index files. scripts/check_markdown_links.py reports 191 findings, with the 1 new finding of step P1. No test suite ran, because the change has no code."
 
@@ -477,3 +477,4 @@ review_round_3:
   disputed: "None."
   gates_after_round_3: "Each changed plan parses as YAML. scripts/check_devel_plans.py reports only the .md file of decision G_D4. scripts/generate_readme_index.py with --check passes for both index files. scripts/check_markdown_links.py reports 191 findings, with the 1 new finding of step P1. No test suite ran, because the change has no code."
   open: "This is the last round that AGENTS.md section 7 permits. No reviewer examined the corrections of round 3. The owner decides if a further review runs before the approval of batch 1."
+  outcome_2026_12_24: "The owner approved batch 1 on 2026-12-24 with no further review. Then the review of pull request 157 (branch 1 of wave 1) examined the corrections of round 3 in its rounds 1 and 2."

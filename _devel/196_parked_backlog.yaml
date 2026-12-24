@@ -133,7 +133,7 @@ archived_2026_12_23:
   plans:
     plan_195:
       path: "_devel/archive/195_mission_realignment.yaml"
-      state: "IN_PROGRESS when archived. Plan 210 replaces it."
+      state: "IN_PROGRESS when archived. Plan 210 replaced it on 2026-12-23, and plan 213 replaced plan 210 on 2026-12-24."
       open:
         - "L0, the request-to-live case as a test that fails: a request in plain language becomes a live extension, and a harmful request is denied. The upgrade case is step U0 of plan 211."
         - "L1: the step hermetic_preview runs the scenarios in a disposable database. With decision U_D9 option a of plan 211, that plan builds only the database function for the upgrade gate."
@@ -246,8 +246,6 @@ named_by_plan_213:
   stage_S4: "Plan 202, slices S1 to S3. Slice S4 of plan 202 is phase E2 of plan 198."
   measures: "A record of a later correction of a gate result, so that measure M2 of plan 213 becomes a number. Not designed."
   documents:
-    - "ROADMAP.md, 'Business content': the line that names plan 195, phase D."
-    - "docs/development/extension-authoring.md:30, which names plan 195 as the plan for the open steps."
     - "README.md, 'Where we are': the line 'policy-as-code admission (OPA/Rego)'. The code uses OPA only if the binary is on PATH, and in other cases the Python evaluator (libs/dibaso_composition/src/dibaso_composition/admission/evaluator.py:15-17, :157-160)."
   named_by_plan_211_and_absent_here:
     source: "A reviewer of plan 213, 2026-12-24. Plan 211, later_in_plan_196, names these 2 items, and this file did not hold them."

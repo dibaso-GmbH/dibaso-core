@@ -26,8 +26,8 @@ The sections below describe each component as built. The only live entry,
 | 5a. Approval pipeline | Yes. |
 | 6. Per-tenant snapshot consistency | No. `SnapshotService` has no caller. |
 
-Closing these gaps is phase C of
-[_devel/archive/195_mission_realignment.yaml](../../_devel/archive/195_mission_realignment.yaml).
+The open steps for these gaps are the items L0 to L7 of plan 195 in
+[_devel/196_parked_backlog.yaml](../../_devel/196_parked_backlog.yaml).
 
 ## Pipeline overview
 
