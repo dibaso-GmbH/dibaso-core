@@ -12,7 +12,7 @@ from dibaso_common.db.rls import rls_connection
 from dibaso_common.errors import AppError
 from dibaso_common.security.security_context import SecurityContext
 
-from dibaso_workflows.compiler import CompiledWorkflow
+from dibaso_workflows.compiler import CompiledWorkflow, GatewayNode
 from dibaso_workflows.compiler import compile as compile_workflow
 from dibaso_workflows.contracts.statuses import (
     ACTIVE_RUN_STATUSES,
@@ -25,6 +25,7 @@ from dibaso_workflows.scheduler import load_json, run_context
 
 _DECISION_EVENTS = ("TASK_SUBMITTED", "TASK_APPROVED", "TASK_REJECTED")
 _MANUAL_EVENTS = ("RUN_REWOUND", "TASK_RETRY_MANUAL")
+_ROBOT_EVENTS = ("ROBOT_COMPLETED", "ROBOT_FAILED")
 
 
 @dataclass(frozen=True)
@@ -48,7 +49,6 @@ class CaseMeasure:
 
 
 def _terms(expression: str) -> list[str]:
-    """The terms of a top-level conjunction, split at each ``&&`` outside brackets; any other form is one term."""
     cuts, depth = [], 0
     for lexeme in CELParser().CEL_PARSER.lex(expression):
         depth += (lexeme in ("(", "[", "{")) - (lexeme in (")", "]", "}"))
@@ -63,7 +63,6 @@ def _terms(expression: str) -> list[str]:
 def _reason(
     compiled: CompiledWorkflow, gateway: str, node_key: str, context: dict[str, Any]
 ) -> tuple[str, ...] | None:
-    """The false terms of the conditioned edges that the engine examined before it chose *node_key*; None when no term is false."""
     edges = [e for e in compiled.definition.edges if e.from_node == gateway and e.condition_cel]
     false = []
     for edge in takewhile(lambda e: e.to_node != node_key, edges):
@@ -77,11 +76,7 @@ def _reason(
 async def measure_cases(
     pool: Any, ctx: SecurityContext, slug: str, since: datetime, until: datetime
 ) -> CaseMeasure:
-    """Runs of *slug* that started in [since, until) in the tenant of *ctx*; returns no task output and no actor.
-
-    A reason is given only for an ``if`` or ``switch`` gateway of a run with no manual act and one row for each node,
-    because only then is the context of the measure the context of the decision.
-    """
+    """Runs of *slug* that started in [since, until) in the tenant of *ctx*; a reason only where the measure has the context of the decision; no task output and no actor."""
     async with rls_connection(pool, ctx) as conn:
         runs = await conn.fetch(
             """
@@ -113,7 +108,7 @@ async def measure_cases(
             " WHERE tenant_id = $1 AND run_id = ANY($2::uuid[]) AND event_type = ANY($3::text[])",
             ctx.tenant_id,
             run_ids,
-            [*_DECISION_EVENTS, *_MANUAL_EVENTS, "GATEWAY_DECISION"],
+            [*_DECISION_EVENTS, *_MANUAL_EVENTS, *_ROBOT_EVENTS, "GATEWAY_DECISION"],
         )
 
     by_run = {r["run_id"]: r for r in runs}
@@ -125,7 +120,15 @@ async def measure_cases(
         if e["event_type"] == "GATEWAY_DECISION"
     }
     decided = {e["task_id"] for e in events if e["event_type"] in _DECISION_EVENTS}
-    manual = {e["run_id"] for e in events if e["event_type"] in _MANUAL_EVENTS}
+    manual = {
+        e["run_id"]
+        for e in events
+        if e["event_type"] in _MANUAL_EVENTS
+        or (
+            e["event_type"] in _ROBOT_EVENTS
+            and (load_json(e["data_json"]) or {}).get("override") is True
+        )
+    }
     human = [t for t in tasks if t["actor_kind"] == ActorKind.HUMAN]
     person = (
         {t["run_id"] for t in human}
@@ -137,26 +140,31 @@ async def measure_cases(
     human_tasks = []
     for task in human:
         run_id, node_key, rows = task["run_id"], task["node_key"], rows_of[task["run_id"]]
-        run = by_run[run_id]
-        workflow = compiled[run["definition_yaml"]]
-        gateways = workflow.reverse_adjacency.get(node_key, [])
-        gateway = next((g for g in gateways if chosen.get((run_id, g)) == node_key), None)
+        workflow = compiled[by_run[run_id]["definition_yaml"]]
+        run_input = load_json(by_run[run_id]["input_json"]) or {}
+        preds = workflow.reverse_adjacency
+        gateway = next(
+            (g for g in preds.get(node_key, []) if chosen.get((run_id, g)) == node_key), None
+        )
+        ancestors, stack = set(), [gateway]
+        while stack:
+            for pred in set(preds.get(stack.pop(), [])) - ancestors:
+                ancestors.add(pred)
+                stack.append(pred)
         proven = (
             gateway is not None
             and workflow.nodes[gateway].gateway_type in ("if", "switch")
             and run_id not in manual
             and len({t["node_key"] for t in rows}) == len(rows)
-        )
-        reason = (
-            _reason(
-                workflow,
-                gateway,
-                node_key,
-                run_context(rows, load_json(run["input_json"]) or {})[2],
+            and not set(run_input) & set(workflow.nodes)
+            and all(
+                len(preds.get(g, [])) == 1
+                for g in {gateway, *ancestors}
+                if isinstance(workflow.nodes[g], GatewayNode)
             )
-            if proven
-            else None
         )
+        context = run_context([t for t in rows if t["node_key"] in ancestors], run_input)[2]
+        reason = _reason(workflow, gateway, node_key, context) if proven else None
         human_tasks.append(HumanTask(node_key, gateway, reason, task["wait"]))
 
     return CaseMeasure(
