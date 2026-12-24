@@ -1,4 +1,4 @@
-"""Masks or drops values under sensitive keys before they reach logs, spans or error envelopes."""
+"""Masks or drops values under sensitive keys before they reach logs, spans or error envelopes; a value that is not a JSON type becomes text."""
 
 import json
 from collections.abc import Mapping, Sequence
@@ -46,7 +46,7 @@ def redact_value(key: str | None, value: Any, *, mode: str = "mask", preview_cha
         }
     if isinstance(value, Sequence) and not isinstance(value, (str, bytes, bytearray)):
         return [redact_value(None, item, mode=mode, preview_chars=preview_chars) for item in value]
-    return value
+    return value if value is None or isinstance(value, (str, int, float)) else str(value)
 
 
 def redact_mapping(
@@ -55,7 +55,7 @@ def redact_mapping(
     """Uses the Rust binding from 8 keys up (below that PyO3 marshalling costs more) unless a value is not JSON."""
     if _RUST and len(payload) >= 8:
         try:
-            raw = json.dumps(dict(payload), ensure_ascii=False, default=str)
+            raw = json.dumps(dict(payload), ensure_ascii=False)
             return json.loads(
                 dibaso_rust.redact_json(raw, sorted(SENSITIVE_KEYS), mode, preview_chars)
             )

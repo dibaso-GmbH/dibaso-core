@@ -211,6 +211,11 @@ steps:
       - "This changes the current behaviour of main. The defect is measured (M13), the reader of a log is harmed, and the change adds no wrong tie. It is in this plan because S1 changes the same 2 files."
     tests: "A unit test for the Python formatter. A parity test that compares the text of both paths, with the 5 cases of format_rules. Redaction parity cases with a UUID, a datetime and a Decimal value, and with a secret in a deque, for both callers. tests/unit/test_rust_bindings_parity.py gets its importorskip in this step, because its import at line 12 stops the collection when the module is blocked."
     done_when: "The unit tests pass with the module blocked and no file is exempt from the block."
+    result_2026_12_24:
+      - "Done on branch feat/208-s1-python-log-formatter. format_json_log_record in logging.py, and the 2 redaction changes."
+      - "With the module blocked (sitecustomize sets sys.modules['dibaso_rust'] to None): 1,483 passed, 28 skipped, 0 failed. The skips are the parity files and tests that need a service. With the module: 1,574 passed, 4 skipped."
+      - "The parity test compares 5,008 durations, 10 formatter cases and 2 status codes with the Rust text, and both callers of the redaction with a UUID, a datetime, a Decimal and a secret in a deque."
+      - "The Python function writes the Rust text for a payload that json.dumps wrote, which is the only caller. For other payload text it can differ: serde_json with arbitrary_precision keeps the text of a number such as 1.10 or 1.0E-7, and Python writes 1.1 and 1e-07."
   S2_dependency:
     order: "S2, S5 and S6 go into 1 pull request. If S2 merges alone, tests/unit/test_rust_bindings_parity.py:12 gives a collection error in the required job lint-and-tests (M8)."
     proof_first: "Build the core-api image without the bindings in the build context. Then start the runtime command and the migrator command of that image. Both must start."
