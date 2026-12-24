@@ -23,4 +23,4 @@ Guard rails for party matching (plan 200).
 ## See also
 
 - `libs/dibaso_party/README.md`
-- `_devel/200_party_matching_and_self_approval.yaml`
+- `_devel/archive/200_party_matching_and_self_approval.yaml`

@@ -1,6 +1,6 @@
 # Dependabot configuration for dibaso-core.
 # Weekly; minor and patch updates come as one PR per ecosystem, majors one PR each (plan 194 S5).
-# Security updates ignore the schedule. Ignored versions and why: _devel/207_dependabot_majors_merge.yaml.
+# Security updates ignore the schedule. Ignored versions and why: _devel/archive/207_dependabot_majors_merge.yaml.
 version: 2
 
 updates:

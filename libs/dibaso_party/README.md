@@ -4,7 +4,7 @@
 **Last reviewed:** 2026-12-09
 
 Party matching shared by the master-data examples and e-invoices (plan
-`_devel/200_party_matching_and_self_approval.yaml`, first part of plan 195 B1). Scoring is pure;
+`_devel/archive/200_party_matching_and_self_approval.yaml`, first part of plan 195 B1). Scoring is pure;
 `organizations.py` takes a database connection from the caller.
 
 ## Purpose

@@ -1,0 +1,352 @@
+# 208 — Rust becomes an optional accelerator
+#
+# Trigger: user 2026-12-21. The Rust crates and their boilerplate are an example. They must stay
+# possible, but the default build must not need them.
+#
+# Method: a read-only examination by an AI session on main fa1650c. The session read each call site,
+# built the core-api image one time, and ran the unit tests with the Rust module blocked. Two reviewers
+# then examined the plan (review_round_1). No file of the repository was changed.
+#
+# Result of the review: the plan cannot start with the dependency change. The Python and the Rust
+# contact normalizer give different stored keys (M10). Decision D0 and step S0 come first. Two more
+# reviewers examined the corrected plan (review_round_2).
+#
+# Change 2026-12-23: the owner decided that this plan is fundamental and has the top priority
+# (_devel/archive/210_priorities_upgrade_safe.yaml). Step S1 is now the first step, and decision D0 has no
+# option "stop" (changes_2026_12_23).
+#
+# Change 2026-12-24: the parent plan is _devel/213_clerk_work_with_no_clerk.yaml, which replaces plan
+# 210. The content and the priority of this plan do not change. Where this plan names plan 210, read
+# plan 213.
+
+status: IN_PROGRESS
+approved_2026_12_24: "Owner, batch 1 of plan 213: the plan, with the recommended options D0 a and then d, D1 c, D2 b, D3 a, D4 a and D5 a. Proof 3 of S0: S0b waits, and S2 and step U5 of plan 211 do not wait if proofs 1 and 2 pass. Step S1 starts in wave 1 (_devel/213_clerk_work_with_no_clerk.yaml, sequence)."
+created: 2026-12-21
+serves: maintenance
+parent_plan: _devel/213_clerk_work_with_no_clerk.yaml
+related:
+  - _devel/209_static_ui_and_login.yaml
+  - _devel/196_parked_backlog.yaml
+
+summary: "Today each Python service needs the Rust toolchain, because dibaso_common has a hard dependency on the PyO3 module dibaso_rust. This plan makes Python the reference implementation of each function, so that the default images and the default CI jobs contain no Rust. One required CI job builds the module and proves that Rust and Python give the same results. A condition applies: the contact normalizer writes lookup keys, and its Python version gives other keys than its Rust version for names with letters such as ø, ł or Cyrillic letters. The dependency change must not start before both versions give the same keys."
+
+measured_2026_12_21:
+  M1_image:
+    result: "The core-api runtime image is 1.56 GB. The compiled module dibaso_rust in site-packages is 3.9 MB."
+    layers:
+      - "650 MB: the Rust toolchain (apps/core_api/Dockerfile:26). /opt/rustup is 600 MB and /opt/cargo is 67 MB."
+      - "360 MB: the apt layer with build-essential and curl (apps/core_api/Dockerfile:14-22)."
+      - "397 MB: uv sync (apps/core_api/Dockerfile:36). /app/target is 176 MB and /app/.venv is 150 MB."
+    build_time: "75 s with the legacy Docker builder and a cached base image. The time is not split by step."
+    method: "docker build --target runtime, then docker history and du in the image. The image was removed after the measurement. Only core-api was measured."
+  M2_dockerfiles: "7 Dockerfiles install the toolchain and copy crates and Cargo.toml: apps/agent_api, apps/core_api, apps/edge_gateway, apps/enterprise_core_gateway, apps/job_worker, apps/mcp_server (lines 8-10, 20-21, 24, 26 and 34-35 in each) and apps/mocks/enterprise_core_mock (lines 14-16, 27-28, 31, 33 and 41-42). Line 25 (line 32 in the mock) is USER 10001:10001. It stays, because tests/lint/test_dockerfiles.py:16 requires it."
+  M3_hard_dependency:
+    - "libs/dibaso_common/pyproject.toml:21 lists dibaso-rust-bindings as a dependency, and line 26 gives the workspace source."
+    - "libs/dibaso_common/src/dibaso_common/observability/logging.py:8 imports dibaso_rust without a fallback, and line 32 calls format_json_log_record. No Python implementation of this function exists."
+    - "pyproject.toml:15 lists libs/dibaso_rust_bindings as a uv workspace member."
+    - "So today each service that starts has the module, and each Rust path can run. M5 gives the 2 paths that are conditional."
+  M4_call_sites:
+    - "8 production files import dibaso_rust. 7 of them hold 14 direct calls. libs/dibaso_examples/src/dibaso_examples/rust_hooks.py:118 calls normalize_contact through an attribute."
+    - "scripts/backfill_phonetic_columns.py:15 and :44 use RustBackedNormalizer with no fallback, and lines 54-70 update 7 columns of mdm.person. tests/integration/test_backfill_phonetic_columns.py:35-39 runs the script in the job integration-docker."
+    - "scripts/bench_workflow_projection.py:62 is a benchmark."
+  M5_fallbacks:
+    - {site: "dibaso_common/matching.py:11-48", functions: "levenshtein, jaro_winkler, levenshtein_similarity, score_candidates, top_k_candidates", python_fallback: "yes"}
+    - {site: "dibaso_common/phonetic.py:16-25", functions: "soundex, metaphone", python_fallback: "yes"}
+    - {site: "dibaso_common/phonetic.py:28-31", functions: "cologne", python_fallback: "no. It raises RuntimeError. The Python implementation is dibaso_party.text.cologne_phonetic."}
+    - {site: "dibaso_common/phonetic.py:34-44", functions: "batch_encode_phonetic", python_fallback: "yes for soundex and metaphone, no for cologne"}
+    - {site: "dibaso_common/observability/logging.py:32", functions: "format_json_log_record", python_fallback: "no"}
+    - {site: "dibaso_common/observability/redaction.py:52-64", functions: "redact_json, only from 8 keys", python_fallback: "yes (redact_value)"}
+    - {site: "dibaso_ui_runtime/etag.py:19-25", functions: "etag_sha256", python_fallback: "yes"}
+    - {site: "dibaso_workflows/_sandbox_check.py:102-121", functions: "sandbox_scan_source", python_fallback: "yes (_scan_file_python)"}
+    - {site: "dibaso_workflows/replayer.py:182-191", functions: "project_workflow_events", python_fallback: "yes. Python is already the default. Rust runs only with DIBASO_WORKFLOW_PROJECTION_BACKEND=rust."}
+    - {site: "dibaso_examples/rust_hooks.py:149-153", functions: "normalize_contact", python_fallback: "only when the constructor fails, which is the import at line 103. An error in normalize() is not caught."}
+  M6_production_use:
+    - "3 services normalize contacts: core-api, mcp-server, and agent-api through master_data_chat (apps/agent_api/src/agent_api/main.py:29-30, libs/dibaso_examples/src/dibaso_examples/master_data_chat.py:97 and :225)."
+    - "The log formatter runs for each record of the 6 services that call configure_logging, when DIBASO_JSON_LOGS is on. That is the default (observability/config.py:34)."
+    - "jaro_winkler: libs/dibaso_party/src/dibaso_party/scoring.py:7."
+    - "The contact normalizer: libs/dibaso_examples/src/dibaso_examples/master_data.py:132 and apps/mcp_server/src/mcp_server/main.py:273."
+    - "The ETag and the redaction of payloads with 8 or more keys."
+    - "No production file imports dibaso_common.phonetic."
+    - "No production file imports dibaso_workflows._sandbox_check, but it is a CI gate: tests/unit/test_workflow_native_hardening.py:23 and :404 run scan_deterministic_zone. Today that gate uses the Rust scanner."
+  M7_stored_values:
+    - "Only the contact normalizer writes stored values. The ETag is calculated for each request and is not stored."
+    - "master_data.py:361-379 writes to mdm.person: full_name_key, phonetic_tokens, surname_norm, given_names_norm, given_name_tokens, surname_cologne and title."
+    - "master_data.py:390-404 writes to mdm.location: country_code, postal_code, city, street_line, normalized_json, address_hash and address_ref. master_data.py:163 and :350 calculate address_ref from the normalized country, postal code and city, and line 167 uses it as a lookup key."
+    - "Other code also writes these columns, with other rules. libs/dibaso_examples/src/dibaso_examples/customer_ui_plugin.py:300-303 and :400-404 write full_name_key in SQL as upper(first name) and upper(last name), and line 347 writes the address_hash adhoc:<party_id>. organizations.py:111-141 writes mdm.location with the Python canonical_token. infra/postgres/initdb/90_demo_seed.sql:48 and :69 and 91_demo_seed_more_customers.sql:23 and :50 write literal keys. So a stored key is not always a result of the Rust normalizer."
+    - "The organization path does not use the normalizer. It uses the Python canonical_token: organization_key (libs/dibaso_party/src/dibaso_party/text.py:89) gives mdm.organization.legal_name_key (organizations.py:97-102, read at :42), and organizations.py:112-118 gives the address keys. scoring.py:249-254 and apps/mcp_server/src/mcp_server/main.py:212 also use canonical_token."
+    - "These values are lookup keys: master_data.py:167-170 (address_hash), :210 (full_name_key with the location, which returns EXISTING_MATCH_FOUND at :220) and :239-244 (surname_cologne)."
+    - "The API field normalizer_backend (master_data.py:153, master_data_chat.py:123) shows which version ran."
+  M8_tests_without_rust:
+    result: "1,470 passed, 27 skipped, 0 failed, 1 collection error, in 33 s."
+    collection_error: "tests/unit/test_rust_bindings_parity.py:12 imports dibaso_rust at module level."
+    with_rust: "1,546 passed and 4 skipped on the same commit. So 76 tests need the module: 53 in test_rust_bindings_parity.py and 23 skip cases in tests/unit/test_workflow_projection_parity.py:82-99."
+    method: "A sitecustomize file in a scratch directory blocked the import of dibaso_rust in each file except logging.py. Command: .venv/bin/python -m pytest -q -m 'not integration' --continue-on-collection-errors. The integration tests did not run."
+    caution: "On a computer where Docker has the runsc runtime, this command also runs tests/security/test_agent_shell_live_docker.py::test_docker_sandboxrunner_runsc_required, which tries an image pull. CI deselects it (.github/workflows/reusable-python-ci.yml:60). A reviewer got 1 failed, 1,546 passed and 4 skipped with it."
+  M9_ci:
+    - ".github/workflows/reusable-python-ci.yml:31 and :92 run uv sync --frozen --all-packages. This builds the Rust module in each Python job."
+    - ".github/workflows/ci.yml:95 (job lint-imports) runs uv sync --frozen --all-extras, and .github/workflows/e2e-scenarios.yml:40 runs uv sync --frozen."
+    - ".github/workflows/ci.yml:36-59 (job rust-bindings) builds the module and runs no test. ci.yml:53 installs maturin without a version. uv.lock has no maturin entry."
+    - "ci.yml:1-3 states that the main ruleset requires the check rust-bindings and that the job names must stay."
+    - ".github/workflows/security.yml:82-84 runs cargo-deny, and line 120 expects its report."
+    - ".github/dependabot.yml:48-61 updates the cargo packages."
+  M10_normalizer_difference:
+    cause: "crates/dibaso_rust_core/src/lib.rs:43-50 changes each character to ASCII with the deunicode crate. libs/dibaso_party/src/dibaso_party/text.py:23-28 uses NFKD, removes the marks, changes the text to upper case, and then makes a space from each character that is not A-Z or 0-9. A character with no ASCII result after these steps is lost."
+    scope: "A reviewer compared each code point in a surname: 71,069 code points give different keys. They include characters that are not letters, for example U+00AD (Python MEI ER, Rust MEIER), €, °, × and µ. This session did not repeat the count."
+    context: "The result of deunicode for a character depends on the next character: it removes the last space of a table entry only at the end of the text or before a space (deunicode 1.6.2 src/lib.rs:261-264). Measured on main by this session: the surname 北 gives BEI, and 北a gives BEI A. The word count decides the surname split (rust_hooks.py:72-73). So a comparison of single code points is not a sufficient proof."
+    cases_measured_by_this_session:
+      - {input: "Søren Sørensen", rust_full_name_key: "SOREN|SORENSEN", python_full_name_key: "SREN|SRENSEN", address_hash_equal: "no (city København)"}
+      - {input: "Łukasz Wałęsa", rust_full_name_key: "LUKASZ|WALESA", python_full_name_key: "UKASZ|WAESA", surname_cologne: "358 and 38", address_hash_equal: "no (city Łódź)"}
+      - {input: "Иван Иванов", rust_full_name_key: "IVAN|IVANOV", python_full_name_key: "|", surname_cologne: "0363 and empty"}
+      - {input: "Пётр Петров", rust_full_name_key: "PIOTR|PETROV", python_full_name_key: "|", surname_cologne: "1273 and empty"}
+      - {input: "Jörg Müller", rust_full_name_key: "JORG|MULLER", python_full_name_key: "JORG|MULLER", address_hash_equal: "yes"}
+    consequence: "With the Python version, each name without a Latin letter and without a digit gets the key '|'. Two different persons with such names at one location give EXISTING_MATCH_FOUND (master_data.py:210-220). That is a wrong tie. A lookup with a Python key also does not find a row that Rust wrote."
+    why_the_tests_did_not_find_it: "The random inputs of tests/unit/test_rust_bindings_parity.py:159-175 use the alphabet 'abcxyzäöüßé -.'' (line 163). Both versions give the same result for each of its characters: ä, ö, ü and é have a decomposition, and upper case makes SS from ß."
+    on_main_today: "libs/dibaso_party/src/dibaso_party/organizations.py:112-118 uses the Python canonical_token for the address of an organization. canonical_token gives an empty text for 'Иванов' and 'ODZ' for 'Łódź'. So the person path and the organization path already use different rules, and customer_ui_plugin.py uses a third one (M7). This is a defect on main that is not caused by this plan."
+  M11_uv_behaviour:
+    source: "2 reviewers measured this with uv 0.13.12 in a scratch workspace, with the same results. The images use uv 0.13.13. This session did not repeat it."
+    results:
+      - "A member has an extra with a path source outside the workspace, and the directory is absent. uv sync --frozen --package passes."
+      - "uv run --package (without --frozen) then fails with 'Distribution not found'. The 7 runtime commands use this form (line 41 in the 6 app Dockerfiles and apps/mocks/enterprise_core_mock/Dockerfile:49), and so does the migrator of core-api (apps/core_api/Dockerfile:44)."
+      - "A module that uv pip install added is removed by the next uv sync, because uv sync is exact. uv run keeps it."
+      - "uv run --frozen --package passes."
+      - "uv sync --frozen --all-extras builds the path package with maturin."
+  M12_formatter_speed: "2 reviewers measured the time for each log record: 1.69 µs and 1.30 µs in Rust, 5.93 µs and 5.03 µs in their Python prototypes. This session did not repeat it."
+  M13_redaction_difference:
+    - "With 8 or more keys, the Rust path of redact_mapping changes a value that is not a JSON type to text (redaction.py:58, default=str). The Python path keeps the object (redaction.py:64)."
+    - "Log path: observability/logging.py:30 calls json.dumps without default, which raises TypeError for a UUID, datetime or Decimal value. So on main, such a payload works with 8 or more keys and fails with fewer."
+    - "Error path: libs/dibaso_common/src/dibaso_common/errors.py:124 gives its result to JSONResponse (errors.py:109-112). A meta with 8 or more keys and a UUID value gives the error envelope today, and it raises TypeError on the Python path."
+    - "A defect on main, measured by this session: with 8 or more keys and a container that JSON cannot write, the Rust path writes a nested secret in clear text. The payload value deque([{password: hunter2hunter}]) stays as it is. The Python path masks the same secret, because redaction.py:42-48 goes into each mapping and sequence. The docstring of redact_mapping says that the Rust path is not used for a value that is not JSON, but default=str prevents the TypeError that starts the fallback."
+    - "tests/unit/test_rust_bindings_parity.py:226-240 compares JSON scalars and 1 nested list and dict of scalars."
+    - "A reviewer scanned apps/ and libs/: 193 meta and payload dict literals, none with 8 or more keys. Dicts that the code builds at run time were not examined."
+  not_measured:
+    - "The CI minutes that the Rust build uses."
+    - "The image size after the change. An estimate is in seven_answers.what_does_the_fix_move."
+    - "The quantity of stored rows that differ between the 2 normalizers. This session had no real register."
+
+seven_answers:
+  defect_proven: "Partly. No result is wrong for a user. The proven facts are costs. M1: an image of 1.56 GB contains a compiler toolchain, and 826 MB (toolchain and target directory) serve a module of 3.9 MB. M3: without the Rust toolchain, no service starts and no test collects. M9: each Python CI job builds the module. The owner decided on 2026-12-21 that Rust is an example and must be an option."
+  who_is_harmed: "Each developer and each CI job: they need a Rust toolchain, build time and disk space for Python work. scripts/dev_prereqs_check.sh:43-44 stops a developer who has no rustc and no cargo."
+  what_does_the_fix_move:
+    files: "7 Dockerfiles, docker/python/install_rustup.sh, 3 pyproject.toml files, uv.lock, logging.py, rust_hooks.py or text.py (S0), scripts/backfill_phonetic_columns.py, 4 test files, ci.yml, scripts/dev_prereqs_check.sh, 2 instruction files, and the documents in step S7. With D1 option a, also the files in step S3."
+    runtime_in_default_images:
+      - {path: "contact normalizer in core-api, mcp-server and agent-api", new: "the Python version", class: "wrong today (M10). Right only after step S0 proves equal keys."}
+      - {path: "API field normalizer_backend", new: "python-fallback, not rust", class: "right. 3 example and document files show the value rust."}
+      - {path: "jaro_winkler", new: "Python", class: "right. tests/unit/test_rust_bindings_parity.py class TestMatching compares both paths. A reviewer found 20,000 random pairs equal."}
+      - {path: "ETag", new: "Python", class: "right. Class TestCanonical compares both paths."}
+      - {path: "redaction from 8 keys", new: "Python", class: "unknown (M13). Right for JSON values: class TestRedaction compares both paths. For other values, step S1 changes both callers, and the parity test proves the result."}
+      - {path: "log formatter", new: "a new Python function", class: "unknown until step S1 writes the function and its parity test."}
+      - {path: "deterministic-zone gate", new: "the Python AST scanner in the required test job", class: "right. _sandbox_check.py:95-97 names the AST path as the source of truth, and class TestSandboxScanner compares both."}
+      - {path: "workflow projection", new: "no change", class: "right. Python is the default today."}
+    image_size_estimate: "Approximately 0.4 GB to 0.75 GB, from 1.56 GB. The lower value applies if build-essential can go. This is an estimate from the layer sizes in M1. Step S4 measures it."
+  adds_a_wrong_tie: "Yes, if the default changes before step S0 is done (M10). The earlier text of this plan said that the same risk exists today. That was wrong: today each service uses Rust (M3). With S0 done and proven, the answer is no."
+  fix_of_a_fix: "Yes, in part. The hard dependency and the rule to copy crates into each Dockerfile are the fixes of LESSONS_LEARNED.md 2026-05-29 (line 521) and 2026-11-23 (line 399). They repaired containers that failed because the module was imported but not declared. tests/lint/test_workspace_dependency_closure.py is their guard. This plan removes the cause in another way: no file imports the module without a guard, and the closure test lists each guarded import in _ALLOWED with its reason. It does not add a rule on top of the earlier fix. It replaces it."
+  worth_it: "Yes for the dependency change (judgment): it removes the Rust toolchain from 7 images, from each Python CI job and from the developer prerequisites. The cost is larger than the first draft said: step S0 is a change of a matching rule and needs its own proof on stored data."
+  proven_for_every_case: "No. S0 must prove the normalizer for each code point where the 2 versions differ, not for a sample. The redaction path is not proven for values that are not JSON types (M13). The other paths are proven for the cases in their parity tests."
+
+decisions:
+  D0_normalizer_truth:
+    question: "Which normalizer result is the truth for stored keys?"
+    options:
+      a: "The Rust result, with the table only in PythonFallbackNormalizer (rust_hooks.py:53-58). The Python version gets the character table of the deunicode crate, and a test compares each code point. The Rust normalizer wrote the rows of master_data.py:361 and :390 and of the backfill script, so none of these keys moves if the parity holds. Other writers use other rules (M7), and this option does not change them. canonical_token in text.py does not change, so the organization keys and the match scores do not change. Cost: the Python version must also copy the space rule of deunicode (M10 context), and the table of deunicode 1.6.2 is 476 KB of data with the licence BSD-3-Clause in an Apache-2.0 repository. The crate version must have an exact pin, and Dependabot (.github/dependabot.yml:49-61) must not update it, because an update changes the rule for stored keys."
+      a2: "As option a, but the table goes into canonical_token (text.py:27). Then mdm.organization.legal_name_key, the organization address keys, the match scores of scoring.py and the query of the MCP server also change (M7). This is a change of a matching rule. It gets its own plan item with the seven answers and a measurement of mdm.organization on a real register."
+      b: "The normalizer stays Rust-only. Then core-api, mcp-server and agent-api continue to need the module (M6), and Rust is not optional for them. A build stage can make the wheel, so that the runtime images of these 3 services still contain no toolchain. The Python CI jobs then continue to build Rust."
+      d: "As option a, and then remove the Rust function normalize_contact. Then 1 implementation writes the keys, and risk R7 does not apply. The Rust example loses its largest function."
+    recommended: "a, and then d (step S0b). The cost of option a increased in each review round. If the owner does not accept it, option b is the alternative: it keeps the image gain for 4 of 7 images and gives up the optional module for 3 services. Step S1 does not wait for this decision: with each option, at least 4 of the 7 images have no module, so they need the Python log formatter. Steps S0 and S2 to S7 wait for it."
+  D1_location:
+    question: "Does the Rust code move?"
+    options:
+      a: "A top-level directory rust/ with Cargo.toml, Cargo.lock, deny.toml, crates/dibaso_rust_core and bindings/. Step S3 lists 14 more places that then change."
+      b: "examples/rust_accelerator/. Each of the 7 Dockerfiles copies examples/ into the image (apps/core_api/Dockerfile:33), and scripts/skill_extractor/preflight.py:13 records each directory below examples/ as an example component. So the Rust sources go into each image again."
+      c: "No move. pyproject.toml:13-38 lists each workspace member, so the removal of line 15 takes the bindings out of the workspace. crates/ and libs/dibaso_rust_bindings/ stay where they are. Each Dockerfile copies libs/ (apps/core_api/Dockerfile:31), so step S4 adds libs/dibaso_rust_bindings to .dockerignore."
+    recommended: "c. It gives the same result for the default build with no change of generators, owners and scan rules. The user selected a move on 2026-12-21, before the review counted its cost."
+  D2_declaration:
+    question: "How does a developer or a CI job install the module?"
+    options:
+      a: "An extra: dibaso-common[rust] with a path source. M11 shows 2 effects: each container start fails unless the 7 Dockerfiles set UV_FROZEN=1, and the job lint-imports builds Rust unless ci.yml:95 changes."
+      b: "No extra. The package is not a workspace member, and the command uv pip install ./libs/dibaso_rust_bindings installs the module. The extra rust of libs/dibaso_examples/pyproject.toml:23 and its source at line 32 go. Cost: the next uv sync removes the module (M11), and docs/agents/COMMANDS.md:26 gives uv sync --all-packages as the setup. The parity tests then skip on the computer of a developer. Step S7 gives a local parity command that fails on a skip."
+    recommended: "b. The user selected an extra on 2026-12-21, before M11 was measured."
+  D3_wrappers_without_callers:
+    question: "dibaso_common.phonetic has no production importer (M6). Does it stay?"
+    options:
+      a: "It stays, and this plan does not change it. The session adds it to _devel/196_parked_backlog.yaml as a candidate for removal. Its function cologne has no Python version and raises RuntimeError in a default image (M5). No production file calls it, so the statement 'Python is the reference of each function' has this 1 exception."
+      b: "This plan removes it and its tests."
+    recommended: a
+  D4_image_with_rust:
+    question: "Does the repository build an image variant that contains the module?"
+    options:
+      a: "No. The README of the bindings gives the procedure to add the wheel to an image."
+      b: "Yes, one docker-bake target."
+    recommended: "a. The repository names no deployment that uses such an image."
+  D5_rust_job:
+    question: "When does the required job rust-bindings run?"
+    options:
+      a: "For each pull request, as today. It then also runs the parity tests."
+      b: "It starts each time, and its steps run only when a listed path changed. The list must contain the 8 files of M4, libs/dibaso_party/src/dibaso_party/text.py, uv.lock, ci.yml and the parity tests."
+    recommended: "a. The ruleset does not change, and no change of a Python file can pass without the parity proof. The cost is 1 Rust build for each pull request, in 1 job. The user selected a path filter on 2026-12-21, before the review found that the check is required."
+
+steps:
+  order: "S1 first. Then S0, and S0b with D0 option d. Then S2 with S5 and S6 in 1 pull request, S3 only with D1 option a, S4, S7 and S8."
+  S0_normalizer_parity:
+    blocks: "S2 to S7. Step S1 does not wait."
+    change: "As decided in D0. With option a: a separate plan item, written before any code."
+    proof:
+      - "A test compares the Rust and the Python result for each Unicode code point, alone and between 2 letters (A, the code point, A). Surrogate code points are not included, because the Rust binding rejects them."
+      - "The random alphabet of tests/unit/test_rust_bindings_parity.py:163 also contains characters where the versions differ today, for example ø, ł, æ, đ, þ, Cyrillic letters, U+00AD, €, the character … and CJK characters."
+      - "A read-only script calculates the keys of each row of mdm.person and mdm.location of a real register with both versions and lists each row that differs. It compares the 2 calculated results, also address_ref. It does not use a stored key as the Rust result, because other code also writes these columns (M7). With D0 option a2, it also reads mdm.organization. Without a real register, this proof is open and the plan says so."
+  S0b_remove_rust_normalizer:
+    applies: "Only with D0 option d. After the proof of S0, before S2."
+    change:
+      - "Before the removal, a script writes the results of the Rust function for each code point (alone and in context) to a fixture file. After the removal, no test can compare with deunicode, so this fixture is the rule."
+      - "Remove normalize_contact from the crate and the binding, and remove RustBackedNormalizer. get_contact_normalizer returns the Python version. Remove deunicode from crates/dibaso_rust_core/Cargo.toml if no other function uses it."
+      - "Then rust_hooks.py needs no _ALLOWED entry in S2, the backfill script uses the Python version, .semgrep/rules/python-guardrails.yaml:52 loses its rust_hooks.py entry, and the normalizer cases of tests/unit/test_rust_bindings_parity.py:126-175 become a test of the Python version against the fixture."
+    done_when: "The fixture test passes for each code point, and no file imports normalize_contact."
+  S1_python_reference:
+    change: "logging.py gets the same guarded import as the 4 files that import at module level (matching.py:3-8, phonetic.py:8-13, redaction.py:7-12, etag.py:7-10). A Python function builds the same record: the 17 keys of crates/dibaso_rust_core/src/logging.rs:6-26 in the same sequence. It leaves out payload and exc_info when they are None."
+    format_rules:
+      - "Compact separators and no ASCII escape, because tests/unit/test_observability_logging.py:25-28 compares text such as '\"request_id\":\"req1\"'."
+      - "The Rust binding drops a payload that is not valid JSON (libs/dibaso_rust_bindings/src/lib.rs:71 and :109), accepts a status_code only in the u16 range (lib.rs:88), writes duration_ms 12 as 12.0, writes NaN and infinity as null, and writes 1e-07 as 1e-7. The Python function does the same for each of these 5 cases. The number rules apply only to duration_ms: a number in the payload keeps its text, for example 1e-07. A payload with NaN is dropped. A status_code of True becomes 1."
+    redaction:
+      - "redaction.py:58 loses default=str. A payload with a value that is not a JSON type then uses the Python path, as the docstring states. This repairs the secret in clear text of M13."
+      - "The Python path (redaction.py:42-48) changes a scalar that is not a JSON type to text after the redaction. Then the log path and the error path get the same result with and without the module, and the TypeError of main with fewer than 8 keys does not occur."
+      - "This changes the current behaviour of main. The defect is measured (M13), the reader of a log is harmed, and the change adds no wrong tie. It is in this plan because S1 changes the same 2 files."
+    tests: "A unit test for the Python formatter. A parity test that compares the text of both paths, with the 5 cases of format_rules. Redaction parity cases with a UUID, a datetime and a Decimal value, and with a secret in a deque, for both callers. tests/unit/test_rust_bindings_parity.py gets its importorskip in this step, because its import at line 12 stops the collection when the module is blocked."
+    done_when: "The unit tests pass with the module blocked and no file is exempt from the block."
+  S2_dependency:
+    order: "S2, S5 and S6 go into 1 pull request. If S2 merges alone, tests/unit/test_rust_bindings_parity.py:12 gives a collection error in the required job lint-and-tests (M8)."
+    proof_first: "Build the core-api image without the bindings in the build context. Then start the runtime command and the migrator command of that image. Both must start."
+    change:
+      - "Remove dibaso-rust-bindings from libs/dibaso_common/pyproject.toml:21 and :26."
+      - "Remove libs/dibaso_rust_bindings from the workspace members in pyproject.toml:15."
+      - "Change libs/dibaso_examples/pyproject.toml:23 and :32 as decided in D2."
+      - "Run uv lock."
+      - "tests/lint/test_workspace_dependency_closure.py: add each of the 8 guarded imports to _ALLOWED (lines 36-45) with a reason. The owner map at line 77 does not permit an import."
+      - "scripts/backfill_phonetic_columns.py:15, :21 and :44 use get_contact_normalizer, so that the script and tests/integration/test_backfill_phonetic_columns.py run without the module."
+  S3_move:
+    applies: "Only with D1 option a."
+    change:
+      - "git mv, and the paths in Cargo.toml:4-5 and in the Cargo.toml of the bindings."
+      - "scripts/skill_extractor/preflight.py:8-15, component_catalog.py:28 and skill_extractor.yaml (lines 397-399, 408, 561, 577). Then generate the catalogs again (gate: reusable-python-ci.yml:62-63)."
+      - "scripts/generate_readme_index.py:30 and :45. Then generate README_INDEX.md and AGENT_CHECKLIST_INDEX.md again (gate: reusable-python-ci.yml:41-44)."
+      - ".github/CODEOWNERS:41-42, .dockerignore:26, .semgrep/rules/python-guardrails.yaml:47, the applyTo line of .github/instructions/rust-bindings.instructions.md:2, and AGENTS.md:85."
+      - "tests/unit/test_workflow_projection_parity.py:60 and :76."
+      - "security.yml:84: cargo deny runs in the repository root and has no manifest path today, so a move must add one. dependabot.yml:48-61 (directory). ci.yml:58 (cd libs/dibaso_rust_bindings). skill_extractor.yaml:369 and :401 (Cargo.toml). .gitignore:35 (/target/)."
+      - "scripts/security/security_gate.py:39-45 puts the file path into each fingerprint, so a finding in a moved file becomes a new finding against .github/security/baseline.json."
+  S4_images:
+    change:
+      - "In the 7 Dockerfiles (M2): remove the 3 toolchain variables, the directories /opt/cargo and /opt/rustup, the rustup step, and the COPY of crates and Cargo.toml. Remove the header comment of apps/mocks/enterprise_core_mock/Dockerfile:3-7 that describes the Rust build."
+      - "Remove build-essential if uv sync passes without it. curl stays for the health check (apps/core_api/Dockerfile:39-40)."
+      - "Remove docker/python/install_rustup.sh and its entry in docker/python/README.md:11."
+      - "The USER line and the chown of /app stay."
+      - "With D1 option c: add libs/dibaso_rust_bindings and crates to .dockerignore, so that no image holds the Rust sources."
+    done_when: "Each of the 7 images builds, and its runtime command starts. The plan records the new size of the core-api image."
+    not_a_criterion: "The bake target core-api-runtime-ft, see risk R5."
+  S5_ci:
+    change:
+      - "ci.yml job rust-bindings, as decided in D5: build the wheel with a pinned maturin version, and install it into the environment that pytest uses, after the uv sync and with no later sync (M11). Stop with an error if 'import dibaso_rust' fails. Then run the unit tests with the module (-m 'not integration', with the deselect of reusable-python-ci.yml:60), and fail if a test of the 2 parity files skips. Today the full unit suite runs with the module, so 2 files alone are less than today. The job name stays, and the ruleset does not change."
+      - "ci.yml:95: with D2 option a, add --no-extra rust. With option b, no change."
+    note: "After S2, uv sync --frozen --all-packages builds no Rust, so the jobs of reusable-python-ci.yml need no change. tests/unit/test_normalization_parity.py is not a parity test: lines 3-8 state that it runs only the Python version."
+  S6_tests:
+    change:
+      - "Move the tests of Python-only behaviour out of tests/unit/test_rust_bindings_parity.py (for example lines 214-217) into a file that runs in each job. The normalizer cases at lines 138-157 run for both versions through BACKENDS (line 128), which makes a RustBackedNormalizer when the class is defined. Only their Python half can move."
+      - "The rest of that file uses pytest.importorskip for dibaso_rust. The Rust job cannot pass through a skip, because S5 stops when the import fails. LESSONS_LEARNED.md:466 records this error class."
+    done_when: "Without the module: 0 failed and 0 errors. With the module: each of the 1,546 tests of M8 passes, plus the new tests of S0 and S1."
+  S7_rules_and_documents:
+    change:
+      - ".github/instructions/packaging-containers.instructions.md:8: replace the rule that each Dockerfile must copy crates. The new rule: a default image contains no Rust toolchain, and each import of dibaso_rust has a guard and an _ALLOWED entry."
+      - ".github/instructions/rust-bindings.instructions.md and docs/agents/skills/rust_bindings_pattern.md: Python is the reference, Rust is optional, and each Rust function has a parity test that runs in the job rust-bindings. The applyTo line of rust-bindings.instructions.md:2 and the table row of AGENTS.md:85 also name the 8 files of M4 and libs/dibaso_party/src/dibaso_party/text.py, so that an agent that changes them reads the parity rule."
+      - "AGENTS.md:71 and .github/instructions/packaging-containers.instructions.md:6 require a declaration for each import. With D2 option b, no pyproject.toml declares dibaso_rust. Both rules get the exception: a guarded import of dibaso_rust with an _ALLOWED entry."
+      - "scripts/dev_prereqs_check.sh:43-44: rustc and cargo are not required. Makefile:32 and scripts/bootstrap_local.sh:14 call this script."
+      - "Documents that state the requirement: scripts/README.md:11, compose/README.md:27 and :67-71, the comment in compose/docker-compose.dev-overlay.yml:21-24, docs/architecture/phase0_hardening.md:10, docs/architecture/phase0_signoff_blockers.md:18, docs/development/lockfiles.md, libs/dibaso_party/README.md:13, docs/examples/master_data_address_management.md:73, docs/agents/skill_registry.md:61, README.md, TECHNICAL_README.md, CONTRIBUTING.md, docs/agents/COMMANDS.md, docs/agents/PLATFORM.md, and the README and AGENT_CHECKLIST files of crates/ and the bindings."
+      - "The 3 files that show normalizer_backend rust: examples/customer_master_data_stewardship/docs/evidence_bundle_example.json (:22, :53, :85, :126), examples/customer_master_data_pack/evidence/example_evidence_bundle.json (:20, :53), and docs/agents/examples/customer_master_data_stewardship_prompt.md:121."
+      - "docs/agents/COMMANDS.md: the command that installs the module, and a local parity command that fails on a skip. A developer runs it before a push that changes one of the 8 files of M4 or libs/dibaso_party/src/dibaso_party/text.py (AGENTS.md hard rule 2: local before network)."
+      - "Prepend an entry to LESSONS_LEARNED.md that states why the fixes of 2026-05-29 and 2026-11-23 are replaced."
+  S8_gates:
+    run: "The gates of docs/agents/COMMANDS.md, section 'Before every push', for the changed files. The unit tests in both modes. The integration tests without the module. docker build for the 7 images, then the cleanup of AGENTS.md."
+    measure: "The size of the core-api image, and the time of the log formatter for 100,000 records in both modes."
+
+risks:
+  R1_normalizer: "See M10 and D0. This is the largest risk of the plan. A default change without S0 writes wrong ties."
+  R2_speed: "The Python log formatter is approximately 3.5 to 3.9 times slower for each record (M12). The work of the services is mostly database-bound. S8 measures it again."
+  R3_security_rule: ".github/instructions/packaging-containers.instructions.md:9 forbids an optional import with a silent fallback for security-relevant validation. The redaction and the sandbox scan are not such a case: the Python function is the complete implementation, and Rust only replaces it."
+  R4_container_start: "A lock that names a path that is not in the image stops each container at start (M11). D2 option b prevents it. S2 proves it with the runtime command, not only with the build."
+  R5_free_threaded: ".github/workflows/free-threaded.yml:20 builds the bake target core-api-runtime-ft, which is apps/core_api/Dockerfile on another base (docker-bake.hcl:17-21 and :37-42). The workflow runs only by hand and fails today (free-threaded.yml:1-2). A reviewer found no cp314t Linux wheel in uv.lock for orjson, grpcio and google-re2, so that target needs a compiler. The reviewer did not build it. The plan accepts that this target does not build after S4 and records it in _devel/196_parked_backlog.yaml."
+  R6_required_check: "With D5 option b, a skipped step can make the required check green when the path list is not complete. Option a has no such list."
+  R7_two_normalizers_stay: "After S0 with D0 option a, the repository still has 2 normalizer versions that must stay equal. The parity job is the only guard, and an update of the deunicode crate can break it. D0 option d removes this risk."
+  R8_two_rules_stay: "With D0 option a, the person path and the organization path continue to use different character rules, as on main today (M10). That defect is not part of this plan. The session adds it to _devel/196_parked_backlog.yaml."
+
+review_round_1:
+  reviewers: "1 claims reviewer and 1 catch-all reviewer, with only the plan file and its objective as context."
+  applied:
+    - "The 2 normalizers give different stored keys. The session confirmed 4 of the cases. New: M10, D0, S0, R1, and new answers to questions 3, 4 and 7."
+    - "The statement that the same risk exists today was wrong (M3, M5)."
+    - "The backfill script and its integration test need the module (M4, S2)."
+    - "uv run fails at container start with a path source (M11, D2, S2, R4)."
+    - "rust-bindings is a required check, and the parity proof must not become weaker (M9, D5, S5, S6, R6)."
+    - "ci.yml:95 installs each extra (M9, S5)."
+    - "_sandbox_check is a CI gate and not a candidate for removal (M6, D3)."
+    - "The closure test needs _ALLOWED entries, not a change of the owner map (S2)."
+    - "The answer to 'fix of a fix' names the 2 earlier lessons."
+    - "D1 has an option without a move, and S3 lists the real places for a move."
+    - "The developer prerequisites and 12 more documents (S7)."
+    - "The free-threaded target (R5), the log formatter cases (S1), the columns of M7, the row for batch_encode (M5), and the harmed readers (question 2)."
+  rejected: "None."
+  not_verified_by_the_author: "M11 and M12 are measurements of reviewers. The statement about cp314t wheels in R5 comes from reviewers who read uv.lock."
+
+review_round_2:
+  reviewers: "1 claims reviewer and 1 catch-all reviewer, both with new context."
+  claims_result: "Approximately 130 statements examined: 113 correct, 3 wrong, 10 not exact. The reviewer reproduced M8, M10, M11 and M12."
+  applied:
+    - "S2 alone breaks the required test job. S2, S5 and S6 go into 1 pull request (S2)."
+    - "canonical_token is shared: the organization name key, the match scores and the MCP query use it. D0 has an option that changes only the fallback normalizer, and an option that removes the Rust normalizer (M7, D0, S0, R7, R8)."
+    - "The difference between the normalizers is 71,069 code points, also characters that are not letters. The table has a size and a licence (M10, D0, S0)."
+    - "3 services normalize contacts, not 2 (M6, D0)."
+    - "The redaction path is not proven for values that are not JSON types (M13, question 3, question 7, S1)."
+    - "The Rust job runs the unit tests with the module and fails on a skip. The module is installed after the sync (S5, M11)."
+    - "A local parity command for D2 option b (D2, S7)."
+    - "D1 option c needs a .dockerignore entry (D1, S4). The USER line stays (M2, S4)."
+    - "Each step waits for D0 (D0, S0)."
+    - "The statement about ß, the words 'each Rust path is active', the migrator commands, the fifth formatter case, and the line references of M2, M10, S2, S3 and S7."
+    - "The command of M8 can start a Docker image pull on a computer with Docker (M8)."
+  rejected: "None."
+  open:
+    - "The row count of a real register for S0. This session had no real data."
+    - "errors.py:124 is not read for values that are not JSON types."
+
+review_round_3:
+  reviewers: "1 claims reviewer for the parts that changed after round 2, and 1 catch-all reviewer for the full plan. Both had new context."
+  claims_result: "Approximately 95 statements examined: 2 wrong, 5 not exact."
+  applied:
+    - "A comparison of single code points is not a sufficient proof, because deunicode depends on the next character. The session confirmed it. S0 compares each code point alone and in context (M10, S0)."
+    - "The Rust normalizer did not write each stored row. 3 other writers use other rules. The register script compares calculated results only (M7, M10, D0, S0)."
+    - "The recommended option d has a step (S0b)."
+    - "The Rust redaction path writes a secret in clear text for a container that JSON cannot write. The session confirmed it. S1 repairs both paths and both callers (M13, question 3, S1)."
+    - "The rules that require a declaration for each import get an exception, and the parity rule reaches the 8 files (S7)."
+    - "The importorskip change moves to S1. The function cologne is the 1 exception to the Python reference (S1, D3)."
+    - "address_ref, the digit case, the runsc condition, and the number rules of the log formatter (M7, M8, M10, S1)."
+  rejected: "None."
+  open:
+    - "No review round examined the round-3 changes. AGENTS.md section 7 permits at most 3 rounds."
+    - "The row count of a real register for S0. This session had no real data."
+    - "The cost of D0 option a increased in each round. The owner must decide if the plan is still worth it with that cost."
+
+changes_2026_12_23:
+  trigger: "User 2026-12-23: plans 208 and 209 are fundamental for the product and start as soon as possible. The sequence of work is in _devel/archive/210_priorities_upgrade_safe.yaml."
+  changed:
+    - "Decision D0 has no option c ('stop'). The owner decided that the plan continues."
+    - "Step S1 is the first step. It adds the Python log formatter and repairs the redaction defect of M13. It does not change a dependency, so each service continues to use the Rust normalizer, and the risk of M10 does not apply to it."
+    - "Step S0 blocks S2 to S7, not S1. The statement 'Each step waits for D0' of review_round_2 does not apply to S1."
+    - "The parent plan is plan 210. Plan 195 is in the archive."
+    - "With D0 option b, steps S2 to S7 do not apply as written, because they describe the work for options a and d. The plan then comes back for a revision before S2."
+  proof_3_of_s0:
+    - "Proof 3 is the script that reads a real register. The owner runs it, because an agent runs no gate on real data (AGENTS.md hard rule 2). Its record holds counts and code points only, and no row."
+    - "Step S0b waits for proof 3. After S0b, the repository has no Rust normalizer, so the script cannot compare the 2 versions."
+    - "The owner decides in batch 1 of plan 210 if step S2 waits for proof 3. Proofs 1 and 2 compare each code point alone and in context."
+  not_changed: "The measurements, the seven answers, the other decisions and the records of the 3 review rounds."
+  open:
+    - "Proof 3 of step S0 stays open until the owner runs the script on a real register."
+    - "No review round examined the round-3 changes as a full plan. The review of the plan set of plan 210 examined the lines that changed on 2026-12-23, and not the corrections after it."
+  with_other_plans:
+    - "Step U5 of _devel/211_upgrade_safe_customer_change.yaml starts after S0, because the party steps use the contact normalizer."
+    - "Step S2 and step U1 of plan 211 both run uv lock. They do not run at the same time."
+    - "Plan 210, file_conflicts, holds the full table."
+    - "Step S4 comes before item X5 of _devel/212_framework_score.yaml, and step S2 before its item X1."

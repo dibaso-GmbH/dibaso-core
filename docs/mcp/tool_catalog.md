@@ -12,7 +12,7 @@ Complete catalog of all MCP tools registered in `apps/mcp_server`.  Each tool in
 ## AI data clearance
 
 A model reads every tool result, so each result passes the clearance of
-[plan 199](../../_devel/199_ai_data_clearance.yaml) before it leaves the server.
+[plan 199](../../_devel/archive/199_ai_data_clearance.yaml) before it leaves the server.
 
 - Each output property in `public_catalog.json` names the column it comes from
   (`x-column`) or, for a value no column holds, its class (`x-classification`).

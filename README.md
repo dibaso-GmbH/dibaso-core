@@ -8,20 +8,30 @@ Most business software is expensive because changing it is dangerous. dibaso-cor
 
 ## North Star
 
-A company changes its business software in hours instead of a consulting project, and no change or upgrade breaks production.
+The clerk work of a company runs with no clerk. AI agents and robots do the steps, and deterministic gates decide. A person decides only the cases that the data does not prove. To do this, the framework must be easy to adapt and to change. Data security is very important. It is a must that no change or upgrade breaks production.
 
 Anyone may ask for a change in plain language. An AI agent builds it as an extension with its tests. Deterministic gates (validation, policy-as-code admission, a hermetic preview, signed artifacts, staged activation) decide whether it goes live. In short: agents generate; dibaso verifies, tests, signs, scopes, and activates under policy.
 
-**How we know we are there.** One scenario on the running stack, kept green: a plain-language request becomes a live extension in one tenant, passing every gate with no manual wiring, and a deliberately harmful request is denied. The time from request to live is reported. The second measure is business content: the number of business domains that run a real process end to end on the platform, starting with party and address identity.
+**How we know we are there.** Each part of the north star has a measure.
 
-**Where we are (2026-12-09).** The scenario does not run yet.
+- **Work with no clerk:** for each business process, the share of the cases that complete with no human task and with no manual act. A case that waits for a person, and a case that fails, are in the divisor.
+- **Gates decide:** the number of cases where a gate decided and the result was wrong. The target is 0. No data gives this number today, so its first form is a list of the known cases. Each case gets a test.
+- **A person for the rest:** for each case with a human task, the wait time of the task and the reason that sent the case to a person.
+- **Easy to change:** one scenario, kept green: a plain-language request becomes a live extension in one tenant, passing every gate with no manual wiring, and a deliberately harmful request is denied. The time from request to live is reported.
+- **Data security:** each module that calls a model writes a clearance record, and the UI has a login with no token in JavaScript.
+- **Production:** one test, kept green: an upgrade that breaks a customer change is blocked, and an upgrade that keeps it passes.
 
-- In the live activation path: policy-as-code admission (OPA/Rego), the approval workflow in which a human cannot override a deterministic DENY, segregation of duties, an append-only approval ledger, migrations, and snapshot publication.
+**Where we are (2026-12-24).** No measure for a business process runs yet.
+
+- Work with no clerk: one clerk process runs in the backend, the receipt of an inbound e-invoice (XRechnung). No code counts the cases that complete with no person. The UI has no list of the workflow tasks that wait for a person.
+- Data security: the AI data clearance writes one record for each execution of a workflow `ai_step`. Two other modules call a model and write none. The UI has no login.
+- Production: no gate examines an upgrade.
+- Easy to change, in the live activation path: policy-as-code admission (OPA/Rego), the approval workflow in which a human cannot override a deterministic DENY, segregation of duties, an append-only approval ledger, migrations, and snapshot publication.
 - In the path but without its input: capsule verification (cosign, CycloneDX SBOM, SLSA-style provenance). Nothing builds or signs a capsule yet, so a production deployment denies every activation and a development stack activates only with an explicit dev flag.
 - Built and tested as libraries, not yet wired into that path: the agent authoring boundary, the hermetic preview runner, the test gate at promotion, canary and quarantine controls, and the per-tenant snapshot service.
 - Not built: an agent that authors an extension from a request. The `from-prompt` example endpoints return prepared previews of three example extensions and call no model.
 
-Status per step: [docs/development/extension-authoring.md](docs/development/extension-authoring.md). The plan that closes the gap: [_devel/195_mission_realignment.yaml](_devel/195_mission_realignment.yaml).
+Status per step: [docs/development/extension-authoring.md](docs/development/extension-authoring.md). The plan that gives the sequence of work, with the inbound e-invoice as the first process: [_devel/213_clerk_work_with_no_clerk.yaml](_devel/213_clerk_work_with_no_clerk.yaml).
 
 <!-- TODO: Add a screenshot or GIF here showing the UI shell, omnibar, and HITL flow -->
 

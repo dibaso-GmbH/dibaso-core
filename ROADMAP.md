@@ -7,12 +7,15 @@ This roadmap is the **current source of truth** for implementation phases in the
 
 ## Strategic North Star
 
-The north star, its measure and the current status are defined once, in [README.md](README.md#north-star): a company changes its business software in hours instead of a consulting project, and no change or upgrade breaks production.
+The north star, its measure and the current status are defined once, in [README.md](README.md#north-star): the clerk work of a company runs with no clerk. AI agents and robots do the steps, deterministic gates decide, and a person decides only the cases that the data does not prove. The framework must be easy to adapt and to change, data security is very important, and no change or upgrade breaks production.
 
-Work is steered on two tracks:
+[_devel/213_clerk_work_with_no_clerk.yaml](_devel/213_clerk_work_with_no_clerk.yaml) gives three lanes and their sequence. The owner approved it on 2026-12-24:
 
-- **The loop:** a plain-language request becomes an agent-authored extension, deterministic gates decide, and it goes live in a tenant. Phase 0 carries it; the open steps are phase C of [_devel/195_mission_realignment.yaml](_devel/195_mission_realignment.yaml), worked in the order of its `priorities` list.
-- **Business content:** domains that run a real process end to end on the platform. The first is party and address identity ([_devel/archive/192_address_identity.yaml](_devel/archive/192_address_identity.yaml)); see "Business content" below.
+- **Process:** one clerk process at a time runs end to end with its measure. The first is the inbound e-invoice ([_devel/198_e_rechnung.yaml](_devel/198_e_rechnung.yaml)); see "Business content" below.
+- **Claim:** no upgrade breaks a customer change ([_devel/211_upgrade_safe_customer_change.yaml](_devel/211_upgrade_safe_customer_change.yaml)).
+- **Framework:** Rust becomes optional, and the UI becomes static files with a login ([_devel/208_optional_rust_accelerator.yaml](_devel/208_optional_rust_accelerator.yaml), [_devel/209_static_ui_and_login.yaml](_devel/209_static_ui_and_login.yaml)).
+
+The loop, in which a plain-language request becomes an agent-authored extension (Phase 0), is a later stage of plan 213. Its open steps are in [_devel/196_parked_backlog.yaml](_devel/196_parked_backlog.yaml).
 
 > The current repository state is the **baseline** for all future work. Historical Phase 0 (Foundation and packaging) and Phase 1 (Headless deterministic core + MCP MVP) are complete and archived in `docs/history/`. Active phases below start from what is not yet finished.
 
@@ -248,7 +251,7 @@ The first business domain built for real use instead of as a demo: one party and
 ---
 
 ### Business content — E-Rechnung in & out
-**Status:** ⚪ Planned (second flagship, decided 2026-12-09)
+**Status:** 🟡 In progress (second flagship, decided 2026-12-09; the receipt of an XRechnung UBL invoice runs in the backend)
 **Plan:** [_devel/198_e_rechnung.yaml](_devel/198_e_rechnung.yaml)
 
 Receive, validate, archive and issue EN 16931 e-invoices (XRechnung, ZUGFeRD), with a DATEV export and bank statement matching, on top of the party data. The KoSIT validator is the gate; the format's legal changes up to 2035 exercise the upgrade gate of the loop.

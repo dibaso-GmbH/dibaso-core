@@ -1,0 +1,233 @@
+# 212 — Framework score: the changes that plans 208, 209 and 211 do not make
+#
+# Trigger: user 2026-12-23. After the upgrade claim, the goal is the maximum framework score.
+#
+# Change 2026-12-24: the parent plan is _devel/213_clerk_work_with_no_clerk.yaml, which replaces plan
+# 210. The north star is now the clerk work with no clerk. The items of this plan start after the
+# first values of stage S1 of plan 213. The measure steps X1_0, X2_0 and X3_0 only read, and they
+# can start after batch 4 of plan 213. Where this plan names plan 210, read plan 213.
+#
+# Method: the score uses a sheet with 14 weighted metrics that the owner supplied in December 2026.
+# The sheet rates a technology stack for on-premises business applications that an AI model writes.
+# An AI session scored this repository on main fa1650c with measured facts (lines, languages, build
+# tools, images, CI jobs). For this plan the session also counted the declared response types of the
+# routes, compared the Python Dockerfiles, and looked for the code that uses 3 services. No test ran,
+# and no code was changed.
+#
+# Each score is a judgment on measured facts. The target of each metric is an estimate, not a
+# measurement. Two reviewers then examined the plan set (review_round_1).
+
+status: PROPOSED
+created: 2026-12-23
+serves: maintenance
+parent_plan: _devel/213_clerk_work_with_no_clerk.yaml
+related:
+  - _devel/208_optional_rust_accelerator.yaml
+  - _devel/209_static_ui_and_login.yaml
+  - _devel/211_upgrade_safe_customer_change.yaml
+  - _devel/196_parked_backlog.yaml
+
+summary: "The repository has a score of 4.57 of 10 on the 14 metrics. With plans 208 and 209 and the 5 items of this plan, the estimate is 5.95. That is approximately the limit of the stack Python, Svelte and PostgreSQL, which the owner keeps. The first 3 items are a type checker in CI, a typed API contract that generates the TypeScript types, and a check of each static SQL statement against the schema. The other 2 items are the removal of services that no code uses, and one Dockerfile for the Python services. Items X1, X2 and X3 have no proven defect today, so each starts with a step that only measures. Items X4 and X5 remove unused services and duplicate text, and they name no harm for a user. An item with no real case closes as 'no fix', unless the owner decides to build it for the score."
+
+score:
+  rule: "10 is the best value. The weights have a total of 100%."
+  today: 4.57
+  target: 5.95
+  limit: "Metrics 1, 3 and 10 set the limit. The stack keeps 2 main languages with 2 package registries, dynamic types on the server, and major updates of the UI packages that need their own plans."
+  not_taken: "A move to another stack. The owner decided on 2026-12-21 that the stack stays."
+  metrics:
+    - {n: 1, name: "Total tokens", weight: 9, today: 3, target: 5, moved_by: "208 (the default build has no Rust), X2 (the server declares each payload 1 time, and the TypeScript types are generated)", stays: "Python, TypeScript with Svelte, SQL and Rego stay."}
+    - {n: 2, name: "Large repository effect", weight: 9, today: 5, target: 7, moved_by: "X1, X2, X3", stays: "The generic entity runtime makes SQL from metadata at run time (7 sites)."}
+    - {n: 3, name: "Ease of use", weight: 9, today: 3, target: 5, moved_by: "208 (no Cargo and no maturin in the default build), 209 (no Node.js server), X5", stays: "uv, pnpm with Vite, and Docker stay."}
+    - {n: 4, name: "Ecosystem", weight: 7, today: 8, target: 8, moved_by: "No change."}
+    - {n: 5, name: "Security", weight: 11, today: 4, target: 6, moved_by: "208 (crates.io is not in the default supply chain), 209 (a login, and no token in JavaScript), X1", stays: "PyPI and npm stay."}
+    - {n: 6, name: "Performance", weight: 7, today: 5, target: 5, moved_by: "No change. RAM and CPU are not measured."}
+    - {n: 7, name: "Install and operation", weight: 7, today: 2, target: 4, moved_by: "209 (a static file server replaces the Node.js image), X4, X5", stays: "Keycloak, the KoSIT validator, PostgreSQL and the Python services stay."}
+    - {n: 8, name: "Test speed", weight: 6, today: 4, target: 5, moved_by: "208 (the default CI jobs do not build Rust)", stays: "The integration tests need Docker."}
+    - {n: 9, name: "Fault diagnosis", weight: 6, today: 6, target: 7, moved_by: "209 (no Node.js server between the browser and the API)"}
+    - {n: 10, name: "Long-term maintenance", weight: 7, today: 3, target: 4, moved_by: "208 (PyO3 is not in the default build), X4", stays: "Node, Svelte and SvelteKit major updates."}
+    - {n: 11, name: "Cross-layer types", weight: 7, today: 4, target: 6, moved_by: "X2, X3, X1", stays: "The entity screens take their columns from metadata at run time."}
+    - {n: 12, name: "System interfaces", weight: 5, today: 9, target: 9, moved_by: "No change."}
+    - {n: 13, name: "Mobile app support", weight: 5, today: 8, target: 9, moved_by: "209 (the UI is static files, and the JSON API stays)"}
+    - {n: 14, name: "Development infrastructure", weight: 5, today: 3, target: 5, moved_by: "208 (no Rust toolchain for the default work), X5"}
+  calculation: "Today: 457 weighted points of 1,000. Target: 595 weighted points of 1,000."
+
+facts:
+  F1_no_type_checker:
+    - "Approximately 96% of the production functions have full type hints: 1,194 functions, of 1,250 in the first count and of 1,245 in a second count. No pyproject.toml has a section for a type checker, .venv/bin has no type checker, and no workflow runs one."
+    - "The frontend has a type check in CI: svelte-check (.github/workflows/reusable-frontend-ci.yml:33)."
+    - "An earlier run of mypy by an AI session found 144 errors in 23 packages: 57 arg-type, 29 import-untyped, 18 assignment, 13 union-attr and 27 others. Most are in dibaso_einvoice (34) and dibaso_workflows (29). The settings of that run are not recorded, and no finding was read."
+  F2_the_server_declares_few_response_types:
+    method: "An AST count of the route decorators (get, post, put, patch, delete on router or app) in apps/ and libs/, without tests and migrations."
+    result:
+      - "113 routes. 22 declare a response type: 14 name a Pydantic model with response_model, and 8 have a Pydantic model as the return annotation."
+      - "The 8 are in enterprise_core_gateway/main.py (4), enterprise_core_mock/routes.py (2) and master_data_chat.py (2)."
+      - "The other 91: 2 state response_model=None or dict, 4 return a Response class, 78 have the return annotation dict, Any or None, and 7 have no annotation."
+      - "The 14 models are in collaboration_api.py, workflow_api.py, master_data_chat.py and master_data.py. The only response_model of libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py is None (line 370)."
+    contracts:
+      - "packages/dibaso-ui-contracts/src/index.ts (230 lines) has 16 exported zod schemas with 28 z.object calls, for example EntitySchema (line 36), ListViewSchema (133) and CardViewSchema (174). A person wrote them."
+      - "The routes that send these payloads are in libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py (:64, :74, :85). Their return annotation is dict[str, Any]."
+      - "So the zod file is the only description of these payloads. The server has no model for them, and no generator and no parity test connect the 2 sides."
+      - "No file in apps/ui_shell/src or packages/ calls parse or safeParse of a schema, outside the tests. So the schemas give only TypeScript types, and no code compares a payload with them at run time."
+    openapi: "Each FastAPI app serves /openapi.json at run time. The repository has no OpenAPI file."
+    contract_graph: "scripts/contract_graph finds the route for each path that the UI calls. A test in the unit job uses it on the repository (tests/contracts/test_ui_shell_backend_routing.py:42). It examines paths, not payload types. No workflow runs its check command with contracts/baseline.json."
+    ui_calls: "The contract graph finds 66 call sites in the UI. 58 resolve to 58 routes on 52 paths: 54 routes of core-api, 3 of agent-api and 1 of the UI server. 8 call sites do not resolve, because the code makes their path at run time."
+  F3_sql_has_no_schema_check:
+    - "The runtime code has 235 query sites. 233 are raw SQL through asyncpg. Approximately 220 are static text, and approximately 15 make SQL at run time."
+    - "162 of the 235 sites pass a string literal as the first argument. 73 pass a name or an expression, for example a module constant (prefs_service.py:75) or a local name (scheduler.py:81)."
+    - "No tool in the repository checks a SQL statement against the schema, and no test prepares a statement. A statement gets its check only when a test runs it."
+    - "tests/integration has 72 test files. How many of the 220 static statements run in these tests is not measured."
+  F4_services_that_no_code_uses:
+    opensearch: "compose/docker-compose.yml:223-225 (profile full). No Python file names it. compose/README.md, TECHNICAL_README.md and scripts/bootstrap_local.sh:19 name it."
+    garage: "compose/docker-compose.yml:40 and :57 (profile storage), infra/garage (4 files), settings.toml.example:66-71 and .env.example:14. No Python file in apps/ or libs/ names it or an S3 setting."
+    edge_gateway: "apps/edge_gateway has 6 files. Its main.py has 80 lines, and its docstring says 'scaffold' and 'dispatch is a stub'. It has 3 routes: /health, /metrics and /v1/robotics/dispatch. compose/docker-compose.yml:204 (profile full), docker-bake.hcl:12 and :100-113, contracts/topology.yaml:10 and infra/prometheus/prometheus.yml:17-18 name it. These files also name it: .importlinter (:25, :58, :79), the root pyproject.toml (:73), uv.lock, tests/integration/test_metrics_endpoints.py, tests/integration/test_all_services_health_metrics.py, tests/unit/test_component_catalog.py and scripts/skill_extractor."
+    carried: "Plan 195 listed OpenSearch and the edge gateway as candidates for removal."
+  F5_seven_python_dockerfiles:
+    - "7 Python Dockerfiles: core_api, agent_api, mcp_server, job_worker, edge_gateway, enterprise_core_gateway and mocks/enterprise_core_mock. apps/core_api/Dockerfile has 44 lines."
+    - "After the service name and the port are made equal, 5 of them differ from the core_api file in 2 lines each. The mock file differs in 13 lines or more."
+    - "docker-bake.hcl has a runtime target and a migrator target for each of 6 services."
+    - "The per-service image has a function: it contains only the declared dependencies of that service, so a missing declaration fails in the image. AGENTS.md (Invariants) states that the host .venv hides such a defect."
+
+decisions:
+  X_D0_items_with_no_proven_defect:
+    question: "Items X1, X2 and X3 have no real case of a wrong result today. Items X4 and X5 name no harm for a user. AGENTS.md section 6 closes such an item as 'no fix'. What does the plan do with them?"
+    options:
+      a: "X1, X2 and X3 start with their measure step. An item with real cases continues. An item with no case comes back to the owner with its numbers. X4 and X5 are built only if the owner selects a removal in X_D3 or a change in X_D4, as a decision for the score."
+      b: "Build each item for the score, also with no case."
+    recommended: "a. AGENTS.md section 6 requires a real case before a new gate. The owner can then decide for the score with the numbers."
+  X_D1_type_checker:
+    question: "Which type checker, and how does it start?"
+    options:
+      a: "mypy, as a development dependency. A package list in pyproject.toml names the packages that are not clean. The list can only become shorter."
+      b: "Another checker. The measure step compares 2 checkers on the same code first."
+    recommended: "a. The earlier count is from mypy, so the result of the measure step can be compared."
+  X_D2_contract_scope:
+    question: "Which routes get a declared response type?"
+    options:
+      a: "The 57 server routes that the UI calls, with libs/dibaso_ui_runtime first."
+      b: "All 113 routes."
+    recommended: "a. The MCP tools have their own catalog, and the other routes have no TypeScript reader."
+  X_D3_unused_services:
+    question: "Which of the 3 services does the repository remove?"
+    options:
+      a: "OpenSearch and the edge gateway. Garage stays in its own profile."
+      b: "All 3."
+      c: "None."
+    north_star_2026_12_24: "The north star now names robots. The robot interface is the task kind robot_call with its signed callback route in core-api (libs/dibaso_workflows/src/dibaso_workflows/executors/robot_call.py, apps/core_api/src/core_api/workflow_api.py). It does not use the edge gateway, so option a does not remove it."
+    recommended: "a. No plan names a use for OpenSearch or the edge gateway. The e-invoice archive (plan 198, stage S1 of plan 213 since 2026-12-24) keeps XML originals for 8 years, and object storage is a possible place for them. That use is not designed, so Garage stays until the plan returns."
+  X_D4_python_images:
+    question: "How many Dockerfiles and images do the Python services get?"
+    options:
+      a: "1 Dockerfile with a build argument for the service. Each service keeps its own image."
+      b: "1 image that holds all packages. The command selects the service."
+      c: "No change."
+    recommended: "a. It removes the 5 copies and keeps the function of F5. Option b gives fewer images to install, but it hides a missing declaration, as the host .venv does. With option b, tests/lint/test_workspace_dependency_closure.py is the only guard."
+
+items:
+  X1_type_checker:
+    steps:
+      X1_0_measure: "Run the checker of X_D1 over apps/ and libs/ with a recorded configuration. Read each finding and put it into 1 of 3 classes. Class 1 is a case where the code gives a wrong result or an exception. Class 2 is a wrong annotation. Class 3 is a library with no types. Write the cases into this plan."
+      X1_1_configuration: "The configuration in the root pyproject.toml, the checker as a development dependency, and the list of the packages that are not clean. A step in the job lint-and-tests runs the checker."
+      X1_2_repair: "One package for each pull request. A finding of class 1 gets a test. The package leaves the list."
+      X1_3_all_packages: "The list is empty, and the configuration has no list."
+    gate: "The checker command passes locally and in CI. docs/agents/COMMANDS.md names it under 'Before every push'."
+    seven_answers:
+      defect_proven: "Not proven. 144 findings are the result of a scanner, and no finding was read (F1). Step X1_0 reads them."
+      who_is_harmed: "An AI session that changes a function. Today no gate reports a caller that passes a wrong type, so the defect shows only in a test or at run time."
+      what_does_the_fix_move: "No run-time behaviour. It changes annotations, adds 1 CI step, and adds 1 development dependency. Each repair of class 1 changes code and is listed with its test."
+      adds_a_wrong_tie: "No. A checker reports. It does not decide data."
+      fix_of_a_fix: "No."
+      worth_it: "Unknown before X1_0. The cost is the CI time of the step (not measured), the annotations, and a rule that each session must obey."
+      proven_for_every_case: "No. A checker proves only what the annotations state. 78 routes return dict or Any (F2), and such values pass each check."
+  X2_typed_api_contract:
+    steps:
+      X2_0_measure: "For each of the 57 server routes that the UI calls: the route, its declared response type, and the TypeScript type that the UI uses. Examine the 8 call sites that do not resolve by hand. Then compare each zod schema with the payload that an integration test receives. List each field that differs."
+      X2_1_response_models: "Pydantic response models for the routes of X_D2, one router for each pull request, with libs/dibaso_ui_runtime/router.py first. A response model removes each field that it does not declare. So an integration test compares the full response before and after for each route."
+      X2_2_openapi_file: "A script writes the OpenAPI schema of core-api and agent-api to files in the repository. A check step in CI fails if a file is not current, as for README_INDEX.md (.github/workflows/reusable-python-ci.yml:43)."
+      X2_3_generated_types: "A generator makes the TypeScript types from the OpenAPI files into packages/dibaso-ui-contracts. A hand-written schema goes when a generated type replaces it. The step selects the generator after a comparison, and the plan then names it."
+      X2_4_contract_graph: "State if the path test of scripts/contract_graph still finds a defect that the generated types do not find. The removal of the script is a decision for the owner, with that statement."
+    gate: "The check step of X2_2, svelte-check, and the integration tests of X2_1."
+    seven_answers:
+      defect_proven: "Not proven. No case was read where a zod schema and a server payload differ. The fact that is proven is the absence of a server model (F2). Step X2_0 looks for cases."
+      who_is_harmed: "An AI session that changes a payload on the server gets no signal from the UI types. A partner who writes a client has no contract file."
+      what_does_the_fix_move:
+        - {item: "The responses of the routes that get a model", change: "A field that the model does not declare is removed.", class: "unknown for each route until the test of X2_1 compares the responses"}
+        - {item: "packages/dibaso-ui-contracts", change: "Generated types replace hand-written schemas.", class: "right if svelte-check passes"}
+      adds_a_wrong_tie: "A wrong model removes a field that the UI needs. The comparison test of X2_1 is the guard. A route with no test of its response does not get a model."
+      fix_of_a_fix: "No."
+      worth_it: "Unknown before X2_0. The cost is a model for each payload, 2 generated artifacts with their check steps, and a rule that a payload change starts on the server."
+      proven_for_every_case: "No. The entity routes send records with the columns of the metadata. A model can state only 'a dictionary' for them."
+  X3_sql_statement_check:
+    steps:
+      X3_0_measure: "Count how many of the static statements run in at least 1 integration test. If each statement runs, the item closes as 'no fix', because the integration job already checks it against the schema."
+      X3_1_prepare_test: "An integration test collects each SQL text that is a literal argument of execute, fetch, fetchrow or fetchval. It also follows a name that is bound 1 time to a literal in the same function or module. It prepares each text on the migrated database. PostgreSQL then examines the tables, columns and types, and runs nothing. The sites that the collector cannot follow are in a list of exceptions with their file and line."
+    gate: "The test runs in the integration job. A static statement that the collector finds and that names an absent column fails it. The test states how many of the 235 sites it covers."
+    seven_answers:
+      defect_proven: "Not proven. No statement that names an absent table or column was found on main."
+      who_is_harmed: "An AI session that changes a migration. A statement with no test then fails at run time for a user. Plan 211 has the same reader: a base migration of a new version that renames a column."
+      what_does_the_fix_move: "No run-time behaviour. It adds 1 test and 1 list of exceptions."
+      adds_a_wrong_tie: "No."
+      fix_of_a_fix: "No."
+      worth_it: "Unknown before X3_0. The cost is 1 test and the list of exceptions, which each new dynamic query must join."
+      proven_for_every_case: "No. It does not cover the approximately 15 sites that make SQL at run time, or a statement in a variable that the collector cannot follow."
+  X4_remove_unused_services:
+    steps:
+      X4_1: "As decided in X_D3. For each service: the compose entry, the infra directory, the settings, the bake targets, the topology entry, the Prometheus job and the document lines. For the edge gateway also apps/edge_gateway and its workspace entry, with a run of uv lock. Also the 3 contracts of .importlinter and the coverage line of the root pyproject.toml. Also the 2 integration tests and the unit test that name it, and the files of scripts/skill_extractor."
+      X4_2: "generate_readme_index.py and the component catalog get a new run."
+    gate: "docker compose config passes for the profiles default, full, storage and with-mocks. The unit tests, the integration job and the import lint pass. The contract graph check gives no new finding in comparison with its result before X4."
+    seven_answers:
+      defect_proven: "Yes, as a fact of the code: no code calls these services (F4). A real case of harm is not named."
+      who_is_harmed: "A person who installs the profile full gets 2 services that do nothing. An AI session reads their files as if they were in use."
+      what_does_the_fix_move: "With option a: 2 compose services, apps/edge_gateway (6 files), 2 bake targets, 1 topology entry, 1 Prometheus job, 3 import contracts, 1 coverage line, the entries in uv.lock, 3 test files, the skill extractor files, and the document lines (F4). No route that a client calls, if no client calls /v1/robotics/dispatch."
+      adds_a_wrong_tie: "No."
+      fix_of_a_fix: "No."
+      worth_it: "Yes for OpenSearch and the edge gateway: the removal is small, and a later plan can add a service again from the Git history."
+      proven_for_every_case: "The search covered the tracked files. A deployment outside the repository that uses the edge gateway route is not known to the session. The owner confirms with X_D3."
+  X5_one_python_dockerfile:
+    steps:
+      X5_1: "As decided in X_D4. With option a: 1 Dockerfile with the arguments service and port, and docker-bake.hcl and the compose files give the arguments. The mock keeps its file if its lines of difference are necessary."
+    gate: "Each image builds, and its runtime command and its migrator command start. The plan records the image sizes before and after."
+    seven_answers:
+      defect_proven: "No defect for a user. It is duplicate text: a change of the build must go into 7 files (F5), and plan 208 step S4 makes such a change."
+      who_is_harmed: "An AI session that changes 1 Dockerfile and not the others."
+      what_does_the_fix_move: "6 Dockerfiles become 1. With option a, each image has the same content as before."
+      adds_a_wrong_tie: "No."
+      fix_of_a_fix: "No."
+      worth_it: "Small. It is in the plan because metrics 3, 7 and 14 count the build files."
+      proven_for_every_case: "With option a, the done criterion compares each image. With option b, the function of F5 is lost."
+
+order:
+  measure_steps: "X1_0, X2_0 and X3_0 only read. They start after the approval of this plan and decisions X_D0 and X_D1 (plan 213, batch 4). Each other step starts after the first values of stage S1 of plan 213. Open point, from the review of plan 213 on 2026-12-24: X1_0 runs a type checker, and .venv/bin and uv.lock hold none (findings above). X1_0 states how it gets the checker with no change of pyproject.toml and uv.lock, or it comes after X1_1."
+  X1: "X1_1 after step S2 of plan 208, which changes pyproject.toml and uv.lock. The packages that plans 198, 208, 209 and 211 change come last in X1_2: dibaso_common, dibaso_examples, core_api, agent_api, dibaso_composition, dibaso_workflows, dibaso_ui_runtime, dibaso_einvoice and job_worker. For dibaso_workflows, X1_2 comes after step U5 of plan 211, and not at the same time as plan 197 P0, plan 203 or item B14 of plan 196 (plan 213, file_conflicts)."
+  X2: "X2_1 after part A and step B2 of plan 209, which change the UI loaders and add the login routes, and after steps U2 and U3 of plan 211, which change libs/dibaso_ui_runtime."
+  X3: "X3_1 changes only tests. It can run at any time after X3_0."
+  X4: "After step A5 of plan 209, which changes the compose files. Not at the same time as step S2 of plan 208 or step U1 of plan 211, which also run uv lock."
+  X5: "After step S4 of plan 208, which changes each Python Dockerfile, and before step U7 of plan 211, which changes the migrator command. If batch 4 of plan 213 is not approved when U7 is ready, U7 comes first, and X5 starts from its result."
+
+pointers:
+  - "The Rego parity test does not run in CI, because no job installs opa. Step U1 of plan 211 installs it (plan 206, candidate C4, part a). It is a security gate, and metric 5 counts it."
+  - "Node 22 has its end of life on 2027-04-30. Plan 196 holds the item (P207). Metric 10 counts it."
+  - "The e2e scenarios do not run in CI. Plan 196 holds the item (P207). Plan 209 step A0 repairs the Playwright start."
+
+risks:
+  R1_score_is_a_judgment: "A second scorer can give other values. The plan states the fact for each metric, so that the owner can examine each value."
+  R2_response_models_change_payloads: "X2_1 can remove a field that a client reads. The comparison test is the guard, and a route with no such test waits."
+  R3_type_checker_noise: "A checker with many findings in libraries with no types makes sessions add 'ignore' marks. The list of packages, not marks in the code, holds what is not clean."
+  R4_items_close_as_no_fix: "If the measure steps find no case and the owner selects X_D0 option a, the target is lower. Without X1, X2 and X3, the estimate is approximately 5.5: metrics 2 and 11 keep the value of today, and metrics 1 and 5 get a smaller increase."
+  R5_plan_211_adds_ci_time: "Metric 8 has the target 5 because plan 208 removes the Rust build from the default jobs. Plan 211 adds a scenario run for each pull request and 3 CI steps, and their run time is not measured. The target of metric 8 can be lower."
+
+review_round_1:
+  date: 2026-12-23
+  reviewers: "1 claims reviewer and 1 catch-all reviewer for the plan set of plan 210. They read the code and ran no test."
+  applied:
+    - "The route count put 6 Pydantic models into the class 'Response class'. 22 routes declare a response type, not 16 (F2)."
+    - "The UI calls resolve to 57 server routes, not to 52 endpoints (F2, X_D2, X2_0)."
+    - "162 of the 235 query sites pass a literal. The collector of X3 and its gate text state this (F3, X3)."
+    - "The file list of X4 was not complete, and its gate did not run the integration job (F4, X4)."
+    - "Items X4 and X5 name no harm for a user, and no decision covered that (summary, X_D0)."
+    - "The order did not name plan 211 and agent_api (order)."
+    - "Numbers: the count of type hints, the lines of the mock Dockerfile, the test files of tests/integration."
+  rejected: "None."
+  open:
+    - "No review round examined these corrections."
+    - "The mypy numbers of F1 and the split of the 235 query sites were not verified by a reviewer."

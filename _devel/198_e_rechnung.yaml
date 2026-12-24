@@ -9,7 +9,8 @@ status: OPEN
 created: 2026-12-09
 decisions: "User 2026-12-09: Q1-Q5 as recommended. The decoder and the writer mapping are the owner's own code and are published under Apache-2.0; KoSIT validator in its own container; one package libs/dibaso_einvoice; E1 receive before E2 issue; the owner's firm is the pilot."
 serves: business
-parent_plan: _devel/195_mission_realignment.yaml
+parent_plan: _devel/213_clerk_work_with_no_clerk.yaml
+changes_2026_12_24: "This plan was in the archive from 2026-12-23 to 2026-12-24. It returns as the first clerk process of the north star (_devel/213_clerk_work_with_no_clerk.yaml, stage S1), and the owner confirmed the return and the sequence of the phases on the same day (plan 213, batch 1). The sequence of the open phases is E1b, E3, E4, E1c. E2 moves to stage S4 of plan 213, because it is slice S4 of plan 202. So E3 exports the received invoices first, and the issued invoices follow E2. E1c waits for plan 203 P1 and P2. Plan 203 waits for part A of plan 209 and for plan 197 P0, and P0 waits for step U5 of plan 211. The decision of 2026-12-09 named the firm of the owner as the pilot. Plan 210 stopped the pilot work, and decision G_D5 of plan 213 asks for the pilot again. The pilot waits for the prerequisites of plan 213 (stage S1, pilot_prerequisites). Item R1 of plan 196 (supplier match) comes before the first pilot invoice. Each phase reports measures M1 and M3 of plan 213. The key moves_measure below keeps the text of 2026-12-09, and the measures of plan 213 replace it. Where this plan names plan 195, 197, 199 or 200, the files are in _devel/archive/."
 moves_measure: >
   The second axis of the north star becomes "standard business scenarios that stay green across every
   change and upgrade, and one pilot firm that receives and issues valid e-invoices on dibaso". This

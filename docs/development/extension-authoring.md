@@ -27,7 +27,7 @@ The sections below describe each component as built. The only live entry,
 | 6. Per-tenant snapshot consistency | No. `SnapshotService` has no caller. |
 
 Closing these gaps is phase C of
-[_devel/195_mission_realignment.yaml](../../_devel/195_mission_realignment.yaml).
+[_devel/archive/195_mission_realignment.yaml](../../_devel/archive/195_mission_realignment.yaml).
 
 ## Pipeline overview
 
@@ -72,7 +72,7 @@ in the manifest under `catalog_metadata.columns` with `table_fqn`,
 `CONFIDENTIAL`, `FINANCIAL_SENSITIVE` or `HR_SENSITIVE`). A column without one
 is denied with `EXT_COLUMN_CLASSIFICATION_REQUIRED`, which names it. The
 classification says what the data is; what an AI model may read of it follows
-from it ([plan 199](../../_devel/199_ai_data_clearance.yaml)).
+from it ([plan 199](../../_devel/archive/199_ai_data_clearance.yaml)).
 
 ### 3. Hermetic preview (`dibaso_composition.preview`)
 
