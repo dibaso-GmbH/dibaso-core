@@ -131,6 +131,12 @@ def test_status_redirect_and_stream_pass_through(ui):
     assert len(arrived) == 3 and arrived[-1] - arrived[0] > 0.5
 
 
+def test_an_escaped_slash_in_an_api_path_is_refused_and_one_in_the_query_is_not(ui):
+    for path in ("/api/backend/v1/x%2F..%2Fy/list", "/api/backend/agent/v1/x%5c..%5Cy"):
+        assert ui.post(path).status_code == 400, path
+    assert ui.get("/api/backend/v1/x%20y?q=a%2Fb").json()["path"] == "/v1/x%20y?q=a%2Fb"
+
+
 def test_a_large_body_and_a_foreign_origin_are_refused(ui):
     assert ui.post("/api/backend/v1/x", content=b"x" * 524_289).status_code == 413
     assert ui.post("/api/backend/v1/x", content=b"x" * 524_288).json()["size"] == 524_288

@@ -5,6 +5,8 @@
 }
 
 (api) {
+	@escaped expression `{http.request.orig_uri}.matches("^[^?]*(?i:%2f|%5c)")`
+	respond @escaped 400
 	@method not method {args[1:]}
 	respond @method 405
 	@foreign {
