@@ -183,6 +183,7 @@ steps:
   order: "Part A (A0 to A7) and step B0 start at the same time. Steps B1 to B7 start after part A and step B0."
   part_a_static_ui:
     A0_playwright: "With D5 option a: do the item of _devel/196_parked_backlog.yaml (P207_e2e_and_dependencies.open, item 2) first, so that the root Playwright configuration (playwright.config.ts:10) can test a stack. It gets its own plan item if it changes more than the test setup."
+    A0_result_2026_12_24: "Done on branch feat/209-a0-root-playwright: the root package.json gets @playwright/test ^1.66.0, the version of apps/ui_shell, and pnpm-lock.yaml gets 3 lines. With Node 22 and a fresh install, 'pnpm exec playwright test --config playwright.config.ts --list' lists the 3 tests of tests/e2e/ui/ui_smoke.spec.ts. Without the change it fails with 'Command \"playwright\" not found'. The step changes only the test setup. Playwright 1.66 needs Node 20 or higher, and CI uses Node 22."
     A1_build: "Replace @sveltejs/adapter-node with @sveltejs/adapter-static in vite.config.ts:3,6 and package.json:23, with a fallback page for client routes. Add a root +layout.ts with ssr = false. Update pnpm-lock.yaml."
     A2_loaders:
       - "Change each of the 10 +page.server.ts files and the root +layout.server.ts to a +page.ts or +layout.ts that uses client.ts."
