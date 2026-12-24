@@ -215,7 +215,7 @@ The open framework is complete and usable on its own. External services add doma
 - AG Grid wrapper and card renderer packages.
 
 ### Observability and AI-runtime resilience
-- Request/trace correlation from SSR through every backend. Span-level redaction. HITL metrics. 5 Prometheus alerts. Grafana dashboards.
+- Request/trace correlation through every backend. Span-level redaction. HITL metrics. 5 Prometheus alerts. Grafana dashboards.
 - AI-runtime: provider abstraction, retry/deadline/circuit-breaker, fallback chain logging, streaming cancellation, config validation, offline mock (7 modes).
 
 ### Public extension examples

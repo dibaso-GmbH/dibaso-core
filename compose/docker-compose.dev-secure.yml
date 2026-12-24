@@ -15,10 +15,6 @@ services:
       - "127.0.0.1:80:80"
       - "127.0.0.1:443:443"
 
-  ui-shell:
-    environment:
-      VITE_DIBASO_API_BASE_URL: https://api.dibaso.test
-
   core-api:
     environment:
       DIBASO_ENFORCE_HTTPS_REDIRECT: "false"

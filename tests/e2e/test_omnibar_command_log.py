@@ -16,7 +16,7 @@ Validates (core framework — NOT an extension):
 
   UI SHELL (proxy path = browser path):
     9) /api/backend/v1/ui/omnibar/history returns history via proxy.
-   10) SSR pages contain the omnibar-history-toggle data-testid.
+   10) The omnibar test ids on the pages: tests/e2e/ui/testids.spec.ts (plan 209 A6).
    11) /api/backend/v1/ui/omnibar/resolve logs and returns through proxy.
 
   REGRESSION:
@@ -32,7 +32,6 @@ import sys
 import urllib.error
 import urllib.request
 
-UI_SHELL = "http://127.0.0.1:4173"
 UI_PROXY = "http://127.0.0.1:4173/api/backend"  # browser path
 CORE_API = "http://127.0.0.1:8010"
 
@@ -243,31 +242,6 @@ def main() -> int:
             f"got {len(proxy_hist.get('rows', []))}",
         )
     )
-
-    # ── 10. UI SSR: omnibar test-ids present ──────────────────────────
-    print("\n[10] UI SSR: omnibar elements present")
-    pages = [
-        (f"{UI_SHELL}/e/customer/list", "list page"),
-        (f"{UI_SHELL}/e/customer/new", "new page"),
-    ]
-    for url, label in pages:
-        st, raw = _http(url)
-        text = raw.decode("utf-8", "replace") if st == 200 else ""
-        R.append(
-            _ok(
-                f"{label}: omnibar-input",
-                'data-testid="omnibar-input"' in text,
-                f"status={st} len={len(text)}",
-            )
-        )
-        R.append(
-            _ok(
-                f"{label}: omnibar-history-toggle",
-                'data-testid="omnibar-history-toggle"' in text,
-                "",
-            )
-        )
-        R.append(_ok(f"{label}: omnibar-go", 'data-testid="omnibar-go"' in text, ""))
 
     # ── 11. UI shell proxy: resolve also logs ─────────────────────────
     print("\n[11] Proxy resolve also logs")

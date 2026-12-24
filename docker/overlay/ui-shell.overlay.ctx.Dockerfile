@@ -3,4 +3,4 @@
 # produced `build/` dir is included regardless of the repo-root
 # .dockerignore (which excludes build/ for the python images).
 FROM dibaso/ui-shell:local
-COPY build /app/build
+COPY build /srv

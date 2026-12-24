@@ -22,6 +22,7 @@ Guard rails and mandatory checks for changes to ui_shell — the SvelteKit app s
 - `cd apps/ui_shell && pnpm check` (Svelte type checking)
 - `cd apps/ui_shell && pnpm test` (if vitest/playwright tests exist)
 - `cd apps/ui_shell && pnpm build` (verify the production build succeeds)
+- A change of `Caddyfile` or `Dockerfile`: `.venv/bin/python -m pytest -m integration tests/integration/test_ui_shell_image.py` (the image with its proxy)
 - `npx playwright test apps/ui_shell/tests/e2e/` (E2E tests if available)
 - `docker compose -f compose/docker-compose.yml config --quiet`
 - `docker compose -f compose/docker-compose.yml --profile full config --quiet`

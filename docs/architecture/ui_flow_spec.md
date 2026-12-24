@@ -46,8 +46,7 @@ The UI depends on four endpoint families:
 **Trigger:** any authenticated app route.
 
 **SvelteKit files:**
-- `src/routes/+layout.server.ts`
-- `src/routes/(app)/+layout.server.ts`
+- `src/routes/+layout.ts`
 - `src/routes/(app)/+layout.svelte`
 
 **Sequence:**
@@ -86,7 +85,7 @@ The UI depends on four endpoint families:
 - `GET /v1/ui/preferences/customer/default`
 - `GET /v1/ui/data/customer/<id>`
 
-**Result:** SvelteKit SSR renders the shell and the initial card payload.
+**Result:** The browser renders the shell and the initial card payload. The app has no server render (plan 209).
 
 ## Flow 3 — Omnibar resolve
 

@@ -9,14 +9,11 @@ Validates the contract from `docs/architecture/ui_flow_spec.md` Flow 3a:
        - "edit customer Sophie"            → navigate_card, mode=edit
        - "show me customer Sophie"         → navigate_card, mode=view
        - "create a new customer"           → navigate_create
-  2) `/e/customer/list` returns 200 + Viewing badge by default.
-  3) `/e/customer/list?mode=edit` returns 200 + Editing badge + grid in edit mode.
-  4) `/e/customer/{party_id}` returns 200 + Viewing badge.
-  5) `/e/customer/{party_id}?mode=edit` returns 200 + Editing badge + edit form.
-  6) `/e/customer/new` returns 200 + Creating badge + form fields.
-  7) `POST /v1/ui/data/customer` creates a 6th customer; list grows to >= 6;
-     a follow-up DELETE is not provided, so we use a unique customer_no per run
-     and check that the new id is reachable as a card.
+  2) The list endpoint returns at least 5 customers.
+  3) `POST /v1/ui/data/customer` creates a customer, and the list holds it.
+     A follow-up DELETE is not provided, so each run uses a unique customer_no.
+
+The pages and their modes are DOM assertions in tests/e2e/ui/testids.spec.ts (plan 209 A6).
 
 Run repeatedly: each run uses a unique customer_no.
 """
@@ -29,7 +26,6 @@ import time
 import urllib.error
 import urllib.request
 
-UI_SHELL = "http://127.0.0.1:4173"
 CORE_API = "http://127.0.0.1:8010"
 
 
@@ -77,27 +73,6 @@ def check_omnibar(
     mode = obj.get("mode")
     ok = (intent == expected_intent) and (expected_mode is None or mode == expected_mode)
     return _check(name, ok, f"got intent={intent} mode={mode}")
-
-
-def check_page_contains(
-    url: str,
-    expected_status: int,
-    must_contain: list[str],
-    must_not_contain: list[str] = (),
-    name: str | None = None,
-) -> tuple[str, bool, str]:
-    name = name or f"GET {url}"
-    st, _, body = _http(url)
-    if st != expected_status:
-        return _check(name, False, f"status={st} (expected {expected_status})")
-    text = body.decode("utf-8", "replace")
-    for needle in must_contain:
-        if needle not in text:
-            return _check(name, False, f"missing fragment: {needle!r}")
-    for needle in must_not_contain:
-        if needle in text:
-            return _check(name, False, f"unexpected fragment: {needle!r}")
-    return _check(name, True, f"status={st} ({len(text)} bytes)")
 
 
 def check_list_contract() -> tuple[list[dict], list[tuple]]:
@@ -168,74 +143,8 @@ def main() -> int:
     all_results.extend(list_results)
     if not rows:
         return _summary(all_results)
-    party_id_existing = next(
-        (r["party_id"] for r in rows if r.get("customer_no") == "CUST-1002"),
-        rows[0]["party_id"],
-    )
-
-    # 3. List page modes (SSR)
-    print("\n[3] List page SSR (view/edit toggle)")
-    all_results.append(
-        check_page_contains(
-            f"{UI_SHELL}/e/customer/list",
-            200,
-            must_contain=['data-testid="mode-badge"', 'data-mode="view"', "Viewing"],
-            name="list ?         (default = view)",
-        )
-    )
-    all_results.append(
-        check_page_contains(
-            f"{UI_SHELL}/e/customer/list?mode=edit",
-            200,
-            must_contain=['data-testid="mode-badge"', 'data-mode="edit"', "Editing"],
-            name="list ?mode=edit (badge = Editing)",
-        )
-    )
-
-    # 4. Card page modes (SSR)
-    print("\n[4] Card page SSR (view/edit toggle)")
-    all_results.append(
-        check_page_contains(
-            f"{UI_SHELL}/e/customer/{party_id_existing}",
-            200,
-            must_contain=['data-testid="mode-badge"', 'data-mode="view"', "Viewing"],
-            must_not_contain=['data-testid="edit-card"'],
-            name="card ?         (default = view)",
-        )
-    )
-    all_results.append(
-        check_page_contains(
-            f"{UI_SHELL}/e/customer/{party_id_existing}?mode=edit",
-            200,
-            must_contain=[
-                'data-testid="mode-badge"',
-                'data-mode="edit"',
-                'data-testid="edit-card"',
-                'data-testid="save-button"',
-            ],
-            name="card ?mode=edit (renders edit form)",
-        )
-    )
-
-    # 5. New-customer page (SSR)
-    print("\n[5] New-customer page")
-    all_results.append(
-        check_page_contains(
-            f"{UI_SHELL}/e/customer/new",
-            200,
-            must_contain=[
-                'data-testid="new-form"',
-                'data-testid="input-customer_no"',
-                'data-testid="input-first_name"',
-                'data-testid="input-last_name"',
-                'data-testid="save-button"',
-            ],
-            name="GET /e/customer/new",
-        )
-    )
-
-    # 6. Create customer via API and verify the list grows + card renders
-    print("\n[6] Create flow")
+    # 3. Create customer via API and verify the list grows
+    print("\n[3] Create flow")
     unique_no = f"CUST-T-{int(time.time() * 1000)}"
     party_id, create_results = check_create_customer(unique_no)
     all_results.extend(create_results)
@@ -248,15 +157,6 @@ def main() -> int:
                 "new customer present in list",
                 any(r.get("customer_no") == unique_no for r in rows_after),
                 f"looking for {unique_no} in {len(rows_after)} rows",
-            )
-        )
-        # New card reachable
-        all_results.append(
-            check_page_contains(
-                f"{UI_SHELL}/e/customer/{party_id}",
-                200,
-                must_contain=['data-testid="mode-badge"', 'data-mode="view"'],
-                name="GET /e/customer/{new_id} (view mode)",
             )
         )
 

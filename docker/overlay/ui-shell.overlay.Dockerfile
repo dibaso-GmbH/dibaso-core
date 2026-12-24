@@ -8,4 +8,4 @@
 #
 # Build: docker build -f docker/overlay/ui-shell.overlay.Dockerfile -t dibaso/ui-shell:local .
 FROM dibaso/ui-shell:local
-COPY apps/ui_shell/build /app/build
+COPY apps/ui_shell/build /srv

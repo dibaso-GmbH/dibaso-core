@@ -32,4 +32,4 @@ services:
 
   ui-shell:
     volumes:
-      - ../apps/ui_shell/build:/app/build:ro
+      - ../apps/ui_shell/build:/srv:ro

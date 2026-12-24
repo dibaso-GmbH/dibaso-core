@@ -1,5 +1,5 @@
 # End-to-end scenarios, manual runs only (plan 181 P0-S1): boots dev-fast with the vLLM mock provider, runs
-# tests/e2e/run_scenarios.py and the UI DOM probes, uploads last_run.json and the Playwright report.
+# tests/e2e/run_scenarios.py and the Playwright DOM suite of tests/e2e/ui against the static ui-shell, uploads last_run.json and the Playwright report.
 # Chromium runs as the CI user; Playwright target URLs come only from playwright.config.ts, never from PR input.
 name: e2e-scenarios
 
@@ -85,11 +85,6 @@ jobs:
           name: e2e-last-run
           path: tests/e2e/last_run.json
           if-no-files-found: warn
-
-      - name: Curl-based DOM probe
-        if: success()
-        continue-on-error: true
-        run: .venv/bin/python scripts/check_ui_dom.py
 
       - name: Set up Node 22
         if: success()

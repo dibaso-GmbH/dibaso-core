@@ -303,6 +303,7 @@ scenarios:
     steps:
       - "GET http://localhost:4173/"
     expect: "200 or 302; if 200 body contains <!DOCTYPE html>"
+    moved: "2026-12-24, plan 209 A6 (decision D5 a): the static ui-shell gives its fallback page with 200 for each path, so this HTTP check proves no behaviour. The Playwright spec tests/e2e/ui/testids.spec.ts asserts the rendered page, and run_scenarios.py no longer has this scenario."
 
   - id: SCEN-UI-02
     claim: UI-01
@@ -311,10 +312,11 @@ scenarios:
     steps:
       - "GET /login"
     expect: "200; HTML body length > 200 chars"
+    moved: "2026-12-24, plan 209 A6 (decision D5 a): the static ui-shell gives its fallback page with 200 for each path, so this HTTP check proves no behaviour. The Playwright spec tests/e2e/ui/testids.spec.ts asserts the rendered page, and run_scenarios.py no longer has this scenario."
 
   - id: SCEN-UI-03
     claim: UI-02
-    name: SvelteKit /api/backend proxy reaches core-api
+    name: The ui-shell /api/backend proxy reaches core-api
     method: http
     steps:
       - "GET http://localhost:4173/api/backend/health"
@@ -327,6 +329,7 @@ scenarios:
     steps:
       - "GET http://localhost:4173/workflows"
     expect: "200 (or 302 to /login); when 200, HTML contains 'workflow' literal"
+    moved: "2026-12-24, plan 209 A6 (decision D5 a): the static ui-shell gives its fallback page with 200 for each path, so this HTTP check proves no behaviour. The Playwright spec tests/e2e/ui/testids.spec.ts asserts the rendered page, and run_scenarios.py no longer has this scenario."
 
   # ── EXTERNAL SERVICES ────────────────────────────────────────────────
   - id: SCEN-EXT-01

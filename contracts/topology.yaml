@@ -22,7 +22,6 @@ ui:
   sources: [apps/ui_shell/src, packages]
   exempt:
     - apps/ui_shell/src/lib/api/client.ts
-    - apps/ui_shell/src/lib/server/backend.ts
     - apps/ui_shell/src/service-worker.ts
   proxies:
     /api/backend/agent: agent-api
@@ -31,7 +30,6 @@ ui:
     apiGet: {arg: 0, base: /api/backend, method: GET}
     apiPost: {arg: 0, base: /api/backend, method: POST}
     apiDelete: {arg: 0, base: /api/backend, method: DELETE}
-    backendJson: {arg: 1, service: core-api, method: GET}
     fetch: {arg: 0, method: GET}
     EventSource: {arg: 0, method: GET}
     goto: {arg: 0}
