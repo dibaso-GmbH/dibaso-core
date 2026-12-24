@@ -41,6 +41,17 @@ for the full discipline and how to format an entry.
 
 ## Entries
 
+### 2026-12-24 — Client loaders put decoded route params into API paths
+
+- **Author:** AI session (plan 209 step A2), caught by the security reviewer of rule 7.
+- **Task:** move the server loaders of the UI shell to client loaders that call the same API paths through the same-origin proxy.
+- **Artifact(s):** the loaders below `apps/ui_shell/src/routes/(app)/` (`e/[entity]/*`, `reports/[reportKey]`, `workflow-runs/[id]`), [apps/ui_shell/tests/component/loader-params.test.ts](apps/ui_shell/tests/component/loader-params.test.ts).
+- **What was wrong:** the loaders copied the template paths of the server loaders, for example `/v1/ui/data/${entity}/list`. SvelteKit decodes each route param, so a link with `..%2F` and `%3F` gave a param with `../` and `?`. The browser then resolved the dot segments, and the loader sent its POST to another API path, also to agent-api through the proxy.
+- **Why it happened:** the session checked that each client loader called the same path as the server loader for normal keys. It did not check a param with path characters, and it did not use the precedent of `+layout.ts`, which encodes its param.
+- **Impact if shipped:** a link that makes the browser of a user send a write with the identity of that user, for example the approval of a workflow task.
+- **What will be done better next time:** when code puts a value from a URL into another URL, encode it with `encodeURIComponent`, and test it with a value that holds `../` and `?`.
+- **Repo guardrails added:** `apps/ui_shell/tests/component/loader-params.test.ts`, which fails for a loader that does not encode its param.
+
 ### 2026-12-24 — A guard of a measure derived from one node, not from the rule that starts each node
 
 - **Author:** AI session (plan 213 step G1), caught by the correctness, security and tests reviewers of rule 7 in 3 rounds.
