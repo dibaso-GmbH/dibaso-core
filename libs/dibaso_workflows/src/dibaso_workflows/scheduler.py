@@ -53,7 +53,7 @@ def _dump(value: Any) -> str | None:
     return None if value is None else json.dumps(value)
 
 
-def _load(value: Any) -> Any:
+def load_json(value: Any) -> Any:
     return json.loads(value) if isinstance(value, str) else value
 
 
@@ -393,7 +393,7 @@ def run_context(
     upstream: dict[str, Any] = {}
     for nk, rows in rows_by_node.items():
         accumulated = [
-            _load(r["output_json"]) or {}
+            load_json(r["output_json"]) or {}
             for r in rows
             if TaskStatus(r["status"]) in _SATISFIED_STATUSES
         ]
@@ -426,7 +426,7 @@ async def materialize_next_tasks(
             run_id,
         )
         run_input = (
-            _load(
+            load_json(
                 await conn.fetchval(
                     "SELECT input_json FROM workflow.biz_workflow_run WHERE run_id = $1", run_id
                 )
@@ -449,7 +449,7 @@ async def materialize_next_tasks(
         if r["node_key"] is None:
             continue
         if r["event_type"] == "GATEWAY_DECISION":
-            if (chosen := (_load(r["data_json"]) or {}).get("chosen")) is not None:
+            if (chosen := (load_json(r["data_json"]) or {}).get("chosen")) is not None:
                 gateway_decisions[r["node_key"]] = str(chosen)
         elif r["attempt_no"] is not None:
             decided_loop_iters.add((r["node_key"], int(r["attempt_no"])))
