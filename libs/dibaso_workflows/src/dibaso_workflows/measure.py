@@ -3,7 +3,7 @@
 from contextlib import suppress
 from dataclasses import dataclass
 from datetime import datetime
-from itertools import groupby, takewhile
+from itertools import groupby, pairwise, takewhile
 from operator import itemgetter
 from typing import Any
 
@@ -12,7 +12,7 @@ from dibaso_common.db.rls import rls_connection
 from dibaso_common.errors import AppError
 from dibaso_common.security.security_context import SecurityContext
 
-from dibaso_workflows.compiler import CompiledWorkflow, GatewayNode
+from dibaso_workflows.compiler import CompiledWorkflow
 from dibaso_workflows.compiler import compile as compile_workflow
 from dibaso_workflows.contracts.statuses import (
     ACTIVE_RUN_STATUSES,
@@ -20,7 +20,7 @@ from dibaso_workflows.contracts.statuses import (
     ActorKind,
     WorkflowRunStatus,
 )
-from dibaso_workflows.runtime import evaluate_cel
+from dibaso_workflows.runtime import can_reach, evaluate_cel
 from dibaso_workflows.scheduler import load_json, run_context
 
 _DECISION_EVENTS = ("TASK_SUBMITTED", "TASK_APPROVED", "TASK_REJECTED")
@@ -56,8 +56,7 @@ def _terms(expression: str) -> list[str]:
             return [expression.strip()]
         if depth == 0 and lexeme == "&&":
             cuts.append(lexeme.start_pos)
-    starts = [0, *(cut + 2 for cut in cuts)]
-    return [expression[a:b].strip() for a, b in zip(starts, [*cuts, len(expression)], strict=True)]
+    return [expression[a + 2 : b].strip() for a, b in pairwise([-2, *cuts, len(expression)])]
 
 
 def _reason(
@@ -143,25 +142,13 @@ async def measure_cases(
         workflow = compiled[by_run[run_id]["definition_yaml"]]
         run_input = load_json(by_run[run_id]["input_json"]) or {}
         preds = workflow.reverse_adjacency
-        gateway = next(
-            (g for g in preds.get(node_key, []) if chosen.get((run_id, g)) == node_key), None
-        )
-        ancestors, stack = set(), [gateway]
-        while stack:
-            for pred in set(preds.get(stack.pop(), [])) - ancestors:
-                ancestors.add(pred)
-                stack.append(pred)
+        gateway = next((g for g in preds[node_key] if chosen.get((run_id, g)) == node_key), None)
+        ancestors = {n for n in workflow.nodes if can_reach(workflow, n, gateway)}
         proven = (
             gateway is not None
-            and workflow.nodes[gateway].gateway_type in ("if", "switch")
             and run_id not in manual
-            and len({t["node_key"] for t in rows}) == len(rows)
-            and not set(run_input) & set(workflow.nodes)
-            and all(
-                len(preds.get(g, [])) == 1
-                for g in {gateway, *ancestors}
-                if isinstance(workflow.nodes[g], GatewayNode)
-            )
+            and not {*run_input, "inputs"} & set(workflow.nodes)
+            and all(len(preds[n]) <= 1 for n in ancestors)
         )
         context = run_context([t for t in rows if t["node_key"] in ancestors], run_input)[2]
         reason = _reason(workflow, gateway, node_key, context) if proven else None

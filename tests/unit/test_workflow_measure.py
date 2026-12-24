@@ -22,23 +22,20 @@ def _step(key: str, actor: str = "SYSTEM") -> dict:
 
 
 def _definition(gate_edges: list[dict], extra_edges: tuple = ()) -> str:
+    pairs = [("check", "gate"), ("check", "side"), *extra_edges]
     gate = {
         "node_type": "gateway",
         "node_key": "gate",
         "gateway_type": "if",
         "condition_cel": "true",
     }
-    edges = [
-        {"from_node": a, "to_node": b}
-        for a, b in (("check", "gate"), ("check", "side"), *extra_edges)
-    ]
-    targets = [e["to_node"] for e in gate_edges]
+    keys = dict.fromkeys(
+        [*(k for pair in pairs for k in pair), *(e["to_node"] for e in gate_edges)]
+    )
     nodes = [
-        _step("check"),
-        _step("side"),
-        gate,
-        *(_step(t, "HUMAN" if t == "review" else "SYSTEM") for t in targets),
+        gate if k == "gate" else _step(k, "HUMAN" if k == "review" else "SYSTEM") for k in keys
     ]
+    edges = [{"from_node": a, "to_node": b} for a, b in pairs]
     return yaml.dump(
         {"nodes": nodes, "edges": edges + [{"from_node": "gate", **e} for e in gate_edges]}
     )
@@ -122,8 +119,13 @@ def _measure(
     }
 
     class _Conn:
-        async def fetch(self, sql, *_):
-            return next(value for table, value in rows.items() if table in sql)
+        async def fetch(self, sql, *args):
+            value = next(value for table, value in rows.items() if table in sql)
+            return (
+                [e for e in value if e["event_type"] in args[2]]
+                if "biz_run_event" in sql
+                else value
+            )
 
     @asynccontextmanager
     async def _rls(*_):
@@ -167,6 +169,8 @@ GATE = [{"to_node": "review"}, {"to_node": "fast", "condition_cel": "check.ok ==
             None,
         ),
         (GATE, (), [], {"check": {"ok": True}}, None),
+        (GATE, (("check", "inputs"),), [], {}, None),
+        (GATE, (("s", "check"), ("s", "x"), ("x", "check")), [], {}, None),
     ],
     ids=[
         "proven",
@@ -175,6 +179,8 @@ GATE = [{"to_node": "review"}, {"to_node": "fast", "condition_cel": "check.ok ==
         "manual_retry",
         "robot_override",
         "input_key_is_a_node",
+        "a_node_named_inputs",
+        "an_ancestor_with_two_in_edges",
     ],
 )
 def test_the_measure_gives_a_reason_only_where_it_has_the_context_of_the_decision(
