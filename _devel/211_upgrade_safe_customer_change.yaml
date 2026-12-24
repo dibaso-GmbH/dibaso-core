@@ -90,7 +90,7 @@ facts:
     - "ScenarioResult in preview/contract.py:11: a result that the caller gives to the preview."
     - "The checks of tests/e2e/run_scenarios.py, which start only by hand (.github/workflows/e2e-scenarios.yml:6-7)."
   F8_the_workflow_engine_has_the_parts:
-    - "A system_step calls a named handler from a registry (executors/system_step.py:39). Gateways and edges have CEL conditions over the run input and the output of each earlier node (scheduler.py:440). The history biz_run_event is append-only by convention: comments in migration 0004 say so, and no trigger and no grant enforce it."
+    - "A system_step calls a named handler from a registry (executors/system_step.py:39). Gateways and edges have CEL conditions over the run input and the output of each earlier node (run_context, scheduler.py:386-407). The history biz_run_event is append-only by convention: comments in migration 0004 say so, and no trigger and no grant enforce it."
     - "The function that runs one claimed task is private to the job worker (apps/job_worker/src/job_worker/workflow_jobs.py:151). It calls each executor with run={} and context={} (line 161)."
     - "A failed step fails the run (runtime.py:226). A condition that is not true leaves the nodes after it without a run, and the run ends COMPLETED. So the run status alone does not say that a scenario passed."
     - "An extension cannot contain a workflow definition. The artifact kinds are in extension.manifest.schema.json:83-97, and none is a workflow."

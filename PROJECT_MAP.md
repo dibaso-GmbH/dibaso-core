@@ -442,6 +442,7 @@ Auto-generated AST-derived index of every Python module. Run
 - **`compiler.py`** — Workflow DAG compiler: YAML → CompiledWorkflow.
 - **`control.py`** — Workflow control plane shared by the HTTP API and the MCP server: start, decide, resume and rewind runs.
 - **`launcher.py`** — Reusable workflow run launcher (boundary code).
+- **`measure.py`** — Measure of cases with and without a person (plan 213 M1, M3): counts for one definition and period, and for each human task its wait time and the false terms of the edges its gateway examined first.
 - **`notifications.py`** — Workflow notification helpers that delegate to collab services.
 - **`replayer.py`** — Native replay and interpreter versioning: replay checks, ``patched()`` gates and the event projection.
 - **`runtime.py`** — Core workflow runtime logic: readiness, CEL gateways, retry timing and run status, as pure functions.
@@ -579,7 +580,7 @@ Auto-generated AST-derived index of every Python module. Run
 - **`test_customer_notes_extension_migration.py`** — Defines: test_customer_notes_example_includes_real_alembic_revision
 - **`test_customer_ui_plugin.py`** — Integration tests for the customer_ui_plugin against a live DB.
 - **`test_customer_vendor_bank_accounts_extension_migration.py`** — Defines: test_customer_vendor_bank_accounts_example_includes_real_alembic_revision
-- **`test_einvoice_inbound.py`** — Inbound e-invoice receipt (plans 198 E1a, 200): archive once, KoSIT validation, supplier match, the supplier review, the self-approval setting, and an archive the app role cannot change.
+- **`test_einvoice_inbound.py`** — Inbound e-invoice receipt (plans 198 E1a, 200): archive once, KoSIT validation, supplier match, the supplier review, the self-approval setting, an archive the app role cannot change, and the measure of cases with and without a person (plan 213 G0).
 - **`test_einvoice_validator.py`** — KoSIT validator container (infra/kosit) through dibaso_einvoice.validate: the recorded verdicts of the test suite hold live, a missing buyer reference is rejected, faults are AppErrors.
 - **`test_enterprise_core_capabilities.py`** — Integration tests — capability probe and ServiceRegistry.
 - **`test_enterprise_core_graceful_degradation.py`** — Integration tests — graceful degradation when Enterprise Core is unavailable.
@@ -763,6 +764,7 @@ Auto-generated AST-derived index of every Python module. Run
 - **`test_workflow_error_meta.py`** — Every literal ``AppError("CODE", meta={...})`` in dibaso_workflows fills every placeholder of its en/de template.
 - **`test_workflow_gateway_execution.py`** — A0 unit tests — gateway-aware branch materialization (FIT-GAP-01).
 - **`test_workflow_hitl_metrics.py`** — HITL metrics: an approval gate counts a request; approve and reject observe the time since the task was created.
+- **`test_workflow_measure.py`** — The reason of plan 213 G1: the terms of a condition, and the false terms of the edges that the engine examined before its choice.
 - **`test_workflow_native_hardening.py`** — Native engine hardening tests covering N0, N3, N4, N5, N9, N10 from
 - **`test_workflow_projection_parity.py`** — Parity + mapping-completeness tests for R09 native workflow projection.
 - **`test_workflow_runtime.py`** — Unit tests for workflow compiler, runtime, and executors.

@@ -16,6 +16,7 @@ from dibaso_einvoice import inbound
 from dibaso_party.organizations import create_organization
 from dibaso_workflows.control import submit_task
 from dibaso_workflows.executors.system_step import register_system_step
+from dibaso_workflows.measure import measure_cases
 from dibaso_workflows.scheduler import claim_ready_tasks
 from job_worker.workflow_jobs import _WORKER_CTX, _run_task
 
@@ -191,7 +192,6 @@ async def test_app_role_cannot_change_the_archive(migrated_pool, ctx):
     )
 
 
-@pytest.mark.xfail(raises=ImportError, strict=True, reason="plan 213 G1 adds the measure")
 async def test_measure_counts_the_cases_with_and_without_a_person(
     migrated_pool, ctx, monkeypatch, validator_url
 ):
@@ -215,8 +215,6 @@ async def test_measure_counts_the_cases_with_and_without_a_person(
         "system",
         str(reviewer.principal_id),
     )
-
-    from dibaso_workflows.measure import measure_cases
 
     measure = await measure_cases(migrated_pool, ctx, inbound.SLUG, since, datetime.now(UTC))
     assert (

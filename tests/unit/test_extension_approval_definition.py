@@ -76,12 +76,12 @@ def test_human_approval_reachable_only_after_all_gates(compiled):
     [("ALLOW", "hermetic_preview"), ("WARN", "hermetic_preview"), ("DENY", "quarantine")],
 )
 def test_admission_gate_routes_warn_on_and_deny_to_quarantine(compiled, verdict, target):
-    from dibaso_workflows.runtime import _evaluate_cel
+    from dibaso_workflows.runtime import evaluate_cel
 
     context = {"static_admission": {"verdict": verdict}}
     taken = {
         e.to_node
         for e in compiled.definition.edges
-        if e.from_node == "admission_gate" and _evaluate_cel(e.condition_cel, context)
+        if e.from_node == "admission_gate" and evaluate_cel(e.condition_cel, context)
     }
     assert taken == {target}

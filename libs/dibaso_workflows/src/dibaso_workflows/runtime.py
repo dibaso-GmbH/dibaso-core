@@ -105,12 +105,12 @@ def select_gateway_branch(
     for edge in outgoing_edges:
         if edge.condition_cel is None:
             fallback = edge.to_node
-        elif _evaluate_cel(edge.condition_cel, context_json):
+        elif evaluate_cel(edge.condition_cel, context_json):
             return edge.to_node
     return fallback
 
 
-def _can_reach(compiled: CompiledWorkflow, start: str, target: str) -> bool:
+def can_reach(compiled: CompiledWorkflow, start: str, target: str) -> bool:
     seen: set[str] = set()
     stack = [start]
     while stack:
@@ -129,7 +129,7 @@ def loop_continue_exit_targets(
     """A loop gateway's (continue, exit) targets: the out-edge that leads back to it, and the one that does not."""
     continue_target = exit_target = None
     for to_node in compiled.adjacency.get(gateway_key, []):
-        if _can_reach(compiled, to_node, gateway_key):
+        if can_reach(compiled, to_node, gateway_key):
             continue_target = to_node
         else:
             exit_target = to_node
@@ -145,8 +145,8 @@ def loop_body_task_nodes(compiled: CompiledWorkflow, gateway_key: str) -> list[s
         k
         for k in compiled.topological_order
         if isinstance(compiled.nodes[k], TaskNode)
-        and _can_reach(compiled, continue_target, k)
-        and _can_reach(compiled, k, gateway_key)
+        and can_reach(compiled, continue_target, k)
+        and can_reach(compiled, k, gateway_key)
     ]
 
 
@@ -159,13 +159,13 @@ def evaluate_gateway(gateway: GatewayNode, context_json: dict[str, Any]) -> str 
             meta={"node_key": gateway.node_key, "gw_type": gateway.gateway_type, "field": field},
         )
     if gateway.gateway_type == "if":
-        result = _evaluate_cel(gateway.condition_cel, context_json)
+        result = evaluate_cel(gateway.condition_cel, context_json)
         return str(result) if result else None
     if gateway.gateway_type == "loop":
-        return "continue" if _evaluate_cel(gateway.loop_condition_cel, context_json) else "exit"
+        return "continue" if evaluate_cel(gateway.loop_condition_cel, context_json) else "exit"
     cases = {value: target for value, target in gateway.cases.items() if value != "default"}
     if cases:
-        result = str(_evaluate_cel(gateway.condition_cel or "", context_json))
+        result = str(evaluate_cel(gateway.condition_cel or "", context_json))
         if result in cases:
             return cases[result]
     return gateway.cases.get("default")
@@ -188,7 +188,7 @@ def _cel_sum(items: Any) -> Any:
     return celpy.celtypes.IntType(int(total)) if all_int else celpy.celtypes.DoubleType(total)
 
 
-def _evaluate_cel(expression: str, context: dict[str, Any]) -> Any:
+def evaluate_cel(expression: str, context: dict[str, Any]) -> Any:
     """Evaluate CEL over a JSON context converted to typed CEL values; never ``eval()``."""
     env = celpy.Environment()
     prog = env.program(env.compile(expression), functions={"sum": _cel_sum})
