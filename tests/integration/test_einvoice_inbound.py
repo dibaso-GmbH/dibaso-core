@@ -1,12 +1,14 @@
-"""Inbound e-invoice receipt (plans 198 E1a, 200): archive once, KoSIT validation, supplier match, the supplier review, the self-approval setting, and an archive the app role cannot change."""
+"""Inbound e-invoice receipt (plans 198 E1a, 200): archive once, KoSIT validation, supplier match, the supplier review, the self-approval setting, an archive the app role cannot change, and the measure of cases with and without a person (plan 213 G0)."""
 
 import dataclasses
 import json
 import uuid
+from datetime import UTC, datetime
 from pathlib import Path
 
 import asyncpg
 import pytest
+from core_api.workflow_api import retry_task
 from dibaso_common.errors import AppError
 from dibaso_common.security.security_context import SecurityContext
 from dibaso_common.tenant_settings import write_tenant_setting
@@ -22,6 +24,7 @@ pytestmark = pytest.mark.integration
 XML = (
     Path(__file__).parents[1] / "fixtures" / "einvoice" / "handmade" / "rechnung_380_skonto.xml"
 ).read_bytes()
+INVALID = XML.replace(b"<cbc:BuyerReference>4711-EINKAUF</cbc:BuyerReference>", b"")
 
 
 @pytest.fixture
@@ -133,9 +136,8 @@ async def test_new_supplier_is_created_from_the_seller(migrated_pool, ctx):
 
 async def test_invalid_invoice_is_reviewed_and_rejection_is_recorded(migrated_pool, ctx):
     await _supplier(migrated_pool, ctx, "Anders AG", "DE123456789")
-    xml = XML.replace(b"<cbc:BuyerReference>4711-EINKAUF</cbc:BuyerReference>", b"")
     choice = {"decision": "reject", "supplier_party_id": None, "reason": "BR-DE-15"}
-    status, events = await _process(migrated_pool, ctx, xml, choice)
+    status, events = await _process(migrated_pool, ctx, INVALID, choice)
     assert status == "COMPLETED"
     assert [e["kind"] for e in events] == ["validated", "rejected"]
     assert events[0]["data"]["accepted"] is False
@@ -187,3 +189,61 @@ async def test_app_role_cannot_change_the_archive(migrated_pool, ctx):
         ]["invoice_number"]
         == "VR26-000123"
     )
+
+
+@pytest.mark.xfail(raises=ImportError, strict=True, reason="plan 213 G1 adds the measure")
+async def test_measure_counts_the_cases_with_and_without_a_person(
+    migrated_pool, ctx, monkeypatch, validator_url
+):
+    since = datetime.now(UTC)
+    await _supplier(migrated_pool, ctx, "Anders AG", "DE123456789")
+    clean = await _process(migrated_pool, ctx, XML)
+    reviewer = dataclasses.replace(ctx, subject="reviewer", principal_id=uuid.uuid4())
+    choice = {"decision": "reject", "supplier_party_id": None, "reason": "BR-DE-15"}
+    reviewed = await _process(migrated_pool, ctx, INVALID, choice, reviewer)
+    other = dataclasses.replace(ctx, tenant_id=uuid.uuid4())
+    await migrated_pool.execute(
+        "INSERT INTO platform.tenant (tenant_id, tenant_group_id, name) VALUES ($1, $2, 'O')",
+        other.tenant_id,
+        uuid.uuid4(),
+    )
+    assert (await _process(migrated_pool, other, XML))[0] == "WAITING_INPUT"
+    monkeypatch.setenv("DIBASO_KOSIT_VALIDATOR_URL", "http://127.0.0.1:9")
+    failed = await _process(migrated_pool, ctx, XML.replace(b"VR26-000123", b"VR26-000124"))
+    assert [clean[0], reviewed[0], failed[0]] == ["COMPLETED", "COMPLETED", "FAILED"]
+    assert (clean[1][1]["recorded_by"], reviewed[1][1]["recorded_by"]) == (
+        "system",
+        str(reviewer.principal_id),
+    )
+
+    from dibaso_workflows.measure import measure_cases
+
+    measure = await measure_cases(migrated_pool, ctx, inbound.SLUG, since, datetime.now(UTC))
+    assert (
+        measure.started,
+        measure.complete_without_person,
+        measure.complete_with_person,
+        measure.manual_act,
+        measure.closed_not_complete,
+        measure.open,
+        measure.approved_by_system,
+    ) == (3, 1, 1, 0, 1, 0, 0)
+    [task] = measure.human_tasks
+    assert (task.node_key, task.gateway) == ("review", "clean_gate")
+    assert task.reason == ("validate.accepted == true",)
+    assert task.wait_seconds >= 0
+
+    monkeypatch.setenv("DIBASO_KOSIT_VALIDATOR_URL", validator_url)
+    task_id = await migrated_pool.fetchval(
+        "SELECT task_id FROM workflow.biz_task_instance WHERE status = 'FAILED'"
+    )
+    await retry_task(task_id, None, ctx, migrated_pool)
+    await _work(migrated_pool)
+    again = await measure_cases(migrated_pool, ctx, inbound.SLUG, since, datetime.now(UTC))
+    assert (
+        again.complete_without_person,
+        again.complete_with_person,
+        again.manual_act,
+        again.closed_not_complete,
+    ) == (1, 2, 1, 0)
+    assert again.human_tasks == measure.human_tasks
