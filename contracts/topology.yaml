@@ -22,7 +22,6 @@ ui:
   sources: [apps/ui_shell/src, packages]
   exempt:
     - apps/ui_shell/src/lib/api/client.ts
-    - apps/ui_shell/src/service-worker.ts
   proxies:
     /api/backend/agent: agent-api
     /api/backend: core-api

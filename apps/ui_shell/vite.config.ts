@@ -1,4 +1,4 @@
-// Static build (plan 209): every route falls back to index.html; pnpm dev proxies /api/backend/agent and /api/backend to the same upstreams as the Caddyfile of the image, without its request rules.
+// Static build (plan 209): every route falls back to index.html; pnpm dev proxies /api/backend/agent and /api/backend to the same upstreams as the Caddyfile of the image, with its methods and its removed request headers, but without its Origin, body, escaped-slash and response header rules.
 import { defineConfig, type ProxyOptions } from 'vite';
 import { sveltekit } from '@sveltejs/kit/vite';
 import adapter from '@sveltejs/adapter-static';
