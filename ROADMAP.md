@@ -1,6 +1,6 @@
 # ROADMAP
 
-**Last updated:** 2026-12-09  
+**Last updated:** 2026-12-24  
 **Repository baseline:** `dibaso-core v0.2.3`
 
 This roadmap is the **current source of truth** for implementation phases in the public `dibaso-core` repository.

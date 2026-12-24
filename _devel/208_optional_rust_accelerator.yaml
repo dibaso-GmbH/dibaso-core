@@ -139,7 +139,7 @@ seven_answers:
       - {path: "workflow projection", new: "no change", class: "right. Python is the default today."}
     image_size_estimate: "Approximately 0.4 GB to 0.75 GB, from 1.56 GB. The lower value applies if build-essential can go. This is an estimate from the layer sizes in M1. Step S4 measures it."
   adds_a_wrong_tie: "Yes, if the default changes before step S0 is done (M10). The earlier text of this plan said that the same risk exists today. That was wrong: today each service uses Rust (M3). With S0 done and proven, the answer is no."
-  fix_of_a_fix: "Yes, in part. The hard dependency and the rule to copy crates into each Dockerfile are the fixes of LESSONS_LEARNED.md 2026-05-29 (line 521) and 2026-11-23 (line 399). They repaired containers that failed because the module was imported but not declared. tests/lint/test_workspace_dependency_closure.py is their guard. This plan removes the cause in another way: no file imports the module without a guard, and the closure test lists each guarded import in _ALLOWED with its reason. It does not add a rule on top of the earlier fix. It replaces it."
+  fix_of_a_fix: "Yes, in part. The hard dependency and the rule to copy crates into each Dockerfile are the fixes of 2 LESSONS_LEARNED.md entries: '2026-05-29 — dibaso_common hard-imported dibaso_rust without declaring the dependency' and '2026-11-23 — dev-fast stack could not start'. They repaired containers that failed because the module was imported but not declared. tests/lint/test_workspace_dependency_closure.py is their guard. This plan removes the cause in another way: no file imports the module without a guard, and the closure test lists each guarded import in _ALLOWED with its reason. It does not add a rule on top of the earlier fix. It replaces it."
   worth_it: "Yes for the dependency change (judgment): it removes the Rust toolchain from 7 images, from each Python CI job and from the developer prerequisites. The cost is larger than the first draft said: step S0 is a change of a matching rule and needs its own proof on stored data."
   proven_for_every_case: "No. S0 must prove the normalizer for each code point where the 2 versions differ, not for a sample. The redaction path is not proven for values that are not JSON types (M13). The other paths are proven for the cases in their parity tests."
 
@@ -248,7 +248,7 @@ steps:
   S6_tests:
     change:
       - "Move the tests of Python-only behaviour out of tests/unit/test_rust_bindings_parity.py (for example lines 214-217) into a file that runs in each job. The normalizer cases at lines 138-157 run for both versions through BACKENDS (line 128), which makes a RustBackedNormalizer when the class is defined. Only their Python half can move."
-      - "The rest of that file uses pytest.importorskip for dibaso_rust. The Rust job cannot pass through a skip, because S5 stops when the import fails. LESSONS_LEARNED.md:466 records this error class."
+      - "The rest of that file uses pytest.importorskip for dibaso_rust. The Rust job cannot pass through a skip, because S5 stops when the import fails. The LESSONS_LEARNED.md entry '2026-05-29 — Extension ui_diffs were merged into a snapshot nothing reads' records this error class."
     done_when: "Without the module: 0 failed and 0 errors. With the module: each of the 1,546 tests of M8 passes, plus the new tests of S0 and S1."
   S7_rules_and_documents:
     change:
