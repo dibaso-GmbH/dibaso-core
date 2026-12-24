@@ -383,44 +383,13 @@ async def _queue_task(
     return True
 
 
-@log_call("materialize_next_tasks")
-async def materialize_next_tasks(
-    pool: Any,
-    ctx: SecurityContext,
-    run_id: uuid.UUID,
-    tenant_id: uuid.UUID,
-    compiled: CompiledWorkflow,
-) -> list[str]:
-    """Decide reached gateways, advance loops and queue newly ready tasks; idempotent, no-op once cancelled.
-
-    CEL sees the run input plus, per node, its latest output's keys, ``last`` and ``accumulated``.
-    """
-    if await is_run_cancellation_requested(pool, ctx, run_id):
-        return []
-
-    async with rls_connection(pool, ctx) as conn:
-        task_rows = await conn.fetch(
-            "SELECT node_key, iteration, status, output_json "
-            "FROM workflow.biz_task_instance WHERE run_id = $1",
-            run_id,
-        )
-        run_input = _load(
-            await conn.fetchval(
-                "SELECT input_json FROM workflow.biz_workflow_run WHERE run_id = $1", run_id
-            )
-        )
-        event_rows = await conn.fetch(
-            "SELECT node_key, attempt_no, event_type, data_json FROM workflow.biz_run_event "
-            "WHERE run_id = $1 AND event_type IN ('GATEWAY_DECISION', 'LOOP_CONTINUE', 'LOOP_EXIT')",
-            run_id,
-        )
-
+def run_context(
+    task_rows: list[Any], run_input: dict[str, Any]
+) -> tuple[dict[str, list[Any]], dict[str, Any], dict[str, Any]]:
+    """Task rows by node in iteration order, the upstream outputs, and the CEL context: the run input plus, per node, its latest satisfied output's keys, ``last`` and ``accumulated``."""
     rows_by_node: dict[str, list[Any]] = {}
     for r in sorted(task_rows, key=lambda x: x["iteration"]):
         rows_by_node.setdefault(r["node_key"], []).append(r)
-    task_statuses = {nk: TaskStatus(rows[-1]["status"]) for nk, rows in rows_by_node.items()}
-    max_iteration = {nk: rows[-1]["iteration"] for nk, rows in rows_by_node.items()}
-
     upstream: dict[str, Any] = {}
     for nk, rows in rows_by_node.items():
         accumulated = [
@@ -435,9 +404,44 @@ async def materialize_next_tasks(
                 "last": last,
                 "accumulated": accumulated,
             }
+    return rows_by_node, upstream, {**run_input, "inputs": run_input, **upstream}
 
-    run_input = run_input or {}
-    context_json: dict[str, Any] = {**run_input, "inputs": run_input, **upstream}
+
+@log_call("materialize_next_tasks")
+async def materialize_next_tasks(
+    pool: Any,
+    ctx: SecurityContext,
+    run_id: uuid.UUID,
+    tenant_id: uuid.UUID,
+    compiled: CompiledWorkflow,
+) -> list[str]:
+    """Decide reached gateways, advance loops and queue newly ready tasks under the context of ``run_context``; idempotent, no-op once cancelled."""
+    if await is_run_cancellation_requested(pool, ctx, run_id):
+        return []
+
+    async with rls_connection(pool, ctx) as conn:
+        task_rows = await conn.fetch(
+            "SELECT node_key, iteration, status, output_json "
+            "FROM workflow.biz_task_instance WHERE run_id = $1",
+            run_id,
+        )
+        run_input = (
+            _load(
+                await conn.fetchval(
+                    "SELECT input_json FROM workflow.biz_workflow_run WHERE run_id = $1", run_id
+                )
+            )
+            or {}
+        )
+        event_rows = await conn.fetch(
+            "SELECT node_key, attempt_no, event_type, data_json FROM workflow.biz_run_event "
+            "WHERE run_id = $1 AND event_type IN ('GATEWAY_DECISION', 'LOOP_CONTINUE', 'LOOP_EXIT')",
+            run_id,
+        )
+
+    rows_by_node, upstream, context_json = run_context(task_rows, run_input)
+    task_statuses = {nk: TaskStatus(rows[-1]["status"]) for nk, rows in rows_by_node.items()}
+    max_iteration = {nk: rows[-1]["iteration"] for nk, rows in rows_by_node.items()}
 
     gateway_decisions: dict[str, str] = {}
     decided_loop_iters: set[tuple[str, int]] = set()

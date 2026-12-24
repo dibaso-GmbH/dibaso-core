@@ -369,6 +369,11 @@ steps:
       fix_of_a_fix: "No."
       worth_it: "Yes. The north star has no measure without it, and the cost is 1 module."
       proven_for_every_case: "No. It does not hold the processes outside the engine (C9). It gives the wait time of a task, not the work time of a person. It does not count the acts of north_star.limits_of_M1. It gives 'unknown' for a condition that is not a pure conjunction, and for a human task with no false edge before it. It cannot give M2."
+    state_2026_12_24:
+      - "Done on branch feat/213-g1-measure: libs/dibaso_workflows/src/dibaso_workflows/measure.py, and run_context in scheduler.py, which the scheduler and the measure use."
+      - "The test of G0 passes with no xfail mark. Local runs: unit suite 1,546 passed, integration suite 221 passed."
+      - "The syntax tree of cel-python has no source position for true, false and null, because its lexer callback makes new tokens for them. So the terms come from the cel-python lexer: a split at each && outside brackets. A || or ? outside brackets gives 'unknown'."
+      - "In the result, reason None means 'unknown'. approved_by_system counts the human tasks with the output auto true (executors/human_form.py:49-58)."
   G2_measure_script:
     scope: "A script in scripts/ that calls the function of G1 for a tenant, a definition, a period and a database, and prints counts and times. It prints no row, no name and no actor (rules R9 and R12). The result does not depend on the database role, because G1 filters on the tenant. Each test has its own database, which is dropped at its end (tests/conftest.py:66-69, libs/dibaso_testkit/src/dibaso_testkit/postgres_env.py:67). So the test of G0 calls the entry function of the script with the database of the test, and it compares the printed output. The owner runs the script on the pilot."
     gate: "The test of G0 passes with the call of the script. This plan records the printed output of that test as the first values of stage S1."
