@@ -87,21 +87,21 @@ jobs:
           if-no-files-found: warn
 
       - name: Set up Node 22
-        if: success()
+        if: ${{ !cancelled() }}
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
         with:
           node-version: "22"
 
       - name: Install pnpm
-        if: success()
+        if: ${{ !cancelled() }}
         run: corepack enable
 
       - name: Install pnpm deps
-        if: success()
+        if: ${{ !cancelled() }}
         run: pnpm install --frozen-lockfile
 
       - name: Install Playwright Chromium
-        if: success()
+        if: ${{ !cancelled() }}
         id: pw_install
         continue-on-error: true
         run: pnpm --filter @dibaso/ui-shell exec playwright install --with-deps chromium
@@ -113,7 +113,7 @@ jobs:
           echo "DIBASO_PW_CHANNEL=chrome" >> "$GITHUB_ENV"
 
       - name: Run Playwright DOM suite
-        if: success()
+        if: ${{ !cancelled() }}
         continue-on-error: true
         env:
           DIBASO_SKIP_ENSURE: "1"

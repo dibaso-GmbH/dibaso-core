@@ -44,7 +44,7 @@ class Echo(BaseHTTPRequestHandler):
             self.send_header("Content-Length", str(len(out)))
             self.end_headers()
             self.wfile.write(out)
-    do_GET = do_POST = do_PUT = do_PATCH = do_DELETE = do_OPTIONS = answer
+    do_GET = do_POST = do_PUT = do_PATCH = do_DELETE = answer
     def log_message(self, *args):
         pass
 
@@ -89,9 +89,19 @@ def ui():
 def test_an_api_path_reaches_its_upstream_without_prefix_cookie_language_or_cors(
     ui, path, upstream, forwarded
 ):
-    response = ui.get(path, headers={"Cookie": "a=b", "Accept-Language": "de"})
+    sent = {
+        "Cookie": "a=b",
+        "Accept-Language": "de",
+        "Authorization": "Bearer t",
+        "X-Dibaso-Tenant-Id": "7",
+    }
+    response = ui.get(path, headers=sent)
     echo = response.json()
     assert (echo["path"], echo["headers"]["host"]) == (forwarded, upstream)
+    assert (echo["headers"]["authorization"], echo["headers"]["x-dibaso-tenant-id"]) == (
+        "Bearer t",
+        "7",
+    )
     assert "cookie" not in echo["headers"] and "accept-language" not in echo["headers"]
     assert not [h for h in response.headers if h.lower().startswith("access-control-")]
 
@@ -129,6 +139,8 @@ def test_a_large_body_and_a_foreign_origin_are_refused(ui):
         ui.post("/api/backend/v1/x", headers={"Origin": "http://evil.example"}).status_code == 403
     )
     assert ui.post("/api/backend/v1/x", headers={"Origin": own}).status_code == 200
+    behind_tls = {"Host": "app.example", "Origin": "https://app.example"}
+    assert ui.post("/api/backend/v1/x", headers=behind_tls).status_code == 200
 
 
 def test_pages_get_the_fallback_and_assets_do_not(ui):
@@ -136,8 +148,11 @@ def test_pages_get_the_fallback_and_assets_do_not(ui):
         page = ui.get(path)
         assert (page.status_code, page.headers["cache-control"]) == (200, "no-cache")
         assert page.headers["content-type"].startswith("text/html")
-    for path in ("/_app/missing.js", "/api/other", "/missing.png"):
+    for path in ("/_app/missing.js", "/_app/missing", "/api/other", "/missing.png"):
         assert ui.get(path).status_code == 404, path
+    assert "immutable" not in ui.get("/_app/immutable/missing.js").headers.get("cache-control", "")
     asset = re.search(r'/_app/immutable/[^"]+\.js', ui.get("/").text).group(0)
-    assert ui.get(asset).headers["cache-control"] == "public, max-age=31536000, immutable"
+    response = ui.get(asset, headers={"Accept-Encoding": "gzip"})
+    assert response.headers["cache-control"] == "public, max-age=31536000, immutable"
+    assert response.headers["content-encoding"] == "gzip"
     assert ui.get("/service-worker.js").headers["cache-control"] == "no-cache"

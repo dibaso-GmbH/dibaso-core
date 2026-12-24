@@ -29,25 +29,15 @@ import urllib.request
 CORE_API = "http://127.0.0.1:8010"
 
 
-def _http(
-    url: str,
-    *,
-    method: str = "GET",
-    body: dict | None = None,
-    headers: dict[str, str] | None = None,
-    timeout: float = 15.0,
-) -> tuple[int, dict, bytes]:
+def _http(url: str, *, method: str = "GET", body: dict | None = None) -> tuple[int, bytes]:
     data = json.dumps(body).encode() if body is not None else None
-    req_headers = {"Content-Type": "application/json"} if data is not None else {}
-    if headers:
-        req_headers.update(headers)
-    req = urllib.request.Request(url, data=data, method=method, headers=req_headers)
+    headers = {"Content-Type": "application/json"} if data is not None else {}
+    req = urllib.request.Request(url, data=data, method=method, headers=headers)
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as r:
-            return r.status, dict(r.headers), r.read()
+        with urllib.request.urlopen(req, timeout=15) as r:
+            return r.status, r.read()
     except urllib.error.HTTPError as e:
-        body_b = e.read() if hasattr(e, "read") else b""
-        return e.code, dict(e.headers or {}), body_b
+        return e.code, e.read()
 
 
 def _check(name: str, ok: bool, detail: str = "") -> tuple[str, bool, str]:
@@ -65,7 +55,7 @@ def check_omnibar(
     expected_mode: str | None,
 ) -> tuple[str, bool, str]:
     name = f"omnibar({query!r}) → {expected_intent}/{expected_mode}"
-    st, _, body = _http(f"{CORE_API}/v1/ui/omnibar/resolve", method="POST", body={"query": query})
+    st, body = _http(f"{CORE_API}/v1/ui/omnibar/resolve", method="POST", body={"query": query})
     if st != 200:
         return _check(name, False, f"status={st} body={body[:120]!r}")
     obj = json.loads(body)
@@ -78,7 +68,7 @@ def check_omnibar(
 def check_list_contract() -> tuple[list[dict], list[tuple]]:
     """The list endpoint must return at least 5 customers."""
     results: list[tuple] = []
-    st, _, body = _http(
+    st, body = _http(
         f"{CORE_API}/v1/ui/data/customer/list", method="POST", body={"page": 1, "pageSize": 50}
     )
     if st != 200:
@@ -104,7 +94,7 @@ def check_create_customer(unique_no: str) -> tuple[str | None, list[tuple]]:
         "city": "TESTCITY",
         "country_code": "DE",
     }
-    st, _, body = _http(f"{CORE_API}/v1/ui/data/customer", method="POST", body=payload)
+    st, body = _http(f"{CORE_API}/v1/ui/data/customer", method="POST", body=payload)
     ok = st == 201
     detail = f"status={st}"
     party_id = None

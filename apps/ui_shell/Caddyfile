@@ -1,11 +1,12 @@
 # Static ui-shell and the same-origin API proxy (plan 209 A5): /api/backend/agent/* to agent-api, /api/backend/* to core-api, each other path from /srv.
 {
 	admin off
-	auto_https off
 	persist_config off
 }
 
 (api) {
+	@method not method {args[1:]}
+	respond @method 405
 	@foreign {
 		not method GET HEAD
 		header Origin *
@@ -25,26 +26,25 @@
 
 :4173 {
 	handle_path /api/backend/agent/* {
-		@method not method GET POST
-		respond @method 405
-		import api {$DIBASO_AGENT_API_BASE_URL}
+		import api {$DIBASO_AGENT_API_BASE_URL} GET POST
 	}
 	handle_path /api/backend/* {
-		@method not method GET POST PUT PATCH DELETE
-		respond @method 405
-		import api {$DIBASO_API_BASE_URL}
+		import api {$DIBASO_API_BASE_URL} GET POST PUT PATCH DELETE
 	}
 	handle {
 		root * /srv
 		@page {
 			not path /_app/* /api/*
 			not path_regexp [.][^/]*$
-			not file
 		}
 		rewrite @page /index.html
-		@mutable not path /_app/immutable/*
-		header @mutable Cache-Control no-cache
-		header /_app/immutable/* Cache-Control "public, max-age=31536000, immutable"
+		@immutable {
+			path /_app/immutable/*
+			file
+		}
+		header @immutable Cache-Control "public, max-age=31536000, immutable"
+		header ?Cache-Control no-cache
+		encode zstd gzip
 		file_server
 	}
 }

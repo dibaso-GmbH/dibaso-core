@@ -36,24 +36,18 @@ UI_PROXY = "http://127.0.0.1:4173/api/backend"  # browser path
 CORE_API = "http://127.0.0.1:8010"
 
 
-def _http(
-    url: str, *, method: str = "GET", body: dict | None = None, timeout: float = 15.0
-) -> tuple[int, bytes]:
+def _json(url: str, *, method: str = "GET", body: dict | None = None) -> tuple[int, dict]:
     data = json.dumps(body).encode() if body is not None else None
     headers = {"Content-Type": "application/json"} if data is not None else {}
     req = urllib.request.Request(url, data=data, method=method, headers=headers)
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as r:
-            return r.status, r.read()
+        with urllib.request.urlopen(req, timeout=15) as r:
+            st, raw = r.status, r.read()
     except urllib.error.HTTPError as e:
-        return e.code, (e.read() if hasattr(e, "read") else b"")
-
-
-def _json(url: str, **kw) -> tuple[int, dict]:
-    st, raw = _http(url, **kw)
+        st, raw = e.code, e.read()
     try:
         return st, json.loads(raw)
-    except Exception:
+    except ValueError:
         return st, {}
 
 
