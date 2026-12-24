@@ -7,7 +7,8 @@
 # code, the API token check, the Keycloak realm export, the compose files and the UI gates. Two
 # reviewers then examined the plan (review_round_1). No stack was started, no image was built for this
 # plan, and no rendered DOM was observed. Each statement about Keycloak or Caddy behaviour comes from
-# the code and the configuration, not from a run.
+# the code and the configuration, not from a run. Exception: step B0 (2026-12-24) is a recorded run,
+# and its result_2026_12_24, R5 and R13 hold measured results.
 #
 # Change 2026-12-23: the owner decided that this plan is fundamental and has the top priority
 # (_devel/archive/210_priorities_upgrade_safe.yaml). Step B0 now starts at the same time as part A
@@ -73,7 +74,7 @@ findings:
     - "The mappers for tenant_id, principal_id and principal_type belong to this client (dibaso-realm.json:50-93). The API reads these claims (deps.py:167-169). The realm has no audience mapper. So the repository does not show that a token of dibaso-local holds the audience dibaso-local."
     - "The API checks the audience against KEYCLOAK_CLIENT_ID, which is dibaso-local (deps.py:158-164, keycloak.py:79-86, settings.toml.example:58-59). guardrails.py:28-31 permits no switch-off outside local environments, unless DIBASO_ALLOW_INSECURE_AUTH is true (guardrails.py:17-18)."
     - "KC_HOSTNAME is a fixed URL: https://auth.dibaso.test (compose/docker-compose.yml:32 and docker-compose.dev-secure.yml:48) and http://localhost:8080 in dev-fast (compose/docker-compose.dev-fast.yml:56-59). So dev-fast has a browser URL for Keycloak."
-    - "The API reads the discovery document through KEYCLOAK_URL (keycloak.py:36-41) and then gets the keys from the jwks_uri of that document (keycloak.py:42-45). With a fixed KC_HOSTNAME, that URI can be one that the core-api container cannot reach. No compose file sets a backchannel option. 6 test files set keycloak mode, but no test makes the key download or the check of keycloak.py:35-47 with a real token. This is not observed in a run."
+    - "The API reads the discovery document through KEYCLOAK_URL (keycloak.py:36-41) and then gets the keys from the jwks_uri of that document (keycloak.py:42-45). With a fixed KC_HOSTNAME, that URI can be one that the core-api container cannot reach. No compose file sets a backchannel option. Step B0 measured this failure (result_2026_12_24). 6 test files set keycloak mode, but no test makes the key download or the check of keycloak.py:35-47 with a real token."
     - "settings.toml.example:61-62 already has a setting for a Keycloak client secret (the admin client)."
   F8_api_surface:
     - "get_security_context is used by 5 services: core-api, agent-api, mcp-server (a direct call, apps/mcp_server/src/mcp_server/main.py:82), edge-gateway (main.py:58) and enterprise-core-gateway (main.py:96-119)."
@@ -92,7 +93,7 @@ findings:
   not_measured:
     - "The size of the ui-shell image today and after the change."
     - "The size of the Keycloak tokens of this realm (risk R1)."
-    - "If a stack can verify a Keycloak token today (F7, step B0)."
+    - "If a stack can verify a Keycloak token today (F7, step B0). Step B0 measured it: no, on main (result_2026_12_24)."
     - "The rendered DOM. I have not observed the rendered DOM. Verification is incomplete."
 
 seven_answers:
@@ -138,7 +139,7 @@ decisions:
     question: "Which client does the login use?"
     options:
       a: "A new public client dibaso-ui with PKCE S256 and no secret. core-api does the code exchange."
-      b: "A new confidential client dibaso-ui with a secret and PKCE. The OAuth guidance for a server-side login prefers this. Cost: the realm export is a public file and has no confidential client today, settings.toml.example:61-62 is empty, and the keycloak service has no secret variable (compose/docker-compose.yml:20-38). So the export needs a placeholder, and keycloak and core-api need 1 new secret variable (plan 204). This session did not verify that the Keycloak import replaces a placeholder."
+      b: "A new confidential client dibaso-ui with a secret and PKCE. The OAuth guidance for a server-side login prefers this. Cost: the realm export is a public file and has no confidential client today, settings.toml.example:61-62 is empty, and the keycloak service has no secret variable (compose/docker-compose.yml:20-38). So the export needs a placeholder, and keycloak and core-api need 1 new secret variable (plan 204). Step B0 measured that the Keycloak import replaces a placeholder, and that an unset variable gives the literal placeholder as the secret (result_2026_12_24). So the start must fail when the variable is empty."
       c: "No new client: dibaso-local gets the UI redirect URIs. It keeps direct access grants, and the tests and tools use it."
     recommended: "b, if the placeholder works. If not, a. A stolen code or refresh token has no use without the secret. In each option, the UI client needs the 3 claim mappers and the audience of F7."
   D3_csrf:
@@ -164,7 +165,7 @@ decisions:
     options:
       a: "3 pull requests: part A, step B0 at the same time as part A, and then the other steps of part B."
       b: "1 pull request."
-    recommended: "a. Part A changes no authentication, and B0 can change the current token check. B0 is a recorded run on a stack. A fix that it finds changes the token check or the realm file, and part A changes neither."
+    recommended: "a. Part A changes no authentication, and B0 can change the current token check. B0 is a recorded run on a stack. A fix that it finds changes the token check, the realm file or the keycloak service of compose/docker-compose.yml. Part A changes the compose files too, so condition_for_b0 orders that one file."
   D7_static_file_server:
     question: "Which process serves the static files?"
     options:
@@ -172,15 +173,23 @@ decisions:
       b: "The edge Caddy of infra/caddy. Then dev-fast and Playwright need that service, and port 4173 goes."
       c: "core-api serves the files. Then agent-api calls need CORS or a second proxy."
     recommended: "a. It keeps the service name and the port for each stack and each test."
+  D8_bearer_path:
+    question: "Which parts of item B0a does the fix hold?"
+    options:
+      a: "(1) and (2): the backchannel option and the audience mapper of dibaso-local."
+      b: "(1), (2) and (3): also a 503 response when Keycloak cannot be reached."
+      c: "(2) only, with KEYCLOAK_URL and KC_HOSTNAME set to the same URL, which the browser and the containers both reach. KC_HOSTNAME is needed too, because keycloak.py:42-43 takes jwks_uri and the issuer from the discovery document. No compose file has such a URL today."
+    recommended: "b. Without (3), an outage of Keycloak shows as an internal error of the API."
 
 not_taken:
   token_in_the_browser: "PKCE in the browser with the token in JavaScript. The user decided against it on 2026-12-21."
   auth_proxy_service: "A separate login proxy (for example oauth2-proxy) before the API. It adds a service where this plan removes one. This session did not verify its functions."
   session_in_node: "A login in the SvelteKit server. It keeps the Node.js runtime."
+  key_url_from_keycloak_url: "A change of keycloak.py that builds the key URL from KEYCLOAK_URL and ignores the jwks_uri of the discovery document. Fix (1) gives the same result with no code and keeps the URL that Keycloak states."
   server_text_in_the_ui_locale: "To send X-Locale from client.ts, so that API messages use the UI locale. This is a new behaviour, not part of the deployment change. The session adds it to _devel/196_parked_backlog.yaml."
 
 steps:
-  order: "Part A (A0 to A7) and step B0 start at the same time. Steps B1 to B7 start after part A and step B0."
+  order: "Part A (A0 to A7) and step B0 start at the same time. Item B0a starts after decision D8. Its compose line waits for step A5 (condition_for_b0). Steps B1 to B7 start after part A and item B0a."
   part_a_static_ui:
     A0_playwright: "With D5 option a: do the item of _devel/196_parked_backlog.yaml (P207_e2e_and_dependencies.open, item 2) first, so that the root Playwright configuration (playwright.config.ts:10) can test a stack. It gets its own plan item if it changes more than the test setup."
     A0_result_2026_12_24: "Done on branch feat/209-a0-root-playwright: the root package.json gets @playwright/test ^1.66.0, the version of apps/ui_shell, and pnpm-lock.yaml gets 3 lines. With Node 22 and a fresh install, 'pnpm exec playwright test --config playwright.config.ts --list' lists the 3 tests of tests/e2e/ui/ui_smoke.spec.ts. Without the change it fails with 'Command \"playwright\" not found'. The step changes only the test setup. Playwright 1.66 needs Node 20 or higher, and CI uses Node 22."
@@ -232,18 +241,51 @@ steps:
         - "Possible failure 2: the token has no audience dibaso-local, because the realm has no audience mapper (F7). A possible fix adds the mapper to dibaso-local."
         - "Each failure is a defect of the bearer path on main. Its fix gets its own item with the seven answers, before the other steps of part B."
       done_when: "A named stack and a recorded command give a 200 response with a bearer token, with the audience check on."
+      result_2026_12_24:
+        - "Stop point of B0: the bearer path fails on main, with 2 defects. Each later step of part B waits for item B0a."
+        - "Stack: the images of main (3b15240) in dev-fast, in a separate compose project with new volumes and the env file of .env.example. core-api, agent-api and mcp-server run with DIBASO_AUTH_MODE=keycloak. keycloak_verify_audience stays true."
+        - "Command: a password grant for the demo user of dibaso-local at http://localhost:8080/realms/dibaso/protocol/openid-connect/token, then GET http://localhost:8010/v1/session with the access token."
+        - "Defect 1 (F7, possible failure 1): the discovery document that core-api reads through KEYCLOAK_URL (http://keycloak:8080) gives the jwks_uri http://localhost:8080/realms/dibaso/protocol/openid-connect/certs. The core-api container cannot connect to it, and /v1/session gives 500 INTERNAL_UNEXPECTED, because keycloak.py:35-47 does not catch the httpx error."
+        - "Defect 2 (F7, possible failure 2): the access token has iss http://localhost:8080/realms/dibaso, azp dibaso-local and no aud claim. With the keys from the host, decode_and_verify_jwt refuses it with AUTH_INVALID_TOKEN 'Token is missing the \"aud\" claim'. With the audience check off, it accepts the token."
+        - "Next measurement on the same stack, with no change of code: KC_HOSTNAME_BACKCHANNEL_DYNAMIC=true on keycloak. The discovery through http://keycloak:8080 then gives internal URLs for jwks_uri and the token endpoint."
+        - "With this option, the issuer, authorization_endpoint and end_session_endpoint stay on http://localhost:8080. /v1/session then gives 401 AUTH_INVALID_TOKEN (defect 2)."
+        - "Next, an audience mapper on dibaso-local (oidc-audience-mapper, included.client.audience dibaso-local, access token only). The session added it through the admin API of the local Keycloak."
+        - "Then the tokens have aud dibaso-local. /v1/session gives 200 with the token and 401 AUTH_MISSING_HEADER without it."
+        - "The 200 response holds principalId 00000000-0000-0000-0000-000000000010, tenantId 00000000-0000-0000-0000-000000000001 and the role tenant_user. These are the tenant_id and principal_id claims of the token, so the claim mappers work."
+        - "agent-api accepts the same token: its route passes the token check and then fails on a table that this new database does not have."
+        - "Placeholder of D2 option b, measured with a scratch realm file that is not committed: Keycloak 26.0.7 replaces a client secret '${VAR}' with the value of the environment variable VAR at the import."
+        - "If VAR is not set, the import gives no error and stores the literal text '${VAR}' as the secret. So D2 option b needs a start that fails when the variable is empty, for example ${VAR:?} in the compose file."
+    B0a_bearer_path_fix:
+      scope: "Make the bearer path of main work in keycloak mode, before the other steps of part B (decision D8)."
+      seven_answers:
+        defect_proven: "Yes. 2 defects, read in a run on main (B0, result_2026_12_24): the key download fails in the container, and the tokens of dibaso-local have no audience. For (3): in the same run, the failed key download gave 500 INTERNAL_UNEXPECTED."
+        who_is_harmed: "Each stack of this repository in keycloak mode: no token passes the check, so no user and no tool can call the API with a token. Part B cannot start. A deployment with its own realm was not measured. (2) changes only a new import of this realm file. (1) changes each stack with the keycloak service of compose/docker-compose.yml. (3) changes each service in keycloak mode. For (3), the readers are the person who sees the message of en.json:202 in place of an internal error, and the operator, whose log gets an app_error warning in place of an unhandled error with a traceback (errors.py:121-147). No code acts differently on 503 than on 500."
+        what_does_the_fix_move: "(1) compose/docker-compose.yml, keycloak: KC_HOSTNAME_BACKCHANNEL_DYNAMIC 'true'. dev-fast and dev-secure use this service. The API then reaches the keys and the token endpoint through KEYCLOAK_URL. The browser URLs and the issuer do not change. (2) infra/keycloak/realm-export/dibaso-realm.json, client dibaso-local: an audience mapper for dibaso-local. Each access token of dibaso-local gets aud dibaso-local. The API reads aud only in keycloak.py:83-85. Outside local environments, and when DIBASO_ALLOW_INSECURE_AUTH is not true, guardrails.py:28-31 already requires the check. The tokens of other clients still have no aud dibaso-local, and deps.py:158-163 requires it for each token. An MCP client with another azp (apps/mcp_server/README.md:70) still fails. (3) Optional: when Keycloak cannot be reached, keycloak.py:35-47 logs the httpx error with its traceback and raises AppError('SETTINGS_KEYCLOAK_UNAVAILABLE') with meta {step: discovery or jwks} and no exception text. keycloak_admin.py:102 uses the same code. Its meta holds the exception text, which on the auth path would show an internal URL to a caller with any bearer string, before the token check. Today the traceback comes from get.error and unhandled_error (operators.py:59, errors.py:146). Without the log line, an AppError logs no traceback (operators.py:50-59), and the operator loses the cause. That code gives 503 (errors.py:63), and en.json already has it. Each moved case is right: the check, the issuer and the claims do not change."
+        adds_a_wrong_tie: "No. After the fix, each access token of the client dibaso-local passes the audience check, also a token of the password grant (dibaso-realm.json:36-37). Before the fix, no token passed while the check was on. dibaso-local is the value of KEYCLOAK_CLIENT_ID (settings.toml.example:58), so the API already names these tokens as its own. The fix adds no identity source and no role."
+        fix_of_a_fix: "No."
+        worth_it: "Yes. Without it, keycloak mode does not work in the stacks of this repository, and part B cannot start. The cost: 1 compose line, 1 mapper of about 10 lines in the realm export, for (3) a few lines with no new error code and 1 log line that keeps the traceback, 2 unit tests, and a doc update. A stack with old data needs the mapper by hand or loses its data."
+        proven_for_every_case: "For dev-fast: (1) and the effect of the mapper, yes, by the recorded command of B0. In B0 the mapper came from the admin API, so its import from the realm export is proven only by step 6 and done_when. Not run: dev-secure and a Keycloak outside the repository. Keycloak imports the realm export only when the realm does not exist (command start-dev --import-realm, compose/docker-compose.yml:22). So a stack that imported the realm before gets the mapper only with a new database or a manual step. Keycloak uses the database of the app (compose/docker-compose.yml:27), so a new database also removes the app data of that stack. The tokens of an MCP client with another azp stay refused. B1 can move the audience mapper to a default client scope, which is a separate decision."
+      steps:
+        - "With D8 option a or b, add the compose line of (1) after step A5 merges, because A5 changes the compose files. With D8 option c, set KEYCLOAK_URL and KC_HOSTNAME to the same URL in its place."
+        - "Add the mapper of (2) to the realm export file, not through the admin API."
+        - "Add a unit test that reads compose/docker-compose.yml and dibaso-realm.json and fails without the compose part of the D8 option or without (2), as tests/unit/test_dev_stack_http_security.py:17-19 reads a compose file."
+        - "With D8 option b, add the AppError of (3) and a unit test that fails without it."
+        - "Update the Keycloak lines of compose/README.md (lines 91 and 193) for the compose change and the audience mapper, as infra/keycloak/README.md:33 asks."
+        - "Start dev-fast with new volumes and DIBASO_AUTH_MODE=keycloak for core-api, agent-api and mcp-server, as in B0. Get a token with scripts/get_demo_token.sh and call /v1/session with it. Record the aud claim of the access token, and tenancy.tenantId and principal.principalId of the response."
+      done_when: "On dev-fast with new volumes, the access token has aud dibaso-local, and /v1/session gives 200 with the tenant and principal of the demo user and 401 without the token. The unit tests fail with the fix reverted. With D8 option b, a failed key download gives 503."
     B1_realm:
       - "Add the client of D2 to infra/keycloak/realm-export/dibaso-realm.json, with exact redirect URIs for https://app.<domain>/api/backend/v1/auth/callback and http://localhost:4173/api/backend/v1/auth/callback, and no direct access grants. With D2 option b, the export holds a placeholder for the secret, not a value."
       - "The client gets the 3 claim mappers of dibaso-local, or the mappers move to a client scope that both clients use. It gets an audience mapper for the value of KEYCLOAK_CLIENT_ID."
       - "The realm states its values for the access token lifetime, the idle time of a session and refresh token rotation. Today the export has none, so the Keycloak defaults apply."
       - "dibaso-local stays for the tests and the tools."
+      - "With D2 option b, the keycloak service gets the secret variable in a form that stops the start when it is empty, for example ${VAR:?} in the compose file."
     B2_auth_routes:
       where: "The Keycloak calls go to libs/dibaso_common/src/dibaso_common/security, which already declares httpx and PyJWT. A new router in apps/core_api/src/core_api uses them and is added in main.py. apps/core_api/pyproject.toml declares neither package, so the router does not import them."
       routes:
         - "GET /v1/auth/login: it makes state and a PKCE verifier, stores them in a short HttpOnly cookie, and redirects to the authorization endpoint from the discovery document."
         - "GET /v1/auth/callback: compares state and exchanges the code through KEYCLOAK_URL. It makes the same check as the API for the new access token, with the tenant and principal claims, before it sets a cookie. Then it redirects to the return path. On an error, it redirects to the login page with an error code that the UI translates. It does not show a JSON error in the browser tab."
         - "POST /v1/auth/refresh: exchanges the refresh token and sets new cookies."
-        - "POST /v1/auth/logout: core-api sends the refresh token to the Keycloak logout endpoint, removes the cookies, and returns the UI path. The browser does not go to a Keycloak page."
+        - "POST /v1/auth/logout: core-api sends the refresh token to the Keycloak logout endpoint, with a URL from KEYCLOAK_URL, removes the cookies, and returns the UI path. The browser does not go to a Keycloak page."
       rules:
         - "Cookies: HttpOnly, Secure, SameSite=Lax, no Domain attribute. The browser sees the paths with the prefix, so the access cookie has the path /api/backend and the refresh cookie has the path /api/backend/v1/auth."
         - "The return path: parse it, require exactly 1 slash at the start, an empty scheme and an empty host, reject a backslash and control characters, and make the Location from the UI base URL setting. Without the slash rule, the path @evil.example/x gives a URL of another host."
@@ -287,14 +329,14 @@ risks:
   R2_session_end: "When the idle time of the Keycloak session ends, the refresh fails and the UI goes to the login. Form data that is not saved is then lost. Step B1 states the idle time. A refresh before the token expires reduces the cases, but it does not remove them."
   R3_token_after_logout: "With D1 option a, an access token stays valid until it expires, also after a logout. Step B2 ends the Keycloak session, so no new token is issued."
   R4_refresh_rotation: "With refresh token rotation, 2 refresh calls with the same token can end the session. Step B4 uses 1 shared promise in a tab. 2 tabs can still refresh at the same time. This is not solved."
-  R5_keycloak_urls: "The browser must use the public Keycloak URL, and core-api must use the internal URL for the code exchange and the logout call. Step B0 proves which URLs a container can reach."
+  R5_keycloak_urls: "The browser must use the public Keycloak URL, and core-api must use the internal URL for the code exchange and the logout call. Step B0 measured that the discovery gives an internal token endpoint, but end_session_endpoint stays on the public URL. So B2 builds the logout URL from KEYCLOAK_URL, not from the discovery document."
   R6_blank_first_paint: "A browser without JavaScript shows an empty page. Today it shows server-rendered HTML."
   R7_playwright_in_ci: "D5 option a depends on the parked item of _devel/196_parked_backlog.yaml (P207_e2e_and_dependencies.open, item 2). The e2e workflow has 0 runs in CI, so no CI job proves the UI after part A."
   R8_agent_api_hosts: "This applies to a stack whose .env file comes from .env.example. No host list in the repository contains agent-api: not .env.example:44 and not compose/docker-compose.dev-secure.yml:30. A reviewer measured that the host agent-api:8020 gets 400 with the example list. So a UI call to agent-api is rejected today in each stack that uses these lists, and the new proxy sends the same host. dev-secure also enforces HTTPS for agent-api. Step A7 records this on main first. A change of the host list is not part of this plan. It is a candidate for _devel/196_parked_backlog.yaml."
   R10_cookie_from_a_sibling_host: "A sibling host of the same parent domain (infra/caddy/Caddyfile:48-71) can set a cookie with the same name for the parent domain. A user can then work in the session of another person without a sign of it. The __Host- prefix prevents this, but it needs the path / for each cookie, and then the refresh token also goes to each API call. The plan accepts this risk for D1 option a. D1 option b can use the prefix."
   R11_kit_version: "The behaviour of the Node.js server in F3 comes from the installed SvelteKit 2.70.4. pnpm-lock.yaml has 3.5.2. The statements about adapter-static (fallback page, ssr = false) are not verified, because the adapter is not installed."
   R12_code_in_the_access_log: "The uvicorn access log prints the query of the callback request, which holds the code and the state (apps/core_api/src/core_api/main.py:295-301). A code is valid 1 time and needs the PKCE verifier, and with D2 option b also the secret. The plan accepts this and states it in the documents of B6."
-  R13_not_verified_third_party: "These statements come from knowledge of the products and are not verified in the repository: Caddy adds X-Forwarded-For and X-Forwarded-Proto by default and passes a redirect of the upstream. A browser accepts a Secure cookie on http://localhost (dev-fast uses HTTP only). A browser drops a cookie above 4,096 bytes. Keycloak 26.0.7 gives a jwks_uri with the fixed host name."
+  R13_not_verified_third_party: "These statements come from knowledge of the products and are not verified in the repository: Caddy adds X-Forwarded-For and X-Forwarded-Proto by default and passes a redirect of the upstream. A browser accepts a Secure cookie on http://localhost (dev-fast uses HTTP only). A browser drops a cookie above 4,096 bytes. Step B0 measured that Keycloak 26.0.7 gives a jwks_uri with the fixed host name (result_2026_12_24)."
   R9_second_proxy_hop: "With D7 option a, the full profile has 2 Caddy processes before the API. The forwarded headers of the first one must reach the API. Step A7 proves it in dev-secure."
 
 review_round_1:

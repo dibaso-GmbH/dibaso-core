@@ -273,7 +273,7 @@ file_conflicts:
   scope: "The table holds the files that the step texts name. Before a session starts a step, it also compares the files of the step with the open pull requests."
   rows:
     - {files: "libs/dibaso_common/src/dibaso_common/observability/redaction.py", work: "208 S1 and 209 B2", rule: "S1 first. B2 only adds keys to the list of the file."}
-    - {files: "compose/docker-compose.dev-overlay.yml and compose/README.md", work: "208 S7 and 209 A5, A6, B6", rule: "One step at a time for each file. The second step starts from the merged result of the first."}
+    - {files: "compose/docker-compose.dev-overlay.yml and compose/README.md", work: "208 S7 and 209 A5, A6, B0a, B6", rule: "One step at a time for each file. The second step starts from the merged result of the first."}
     - {files: "docs/agents/COMMANDS.md", work: "208 S7 and 212 X1", rule: "One step at a time."}
     - {files: "apps/core_api/src/core_api/main.py", work: "209 B2, 209 B3, 211 U2, and 198 E3 and E4, which register their routes there (plan 198, design.placement)", rule: "Not at the same time."}
     - {files: "libs/dibaso_common/src/dibaso_common/error_messages/en.json and de.json", work: "209 B2, 211 U1, 211 U3, 211 U7 (the code for an absent package), 198 E1b, E3, E4, 197 P0 and 203 P2 (WF_FORM_INVALID)", rule: "Each step adds only its codes, and it starts from the merged result of the step before it."}
@@ -287,7 +287,7 @@ file_conflicts:
     - {files: "apps/core_api/alembic/versions and infra/postgres/initdb", work: "198 E1b_2 and 209 B2 with D1 option b, which each add a migration", rule: "Not at the same time. The second adds its revision after the merged head, so that Alembic has 1 head."}
     - {files: "apps/job_worker/src/job_worker/main.py", work: "211 U5, and 198 E1b, E3 and E4 if they add a system step. The file registers the e-invoice steps (lines 30 and 170).", rule: "Not at the same time."}
     - {files: "apps/ui_shell", work: "209 part A, 209 B4, 203 P1 and P2, 198 E1c", rule: "Part A first. B4 and plan 203 not at the same time. E1c comes after plan 203."}
-    - {files: "infra/keycloak/realm-export/dibaso-realm.json", work: "209 B1, the roles of 197 P0 and the role accounts_payable of the pilot", rule: "B1 first."}
+    - {files: "infra/keycloak/realm-export/dibaso-realm.json", work: "209 B0a, 209 B1, the roles of 197 P0 and the role accounts_payable of the pilot", rule: "B0a, then B1, then the others."}
     - {files: "TECHNICAL_README.md, README.md and ROADMAP.md", work: "208 S7, 209 A6, 213 P1 and 211 U8", rule: "One step at a time."}
     - {files: "Stated for each item in plan 212, 'order'.", work: "212 and plans 208, 209, 211", rule: "The item of plan 212 waits."}
     - {files: "Stated in plan 196, archived_2026_12_23.", work: "Items of plan 196 that return", rule: "The item waits for the named step."}
@@ -304,6 +304,9 @@ decisions_for_the_owner:
     - {plan: 208, decide: "Which steps wait for proof 3 of S0, the comparison on a real register?", recommended: "S0b waits. S2 and step U5 of plan 211 do not wait if proofs 1 and 2 pass, because these proofs compare each code point alone and in context. The risk is a case that only real data shows."}
     - {plan: 209, decide: "Approve the plan. D4, D5, D6 and D7 are necessary before part A. Step B0 needs no decision.", recommended: "D4: a. D5: a. D6: a. D7: a."}
     - {plan: 209, decide: "D1, D2 and D3 are necessary before step B1. Step B0 first records if the placeholder of D2 option b works.", recommended: "D1: a. D2: b if the placeholder works, in other cases a. D3: b."}
+  batch_1b_bearer_path:
+    - {plan: 209, decide: "D8: which parts of item B0a the fix of the bearer path holds. Step B0 found 2 defects on main, so the steps B1 to B7 wait for B0a.", recommended: "b."}
+    - {plan: 209, decide: "D2: step B0 measured that the placeholder works, and that an unset variable gives the literal placeholder as the secret.", recommended: "b, with a start that fails when the secret variable is empty."}
   batch_2_for_the_claim:
     - {plan: 211, decide: "Approve the plan. U_D1 and U_D2 are necessary before step U1.", recommended: "U_D1: a, with the first number 0.10.0. U_D2: a."}
     - {plan: 206, decide: "Question Q4 of the archived plan 206, which step U1 of plan 211 needs: the admission rules are in Rego and in Python, and their parity test does not run in CI.", recommended: "Option (i) of plan 206: run the parity test in CI and keep both rule sets."}
