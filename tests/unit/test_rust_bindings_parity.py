@@ -1,15 +1,14 @@
-"""Parity tests for the new Rust bindings (R01/R02/R03/R05/R06/R09)."""
-
-from __future__ import annotations
+"""Parity of the Rust bindings with their Python versions; the file is skipped when dibaso_rust is not installed."""
 
 import dataclasses
 import hashlib
 import itertools
 import json
 import random
+from collections import deque
+from enum import Enum
 from pathlib import Path
 
-import dibaso_rust
 import pytest
 from dibaso_common import phonetic
 from dibaso_common.matching import (
@@ -19,6 +18,8 @@ from dibaso_common.matching import (
     levenshtein_similarity,
     score_candidates,
 )
+from dibaso_common.observability import redaction
+from dibaso_common.observability.logging import format_json_log_record
 from dibaso_common.observability.redaction import SENSITIVE_KEYS, redact_mapping, redact_value
 from dibaso_common.phonetic import (
     _py_metaphone,
@@ -33,6 +34,8 @@ from dibaso_party.text import cologne_phonetic
 from dibaso_ui_runtime.etag import canonical_json, compute_etag
 from dibaso_workflows._sandbox_check import _scan_file_python
 from dibaso_workflows.replayer import _project_events_py, project_events
+
+dibaso_rust = pytest.importorskip("dibaso_rust")
 
 
 # ── R01 phonetic ────────────────────────────────────────────────────────────
@@ -238,6 +241,74 @@ class TestRedaction:
             assert json.loads(rust) == redact_value(
                 None, payload, mode=mode, preview_chars=preview
             ), payload
+
+    @pytest.fixture
+    def not_json(self):
+        creds = dataclasses.make_dataclass("Creds", ["password"])
+        key = Enum("Key", {"PASSWORD": "password"}, type=str)
+        return {f"k{i}": i for i in range(8)} | {
+            "queue": deque([{"password": "hunter2hunter"}]),
+            "creds": creds("hunter2hunter"),
+            key.PASSWORD: "hunter2hunter",
+        }
+
+    def test_values_that_are_not_json_skip_the_rust_redaction(self, not_json, monkeypatch):
+        with_rust = redact_mapping(not_json)
+        monkeypatch.setattr(redaction, "_RUST", False)
+        assert redact_mapping(not_json) == with_rust
+
+
+class TestLogFormatter:
+    FIELDS = dict(
+        timestamp="t",
+        level="INFO",
+        logger_name="l",
+        event="e",
+        message='m\x01\n"\u2028\x7f\u00fc',
+        service="s",
+        version="v",
+        environment="env",
+    )
+
+    @pytest.mark.parametrize(
+        "extra",
+        [
+            {"duration_ms": 12},
+            {"duration_ms": float("inf")},
+            {"status_code": True},
+            {"payload": "{bad"},
+            {"payload": '{"x": NaN}'},
+            {
+                "payload": json.dumps(
+                    {"b": 1e-07, "a": 2**70, "c": [1.0, "\u00fc"]}, ensure_ascii=False
+                )
+            },
+            {"exc_info": "Traceback\n  line"},
+            {
+                "request_id": "r",
+                "trace_id": "t",
+                "route": "/x",
+                "method": "GET",
+                "status_code": 200,
+            },
+        ],
+    )
+    def test_python_and_rust_write_the_same_text(self, extra):
+        rust = dibaso_rust.format_json_log_record(**self.FIELDS, **extra)
+        assert format_json_log_record(**self.FIELDS, **extra) == rust
+
+    @pytest.mark.parametrize("status_code", [-1, 70000])
+    def test_rust_refuses_the_status_codes_that_python_refuses(self, status_code):
+        with pytest.raises(OverflowError):
+            dibaso_rust.format_json_log_record(**self.FIELDS, status_code=status_code)
+
+    def test_python_and_rust_write_random_durations_alike(self):
+        rng = _rng()
+        values = [rng.uniform(-1e3, 1e3) * 10.0 ** rng.randint(-12, 25) for _ in range(5000)]
+        values += [0.0, -0.0, 5e-324, 1e-5, 1e-6, 9.999999999999999e-6, 1e16, 9999999999999998.0]
+        for value in values:
+            rust = dibaso_rust.format_json_log_record(**self.FIELDS, duration_ms=value)
+            assert format_json_log_record(**self.FIELDS, duration_ms=value) == rust, value
 
 
 # ── R09 workflow projection ────────────────────────────────────────────────
