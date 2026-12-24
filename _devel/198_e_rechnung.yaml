@@ -69,6 +69,57 @@ phases:
       steps_registered: "apps/job_worker/main.py, platform_only."
       E1a_result: "2026-12-09, branch feat/198-e1a-inbound: as designed; libs/dibaso_einvoice/inbound.py (receive, routes, STEPS), migration 0022 = initdb 05_einvoice.sql, examples/workflows/einvoice_inbound.yaml, steps registered in job_worker, router in core_api, EINVOICE_DOCUMENT_NOT_FOUND (en, de). A rejected review fails the run by engine convention (runtime.py: a REJECTED gate fails the run); the rejected event is recorded first. The review screen waits for E1c."
       tests: "Integration test with the validator container: a clean invoice of a known supplier is accepted without review; an invoice the validator rejects goes to review and a rejection records the rejected event; a second upload of the same bytes starts no second run; dibaso_app cannot UPDATE or DELETE a document."
+    E1b_design:
+      state: "PROPOSED, 2026-12-24, wave 1 of plan 213. Written from the code on main fa1650c. Nothing is built before the owner approves this design and its decisions."
+      today: "The receipt reads XRechnung UBL only. detect.parse_invoice refuses CII and a PDF with EINVOICE_FORMAT_UNSUPPORTED before a document or a run exists (libs/dibaso_einvoice/src/dibaso_einvoice/detect.py:36-54). decode has 1 caller, receive (libs/dibaso_einvoice/src/dibaso_einvoice/inbound.py:42). No table holds a refusal, so a person does these invoices outside the system (plan 213, north_star.limits_of_M1)."
+      split: "E1b_1: the CII reader, with no new dependency. E1b_2: the XML from a PDF/A-3 (ZUGFeRD 2.x, Factur-X 1.x), with 1 new dependency. Each part is 1 pull request."
+      examine_first:
+        - "Which CII documents the validator image accepts. The image has only the XRechnung configuration 3.0.2 (infra/kosit/Dockerfile:5, :17). It is not verified that a scenario matches a CII invoice with the specification identifier of the Factur-X or ZUGFeRD profile EN 16931 and not of XRechnung. If none matches, each such invoice goes to the review. The session records the result for 1 XRechnung CII file and 1 Factur-X EN 16931 file before the build (decision E1b_D2)."
+        - "If the XRechnung test suite release 2026-08-31 holds the CII version of each of the 45 UBL cases (tests/fixtures/einvoice/kosit/NOTICE.md). Not verified."
+      E1b_1_cii:
+        files: "A new module cii.py, detect.py, __init__.py, tests/unit/test_einvoice_decoder.py, the CII fixtures with their NOTICE and validator results, and the README and AGENT_CHECKLIST of libs/dibaso_einvoice."
+        detect: "parse_invoice returns the syntax with the root element: 'ubl' or 'cii'. The refusal of a PDF stays until E1b_2. The docstring of detect.py changes."
+        reader: "cii.py reads a CrossIndustryInvoice into the same model (model.Invoice) as ubl.py, with the mapping of EN 16931-3-3 (the CII binding) and of XRechnung 3.0 for CII. It uses the rule of ubl.py: each element that the reader takes over is marked as used, and each unused element gives a DEC-UNMAPPED finding (ubl.py:1-9). So nothing of the invoice disappears with no record."
+        decode: "decode selects read_ubl or read_cii by the syntax, and DecoderInfo gets syntax 'CII'. The function _specification reads the specification identifier of both syntaxes (__init__.py:16-34). run_checks stays the same, because it reads the model."
+        inbound: "No change. receive stores the received bytes as content, and the validate step posts them to the validator (inbound.py:153-164)."
+        gate:
+          - "Each CII file of the test suite gives the rules and the levels of the validator that its validator_results.json records, as the UBL files do today."
+          - "For each case of the test suite, the UBL version and the CII version decode to the same model. Each field that only 1 syntax can carry is listed in the test, with the reason."
+          - "The integration test of einvoice-inbound gets 1 CII invoice of a known supplier, and the run completes with no review."
+        error_codes: "None."
+      E1b_2_pdf:
+        files: "A new module pdf.py, detect.py, __init__.py, inbound.py, the pyproject.toml of libs/dibaso_einvoice, uv.lock, en.json and de.json, the tests, and the README and AGENT_CHECKLIST of libs/dibaso_einvoice."
+        extract: "pdf.py reads the embedded files of the PDF and returns the 1 file with a name that ZUGFeRD 2.x and Factur-X 1.x use: factur-x.xml, zugferd-invoice.xml or xrechnung.xml. The XML then goes through the parse of detect.py with defusedxml. pdf.py renders no page and reads no text of a page."
+        refusals: "A new AppError code, with en and de, for each case: EINVOICE_PDF_NO_XML (no such file), EINVOICE_PDF_AMBIGUOUS (more than 1), EINVOICE_PDF_ENCRYPTED, and EINVOICE_PDF_UNREADABLE. The size limit of detect.py (MAX_BYTES, 100 MB) applies to the PDF and to the extracted XML."
+        archive: "content holds the received PDF, and sha256 is the hash of the PDF. design.archive names 'original XML (and PDF if any)'. The validate step and decode get the XML from 1 shared function, so the table needs no migration."
+        source_of_truth: "The system reads only the XML. The page of the PDF can show other values, and no step compares them. Plan 198, why_this_domain, states that the structured XML is the original (GoBD of 14 Jul 2025). The README of libs/dibaso_einvoice states this limit."
+        gate:
+          - "A test makes a PDF with 1 embedded factur-x.xml from a CII fixture. It decodes to the same model as the XML."
+          - "A PDF with no embedded XML, with 2, and an encrypted PDF each give their code."
+          - "The integration test of einvoice-inbound gets 1 PDF of a known supplier, and the run completes with no review."
+      decisions:
+        E1b_D1_pdf_library:
+          question: "Which library reads the embedded files of a PDF?"
+          options:
+            a: "pypdf: pure Python, so the images get no native code. A PDF is untrusted input. A parser in pure Python has no memory error of native code, but a crafted file can use much CPU time in the request of the upload."
+            b: "pikepdf: a Python binding of the C++ library qpdf. It adds native code to each image that has dibaso_einvoice."
+            c: "No PDF in phase E1b. Only E1b_1 is built, and ZUGFeRD waits."
+          recommended: "a. The licence and the known faults of the version are examined before the lock file changes."
+        E1b_D2_validator_profiles:
+          question: "If the XRechnung configuration does not accept a CII invoice of the Factur-X or ZUGFeRD profile EN 16931 (examine_first), what then?"
+          options:
+            a: "These invoices go to the review with the report of the validator. A person decides each one."
+            b: "A second validator configuration for EN 16931 joins the image. Its source and its licence are examined first."
+          recommended: "Decide after the result of examine_first. With no result, a."
+      seven_answers:
+        defect_proven: "No defect of the code. The receipt refuses CII and ZUGFeRD by design (detect.py:1). Since 2025 a German firm must be able to receive an e-invoice in each syntax of EN 16931 (why_this_domain). The refusal is a gap of the north star, and no real refused file was read."
+        who_is_harmed: "The clerk of the pilot firm, who does each CII and ZUGFeRD invoice outside the system. M1 does not count these invoices."
+        what_does_the_fix_move: "Each file that the receipt refuses today with EINVOICE_FORMAT_UNSUPPORTED and the format cii or pdf. These files then get a document, a run and the validator. No UBL file changes, because read_ubl does not change."
+        adds_a_wrong_tie: "No. The validator and the supplier match decide as today. The values of a PDF page are not read, so no step states them as fact (source_of_truth)."
+        fix_of_a_fix: "No."
+        worth_it: "Yes for E1b_1: 1 module and no dependency. E1b_2 adds 1 dependency on untrusted input (E1b_D1)."
+        proven_for_every_case: "No. A CII element that the reader does not map gives a finding, not a value. A profile that the validator does not accept goes to the review (E1b_D2). A PDF that a hybrid writer made with another file name is refused with its code."
+      not_in_e1b: "The upload of a PDF from the UI above 512K: the proxy refuses it (plan 196, plan_198.waits_for). The review screen: E1c."
   E2_issue:
     scope: "Minimal sales documents: order, invoice, credit note 381, corrected invoice 384; VAT categories for DE first (S, Z, E, AE, K, G, O), AT and CH next; Leitweg-ID for public buyers. UBL writer first (XRechnung 3.0), golden files from the four hand-made invoices, round trip writer -> decoder gives the same model, KoSIT ACCEPTABLE is the posting gate. Then CII / ZUGFeRD output and the Swiss QR-bill. Outgoing log and test mode as in the ERP extension design. Sending by email; Peppol only through a certified partner access point."
   E3_datev:
