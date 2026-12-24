@@ -18,7 +18,7 @@
 # plan 213.
 
 status: IN_PROGRESS
-approved_2026_12_24: "Owner, batch 1 of plan 213: the plan, with the recommended options D1 a, D2 b if the placeholder works and a in other cases, D3 b, D4 a, D5 a, D6 a and D7 a. Part A and step B0 start in wave 1 (_devel/213_clerk_work_with_no_clerk.yaml, sequence)."
+approved_2026_12_24: "Owner, batch 1 of plan 213: the plan, with the recommended options D1 a, D2 b if the placeholder works and a in other cases, D3 b, D4 a, D5 a, D6 a and D7 a. Part A and step B0 start in wave 1 (_devel/213_clerk_work_with_no_clerk.yaml, sequence). On the same day the owner approved the wave-1 branches of plan 213, in which step A0 is its own pull request before steps A1 to A7. So part A has 2 pull requests, and option D6 a otherwise stays."
 created: 2026-12-21
 serves: maintenance
 parent_plan: _devel/213_clerk_work_with_no_clerk.yaml
@@ -54,10 +54,10 @@ findings:
   F4_image:
     - "apps/ui_shell/Dockerfile:19 uses node:22-bookworm-slim as the runtime image. The local copy of this base image is 227 MB."
     - "Dockerfile:24 runs npm install --omit=dev @sveltejs/kit@3 in the runtime stage. This install does not use pnpm-lock.yaml."
-    - "_devel/196_parked_backlog.yaml:59 records that Node 22 reaches its end of life on 2027-04-30."
+    - "_devel/196_parked_backlog.yaml (P207_e2e_and_dependencies.open, item 6) records that Node 22 reaches its end of life on 2027-04-30."
     - "compose/docker-compose.dev-overlay.yml:33-35, docker/overlay/ui-shell.overlay.Dockerfile:10-11 and docker/overlay/ui-shell.overlay.ctx.Dockerfile write to /app/build of this image."
   F5_readers_of_server_rendered_html:
-    - "scripts/check_ui_dom.py:2 is an SSR probe. .github/workflows/e2e-scenarios.yml:89-92 runs it with continue-on-error. That workflow starts only by hand and has 0 runs (_devel/196_parked_backlog.yaml:54)."
+    - "scripts/check_ui_dom.py:2 is an SSR probe. .github/workflows/e2e-scenarios.yml:89-92 runs it with continue-on-error. That workflow starts only by hand and has 0 runs (_devel/196_parked_backlog.yaml (P207_e2e_and_dependencies.open, item 1))."
     - "tests/e2e/test_ui_customer_flow.py:176-235 and :254-261, and tests/e2e/test_omnibar_command_log.py:247-270, get pages with HTTP and require data-testid values in the body."
     - "tests/e2e/run_scenarios.py:350-376 (SCEN-UI-01, 02 and 04) pass on a 200 response. SCEN-UI-02 also requires a body of 200 bytes or more. A fallback page gives 200 for each path, so these scenarios then prove almost no behaviour."
     - "The UI gates use the host 127.0.0.1:4173, not localhost: apps/ui_shell/playwright.config.ts:6 and :11, playwright.config.ts:10, scripts/check_ui_dom.py:72 and tests/e2e/test_ui_grid_render.py:44."
@@ -156,7 +156,7 @@ decisions:
   D5_html_probes:
     question: "The 4 readers of server-rendered HTML in F5 cannot read a page that the browser renders. What replaces them?"
     options:
-      a: "Playwright assertions for the same data-testid values, run against the ui-shell image. _devel/196_parked_backlog.yaml:55 records that the Playwright step cannot start today. Step A0 does that item first."
+      a: "Playwright assertions for the same data-testid values, run against the ui-shell image. _devel/196_parked_backlog.yaml (P207_e2e_and_dependencies.open, item 2) records that the Playwright step cannot start today. Step A0 does that item first."
       b: "Remove the probes and keep only the component tests."
     recommended: a
   D6_order:
@@ -182,7 +182,7 @@ not_taken:
 steps:
   order: "Part A (A0 to A7) and step B0 start at the same time. Steps B1 to B7 start after part A and step B0."
   part_a_static_ui:
-    A0_playwright: "With D5 option a: do the item of _devel/196_parked_backlog.yaml:55 first, so that the root Playwright configuration (playwright.config.ts:10) can test a stack. It gets its own plan item if it changes more than the test setup."
+    A0_playwright: "With D5 option a: do the item of _devel/196_parked_backlog.yaml (P207_e2e_and_dependencies.open, item 2) first, so that the root Playwright configuration (playwright.config.ts:10) can test a stack. It gets its own plan item if it changes more than the test setup."
     A1_build: "Replace @sveltejs/adapter-node with @sveltejs/adapter-static in vite.config.ts:3,6 and package.json:23, with a fallback page for client routes. Add a root +layout.ts with ssr = false. Update pnpm-lock.yaml."
     A2_loaders:
       - "Change each of the 10 +page.server.ts files and the root +layout.server.ts to a +page.ts or +layout.ts that uses client.ts."
@@ -215,12 +215,12 @@ steps:
     A7_proof:
       - "Start the dev-fast stack with the new image. The pass criterion is a DOM assertion for each of the 12 screens (ui-verification.instructions.md). A 200 response is not a proof, because the fallback page gives 200 for each path."
       - "Record on main first if a UI call to agent-api works in dev-fast. The host list of .env.example:44 has no agent-api entry (R8)."
-      - "Start the dev-secure stack and prove 1 core-api call and 1 agent-api call from the UI. _devel/196_parked_backlog.yaml:56 records an 'Invalid host header' error on main, so first record the result on main."
+      - "Start the dev-secure stack and prove 1 core-api call and 1 agent-api call from the UI. _devel/196_parked_backlog.yaml (P207_e2e_and_dependencies.open, item 3) records an 'Invalid host header' error on main, so first record the result on main."
       - "Prove the server-sent events of /v1/collab/stream through the new image."
       - "Prove the service worker install and a Web Push subscription."
       - "Record the response headers of 3 routes in the browser and compare them with part_a_behaviour."
       - "Run the 7 Playwright specs of apps/ui_shell/tests/e2e. settings.spec.ts:41-46 mocks a call that the Node.js loader makes today, so the mock starts to apply after A2."
-      - "Run tests/e2e/run_scenarios.py. The baseline on main is 15 of 29 PASS and 9 FAIL (_devel/196_parked_backlog.yaml:56). No new failure against a run on main is a condition, but not the pass criterion: test_ui_customer_flow.py already fails on main, and the 3 UI scenarios pass on any 200 response."
+      - "Run tests/e2e/run_scenarios.py. The baseline on main is 15 of 29 PASS and 9 FAIL (_devel/196_parked_backlog.yaml (P207_e2e_and_dependencies.open, item 3)). No new failure against a run on main is a condition, but not the pass criterion: test_ui_customer_flow.py already fails on main, and the 3 UI scenarios pass on any 200 response."
   part_b_login:
     B0_keycloak_mode_proof:
       why: "No stack runs keycloak mode, and F7 shows that the key download can fail in a container. Each later step of part B needs a stack where the API accepts a token."
@@ -288,7 +288,7 @@ risks:
   R4_refresh_rotation: "With refresh token rotation, 2 refresh calls with the same token can end the session. Step B4 uses 1 shared promise in a tab. 2 tabs can still refresh at the same time. This is not solved."
   R5_keycloak_urls: "The browser must use the public Keycloak URL, and core-api must use the internal URL for the code exchange and the logout call. Step B0 proves which URLs a container can reach."
   R6_blank_first_paint: "A browser without JavaScript shows an empty page. Today it shows server-rendered HTML."
-  R7_playwright_in_ci: "D5 option a depends on the parked item of _devel/196_parked_backlog.yaml:55. The e2e workflow has 0 runs in CI, so no CI job proves the UI after part A."
+  R7_playwright_in_ci: "D5 option a depends on the parked item of _devel/196_parked_backlog.yaml (P207_e2e_and_dependencies.open, item 2). The e2e workflow has 0 runs in CI, so no CI job proves the UI after part A."
   R8_agent_api_hosts: "This applies to a stack whose .env file comes from .env.example. No host list in the repository contains agent-api: not .env.example:44 and not compose/docker-compose.dev-secure.yml:30. A reviewer measured that the host agent-api:8020 gets 400 with the example list. So a UI call to agent-api is rejected today in each stack that uses these lists, and the new proxy sends the same host. dev-secure also enforces HTTPS for agent-api. Step A7 records this on main first. A change of the host list is not part of this plan. It is a candidate for _devel/196_parked_backlog.yaml."
   R10_cookie_from_a_sibling_host: "A sibling host of the same parent domain (infra/caddy/Caddyfile:48-71) can set a cookie with the same name for the parent domain. A user can then work in the session of another person without a sign of it. The __Host- prefix prevents this, but it needs the path / for each cookie, and then the refresh token also goes to each API call. The plan accepts this risk for D1 option a. D1 option b can use the prefix."
   R11_kit_version: "The behaviour of the Node.js server in F3 comes from the installed SvelteKit 2.70.4. pnpm-lock.yaml has 3.5.2. The statements about adapter-static (fallback page, ssr = false) are not verified, because the adapter is not installed."

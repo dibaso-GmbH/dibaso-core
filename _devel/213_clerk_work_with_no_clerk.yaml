@@ -20,7 +20,7 @@
 
 status: IN_PROGRESS
 created: 2026-12-24
-approved: "Owner 2026-12-24: batch 1, each of its 9 lines, with the recommended options. For G_D4 the owner chose the deletion. Wave 1 starts. Each step has its own branch, and the session merges each pull request of wave 1 after the required checks pass and the review of AGENTS.md section 7 is done (sequence.wave_1_execution)."
+approved: "Owner 2026-12-24: batch 1, each of its 9 lines, with the recommended options. For G_D4 the owner chose the deletion. Wave 1 starts. Each branch of sequence.wave_1_execution holds 1 part, and the session of 2026-12-24 merges each pull request of wave 1 after the required checks pass and the review of AGENTS.md section 7 is done. This merge permission is for the session of 2026-12-24. A later session needs the approval of the owner in its current message (AGENTS.md, GitHub authorization)."
 supersedes: _devel/archive/210_priorities_upgrade_safe.yaml
 related:
   - _devel/196_parked_backlog.yaml
@@ -77,7 +77,7 @@ user_decisions:
     - "The owner permitted the session to archive, change and give a new priority to all plans, for this task. It is not a standing permission."
     - "Batch 1 is approved, with the recommended options of plans 208 and 209."
     - "G_D4: _devel/framework_port/ and _devel/migration_checklist_metrics.md are not relevant, and they may be deleted. The relevant data is in the plans."
-    - "Wave 1 starts. Each step has its own branch, and the session merges it."
+    - "Wave 1 starts. Each branch of sequence.wave_1_execution holds 1 part, and the session of 2026-12-24 merges it."
   changed_by_this_plan:
     - {decision_of_2026_12_23: "The focus is the claim 'No upgrade breaks a customer change', and then the maximum framework score.", now: "The claim stays as condition C3, with plan 211. Plan 212 follows the first measured values of stage S1. Its 3 measure steps only read, so they can start earlier."}
     - {statement_of_plan_210: "The decisions of 2026-12-23 stop the pilot work of plan 198 (_devel/archive/210_priorities_upgrade_safe.yaml, user_decisions). The user did not decide this in these words.", now: "Plan 198 returns as the first clerk process (stage S1)."}
@@ -102,10 +102,10 @@ analysis_of_the_plans:
 
 capability_today:
   note: "Each line is a fact of the code or of a plan, read and not run. Paths with no directory are in libs/dibaso_workflows/src/dibaso_workflows/."
-  C1_processes: "5 workflow definitions have a live start: einvoice_inbound, ai_field_release, address_ref_review, street_alias_review and extension_approval. Only einvoice_inbound does a clerk task. It receives an XRechnung UBL file, archives it, validates it and matches the supplier (libs/dibaso_einvoice/src/dibaso_einvoice/inbound.py:70-87, :153-224). A person gets a review task only if the file is not valid or the match is not exactly 1 supplier (examples/workflows/einvoice_inbound.yaml:39-59)."
+  C1_processes: "5 workflow definitions have a live start: einvoice_inbound, ai_field_release, address_ref_review, street_alias_review and extension_approval. Only einvoice_inbound does a clerk task. It receives an XRechnung UBL file, archives it, validates it and matches the supplier (libs/dibaso_einvoice/src/dibaso_einvoice/inbound.py:40-87, :153-224). A person gets a review task only if the file is not valid or the match is not exactly 1 supplier (examples/workflows/einvoice_inbound.yaml:87-92)."
   C2_agents: "Only street_alias_review calls a model, and its switch is off by default (libs/dibaso_examples/src/dibaso_examples/master_data.py:432, :571). The chat route of agent-api, the omnibar and the 12 MCP tools call no model (apps/agent_api/src/agent_api/main.py:164-207, libs/dibaso_ui_runtime/src/dibaso_ui_runtime/omnibar.py:63-86)."
   C3_agent_steps: "agent_tool has 3 tools: web.fetch, web.search and shell.run. A mutating tool does not run in its loop (executors/agent_tool.py:222-234). The executor reads fields that the scheduler does not supply, so it fails on the database path (plan 196, B14). It has no integration test. The compiler rejects a definition with an external_call node (compiler.py:35-43, :73-84). No code runs timer and subworkflow nodes (plan 196, B14)."
-  C4_person: "The UI has no list of the workflow tasks that wait, and no screen shows the content of a workflow task (_devel/archive/203_workflow_task_view.yaml:17-19). A drawer lists the open reviews of the duplicate-contact example with approve and reject (apps/ui_shell/src/lib/components/ApprovalDrawer.svelte:22, :52-66). The rendered DOM was not observed. The run page sends an approval with an empty body, and it has no reject (apps/ui_shell/src/routes/(app)/workflow-runs/[id]/+page.svelte:74-78). The e-invoice review has no form. The role of the assignee is examined only if the run input asks for it (control.py:159-160)."
+  C4_person: "The UI has no list of the workflow tasks that wait, and no screen shows the content of a workflow task (_devel/archive/203_workflow_task_view.yaml:17-19). A drawer lists the open reviews of the duplicate-contact example with approve and reject (apps/ui_shell/src/lib/components/ApprovalDrawer.svelte:22, :52-66). The rendered DOM was not observed. The run page sends an approval with an empty body, and it has no reject (apps/ui_shell/src/routes/(app)/workflow-runs/[id]/+page.svelte:14, :74-78). The e-invoice review has no form. The role of the assignee is examined only if the run input asks for it (control.py:159-160)."
   C5_intake_and_effect: "The only intake with no clerk is the HTTP upload of an XRechnung UBL file. The reader refuses CII, ZUGFeRD and PDF (libs/dibaso_einvoice/src/dibaso_einvoice/detect.py:40-54). The repository has no e-mail intake, no EDI, no order, no stock movement, no ledger export and no payment match."
   C6_data_security: "3 modules call a model. ai_step writes 1 clearance record for each execution, before the first call (executors/ai_step.py:165). Its repair loop can call the model again with no further record (:197-208). agent_tool writes none (executors/agent_tool.py:155). The demo routes chat and stream of agent-api write none (apps/agent_api/src/agent_api/ai_runtime_demo.py:74-102). 439 columns have a label (_devel/archive/199_ai_data_clearance.yaml:116). The UI has no login (plan 209, F1)."
   C7_robots: "robot_call sends a goal to a robot proxy and waits for a signed callback (executors/robot_call.py:44-55, apps/core_api/src/core_api/workflow_api.py:347-434). Its default dispatcher makes no network call (executors/robot_call.py:58-76). No definition uses robot_call. apps/edge_gateway is a stub, and robot_call does not use it."
@@ -116,7 +116,7 @@ findings_of_the_process_mining_analysis:
   source: "An AI session, 2026-12-23: an analysis of the process mining product Celonis and of its fit for this repository. The result was text on the screen. 3 reviewers examined it in 2 rounds."
   result: "The product strategy does not fit. Celonis reconstructs processes from systems that do not record them, and this repository runs the process and records it. The techniques that use the run data fit. On 2026-12-23 none had a reader. The north star of this plan gives the first reader: measures M1 and M3."
   findings:
-    F1_run_data: "The tables workflow.biz_workflow_run and biz_task_instance hold a case, its steps, the times and the actor kind. They are the source for M1 and M3. The events of biz_run_event have gaps: the start of a task writes no event, and the failure, wait and approval events have no node_key (scheduler.py:61-83, apps/job_worker/src/job_worker/workflow_jobs.py:175-184, control.py:210-221)."
+    F1_run_data: "The tables workflow.biz_workflow_run and biz_task_instance hold a case, its steps, the times and the actor kind. They are the source for M1 and M3. The events of biz_run_event have gaps: the start of a task writes no event, and the failure, wait and approval events have no node_key (scheduler.py:61-83, apps/job_worker/src/job_worker/workflow_jobs.py:175-184, :214-223, :271-280, control.py:210-221)."
     F2_conformance: "The key 'expect' of plan 211 is the conformance check of process mining. A design input for step U5 of plan 211: a scenario states the exact set of the task nodes that the run reaches. Then a change of the path fails the scenario, and the gate blocks with its present rule. No case proves the need, because no scenario exists (batch 2)."
     F3_replay_defect: "NativeReplayer reports a divergence for a correct run that passed a human approval, because the approval events have no node_key (replayer.py:109-124). A reviewer confirmed it with a call in memory. No production code calls the replay. Plan 196 holds the item."
     F4_no_common_object_key: "3 event stores have 3 keys: biz_run_event has the run, audit.event_log has the object type and ID, and einvoice.event has the document ID. A measure that follows one business object through more than 1 process needs a common key. Not designed."
@@ -231,7 +231,7 @@ sequence:
     later: "Plan 212, and stages S2 to S5 (way.order_of_the_stages)."
   phase_design: "Phases E1b, E3 and E4 of plan 198 have 1 line of scope each, and no design and no gate (plan 198, phases). By rule R3 none is ready to start. The first part of each phase is its design in plan 198, with its files, its gate and the approval of the owner. Batch 1 approves the sequence, and not the build of a phase."
   wave_1_execution:
-    approved: "Owner 2026-12-24. Each branch holds a part that can merge alone with a green CI. The session runs the local gates before each push, and it merges after the 8 required checks pass and the review of AGENTS.md section 7 is done. It deletes no remote branch."
+    approved: "Owner 2026-12-24. Each branch holds a part that can merge alone with a green CI. The session runs the local gates before each push, and it merges after the 8 required checks pass and the review of AGENTS.md section 7 is done. It deletes no remote branch. This merge permission is for the session of 2026-12-24. A later session needs the approval of the owner in its current message (AGENTS.md, GitHub authorization)."
     branches:
       - "1: steps P0 and P1 of this plan."
       - "2: the design of plan 198 phase E1b, as plan text. The build waits for the approval of the owner."
@@ -240,7 +240,7 @@ sequence:
       - "5: step G1 of this plan."
       - "6: step G2 of this plan."
       - "7: plan 209, step A0."
-      - "8: plan 209, steps A1 to A7. Step A1 alone breaks the UI build, so the part is 1 branch (plan 209, D6)."
+      - "8: plan 209, steps A1 to A7. Steps A1 to A3 change the build, the loaders and the server files of the same routes (plan 209, A1_build, A2_loaders, A3_remove_server_code), so they are 1 branch. A build of A1 alone was not tried. With branch 7, part A has 2 pull requests, not 1 as in option D6 a of plan 209. The owner approved this split on 2026-12-24 (plan 209, approved_2026_12_24)."
       - "9: plan 209, step B0, the recorded run."
     stop_points: "The session stops an item, records the result and writes a new plan item for the owner when: B0 finds a defect of the token check, A0 changes more than the test setup, A7 finds a defect on main, or the design of E1b is ready. The other items continue."
   wave_1:
@@ -331,26 +331,25 @@ steps:
   P0_plan_files:
     state: "Done in the work tree on 2026-12-24. Approved with batch 1 on the same day. Branch 1 of wave 1 commits it."
     change:
-      - "Plan 210 moved to _devel/archive/ with the status SUPERSEDED. It was never committed."
+      - "Plan 210 moved to _devel/archive/ with the status SUPERSEDED. It was not committed before 2026-12-24. Branch 1 commits it."
       - "Plan 198 moved back to _devel/. Its path changed back in ROADMAP.md, infra/kosit/README.md, the README and AGENT_CHECKLIST of dibaso_einvoice, and plan 196. README_INDEX.md was generated again."
       - "Plans 208, 209, 211 and 212 name this plan as parent_plan. Plan 212 states its new place."
       - "Plan 196 names this plan as the sequence. It holds the items of the process mining analysis and the list of the items that this plan names."
       - "G_D4: _devel/framework_port/ and _devel/migration_checklist_metrics.md are deleted. They were not tracked. README_INDEX.md was generated again."
       - "Plans 208, 209 and this plan have the status IN_PROGRESS and a record of the approval. Plans 211 and 212 stay PROPOSED, because batches 2 and 4 are open."
-    carried: "Step P0 of plan 210 (the archive of 11 plans on 2026-12-23) is also in the work tree and not committed. P0 and P1 of both plans go into the same commit."
+    carried: "Step P0 of plan 210 (the archive of 11 plans on 2026-12-23) was in the work tree and not committed. Branch 1 commits it with P0 and P1 of this plan, for 10 of the 11 plans, because plan 198 stays in _devel/."
     gate: "scripts/generate_readme_index.py with --check passes for both index files after the deletion of G_D4. scripts/check_devel_plans.py passes."
   P1_direction_text:
     state: "Done in the work tree on 2026-12-24. Approved with batch 1 on the same day. Branch 1 of wave 1 commits it."
     done:
       - "README.md, section 'North Star': the wording, the measures M1 to M6 with M2 as a list, the date and the first lines of 'Where we are', and the line that names the plan."
-      - "ROADMAP.md, section 'Strategic North Star': the wording, and the lanes as a proposal of this plan."
+      - "ROADMAP.md, section 'Strategic North Star': the wording, and the lanes, which the owner approved with batch 1 on 2026-12-24."
       - "ROADMAP.md, 'Business content — E-Rechnung in & out': the status. The line said 'Planned', and phases E0a, E0b and E1a have a recorded result."
+      - "ROADMAP.md, 'Business content', and docs/development/extension-authoring.md:30: the lines named plan 195, phases C and D. They now name items B1 and L0 to L7 of plan 195 in plan 196 (review of PR 157, round 2)."
     open:
-      - "ROADMAP.md, 'Business content': the line that names plan 195, phase D."
-      - "docs/development/extension-authoring.md:30, which names plan 195 as the plan for the open steps."
       - "README.md, 'Where we are': the line 'policy-as-code admission (OPA/Rego)'. The code uses OPA only if the binary is on PATH, and in other cases the Python evaluator (libs/dibaso_composition/src/dibaso_composition/admission/evaluator.py:15-17, :157-160). The text is older than this plan."
-      - "Plan 196 holds these 3 lines (named_by_plan_213, documents)."
-    gate: "scripts/generate_readme_index.py with --check passes. scripts/check_markdown_links.py is not a CI step. Against main fa1650c, the moves to _devel/archive/ break 11 links in LESSONS_LEARNED.md: 10 in entries before 2026-12-23 (plans 195, 197, 199, 200 and 206) and 1 in the entry of 2026-12-23 (plan 210). Entries of that file keep their links (docs/agents/COMMANDS.md:52). No other file of step P0 or P1 has a finding."
+      - "Plan 196 holds this line (named_by_plan_213, documents)."
+    gate: "scripts/generate_readme_index.py with --check passes. scripts/check_markdown_links.py is not a CI step. Against main fa1650c, the moves to _devel/archive/ break 10 links in LESSONS_LEARNED.md, all in entries before 2026-12-23 (plans 195, 197, 199, 200 and 206). Old entries of that file keep their links (docs/agents/COMMANDS.md:52). The entry of 2026-12-23 is new in the same pull request, so its link to plan 210 is corrected. No other file of step P0 or P1 has a finding."
   G0_measure_as_a_test_that_fails:
     scope: "An integration test with the validator container makes 3 cases of the definition einvoice-inbound for 1 tenant. Case 1: a clean invoice of a supplier that the VAT ID identifies. Case 2: an invoice that the validator rejects. Its run waits with the status WAITING_INPUT, so the test submits the review as tests/integration/test_einvoice_inbound.py:74-84 does. Case 3: a run that fails, because the validator is not reachable. The test also makes 1 run of a second tenant, which the counts must not hold. After the runs exist, the test imports the measure function and calls it for the first tenant. It expects 3 cases: 1 complete with no person, 1 complete with a person, and 1 failed. So M1 is 1 of 3. The reason of case 2 holds the term 'validate.accepted == true'. For case 1 and case 2 the test also compares the result with the decision event of einvoice.event. Its column recorded_by is 'system' for case 1 and the reviewer for case 2 (libs/dibaso_einvoice/src/dibaso_einvoice/inbound.py:223, tests/integration/test_einvoice_inbound.py:99, :154)."
     gate: "The test is in the integration job with a strict xfail mark that names ImportError, because the module of the measure function does not exist. An error in the cases is a different exception, so it fails the test. The job builds the validator image (tests/integration/conftest.py:43-51, .github/workflows/reusable-python-ci.yml:100-102)."
@@ -422,6 +421,7 @@ review_round_1:
     - "G_D4 moved to batch 1, because README_INDEX.md lists a file of a directory that is not tracked."
   dropped: "None."
   rejected: "1 finding of the claims reviewer: correct the link to plan 210 in the entry of 2026-12-23 of LESSONS_LEARNED.md. The reviewer agreed in 1 exchange. Old entries of LESSONS_LEARNED.md are append-only and keep their links (docs/agents/skills/lessons_learned_discipline.md:9, docs/agents/COMMANDS.md:52). The gate of step P1 states the finding, and the entry of 2026-12-24 in LESSONS_LEARNED.md names the new path of plan 210. The reviewer added 2 facts: LESSONS_LEARNED.md has 30 broken links, and the entry of 2026-12-23 is not committed."
+  reopened_2026_12_24: "The review of pull request 157, round 2, raised the finding again: the entry of 2026-12-23 is not on main, so it is not an old entry of LESSONS_LEARNED.md. The link is corrected in that pull request."
   disputed: "None."
   gates_after_round_1: "Each changed plan parses as YAML. scripts/check_devel_plans.py reports only the .md file of decision G_D4. scripts/generate_readme_index.py with --check passes for both index files. scripts/check_markdown_links.py reports 191 findings, with the 1 new finding of step P1. No test suite ran, because the change has no code."
 
@@ -477,3 +477,4 @@ review_round_3:
   disputed: "None."
   gates_after_round_3: "Each changed plan parses as YAML. scripts/check_devel_plans.py reports only the .md file of decision G_D4. scripts/generate_readme_index.py with --check passes for both index files. scripts/check_markdown_links.py reports 191 findings, with the 1 new finding of step P1. No test suite ran, because the change has no code."
   open: "This is the last round that AGENTS.md section 7 permits. No reviewer examined the corrections of round 3. The owner decides if a further review runs before the approval of batch 1."
+  outcome_2026_12_24: "The owner approved batch 1 on 2026-12-24 with no further review. Then the review of pull request 157 (branch 1 of wave 1) examined the corrections of round 3 in its rounds 1 and 2."

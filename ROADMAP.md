@@ -1,6 +1,6 @@
 # ROADMAP
 
-**Last updated:** 2026-12-09  
+**Last updated:** 2026-12-24  
 **Repository baseline:** `dibaso-core v0.2.3`
 
 This roadmap is the **current source of truth** for implementation phases in the public `dibaso-core` repository.
@@ -242,7 +242,7 @@ The first business domain built for real use instead of as a demo: one party and
 - optional AI street-alias proposals, each approved by a steward
 
 **Remaining**
-- move the domain out of `dibaso_examples` into a named domain package (plan 195, phase D)
+- move the domain out of `dibaso_examples` into a named domain package (item B1 of plan 195 in [_devel/196_parked_backlog.yaml](_devel/196_parked_backlog.yaml))
 - Germany against the licensed file, once it is bought (plan 196)
 
 **Change log**
