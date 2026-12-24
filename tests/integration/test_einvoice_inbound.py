@@ -8,6 +8,7 @@ from pathlib import Path
 
 import asyncpg
 import pytest
+from core_api.workflow_api import retry_task
 from dibaso_common.errors import AppError
 from dibaso_common.security.security_context import SecurityContext
 from dibaso_common.tenant_settings import write_tenant_setting
@@ -191,7 +192,9 @@ async def test_app_role_cannot_change_the_archive(migrated_pool, ctx):
 
 
 @pytest.mark.xfail(raises=ImportError, strict=True, reason="plan 213 G1 adds the measure")
-async def test_measure_counts_the_cases_with_and_without_a_person(migrated_pool, ctx, monkeypatch):
+async def test_measure_counts_the_cases_with_and_without_a_person(
+    migrated_pool, ctx, monkeypatch, validator_url
+):
     since = datetime.now(UTC)
     await _supplier(migrated_pool, ctx, "Anders AG", "DE123456789")
     clean = await _process(migrated_pool, ctx, XML)
@@ -229,3 +232,18 @@ async def test_measure_counts_the_cases_with_and_without_a_person(migrated_pool,
     assert (task.node_key, task.gateway) == ("review", "clean_gate")
     assert task.reason == ("validate.accepted == true",)
     assert task.wait_seconds >= 0
+
+    monkeypatch.setenv("DIBASO_KOSIT_VALIDATOR_URL", validator_url)
+    task_id = await migrated_pool.fetchval(
+        "SELECT task_id FROM workflow.biz_task_instance WHERE status = 'FAILED'"
+    )
+    await retry_task(task_id, None, ctx, migrated_pool)
+    await _work(migrated_pool)
+    again = await measure_cases(migrated_pool, ctx, inbound.SLUG, since, datetime.now(UTC))
+    assert (
+        again.complete_without_person,
+        again.complete_with_person,
+        again.manual_act,
+        again.closed_not_complete,
+    ) == (1, 2, 1, 0)
+    assert again.human_tasks == measure.human_tasks
