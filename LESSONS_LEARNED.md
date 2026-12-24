@@ -47,7 +47,7 @@ for the full discipline and how to format an entry.
 - **Task:** move the server loaders of the UI shell to client loaders that call the same API paths through the same-origin proxy.
 - **Artifact(s):** the loaders below `apps/ui_shell/src/routes/(app)/` (`e/[entity]/*`, `reports/[reportKey]`, `workflow-runs/[id]`), [apps/ui_shell/Caddyfile](apps/ui_shell/Caddyfile), [apps/ui_shell/tests/component/loader-params.test.ts](apps/ui_shell/tests/component/loader-params.test.ts).
 - **What was wrong:** the loaders copied the template paths of the server loaders, for example `/v1/ui/data/${entity}/list`. SvelteKit decodes each route param, so a link with `..%2F` and `%3F` gave a param with `../` and `?`. The browser then resolved the dot segments, and the loader sent its POST to another API path, also to agent-api through the proxy.
-- **Why it happened:** the session checked that each client loader called the same path as the server loader for normal keys. It did not check a param with path characters, and it did not use the precedent of `+layout.ts`, which encodes its param.
+- **Why it happened:** the session checked that each client loader called the same path as the server loader for normal keys. It did not check a param with path characters, and it did not use the precedent of the root `+layout.ts` of that step, which encoded the locale (now in `setLocale` of `apps/ui_shell/src/lib/stores/i18n.ts`).
 - **Impact if shipped:** a link that makes the browser of a user send a write with the identity of that user, for example the approval of a workflow task. The server loaders on main have the same flaw toward core-api, and pull request 165 removes them.
 - **What will be done better next time:** when code puts a value from a URL into another URL, encode it with `encodeURIComponent`, and test it with a value that holds `../` and `?`. Also test each proxy between the browser and the API: the first fix encoded the params, and the security reviewer then measured that Caddy decodes `%2F` and resolves the dot segments before it forwards.
 - **Repo guardrails added:** `apps/ui_shell/tests/component/loader-params.test.ts`, which fails for a loader that does not encode its param. The `(api)` snippet of `apps/ui_shell/Caddyfile` refuses `%2F` and `%5C` in an API path, and `tests/integration/test_ui_shell_image.py` fails without that rule.
@@ -63,7 +63,7 @@ for the full discipline and how to format an entry.
 - **What will be done better next time:** before code replays a decision of the engine, read the function that decides when each input of that decision exists, and give "unknown" for each case that it does not prove. Test each guard with a case that fails without it.
 - **Repo guardrails added:** the unit cases of `test_the_measure_gives_a_reason_only_where_it_has_the_context_of_the_decision`, one for each guard.
 
-### 2026-12-24 — A new Python formatter narrowed a key check of the log redaction
+### 2026-12-24 — A simplification in step S1 narrowed the key check of the redaction
 
 - **Author:** AI session (plan 208 step S1), caught by a reviewer of rule 7 in round 3.
 - **Task:** add a Python log formatter with the same output as the Rust formatter, so that the Rust accelerator becomes optional.
