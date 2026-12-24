@@ -91,7 +91,7 @@ user_decisions:
 analysis_of_the_plans:
   A1_no_scheduled_clerk_work: "Plan 210 scheduled 4 plans. Plans 208, 209 and 212 state 'serves: maintenance', and plan 211 states 'serves: loop'. No scheduled step does a clerk task. Plan 210 listed e-invoice, order entry and the task view as not scheduled (_devel/archive/210_priorities_upgrade_safe.yaml, not_scheduled)."
   A2_history: "Plan 195 counted 82 plans in the history of the repository. 3 of them had a business capability as the subject (_devel/archive/195_mission_realignment.yaml:68)."
-  A3_nothing_approved: "Plans 208, 209, 211 and 212 have the status PROPOSED. Nothing of plan 210 was approved or committed. This plan is the third priority plan in 15 days: plan 195 (2026-12-09), plan 210 (2026-12-23) and this plan."
+  A3_nothing_approved: "On 2026-12-24, before batch 1: plans 208, 209, 211 and 212 had the status PROPOSED, and nothing of plan 210 was approved or committed. This plan is the third priority plan in 15 days: plan 195 (2026-12-09), plan 210 (2026-12-23) and this plan."
   A4_plan_209_is_a_condition: "The UI has no login, and each stack runs with DIBASO_AUTH_MODE=dev (plan 209, summary). So a pilot with real invoices must wait for part B of plan 209. Each new screen waits for part A (plan 196, waits_for). Plan 209 is on the path to the north star."
   A5_plan_208: "One part of plan 208 is a condition of the north star: step S0. The Python and the Rust contact normalizer give different stored keys (plan 208, M10), and a wrong key is a wrong tie. The other steps make the build smaller."
   A6_plan_211: "Plan 211 builds condition C3. Its limit L3 has 2 parts. A scenario cannot pass a human_form or ai_step node before the declared decisions and proposals of plan 197 are built (P4 and P6, in plan 196). A scenario cannot pass an agent_tool or robot_call node, and no plan designs that. These 4 are the node kinds of the north star."
@@ -247,7 +247,7 @@ sequence:
     starts: "After batch 1. Batch 1 was approved on 2026-12-24."
     work:
       - "Plan 208, step S1. Plan 209, part A (A0 to A7) and step B0."
-      - "This plan, step P1: the direction text. It is in the work tree and waits for the approval."
+      - "This plan, step P1: the direction text. Approved with batch 1 on 2026-12-24. Branch 1 commits it."
       - "This plan, steps G0, G1 and G2. They add files, and G1 moves 1 function in scheduler.py with no change of behaviour."
       - "Plan 198, phase E1b, which starts with its design (phase_design)."
     with_batch_2: "Steps U0 and U1 of plan 211. E1b and U1 change the error catalogs, and possibly the lock file, one at a time (file_conflicts)."
@@ -350,7 +350,7 @@ steps:
       - "docs/development/extension-authoring.md:30, which names plan 195 as the plan for the open steps."
       - "README.md, 'Where we are': the line 'policy-as-code admission (OPA/Rego)'. The code uses OPA only if the binary is on PATH, and in other cases the Python evaluator (libs/dibaso_composition/src/dibaso_composition/admission/evaluator.py:15-17, :157-160). The text is older than this plan."
       - "Plan 196 holds these 3 lines (named_by_plan_213, documents)."
-    gate: "scripts/generate_readme_index.py with --check passes. scripts/check_markdown_links.py reports 191 findings on this machine, and it reported 190 on 2026-12-23. 161 of the 191 are in directories that git excludes locally. The 1 new finding is in the entry of 2026-12-23 of LESSONS_LEARNED.md (line 59), which links the old path of plan 210. Entries of that file keep their links (docs/agents/COMMANDS.md:52). No file of step P0 or P1 has a finding."
+    gate: "scripts/generate_readme_index.py with --check passes. scripts/check_markdown_links.py is not a CI step. Against main fa1650c, the moves to _devel/archive/ break 11 links in LESSONS_LEARNED.md: 10 in entries before 2026-12-23 (plans 195, 197, 199, 200 and 206) and 1 in the entry of 2026-12-23 (plan 210). Entries of that file keep their links (docs/agents/COMMANDS.md:52). No other file of step P0 or P1 has a finding."
   G0_measure_as_a_test_that_fails:
     scope: "An integration test with the validator container makes 3 cases of the definition einvoice-inbound for 1 tenant. Case 1: a clean invoice of a supplier that the VAT ID identifies. Case 2: an invoice that the validator rejects. Its run waits with the status WAITING_INPUT, so the test submits the review as tests/integration/test_einvoice_inbound.py:74-84 does. Case 3: a run that fails, because the validator is not reachable. The test also makes 1 run of a second tenant, which the counts must not hold. After the runs exist, the test imports the measure function and calls it for the first tenant. It expects 3 cases: 1 complete with no person, 1 complete with a person, and 1 failed. So M1 is 1 of 3. The reason of case 2 holds the term 'validate.accepted == true'. For case 1 and case 2 the test also compares the result with the decision event of einvoice.event. Its column recorded_by is 'system' for case 1 and the reviewer for case 2 (libs/dibaso_einvoice/src/dibaso_einvoice/inbound.py:223, tests/integration/test_einvoice_inbound.py:99, :154)."
     gate: "The test is in the integration job with a strict xfail mark that names ImportError, because the module of the measure function does not exist. An error in the cases is a different exception, so it fails the test. The job builds the validator image (tests/integration/conftest.py:43-51, .github/workflows/reusable-python-ci.yml:100-102)."
@@ -449,7 +449,7 @@ review_round_2:
   dropped: "None."
   rejected: "None."
   disputed: "None."
-  not_verifiable: "3 statements are records of the session and not of the repository: the counts of the first claims review, the agreement of the reviewer on the rejected finding, and the answer of the owner to the corrections (user_decisions.not_confirmed)."
+  not_verifiable: "3 statements are records of the session and not of the repository: the counts of the first claims review, the agreement of the reviewer on the rejected finding, and the answer of the owner to the corrections (user_decisions.confirmed)."
   gates_after_round_2: "Each changed plan parses as YAML. scripts/check_devel_plans.py reports only the .md file of decision G_D4. scripts/generate_readme_index.py with --check passes for both index files. scripts/check_markdown_links.py reports 191 findings, with the 1 new finding of step P1. No test suite ran, because the change has no code."
 
 review_round_3:

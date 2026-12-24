@@ -77,7 +77,7 @@ Scope:
 - Query catalog: compiled snapshot-aware read contracts, column/relationship introspection, YAML specs, join-safety validation, CLI tooling; compiled and stored but not yet used at runtime
 
 **Remaining gaps**
-- the loop is not closed: the live activation path (`POST /v1/extensions/activate`) runs admission, the artifact check, the approval workflow, migrations and snapshot publication; nothing builds or signs a capsule, so production denies every activation and development needs `DIBASO_EXTENSION_DEV_MODE=1`; the authoring boundary, hermetic preview runner, promotion test gate, canary/quarantine controls and per-tenant snapshot service are tested libraries that this path does not call yet, and no agent authors an extension from a request (plan 195, phase C)
+- the loop is not closed: the live activation path (`POST /v1/extensions/activate`) runs admission, the artifact check, the approval workflow, migrations and snapshot publication; nothing builds or signs a capsule, so production denies every activation and development needs `DIBASO_EXTENSION_DEV_MODE=1`; the authoring boundary, hermetic preview runner, promotion test gate, canary/quarantine controls and per-tenant snapshot service are tested libraries that this path does not call yet, and no agent authors an extension from a request (open steps in `_devel/196_parked_backlog.yaml`, stage S3 of plan 213)
 - dynamic filter DSL is not complete
 - query-catalog adoption in remaining extensions
 
@@ -283,7 +283,7 @@ Scope:
 
 ## Not scheduled
 
-Phases 3, 4, 6 and 7 are not scheduled (plan 195, 2026-12-09): no new platform subsystem starts before the north-star scenario is green. Their scope stays here as a record.
+Phases 3, 4, 6 and 7 are not scheduled (plan 195, 2026-12-09, carried by plan 213): no new platform subsystem starts unless a stage of plan 213, plan 211 or plan 212 needs it (plan 213, rule R8). Their scope stays here as a record.
 
 ### Phase 3 — Semantic Foundation  
 **Status:** ⚪ Not scheduled  
