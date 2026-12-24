@@ -219,11 +219,11 @@ Auto-generated AST-derived index of every Python module. Run
 - **`audit.py`** — Audit-log writer that stamps the current request and trace ids into the payload.
 - **`config.py`** — Observability settings read once per service from settings.toml and the environment.
 - **`context.py`** — Per-request correlation context (request, trace and span ids) held in a context variable.
-- **`logging.py`** — Root logging setup: one JSON line per record, rendered by the Rust formatter, with redacted payloads.
+- **`logging.py`** — Root logging setup: one JSON line per record with redacted payloads, written by the Rust formatter when the module is installed and with the same text by the Python formatter otherwise.
 - **`metrics.py`** — Prometheus metrics shared by every service and the recorders that update them.
 - **`middleware.py`** — Middleware that binds request/trace ids, echoes them in response headers and records HTTP metrics.
 - **`operators.py`** — ``log_call`` and ``logged_block``: structured ``<event>.start`` / ``.end`` / ``.error`` records with duration.
-- **`redaction.py`** — Masks or drops values under sensitive keys before they reach logs, spans or error envelopes.
+- **`redaction.py`** — Masks or drops values under sensitive keys before they reach logs, spans or error envelopes; a UUID, Decimal, date, time, Enum or path becomes text, and any other value that is not a JSON type becomes its type name.
 - **`tracing.py`** — OpenTelemetry setup, W3C traceparent handling and redacted spans.
 
 ## `libs/dibaso_common/src/dibaso_common/ownership`
@@ -488,6 +488,7 @@ Auto-generated AST-derived index of every Python module. Run
 - **`generate_readme_index.py`** — Generate README_INDEX.md (or AGENT_CHECKLIST_INDEX.md with --checklists); --check fails when it is stale.
 - **`generate_vapid_keys.py`** — Print a fresh Web Push VAPID keypair as DIBASO_WEB_PUSH_VAPID_* env lines plus the PEM private key.
 - **`import_geonames_aliases.py`** — Idempotently load GeoNames populated places and their alternate names into mdm.semantic_place(_alias).
+- **`measure_cases.py`** — Print the measure of plan 213 (M1, M3) for one tenant, workflow definition and period: the counts, then one line per human task node, gateway and reason with the number of tasks and the median wait in seconds; no row, no name and no actor.
 - **`package_release.py`** — Zip the repo into a release artifact without banned paths and inject a fresh artifact-manifest.json.
 - **`verify_artifact.py`** — Verify a release zip: required files and docs, no banned paths, manifest count, real lockfiles, compose services, v0.1.0 notes.
 - **`verify_skill_registry.py`** — Regenerate the skill registry into a temp dir; exit 1 on drift from or invalid entries in the checked-in catalogs.
@@ -724,14 +725,15 @@ Auto-generated AST-derived index of every Python module. Run
 - **`test_locale_config.py`** — Tests for the locale configuration registry.
 - **`test_locale_formatters.py`** — Tests for locale-aware formatters.
 - **`test_match_scoring.py`** — Unit tests for the match scoring pipeline (L7).
+- **`test_measure_cases_script.py`** — Plan 213 G2: the measure script prints each character that is not printable as an escape, because a tenant user writes the node keys and the conditions.
 - **`test_metrics_contract.py`** — Defines: test_metric_symbols_exist
 - **`test_migration_separation.py`** — Tests for Alembic / CCF migration separation (W6).
 - **`test_normalization_parity.py`** — Cross-backend parity tests for normalization and Cologne phonetic.
 - **`test_observability_context.py`** — Defines: test_request_context_roundtrip
-- **`test_observability_logging.py`** — Defines: test_json_formatter_contains_expected_fields
+- **`test_observability_logging.py`** — Defines: test_json_formatter_contains_expected_fields, test_python_formatter_writes_the_text_of_the_rust_formatter, test_python_formatter_refuses_a_status_code_outside_u16, test_formatter_writes_a_payload_value_that_is_not_json_as_text
 - **`test_observability_metrics.py`** — Defines: test_metrics_response_contains_prometheus_payload
 - **`test_observability_operators.py`** — Tests for the structured-call logging operator.
-- **`test_observability_redaction.py`** — Defines: test_redacts_sensitive_fields
+- **`test_observability_redaction.py`** — Defines: Creds, Key, Level, test_redacts_sensitive_fields, test_a_value_that_is_not_json_becomes_text_or_its_type_name
 - **`test_omnibar_service.py`** — OmnibarService with a stubbed pool: resolver registration, dispatch, search fallback, command logging, verb classifier.
 - **`test_organization_matching.py`** — Organization keys and scoring (plan 200 P2): legal forms, umlaut spellings, word order, VAT IDs and addresses.
 - **`test_ownership_prefix_registry.py`** — Plan 160 E1 — ownership prefix registry unit tests.
@@ -744,7 +746,7 @@ Auto-generated AST-derived index of every Python module. Run
 - **`test_resource_prompt_catalog.py`** — Unit tests for resource and prompt catalog generators.
 - **`test_retry_policy.py`** — Defines: test_retry_async_retries_retryable
 - **`test_robot_call_executor.py`** — Unit tests for the robot_call executor (plan 170, I1).
-- **`test_rust_bindings_parity.py`** — Parity tests for the new Rust bindings (R01/R02/R03/R05/R06/R09).
+- **`test_rust_bindings_parity.py`** — Parity of the Rust bindings with their Python versions; the file is skipped when dibaso_rust is not installed.
 - **`test_security_deps.py`** — Defines: test_get_security_context_in_dev_mode_reads_extended_headers, test_roles_and_scopes_are_extracted_from_claims, test_require_any_role_rejects_missing_role
 - **`test_sql_classifier.py`** — Plan 160 E2b — parser-based SQL classifier tests.
 - **`test_sqlalchemy_metadata.py`** — Defines: test_sqlalchemy_metadata_contains_customer_notes, test_sqlalchemy_metadata_contains_customer_linkedin_profile_url
@@ -764,7 +766,7 @@ Auto-generated AST-derived index of every Python module. Run
 - **`test_workflow_error_meta.py`** — Every literal ``AppError("CODE", meta={...})`` in dibaso_workflows fills every placeholder of its en/de template.
 - **`test_workflow_gateway_execution.py`** — A0 unit tests — gateway-aware branch materialization (FIT-GAP-01).
 - **`test_workflow_hitl_metrics.py`** — HITL metrics: an approval gate counts a request; approve and reject observe the time since the task was created.
-- **`test_workflow_measure.py`** — The reason of plan 213 G1: the terms of a condition, and the false terms of the edges that the engine examined before its choice.
+- **`test_workflow_measure.py`** — Plan 213 G1: the terms of a condition, the false terms of the edges that the engine examined before its choice, and the cases where the measure gives no reason.
 - **`test_workflow_native_hardening.py`** — Native engine hardening tests covering N0, N3, N4, N5, N9, N10 from
 - **`test_workflow_projection_parity.py`** — Parity + mapping-completeness tests for R09 native workflow projection.
 - **`test_workflow_runtime.py`** — Unit tests for workflow compiler, runtime, and executors.

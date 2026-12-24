@@ -352,7 +352,7 @@ steps:
       - "Plan 196 holds this line (named_by_plan_213, documents)."
     gate: "scripts/generate_readme_index.py with --check passes. scripts/check_markdown_links.py is not a CI step. Against main fa1650c, the moves to _devel/archive/ break 10 links in LESSONS_LEARNED.md, all in entries before 2026-12-23 (plans 195, 197, 199, 200 and 206). Old entries of that file keep their links (docs/agents/COMMANDS.md:52). The entry of 2026-12-23 is new in the same pull request, so its link to plan 210 is corrected. No other file of step P0 or P1 has a finding."
   G0_measure_as_a_test_that_fails:
-    scope: "An integration test with the validator container makes 3 cases of the definition einvoice-inbound for 1 tenant. Case 1: a clean invoice of a supplier that the VAT ID identifies. Case 2: an invoice that the validator rejects. Its run waits with the status WAITING_INPUT, so the test submits the review as tests/integration/test_einvoice_inbound.py:74-84 does. Case 3: a run that fails, because the validator is not reachable. The test also makes 1 run of a second tenant, which the counts must not hold. After the runs exist, the test imports the measure function and calls it for the first tenant. It expects 3 cases: 1 complete with no person, 1 complete with a person, and 1 failed. So M1 is 1 of 3. The reason of case 2 holds the term 'validate.accepted == true'. For case 1 and case 2 the test also compares the result with the decision event of einvoice.event. Its column recorded_by is 'system' for case 1 and the reviewer for case 2 (libs/dibaso_einvoice/src/dibaso_einvoice/inbound.py:223, tests/integration/test_einvoice_inbound.py:99, :154)."
+    scope: "An integration test with the validator container makes 3 cases of the definition einvoice-inbound for 1 tenant. Case 1: a clean invoice of a supplier that the VAT ID identifies. Case 2: an invoice that the validator rejects. Its run waits with the status WAITING_INPUT, so the test submits the review as tests/integration/test_einvoice_inbound.py:81-91 does. Case 3: a run that fails, because the validator is not reachable. The test also makes 1 run of a second tenant, which the counts must not hold. After the runs exist, the test imports the measure function and calls it for the first tenant. It expects 3 cases: 1 complete with no person, 1 complete with a person, and 1 failed. So M1 is 1 of 3. The reason of case 2 holds the term 'validate.accepted == true'. For case 1 and case 2 the test also compares the result with the decision event of einvoice.event. Its column recorded_by is 'system' for case 1 and the reviewer for case 2 (libs/dibaso_einvoice/src/dibaso_einvoice/inbound.py:223, tests/integration/test_einvoice_inbound.py:106, :160)."
     gate: "The test is in the integration job with a strict xfail mark that names ImportError, because the module of the measure function does not exist. An error in the cases is a different exception, so it fails the test. The job builds the validator image (tests/integration/conftest.py:43-51, .github/workflows/reusable-python-ci.yml:100-102)."
     state_2026_12_24:
       - "Done on branch test/213-g0-measure-xfail: tests/integration/test_einvoice_inbound.py, test_measure_counts_the_cases_with_and_without_a_person. Local run: 8 passed, 1 xfailed (ImportError)."
@@ -383,6 +383,23 @@ steps:
     gate: "The test of G0 passes with the call of the script. This plan records the printed output of that test as the first values of stage S1."
     seven_answers: "As for G1. The step adds 1 script and changes no current behaviour."
 
+    state_2026_12_24:
+      - "Done on branch feat/213-g2-measure-script: scripts/measure_cases.py. It prints the 7 counts, and 1 line for each human task node, gateway and reason with the number of tasks and the median wait in seconds. Its options are --tenant, --slug, --since and --until (UTC days). The database URL comes only from $DATABASE_URL, so the password is not in the process list. Each transaction is read-only (default_transaction_read_only). A reason with more than 1 false term prints the terms with '; ' between them."
+      - "The test of G0 calls the entry function of the script with the database of the test and compares the printed lines. Local run: the e-invoice integration tests pass (9 passed)."
+      - "Open for the owner (rule R12): a line with tasks=1 shows the wait of 1 task. With a short period, that can be a value for 1 person. A minimum number of tasks for each line is not sufficient: the median of an odd number of tasks is the wait of 1 task, and periods that overlap can isolate 1 task. Options: wait times in ranges, or a minimum number of different persons who decided, which the function can count with no actor."
+      - "Review round 3 of 2026-12-24: the script prints each character of a node key, a gateway or a term that is not printable as an escape, because each user of a tenant can store a definition (workflow_api.py:79-91) and the owner copies the output into the public plan."
+    first_values_2026_12_24:
+      source: "The 3 cases of the test of G0. They are not real work (risk R10)."
+      printed:
+        - "started: 3"
+        - "complete_without_person: 1"
+        - "complete_with_person: 1"
+        - "manual_act: 0"
+        - "closed_not_complete: 1"
+        - "open: 0"
+        - "approved_by_system: 0"
+        - "human_task: node=review gateway=clean_gate reason=validate.accepted == true tasks=1 median_wait_seconds=<the time of the test run, under 20>"
+      M1: "1 of 3."
 not_scheduled:
   rule: "Plan 196 holds each item, with the step that it waits for."
   business: "The open phases of the AI data clearance (plan 199), with the exception of C8. Further processes after stage S4."
