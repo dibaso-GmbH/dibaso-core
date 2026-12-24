@@ -2,8 +2,9 @@
 
 import dataclasses
 import json
+import sys
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import asyncpg
@@ -20,7 +21,7 @@ from dibaso_workflows.measure import measure_cases
 from dibaso_workflows.scheduler import claim_ready_tasks
 from job_worker.workflow_jobs import _WORKER_CTX, _run_task
 
-from scripts.measure_cases import report
+from scripts.measure_cases import main
 
 pytestmark = pytest.mark.integration
 
@@ -195,7 +196,7 @@ async def test_app_role_cannot_change_the_archive(migrated_pool, ctx):
 
 
 async def test_measure_counts_the_cases_with_and_without_a_person(
-    migrated_pool, ctx, monkeypatch, validator_url
+    migrated_pool, pg_env, ctx, monkeypatch, capsys, validator_url
 ):
     since = datetime.now(UTC)
     await _supplier(migrated_pool, ctx, "Anders AG", "DE123456789")
@@ -233,7 +234,14 @@ async def test_measure_counts_the_cases_with_and_without_a_person(
     assert (task.node_key, task.gateway) == ("review", "clean_gate")
     assert task.reason == ("validate.accepted == true",)
     assert task.wait_seconds >= 0
-    printed = (await report(migrated_pool, ctx.tenant_id, inbound.SLUG, since, until)).splitlines()
+    day = since.date()
+    days = ["--since", str(day - timedelta(days=1)), "--until", str(day + timedelta(days=2))]
+    monkeypatch.setattr(
+        sys, "argv", ["m", "--tenant", str(ctx.tenant_id), "--slug", inbound.SLUG, *days]
+    )
+    monkeypatch.setenv("DATABASE_URL", pg_env.dsn)
+    await main()
+    printed = capsys.readouterr().out.splitlines()
     assert printed[:7] == [
         "started: 3",
         "complete_without_person: 1",

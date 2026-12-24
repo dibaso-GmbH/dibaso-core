@@ -488,7 +488,7 @@ Auto-generated AST-derived index of every Python module. Run
 - **`generate_readme_index.py`** — Generate README_INDEX.md (or AGENT_CHECKLIST_INDEX.md with --checklists); --check fails when it is stale.
 - **`generate_vapid_keys.py`** — Print a fresh Web Push VAPID keypair as DIBASO_WEB_PUSH_VAPID_* env lines plus the PEM private key.
 - **`import_geonames_aliases.py`** — Idempotently load GeoNames populated places and their alternate names into mdm.semantic_place(_alias).
-- **`measure_cases.py`** — Print the measure of plan 213 (M1, M3) for one tenant, workflow definition and period: counts and wait times, no row, no name and no actor.
+- **`measure_cases.py`** — Print the measure of plan 213 (M1, M3) for one tenant, workflow definition and period: the counts, then one line per human task node, gateway and reason with the number of tasks and the median wait in seconds; no row, no name and no actor.
 - **`package_release.py`** — Zip the repo into a release artifact without banned paths and inject a fresh artifact-manifest.json.
 - **`verify_artifact.py`** — Verify a release zip: required files and docs, no banned paths, manifest count, real lockfiles, compose services, v0.1.0 notes.
 - **`verify_skill_registry.py`** — Regenerate the skill registry into a temp dir; exit 1 on drift from or invalid entries in the checked-in catalogs.
@@ -765,7 +765,7 @@ Auto-generated AST-derived index of every Python module. Run
 - **`test_workflow_error_meta.py`** — Every literal ``AppError("CODE", meta={...})`` in dibaso_workflows fills every placeholder of its en/de template.
 - **`test_workflow_gateway_execution.py`** — A0 unit tests — gateway-aware branch materialization (FIT-GAP-01).
 - **`test_workflow_hitl_metrics.py`** — HITL metrics: an approval gate counts a request; approve and reject observe the time since the task was created.
-- **`test_workflow_measure.py`** — The reason of plan 213 G1: the terms of a condition, and the false terms of the edges that the engine examined before its choice.
+- **`test_workflow_measure.py`** — Plan 213 G1: the terms of a condition, the false terms of the edges that the engine examined before its choice, and the cases where the measure gives no reason.
 - **`test_workflow_native_hardening.py`** — Native engine hardening tests covering N0, N3, N4, N5, N9, N10 from
 - **`test_workflow_projection_parity.py`** — Parity + mapping-completeness tests for R09 native workflow projection.
 - **`test_workflow_runtime.py`** — Unit tests for workflow compiler, runtime, and executors.

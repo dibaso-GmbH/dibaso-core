@@ -382,8 +382,9 @@ steps:
     seven_answers: "As for G1. The step adds 1 script and changes no current behaviour."
 
     state_2026_12_24:
-      - "Done on branch feat/213-g2-measure-script: scripts/measure_cases.py. It prints the 7 counts, and 1 line for each human task node, gateway and reason with the number of tasks and the median wait in seconds. Its options are --tenant, --slug, --since, --until (UTC days) and --database-url (default $DATABASE_URL)."
-      - "The test of G0 calls its function report with the database of the test and compares the printed lines. Local run: the e-invoice integration tests pass (9 passed)."
+      - "Done on branch feat/213-g2-measure-script: scripts/measure_cases.py. It prints the 7 counts, and 1 line for each human task node, gateway and reason with the number of tasks and the median wait in seconds. Its options are --tenant, --slug, --since and --until (UTC days). The database URL comes only from $DATABASE_URL, so the password is not in the process list. Each transaction is read-only (default_transaction_read_only). A reason with more than 1 false term prints the terms with '; ' between them."
+      - "The test of G0 calls the entry function of the script with the database of the test and compares the printed lines. Local run: the e-invoice integration tests pass (9 passed)."
+      - "Open for the owner (rule R12): a line with tasks=1 shows the wait of 1 task. With a short period, that can be a value for 1 person. Option: the script prints no wait for a line with fewer than a number of tasks that the owner sets."
     first_values_2026_12_24:
       source: "The 3 cases of the test of G0. They are not real work (risk R10)."
       printed:
