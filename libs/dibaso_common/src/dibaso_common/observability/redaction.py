@@ -1,8 +1,13 @@
-"""Masks or drops values under sensitive keys before they reach logs, spans or error envelopes; a value that is not a JSON type becomes text."""
+"""Masks or drops values under sensitive keys before they reach logs, spans or error envelopes; a UUID, Decimal, date, time, Enum or path becomes text, and any other value that is not a JSON type becomes its type name."""
 
 import json
 from collections.abc import Mapping, Sequence
+from datetime import date, time
+from decimal import Decimal
+from enum import Enum
+from pathlib import PurePath
 from typing import Any
+from uuid import UUID
 
 try:
     import dibaso_rust  # type: ignore[import-not-found]
@@ -28,6 +33,9 @@ SENSITIVE_KEYS = {
 }
 
 
+_AS_TEXT = UUID | Decimal | date | time | Enum | PurePath
+
+
 def _mask_text(value: str, preview: int) -> str:
     if len(value) <= preview:
         return "*" * len(value)
@@ -41,12 +49,16 @@ def redact_value(key: str | None, value: Any, *, mode: str = "mask", preview_cha
         return "[REDACTED]" if mode == "drop" else _mask_text(str(value), preview_chars)
     if isinstance(value, Mapping):
         return {
-            k: redact_value(str(k), v, mode=mode, preview_chars=preview_chars)
+            k: redact_value(
+                k if isinstance(k, str) else str(k), v, mode=mode, preview_chars=preview_chars
+            )
             for k, v in value.items()
         }
     if isinstance(value, Sequence) and not isinstance(value, (str, bytes, bytearray)):
         return [redact_value(None, item, mode=mode, preview_chars=preview_chars) for item in value]
-    return value if value is None or isinstance(value, (str, int, float)) else str(value)
+    if isinstance(value, str | int | float | None):
+        return value
+    return str(value) if isinstance(value, _AS_TEXT) else f"<{type(value).__name__}>"
 
 
 def redact_mapping(

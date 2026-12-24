@@ -7,6 +7,7 @@ import operator
 import sys
 from contextlib import suppress
 from datetime import UTC, datetime
+from decimal import Decimal
 from functools import partial
 
 from .config import load_observability_config
@@ -43,7 +44,10 @@ def format_json_log_record(
     payload: str | None = None,
     exc_info: str | None = None,
 ) -> str:
-    """The text of dibaso_rust.format_json_log_record for a payload that json.dumps wrote: a payload that is not JSON is dropped, a status code outside u16 raises OverflowError, duration_ms is written as serde_json writes an f64."""
+    """The text of dibaso_rust.format_json_log_record: a payload that is not JSON is dropped, a status code outside u16 raises OverflowError, duration_ms is written as serde_json writes an f64.
+
+    Differences that no caller makes: Rust refuses a lone surrogate, a field that is not a str and a duration that is a str, drops a payload of 128 or more levels, and keeps the number text of a payload that json.dumps did not write.
+    """
     if status_code is not None:
         status_code = operator.index(status_code)
         if not 0 <= status_code <= 0xFFFF:
@@ -68,14 +72,9 @@ def format_json_log_record(
     )[:-1]
     number = "null"
     if duration_ms is not None and math.isfinite(duration := float(duration_ms)):
-        mantissa, _, exponent = repr(duration).partition("e")
-        if not exponent:
-            number = mantissa
-        elif int(exponent) == -5:
-            sign, digits = ("-", mantissa[1:]) if mantissa[0] == "-" else ("", mantissa)
-            number = f"{sign}0.0000{digits.replace('.', '')}"
-        else:
-            number = f"{mantissa}e{int(exponent):+d}"
+        number = repr(duration).replace("e-0", "e-")
+        if number.endswith("e-5"):
+            number = format(Decimal(number), "f")
     text += f',"duration_ms":{number}'
     if payload is not None:
         with suppress(ValueError):

@@ -1,5 +1,7 @@
 import logging
 import uuid
+from dataclasses import dataclass
+from enum import Enum
 
 import pytest
 from dibaso_common.observability.context import bind_request_context, clear_request_context
@@ -72,9 +74,20 @@ def test_python_formatter_refuses_a_status_code_outside_u16(status_code):
         format_json_log_record(**FIELDS, status_code=status_code)
 
 
-def test_formatter_writes_a_payload_value_that_is_not_json_as_text():
+@dataclass
+class Creds:
+    password: str
+
+
+class Key(str, Enum):
+    PASSWORD = "password"
+
+
+def test_formatter_writes_a_payload_value_that_is_not_json_and_masks_its_secrets():
     record = logging.LogRecord("test", logging.INFO, __file__, 1, "hello", args=(), exc_info=None)
-    record.payload = {"id": uuid.UUID(int=1), "password": "hunter2hunter"}
+    record.payload = {"id": uuid.UUID(int=1), "creds": Creds("hunter2hunter")}
+    record.payload[Key.PASSWORD] = "hunter2hunter"
     out = DibasoJsonFormatter(service_name="svc").format(record)
     assert '"id":"00000000-0000-0000-0000-000000000001"' in out
+    assert '"creds":"<Creds>"' in out
     assert "hunter2hunter" not in out
