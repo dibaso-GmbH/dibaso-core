@@ -42,17 +42,14 @@ def _mask_text(value: str, preview: int) -> str:
     return value[:preview] + "…" + "*" * max(4, len(value) - preview)
 
 
-def redact_value(key: str | None, value: Any, *, mode: str = "mask", preview_chars: int = 4) -> Any:
-    if (key or "").lower() in SENSITIVE_KEYS:
+def redact_value(key: Any, value: Any, *, mode: str = "mask", preview_chars: int = 4) -> Any:
+    if isinstance(key, str) and key.lower() in SENSITIVE_KEYS:
         if value is None:
             return None
         return "[REDACTED]" if mode == "drop" else _mask_text(str(value), preview_chars)
     if isinstance(value, Mapping):
         return {
-            k: redact_value(
-                k if isinstance(k, str) else str(k), v, mode=mode, preview_chars=preview_chars
-            )
-            for k, v in value.items()
+            k: redact_value(k, v, mode=mode, preview_chars=preview_chars) for k, v in value.items()
         }
     if isinstance(value, Sequence) and not isinstance(value, (str, bytes, bytearray)):
         return [redact_value(None, item, mode=mode, preview_chars=preview_chars) for item in value]

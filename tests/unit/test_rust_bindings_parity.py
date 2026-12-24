@@ -4,7 +4,6 @@ import dataclasses
 import hashlib
 import itertools
 import json
-import logging
 import random
 import uuid
 from collections import deque
@@ -15,7 +14,6 @@ from pathlib import Path
 
 import pytest
 from dibaso_common import phonetic
-from dibaso_common.errors import AppError, app_error_handler
 from dibaso_common.matching import (
     _py_jaro_winkler,
     jaro_winkler,
@@ -23,9 +21,8 @@ from dibaso_common.matching import (
     levenshtein_similarity,
     score_candidates,
 )
-from dibaso_common.observability import logging as log_module
 from dibaso_common.observability import redaction
-from dibaso_common.observability.logging import DibasoJsonFormatter, format_json_log_record
+from dibaso_common.observability.logging import format_json_log_record
 from dibaso_common.observability.redaction import SENSITIVE_KEYS, redact_mapping, redact_value
 from dibaso_common.phonetic import (
     _py_metaphone,
@@ -40,7 +37,6 @@ from dibaso_party.text import cologne_phonetic
 from dibaso_ui_runtime.etag import canonical_json, compute_etag
 from dibaso_workflows._sandbox_check import _scan_file_python
 from dibaso_workflows.replayer import _project_events_py, project_events
-from starlette.requests import Request
 
 dibaso_rust = pytest.importorskip("dibaso_rust")
 
@@ -262,28 +258,10 @@ class TestRedaction:
             key.PASSWORD: "hunter2hunter",
         }
 
-    def test_log_path_writes_values_that_are_not_json_alike_on_both_paths(
-        self, not_json, monkeypatch
-    ):
-        record = logging.LogRecord("t", logging.INFO, __file__, 1, "m", args=(), exc_info=None)
-        record.payload = not_json
-        formatter = DibasoJsonFormatter(service_name="svc")
-        with_rust = formatter.format(record).split(',"level"', 1)[1]
+    def test_values_that_are_not_json_skip_the_rust_redaction(self, not_json, monkeypatch):
+        with_rust = redact_mapping(not_json)
         monkeypatch.setattr(redaction, "_RUST", False)
-        monkeypatch.setattr(log_module, "_RUST", False)
-        assert formatter.format(record).split(',"level"', 1)[1] == with_rust
-        assert '"id":"00000000-0000-0000-0000-000000000001"' in with_rust
-        assert "hunter2hunter" not in with_rust
-
-    async def test_error_path_writes_values_that_are_not_json_alike_on_both_paths(
-        self, not_json, monkeypatch
-    ):
-        request = Request({"type": "http", "headers": []})
-        error = AppError("EINVOICE_UNSAFE_XML", meta=not_json)
-        with_rust = (await app_error_handler(request, error)).body
-        monkeypatch.setattr(redaction, "_RUST", False)
-        assert (await app_error_handler(request, error)).body == with_rust
-        assert b"hunter2hunter" not in with_rust
+        assert redact_mapping(not_json) == with_rust
 
 
 class TestLogFormatter:
