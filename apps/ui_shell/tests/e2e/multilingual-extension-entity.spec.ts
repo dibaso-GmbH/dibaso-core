@@ -12,11 +12,8 @@ test.describe('customer entity — German (de-DE) chrome (live stack)', () => {
     ]);
 
     await page.goto('/e/customer/list');
-
-    const bodyText = await page.locator('body').innerText();
-    expect(bodyText).toContain('Kunden');
-
-    expect(bodyText).not.toContain('Customers');
+    await expect(page.locator('h1')).toContainText('Kunden');
+    expect(await page.locator('body').innerText()).not.toContain('Customers');
   });
 
 });

@@ -223,6 +223,18 @@ steps:
       - "Record the response headers of 3 routes in the browser and compare them with part_a_behaviour."
       - "Run the 7 Playwright specs of apps/ui_shell/tests/e2e. settings.spec.ts:41-46 mocks a call that the Node.js loader makes today, so the mock starts to apply after A2."
       - "Run tests/e2e/run_scenarios.py. The baseline on main is 15 of 29 PASS and 9 FAIL (_devel/196_parked_backlog.yaml (P207_e2e_and_dependencies.open, item 3)). No new failure against a run on main is a condition, but not the pass criterion: test_ui_customer_flow.py already fails on main, and the 3 UI scenarios pass on any 200 response."
+    A7_result_2026_12_24:
+      - "Run in a separate compose project with new volumes and the env file of .env.example: first on main (3b15240), then with the image of branch feat/209-a-static-ui."
+      - "12 screens: a DOM assertion for each screen passed on main and on the branch. Each assertion reads a heading that is not a label key, no error in the main area, and the content of the screen."
+      - "R8: on main, a UI call to agent-api gives 400 'Invalid host header' in dev-fast and in dev-secure. The branch gives the same result. A UI call to core-api works in both stacks."
+      - "dev-secure ran with a self-signed certificate and the browser rule MAP *.dibaso.test 127.0.0.1, so /etc/hosts did not change."
+      - "Server-sent events: /api/backend/v1/collab/stream gives 200, text/event-stream and keepalive lines through the new image, as on main."
+      - "The service worker registers on main and on the branch. A Web Push subscription is not proven: headless Chromium refuses it with 'permission denied' on main too, and the example env has no VAPID keys."
+      - "Headers: the HTML gets Cache-Control no-cache, and /_app/immutable gets public, max-age=31536000, immutable. The API headers now go to the browser (Server: uvicorn, Vary: Origin), as part_a_behaviour states. Caddy adds Server: Caddy to the static files."
+      - "The 7 specs of apps/ui_shell/tests/e2e: 22 passed, with the Vite proxy on localhost:8010 and localhost:8020. multilingual-extension-entity.spec.ts now waits for the heading, because the browser renders the page (D4)."
+      - "tests/e2e/run_scenarios.py: main 14 of 29 PASS, 9 FAIL, 6 SKIP. The branch 11 of 26 PASS, with the same 9 FAIL and 6 SKIP. The 3 removed UI scenarios passed on main, and tests/e2e/ui/testids.spec.ts holds their checks."
+      - "The root Playwright suite: 7 of 8 passed. ui_smoke 'customer detail card has non-zero height' fails on main and on the branch, because it clicks once and the grid opens a card on a double-click. Plan 196 lists it."
+      - "The Vite dev server warns that the loaders use window.fetch. No code calls invalidate with a URL, so the warning changes no behaviour."
   part_b_login:
     B0_keycloak_mode_proof:
       why: "No stack runs keycloak mode, and F7 shows that the key download can fail in a container. Each later step of part B needs a stack where the API accepts a token."
