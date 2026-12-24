@@ -1,1 +1,1 @@
-<!-- Empty page: +page.server.ts redirects / to /workflows. -->
+<!-- Empty page: +page.ts redirects / to /workflows. -->
