@@ -49,7 +49,7 @@ for the full discipline and how to format an entry.
 - **What was wrong:** the loaders copied the template paths of the server loaders, for example `/v1/ui/data/${entity}/list`. SvelteKit decodes each route param, so a link with `..%2F` and `%3F` gave a param with `../` and `?`. The browser then resolved the dot segments, and the loader sent its POST to another API path, also to agent-api through the proxy.
 - **Why it happened:** the session checked that each client loader called the same path as the server loader for normal keys. It did not check a param with path characters, and it did not use the precedent of `+layout.ts`, which encodes its param.
 - **Impact if shipped:** a link that makes the browser of a user send a write with the identity of that user, for example the approval of a workflow task. The server loaders on main have the same flaw toward core-api, and pull request 165 removes them.
-- **What will be done better next time:** when code puts a value from a URL into another URL, encode it with `encodeURIComponent`, and test it with a value that holds `../` and `?`. Also test each proxy between the browser and the API: the first fix encoded the params, and a second reviewer measured that Caddy decodes `%2F` and resolves the dot segments before it forwards.
+- **What will be done better next time:** when code puts a value from a URL into another URL, encode it with `encodeURIComponent`, and test it with a value that holds `../` and `?`. Also test each proxy between the browser and the API: the first fix encoded the params, and the security reviewer then measured that Caddy decodes `%2F` and resolves the dot segments before it forwards.
 - **Repo guardrails added:** `apps/ui_shell/tests/component/loader-params.test.ts`, which fails for a loader that does not encode its param. The `(api)` snippet of `apps/ui_shell/Caddyfile` refuses `%2F` and `%5C` in an API path, and `tests/integration/test_ui_shell_image.py` fails without that rule.
 
 ### 2026-12-24 — A guard of a measure derived from one node, not from the rule that starts each node
@@ -57,7 +57,7 @@ for the full discipline and how to format an entry.
 - **Author:** AI session (plan 213 step G1), caught by the correctness, security and tests reviewers of rule 7 in 3 rounds.
 - **Task:** give the reason of each human task: the false terms of the gateway conditions that the engine examined.
 - **Artifact(s):** [libs/dibaso_workflows/src/dibaso_workflows/measure.py](libs/dibaso_workflows/src/dibaso_workflows/measure.py), [tests/unit/test_workflow_measure.py](tests/unit/test_workflow_measure.py), [_devel/213_clerk_work_with_no_clerk.yaml](_devel/213_clerk_work_with_no_clerk.yaml) (`G1_measure_function`).
-- **What was wrong:** the measure evaluated the conditions on the context at the end of the run. Each round found a case where that context was not the context of the decision: a rewind or a manual retry (round 1), a robot override and a gateway with 2 in-edges (round 2), and a task with 2 in-edges before the gateway, which the engine starts when only 1 predecessor is done (round 3). In each case the measure stated a false term as a fact.
+- **What was wrong:** the measure evaluated the conditions on the context at the end of the run. Each round found a case where that context was not the context of the decision: a rewind or a manual retry (round 1), a gateway with 2 in-edges (round 2), and a task with 2 in-edges before the gateway, which the engine starts when only 1 predecessor is done (round 3). In each case the measure stated a false term as a fact. Round 2 also found that the measure did not count a robot override as an act of a person (M1).
 - **Why it happened:** the session wrote the guards from the gateway node and its edges. It did not read `compute_ready_tasks` (`libs/dibaso_workflows/src/dibaso_workflows/runtime.py:68-95`), which decides when a node starts and so which outputs exist at the decision.
 - **Impact if shipped:** a reason that names a check that the engine never made false, in the measure that decides which checks move to a gate.
 - **What will be done better next time:** before code replays a decision of the engine, read the function that decides when each input of that decision exists, and give "unknown" for each case that it does not prove. Test each guard with a case that fails without it.
@@ -70,7 +70,7 @@ for the full discipline and how to format an entry.
 - **Artifact(s):** [libs/dibaso_common/src/dibaso_common/observability/redaction.py](libs/dibaso_common/src/dibaso_common/observability/redaction.py), [tests/unit/test_observability_redaction.py](tests/unit/test_observability_redaction.py).
 - **What was wrong:** the new check masked a value only when its key was a `str` with a sensitive name. Main compared `str(key)`, so a key that is not a `str` but whose `str()` is a sensitive name, for example `PurePath('password')`, lost its mask.
 - **Why it happened:** the session simplified the check for the types that the Rust path accepts, and did not test a key that is not a `str`.
-- **Impact if shipped:** a secret in a log line, for each caller that uses a key that is not a `str` but whose `str()` is a sensitive name.
+- **Impact if shipped:** a secret in a span attribute, under a key of a dict value that is not a `str` but whose `str()` is a sensitive name. The log formatter refuses such a key with `TypeError`, so the log line was lost, not leaked.
 - **What will be done better next time:** when a port simplifies a security check, keep each input type of the old check, and add a test for each type that the old check handled.
 - **Repo guardrails added:** the non-str key case in `tests/unit/test_observability_redaction.py`.
 
@@ -80,10 +80,10 @@ for the full discipline and how to format an entry.
 - **Task:** give 2 private functions of `dibaso_workflows` a public name, because a new module uses them.
 - **Artifact(s):** [tests/unit/test_workflow_cel_typed_context.py](tests/unit/test_workflow_cel_typed_context.py), [tests/unit/test_extension_approval_definition.py](tests/unit/test_extension_approval_definition.py).
 - **What was wrong:** the search for the old names ended with `head -20`, so 2 test files with the old names were not in its output. The unit suite failed at collection.
-- **Why it happened:** the session cut the output of a search that had to be complete.
+- **Why it happened:** the session cut the output of a search that had to be complete. The entry of 2026-12-08 ("Unused" proven with a grep cut short by `head`) already gives the rule, and the session did not apply it.
 - **Impact if shipped:** a red CI run. A rename of a name that production code imports would break at run time.
 - **What will be done better next time:** for a rename, run `git grep -c <old name>` with no cut of the output, and change each hit.
-- **Repo guardrails added:** none. The unit suite found it before the push.
+- **Repo guardrails added:** none. The unit suite found it before the push. This is the second entry for the same cause, so a written rule alone did not stop it.
 
 ### 2026-12-24 — A local exclude rule hid a new file from a commit
 
