@@ -58,10 +58,11 @@ async def main() -> None:
         if f.name != "human_tasks":
             print(f"{f.name}: {getattr(measure, f.name)}")
     for (node, gateway, reason), w in sorted(waits.items(), key=str):
-        print(
+        line = (
             f"human_task: node={node} gateway={gateway} reason={reason} tasks={len(w)}"
             f" median_wait_seconds={statistics.median(w):.0f}"
         )
+        print("".join(c if c.isprintable() else f"\\x{ord(c):02x}" for c in line))
 
 
 if __name__ == "__main__":
