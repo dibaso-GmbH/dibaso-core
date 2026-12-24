@@ -54,7 +54,7 @@ items:
     source: "Plan 207 (Dependabot majors), e2e baseline 2026-12-15 on main 0c78bf2"
     open:
       - "The e2e suites never run in CI: e2e-scenarios.yml is workflow_dispatch only and has 0 runs, so a dependency PR that breaks the UI DOM passes every PR check (plan 207 F1)."
-      - "Root 'pnpm ui:dom' and the CI step 'pnpm exec playwright test --config playwright.config.ts' cannot start, because the root package has no @playwright/test. tests/e2e/ui/ui_smoke.spec.ts runs only with NODE_PATH=apps/ui_shell/node_modules."
+      - "Done on 2026-12-24 by plan 209, step A0 (PR 160): the root package has @playwright/test, so 'pnpm ui:dom' and 'pnpm exec playwright test --config playwright.config.ts' start. Before, they could not start, and tests/e2e/ui/ui_smoke.spec.ts ran only with NODE_PATH=apps/ui_shell/node_modules."
       - "Failing on main: ui_smoke 'customer detail card has non-zero height' (no card after a single click); test_ui_delete_flow.py (times out waiting for delete-confirm-input); test_ui_customer_flow.py 0/6 (the core API answers 'Invalid host header', also shown in the Approvals panel); pageerror 'Method Not Allowed' on /e/customer/list, which fails the no-runtime-errors check of test_ui_grid_render.py and test_ui_select_column.py; run_scenarios.py 15/29 PASS, 9 FAIL."
       - "test_ui_delete_flow.py check grid.row.count.dropped.by.one passes when nothing was deleted (post=-1, initial=0)."
       - "glob 7.2.3 (GHSA-c6wh-w8c3-cv3g, fixed in 14.0.6) comes in only through @microsoft/eslint-formatter-sarif 3.1.0, which pulls in eslint 8.57.1 (plan 207 F5)."
