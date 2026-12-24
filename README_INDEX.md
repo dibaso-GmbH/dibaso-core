@@ -2,7 +2,7 @@
 
 This file indexes all `README.md` files in the repository and summarizes what each one contains so humans and agents can quickly understand how the repo is documented.
 
-**Generated:** 2026-12-09 19:19 UTC
+**Generated:** 2026-12-24 16:12 UTC
 
 ## Maintenance contract
 
@@ -109,7 +109,7 @@ This file indexes all `README.md` files in the repository and summarizes what ea
 - **Title:** ui_shell
 - **Audience:** humans and AI agents
 - **Last reviewed:** 2026-12-08
-- **Summary:** `ui_shell` is the public SvelteKit application shell that demonstrates the metadata-driven list/card UI model, omnibar behavior, session bootstrap, and dynamic routes for dibaso.
+- **Summary:** `ui_shell` is the public SvelteKit application shell that demonstrates the metadata-driven list/card UI model, omnibar behavior, locale and label bootstrap in the browser, and dynamic routes for dibaso.
 - **Key sections:** Purpose, Responsibilities, What this component does not own, Local usage, Collaboration UI components, Workflow UI pages, …
 - **Use this file for:** component/service guide with responsibilities, local usage, and related docs
 

@@ -5,7 +5,7 @@
 
 ## Purpose
 
-Guard rails and mandatory checks for changes to ui_shell — the SvelteKit app shell demonstrating metadata-driven list/card views, omnibar behaviour, and session bootstrap.
+Guard rails and mandatory checks for changes to ui_shell — the SvelteKit app shell demonstrating metadata-driven list/card views, omnibar behaviour, and locale and label bootstrap in the browser.
 
 ## Read before changing anything
 - `README.md`

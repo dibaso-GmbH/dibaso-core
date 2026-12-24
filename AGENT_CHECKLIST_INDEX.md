@@ -2,7 +2,7 @@
 
 This file indexes all `AGENT_CHECKLIST.md` files in the repository and summarizes what each one contains so agents can quickly locate the right checklist for a given component.
 
-**Generated:** 2026-12-09 19:19 UTC
+**Generated:** 2026-12-24 16:12 UTC
 
 ## Maintenance contract
 
@@ -74,7 +74,7 @@ This file indexes all `AGENT_CHECKLIST.md` files in the repository and summarize
 - **Title:** ui_shell — AGENT CHECKLIST
 - **Audience:** AI agents first, humans second
 - **Last reviewed:** 2026-03-19
-- **Summary:** Guard rails and mandatory checks for changes to ui_shell — the SvelteKit app shell demonstrating metadata-driven list/card views, omnibar behaviour, and session bootstrap.
+- **Summary:** Guard rails and mandatory checks for changes to ui_shell — the SvelteKit app shell demonstrating metadata-driven list/card views, omnibar behaviour, and locale and label bootstrap in the browser.
 - **Key sections:** Purpose, Read before changing anything, Required outputs for non-trivial changes, Validation steps, Stop conditions, Required docs/artifacts to update, …
 - **Use this file for:** component/service guide with responsibilities, local usage, and related docs
 

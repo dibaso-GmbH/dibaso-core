@@ -107,7 +107,7 @@ jobs:
         run: pnpm --filter @dibaso/ui-shell exec playwright install --with-deps chromium
 
       - name: Fallback to system google-chrome if Playwright install failed
-        if: steps.pw_install.outcome == 'failure'
+        if: ${{ !cancelled() && steps.pw_install.outcome == 'failure' }}
         run: |
           sudo apt-get update -y && sudo apt-get install -y google-chrome-stable || true
           echo "DIBASO_PW_CHANNEL=chrome" >> "$GITHUB_ENV"
