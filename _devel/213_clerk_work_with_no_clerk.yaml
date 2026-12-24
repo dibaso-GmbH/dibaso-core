@@ -1,0 +1,480 @@
+# 213 — Priorities: the clerk work of a company runs with no clerk
+#
+# Trigger: user 2026-12-24, in 3 statements.
+#   1. The final goal of the repository is to make the clerk work of a company automatic. The owner
+#      believes that AI agents and robots will do most of the work of office clerks.
+#   2. The owner permits the session to archive, change and give a new priority to all plans, for
+#      this task.
+#   3. The north star of the repository gets a new, firm text (north_star.wording).
+#
+# Method: an AI session read plans 196 and 208 to 212, README.md and ROADMAP.md in the work tree on
+# main fa1650c. Two AI agents read the archived plans 192, 195 and 197 to 203, the 4 reports in
+# reports/, and the code of the workflows, the executors, the business libraries and the agent
+# surfaces. The session also used its analysis of process mining of 2026-12-23, which 3 reviewers
+# examined. Reviewers examined this plan in rounds (review_round_1 and the keys after it). No test
+# ran, no stack started, and no code was changed.
+#
+# This plan replaces _devel/archive/210_priorities_upgrade_safe.yaml as the list that gives the
+# sequence of work. It carries the rules, the table of file conflicts and the decision batches of
+# plan 210. Where plans 196, 208, 209, 211 and 212 name plan 210 as the sequence, read this plan.
+
+status: IN_PROGRESS
+created: 2026-12-24
+approved: "Owner 2026-12-24: batch 1, each of its 9 lines, with the recommended options. For G_D4 the owner chose the deletion. Wave 1 starts. Each branch of sequence.wave_1_execution holds 1 part, and the session of 2026-12-24 merges each pull request of wave 1 after the required checks pass and the review of AGENTS.md section 7 is done. This merge permission is for the session of 2026-12-24. A later session needs the approval of the owner in its current message (AGENTS.md, GitHub authorization)."
+supersedes: _devel/archive/210_priorities_upgrade_safe.yaml
+related:
+  - _devel/196_parked_backlog.yaml
+  - _devel/198_e_rechnung.yaml
+  - _devel/208_optional_rust_accelerator.yaml
+  - _devel/209_static_ui_and_login.yaml
+  - _devel/211_upgrade_safe_customer_change.yaml
+  - _devel/212_framework_score.yaml
+
+summary: "The north star is now the work itself: the clerk work of a company runs with no clerk. Today no scheduled step does clerk work, no live business process uses an AI agent by default, and no code measures the work that completes with no person. This plan keeps plans 208, 209 and 211 with their priority, because the login, the screens and the upgrade gate are conditions of the north star. It adds a process lane: the inbound e-invoice (plan 198) becomes the first process that is measured, from the receipt to the booking export. Plan 212 (framework score) follows the first measured values. The way has 5 stages: one process with its measure, agents that do steps in the process, changes by request, more processes, and robots. In each stage a decision moves from a person to a deterministic gate only where the data proves the case."
+
+north_star:
+  wording: "The clerk work of a company runs with no clerk. AI agents and robots do the steps, and deterministic gates decide. A person decides only the cases that the data does not prove. To do this, the framework must be easy to adapt and to change. Data security is very important. It is a must that no change or upgrade breaks production."
+  source: "User 2026-12-24. The session changed the spelling and the sentence form. The user wrote 'not breaking production is a must'. The last sentence uses the words 'no change or upgrade breaks production' of the wording of 2026-12-09, because plan 211 cites them."
+  place: "README.md, section 'North Star'. ROADMAP.md, TECHNICAL_README.md and docs/agents/PLATFORM.md point to it."
+  replaces: "The wording of 2026-12-09 (plan 195, Q1): 'A company changes its business software in hours instead of a consulting project, and no change or upgrade breaks production.' Its 2 halves stay as conditions C1 and C3."
+  belief: "The owner believes that AI agents and robots will do most of the work of office clerks. No step of this plan depends on that belief. A research report of the owner rates an ERP with no human approval of material decisions as not probable. The report is a local file, and it is not in the public repository (reports/AI business software 2036 gaps.md:26). The wording agrees with both: a person decides what the data does not prove."
+  parts:
+    N1_no_clerk: {text: "The clerk work of a company runs with no clerk.", measure: "M1", state: "No code measures it. One clerk process runs in the backend (capability_today.C1)."}
+    N2_agents_and_gates: {text: "AI agents and robots do the steps, and deterministic gates decide.", measure: "M2", state: "The rule is the invariant of AGENTS.md: AI proposes, and deterministic gates or humans decide. One live process calls a model, and its switch is off by default (C2). No measure counts a robot step before stage S5."}
+    N3_person_for_the_rest: {text: "A person decides only the cases that the data does not prove.", measure: "M3", state: "No screen shows the content of a workflow task to the person who decides it (C4)."}
+    C1_easy_to_change: {text: "The framework must be easy to adapt and to change.", measure: "M4", state: "No agent authors an extension from a request (README.md, 'Where we are'). The items are in plan 196 (L0, L3, L4, L6, L7)."}
+    C2_data_security: {text: "Data security is very important.", measure: "M5", state: "The UI has no login (plan 209, F1). Of the 3 modules that call a model, 2 write no clearance record (C6)."}
+    C3_production: {text: "No change or upgrade breaks production.", measure: "M6", state: "Not built. Plan 211 builds the gate for an upgrade."}
+  measures:
+    M1_cases_with_no_person: "For each process and period: the share of the cases that started in the period and that complete with no person. A case is one run of the workflow definition of the process. A case completes with no person if its run has the status COMPLETED and no act of a person. An act of a person is a row of biz_task_instance with the actor kind HUMAN, a TASK_SUBMITTED, TASK_APPROVED or TASK_REJECTED event, a RUN_REWOUND event or a TASK_RETRY_MANUAL event. The events are in the definition, because the actor kind is a field that the author of a workflow definition sets (contracts/dsl.py:62). Each other case is in the divisor: an open case, and a case with the status FAILED, TIMED_OUT, CANCELED or ABORTED. So an outage of the validator decreases M1, and cases that wait for a person decrease it. Each group has its own count. The value of a period can increase until each case is closed. The limits are in limits_of_M1."
+    M2_wrong_results: "The number of cases where a gate decided and the result was wrong. The target is 0. The run data cannot give this number, and no step of this plan gives it. Its first form is a list: each known case gets a test and an entry in plan 196. A record of a later correction of a gate result is not designed. So M2 is not a control by a number today (risk R4)."
+    M3_person_time: "For each case with a human task: the node, the wait time of the task, and the reason. The reason comes from the conditions of the edges that the engine examined before the chosen edge and found false (runtime.py:98-110). In the e-invoice process, the first edge of the gateway before the review has a conjunction of 2 terms (examples/workflows/einvoice_inbound.yaml:87-92). So the reason is the false terms: not valid, or not exactly 1 supplier. For each other form of condition, the reason is 'unknown' (step G1). The work time of a person is not recorded."
+    M4_request_to_live: "One scenario, kept green: a request in plain language becomes a live extension in one tenant, and a harmful request is denied. The time from the request to live is reported (plan 196, L0)."
+    M5_data_security: "2 checks: each module that calls a model writes a clearance record, and the UI has a login with no token in JavaScript. No step of this plan builds the first check. Plan 196 holds its items (named_by_plan_213, stage S2). Plan 209 builds the second check. The coding rule 'keep RLS and auth in every query' of AGENTS.md stays."
+    M6_upgrade: "The test of plan 211, step U0: an upgrade that breaks a customer change is blocked, and an upgrade that keeps it passes. It covers an upgrade only. An activation gets no scenario run (plan 211, limit L6). The gate for an activation is plan 197 P5 (stage S3)."
+  limits_of_M1:
+    - "A person with a role sends each file today (libs/dibaso_einvoice/src/dibaso_einvoice/inbound.py:30, :85-87). M1 does not count this act."
+    - "The receipt refuses a PDF file, a CII file, a file that is too large and a file that it cannot read, before it makes a document or a run (libs/dibaso_einvoice/src/dibaso_einvoice/inbound.py:42, libs/dibaso_einvoice/src/dibaso_einvoice/detect.py:36-54). No table holds the refusal. So M1 does not count these invoices, and a person does them outside the system."
+    - "An act of a person outside the system is not in M1 or M3. For the e-invoice today, these acts are the check of the content of the invoice and the account decision, because the system has no step for them."
+    - "M1 counts the runs of 1 definition. The definition einvoice-inbound ends when the invoice is accepted or rejected (examples/workflows/einvoice_inbound.yaml). The export and the payment match of plan 198 E3 and E4 are tasks of a definition (rule R11), and each definition has its own M1."
+  first_value: "Only M2 has a target value. For each other measure, the first measured value is the baseline."
+
+user_decisions:
+  carried_2026_12_09:
+    - "All business content that is in the repository is public. Further domains are decided one at a time (plan 195, Q2)."
+    - "ROADMAP phases 3, 4, 6 and 7 are not scheduled (Q3)."
+    - "The second flagship is 'E-Rechnung in & out', plan 198 (Q4). The decision of that day named the firm of the owner as its pilot. Plan 210 stopped the pilot work on 2026-12-23, and batch 3 asks for the pilot again."
+  carried_2026_12_21:
+    - "Svelte stays as the UI technology. The stack does not move to Go or to .NET."
+    - "Rust becomes an optional accelerator (plan 208)."
+    - "The login is a cookie session in core-api, so that no token is in JavaScript (plan 209)."
+  carried_2026_12_23:
+    - "Plans 208 and 209 are fundamental for the product and have the top priority."
+    - "The old plans can go to the archive as obsolete."
+    - "AI writes 100% of the code of this repository."
+  on_2026_12_24:
+    - "The final goal is that the clerk work of a company runs with no clerk. The north star gets the wording above."
+    - "The owner permitted the session to archive, change and give a new priority to all plans, for this task. It is not a standing permission."
+    - "Batch 1 is approved, with the recommended options of plans 208 and 209."
+    - "G_D4: _devel/framework_port/ and _devel/migration_checklist_metrics.md are not relevant, and they may be deleted. The relevant data is in the plans."
+    - "Wave 1 starts. Each branch of sequence.wave_1_execution holds 1 part, and the session of 2026-12-24 merges it."
+  changed_by_this_plan:
+    - {decision_of_2026_12_23: "The focus is the claim 'No upgrade breaks a customer change', and then the maximum framework score.", now: "The claim stays as condition C3, with plan 211. Plan 212 follows the first measured values of stage S1. Its 3 measure steps only read, so they can start earlier."}
+    - {statement_of_plan_210: "The decisions of 2026-12-23 stop the pilot work of plan 198 (_devel/archive/210_priorities_upgrade_safe.yaml, user_decisions). The user did not decide this in these words.", now: "Plan 198 returns as the first clerk process (stage S1)."}
+    - {decision_of_2026_12_09: "The second measure of the north star is business content (plan 195).", now: "Measures M1 to M3 for each process."}
+  confirmed: "The session showed the 3 lines of changed_by_this_plan and the lines of assumptions as corrections on 2026-12-24. The owner confirmed them with batch 1 (G_D1) on the same day."
+  assumptions:
+    - "The goal has priority where it disagrees with a decision of 2026-12-23. Plans 208, 209 and 211 keep their content and their priority."
+    - "Robots are the last stage. No robot code before the owner names a real robot or machine interface."
+    - "The owner runs each script that reads real data (rule R9)."
+
+analysis_of_the_plans:
+  A1_no_scheduled_clerk_work: "Plan 210 scheduled 4 plans. Plans 208, 209 and 212 state 'serves: maintenance', and plan 211 states 'serves: loop'. No scheduled step does a clerk task. Plan 210 listed e-invoice, order entry and the task view as not scheduled (_devel/archive/210_priorities_upgrade_safe.yaml, not_scheduled)."
+  A2_history: "Plan 195 counted 82 plans in the history of the repository. 3 of them had a business capability as the subject (_devel/archive/195_mission_realignment.yaml:68)."
+  A3_nothing_approved: "On 2026-12-24, before batch 1: plans 208, 209, 211 and 212 had the status PROPOSED, and nothing of plan 210 was approved or committed. This plan is the third priority plan in 15 days: plan 195 (2026-12-09), plan 210 (2026-12-23) and this plan."
+  A4_plan_209_is_a_condition: "The UI has no login, and each stack runs with DIBASO_AUTH_MODE=dev (plan 209, summary). So a pilot with real invoices must wait for part B of plan 209. Each new screen waits for part A (plan 196, waits_for). Plan 209 is on the path to the north star."
+  A5_plan_208: "One part of plan 208 is a condition of the north star: step S0. The Python and the Rust contact normalizer give different stored keys (plan 208, M10), and a wrong key is a wrong tie. The other steps make the build smaller."
+  A6_plan_211: "Plan 211 builds condition C3. Its limit L3 has 2 parts. A scenario cannot pass a human_form or ai_step node before the declared decisions and proposals of plan 197 are built (P4 and P6, in plan 196). A scenario cannot pass an agent_tool or robot_call node, and no plan designs that. These 4 are the node kinds of the north star."
+  A7_plan_212: "Plan 212 states that items X1, X2 and X3 have no proven defect, and that X4 and X5 name no harm for a user (plan 212, summary). Its score rates the stack for code that an AI model writes. It does not measure the work that the application does."
+  A8_plan_196_holds_the_path: "Plan 196 holds, as not scheduled, each item that the north star needs first: plan 198 (the process), plan 203 (the screen where a person decides a task), plan 197 P0 (the role of that person), item B14 (agent_tool and timer nodes), L0 to L7 (changes by request), plan 199 C8 (egress), and M2 (backup and restore)."
+  A9_other_files: "Plan 130 is a reference that code and migration 0008 name. Files 070 and 080 are the data of tests/e2e/run_scenarios.py. They stay. _devel/framework_port/ and _devel/migration_checklist_metrics.md were the material of a Go port, and they were not tracked. The owner decided on 2026-12-21 that the stack stays, and on 2026-12-24 that the 2 items are deleted (G_D4). Plan 212 holds the 14 metrics and the scores. The measured values of the Go port are not in a plan."
+  result: "The plan set of 2026-12-23 builds 2 conditions of the north star (C3, and the login of C2) and the build cost. It builds nothing of N1, N2, N3 and C1. The priority must add the work itself, and it must not stop the 2 conditions."
+
+capability_today:
+  note: "Each line is a fact of the code or of a plan, read and not run. Paths with no directory are in libs/dibaso_workflows/src/dibaso_workflows/."
+  C1_processes: "5 workflow definitions have a live start: einvoice_inbound, ai_field_release, address_ref_review, street_alias_review and extension_approval. Only einvoice_inbound does a clerk task. It receives an XRechnung UBL file, archives it, validates it and matches the supplier (libs/dibaso_einvoice/src/dibaso_einvoice/inbound.py:40-87, :153-224). A person gets a review task only if the file is not valid or the match is not exactly 1 supplier (examples/workflows/einvoice_inbound.yaml:87-92)."
+  C2_agents: "Only street_alias_review calls a model, and its switch is off by default (libs/dibaso_examples/src/dibaso_examples/master_data.py:432, :571). The chat route of agent-api, the omnibar and the 12 MCP tools call no model (apps/agent_api/src/agent_api/main.py:164-207, libs/dibaso_ui_runtime/src/dibaso_ui_runtime/omnibar.py:63-86)."
+  C3_agent_steps: "agent_tool has 3 tools: web.fetch, web.search and shell.run. A mutating tool does not run in its loop (executors/agent_tool.py:222-234). The executor reads fields that the scheduler does not supply, so it fails on the database path (plan 196, B14). It has no integration test. The compiler rejects a definition with an external_call node (compiler.py:35-43, :73-84). No code runs timer and subworkflow nodes (plan 196, B14)."
+  C4_person: "The UI has no list of the workflow tasks that wait, and no screen shows the content of a workflow task (_devel/archive/203_workflow_task_view.yaml:17-19). A drawer lists the open reviews of the duplicate-contact example with approve and reject (apps/ui_shell/src/lib/components/ApprovalDrawer.svelte:22, :52-66). The rendered DOM was not observed. The run page sends an approval with an empty body, and it has no reject (apps/ui_shell/src/routes/(app)/workflow-runs/[id]/+page.svelte:14, :74-78). The e-invoice review has no form. The role of the assignee is examined only if the run input asks for it (control.py:159-160)."
+  C5_intake_and_effect: "The only intake with no clerk is the HTTP upload of an XRechnung UBL file. The reader refuses CII, ZUGFeRD and PDF (libs/dibaso_einvoice/src/dibaso_einvoice/detect.py:40-54). The repository has no e-mail intake, no EDI, no order, no stock movement, no ledger export and no payment match."
+  C6_data_security: "3 modules call a model. ai_step writes 1 clearance record for each execution, before the first call (executors/ai_step.py:165). Its repair loop can call the model again with no further record (:197-208). agent_tool writes none (executors/agent_tool.py:155). The demo routes chat and stream of agent-api write none (apps/agent_api/src/agent_api/ai_runtime_demo.py:74-102). 439 columns have a label (_devel/archive/199_ai_data_clearance.yaml:116). The UI has no login (plan 209, F1)."
+  C7_robots: "robot_call sends a goal to a robot proxy and waits for a signed callback (executors/robot_call.py:44-55, apps/core_api/src/core_api/workflow_api.py:347-434). Its default dispatcher makes no network call (executors/robot_call.py:58-76). No definition uses robot_call. apps/edge_gateway is a stub, and robot_call does not use it."
+  C8_no_measure: "A histogram holds the wait time of approval tasks, with no label for the process (libs/dibaso_common/src/dibaso_common/observability/metrics.py:51-58, control.py:203-208). A text search in apps, libs, scripts, tests and the CI files finds no code that counts the cases of a process that complete with no person."
+  C9_outside_the_engine: "The duplicate-contact review does not use the workflow engine. Its code names the table workflow.hitl_request (apps/mcp_server/src/mcp_server/main.py:345, :391), and the task page of the UI decides these rows (apps/ui_shell/src/routes/(app)/tasks/[taskId]/+page.svelte:13). Migration 0004 drops that table (apps/core_api/alembic/versions/0004_business_workflow_schema.py:31), and a text search finds no later migration that makes it. Plan 196 holds this item (M1), and no run verified it. So the engine data does not hold this process."
+
+findings_of_the_process_mining_analysis:
+  source: "An AI session, 2026-12-23: an analysis of the process mining product Celonis and of its fit for this repository. The result was text on the screen. 3 reviewers examined it in 2 rounds."
+  result: "The product strategy does not fit. Celonis reconstructs processes from systems that do not record them, and this repository runs the process and records it. The techniques that use the run data fit. On 2026-12-23 none had a reader. The north star of this plan gives the first reader: measures M1 and M3."
+  findings:
+    F1_run_data: "The tables workflow.biz_workflow_run and biz_task_instance hold a case, its steps, the times and the actor kind. They are the source for M1 and M3. The events of biz_run_event have gaps: the start of a task writes no event, and the failure, wait and approval events have no node_key (scheduler.py:61-83, apps/job_worker/src/job_worker/workflow_jobs.py:175-184, :214-223, :271-280, control.py:210-221)."
+    F2_conformance: "The key 'expect' of plan 211 is the conformance check of process mining. A design input for step U5 of plan 211: a scenario states the exact set of the task nodes that the run reaches. Then a change of the path fails the scenario, and the gate blocks with its present rule. No case proves the need, because no scenario exists (batch 2)."
+    F3_replay_defect: "NativeReplayer reports a divergence for a correct run that passed a human approval, because the approval events have no node_key (replayer.py:109-124). A reviewer confirmed it with a call in memory. No production code calls the replay. Plan 196 holds the item."
+    F4_no_common_object_key: "3 event stores have 3 keys: biz_run_event has the run, audit.event_log has the object type and ID, and einvoice.event has the document ID. A measure that follows one business object through more than 1 process needs a common key. Not designed."
+    F5_parked: "A replay of the open runs before an upgrade, and an export in the open format OCEL 2.0: not built. Plan 196 holds them with their triggers."
+  errors_of_the_analysis:
+    - "The first draft said that each state change writes an event. The session had not read each writer. A reviewer listed the writers that write no event."
+    - "The first draft used the function project_events as the source for the path of a run. The function drops each event with no node_key, so a failed node shows as queued."
+    - "The first draft proposed a list in the gate evidence that does not block. No case proved the need, and no person reads such a list."
+    - "The first draft said that each model call writes a clearance record. agent_tool writes none."
+    - "The first draft said that plan 210 did not exist. A different session wrote it in the same hour."
+  pattern: "3 of the 5 errors are a statement with 'each' or 'no' that the session did not read to its end (errors 1, 4 and 5). The first draft of this plan had the same pattern 4 times (review_round_1). Plan 196 counted this pattern in about 7 of 33 entries of LESSONS_LEARNED.md (review_2026_12_10). The reviewers of AGENTS.md section 7 found each error before the result went to the owner."
+
+way:
+  principle: "A clerk task is a workflow definition (AGENTS.md, Invariants). Each decision in it has a level. A decision moves up 1 level only with numbers from real data: the cases that the gate decides, each one right, wrong or unknown (AGENTS.md section 6). A gate that decides a case that the data does not prove makes a wrong tie, and M2 counts it. An act in the system that waits or records a decision is a task of a definition (rule R11). An act of a person outside the system is not in a measure (north_star.limits_of_M1)."
+  levels:
+    level_0: "A person does the step in a screen."
+    level_1: "The system prepares the case, a model proposes, and a person decides."
+    level_2: "A deterministic gate decides the cases that the data proves. A person gets each other case with the reason."
+    level_3: "A gate decides each standard case. A person examines samples and the cases that no gate can decide."
+  what_an_agent_does: "An agent reads, extracts, compares and proposes in a step (ai_step, or agent_tool with read-only tools). It does not decide, and a mutating tool does not run inline (AGENTS.md, Invariants). So the work with no clerk comes from gates that decide, and not from an agent that approves."
+  building_blocks:
+    - {block: "Intake: the work arrives as data, and no clerk types it.", today: "HTTP upload of XRechnung UBL by a person with a role (C5).", next: "Plan 198 E1b (CII, ZUGFeRD). Later: a mailbox."}
+    - {block: "Process: each clerk task is a workflow definition.", today: "1 clerk process (C1).", next: "Plan 198, then plan 202."}
+    - {block: "Gates: the validator, the VAT ID and the rules of the process decide.", today: "KoSIT validator and supplier match. The match has 1 known wrong tie (plan 196, R1).", next: "R1 with stage S1."}
+    - {block: "Person: one place where a person decides the cases that stay.", today: "Absent for workflow tasks (C4). The review of an e-invoice is an API call.", next: "Plan 197 P0, then plan 203 P1 and P2."}
+    - {block: "Agents: model steps in the process.", today: "ai_step operates. agent_tool fails on the database path (C3).", next: "Stage S2."}
+    - {block: "Effect: the result leaves the process with no clerk.", today: "Absent (C5).", next: "Plan 198 E3 (DATEV export) and E4 (bank statements)."}
+    - {block: "Measure: M1 and M3 for each process.", today: "Absent (C8).", next: "Steps G0, G1 and G2 of this plan."}
+    - {block: "Change: a request becomes an extension, and no upgrade breaks it.", today: "Not built.", next: "Plan 211 now. Stage S3 for the request."}
+    - {block: "Security and operation: login, clearance, backup.", today: "No login. A clearance record for ai_step only (C6).", next: "Plan 209 part B. Plan 196 M2 before real data."}
+  stages:
+    S1_one_process_with_its_measure:
+      goal: "The inbound e-invoice runs from the receipt to the booking export, and M1 and M3 are reported for each definition of the process."
+      work:
+        - "Steps G0, G1 and G2 of this plan: the measure."
+        - "Plan 196, review_2026_12_10 R1: a match on name and address gives at most a review. The owner first counts the moved cases on a real supplier register (rule R9)."
+        - "Plan 198, E1b: the reader for CII and ZUGFeRD."
+        - "Plan 198, E3 (DATEV export) and then E4 (bank statements). In this stage, E3 exports the received invoices. The issued invoices follow E2. The start of the export and the review of a weak payment match are tasks of a definition (rule R11). E2 (issue) is slice S4 of plan 202, so it moves to stage S4."
+        - "After step U5 of plan 211: plan 197 P0 (the role of the assignee). Plan 196 states this wait, and P0 changes control.py. After P0 and part A of plan 209: plan 203 P1 and P2 (task list, task page, declared form fields), and then plan 198 E1c (the review of an e-invoice)."
+        - "After step U5 of plan 211: a scenario for the path of a clean e-invoice, which has only system steps. Its validate step calls the KoSIT service (libs/dibaso_einvoice/src/dibaso_einvoice/inbound.py:153-164), and plan 211 gives the gate a database only. So the scenario needs the validator service in the gate, and this is not designed. The path with the review waits for plan 197 P4 (plan 211, limit L3). Plan 196 holds the item."
+        - "The pilot with real invoices, if the owner names it again (G_D5). Its prerequisites are in pilot_prerequisites."
+      pilot_prerequisites:
+        - "Part B of plan 209 (login)."
+        - "Plan 196 M2: backup and restore with a restore test, and the production Keycloak profile."
+        - "Plan 196 Q13: the retention of audit.event_log."
+        - "The role accounts_payable in the realm. The realm export has 4 roles, and this role is not one of them (infra/keycloak/realm-export/dibaso-realm.json). With a login, only a tenant admin can send a file (libs/dibaso_einvoice/src/dibaso_einvoice/inbound.py:30)."
+        - "Item R1 of plan 196, before the first pilot invoice."
+        - "Suppliers in the party data. With no supplier, each invoice goes to the review (libs/dibaso_einvoice/src/dibaso_einvoice/inbound.py:184-185). The review can make the organization (:198), and no other code calls that function. So the first invoice of each supplier goes to a person, or the owner supplies a register and a session plans an import."
+        - "A run that fails on a validator error. The validate node has no retry policy (examples/workflows/einvoice_inbound.yaml:25-30, scheduler.py:169-174), a second upload returns the failed run (launcher.py:75-91), and it starts again only when a person calls the retry route or the rewind route. A text search finds no call of the retry route in apps/ui_shell/src, and no test runs a step after a rewind. Plan 196 holds the item."
+        - "The files that the receipt refuses (limits_of_M1). The proxy also limits a request body to 512K (plan 196, plan_198.waits_for). The pilot records the count of the refused files for each error code. The source of this count is not designed."
+      first_values: "The output of the script of G2 in the test of G0, which has 3 cases. An AI session can record it. It proves that the measure runs, and it is not a value of real work. Plan 212 and the engine items of stage S2 wait for this record."
+      pilot_values: "The record of step G2 on the pilot data. The owner runs the script (rule R9)."
+      done_when: "The pilot values of M1 and M3 are recorded, and the owner has the list of the reasons that send cases to a person. M2 stays a list (measures.M2)."
+    S2_agents_do_steps:
+      goal: "A model step does a part of a clerk task in a live process, with a clearance record, and a scenario can pass it."
+      work:
+        - "Plan 196, B14: agent_tool on the database path, with an integration test. With it: the clearance record for agent_tool and for the demo routes of agent-api (C6), and plan 199 C8 (egress)."
+        - "Plan 196, B14: decide for timer and subworkflow nodes: execute them, or the compiler rejects them. The compiler rejects external_call today (C3)."
+        - "Plan 197, P4 and P6: declared decisions and declared proposals, so that a scenario of plan 211 can pass a human_form node and an ai_step node. No plan designs a scenario that passes an agent_tool or robot_call node (plan 211, limit L3). This design is open, and plan 196 holds it."
+        - "The first model step in the e-invoice process. The pilot values of M3 select it: the reason that sends the most cases to a person."
+      order: "The engine items (plan 196, B14) start after the first values of stage S1 and after step U5 of plan 211 (wave 3), each with its own plan and approval. The first model step waits for the pilot values (wave 4)."
+    S3_change_by_request:
+      goal: "M4 runs: a request in plain language becomes a live extension."
+      work: "Plan 196: L0, L3 (after the agent_tool item of stage S2), L4, L6 and L7, and the activation gate of plan 197 P5 and P7."
+      with: "Plan 211 does not wait for this stage. It runs in the claim lane from wave 1."
+    S4_more_processes:
+      goal: "A second and a third clerk process, each with its definition, its scenarios and its measure."
+      work: "Plan 202 (order entry), slices S1 to S3. Slice S4 of plan 202 is phase E2 of plan 198 (issue). The owner selects each further process (decision of 2026-12-09, Q2)."
+    S5_robots:
+      goal: "A robot or a machine does a step of a process through robot_call."
+      work: "Not planned. The interface exists (C7). The stage starts when the owner names a real robot or machine interface. The stage then defines the measure for a robot step."
+  order_of_the_stages: "Stage S1 comes first. The engine items of stage S2 wait only for the first values and for step U5 of plan 211 (S2_agents_do_steps.order). The owner selects the other work of stages S2, S3 and S4 with the pilot values, and each item starts with its own plan and approval. 2 ties stay: item L3 of stage S3 waits for the agent_tool item of stage S2, and item L7 of stage S3 holds plan 197 P6, which is in stage S2. Stage S5 starts when the owner names an interface."
+
+changes_against_plan_210:
+  - {item: "North star and second measure", was: "The wording of 2026-12-09. The second measure was the framework score.", now: "The wording of 2026-12-24 with measures M1 to M6."}
+  - {item: "Plans 208 and 209", was: "Framework lane, top priority.", now: "No change."}
+  - {item: "Plan 211", was: "Claim lane.", now: "No change. Batch 2 has 1 new line: design input F2 for step U5."}
+  - {item: "Plan 212", was: "After plans 208 and 209.", now: "After the first values of stage S1, and after batch 4. The measure steps X1_0, X2_0 and X3_0 can start after batch 4."}
+  - {item: "Plan 198", was: "In the archive, pilot stopped.", now: "Active again, stage S1. The file is at _devel/198_e_rechnung.yaml. So 10 of the 11 plans of 2026-12-23 stay in the archive."}
+  - {item: "Plans 197 P0 and 203, and the items R1, B14 and M2 of plan 196", was: "Not scheduled.", now: "Named by stages S1 and S2. Each one returns with its own plan and approval."}
+  - {item: "L0, L3, L4, L6 and L7", was: "Not scheduled.", now: "Stage S3."}
+  - {item: "L5 (plan 197 P0 and P4)", was: "Not scheduled.", now: "P0 is in stage S1, and P4 is in stage S2."}
+  - {item: "L7 (the required check, and plan 197 P6 and P7)", was: "Not scheduled.", now: "Stage S3, with P6 in stage S2."}
+  - {item: "Plan 199 C8 (egress)", was: "Not scheduled, with the open phases of plan 199.", now: "Stage S2."}
+  - {item: "Plan 202", was: "Not scheduled.", now: "Stage S4."}
+  - {item: "Rule R1", was: "Plan 212 follows plans 208 and 209.", now: "The rule names plan 198 and this plan. The place of plan 212 is in the sequence."}
+  - {item: "Rule R8", was: "No new platform subsystem, unless plan 211 or plan 212 needs it.", now: "A stage of this plan is a third reason."}
+  - {item: "Rule R9", was: "The owner runs a script that reads a real register. Its record holds counts and code points.", now: "The rule names real data, and a record can hold times."}
+  - {item: "Rules R10, R11 and R12", was: "Absent.", now: "New."}
+  - {item: "Table file_conflicts", was: "14 rows.", now: "18 rows. 6 rows changed: the error catalogs (plans 198, 197 and 203 and step U7 of plan 211 added), the lock file (plan 198 E1b added), the main file of core-api (plan 198 E3 and E4 added), libs/dibaso_workflows (step G1, plan 197 P0, plan 203 and B14 added), the Dockerfile of core-api (a rule for a late batch 4), and the direction documents (ROADMAP.md and step P1 of this plan added). 4 rows are new: libs/dibaso_einvoice, apps/ui_shell, the realm export and the main file of the job worker."}
+  - {item: "Batch 1", was: "Approve the sequence and the archive of the 11 plans.", now: "The north star text with the definition of M1 (G_D2), the sequence, the return of plan 198, the archive of the 10 plans and of plan 210, G_D1 and G_D4."}
+
+rules:
+  R1_sequence: "Plans 208 and 209 come first. A step of plan 211, of plan 198 or of this plan starts at the same time only if it changes other files."
+  R2_same_files: "Work that changes the same files waits (file_conflicts). Other work keeps its sequence."
+  R3_gate_for_each_step: "AI writes the code. So each step names a gate that an AI session can run: a test, a script or a recorded command. A step with no such gate is not ready to start."
+  R4_owner_decides: "The owner decides and approves. The decisions come in batches (decisions_for_the_owner), before the first step that needs them. No step of a plan starts before the owner approves that plan (AGENTS.md hard rule 1)."
+  R5_no_person_days: "The plans give no effort in person-days. The limits of the work are the approvals of the owner, the CI time and the review rounds of AGENTS.md section 7."
+  R6_agents_md: "AGENTS.md stays in force: plan first, the seven answers of section 6, the review of section 7, the test mode, and no GitHub deletes."
+  R7_prerequisite: "A prerequisite that a session finds on the way joins the item or goes to plan 196. It gets its own plan only with approval."
+  R8_no_new_subsystem: "No new platform subsystem, unless a stage of this plan, plan 211 or plan 212 needs it."
+  R9_real_data: "An agent runs no gate on real data (AGENTS.md hard rule 2). The owner runs a script that reads real data. Its record holds counts, times and code points only, and no row, because _devel is public."
+  R10_numbers_before_a_gate_decides: "A step that moves a decision from a person to a gate states its cases on real data first: right, wrong or unknown (AGENTS.md section 6). A step that lets a gate decide an unproven case is not built."
+  R11_each_process_ships_its_measure: "A new process ships its workflow definition, its scenarios and its values of M1 and M3. An act in the system that orders steps, waits or records a decision is a task of a definition (AGENTS.md, Invariants). Only an act of a person outside the system is a limit of M1, and the plan of the process names each one."
+  R12_no_value_for_one_person: "A measure reports counts and times for a process, not for a person. In Germany, performance data of employees needs the agreement of the works council (BetrVG § 87 (1) no. 6), and GDPR applies."
+
+sequence:
+  lanes:
+    framework: "Plan 208 and plan 209. No change against plan 210."
+    claim: "Plan 211. No change against plan 210."
+    process: "Stage S1. New."
+    later: "Plan 212, and stages S2 to S5 (way.order_of_the_stages)."
+  phase_design: "Phases E1b, E3 and E4 of plan 198 have 1 line of scope each, and no design and no gate (plan 198, phases). By rule R3 none is ready to start. The first part of each phase is its design in plan 198, with its files, its gate and the approval of the owner. Batch 1 approves the sequence, and not the build of a phase."
+  wave_1_execution:
+    approved: "Owner 2026-12-24. Each branch holds a part that can merge alone with a green CI. The session runs the local gates before each push, and it merges after the 8 required checks pass and the review of AGENTS.md section 7 is done. It deletes no remote branch. This merge permission is for the session of 2026-12-24. A later session needs the approval of the owner in its current message (AGENTS.md, GitHub authorization)."
+    branches:
+      - "1: steps P0 and P1 of this plan."
+      - "2: the design of plan 198 phase E1b, as plan text. The build waits for the approval of the owner."
+      - "3: plan 208, step S1."
+      - "4: step G0 of this plan."
+      - "5: step G1 of this plan."
+      - "6: step G2 of this plan."
+      - "7: plan 209, step A0."
+      - "8: plan 209, steps A1 to A7. Steps A1 to A3 change the build, the loaders and the server files of the same routes (plan 209, A1_build, A2_loaders, A3_remove_server_code), so they are 1 branch. A build of A1 alone was not tried. With branch 7, part A has 2 pull requests, not 1 as in option D6 a of plan 209. The owner approved this split on 2026-12-24 (plan 209, approved_2026_12_24)."
+      - "9: plan 209, step B0, the recorded run."
+    stop_points: "The session stops an item, records the result and writes a new plan item for the owner when: B0 finds a defect of the token check, A0 changes more than the test setup, A7 finds a defect on main, or the design of E1b is ready. The other items continue."
+  wave_1:
+    starts: "After batch 1. Batch 1 was approved on 2026-12-24."
+    work:
+      - "Plan 208, step S1. Plan 209, part A (A0 to A7) and step B0."
+      - "This plan, step P1: the direction text. Approved with batch 1 on 2026-12-24. Branch 1 commits it."
+      - "This plan, steps G0, G1 and G2. They add files, and G1 moves 1 function in scheduler.py with no change of behaviour."
+      - "Plan 198, phase E1b, which starts with its design (phase_design)."
+    with_batch_2: "Steps U0 and U1 of plan 211. E1b and U1 change the error catalogs, and possibly the lock file, one at a time (file_conflicts)."
+    with_batch_4: "The measure steps X1_0, X2_0 and X3_0 of plan 212. Plan 212 states that they only read. X1_0 runs a type checker, and the repository has none. Plan 212 holds this open point (order.measure_steps)."
+  wave_2:
+    work:
+      - "Plan 208, steps S0 and S0b. Plan 209, steps B1 to B7. Plan 211, steps U2, U3 and U4. The conditions of plan 210 stay (_devel/archive/210_priorities_upgrade_safe.yaml, sequence)."
+      - "Plan 198, phase E3, which starts with its design."
+      - "With batch 3: item R1 of plan 196, after the count of the owner."
+  wave_3:
+    work:
+      - "Plan 208, steps S2 with S5 and S6, then S4, S7 and S8. Plan 211, steps U5, U6, U7 and U8."
+      - "Plan 198, phase E4, which starts with its design."
+      - "With batch 3, after step U5: plan 197 P0, the scenario of the clean e-invoice path, and the engine items of stage S2 (plan 196, B14). After P0 and part A of plan 209: plan 203 P1 and P2, then plan 198 E1c."
+      - "With batch 3, if G_D5 is yes: the items of plan 196 that the pilot needs (pilot_prerequisites)."
+      - "With batch 4: plan 212, each item after the steps that change the same files (plan 212, 'order'). Item X5 comes after step S4 and before step U7 (file_conflicts)."
+  wave_4:
+    work:
+      - "With batch 3, if G_D5 is yes: the pilot, after each line of pilot_prerequisites and after E1c."
+      - "The first model step of stage S2, and stages S3 and S4 (way.order_of_the_stages)."
+
+file_conflicts:
+  scope: "The table holds the files that the step texts name. Before a session starts a step, it also compares the files of the step with the open pull requests."
+  rows:
+    - {files: "libs/dibaso_common/src/dibaso_common/observability/redaction.py", work: "208 S1 and 209 B2", rule: "S1 first. B2 only adds keys to the list of the file."}
+    - {files: "compose/docker-compose.dev-overlay.yml and compose/README.md", work: "208 S7 and 209 A5, A6, B6", rule: "One step at a time for each file. The second step starts from the merged result of the first."}
+    - {files: "docs/agents/COMMANDS.md", work: "208 S7 and 212 X1", rule: "One step at a time."}
+    - {files: "apps/core_api/src/core_api/main.py", work: "209 B2, 209 B3, 211 U2, and 198 E3 and E4, which register their routes there (plan 198, design.placement)", rule: "Not at the same time."}
+    - {files: "libs/dibaso_common/src/dibaso_common/error_messages/en.json and de.json", work: "209 B2, 211 U1, 211 U3, 211 U7 (the code for an absent package), 198 E1b, E3, E4, 197 P0 and 203 P2 (WF_FORM_INVALID)", rule: "Each step adds only its codes, and it starts from the merged result of the step before it."}
+    - {files: "The contact normalizer in libs/dibaso_examples/src/dibaso_examples/rust_hooks.py", work: "208 S0 and 211 U5", rule: "S0 first. The results of the party steps depend on the normalizer."}
+    - {files: "The root pyproject.toml, libs/dibaso_common/pyproject.toml and uv.lock", work: "208 S2, 211 U1, 212 X1_1, 212 X4_1, and 198 E1b if it adds a package to read a PDF file", rule: "Not at the same time. Each step runs uv lock on the merged result of the step before it."}
+    - {files: ".github/workflows/reusable-python-ci.yml", work: "211 U1, U3, U4 and 212 X1_1, X2_2", rule: "One step at a time."}
+    - {files: "apps/core_api/Dockerfile", work: "208 S4, 212 X5 and 211 U7 (with U_D7 option a)", rule: "S4, then X5, then U7. If batch 4 is not approved when U7 is ready, U7 comes first, and X5 starts from its result."}
+    - {files: "libs/dibaso_ui_runtime", work: "211 U2, U3 and 212 X2_1", rule: "U2 and U3 first."}
+    - {files: "libs/dibaso_workflows", work: "213 G1, 211 U5, 197 P0, 203 P1 and P2, the B14 items of stage S2 and 212 X1_2", rule: "G1 adds 1 module and moves the context build of scheduler.py into 1 shared function. It is in wave 1, and U5 starts from its merged result. U5 comes before P0, plan 203 and B14. X1_2 comes after U5, and not at the same time as P0, plan 203 or B14."}
+    - {files: "libs/dibaso_einvoice", work: "198 E1b, E3, E4 and 212 X1_2", rule: "One step of plan 198 at a time. X1_2 comes last."}
+    - {files: "apps/job_worker/src/job_worker/main.py", work: "211 U5, and 198 E1b, E3 and E4 if they add a system step. The file registers the e-invoice steps (lines 30 and 170).", rule: "Not at the same time."}
+    - {files: "apps/ui_shell", work: "209 part A, 209 B4, 203 P1 and P2, 198 E1c", rule: "Part A first. B4 and plan 203 not at the same time. E1c comes after plan 203."}
+    - {files: "infra/keycloak/realm-export/dibaso-realm.json", work: "209 B1, the roles of 197 P0 and the role accounts_payable of the pilot", rule: "B1 first."}
+    - {files: "TECHNICAL_README.md, README.md and ROADMAP.md", work: "208 S7, 209 A6, 213 P1 and 211 U8", rule: "One step at a time."}
+    - {files: "Stated for each item in plan 212, 'order'.", work: "212 and plans 208, 209, 211", rule: "The item of plan 212 waits."}
+    - {files: "Stated in plan 196, archived_2026_12_23.", work: "Items of plan 196 that return", rule: "The item waits for the named step."}
+
+decisions_for_the_owner:
+  batch_1_direction_and_the_start_of_208_and_209:
+    - {decided: "2026-12-24: yes for each line, with the recommended options. G_D4: the owner chose the deletion, not the move to the archive."}
+    - {plan: 213, decide: "Approve the north star text of README.md and ROADMAP.md (step P1), this sequence, and the archive of the 10 plans of 2026-12-23 and of plan 210.", recommended: "Yes."}
+    - {plan: 213, decide: "G_D1: confirm the 3 lines of user_decisions.changed_by_this_plan and the 3 assumptions.", recommended: "Yes. They follow from the north star text."}
+    - {plan: 213, decide: "G_D2: the definition of M1 (north_star.measures.M1), which README.md states in short form. A case with a human task that the system approves (auto_approve) keeps a row with the actor kind HUMAN (scheduler.py:364, executors/human_form.py:52-58). It counts as a case with a person, and it has its own count.", recommended: "Yes."}
+    - {plan: 198, decide: "Plan 198 returns with the status OPEN, and step P0 moves its file back. The sequence of its open phases is E1b, E3, E4, E1c. E2 (issue) comes with slices S1 to S3 of plan 202, which is PROPOSED and in stage S4. So the pilot receives invoices and does not issue them before stage S4. The owner decided on 2026-12-10 that the invoice path waits, and that it is not necessary to issue on 2027-01-01 (_devel/archive/202_order_entry_core.yaml:33). Option b: E2 comes after E4, with the minimal sales documents of plan 198. This approval is for the sequence, and not for the build of a phase (sequence.phase_design).", recommended: "Yes, with E2 in stage S4. An invoice that a clerk types is not the north star. Option b is correct if the pilot firm must issue e-invoices before plan 202 is built."}
+    - {plan: 213, decide: "G_D4: _devel/framework_port/ and _devel/migration_checklist_metrics.md. They are not tracked. README_INDEX.md in the work tree lists the README of the directory, so the commit of step P0 depends on this decision.", recommended: "Move both to _devel/archive/ and commit them. Step P0 then generates README_INDEX.md again. Plan 212 keeps its scores in its own text. The plan lint then passes. The content of the directory was not examined against the CI checks."}
+    - {plan: 208, decide: "Approve the plan. Step S1 then starts. D0 is necessary before step S0. D1 to D5 are necessary before step S2.", recommended: "D0: a, and then d. D1: c. D2: b. D3: a. D4: a. D5: a."}
+    - {plan: 208, decide: "Which steps wait for proof 3 of S0, the comparison on a real register?", recommended: "S0b waits. S2 and step U5 of plan 211 do not wait if proofs 1 and 2 pass, because these proofs compare each code point alone and in context. The risk is a case that only real data shows."}
+    - {plan: 209, decide: "Approve the plan. D4, D5, D6 and D7 are necessary before part A. Step B0 needs no decision.", recommended: "D4: a. D5: a. D6: a. D7: a."}
+    - {plan: 209, decide: "D1, D2 and D3 are necessary before step B1. Step B0 first records if the placeholder of D2 option b works.", recommended: "D1: a. D2: b if the placeholder works, in other cases a. D3: b."}
+  batch_2_for_the_claim:
+    - {plan: 211, decide: "Approve the plan. U_D1 and U_D2 are necessary before step U1.", recommended: "U_D1: a, with the first number 0.10.0. U_D2: a."}
+    - {plan: 206, decide: "Question Q4 of the archived plan 206, which step U1 of plan 211 needs: the admission rules are in Rego and in Python, and their parity test does not run in CI.", recommended: "Option (i) of plan 206: run the parity test in CI and keep both rule sets."}
+    - {plan: 211, decide: "U_D3 and U_D8 before step U2, after the result of part U2_1. U_D6 before step U4.", recommended: "U_D3: b. U_D8: a. U_D6: a."}
+    - {plan: 211, decide: "U_D4, U_D5, U_D7, U_D9, U_D10 and U_D11 before steps U6 and U7.", recommended: "Option a for each."}
+    - {plan: 211, decide: "Design input F2 for step U5: a scenario states the exact set of the task nodes that the run reaches.", recommended: "Decide it with step U5. No case proves the need today."}
+  batch_3_for_the_review_screen_and_the_pilot:
+    - {plan: 196, decide: "Item R1 (a match on name and address gives at most a review) returns with stage S1.", recommended: "Yes, after the count on a real supplier register."}
+    - {plan: 213, decide: "G_D3: plan 197 P0 returns after step U5 of plan 211. Plan 203 returns after P0 and part A of plan 209. Each one gets its own plan and approval. Until then, a person decides the review of an e-invoice with an API call.", recommended: "Yes. The plan of P0 compares its files with step U5. If they have no common file, the owner can start P0 earlier."}
+    - {plan: 213, decide: "G_D5: is the firm of the owner the pilot of plan 198 again?", recommended: "Yes. With no pilot, stage S1 ends with the first values, and no real number selects the next work."}
+    - {plan: 196, decide: "The items of plan 196 that the pilot needs return, each with its own plan and approval: M2, Q13, the role accounts_payable, the run that fails on a validator error, the count of the refused files, and the supplier import (pilot_prerequisites).", recommended: "Yes, if G_D5 is yes."}
+    - {plan: 196, decide: "The scenario of the clean e-invoice path and the engine items of stage S2 (B14) return after step U5 of plan 211, each with its own plan and approval.", recommended: "Yes. The scenario needs the validator service in the gate, and this is not designed."}
+  batch_4_for_the_score:
+    - {plan: 212, decide: "Approve the plan and decisions X_D0 to X_D4. Its items start after the first values of stage S1. Plan 212 has 1 open point for this batch: X1_0 runs a type checker, and the repository has none (plan 212, order.measure_steps).", recommended: "The plan states a recommendation for each. X_D3: the robot interface of the north star does not use the edge gateway stub (capability_today.C7)."}
+  inputs_that_only_the_owner_has:
+    - "A real register for proof 3 of step S0 of plan 208, and a real supplier register for item R1. The owner runs the script (rule R9)."
+    - "Real invoices for the pilot (G_D5), and a supplier register if the first invoice of each supplier must not go to a person."
+    - "The date from which the pilot firm must issue e-invoices (batch 1, plan 198)."
+    - "The first release tag (plan 211, step U7). The GitHub authorization of AGENTS.md does not include tags."
+    - "The approval for the change of the main ruleset (plan 211, step U8), in the message of that day."
+    - "The name of a real robot or machine interface, for stage S5."
+  open_from_plan_196:
+    - "review_2026_12_10 R2: the open phases of plan 199 are not scheduled, with the exception of C8, which stage S2 names. The owner confirms this, or names the phases that return."
+
+steps:
+  P0_plan_files:
+    state: "Done in the work tree on 2026-12-24. Approved with batch 1 on the same day. Branch 1 of wave 1 commits it."
+    change:
+      - "Plan 210 moved to _devel/archive/ with the status SUPERSEDED. It was not committed before 2026-12-24. Branch 1 commits it."
+      - "Plan 198 moved back to _devel/. Its path changed back in ROADMAP.md, infra/kosit/README.md, the README and AGENT_CHECKLIST of dibaso_einvoice, and plan 196. README_INDEX.md was generated again."
+      - "Plans 208, 209, 211 and 212 name this plan as parent_plan. Plan 212 states its new place."
+      - "Plan 196 names this plan as the sequence. It holds the items of the process mining analysis and the list of the items that this plan names."
+      - "G_D4: _devel/framework_port/ and _devel/migration_checklist_metrics.md are deleted. They were not tracked. README_INDEX.md was generated again."
+      - "Plans 208, 209 and this plan have the status IN_PROGRESS and a record of the approval. Plans 211 and 212 stay PROPOSED, because batches 2 and 4 are open."
+    carried: "Step P0 of plan 210 (the archive of 11 plans on 2026-12-23) was in the work tree and not committed. Branch 1 commits it with P0 and P1 of this plan, for 10 of the 11 plans, because plan 198 stays in _devel/."
+    gate: "scripts/generate_readme_index.py with --check passes for both index files after the deletion of G_D4. scripts/check_devel_plans.py passes."
+  P1_direction_text:
+    state: "Done in the work tree on 2026-12-24. Approved with batch 1 on the same day. Branch 1 of wave 1 commits it."
+    done:
+      - "README.md, section 'North Star': the wording, the measures M1 to M6 with M2 as a list, the date and the first lines of 'Where we are', and the line that names the plan."
+      - "ROADMAP.md, section 'Strategic North Star': the wording, and the lanes, which the owner approved with batch 1 on 2026-12-24."
+      - "ROADMAP.md, 'Business content — E-Rechnung in & out': the status. The line said 'Planned', and phases E0a, E0b and E1a have a recorded result."
+      - "ROADMAP.md, 'Business content', and docs/development/extension-authoring.md:30: the lines named plan 195, phases C and D. They now name items B1 and L0 to L7 of plan 195 in plan 196 (review of PR 157, round 2)."
+    open:
+      - "README.md, 'Where we are': the line 'policy-as-code admission (OPA/Rego)'. The code uses OPA only if the binary is on PATH, and in other cases the Python evaluator (libs/dibaso_composition/src/dibaso_composition/admission/evaluator.py:15-17, :157-160). The text is older than this plan."
+      - "Plan 196 holds this line (named_by_plan_213, documents)."
+    gate: "scripts/generate_readme_index.py with --check passes. scripts/check_markdown_links.py is not a CI step. Against main fa1650c, the moves to _devel/archive/ break 10 links in LESSONS_LEARNED.md, all in entries before 2026-12-23 (plans 195, 197, 199, 200 and 206). Old entries of that file keep their links (docs/agents/COMMANDS.md:52). The entry of 2026-12-23 is new in the same pull request, so its link to plan 210 is corrected. No other file of step P0 or P1 has a finding."
+  G0_measure_as_a_test_that_fails:
+    scope: "An integration test with the validator container makes 3 cases of the definition einvoice-inbound for 1 tenant. Case 1: a clean invoice of a supplier that the VAT ID identifies. Case 2: an invoice that the validator rejects. Its run waits with the status WAITING_INPUT, so the test submits the review as tests/integration/test_einvoice_inbound.py:74-84 does. Case 3: a run that fails, because the validator is not reachable. The test also makes 1 run of a second tenant, which the counts must not hold. After the runs exist, the test imports the measure function and calls it for the first tenant. It expects 3 cases: 1 complete with no person, 1 complete with a person, and 1 failed. So M1 is 1 of 3. The reason of case 2 holds the term 'validate.accepted == true'. For case 1 and case 2 the test also compares the result with the decision event of einvoice.event. Its column recorded_by is 'system' for case 1 and the reviewer for case 2 (libs/dibaso_einvoice/src/dibaso_einvoice/inbound.py:223, tests/integration/test_einvoice_inbound.py:99, :154)."
+    gate: "The test is in the integration job with a strict xfail mark that names ImportError, because the module of the measure function does not exist. An error in the cases is a different exception, so it fails the test. The job builds the validator image (tests/integration/conftest.py:43-51, .github/workflows/reusable-python-ci.yml:100-102)."
+  G1_measure_function:
+    scope: "A read function in a new module of libs/dibaso_workflows. For a tenant, a definition and a period, it returns the counts of M1: the cases that started, the cases that complete with no person, the cases that complete with a person, the cases with a manual act (RUN_REWOUND or TASK_RETRY_MANUAL), the closed cases that are not complete, and the open cases. It also returns the number of human tasks that the system approved. For each human task it returns the node, the wait time, the gateway before it, and the reason. The reason comes from the conditions of the out-edges of that gateway that come before the chosen edge, which the engine examined and found false (runtime.py:98-110). The field condition_cel of an if gateway is not the source, because the engine decides with the edges (scheduler.py:474-478). The step first examines if the syntax tree of cel-python gives the terms of a conjunction. If it does, the function evaluates each term and returns the terms that are false. In each other case it returns 'unknown'. For the context of the evaluation, the step moves the context build of scheduler.py:418-440 into 1 function that the scheduler and the measure use, with no change of behaviour. The function returns no task output, because the outputs of the e-invoice steps hold the seller data and the candidate list (libs/dibaso_einvoice/src/dibaso_einvoice/inbound.py:174-191). It filters on tenant_id in each query, because RLS does not apply to the owner role of the test pool and to the worker role (infra/postgres/initdb/01_base.sql:12-28). It reads workflow.biz_workflow_run, biz_task_instance with its column output_json, and the events of biz_run_event. It returns no actor. This step adds no route, no MCP tool and no screen."
+    gate: "The test of G0 passes with no xfail mark, and the engine tests pass."
+    seven_answers:
+      defect_proven: "No defect of current behaviour. The step adds a function. The fact that is proven is the absence of a measure for the north star (capability_today.C8)."
+      who_is_harmed: "The owner cannot say how much work runs with no person. Each session that moves a decision to a gate has no number for rule R10."
+      what_does_the_fix_move: "No current behaviour. 1 new module, 1 test, and 1 function that moves in scheduler.py. The engine tests are the guard for the move."
+      adds_a_wrong_tie: "No. The function counts rows. It decides nothing."
+      fix_of_a_fix: "No."
+      worth_it: "Yes. The north star has no measure without it, and the cost is 1 module."
+      proven_for_every_case: "No. It does not hold the processes outside the engine (C9). It gives the wait time of a task, not the work time of a person. It does not count the acts of north_star.limits_of_M1. It gives 'unknown' for a condition that is not a pure conjunction, and for a human task with no false edge before it. It cannot give M2."
+  G2_measure_script:
+    scope: "A script in scripts/ that calls the function of G1 for a tenant, a definition, a period and a database, and prints counts and times. It prints no row, no name and no actor (rules R9 and R12). The result does not depend on the database role, because G1 filters on the tenant. Each test has its own database, which is dropped at its end (tests/conftest.py:66-69, libs/dibaso_testkit/src/dibaso_testkit/postgres_env.py:67). So the test of G0 calls the entry function of the script with the database of the test, and it compares the printed output. The owner runs the script on the pilot."
+    gate: "The test of G0 passes with the call of the script. This plan records the printed output of that test as the first values of stage S1."
+    seven_answers: "As for G1. The step adds 1 script and changes no current behaviour."
+
+not_scheduled:
+  rule: "Plan 196 holds each item, with the step that it waits for."
+  business: "The open phases of the AI data clearance (plan 199), with the exception of C8. Further processes after stage S4."
+  operations: "Secrets out of plain text (plan 204), rootless Docker (plan 205), and the open candidates of the gVisor practices (plan 206). Part (a) of candidate C4 of plan 206 joins step U1 of plan 211."
+  carried: "ROADMAP phases 3, 4, 6 and 7. The contract graph P3 to P7 (plan 181). Temporal (plan 130), unless the condition of plan 197 applies (carried decision D0 of plan 211). The inbound mailbox of plan 198."
+
+not_build:
+  source: "Carried from plans 195 and 210, with 2 new lines at the end."
+  list:
+    - "A deep in-house coding agent or an agent framework."
+    - "A Peppol access point (use a certified partner) and a German general ledger (export to DATEV)."
+    - "HR, payroll or credit-scoring extensions shipped by dibaso (AI Act high-risk provider duties)."
+    - "Agent-payment protocols and cross-company A2A business flows."
+    - "A BI engine or a full DMS, metered per-agent AI pricing, a pitch as SAP core replacement."
+    - "Kubernetes or HA before backup and restore work."
+    - "A process mining product: connectors to other systems, discovery algorithms, a mining screen."
+    - "Robot code before the owner names a real robot or machine interface."
+
+risks:
+  R1_plan_changes_with_no_built_step: "The priority plan changed 2 times in 15 days, and no step of plan 210 was approved (analysis A3). The control: plans 208, 209 and 211 keep their content, so their decisions in batch 1 and batch 2 are the same as on 2026-12-23. Batch 2 has 1 new line (design input F2)."
+  R2_owner_time: "A third lane adds decisions. Batch 1 has 9 lines, and batch 3 has 5. Each item that returns needs its own plan and approval."
+  R3_the_wording_can_be_read_too_far: "'No clerk' does not mean that no person decides. Material decisions keep a person where the data does not prove the case, and the EU AI Act requires human oversight for high-risk use (the research report of the owner, a local file: reports/AI business software 2036 gaps.md:15)."
+  R4_measure_M1_alone_gives_wrong_ties: "M1 increases when a gate decides more cases. Item R1 of plan 196 shows the result: a supplier match on name and postcode. The control: M2 with the target 0, and rule R10. M2 has no number (measures.M2), so the control is the list and the tests."
+  R5_real_data_in_a_public_repository: "The pilot data stays outside the repository. A record holds counts and times only (rule R9)."
+  R6_documents_before_approval: "README.md and ROADMAP.md had the new north star in the work tree before the approval of batch 1. The owner approved batch 1 on 2026-12-24, before the commit."
+  R7_parallel_sessions: "Sessions that run at the same time can change the same file. The table file_conflicts is the guard, and it holds only the files that the step texts name."
+  R8_first_process_is_small: "The inbound process of plan 198 does not examine if an invoice is correct in its content, because the repository has no purchase order and no receipt of goods. A person makes this decision until the data exists. M1 and M3 do not show it, because the act is not a task of the definition (north_star.limits_of_M1)."
+  R9_the_review_screen_comes_late: "Plan 197 P0 comes after step U5 of plan 211, in wave 3. Plan 203 and the review screen E1c come after P0. Until then, a person decides the review of an e-invoice with an API call, so the pilot waits for wave 4 (G_D3)."
+  R10_first_values_are_not_real_work: "The first values come from the 3 cases of a test. The control: the record states its source, and only the pilot values select the next work."
+  R11_issue_comes_late: "The issue of e-invoices comes with plan 202 in stage S4. The legal duty to issue starts in 2027 for a turnover above 800k EUR and in 2028 for each firm (plan 198, why_this_domain). The owner decided on 2026-12-10 that the path waits (batch 1, plan 198)."
+
+review_round_1:
+  date: "2026-12-24"
+  reviewers_run: "A claims reviewer and a catch-all reviewer (AGENTS.md section 7, a plan). Each one got the path of this plan and its objective, and no reasoning of the author. They only read. The claims reviewer examined about 285 statements against file and line, and about 245 were correct. These 2 numbers are from the report of the reviewer, which is not in the repository."
+  reviewers_not_run: "Correctness, simplification, security and tests: the change has no code."
+  fixed:
+    - "M1 counted a failed run and a run with a manual act as a case with no person. New definition (measures.M1, G_D2, G1)."
+    - "The test of G0 could not pass: the rejected invoice waits for a review, and the xfail mark was not strict. New: the test submits the review, it has a failed run, and the mark is strict."
+    - "The sequence started plan 197 P0 and plan 203 before step U5 of plan 211, against plan 196 and against the row of libs/dibaso_workflows. New: wave 3, after part A and U5 (G_D3, risk R9)."
+    - "The table of file conflicts: E1b and U1 share the error catalogs; plan 203 P2 and plan 197 P0 add error codes; step B4 of plan 209 changes the UI; plan 198 E3 and E4 change the main file of core-api; the realm export had no row."
+    - "Stage S1 could not complete: no step gave a value on the pilot, and no step gives M2. New: step G2, first_values, pilot_values, and M2 stated as a list."
+    - "Stated as decided: the pilot firm, the lanes in ROADMAP.md and the first process in README.md. New: G_D5, and the 2 documents state the lanes and the first process as a proposal."
+    - "Stage S2 selected the first model step by gateway, and the process has 1 gateway before the review. New: the reason is the false term of the condition (measures.M3, G1)."
+    - "The pilot prerequisites lacked the role accounts_payable, the production Keycloak profile, item R1 and the 512K limit of the proxy."
+    - "C6 and C2: a third place calls a model with no clearance record, and ai_step writes 1 record for each execution, not for each call. M6 covers an upgrade only. Robots have no measure before stage S5."
+    - "C4: a drawer lists the reviews of the duplicate-contact example, so the statement is now about workflow tasks. C8: a wait-time histogram exists with no process label. C9: migration 0004 drops the table that the code names. C3 and stage S2: the compiler already rejects external_call."
+    - "A6 and stage S2: plan 197 P4 and P6 remove the limit L3 of plan 211 for human_form and ai_step only. Stage S4: slice S4 of plan 202 is phase E2 of plan 198."
+    - "The differences from plan 210 that were not stated: rule R8, the rows of the table, and batch 1 (changes_against_plan_210). The reason in the decision on proof 3 of plan 208 is back."
+    - "Small: north_star.source, the second line of changed_by_this_plan, risk R1 (2 changes), the pattern count (3 of 5), the ROADMAP status of the e-invoice, the stale line of plan 212 on plan 198, and the note on moves_measure in plan 198."
+    - "G_D4 moved to batch 1, because README_INDEX.md lists a file of a directory that is not tracked."
+  dropped: "None."
+  rejected: "1 finding of the claims reviewer: correct the link to plan 210 in the entry of 2026-12-23 of LESSONS_LEARNED.md. The reviewer agreed in 1 exchange. Old entries of LESSONS_LEARNED.md are append-only and keep their links (docs/agents/skills/lessons_learned_discipline.md:9, docs/agents/COMMANDS.md:52). The gate of step P1 states the finding, and the entry of 2026-12-24 in LESSONS_LEARNED.md names the new path of plan 210. The reviewer added 2 facts: LESSONS_LEARNED.md has 30 broken links, and the entry of 2026-12-23 is not committed."
+  reopened_2026_12_24: "The review of pull request 157, round 2, raised the finding again: the entry of 2026-12-23 is not on main, so it is not an old entry of LESSONS_LEARNED.md. The link is corrected in that pull request."
+  disputed: "None."
+  gates_after_round_1: "Each changed plan parses as YAML. scripts/check_devel_plans.py reports only the .md file of decision G_D4. scripts/generate_readme_index.py with --check passes for both index files. scripts/check_markdown_links.py reports 191 findings, with the 1 new finding of step P1. No test suite ran, because the change has no code."
+
+review_round_2:
+  date: "2026-12-24"
+  reviewers_run: "A claims reviewer and a catch-all reviewer, each with a new context. Each one got the paths of the changed files and the objective. They only read. The claims reviewer reported 15 findings, and the catch-all reviewer reported 12."
+  fixed:
+    - "M1 was a share of the closed cases, so it was 100% while most cases waited for a person. New: the divisor is each case that started in the period."
+    - "M1 and M3 did not show the work of a person outside the run. New: north_star.limits_of_M1, rule R11, and the correction of risk R8."
+    - "The first values were empty: no step loaded the fixtures, and a run with no supplier stays open. New: the first values are the 3 cases of the test of G0, and G2 has a tenant."
+    - "Batch 1 approved a commit that held decisions of batch 3. New: G_D2 and the return of plan 198 are in batch 1."
+    - "The first process had no scenario, so the gate of plan 211 did not cover it. New: a scenario of the clean path after step U5. Plan 196 now holds 2 items that plan 211 names and that were absent."
+    - "README.md said that each part has a measure on the running stack. New: M2 is a list, and M5 has no step in this plan. Plan 196 holds the demo routes and the check."
+    - "The move of E2 did not show its delay. New: the decision of plan 198 in batch 1 states it, with the decision of 2026-12-10 and option b (risk R11)."
+    - "The pilot prerequisites lacked the suppliers, the run that fails on a validator error, and the files that the receipt refuses."
+    - "The header and user_decisions stated a permission for this task as a standing permission."
+    - "G0: the xfail mark now names ImportError, and the test compares the decision event only. G1: it returns the false terms of a conjunction and no task output, because the outputs hold seller data."
+    - "Item X5 of plan 212 was in wave 4, and its row put it before step U7 of wave 3. New: plan 212 is in wave 3 with batch 4, and the row has a rule for a late batch 4."
+    - "The table of file conflicts: the lock file (E1b) and the main file of the job worker. Plan 212 names dibaso_einvoice in the order of X1_2."
+    - "Plan 197 P0 waits for step U5 only. Plan 203 waits for P0 and for part A of plan 209."
+    - "The report in reports/ is a local file and not in the public repository. The plan states this."
+    - "Counts and references: 6 rows changed and 4 are new, rules R1 and R9 changed, batch 2 has 1 new line, L5 is in stages S1 and S2, E3 exports received invoices in stage S1, the line of the broken link is 59, the demo routes are lines 74 to 102, and plan 203 lines 17 to 19."
+    - "Rule R9 and risk R5 permitted counts only, and G2 prints times. New: times are permitted."
+    - "The index: after the move of decision G_D4, step P0 generates README_INDEX.md again."
+  dropped: "None."
+  rejected: "None."
+  disputed: "None."
+  not_verifiable: "3 statements are records of the session and not of the repository: the counts of the first claims review, the agreement of the reviewer on the rejected finding, and the answer of the owner to the corrections (user_decisions.confirmed)."
+  gates_after_round_2: "Each changed plan parses as YAML. scripts/check_devel_plans.py reports only the .md file of decision G_D4. scripts/generate_readme_index.py with --check passes for both index files. scripts/check_markdown_links.py reports 191 findings, with the 1 new finding of step P1. No test suite ran, because the change has no code."
+
+review_round_3:
+  date: "2026-12-24"
+  reviewers_run: "A claims reviewer and a catch-all reviewer, each with a new context. They only read. The catch-all reviewer reported no severe finding, 5 medium findings and 3 minor findings. The claims reviewer reported 10 findings."
+  fixed:
+    - "G2 could not run after the test of G0, because each test drops its database. New: the test of G0 calls the script and compares its output."
+    - "A measure function with no tenant filter passed the test, because RLS does not apply to the role of the test pool. New: G1 filters on the tenant, and the test has a run of a second tenant."
+    - "The reason of M3 came from the field condition_cel of the gateway, which the engine does not evaluate for an if gateway. New: the conditions of the edges that the engine examined, and 1 shared function for the context."
+    - "Rule R11 let a phase state if an act is a task of a definition. The Invariants of AGENTS.md give no such option. New: an act in the system that waits or records a decision is a task of a definition."
+    - "Wave 1 started phase E1b of plan 198, which has no design and no gate. New: sequence.phase_design, and each phase starts with its design."
+    - "M1 used only the actor kind, which the author of a definition sets. New: the decision events also make a case 'with a person'."
+    - "The scenario of the clean e-invoice path needs the validator service in the gate. The plan and plan 196 now state this."
+    - "3 open items were only in this plan. Plan 196 now holds them: the scenario design for agent_tool and robot_call, the record for M2, and the open document lines."
+    - "The row of libs/dibaso_workflows put X1_2 of plan 212 after the B14 items of wave 4, and plan 212 is in wave 3. New: X1_2 comes after U5, and not at the same time as the other items."
+    - "The start of the engine items of stage S2 had 3 conditions. New: 1 condition in S2.order, order_of_the_stages and wave 3."
+    - "M2, Q13 and the scenario were in a wave with no batch. New: 2 lines in batch 3, and the condition 'if G_D5 is yes'."
+    - "Plan 212, 'order': the job worker, the rule for a late batch 4, and the open point of X1_0, which runs a type checker that the repository does not have."
+    - "2 rows: plan 203 P1 in the row of libs/dibaso_workflows, and step U7 of plan 211 in the row of the error catalogs."
+    - "changes_against_plan_210: rows for L7 and for plan 199 C8, and the second tie in order_of_the_stages."
+    - "README.md: 'each known case gets a test', because the test of the 1 known case expects the wrong match today (plan 196, R1). The line on OPA is older than this plan and is in the open list of step P1."
+    - "A failed run also starts again with the rewind route. The text now names the 2 routes."
+  dropped: "None."
+  rejected: "None."
+  disputed: "None."
+  gates_after_round_3: "Each changed plan parses as YAML. scripts/check_devel_plans.py reports only the .md file of decision G_D4. scripts/generate_readme_index.py with --check passes for both index files. scripts/check_markdown_links.py reports 191 findings, with the 1 new finding of step P1. No test suite ran, because the change has no code."
+  open: "This is the last round that AGENTS.md section 7 permits. No reviewer examined the corrections of round 3. The owner decides if a further review runs before the approval of batch 1."
+  outcome_2026_12_24: "The owner approved batch 1 on 2026-12-24 with no further review. Then the review of pull request 157 (branch 1 of wave 1) examined the corrections of round 3 in its rounds 1 and 2."

@@ -41,6 +41,39 @@ for the full discipline and how to format an entry.
 
 ## Entries
 
+### 2026-12-24 — A measure and a sequence written before the session read the cases that they decide
+
+- **Author:** AI session (plan 213, and the process mining analysis of 2026-12-23), caught by the claims reviewer and the catch-all reviewer of rule 7 in 3 rounds.
+- **Task:** write a new priority plan with a new north star and its measures.
+- **Artifact(s):** [_devel/213_clerk_work_with_no_clerk.yaml](_devel/213_clerk_work_with_no_clerk.yaml) (`review_round_1` to `review_round_3`). It replaces [_devel/archive/210_priorities_upgrade_safe.yaml](_devel/archive/210_priorities_upgrade_safe.yaml).
+- **What was wrong:** (1) The measure "cases with no person" counted a failed run, and a run with a manual retry, as work with no person. So an outage of the validator increased the measure. (2) The test for the measure could not pass: the rejected invoice waits for a review, and the test did not submit it. (3) The sequence started plan 197 P0 before step U5 of plan 211, against the wait that plan 196 states. (4) 4 statements with "each" or "no" were wrong: "each model call has a clearance record" (`ai_step` writes 1 record for each execution, and 2 other places call a model with none), "no list of tasks" (a drawer lists the reviews of one example), "no measure" (a wait-time histogram exists), and "`external_call` always raises" (the compiler rejects it first). (5) `README.md` and `ROADMAP.md` stated a proposal of the plan as a fact: the first process and the lanes. (6) The process mining analysis of 2026-12-23 had the same pattern 3 times. (7) The corrected measure was a share of the closed cases, so it was 100% while most cases waited for a person. (8) The reason for a human task came from the field `condition_cel` of the gateway, and the engine decides an `if` gateway with the conditions of the edges. (9) The measure relied on RLS for the tenant, and RLS does not apply to the role of the test pool. (10) A permission of the owner for one task was written as a standing decision.
+- **Why it happened:** the measure came from the happy path of one workflow definition. The session did not list the end states of a run and the acts of a person that leave no human task. It read the definition file and not the function that evaluates it. A wait of another plan was copied in part. A statement about absence came from one search.
+- **Impact if shipped:** a north star measure that increases when the system fails, and a rule that moves decisions to gates on that number.
+- **What will be done better next time:** before a measure is defined, list each end state of the object that it counts (`libs/dibaso_workflows/src/dibaso_workflows/contracts/statuses.py`) and each act of a person on it (the routes of `apps/core_api/src/core_api/workflow_api.py`), and state where each one goes. Calculate the measure by hand for 3 cases: all complete, all open, all failed. Before a step reads a field of a definition, open the function that evaluates that field. A step that reads tenant data filters on the tenant in SQL. A test in a plan is written from the test that exists for the same flow. A wait is copied in full from the `waits_for` line of plan 196. A direction document states a proposal as a proposal until the owner approves it.
+- **Repo guardrails added:** none. The review of [AGENTS.md](AGENTS.md) section 7 found each item.
+
+### 2026-12-23 — Plan steps written from a map of the code, not from the code path that the step changes
+
+- **Author:** AI session (plans 210, 211 and 212), caught by the claims reviewer and the catch-all reviewer of rule 7.
+- **Task:** write a new priority plan, a plan for the claim "No upgrade breaks a customer change", and a plan for the framework score.
+- **Artifact(s):** [_devel/211_upgrade_safe_customer_change.yaml](_devel/211_upgrade_safe_customer_change.yaml) (`review_round_1`), [_devel/archive/210_priorities_upgrade_safe.yaml](_devel/archive/210_priorities_upgrade_safe.yaml), [_devel/212_framework_score.yaml](_devel/212_framework_score.yaml).
+- **What was wrong:** (1) A step replaced the preview value of the activation route, which is the only code that stops a run on a hard conflict. (2) The upgrade gate was "a command" that orders steps and records a decision, against the `dibaso_workflows` invariant. (3) The reference customer change had no path for its data, and its gate passed without one. (4) The first wave started steps of plans that the owner did not approve. (5) Two counts were wrong: 16 typed routes (22, because a count by name put Pydantic models into the class "Response class") and 23 `pyproject.toml` files (25, and the root file has no version).
+- **Why it happened:** the steps came from a capability map of a sub-agent. The session did not read each reader of the value that a step replaces, and did not compare each new process with the Invariants list of `AGENTS.md`. A class was decided by its name, not by its base class.
+- **Impact if shipped:** an approved plan that removes a check, builds a second runner, and proves the claim with a change that holds no data.
+- **What will be done better next time:** before a step says "replaces X", `git grep` each reader of X and name them in the step. For each new process that orders steps, write the workflow definition or name the gap. A reference example proves a round trip of its data. A wave names the batch that approves each plan. A count by AST uses the base class.
+- **Repo guardrails added:** none. The review of [AGENTS.md](AGENTS.md) section 7 found each item.
+
+### 2026-12-21 — First drafts of plans 208 and 209 stated code behaviour that the code does not have
+
+- **Author:** AI session (plans 208 and 209), caught by the reviewers of rule 7 in 3 rounds.
+- **Task:** write a plan that makes Rust optional and a plan for a static UI with a login.
+- **Artifact(s):** [_devel/208_optional_rust_accelerator.yaml](_devel/208_optional_rust_accelerator.yaml) (`review_round_1` to `review_round_3`), [_devel/209_static_ui_and_login.yaml](_devel/209_static_ui_and_login.yaml) (`review_round_1` to `review_round_3`).
+- **What was wrong:** (1) "The API has no CORS support": core-api has it. (2) The normalizer risk was "the same as today": today each service uses the Rust normalizer, so a Python default is a new risk for stored keys. (3) The stored values were named wrong: the ETag is not stored, and the phonetic wrapper has no production caller. (4) A line reference of a sub-agent (`sqlalchemy_models.py:323-334`) was passed on, and a grep did not confirm it.
+- **Why it happened:** a statement about absent code came from one search with one term. A risk was compared with "today" before the session read which implementation runs today. A sub-agent reference was not opened.
+- **Impact if shipped:** a default change that writes different keys for the same person, stated as free of risk.
+- **What will be done better next time:** "the code has no X" needs 2 searches with different terms and the files that were read. "Same as today" needs the line that shows what runs today. A reference of a sub-agent is opened before it is stated.
+- **Repo guardrails added:** none.
+
 ### 2026-12-15 — Plan 206 counts taken by eye or from a sub-agent without a re-check
 
 - **Author:** AI session (plan 206, practices from gVisor), caught by the claims reviewer of the new rule 7.

@@ -1,18 +1,21 @@
 # ROADMAP
 
-**Last updated:** 2026-12-09  
+**Last updated:** 2026-12-24  
 **Repository baseline:** `dibaso-core v0.2.3`
 
 This roadmap is the **current source of truth** for implementation phases in the public `dibaso-core` repository.
 
 ## Strategic North Star
 
-The north star, its measure and the current status are defined once, in [README.md](README.md#north-star): a company changes its business software in hours instead of a consulting project, and no change or upgrade breaks production.
+The north star, its measure and the current status are defined once, in [README.md](README.md#north-star): the clerk work of a company runs with no clerk. AI agents and robots do the steps, deterministic gates decide, and a person decides only the cases that the data does not prove. The framework must be easy to adapt and to change, data security is very important, and no change or upgrade breaks production.
 
-Work is steered on two tracks:
+[_devel/213_clerk_work_with_no_clerk.yaml](_devel/213_clerk_work_with_no_clerk.yaml) gives three lanes and their sequence. The owner approved it on 2026-12-24:
 
-- **The loop:** a plain-language request becomes an agent-authored extension, deterministic gates decide, and it goes live in a tenant. Phase 0 carries it; the open steps are phase C of [_devel/195_mission_realignment.yaml](_devel/195_mission_realignment.yaml), worked in the order of its `priorities` list.
-- **Business content:** domains that run a real process end to end on the platform. The first is party and address identity ([_devel/archive/192_address_identity.yaml](_devel/archive/192_address_identity.yaml)); see "Business content" below.
+- **Process:** one clerk process at a time runs end to end with its measure. The first is the inbound e-invoice ([_devel/198_e_rechnung.yaml](_devel/198_e_rechnung.yaml)); see "Business content" below.
+- **Claim:** no upgrade breaks a customer change ([_devel/211_upgrade_safe_customer_change.yaml](_devel/211_upgrade_safe_customer_change.yaml)).
+- **Framework:** Rust becomes optional, and the UI becomes static files with a login ([_devel/208_optional_rust_accelerator.yaml](_devel/208_optional_rust_accelerator.yaml), [_devel/209_static_ui_and_login.yaml](_devel/209_static_ui_and_login.yaml)).
+
+The loop, in which a plain-language request becomes an agent-authored extension (Phase 0), is a later stage of plan 213. Its open steps are in [_devel/196_parked_backlog.yaml](_devel/196_parked_backlog.yaml).
 
 > The current repository state is the **baseline** for all future work. Historical Phase 0 (Foundation and packaging) and Phase 1 (Headless deterministic core + MCP MVP) are complete and archived in `docs/history/`. Active phases below start from what is not yet finished.
 
@@ -74,7 +77,7 @@ Scope:
 - Query catalog: compiled snapshot-aware read contracts, column/relationship introspection, YAML specs, join-safety validation, CLI tooling; compiled and stored but not yet used at runtime
 
 **Remaining gaps**
-- the loop is not closed: the live activation path (`POST /v1/extensions/activate`) runs admission, the artifact check, the approval workflow, migrations and snapshot publication; nothing builds or signs a capsule, so production denies every activation and development needs `DIBASO_EXTENSION_DEV_MODE=1`; the authoring boundary, hermetic preview runner, promotion test gate, canary/quarantine controls and per-tenant snapshot service are tested libraries that this path does not call yet, and no agent authors an extension from a request (plan 195, phase C)
+- the loop is not closed: the live activation path (`POST /v1/extensions/activate`) runs admission, the artifact check, the approval workflow, migrations and snapshot publication; nothing builds or signs a capsule, so production denies every activation and development needs `DIBASO_EXTENSION_DEV_MODE=1`; the authoring boundary, hermetic preview runner, promotion test gate, canary/quarantine controls and per-tenant snapshot service are tested libraries that this path does not call yet, and no agent authors an extension from a request (open steps in `_devel/196_parked_backlog.yaml`, stage S3 of plan 213)
 - dynamic filter DSL is not complete
 - query-catalog adoption in remaining extensions
 
@@ -239,7 +242,7 @@ The first business domain built for real use instead of as a demo: one party and
 - optional AI street-alias proposals, each approved by a steward
 
 **Remaining**
-- move the domain out of `dibaso_examples` into a named domain package (plan 195, phase D)
+- move the domain out of `dibaso_examples` into a named domain package (item B1 of plan 195 in [_devel/196_parked_backlog.yaml](_devel/196_parked_backlog.yaml))
 - Germany against the licensed file, once it is bought (plan 196)
 
 **Change log**
@@ -248,7 +251,7 @@ The first business domain built for real use instead of as a demo: one party and
 ---
 
 ### Business content — E-Rechnung in & out
-**Status:** ⚪ Planned (second flagship, decided 2026-12-09)
+**Status:** 🟡 In progress (second flagship, decided 2026-12-09; the receipt of an XRechnung UBL invoice runs in the backend)
 **Plan:** [_devel/198_e_rechnung.yaml](_devel/198_e_rechnung.yaml)
 
 Receive, validate, archive and issue EN 16931 e-invoices (XRechnung, ZUGFeRD), with a DATEV export and bank statement matching, on top of the party data. The KoSIT validator is the gate; the format's legal changes up to 2035 exercise the upgrade gate of the loop.
@@ -280,7 +283,7 @@ Scope:
 
 ## Not scheduled
 
-Phases 3, 4, 6 and 7 are not scheduled (plan 195, 2026-12-09): no new platform subsystem starts before the north-star scenario is green. Their scope stays here as a record.
+Phases 3, 4, 6 and 7 are not scheduled (plan 195, 2026-12-09, carried by plan 213): no new platform subsystem starts unless a stage of plan 213, plan 211 or plan 212 needs it (plan 213, rule R8). Their scope stays here as a record.
 
 ### Phase 3 — Semantic Foundation  
 **Status:** ⚪ Not scheduled  

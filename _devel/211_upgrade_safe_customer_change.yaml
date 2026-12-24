@@ -1,0 +1,380 @@
+# 211 — No upgrade breaks a customer change
+#
+# Trigger: user 2026-12-23. The first priority of the product is the claim "No upgrade breaks a
+# customer change". The claim is the second half of the north star (README.md:11: "no change or
+# upgrade breaks production"). It was item L8 of plan 195, and nothing of it is built.
+#
+# Method: a read-only examination on main fa1650c. An AI agent read libs/dibaso_composition, the
+# example extensions, the migrations and the CI workflows, and the AI session read the references
+# again. No test and no stack ran. No code was changed. Two reviewers then examined the plan
+# (review_round_1). They found that an extension field has no data path and that the first draft of
+# step U6 removed a check. Facts F12 to F14 and decisions U_D8 to U_D11 are the result.
+#
+# This plan carries the facts, the user decisions and the design that the claim needs from
+# _devel/archive/197_business_proof_for_extensions.yaml. The rest of plan 197 is in plan 196.
+#
+# Change 2026-12-24: the parent plan is _devel/213_clerk_work_with_no_clerk.yaml, which replaces plan
+# 210. This plan builds condition C3 of the north star. Its content and its priority do not change.
+# Where this plan names plan 210, read plan 213.
+
+status: PROPOSED
+created: 2026-12-23
+serves: loop
+parent_plan: _devel/213_clerk_work_with_no_clerk.yaml
+related:
+  - _devel/196_parked_backlog.yaml
+  - _devel/208_optional_rust_accelerator.yaml
+  - _devel/archive/197_business_proof_for_extensions.yaml
+  - _devel/archive/195_mission_realignment.yaml
+
+summary: "The repository states that no upgrade breaks production. But the code has no platform version, no check of an extension against a platform version, and no step that runs after an upgrade. The example customer changes are also not separate from the base code, and a field that an extension adds has no path for its data. So today no test can show the claim. This plan builds the claim in 9 steps. The first steps are a test of the claim that fails today, a platform version, a data path for an extension field, and one example change that is fully separate. The next steps are a generated list of what an extension can refer to, a check of each reference, and a compatibility check of that list in CI. The last steps are the scenarios that the workflow engine runs, the database for the gate, the upgrade gate, and the required check. The gate decides with data. A reference that does not resolve blocks the upgrade. A scenario that passed on the old version and fails on the new version also blocks it."
+
+terms:
+  customer_change: "An extension in a bundle that a tenant has in the status ACTIVE. An activation row is for a bundle. The composition of a tenant is its set of ACTIVE bundle activations."
+  upgrade: "A deployment moves from platform version N to platform version N+1: new service images, the base migrations (alembic upgrade head), and new framework metadata."
+  breaks:
+    - "A reference of the extension does not resolve on N+1. A reference names a table, a column, an entity field, a UI anchor, an MCP tool field, a step purpose or an i18n key."
+    - "A scenario passes on N with the composition and fails on N+1 with the same composition."
+    - "A base migration of N+1 fails, because an object of the extension is in the database."
+  not_covered: "The data of a tenant (the gate uses an empty database, limit L1). Speed. A change that a tenant made outside an extension."
+
+measure:
+  scenario: "One test on the stack of CI, kept green. Version N has a composition with the reference customer change, and its scenarios pass."
+  case_blocked: "A candidate N+1 removes or renames a thing that the change refers to. The gate blocks the upgrade and names the extension, the reference and the reason."
+  case_passed: "A candidate N+1 changes the platform and keeps each thing that the change refers to. The gate passes, and the scenarios of the change pass on N+1."
+  rule_for_the_change: "The scenario of the reference change saves a value of its field and reads it again. It must fail on a composition that does not contain the change. Without this rule, a green gate proves nothing about the change."
+  reported: "The run time of the gate."
+
+facts:
+  F1_no_platform_version:
+    - "24 of the 25 pyproject.toml files state version 0.1.0 (for example apps/core_api/pyproject.toml:3). The root pyproject.toml has no [project] table and no version. The repository has 0 git tags."
+    - "The only __version__ is in libs/dibaso_workflows/src/dibaso_workflows/__init__.py:7. CURRENT_INTERPRETER_VERSION (replayer.py:22) applies to workflow runs only."
+    - "Each manifest states framework_version_range. The schema requires it (libs/dibaso_composition/schema/extension.manifest.schema.json:6 and :10), and the default is '>=0.10,<0.99' (manifest.py:123, models.py:64). All 4 example manifests state this value."
+    - "No code evaluates the field. Outside the schema, the 2 lines above, the manifests and the tests, no file names it. The version 0.1.0 does not satisfy '>=0.10'."
+    - "The dependencies between extensions are evaluated: resolve_dependencies (package_resolver.py:31-82) uses satisfies (version_range.py:73-77). So the function for a range check exists."
+  F2_no_step_after_an_upgrade:
+    - "The migrator runs 'alembic upgrade head' and then the demo seed (apps/core_api/Dockerfile:43-44). No code plans or tests the active extensions again after it."
+    - "docs/operations holds 2 files: gvisor_runsc_provisioning.md and migration_0007_rollout.md. There is no upgrade procedure."
+    - ".github/workflows/release.yml starts on a tag and builds an archive. It has no compatibility step."
+    - "No CI job tests an extension against an earlier or a later platform version."
+  F3_the_runtime_does_not_read_the_composition:
+    - "core-api loads a fixed list of 4 manifests at start (apps/core_api/src/core_api/main.py:73-78) and activates their i18n and UI artifacts (main.py:115-118). It does not read the activations of a tenant."
+    - "build_plan reads the packages and bundles from the disk at each call (activator.py:113-115). The default directory is examples/ (registry.py:14-22). The tables platform.extension_package and platform.extension_bundle (migration 0002) have no writer."
+    - "The database stores the bundle id, the bundle version, the plan and the snapshot of an activation. It does not store the package files. So a deployment can plan a bundle again only if its files are on the disk of the image."
+    - "platform.extension_snapshot has no tenant_id column. publish_snapshot changes is_active for a bundle_id with no tenant filter (snapshot.py:29-39)."
+    - "promote builds the plan again from the disk and does not compare it with the approved plan (workflow_steps.py:274-280)."
+    - "The composition API has 5 routes: /packages, /bundles, /bundles/{bundle_id}, /plan and /activate (api.py:40-113). No route stops an ACTIVE activation."
+  F4_the_example_changes_are_not_separate_from_the_base:
+    - "The screen code of the customer entity names the extension columns: _EXTENSION_COLUMNS = ('notes', 'linkedin_profile_url') (libs/dibaso_examples/src/dibaso_examples/_customer_sql.py:8, used at :81 and :250 and in the list and card code of the same file)."
+    - "The tables of 3 extensions are part of the base migration chain: revisions 20260226_0001 to 20260226_0003 follow 0008, and 0009 follows 20260226_0003 (apps/core_api/alembic/versions/0009_extension_artifact_ownership_ledger.py:18). Revision 0019 changes extension tables."
+    - "The notes UI diff has no 'action' key (examples/customer_notes_extension/ui). The overlay applies a patch only if its action is known, and it ignores each other patch (libs/dibaso_ui_runtime/src/dibaso_ui_runtime/ui_overlay.py:83-96). So the field on the screen comes from the base code, not from the extension."
+    - "The MCP diffs of the extensions are stored in the snapshot (activator.py:440). apps/mcp_server does not read them."
+  F5_no_code_finds_a_broken_reference:
+    - {reference: "SQL of an extension migration that names a base table", resolved: "Only when it runs at promote (migrator.py:126). A failure sets FAILED (activator.py:542-548).", found: "Only at the first activation. Nothing runs again after an upgrade."}
+    - {reference: "Metadata patch: entity_key, field_key, physical_table, physical_column", resolved: "Compared between extensions only: data_type, physical_table and nullable (conflict_detector.py:37-72). No code compares physical_column.", found: "Never."}
+    - {reference: "target_entities of the manifest", resolved: "Read (manifest.py:124), with no user.", found: "Never."}
+    - {reference: "UI diff: form, section, insert_after", resolved: "File check at start (runtime_loader.py:83-98). Applied for each request.", found: "Never. A target that does not exist is ignored (ui_overlay.py:84)."}
+    - {reference: "MCP diff: tool and field", resolved: "Compared between extensions (conflict_detector.py:81-104).", found: "Never."}
+    - {reference: "i18n keys and namespaces", resolved: "At the start of core-api (i18n_loader.py:100-138) and at plan time (activator.py:358-368).", found: "Yes."}
+    - {reference: "Purpose of a system step in a workflow definition", resolved: "When the step runs (executors/system_step.py:86-91). The compiler examines only task kinds and edges (compiler.py:59-145).", found: "Only at run time."}
+    - {reference: "CEL condition", resolved: "When the run reaches it (runtime.py:106-108, :162-168).", found: "Only at run time."}
+  F6_the_preview_and_the_test_gate_run_nothing:
+    - "The step hermetic_preview returns the value preview.passed of the run input (workflow_steps.py:203-223). The route sets this value to 'no hard conflicts' (api.py:163-167)."
+    - "HermeticPreviewRunner makes a schema and a tenant row and puts rows into mdm.party. It applies no migration and runs no scenario (preview/runner.py:15-108). Its only caller is tests/integration/test_hermetic_preview_runner.py."
+    - "STANDARD_TEST_SUITE (activator.py:61-80) names repository tests. The activation stores them as QUEUED rows (activator.py:371-399), and no code changes these rows."
+    - "execute_activation runs a suite only if the caller gives a suite_runner (activator.py:550). The live path gives none (workflow_steps.py:275-280)."
+    - "Admission counts the packages that declare a 'tests' artifact, not the entries of the file (activator.py:256-270, :300-301). EXT_TESTS_REQUIRED (admission/evaluator.py:98-101) passes if 1 package names a tests file, also if the file cannot be read. The file tests/generated_test_plan.json lists names and descriptions, with no command."
+    - "dibaso_testkit.suite_runner runs the command text of each manifest case as a subprocess (suite_runner/runner.py:45-73). No file in apps/ or libs/ imports it."
+  F7_the_word_scenario_has_3_meanings:
+    - "UI scenarios of an extension (tests/e2e_scenarios.json): a text that the page must show. A Playwright file runs them (apps/ui_shell/tests/e2e/extension-index.spec.ts:27-45), and no CI workflow runs that file."
+    - "ScenarioResult in preview/contract.py:11: a result that the caller gives to the preview."
+    - "The checks of tests/e2e/run_scenarios.py, which start only by hand (.github/workflows/e2e-scenarios.yml:6-7)."
+  F8_the_workflow_engine_has_the_parts:
+    - "A system_step calls a named handler from a registry (executors/system_step.py:39). Gateways and edges have CEL conditions over the run input and the output of each earlier node (scheduler.py:440). The history biz_run_event is append-only by convention: comments in migration 0004 say so, and no trigger and no grant enforce it."
+    - "The function that runs one claimed task is private to the job worker (apps/job_worker/src/job_worker/workflow_jobs.py:151). It calls each executor with run={} and context={} (line 161)."
+    - "A failed step fails the run (runtime.py:226). A condition that is not true leaves the nodes after it without a run, and the run ends COMPLETED. So the run status alone does not say that a scenario passed."
+    - "An extension cannot contain a workflow definition. The artifact kinds are in extension.manifest.schema.json:83-97, and none is a workflow."
+    - "Timer and subworkflow nodes are in the DSL (contracts/dsl.py:86, :94), and no code runs them (plan 196, B14)."
+    - "Each step purpose of today is registered with platform_only=True (apps/job_worker/src/job_worker/main.py:172, libs/dibaso_composition/src/dibaso_composition/workflow_steps.py:332). So a tenant definition can call no purpose today."
+  F9_extension_ddl_is_shared: "The example migrations change shared tables, for example ALTER TABLE mdm.customer_profile_ext ADD COLUMN (examples/customer_notes_extension/sql). A preview in the tenant database applies the DDL of a candidate before the approval."
+  F10_rules_for_extension_sql:
+    - "An extension can use the schema mdm and its own schema ext_<id>. The framework schemas are reserved (framework_objects.py:45-49)."
+    - "FRAMEWORK_OWNED_OBJECTS (framework_objects.py:3-43) lists no business table of mdm, so an extension can ALTER a base table of mdm (sql_classifier.py:103-119). Plan 196 B15 lists this."
+    - "The additive-only rules are in policy/extension_admission/admission.rego:38-104 and admission/evaluator.py:42-141. They apply to the SQL of an extension only."
+    - "No CI step installs opa. The parity test of the 2 rule sets skips without opa (tests/contracts/test_extension_admission_policy.py:189-190), so CI uses only the Python version (evaluator.py:157-160)."
+  F11_the_guard_in_the_other_direction_is_small: "One test stops a base migration that names an extension object: tests/unit/test_migration_separation.py looks for 3 words (line 10) and exempts a list of old files (lines 16-21). No rule stops a base migration that removes or renames a thing that an extension refers to."
+  F12_an_extension_field_has_no_data_path:
+    - "The entity runtime gets each entity schema, list view and card view from a plugin, which is code (libs/dibaso_ui_runtime/src/dibaso_ui_runtime/schema_provider.py:1, :9). The customer plugin has fixed SQL for its read and write paths (libs/dibaso_examples/src/dibaso_examples/_customer_sql.py)."
+    - "No run-time code of the UI reads a metadata patch of an extension. The readers are in dibaso_composition (conflict_detector.py, merger.py, ownership_ledger.py), extension_previews.py and the query introspection scan."
+    - "The UI overlay only adds the key of a field to a section of the card view (ui_overlay.py:57-64)."
+    - "So a field that an extension adds shows on the screen with no value, and no route saves it, unless the base code names its column (F4). .github/instructions/entity-ui-runtime.instructions.md:6 forbids generic runtime code in dibaso_examples."
+  F13_the_example_diffs_today:
+    - "The UI diff bank_account_detail of the bank extension has the action define_card (examples/customer_vendor_bank_accounts_extension/ui/bank_account_detail.ui.diff.json:4). The overlay knows only add_tab, add_section and add_field (ui_overlay.py:66)."
+    - "The 4 MCP diffs of the notes and LinkedIn extensions name the tools get_customer and update_customer (line 2 of each file). apps/mcp_server/public_catalog.json has 12 tools, and none has these names."
+    - "The 3 MCP diffs of the bank extension have the action new_tool. They define a tool. They do not refer to one."
+    - "The integration tests activate the bundle customer-master-data-pack, which contains the notes and LinkedIn extensions (tests/integration/test_extension_approval_e2e.py:31)."
+  F14_facts_for_the_gate:
+    - "The only code that stops a run because of a hard conflict is the preview value of the route (api.py:164, :166). activator.py:422 only stores the conflicts."
+    - "The roles dibaso_app and dibaso_worker cannot make a database: both are NOCREATEDB (infra/postgres/initdb/01_base.sql:23, :27). The worker role is BYPASSRLS and sets no tenant context (plan 196, B14)."
+    - "The service functions of the contact routes are in libs/dibaso_examples (master_data.py). libs/dibaso_party has text.py, scoring.py and organizations.py. Only apps/*/main.py can import dibaso_examples (.importlinter)."
+    - "The step extension.quarantine of the approval workflow is live (workflow_steps.py:296-300, examples/workflows/extension_approval.yaml:134-138). It sets the state that the run input gives, which is DENIED (api.py:168). The quarantine of an ACTIVE extension (lifecycle/machine.py:144) has no live caller."
+  not_measured:
+    - "How many references of the 4 example extensions do not resolve today. Step U3 measures it. F4 and F13 name at least 7 cases."
+    - "The run time of a gate run."
+    - "No stack and no test ran for this plan."
+
+carried_user_decisions:
+  source: "_devel/archive/197_business_proof_for_extensions.yaml, user 2026-12-09, and item L8 of _devel/archive/195_mission_realignment.yaml."
+  D0_no_extra_runner: "The workflow engine runs the scenarios. There is no runner beside it. If the engine is not sufficient, the question is Temporal (plan 130), not a second mechanism."
+  D1_known_failures: "A standard scenario that fails on the current composition and on the candidate does not block. It is listed, and a person approves it in a node of the extension-approval workflow. That node is in plan 196. The upgrade gate of this plan lists each known failure in its evidence."
+  D2_declared_decisions_and_D3_declared_proposals: "Approved as a design for scenarios with a human step or a model step. They are not necessary for the first proof of this plan, and they are in plan 196."
+  D4_engine_stays_native: "The engine stays native."
+  L8_block: "Before a platform upgrade, the extension scenarios of each tenant and the standard scenarios run on the new version. A new failure blocks the upgrade."
+  gate_rule_of_plan_197: "A scenario of an extension must pass on the candidate. For each new or changed extension, at least 1 scenario must not pass on the baseline. In other cases the result is 'the scenarios do not test the change'."
+  business_steps_of_plan_197: "A step calls the service function that a user request calls, with the tenant of the run and RLS, never as the database owner. apps/*/main.py registers the steps, because only main.py can import dibaso_examples."
+
+design:
+  platform_version: "One version for the platform, in the place that U_D1 selects, and a release tag repeats it. build_plan compares framework_version_range of each extension with it, with the function satisfies. A range that the version does not satisfy is a hard conflict and an admission fact, with the same result in admission.rego and in the Python evaluator."
+  data_path: "As decided in U_D8. With option a, the entity runtime reads and writes a field that an ACTIVE extension of the tenant declares in its metadata patch. The code is in libs/dibaso_ui_runtime, and the base screen code does not name the field."
+  surface:
+    what: "The list of the things that an extension can refer to. A script generates it from the platform, and the file is in the repository, so that a change of it shows in a diff."
+    content:
+      - "The tables and columns of the schemas that an extension can use (mdm), with their types."
+      - "The entity keys and field keys of the entity metadata."
+      - "The forms, sections and field anchors of the UI metadata."
+      - "The MCP tools and their input and output fields (apps/mcp_server/public_catalog.json)."
+      - "The purposes of the system steps that a tenant definition can call. Today this list is empty (F8). Step U5 adds the first purposes."
+    precedent: "The repository already has generated files with a check in CI: README_INDEX.md and AGENT_CHECKLIST_INDEX.md (.github/workflows/reusable-python-ci.yml:43-44)."
+  reference_check:
+    rule: "At plan time, each reference of an extension artifact must resolve in the surface (the rows of F5). A reference that does not resolve is a hard conflict with its own error code, and the conflict names the artifact file and the reference."
+    actions: "A UI diff with an action that the overlay does not know is also a conflict."
+    definitions: "An artifact that defines a new thing (the actions define_card and new_tool, F13) is a definition. It is not a reference, and it needs its own rule. Step U3 writes that rule after its measurement, and the owner approves it."
+    decides: "The check is a comparison of names and types, so it decides. It does not use a score."
+  surface_compatibility: "A CI step compares the surface of a change with the surface of the last release tag. An element that is removed or renamed, or that changes its type, fails the step. The step passes only if a deprecation list in the repository names the element and the version that removes it. This is the guard for the direction of F11."
+  scenario:
+    record: "A small declarative record with these keys: workflow (the slug of the definition that it runs), input, expect. The keys decisions and proposals are for later (plan 196)."
+    expect: "The run status, the nodes that the run must reach and must not reach, CEL conditions over the outputs of the nodes, or a failure at a named node with an error code. The CEL evaluator of the engine evaluates it over the history of the run (F8)."
+    business_steps: "As carried from plan 197. The steps of the party domain are in libs/dibaso_examples, where the service functions are (F14), and the main.py of the job worker registers them. A step sets the tenant of the run on its connection before it calls the service function. A step enforces what the route enforces."
+    execution: "The function that runs one claimed task moves from the job worker into dibaso_workflows (F8). The worker and the gate call the same function."
+    package: "A new manifest artifact 'scenarios' (additive): scenario records and definitions that contain only system_step and gateway nodes. Such a definition never goes into a tenant. The artifact e2e_scenarios stays the UI check. The platform owns the standard scenarios, and they are with their domain."
+    determinism: "No retry. A scenario that gives 2 results on the same composition is a defect of the scenario."
+  gate:
+    form: "As decided in U_D10. With option a, the gate is a platform workflow definition: each step of the procedure is a system_step, and the run history is the evidence. A command only starts the run and reads its result."
+    input: "A composition (the bundles with their versions and the manifest digests of their extensions) and 2 platform versions: N and the candidate N+1."
+    procedure:
+      - "0. Packages: the files of each bundle of the composition are available. An absent package blocks, with its own error code."
+      - "1. Version: each extension states a range that N+1 satisfies."
+      - "2. References: each reference resolves in the surface of N+1."
+      - "3. Database: a database that no tenant uses. It gets the base migrations of N, then the migrations of the composition, then the base migrations of N+1. A failure of a base migration of N+1 blocks."
+      - "4. Scenarios: the standard scenarios and the scenarios of the extensions run on N and on N+1, as decided in U_D11. Each scenario makes its own data with steps. There is no demo seed."
+      - "5. Result for a standard scenario: pass on N and fail on N+1 blocks. Fail on both is a known failure, and the evidence lists it (D1). Fail on N and pass on N+1 is recorded."
+      - "6. Result for a scenario of an extension: it must pass on N+1. A failure blocks, also if the scenario fails on N."
+    evidence: "For each scenario: the result on N and on N+1, the node that failed and its error code. For each reference that does not resolve: the extension, the file and the name. The gate states what it ran. It does not state that the upgrade is safe."
+    where_it_runs:
+      - "In CI of this repository, as a required check, for the example compositions: N is the last release tag, and N+1 is the change."
+      - "At a deployment, before the migrator: the gate reads the compositions of the tenants from the database (read only). The package files must be in the image or in a directory that the operator gives (F3)."
+    after_a_block: "The upgrade procedure states what the operator does: keep version N, get a version of the extension that passes, activate it on N through the approval workflow, and run the gate again. No route stops an ACTIVE activation today (F3), and the procedure states this gap."
+
+decisions:
+  U_D1_version_source:
+    question: "Where is the platform version, and what is the first number?"
+    options:
+      a: "The version of the package dibaso-common (libs/dibaso_common/pyproject.toml). The code reads it from the package metadata, and a release tag repeats it. The change needs a run of uv lock."
+      b: "A new key in the table [tool.dibaso] of the root pyproject.toml (line 78). The step must then prove that each service image contains this file."
+    first_number: "A number that satisfies the range of the 4 manifests, for example 0.10.0. With 0.1.0, the 4 manifests and the default in manifest.py:123 and models.py:64 change their range."
+    recommended: "a, with the first number 0.10.0. Each service installs dibaso-common, so the code can read the version in each image. No manifest changes."
+  U_D2_range_not_satisfied:
+    question: "What occurs if the platform version does not satisfy the range of an extension?"
+    options:
+      a: "A hard conflict: the plan is denied, and the gate blocks."
+      b: "A warning only."
+    recommended: "a. A warning that no person reads is the condition of today."
+  U_D3_reference_change:
+    question: "Which customer change is the reference for the claim?"
+    options:
+      a: "The notes extension, repaired: the base screen code does not name its column, its UI diff gets a valid action, and the field on the screen comes from the extension. Its table change stays in the base migration chain, because a revision is never changed."
+      b: "A new, small extension that adds 1 field to the customer entity, with its own migration that the base chain does not contain. The 3 old examples keep their code. Step U3 then decides each of their artifacts that does not resolve (F4, F13)."
+    recommended: "b. It gives a change that is separate in the code and in the database, and it changes no old revision. Its cost is 1 more example."
+  U_D4_database_path:
+    question: "Which database path does step 3 of the gate use?"
+    options:
+      a: "The real path: the base of N, then the composition, then the base of N+1. It needs the migrations of N, from the release tag."
+      b: "A new database at N+1, then the composition. It is faster and does not find a base migration that fails because of an extension object."
+    recommended: "a. Option b is the first form in step U7, before the first release tag exists. With option b, the third kind of 'breaks' has no test."
+  U_D5_what_blocks:
+    question: "A gate run finds a broken extension of 1 tenant. What does it block?"
+    options:
+      a: "The upgrade of the deployment (item L8 of plan 195)."
+      b: "Only that extension: the gate sets it to quarantine for the tenant, and the upgrade continues."
+    recommended: "a. Option b needs the quarantine of an ACTIVE extension (lifecycle/machine.py:144), which has no live caller today (F14). The cost of option a: 1 broken extension of 1 tenant stops the upgrade of each tenant (risk R6)."
+  U_D6_surface_removal:
+    question: "How can the platform remove a thing from the surface?"
+    options:
+      a: "Only through the deprecation list: the element stays for at least 1 release after the entry."
+      b: "Freely, while the platform version is below 1.0."
+    recommended: "a. With option b, the claim is not true before version 1.0."
+  U_D7_deployment_hook:
+    question: "How does the gate run at a deployment?"
+    options:
+      a: "The migrator image runs the gate before 'alembic upgrade head' and stops on a failure."
+      b: "A separate command that the operator runs. The upgrade procedure names it."
+    recommended: "a. A step that a person can forget does not support the claim."
+  U_D8_data_path:
+    question: "How does a field of an extension get its data (F12)?"
+    options:
+      a: "A generic data path in libs/dibaso_ui_runtime: the runtime reads and writes each field that an ACTIVE extension of the tenant declares in its metadata patch. This is a new mechanism of the entity runtime."
+      b: "No data path. The claim is then limited to what an extension can do today with no base code: i18n texts and the layout of a card. The reference change has no data, and the plan states this limit."
+    recommended: "a. A change with no data proves little, and each real customer change adds data. The cost: a new mechanism with RLS, the classification of the column for the AI data clearance, and its own review."
+  U_D9_gate_database:
+    question: "Who makes the database of the gate, and does the activation preview change in this plan?"
+    options:
+      a: "The job that runs the gate makes the database: the CI job, and the migrator at a deployment. No service role gets a new right. The step hermetic_preview of the approval workflow does not change in this plan. It stays in plan 196."
+      b: "As option a, and the step hermetic_preview also runs the scenarios in such a database. Then a service role or a new service must make a database, which is a security item. The step must continue to fail on a hard conflict (F14), and it needs the baseline of plan 197."
+    recommended: "a. The claim needs the upgrade gate. Option b changes the activation path, which the approval workflows use. It is not verified that the role of the migrator at a deployment can make a database, and step U6 examines it first."
+  U_D10_gate_is_a_workflow:
+    question: "The gate orders steps and records a decision. The invariant of AGENTS.md requires a dibaso_workflows definition for such a process. Which form does the gate get?"
+    options:
+      a: "A platform workflow definition. The engine runs it with the gate database as its store."
+      b: "A command with no engine. This needs an exception to the invariant, which only the owner can give."
+    recommended: "a. Step U7 examines first if the engine can run before the migrator of the live database. If it cannot, the session names the gap and comes back to the owner (docs/agents/skills/workflow_engine_pattern.md:8)."
+  U_D11_results_of_n:
+    question: "How does the gate get the scenario results of version N?"
+    options:
+      a: "The gate runs the scenarios with the code of N: the CI job gets the release tag N in a second directory with its own environment. At a deployment, the installed image is N."
+      b: "Each release stores its scenario results as a file, and the gate compares the results of N+1 with that file."
+    recommended: "a. Option b cannot give a result on N for a scenario that is new in N+1. The cost of option a is a second environment in the CI job."
+
+steps:
+  order: "U0 and U1 have no common file with step S1 of plan 208 and part A of plan 209. Plan 210, file_conflicts, lists the files that later steps have in common. U5 starts after step S0 of plan 208, because the results of the party steps depend on the contact normalizer."
+  U0_claim_test:
+    scope: "One integration test file for the 2 cases of 'measure'. The test fails today. Each part that is not built is a strict xfail with the step that builds it."
+    gate: "The test file runs in the integration job. Each xfail fails the job when its part starts to pass and the mark is still there."
+    depends_on: "The approval of this plan."
+  U1_platform_version:
+    scope:
+      - "As decided in U_D1 and U_D2: the version in 1 place, and the range check in build_plan."
+      - "The admission fact in admission.rego and in the Python evaluator, and the error codes in en.json and de.json."
+      - "The CI job that runs tests/contracts installs opa, so that the parity test runs (F10). This is part (a) of candidate C4 of plan 206, with its question Q4 (plan 210, batch 2)."
+    gate:
+      - "Unit tests: a range that the version satisfies, a range that it does not satisfy, and a manifest with no range."
+      - "The admission parity test runs in CI and does not skip."
+      - "An abuse case in tests/security/test_agent_authored_extension_abuse_cases.py (.github/instructions/extensions.instructions.md:17)."
+      - "The 4 example manifests plan as before."
+    files: "libs/dibaso_composition (activator.py, admission/), policy/extension_admission/admission.rego, the error catalogs, the version file of U_D1 with uv.lock, and .github/workflows/reusable-python-ci.yml."
+  U2_data_path_and_reference_change:
+    parts:
+      U2_1_examine: "Read how ExtensionUiRuntime, ExtensionI18nRuntime and the entity runtime are used for each request. State what a read for each tenant changes for the 4 examples, and what the data path of U_D8 must change. The result comes to the owner before code."
+      U2_2_composition_of_a_tenant: "core-api reads the active extensions of a tenant from the database for the UI and i18n artifacts, in place of the fixed list of main.py:73-78. Without this, the screen of a tenant does not show its composition (F3)."
+      U2_3_data_path: "As decided in U_D8. With option a: the mechanism in libs/dibaso_ui_runtime, with its seven answers written before code, because it changes how the entity runtime reads and writes."
+      U2_4_reference_change: "As decided in U_D3. With option b: a new example extension with a manifest, 1 migration in its own artifact, 1 metadata patch, 1 UI diff with a valid action, and i18n files. Its scenario record comes in step U5."
+    gate:
+      - "An integration test: a value of the field is saved through the route and read again, for a tenant that has the change ACTIVE."
+      - "The field is not in the card view of a tenant that does not have it, and a write of the field for that tenant is refused."
+      - "The base screen code does not name the field (a test reads the source)."
+    files: "examples/, apps/core_api/src/core_api/main.py, libs/dibaso_ui_runtime. Steps B2 and B3 of plan 209 also change main.py, so these steps do not run at the same time."
+  U3_surface_and_reference_check:
+    scope: "The script that generates the surface file, the file, and its check in CI. Then the reference check in build_plan for each row of F5 that has the result 'Never'."
+    measure_first:
+      - "Run the check on the 4 example extensions and list each reference that does not resolve. F4 and F13 name the cases that are known."
+      - "Each case gets 1 of 3 results, and the owner approves the list. Result 1: the example is repaired. Result 2: the artifact is removed from the example. Result 3: the case is in a list of exceptions that names the version that removes it."
+      - "The rule for an artifact that defines a new thing (design.reference_check.definitions) is part of this list."
+      - "The check becomes a hard conflict after the owner approves the list. The bundle customer-master-data-pack of the integration tests must then still plan with no hard conflict (F13)."
+    gate: "Unit tests for each reference kind: a reference that resolves and one that does not. The generated file has a check step like README_INDEX.md. tests/security gets 1 abuse case: an extension that refers to a thing outside the surface."
+    files: "scripts/, libs/dibaso_composition (activator.py, conflict_detector.py), libs/dibaso_ui_runtime/ui_overlay.py, the error catalogs, examples/, .github/workflows/reusable-python-ci.yml."
+  U4_surface_compatibility:
+    scope: "As decided in U_D6: the deprecation list, and the CI step that compares the surface with the last release tag. Before the first tag exists, the step compares with the merge base."
+    gate: "A test with 2 surface files: a removal fails, a removal with a deprecation entry passes, an addition passes."
+    depends_on: "U3."
+  U5_scenarios:
+    scope:
+      - "The schema of the scenario record, the manifest artifact 'scenarios', and its validation when the manifest is loaded."
+      - "The first business steps for party and address identity, in libs/dibaso_examples. They call the service functions that the routes call. The main.py of the job worker registers them."
+      - "The task function moves into dibaso_workflows, and 'expect' is evaluated. The standard scenarios of the party domain run against a database in the integration job."
+      - "The scenario record of the reference change (U2), which obeys measure.rule_for_the_change."
+      - "The surface and the reference check of U3 get the purposes of the new steps."
+    examine_first: "The worker role is BYPASSRLS and sets no tenant context (F14). State which connection a step uses, so that it runs with the tenant of the run and RLS. If the worker item of plan 196 (B14) is an obstacle, it joins this step."
+    gate: "The standard scenarios run in CI for each pull request. A scenario that reaches a node that 'expect' forbids fails. The scenario of the reference change fails on a composition without the change."
+    depends_on: "Step S0 of plan 208, and U2. The workflow-engine rules of .github/instructions/workflow-engine.instructions.md apply."
+    files: "libs/dibaso_workflows, apps/job_worker/src/job_worker (workflow_jobs.py, main.py), libs/dibaso_composition/schema, libs/dibaso_examples, examples/."
+  U6_database_for_the_gate:
+    scope: "As decided in U_D9. With option a: a function that makes a database that no tenant uses, applies the base migrations and the migrations of a composition, and removes the database after the run. The gate of U7 calls it. The step hermetic_preview does not change."
+    examine_first: "Which role the CI job and the migrator use, and if that role can make a database. A new right for a role is a decision for the owner, with a security review."
+    gate: "An integration test: the function makes the database for the composition with the reference change, the scenario of the change runs in it, and the database does not exist after the run."
+    depends_on: "U2 and U5."
+    files: "libs/dibaso_composition (preview/), tests/integration."
+  U7_upgrade_gate:
+    scope:
+      - "The procedure of design.gate with its evidence, in the form of U_D10."
+      - "In CI it runs for the example compositions. At a deployment it runs as decided in U_D7."
+      - "docs/operations gets the upgrade procedure, with the place of the package files and the procedure after a block (design.gate.after_a_block)."
+    first_form: "Before the first release tag: the database path of U_D4 option b, and the merge base as N."
+    first_release_tag: "The real path needs a release tag. The owner makes the first tag, or approves in the message of that day that a session pushes it. The GitHub authorization of AGENTS.md does not include tags."
+    gate: "The test of U0 passes with no xfail for case_blocked and case_passed."
+    depends_on: "U1, U3, U6."
+    files: "libs/dibaso_composition, apps/core_api/Dockerfile (the migrator command, with U_D7 option a), docs/operations, .github/workflows."
+  U8_required_check:
+    scope: "The gate is a required check of the main ruleset. README.md states that the upgrade half of the north star runs, with its limits."
+    note: "A new required check changes the ruleset of the repository. That needs the approval of the owner in the message of that day (AGENTS.md, GitHub authorization)."
+    depends_on: "U7."
+
+seven_answers:
+  defect_proven: "Yes. README.md:11 states that no upgrade breaks production, and no code supports it (F1, F2). One real case is in main today: the UI diff of the notes extension has no effect, and no check reports it (F4, F5). The field shows only because the base code names it."
+  who_is_harmed: "A tenant whose extension field, tool field or step stops after an upgrade, and the operator who finds it from a user report. Also a partner who sells a customer change and cannot test it against the next platform version."
+  what_does_the_fix_move:
+    new_code: "A version, a data path for extension fields, a surface file with its script, checks in build_plan, a scenario mechanism in the engine, a gate, and 3 CI steps (opa, the surface check, the gate)."
+    existing_behaviour:
+      - {item: "build_plan for the 4 example extensions", change: "A reference that does not resolve becomes a hard conflict.", class: "unknown until step U3 measures the 4 examples. At least 7 cases are known (F4, F13), in 3 of the 4 examples."}
+      - {item: "The 3 old example extensions", change: "Step U3 repairs an artifact, removes it, or puts it into the list of exceptions.", class: "unknown until the owner approves the list of U3"}
+      - {item: "The UI and i18n artifacts that core-api loads", change: "They come from the active extensions of the tenant, not from a fixed list.", class: "unknown until part U2_1 states the effect on the 4 examples"}
+      - {item: "Read and write of an entity record", change: "With U_D8 option a, the runtime also reads and writes the fields of ACTIVE extensions.", class: "unknown until part U2_3 has its seven answers"}
+      - {item: "Task execution of the job worker", change: "The same function, moved into dibaso_workflows.", class: "right, if the engine tests pass with no change"}
+      - {item: "A base change that removes a surface element", change: "The CI step fails.", class: "right"}
+      - {item: "The step hermetic_preview and the hard-conflict stop", change: "No change with U_D9 option a.", class: "right"}
+  adds_a_wrong_tie: "The risk is a gate that passes for a change that is broken. The reference check compares names and types that the data states. The scenarios prove only what they contain, so the scenario of a change must fail without the change. The evidence lists what ran, and the gate does not state that an upgrade is safe. A scenario that the author of an extension wrote is evidence, not the decision of admission."
+  fix_of_a_fix: "No. It replaces item L8 of plan 195 and the parts P1, P2 and P3 of plan 197, which were not built. The activation gate of plan 197 P5 stays in plan 196 with U_D9 option a."
+  worth_it: "The owner made it the first priority on 2026-12-23. The cost is 9 steps in 6 packages, 1 new mechanism in the entity runtime, 1 new generated file that each change of the surface must update, and 3 more CI steps."
+  proven_for_every_case: "No. The gate covers the reference kinds of F5 and the scenarios that exist. It does not cover the data of a tenant (L1), a CEL condition that names an output field that changed, or the behaviour that no scenario tests. The evidence states these limits."
+
+limits:
+  L1: "The database of the gate has no tenant data and no tenant settings. The gate proves the behaviour of a composition, not of the data of a tenant."
+  L2: "The full run must stay in minutes. Scenario selection by domain is not designed here."
+  L3: "A scenario cannot pass a human_form or ai_step node before the declared decisions and proposals of plan 197 are built (plan 196). A scenario cannot pass an agent_tool or robot_call node, and no plan designs that."
+  L4: "The first proof uses 1 domain (party and address identity) and 1 reference change."
+  L5: "At a deployment, the gate needs the package files of each bundle and a role that can make a database. An absent package blocks the upgrade."
+  L6: "With U_D9 option a, an activation still gets no scenario run. The gate proves an upgrade, not an activation."
+
+risks:
+  R1_examples_fail_the_new_check: "Step U3 finds references of the old examples that do not resolve. The step lists the cases, and the owner approves the result of each case before the check is a hard conflict."
+  R2_surface_too_small_or_too_large: "A surface that is too small denies valid extensions. A surface that is too large makes each base change a change that breaks an extension. The first surface holds only what the 4 examples and the reference change use."
+  R3_two_versions_in_ci: "The real database path and the scenario run on N need the code and the migrations of the release tag in the CI job. Before the first tag, the gate uses the first form of U7."
+  R4_runtime_for_each_tenant: "The read of the composition for each tenant and the data path (U2) change how core-api loads artifacts and how the entity runtime reads and writes. This is the largest part of the plan, and part U2_1 can show that it needs its own plan."
+  R5_engine_change: "The move of the task function (U5) changes the workflow engine, which the approval workflows use. The engine tests are the guard."
+  R6_one_tenant_blocks_all: "With U_D5 option a and U_D7 option a, 1 broken extension of 1 tenant stops the upgrade of the deployment, and no route stops an ACTIVE activation (F3). The operator must keep version N until a version of the extension passes."
+  R7_ci_time: "The plan adds a scenario run for each pull request and 3 CI steps. The run time is not measured."
+
+later_in_plan_196:
+  - "Role-based assignee (plan 197 P0), declared decisions (P4), declared proposals (P6), and the admission rule that an extension must contain a scenario (P7)."
+  - "The activation gate of plan 197 P5: the step hermetic_preview runs the scenarios for the active composition and for the candidate, with the review node for known failures."
+  - "The removal of STANDARD_TEST_SUITE, the QUEUED test-run rows and the standard_suite manifests (F6)."
+  - "The scenarios of other domains."
+  - "A route that stops an ACTIVE activation, and the quarantine of an ACTIVE extension (R6)."
+
+review_round_1:
+  date: 2026-12-23
+  reviewers: "1 claims reviewer and 1 catch-all reviewer, with the plan files and the objective only. They read the code and ran no test."
+  applied:
+    - "An extension field has no data path, and the gate of U2 passed without one. New: F12, U_D8, measure.rule_for_the_change, the parts and the gate of U2."
+    - "The first draft of U6 replaced the only code that stops a run on a hard conflict, and no role can make a database. New: F14, U_D9. With option a, U6 does not change the activation path."
+    - "The gate was 'a command'. New: U_D10 and design.gate.form."
+    - "The gate did not say how the code of N runs, let each scenario that fails on both versions pass, and had no step for the release tag. New: U_D11, procedure steps 5 and 6, U7.first_release_tag."
+    - "The gate at a deployment had no source for the packages and no procedure after a block. New: F3 (2 lines), procedure step 0, design.gate.after_a_block, L5, R6."
+    - "U1 changes admission.rego, and its parity test skips in CI. New: F10, the opa step and the abuse case of U1."
+    - "The root pyproject.toml has no version. New: F1, U_D1."
+    - "The old examples have at least 7 artifacts that do not resolve, and U_D3 option b said that they do not change. New: F13, U3.measure_first, the answers to question 3."
+    - "The party steps had no permitted place, and the RLS sentence was not true for the worker. New: F14, design.scenario.business_steps, U5.examine_first."
+    - "U2 made a scenario record before its schema. The record is now in U5, and U6 depends on U2."
+    - "Wrong or imprecise statements: the EXT_TESTS_REQUIRED rule (F6), the quarantine code (U_D5), the carried decision D1, limit L3, and 6 line references."
+  rejected: "None."
+  open:
+    - "No review round examined these corrections."
+    - "The design of the data path (U_D8 option a) is not written. Part U2_1 examines it, and part U2_3 writes its seven answers."

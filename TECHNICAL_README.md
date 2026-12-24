@@ -9,7 +9,7 @@ This document describes **what is built, how the subsystems fit together, and th
 
 ## North Star
 
-The north star, its measure and the current status are defined in [README.md](README.md#north-star). This section describes the technical path it requires.
+The north star, its measure and the current status are defined in [README.md](README.md#north-star). This section describes the technical path of one of its conditions: a plain-language change request becomes a live extension.
 
 Agent output is treated as untrusted input until deterministic platform services prove otherwise. The target path is:
 

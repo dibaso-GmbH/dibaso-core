@@ -26,8 +26,9 @@ The sections below describe each component as built. The only live entry,
 | 5a. Approval pipeline | Yes. |
 | 6. Per-tenant snapshot consistency | No. `SnapshotService` has no caller. |
 
-Closing these gaps is phase C of
-[_devel/195_mission_realignment.yaml](../../_devel/195_mission_realignment.yaml).
+The open steps for these gaps are the items L0, L1 and L3 to L7 of plan 195 in
+[_devel/196_parked_backlog.yaml](../../_devel/196_parked_backlog.yaml), and L2 as step U5 of
+[_devel/211_upgrade_safe_customer_change.yaml](../../_devel/211_upgrade_safe_customer_change.yaml).
 
 ## Pipeline overview
 
@@ -72,7 +73,7 @@ in the manifest under `catalog_metadata.columns` with `table_fqn`,
 `CONFIDENTIAL`, `FINANCIAL_SENSITIVE` or `HR_SENSITIVE`). A column without one
 is denied with `EXT_COLUMN_CLASSIFICATION_REQUIRED`, which names it. The
 classification says what the data is; what an AI model may read of it follows
-from it ([plan 199](../../_devel/199_ai_data_clearance.yaml)).
+from it ([plan 199](../../_devel/archive/199_ai_data_clearance.yaml)).
 
 ### 3. Hermetic preview (`dibaso_composition.preview`)
 

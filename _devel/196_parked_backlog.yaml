@@ -3,8 +3,10 @@
 # Work found during plan 193 (waves 0-3, B14-B16) and the open rest of older plans, parked on 2026-12-09
 # so that plan 192 P5 can go ahead. Nothing here is scheduled. Pick an item, write its own plan (or phase),
 # get approval, then do it. Items that live in another plan are pointers, not copies.
-# Since 2026-12-09 the order of work is plan 195 `priorities`; an item here is pulled only when
-# that list names it or when it blocks a listed item.
+# Since 2026-12-24 the order of work is _devel/213_clerk_work_with_no_clerk.yaml. It replaced
+# _devel/archive/210_priorities_upgrade_safe.yaml of 2026-12-23. An item here returns only when plan
+# 213 names it or when it blocks an item of that plan (archived_2026_12_23 and named_by_plan_213, at
+# the end).
 
 status: OPEN
 created: 2026-12-09
@@ -113,3 +115,140 @@ items:
     plan_180: "O1 Enterprise Core emulation; O3 raw toLocale* dates in workflows page and ApprovalDrawer. C, D and O2 are part of plan 195 C5."
     plan_130: "Grafana dashboards and runbook for stuck tasks; signal/submit/state routes; in-flight run migration V1 -> V2; workflow SQL on SQLAlchemy Core. The execution loop moves with plan 197 P3."
     e2e_specs: "_devel/070 and 080 are the data of tests/e2e/run_scenarios.py, not plans: move them to tests/e2e/ with plan 195 C6."
+
+  process_mining_2026_12_23:
+    source: "An analysis of process mining and of its fit for this repository by an AI session on 2026-12-23, with 3 reviewers (plan 213, findings_of_the_process_mining_analysis). The facts were read on main fa1650c. Paths with no directory are in libs/dibaso_workflows/src/dibaso_workflows/."
+    open:
+      replay_after_a_human_approval: "Read, and confirmed by a reviewer with a call in memory. NativeReplayer.replay skips each event with no node_key (replayer.py:109), and the approval events have none (control.py:210-221). So it reports the node after a human approval as a divergence for a correct run. The event types TASK_SUBMITTED and TASK_REJECTED are not in its table (replayer.py:32-46), and the second pass of a loop also diverges. libs/dibaso_workflows/README.md:49 states that runs can be replayed. No production code calls the replay, so no user gets a wrong result today. This item comes before the item replay_of_open_runs."
+      readme_replay_example: "libs/dibaso_workflows/README.md:187 and examples/workflows/README.md:199 show NativeReplayer(compiled).replay(events). This call raises TypeError. The code has NativeReplayer().replay(compiled, events) (replayer.py:92-96)."
+      event_gaps: "The start of a task writes no event (scheduler.py:61-83). The events TASK_FAILED, TASK_TIMED_OUT, TASK_WAITING_*, TASK_SUBMITTED and the approval events have a task_id and no node_key (apps/job_worker/src/job_worker/workflow_jobs.py:175-184, :214-223, control.py:210-221, :296-306). The table biz_task_instance holds the node, so the measure of plan 213 reads that table. No user gets a wrong result."
+    parked:
+      replay_of_open_runs: {what: "Before an upgrade, the deployment command replays each open run with the code of the new version.", when_pulled: "A change of runtime.py or compiler.py when a tenant can have open runs."}
+      ocel_export: {what: "An export of workflow.biz_run_event, audit.event_log and einvoice.event in the open format OCEL 2.0.", when_pulled: "A tenant or a partner asks for an analysis with an external tool. A decision on a common object key comes first."}
+
+archived_2026_12_23:
+  source: "User 2026-12-23: the old plans can go to the archive, and new plans replace them. Plan 210 replaced plan 195, and 11 plans moved to _devel/archive/. This section holds their open items, so that no known item is lost. On 2026-12-24, _devel/213_clerk_work_with_no_clerk.yaml replaced plan 210, and plan 198 moved back to _devel/."
+  labels: "The labels L0 to L8, B1, B2 and M1 to M4 in the items above refer to the archived plan 195. _devel/archive/210_priorities_upgrade_safe.yaml, changes_against_plan_195, states where each label went on 2026-12-23. Plan 213, changes_against_plan_210, states what changed after that. The labels C0 to C6 are the phases of plan 195: C0 = L0, C1 = L1, C2 = L6, C3 = plan 197 (L2 and L5), C4 = L3, C5 = L4, C6 = L7."
+  rule: "Nothing here is scheduled. An item returns with its own plan and approval. 'waits_for' names the step of plan 208, 209, 211 or 212 that changes the same files or that the item needs."
+  plans:
+    plan_195:
+      path: "_devel/archive/195_mission_realignment.yaml"
+      state: "IN_PROGRESS when archived. Plan 210 replaced it on 2026-12-23, and plan 213 replaced plan 210 on 2026-12-24."
+      open:
+        - "L0, the request-to-live case as a test that fails: a request in plain language becomes a live extension, and a harmful request is denied. The upgrade case is step U0 of plan 211."
+        - "L1: the step hermetic_preview runs the scenarios in a disposable database. With decision U_D9 option a of plan 211, that plan builds only the database function for the upgrade gate."
+        - "L3: an API and an MCP tool that submit an extension draft, and a small reference author through AIRuntimeService. Before it: the agent_tool item of B14 above."
+        - "L4: the request entry and the gate trail in the UI. It includes plan 203."
+        - "L5: plan 197 P0 and P4. P5 is step U7 of plan 211 for the upgrade, and it stays here for the activation (plan_197)."
+        - "L6: build, sign and verify the capsule, so that a production activation can pass."
+        - "L7: the request-to-live scenario as a required check, the move of _devel/070 and 080 to tests/e2e (e2e_specs above), and then plan 197 P6 and P7."
+        - "B1: the rest of the move of party and address identity out of dibaso_examples. The contact normalizer is in libs/dibaso_examples/src/dibaso_examples/rust_hooks.py."
+        - "M1: engine correctness (B14 above). It also holds an item that B14 does not list: migration 0004 drops the tables workflow.hitl_request and report_job, and the MCP server and example routes still name them. Plan 195 found this in the code and did not verify it."
+        - "M2: backup and restore with a restore test, the production Keycloak profile, tenant administration, and the retention of audit.event_log. The upgrade procedure is in step U7 of plan 211."
+        - "M3: scripts/check_devel_plans.py requires 'serves' on new plans."
+      waits_for: "L4: part A of plan 209. B1: step S0 of plan 208. L3 and L5: step U5 of plan 211, which moves the task function of the job worker."
+    plan_197:
+      path: "_devel/archive/197_business_proof_for_extensions.yaml"
+      state: "OPEN when archived. Nothing of it was built in this plan. The decider half of P0 exists as an opt-in from plan 199 C2c (libs/dibaso_workflows/src/dibaso_workflows/control.py:143)."
+      moved_to_plan_211: "P1 (scenario contract), P2 (business steps for party) and P3 (the engine runs scenarios) are step U5. P5 (the differential gate) is in plan 211 only for the upgrade: steps U6 and U7. Plan 211 carries the user decisions D0 to D4, the gate rule and the facts."
+      open:
+        - "P0: the role of the assignee is enforced for each human task, as a general rule in place of the opt-in (user decision D5: before P4)."
+        - "P4: declared decisions for human_form nodes in a scenario."
+        - "P6: declared proposals for model steps in a scenario."
+        - "P7: admission requires a scenario for an extension."
+        - "P5 for the activation: the step hermetic_preview builds the active composition and the candidate, runs the scenarios in both, and applies the gate rule. With it: the review node for known failures in the extension-approval workflow (user decision D1)."
+        - "The removal of STANDARD_TEST_SUITE, the QUEUED test-run rows and the standard_suite manifests of the extensions, which was part of P5."
+      waits_for: "Step U5 of plan 211."
+    plan_198:
+      path: "_devel/198_e_rechnung.yaml"
+      state: "OPEN. Archived on 2026-12-23, and active again on 2026-12-24 as the first clerk process of plan 213 (stage S1). E0a (format layer), E0b (KoSIT validator image) and E1a (XRechnung UBL receipt, archive, validation, supplier match, review in the backend) have a recorded result."
+      open:
+        - "E1b: the reader for CII and ZUGFeRD / Factur-X. E1c: the review screen and the messages in the UI."
+        - "E2: order to invoice, and issue. E3: the DATEV export. E4: the import of bank statements and the match with open invoices."
+        - "The pilot with real invoices. Plan 210 stopped it on 2026-12-23. Plan 213 asks the owner for it again (decision G_D5), with its prerequisites (stage S1)."
+        - "Later in that plan: an inbound mailbox (IMAP), when the e-mail integration exists."
+        - "R1 above (supplier match without VAT ID) was tied to this plan."
+      waits_for: "E1c: part A of plan 209, because it adds a review screen, and then plans 197 P0 and 203 P1 and P2 (plan 213, stage S1). The upload route exists from E1a (libs/dibaso_einvoice/src/dibaso_einvoice/inbound.py). An upload from the UI goes through the proxy, which limits a request body to 512K today and after plan 209 (step A5)."
+    plan_199:
+      path: "_devel/archive/199_ai_data_clearance.yaml"
+      state: "OPEN when archived. C0, C1a, C1b, C2a, C2b, C2c and C3a have a recorded result."
+      open:
+        - "C2d (cost of the clearance on the request path, pointer in clearance_cost_2026_12_14 above) and C2e (release scope for free-text columns)."
+        - "C3b (the labels of the manifest reach the clearance and the approver) and C3c (the digest). C3b has a part result of 2026-12-10 (four_columns_result)."
+        - "C4 (tokens), C5 (exposure ladder), C6 (development data), C7 (audience), C8 (egress), C9 (local and external models) and C10 (outbound record)."
+      decision_for_the_user: "R2 above is still open. Plan 213 lists it (decisions_for_the_owner.open_from_plan_196): the open phases are not scheduled, unless the user names phases that return."
+      waits_for: "C3b: step U3 of plan 211, which also reads the manifest in build_plan. C6: step U5 of plan 211, which builds the business steps."
+    plan_200:
+      path: "_devel/archive/200_party_matching_and_self_approval.yaml"
+      state: "DONE when archived."
+      open: "Nothing from the plan. R1 above (name and address give at most REVIEW) is the open item for the supplier match."
+    plan_202:
+      path: "_devel/archive/202_order_entry_core.yaml"
+      state: "PROPOSED when archived. Not approved, and nothing was built."
+      open: "The 4 slices (S1 read side, S2 order and acceptance, S3 delivery, S4 invoice) and the open questions Q1 to Q9. The archived file holds the research and the concept."
+      waits_for: "Its screens: part A of plan 209. S4: plan 198 E2."
+    plan_203:
+      path: "_devel/archive/203_workflow_task_view.yaml"
+      state: "PROPOSED when archived. The user decided D1 and D2 on 2026-12-14."
+      open: "P1 (task list and task page), P2 (declared form fields), P3 (extension facts, plan 199 C3b). Not in the scope of that plan, and asked for by the user: a help button that asks the local assistant about a task, after the task page exists."
+      waits_for: "Part A of plan 209, because it adds UI pages. Plan 197 P0 comes before P1 (decision D2)."
+    plan_204:
+      path: "_devel/archive/204_secrets_out_of_plaintext.yaml"
+      state: "PROPOSED when archived. The user decided D1 on 2026-12-14. Q2 (the credential fields of settings.toml.example) is open."
+      open: "P1 (compose files and templates) and P2 (documents)."
+      waits_for: "Step A5 of plan 209, which changes the compose files. Plan 209 decision D2 option b adds a client secret, and step B1 of plan 209 puts a placeholder for it into the realm export. It is not verified that Keycloak replaces the placeholder. Step B0 of plan 209 records it, and decision D1 of plan 204 is the rule for the secret."
+    plan_205:
+      path: "_devel/archive/205_rootless_docker.yaml"
+      state: "PROPOSED when archived. The user decided D1, D2 and D3 on 2026-12-15. Q5 (the package source) is open."
+      open: "P1 is a host setup that a person does with sudo. It discards the development data. P2 measures the stack on the rootless daemon. P3 changes only the repository files that P2 proves broken. P4 is the step of a person that closes the rootful access. P5 is the wrap-up. The switch of runsc waits for the condition of trigger_for_C."
+      waits_for: "Not during a measurement of plan 208 (step S4) or a proof of plan 209 (B0, A7, B7), because P1 changes the Docker daemon of the machine."
+    plan_206:
+      path: "_devel/archive/206_gvisor_practices.yaml"
+      state: "IN_PROGRESS when archived. C1 is done: AGENTS.md hard rule 7 and section 7."
+      open:
+        - "P3: the measurement of rule 7 on the first 10 pull requests under it. The limit: if fewer than 3 of the 10 get a fixed finding above Nit, propose a smaller rule."
+        - "C2: SECURITY.md, and private vulnerability reporting (Q2 open)."
+        - "C3: fail-loud security defaults, one file for each commit (Q3 open)."
+        - "C4: enforce the synced files. Its part (a) installs opa in a CI job, so that the Rego parity test runs. Part (a) joins step U1 of plan 211, with question Q4 in batch 2 of plan 213. Q4 has 3 options: (i) run the parity test in CI and keep both rule sets, (ii) remove the Rego copy, (iii) install opa in the images."
+        - "Q5 is open: measure the call sites that run on the BYPASSRLS worker connection, to decide later if they get a mark."
+      waits_for: "C3 changes the defaults of the proxy and auth settings: after part B of plan 209. C4 changes the applyTo lines and the rule table: after step S7 of plan 208."
+    plan_207:
+      path: "_devel/archive/207_dependabot_majors_merge.yaml"
+      state: "DONE when archived."
+      open: "The items of P207 above. Plan 209 step A0 does the Playwright item. Plan 212 names the Node 22 item. One more item from that plan: orjson 3.13.0 (uv.lock) has 4 GitHub advisories of December 2026 for versions up to 3.13.0, and PyPI had no newer release when the plan was written."
+  review_round_1:
+    date: 2026-12-23
+    reviewers: "1 claims reviewer and 1 catch-all reviewer for the plan set of plan 210."
+    applied:
+      - "Items that this section did not hold: the tables of plan 195 M1, and the activation gate and the removal of the test suite rows of plan 197 P5."
+      - "Also: the IMAP item of plan 198, the help button of plan 203, P3 to P5 of plan 205, Q4 and Q5 of plan 206, and the orjson item of plan 207."
+      - "Corrected: the labels C0 to C6, the state of plan 197, the secret sentence of plan 204, and the upload sentence of plan 198."
+    open: "No review round examined these corrections."
+
+named_by_plan_213:
+  source: "_devel/213_clerk_work_with_no_clerk.yaml, 2026-12-24. The plan names these items for its stages. Each item returns with its own plan and approval."
+  stage_S1:
+    - "review_2026_12_10 R1 (supplier match). The owner first counts the moved cases on a real supplier register."
+    - "Plan 197 P0 (the role of the assignee). It waits for step U5 of plan 211 (plan_197.waits_for above). Then plan 203 P1 and P2, which also wait for part A of plan 209."
+    - "Plan 195 M2 (backup and restore with a restore test, and the production Keycloak profile) and Q13 (retention of audit.event_log), before the pilot holds real data."
+    - "The role accounts_payable in the realm export, before the pilot. The export has 4 roles, and this role is not one of them (infra/keycloak/realm-export/dibaso-realm.json)."
+    - "A scenario for the path of a clean e-invoice, after step U5 of plan 211. The gate of plan 211 uses only the party domain (plan 211, limit L4), so no gate covers the e-invoice process. The validate step calls the KoSIT service (libs/dibaso_einvoice/src/dibaso_einvoice/inbound.py:153-164), and plan 211 gives the gate a database only. So the scenario needs the validator service in the gate. Not designed."
+    - "A run of einvoice-inbound that fails on a validator error. The validate node has no retry policy (examples/workflows/einvoice_inbound.yaml:25-30, libs/dibaso_workflows/src/dibaso_workflows/scheduler.py:169-174). A second upload returns the failed run (libs/dibaso_workflows/src/dibaso_workflows/launcher.py:75-91). It starts again only when a person calls the retry route or the rewind route. A text search finds no call of the retry route in apps/ui_shell/src, and no test runs a step after a rewind. Read, not run. Before the pilot."
+    - "A count of the files that the receipt refuses, for each error code. The receipt refuses a file before it makes a document or a run (libs/dibaso_einvoice/src/dibaso_einvoice/inbound.py:42), and no table holds the refusal. Not designed."
+    - "An import of a supplier register. Only the review of an e-invoice makes an organization (libs/dibaso_einvoice/src/dibaso_einvoice/inbound.py:198). With no import, the first invoice of each supplier goes to a person."
+  stage_S2:
+    - "B14: agent_tool on the database path, and timer and subworkflow nodes. No decision is open for external_call: the compiler rejects it (libs/dibaso_workflows/src/dibaso_workflows/compiler.py:35-43, :73-84)."
+    - "A clearance record for agent_tool, which calls the model and writes none (libs/dibaso_workflows/src/dibaso_workflows/executors/agent_tool.py:155). With it: plan 199 C8."
+    - "The demo routes chat and stream of agent-api call a model and write no clearance record (apps/agent_api/src/agent_api/ai_runtime_demo.py:74-102). With it: a check that each module that calls a model writes a record (measure M5 of plan 213). No harm is proven for a user."
+    - "Plan 197 P4 and P6."
+    - "The design of a scenario that passes an agent_tool or robot_call node. No plan designs it (plan 211, limit L3)."
+  stage_S3: "L0, L3, L4, L6 and L7. Plan 197 P5 for the activation, and P7."
+  stage_S4: "Plan 202, slices S1 to S3. Slice S4 of plan 202 is phase E2 of plan 198."
+  measures: "A record of a later correction of a gate result, so that measure M2 of plan 213 becomes a number. Not designed."
+  documents:
+    - "README.md, 'Where we are': the line 'policy-as-code admission (OPA/Rego)'. The code uses OPA only if the binary is on PATH, and in other cases the Python evaluator (libs/dibaso_composition/src/dibaso_composition/admission/evaluator.py:15-17, :157-160)."
+  named_by_plan_211_and_absent_here:
+    source: "A reviewer of plan 213, 2026-12-24. Plan 211, later_in_plan_196, names these 2 items, and this file did not hold them."
+    items:
+      - "The scenarios of the domains other than party and address identity. The first is the e-invoice scenario of stage_S1 above."
+      - "A route that stops an ACTIVE activation, and the quarantine of an ACTIVE extension (plan 211, risk R6)."

@@ -1,0 +1,368 @@
+# 209 — The UI becomes static files, and it gets a login
+#
+# Trigger: user 2026-12-21. The Svelte UI stays, but its deployment must change: no Node.js server in
+# production. The user selected a cookie session in core-api for the login.
+#
+# Method: a read-only examination by an AI session on main fa1650c. The session read the UI server
+# code, the API token check, the Keycloak realm export, the compose files and the UI gates. Two
+# reviewers then examined the plan (review_round_1). No stack was started, no image was built for this
+# plan, and no rendered DOM was observed. Each statement about Keycloak or Caddy behaviour comes from
+# the code and the configuration, not from a run.
+#
+# Change 2026-12-23: the owner decided that this plan is fundamental and has the top priority
+# (_devel/archive/210_priorities_upgrade_safe.yaml). Step B0 now starts at the same time as part A
+# (changes_2026_12_23).
+#
+# Change 2026-12-24: the parent plan is _devel/213_clerk_work_with_no_clerk.yaml, which replaces plan
+# 210. The content and the priority of this plan do not change. Where this plan names plan 210, read
+# plan 213.
+
+status: IN_PROGRESS
+approved_2026_12_24: "Owner, batch 1 of plan 213: the plan, with the recommended options D1 a, D2 b if the placeholder works and a in other cases, D3 b, D4 a, D5 a, D6 a and D7 a. Part A and step B0 start in wave 1 (_devel/213_clerk_work_with_no_clerk.yaml, sequence). On the same day the owner approved the wave-1 branches of plan 213, in which step A0 is its own pull request before steps A1 to A7. So part A has 2 pull requests, and option D6 a otherwise stays."
+created: 2026-12-21
+serves: maintenance
+parent_plan: _devel/213_clerk_work_with_no_clerk.yaml
+related:
+  - _devel/208_optional_rust_accelerator.yaml
+  - _devel/archive/204_secrets_out_of_plaintext.yaml
+  - _devel/196_parked_backlog.yaml
+
+summary: "Today a Node.js server renders the UI and copies each API call to core-api. The UI has no login: each stack in the repository runs it with DIBASO_AUTH_MODE=dev. This plan has two parts. Part A builds the UI as static files in a small web server image that also sends /api/backend to the API. It keeps the behaviour of the Node.js proxy where that is possible. Part B adds the Keycloak login in core-api with HttpOnly cookies. Part B is built on part A. Without part A, the Node.js proxy must change in 3 places for a cookie login (backend.ts:7-18, :27 and :49-54). Part B also needs a first step that proves the token check in a stack, because no stack runs keycloak mode today."
+
+findings:
+  F1_no_login:
+    - "apps/ui_shell/src/routes/login/+page.svelte:5-6 shows 2 text lines. It has no form and no redirect."
+    - "apps/ui_shell/package.json:17-29 has no OIDC client library. The repository has no PKCE code and no login cookie code in apps/ or libs/. The only cookie is dibaso_locale (hooks.server.ts:12)."
+    - "The Node.js server copies the Authorization header of the browser request to the API (apps/ui_shell/src/lib/server/backend.ts:7-18). A browser does not send this header."
+    - "Without the header, the API raises AUTH_MISSING_HEADER (libs/dibaso_common/src/dibaso_common/security/deps.py:152-153). So the UI works only in the dev branch (deps.py:112), or behind a proxy that adds the header. The repository has no such proxy."
+    - "The code default is keycloak mode (deps.py:112). Each compose stack mounts settings.toml.example, which sets dibaso_auth_mode to dev (settings.toml.example:22, compose/docker-compose.yml:123-125)."
+  F2_node_server_work:
+    - "5 server files with 124 lines: lib/server/backend.ts (55), hooks.server.ts (20), routes/api/session/+server.ts (32), routes/api/backend/[...path]/+server.ts (10), routes/api/backend/agent/[...path]/+server.ts (7)."
+    - "10 +page.server.ts loaders: 8 only get JSON from the API, 1 only redirects to /workflows, and 1 only returns the route parameter."
+    - "2 +layout.server.ts loaders: the root layout gets the label bundle for the request locale, and the (app) layout gets the session. No component reads that session object: routes/(app)/+layout.svelte:14 takes only children."
+    - "hooks.server.ts makes an x-request-id, reads the locale from the dibaso_locale cookie or Accept-Language, and sets lang and dir in the HTML."
+    - "The loaders call core-api directly from Node.js with backendJson: 16 call sites in 9 loader files. The 17th call site is routes/api/session/+server.ts:6. The browser calls /api/backend through client.ts."
+  F3_proxy_behaviour:
+    - "Request headers: 10 identity and correlation names (backend.ts:7-18) and content-type (backend.ts:38-44) go to the API. Cookie, If-Match and Accept-Language do not. tests/component/backend.server.test.ts:13-16 asserts that 3 of the names go and that the cookie does not."
+    - "Exception: backend.ts:27 uses event.fetch. The installed SvelteKit 2.70.4 adds the Cookie header when the upstream host name is the UI host name or a subdomain of it (node_modules/@sveltejs/kit/src/runtime/server/fetch.js:76), and it adds an Origin header (fetch.js:42). With the compose defaults (core-api), no cookie goes."
+    - "Response headers: only content-type, x-request-id and traceparent go to the browser (backend.ts:49-54)."
+    - "Host: the Node.js fetch calls the upstream URL (backend.ts:27), so the API gets the host core-api:8010."
+    - "Methods: the core-api proxy accepts GET, POST, PUT, PATCH and DELETE (routes/api/backend/[...path]/+server.ts:6-10). The agent-api proxy accepts GET and POST (routes/api/backend/agent/[...path]/+server.ts:6-7)."
+    - "Other behaviour of the Node.js server, read in the installed SvelteKit 2.70.4. package.json states ^3.5.2, so these 3 items are not certain for version 3: the server fetch follows a redirect of the API (fetch.js:81). adapter-node rejects a body larger than 512K, and no file sets BODY_SIZE_LIMIT. SvelteKit rejects a cross-site form POST (respond.js:81-97)."
+    - "backend.ts:45 reads each request body as text."
+    - "backendJson puts the HTTP status on its error (backend.ts:32), and routes/(app)/workflow-runs/[id]/+page.server.ts:8 uses it to separate 'not found' from 'failed'. client.ts:16-19 throws an error without the status."
+  F4_image:
+    - "apps/ui_shell/Dockerfile:19 uses node:22-bookworm-slim as the runtime image. The local copy of this base image is 227 MB."
+    - "Dockerfile:24 runs npm install --omit=dev @sveltejs/kit@3 in the runtime stage. This install does not use pnpm-lock.yaml."
+    - "_devel/196_parked_backlog.yaml (P207_e2e_and_dependencies.open, item 6) records that Node 22 reaches its end of life on 2027-04-30."
+    - "compose/docker-compose.dev-overlay.yml:33-35, docker/overlay/ui-shell.overlay.Dockerfile:10-11 and docker/overlay/ui-shell.overlay.ctx.Dockerfile write to /app/build of this image."
+  F5_readers_of_server_rendered_html:
+    - "scripts/check_ui_dom.py:2 is an SSR probe. .github/workflows/e2e-scenarios.yml:89-92 runs it with continue-on-error. That workflow starts only by hand and has 0 runs (_devel/196_parked_backlog.yaml (P207_e2e_and_dependencies.open, item 1))."
+    - "tests/e2e/test_ui_customer_flow.py:176-235 and :254-261, and tests/e2e/test_omnibar_command_log.py:247-270, get pages with HTTP and require data-testid values in the body."
+    - "tests/e2e/run_scenarios.py:350-376 (SCEN-UI-01, 02 and 04) pass on a 200 response. SCEN-UI-02 also requires a body of 200 bytes or more. A fallback page gives 200 for each path, so these scenarios then prove almost no behaviour."
+    - "The UI gates use the host 127.0.0.1:4173, not localhost: apps/ui_shell/playwright.config.ts:6 and :11, playwright.config.ts:10, scripts/check_ui_dom.py:72 and tests/e2e/test_ui_grid_render.py:44."
+    - ".github/instructions/frontend-i18n.instructions.md:8 requires that the first server-rendered paint is in the request locale."
+    - "apps/ui_shell/tests/component/ssr-smoke.test.ts renders components with svelte/server. It does not use the adapter, so it stays."
+  F6_tests_of_server_files:
+    - "4 component tests: backend.server.test.ts, workflow-pages.test.ts, ai-access-page.test.ts and hitl-rename-routes.test.ts (line 12 imports the agent proxy route)."
+    - "tests/integration/test_ssr_trace_propagation.py:4-7 reads lib/server/backend.ts."
+    - "tests/contracts/test_ui_shell_backend_routing.py:20-24 expects contract edges from 2 +page.server.ts files."
+    - "tests/unit/test_dev_stack_http_security.py:32-36 asserts that ui-shell reaches core-api with the base URL http://core-api:8010."
+  F7_keycloak:
+    - "infra/keycloak/realm-export/dibaso-realm.json has 1 client: dibaso-local (lines 30-49). It is public, with the standard flow and direct access grants, the redirect URI http://localhost:*/* and no PKCE setting. Only this client has post-logout URIs (line 48)."
+    - "The mappers for tenant_id, principal_id and principal_type belong to this client (dibaso-realm.json:50-93). The API reads these claims (deps.py:167-169). The realm has no audience mapper. So the repository does not show that a token of dibaso-local holds the audience dibaso-local."
+    - "The API checks the audience against KEYCLOAK_CLIENT_ID, which is dibaso-local (deps.py:158-164, keycloak.py:79-86, settings.toml.example:58-59). guardrails.py:28-31 permits no switch-off outside local environments, unless DIBASO_ALLOW_INSECURE_AUTH is true (guardrails.py:17-18)."
+    - "KC_HOSTNAME is a fixed URL: https://auth.dibaso.test (compose/docker-compose.yml:32 and docker-compose.dev-secure.yml:48) and http://localhost:8080 in dev-fast (compose/docker-compose.dev-fast.yml:56-59). So dev-fast has a browser URL for Keycloak."
+    - "The API reads the discovery document through KEYCLOAK_URL (keycloak.py:36-41) and then gets the keys from the jwks_uri of that document (keycloak.py:42-45). With a fixed KC_HOSTNAME, that URI can be one that the core-api container cannot reach. No compose file sets a backchannel option. 6 test files set keycloak mode, but no test makes the key download or the check of keycloak.py:35-47 with a real token. This is not observed in a run."
+    - "settings.toml.example:61-62 already has a setting for a Keycloak client secret (the admin client)."
+  F8_api_surface:
+    - "get_security_context is used by 5 services: core-api, agent-api, mcp-server (a direct call, apps/mcp_server/src/mcp_server/main.py:82), edge-gateway (main.py:58) and enterprise-core-gateway (main.py:96-119)."
+    - "core-api has CORS with credentials, each method and each header, for the origins in DIBASO_UI_ALLOWED_ORIGINS (apps/core_api/src/core_api/main.py:147-153, default https://app.dibaso.test). agent-api has no CORS."
+    - "The API rejects a host that is not in DIBASO_ALLOWED_HOSTS (libs/dibaso_common/src/dibaso_common/http_security.py:32-36). .env.example:44 and compose/docker-compose.dev-secure.yml:25 and :30 hold the lists. The list of .env.example:44 contains core-api and core-api:8010, but no agent-api entry. agent-api has DIBASO_ENFORCE_HTTPS_REDIRECT true in dev-secure (line 29)."
+    - "core-api starts uvicorn with proxy_headers and trusts each sender by default (apps/core_api/src/core_api/main.py:300-301, DIBASO_TRUSTED_PROXY_IPS). libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py:419 reads request.client.host."
+    - "The host check is active only when the list is not empty (http_security.py:35)."
+    - "The 6 Python services mount the same settings.toml.example (compose/docker-compose.yml:123-125, 147-149, 167-169, 188-190, 214-216, 246-248), and each of them uses the same env_file. get_setting reads the environment first (settings.py:40-42). get_setting reads each field of that file for each service (libs/dibaso_common/src/dibaso_common/settings.py:19-43)."
+    - "Each AUTH code except the FORBIDDEN codes gives status 401 (libs/dibaso_common/src/dibaso_common/errors.py:91-92)."
+    - "request_locale reads X-Locale first and then Accept-Language (libs/dibaso_common/src/dibaso_common/locale/__init__.py:98-107)."
+  F9_port_4173_without_caddy:
+    - "compose/docker-compose.dev-fast.yml:7-10 publishes ui-shell on port 4173. The caddy service has the profile full (compose/docker-compose.yml:293)."
+    - "apps/ui_shell/playwright.config.ts:6 and :10 use http://127.0.0.1:4173 and start vite dev."
+    - "infra/caddy/Caddyfile:43-46 sends the app host to ui-shell:4173."
+  F10_contract_graph: "contracts/topology.yaml:25 exempts backend.ts, and line 34 names backendJson as a client function. scripts/contract_graph/extract_ui_calls.py:119 reads +server.ts files. tests/unit/test_contract_graph.py:67 uses a +server.ts fixture, so that scan stays."
+  not_measured:
+    - "The size of the ui-shell image today and after the change."
+    - "The size of the Keycloak tokens of this realm (risk R1)."
+    - "If a stack can verify a Keycloak token today (F7, step B0)."
+    - "The rendered DOM. I have not observed the rendered DOM. Verification is incomplete."
+
+seven_answers:
+  defect_proven: "Part B: yes (F1). No stack in the repository gives the browser a token, so the UI has no user identity outside dev mode. Part A: 1 defect is read in the code: the runtime image installs a package outside the lock file (F4, Dockerfile:24). The other reasons are costs, and part A rests on a decision of the owner (2026-12-21): the Node.js server is a second runtime in production, and F3 shows that it must change for a cookie login in any case."
+  who_is_harmed: "Part B: each user of a deployment that is not in dev mode. That user cannot use the UI. Part A: the developer and the operator, who run and update a Node.js runtime and an image with an install outside the lock file (F4)."
+  what_does_the_fix_move:
+    part_a_files:
+      ui_shell: "vite.config.ts, package.json, Dockerfile, app.html, app.d.ts, client.ts, 12 loaders, 5 server files (removed), the 4 component tests of F6, the 7 Playwright specs in apps/ui_shell/tests/e2e, a new Caddyfile."
+      repository: "pnpm-lock.yaml, 4 compose files, 2 overlay Dockerfiles, .env.example, contracts/topology.yaml, the 3 Python tests of F6, the 2 e2e scripts and run_scenarios.py of F5, scripts/check_ui_dom.py, e2e-scenarios.yml, frontend-i18n.instructions.md, and the documents in step A6."
+    part_a_behaviour:
+      - {item: "First paint", change: "The server sends an empty page and the browser renders it. Today the server renders it.", class: "right, if decision D4 accepts it"}
+      - {item: "Request headers", change: "No change for Cookie and Accept-Language: the new proxy removes them in part A. Other headers that the Node.js proxy removed now go to the API, for example If-Match and User-Agent.", class: "right. No UI code sends If-Match."}
+      - {item: "Host header", change: "No change. The new proxy sends the upstream host.", class: "right"}
+      - {item: "Methods", change: "No change. The new proxy accepts the same methods for each of the 2 targets.", class: "right"}
+      - {item: "Response headers", change: "All headers go to the browser. Today 3 do. Known new ones: Cache-Control public, max-age=60 on the label bundle (libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py:399), the Strict-Transport-Security header when DIBASO_HSTS_ENABLED is true (http_security.py:22-25 and :38, false in .env.example:45), and the CORS headers of core-api, which the new proxy removes (D3).", class: "right for the known ones (judgment): the browser keeps a label bundle for 60 s. Step A7 reads the full list."}
+      - {item: "Redirect from the API", change: "The Node.js server follows it. The new proxy sends it to the browser, with a Location for the upstream host.", class: "unknown. This session found no API route that the UI calls and that redirects. The image test of A6 records the result."}
+      - {item: "Body size", change: "The new proxy gets the same limit of 512K.", class: "right"}
+      - {item: "Cross-site form POST", change: "The new proxy rejects a request that is not GET or HEAD when its Origin header names another host. Today SvelteKit rejects cross-site form POSTs.", class: "right. In dev mode, each caller gets an identity (deps.py:112-150), so this check must not go."}
+      - {item: "Client address", change: "The new proxy adds X-Forwarded-For and X-Forwarded-Proto, and uvicorn trusts them (F8). request.client then holds the browser address, not the address of the UI container.", class: "right (judgment). The one reader is router.py:419."}
+      - {item: "x-request-id", change: "The API makes it when the request has none (libs/dibaso_common/src/dibaso_common/observability/middleware.py:25-28). Today the Node.js server makes it.", class: "right"}
+      - {item: "Loader calls", change: "The 16 loader call sites move from a direct core-api call to /api/backend. The endpoint /api/session goes. Its only reader is the (app) layout loader, which step A2 removes. The browser call sites keep /api/backend.", class: "right"}
+      - {item: "Dev mode", change: "No change. The UI works without a login.", class: "right"}
+    part_b_files: "libs/dibaso_common/src/dibaso_common/security (the Keycloak calls and deps.py), a new router in apps/core_api, the 2 error catalogs, the 2 UI message catalogs, settings.toml.example, compose files for the new setting, the realm export, the Caddyfile of part A (Cookie passes), client.ts, eventSource.ts, the login page, the app shell, and tests."
+    part_b_behaviour:
+      - {item: "Requests with an Authorization header", change: "No change. The header has priority.", class: "right"}
+      - {item: "Requests without the header in keycloak mode, in a service that turns the cookie check on (B3)", change: "The API reads the token from the cookie and makes the same JWT check.", class: "right"}
+      - {item: "mcp-server, edge-gateway, enterprise-core-gateway", change: "No change. Their code does not turn the cookie check on, and no setting can turn it on.", class: "right"}
+      - {item: "Routes of core-api that external systems call (robot callback, e-invoice inbound)", change: "They are also reachable through /api/backend on the UI host, as today. A logged-in browser can call them with the cookie. The same user can call them today with a bearer token.", class: "right"}
+  adds_a_wrong_tie: "No, if step B1 gives the UI client the 3 claims of dibaso-local and the audience that the API requires (F7). Then the cookie holds a token that passes the same signature, issuer and audience check (keycloak.py:75-86). The plan adds no new identity source and no new role."
+  fix_of_a_fix: "No."
+  worth_it: "Part B: yes. Without it, no deployment outside dev mode has a UI. Part A: yes (judgment). It removes a runtime, 124 lines of server code and an install outside the lock file. Its cost: the loss of the server-rendered first paint, a new Caddyfile with its own test, changes in 5 Python and e2e test files and 1 probe script, and the parked Playwright item (D5)."
+  proven_for_every_case: "For the decision of identity: yes. The JWT check decides, and it does not change (keycloak.py:75-86). The cookie only carries the token. For the behaviour of the new proxy and the login flow: not before steps A7, B0 and B7, because the plan is not built. Risk R1 (token size) can stop decision D1 option a, and step B0 can show that the token check needs a change first."
+
+decisions:
+  D1_session_form:
+    question: "What does the login cookie hold?"
+    options:
+      a: "2 HttpOnly cookies with the Keycloak tokens: the access token for /api/backend, and the refresh token only for the auth routes. The server keeps no session."
+      b: "A session table in PostgreSQL. The cookie holds only a random ID. This needs a migration, and a rule for a table that the API reads before it knows the tenant."
+      c: "1 encrypted cookie. This needs a new secret for the key (plan 204)."
+    recommended: "a. If step B2 measures a cookie larger than 4,096 bytes, use b."
+  D2_keycloak_client:
+    question: "Which client does the login use?"
+    options:
+      a: "A new public client dibaso-ui with PKCE S256 and no secret. core-api does the code exchange."
+      b: "A new confidential client dibaso-ui with a secret and PKCE. The OAuth guidance for a server-side login prefers this. Cost: the realm export is a public file and has no confidential client today, settings.toml.example:61-62 is empty, and the keycloak service has no secret variable (compose/docker-compose.yml:20-38). So the export needs a placeholder, and keycloak and core-api need 1 new secret variable (plan 204). This session did not verify that the Keycloak import replaces a placeholder."
+      c: "No new client: dibaso-local gets the UI redirect URIs. It keeps direct access grants, and the tests and tools use it."
+    recommended: "b, if the placeholder works. If not, a. A stolen code or refresh token has no use without the secret. In each option, the UI client needs the 3 claim mappers and the audience of F7."
+  D3_csrf:
+    question: "How does the API reject a cross-site request that the browser sends with the cookie?"
+    options:
+      a: "A fixed custom header that client.ts adds. This is safe only while DIBASO_UI_ALLOWED_ORIGINS holds no origin other than the UI, because core-api permits each header for these origins (F8)."
+      b: "The API compares the Origin header with the UI base URL setting of step B2, for each cookie-authenticated request that is not GET or HEAD, and for the refresh and logout routes. Such a request with no Origin header is rejected."
+    recommended: "b, with SameSite=Lax. It needs no change in the client. For requests that change data, it does not depend on the CORS list. For GET, a listed origin could read a response with the cookie, so the UI proxy removes each Access-Control response header. Sibling hosts on the same site (api, agent, auth, mcp, knowledge in infra/caddy/Caddyfile:48-71) are not stopped by SameSite, but they are stopped by the Origin comparison."
+  D4_first_paint:
+    question: "A static build has no server-rendered first paint. Is that acceptable?"
+    options:
+      a: "Yes. The UI is behind a login, and no search engine reads it."
+      b: "No. Then part A is not built, and the Node.js proxy must learn to pass cookies."
+    recommended: a
+  D5_html_probes:
+    question: "The 4 readers of server-rendered HTML in F5 cannot read a page that the browser renders. What replaces them?"
+    options:
+      a: "Playwright assertions for the same data-testid values, run against the ui-shell image. _devel/196_parked_backlog.yaml (P207_e2e_and_dependencies.open, item 2) records that the Playwright step cannot start today. Step A0 does that item first."
+      b: "Remove the probes and keep only the component tests."
+    recommended: a
+  D6_order:
+    question: "One change or more?"
+    options:
+      a: "3 pull requests: part A, step B0 at the same time as part A, and then the other steps of part B."
+      b: "1 pull request."
+    recommended: "a. Part A changes no authentication, and B0 can change the current token check. B0 is a recorded run on a stack. A fix that it finds changes the token check or the realm file, and part A changes neither."
+  D7_static_file_server:
+    question: "Which process serves the static files?"
+    options:
+      a: "The ui-shell image, with its own Caddy. In the full profile, a request then passes 2 Caddy processes (infra/caddy/Caddyfile:43-46)."
+      b: "The edge Caddy of infra/caddy. Then dev-fast and Playwright need that service, and port 4173 goes."
+      c: "core-api serves the files. Then agent-api calls need CORS or a second proxy."
+    recommended: "a. It keeps the service name and the port for each stack and each test."
+
+not_taken:
+  token_in_the_browser: "PKCE in the browser with the token in JavaScript. The user decided against it on 2026-12-21."
+  auth_proxy_service: "A separate login proxy (for example oauth2-proxy) before the API. It adds a service where this plan removes one. This session did not verify its functions."
+  session_in_node: "A login in the SvelteKit server. It keeps the Node.js runtime."
+  server_text_in_the_ui_locale: "To send X-Locale from client.ts, so that API messages use the UI locale. This is a new behaviour, not part of the deployment change. The session adds it to _devel/196_parked_backlog.yaml."
+
+steps:
+  order: "Part A (A0 to A7) and step B0 start at the same time. Steps B1 to B7 start after part A and step B0."
+  part_a_static_ui:
+    A0_playwright: "With D5 option a: do the item of _devel/196_parked_backlog.yaml (P207_e2e_and_dependencies.open, item 2) first, so that the root Playwright configuration (playwright.config.ts:10) can test a stack. It gets its own plan item if it changes more than the test setup."
+    A1_build: "Replace @sveltejs/adapter-node with @sveltejs/adapter-static in vite.config.ts:3,6 and package.json:23, with a fallback page for client routes. Add a root +layout.ts with ssr = false. Update pnpm-lock.yaml."
+    A2_loaders:
+      - "Change each of the 10 +page.server.ts files and the root +layout.server.ts to a +page.ts or +layout.ts that uses client.ts."
+      - "Remove routes/(app)/+layout.server.ts. Its session object has no reader (F2). Part B adds a session call where the login needs it."
+      - "client.ts puts the HTTP status on its error, so that the workflow-runs loader keeps its 'not found' result (F3)."
+    A3_remove_server_code: "Remove the 5 server files of F2 and the App.Locals type in app.d.ts:3-6. The root layout reads the locale from the dibaso_locale cookie or navigator.language, and sets lang and dir on the html element. app.html:2 gets fixed start values."
+    A4_dev_server: "vite.config.ts gets server.proxy entries for /api/backend/agent and /api/backend, with the upstream host as the Host header and the same header and method rules as the Caddyfile of A5, so that pnpm dev works without the image. This proxy is not the proof of the image: the component Playwright run (apps/ui_shell/playwright.config.ts:10) starts vite dev."
+    A5_image:
+      - "Dockerfile: the build stages stay on Node.js. The runtime stage uses caddy:2.11.9, the same base as infra/caddy/Dockerfile.caddy:7. It contains the build output and a Caddyfile."
+      - "The Caddyfile listens on port 4173. It sends /api/backend/agent/* to DIBASO_AGENT_API_BASE_URL (GET and POST only) and /api/backend/* to DIBASO_API_BASE_URL (GET, POST, PUT, PATCH, DELETE only), without the prefix. Each variable has the default of backend.ts:4-5, so that an empty value does not stop the container."
+      - "For both targets, the Caddyfile sets the Host header to the upstream host and removes the Cookie and Accept-Language request headers. Part B removes the Cookie rule."
+      - "For both targets, it limits the request body to 512K, rejects a request that is not GET or HEAD when its Origin header names another host, and removes each Access-Control response header. The Caddy syntax for these 3 rules is not verified."
+      - "It serves the static files for each other path, with the fallback page. Paths below /_app/ and /api/, and each path with a file extension, get no fallback: a file that does not exist gives 404. The service worker stores the immutable files and the static assets, for example /manifest.webmanifest (src/service-worker/index.ts:6 and :24-28), and it must not store HTML as an asset."
+      - "Cache rules: no-cache for the fallback page and the service worker file, a long lifetime for /_app/immutable."
+      - "The service name ui-shell, port 4173, the user 10001 and the 2 environment variables stay. tests/lint/test_dockerfiles.py:14-17 requires the user and a HEALTHCHECK. The health check tool of the caddy image is not verified."
+      - "Change the mount in compose/docker-compose.dev-overlay.yml:33-35 and the COPY in the 2 overlay Dockerfiles of F4 to the new document root."
+      - "Remove VITE_DIBASO_API_BASE_URL from compose/docker-compose.yml:286, docker-compose.dev-fast.yml:10, docker-compose.dev-secure.yml:20 and .env.example:18. Its only reader is backend.ts:4."
+    A6_gates_and_rules:
+      - "The 4 component tests of F6: change workflow-pages.test.ts and ai-access-page.test.ts to the new loaders. Remove the proxy cases of hitl-rename-routes.test.ts (:12, :49-54) and each case of backend.server.test.ts that needs a server file. Only its case at :35-41 stays."
+      - "1 new integration test starts the ui-shell image with a stub upstream and proves: prefix removal, query string, status 204, the method lists, the Host header, the removed headers, a stream response, 404 below /_app/, a redirect of the upstream, a body above the limit, and a POST with a foreign Origin."
+      - "tests/integration/test_ssr_trace_propagation.py: remove it, because the browser sends no traceparent through a server file."
+      - "tests/contracts/test_ui_shell_backend_routing.py:20-24: the edges come from the +page.ts files."
+      - "tests/unit/test_dev_stack_http_security.py:32-36: no change of the assertion, because the proxy sends the upstream host."
+      - "contracts/topology.yaml:25 and :34: remove backend.ts and backendJson. The +server.ts scan of extract_ui_calls.py:119 stays."
+      - "The 4 readers of F5 as decided in D5. Also change the comment in e2e-scenarios.yml:2."
+      - "frontend-i18n.instructions.md:8: the rule becomes 'the first paint is in the request locale', without hooks.server.ts."
+      - "Documents that describe the server render: apps/ui_shell/README.md:47-49 and :61-63, docs/agents/skills/frontend_i18n_pattern.md:27-30 and :57, docs/development/localisation.md:147-152, docs/architecture/ui_flow_spec.md:49-50 and :89, docs/architecture/ui_shell_spec.md:6, docs/architecture/observability_ai_runtime.md:37-39, TECHNICAL_README.md:218, docs/agents/skills/ui_rendering_verification.md:15, :37 and :39, compose/README.md:97, and the AGENT_CHECKLIST of ui_shell."
+      - "Generate PROJECT_MAP.md and the skill extractor report again (docs/agents/COMMANDS.md:17 and :54 give the commands)."
+      - "The Dockerfile change needs the hadolint and checkov gates."
+    A7_proof:
+      - "Start the dev-fast stack with the new image. The pass criterion is a DOM assertion for each of the 12 screens (ui-verification.instructions.md). A 200 response is not a proof, because the fallback page gives 200 for each path."
+      - "Record on main first if a UI call to agent-api works in dev-fast. The host list of .env.example:44 has no agent-api entry (R8)."
+      - "Start the dev-secure stack and prove 1 core-api call and 1 agent-api call from the UI. _devel/196_parked_backlog.yaml (P207_e2e_and_dependencies.open, item 3) records an 'Invalid host header' error on main, so first record the result on main."
+      - "Prove the server-sent events of /v1/collab/stream through the new image."
+      - "Prove the service worker install and a Web Push subscription."
+      - "Record the response headers of 3 routes in the browser and compare them with part_a_behaviour."
+      - "Run the 7 Playwright specs of apps/ui_shell/tests/e2e. settings.spec.ts:41-46 mocks a call that the Node.js loader makes today, so the mock starts to apply after A2."
+      - "Run tests/e2e/run_scenarios.py. The baseline on main is 15 of 29 PASS and 9 FAIL (_devel/196_parked_backlog.yaml (P207_e2e_and_dependencies.open, item 3)). No new failure against a run on main is a condition, but not the pass criterion: test_ui_customer_flow.py already fails on main, and the 3 UI scenarios pass on any 200 response."
+  part_b_login:
+    B0_keycloak_mode_proof:
+      why: "No stack runs keycloak mode, and F7 shows that the key download can fail in a container. Each later step of part B needs a stack where the API accepts a token."
+      steps:
+        - "Start dev-fast with DIBASO_AUTH_MODE=keycloak for core-api, agent-api and mcp-server. With dev mode, a service gives each caller an identity (deps.py:112-150), and a later proof with a cookie proves no behaviour. Get a token for the demo user from dibaso-local and call /v1/session with it."
+        - "Keep keycloak_verify_audience true. Record the aud claim of the token."
+        - "Possible failure 1: the key download (F7). A possible fix builds the key URL from KEYCLOAK_URL."
+        - "Possible failure 2: the token has no audience dibaso-local, because the realm has no audience mapper (F7). A possible fix adds the mapper to dibaso-local."
+        - "Each failure is a defect of the bearer path on main. Its fix gets its own item with the seven answers, before the other steps of part B."
+      done_when: "A named stack and a recorded command give a 200 response with a bearer token, with the audience check on."
+    B1_realm:
+      - "Add the client of D2 to infra/keycloak/realm-export/dibaso-realm.json, with exact redirect URIs for https://app.<domain>/api/backend/v1/auth/callback and http://localhost:4173/api/backend/v1/auth/callback, and no direct access grants. With D2 option b, the export holds a placeholder for the secret, not a value."
+      - "The client gets the 3 claim mappers of dibaso-local, or the mappers move to a client scope that both clients use. It gets an audience mapper for the value of KEYCLOAK_CLIENT_ID."
+      - "The realm states its values for the access token lifetime, the idle time of a session and refresh token rotation. Today the export has none, so the Keycloak defaults apply."
+      - "dibaso-local stays for the tests and the tools."
+    B2_auth_routes:
+      where: "The Keycloak calls go to libs/dibaso_common/src/dibaso_common/security, which already declares httpx and PyJWT. A new router in apps/core_api/src/core_api uses them and is added in main.py. apps/core_api/pyproject.toml declares neither package, so the router does not import them."
+      routes:
+        - "GET /v1/auth/login: it makes state and a PKCE verifier, stores them in a short HttpOnly cookie, and redirects to the authorization endpoint from the discovery document."
+        - "GET /v1/auth/callback: compares state and exchanges the code through KEYCLOAK_URL. It makes the same check as the API for the new access token, with the tenant and principal claims, before it sets a cookie. Then it redirects to the return path. On an error, it redirects to the login page with an error code that the UI translates. It does not show a JSON error in the browser tab."
+        - "POST /v1/auth/refresh: exchanges the refresh token and sets new cookies."
+        - "POST /v1/auth/logout: core-api sends the refresh token to the Keycloak logout endpoint, removes the cookies, and returns the UI path. The browser does not go to a Keycloak page."
+      rules:
+        - "Cookies: HttpOnly, Secure, SameSite=Lax, no Domain attribute. The browser sees the paths with the prefix, so the access cookie has the path /api/backend and the refresh cookie has the path /api/backend/v1/auth."
+        - "The return path: parse it, require exactly 1 slash at the start, an empty scheme and an empty host, reject a backslash and control characters, and make the Location from the UI base URL setting. Without the slash rule, the path @evil.example/x gives a URL of another host."
+        - "The canonical host: core-api cannot see the browser host, because the proxy sends the upstream host (A5), and uvicorn applies only the forwarded scheme and client address. So the Caddyfile of the ui-shell image redirects a login request on another host to the host of the UI base URL, which the image gets as a third variable. The UI gates use 127.0.0.1 (F5), and a state cookie of 127.0.0.1 does not reach a callback on localhost."
+        - "A new setting gives the public UI base URL. The redirect URI and the Origin comparison of D3 use it. The code does not make it from request headers."
+        - "The cookie check has no setting. core-api and agent-api turn it on in code (B3). Each service reads the same .env file and the same settings file (F8), so a setting can reach a service that must not read the cookie."
+        - "The cookie names cannot use the __Host- prefix, because that prefix requires the path / (risk R10)."
+        - "Add these keys to SENSITIVE_KEYS (libs/dibaso_common/src/dibaso_common/observability/redaction.py:14-28), because redaction.py:38 compares the exact key: cookie, set-cookie, access_token, refresh_token, id_token, client_secret, code and code_verifier. The auth routes do not log a token response."
+        - "In dev mode, the login route redirects to the return path, and the refresh and logout routes return with no Keycloak call."
+        - "Each new error has an AppError code in en.json and de.json."
+      measure: "The byte size of the 2 token cookies for the demo user and for a user with each realm role."
+    B3_cookie_check:
+      where: "libs/dibaso_common/src/dibaso_common/security/deps.py, between the dev branch (line 112) and line 152."
+      change:
+        - "If the request has no Authorization header and the service turned the cookie check on, read the access token from request.cookies. Do not add a FastAPI parameter: mcp-server calls the function directly (apps/mcp_server/src/mcp_server/main.py:82)."
+        - "Then apply the rule of D3. The JWT check after that does not change."
+        - "apps/core_api/src/core_api/main.py and apps/agent_api/src/agent_api/main.py turn the check on with 1 call at start. mcp-server, edge-gateway, enterprise-core-gateway and job-worker do not make this call, so they do not read the cookie."
+    B4_ui:
+      - "client.ts: react only to the codes AUTH_MISSING_HEADER and AUTH_INVALID_TOKEN. Call the refresh route through 1 shared promise, so that parallel requests make 1 refresh, and repeat the request. If the refresh fails, go to the login route with the current path."
+      - "A guard permits 1 login redirect. Its marker must stay after the navigation, for example in sessionStorage or as a flag on the return URL, because a redirect starts a new page load. If core-api or agent-api still rejects the token after a new login, the UI shows a translated error and stops."
+      - "A data preload on hover (app.html:13) must not start a login redirect."
+      - "No login redirect starts while the route is /login. The root layout sends missing-label telemetry on each page (routes/+layout.svelte:25, lib/i18n/missTelemetry.ts:11-18), and its 401 result must not hide the error of the callback."
+      - "lib/collaboration/eventSource.ts:24 and :41-49: the reconnect calls the refresh route first."
+      - "The Caddyfile of part A passes the Cookie header."
+      - "The login page gets a link to the login route and shows the error code of the callback. The app shell gets a logout command. New UI strings go to the en and de message catalogs."
+    B5_tests:
+      - "Unit tests: header before cookie, cookie without header, no cookie read when the service did not turn the check on, Origin rejection for each method, rejection of a cookie request without an Origin header and for the refresh and logout routes, state mismatch, expired token, 1 refresh for parallel 401 results."
+      - "Return path cases: an absolute URL, 2 slashes, a slash with a backslash, a tab and a newline after the slash, @evil.example/x and .evil.example/x."
+      - "A test that DIBASO_UI_ALLOWED_ORIGINS holds no wildcard."
+      - "1 integration test with the Keycloak container: a real token of the UI client passes decode_and_verify_jwt with its claims and its audience. Then login, API call with the cookie, refresh, logout."
+      - "A test that mcp-server does not accept a cookie."
+      - "A test of the loop guard: agent-api rejects the token after a login, and the UI stops with an error."
+      - "A test of the login on the host 127.0.0.1, through the ui-shell image."
+      - "A test that a 401 result on the route /login starts no redirect."
+      - "1 Playwright scenario for the login in the stack of B0."
+    B6_documents: "The README and AGENT_CHECKLIST of ui_shell and core_api, infra/keycloak/README.md (line 27 states an issuer that contradicts compose/docker-compose.yml:32), SECURITY.md if it describes the session, and compose/README.md."
+    B7_proof: "In the stack of B0: record that core-api and agent-api give 401 without a cookie. Then record the login in the browser with a DOM assertion, prove that agent-api accepts the cookie and that mcp-server does not, and prove the logout: a new visit must show the Keycloak login form."
+
+risks:
+  R1_cookie_size: "A browser drops a cookie larger than 4,096 bytes, and then the login fails with no message. The token size depends on the roles and the mappers of the realm. Step B2 measures it. If it is too large, D1 option b applies."
+  R2_session_end: "When the idle time of the Keycloak session ends, the refresh fails and the UI goes to the login. Form data that is not saved is then lost. Step B1 states the idle time. A refresh before the token expires reduces the cases, but it does not remove them."
+  R3_token_after_logout: "With D1 option a, an access token stays valid until it expires, also after a logout. Step B2 ends the Keycloak session, so no new token is issued."
+  R4_refresh_rotation: "With refresh token rotation, 2 refresh calls with the same token can end the session. Step B4 uses 1 shared promise in a tab. 2 tabs can still refresh at the same time. This is not solved."
+  R5_keycloak_urls: "The browser must use the public Keycloak URL, and core-api must use the internal URL for the code exchange and the logout call. Step B0 proves which URLs a container can reach."
+  R6_blank_first_paint: "A browser without JavaScript shows an empty page. Today it shows server-rendered HTML."
+  R7_playwright_in_ci: "D5 option a depends on the parked item of _devel/196_parked_backlog.yaml (P207_e2e_and_dependencies.open, item 2). The e2e workflow has 0 runs in CI, so no CI job proves the UI after part A."
+  R8_agent_api_hosts: "This applies to a stack whose .env file comes from .env.example. No host list in the repository contains agent-api: not .env.example:44 and not compose/docker-compose.dev-secure.yml:30. A reviewer measured that the host agent-api:8020 gets 400 with the example list. So a UI call to agent-api is rejected today in each stack that uses these lists, and the new proxy sends the same host. dev-secure also enforces HTTPS for agent-api. Step A7 records this on main first. A change of the host list is not part of this plan. It is a candidate for _devel/196_parked_backlog.yaml."
+  R10_cookie_from_a_sibling_host: "A sibling host of the same parent domain (infra/caddy/Caddyfile:48-71) can set a cookie with the same name for the parent domain. A user can then work in the session of another person without a sign of it. The __Host- prefix prevents this, but it needs the path / for each cookie, and then the refresh token also goes to each API call. The plan accepts this risk for D1 option a. D1 option b can use the prefix."
+  R11_kit_version: "The behaviour of the Node.js server in F3 comes from the installed SvelteKit 2.70.4. pnpm-lock.yaml has 3.5.2. The statements about adapter-static (fallback page, ssr = false) are not verified, because the adapter is not installed."
+  R12_code_in_the_access_log: "The uvicorn access log prints the query of the callback request, which holds the code and the state (apps/core_api/src/core_api/main.py:295-301). A code is valid 1 time and needs the PKCE verifier, and with D2 option b also the secret. The plan accepts this and states it in the documents of B6."
+  R13_not_verified_third_party: "These statements come from knowledge of the products and are not verified in the repository: Caddy adds X-Forwarded-For and X-Forwarded-Proto by default and passes a redirect of the upstream. A browser accepts a Secure cookie on http://localhost (dev-fast uses HTTP only). A browser drops a cookie above 4,096 bytes. Keycloak 26.0.7 gives a jwks_uri with the fixed host name."
+  R9_second_proxy_hop: "With D7 option a, the full profile has 2 Caddy processes before the API. The forwarded headers of the first one must reach the API. Step A7 proves it in dev-secure."
+
+review_round_1:
+  reviewers: "1 claims reviewer and 1 catch-all reviewer, with only the plan file and its objective as context."
+  applied:
+    - "core-api has CORS (F8). The reason for the first CSRF recommendation was wrong. D3 now recommends the Origin comparison, also for the refresh and logout routes."
+    - "The UI client needs the claim mappers and the audience (F7, B1, D2)."
+    - "No stack runs keycloak mode, and the key download can fail (F7). New step B0. dev-fast has a Keycloak browser URL, so the earlier risk text was wrong."
+    - "The 401 rule made an endless loop. B4 reacts to 2 codes, uses 1 refresh promise and has a guard. The callback checks the token and redirects on an error."
+    - "The proxy must keep the Host header, the methods and the removed Cookie header (F3, A5). 1 integration test proves the image (A6)."
+    - "The cookie check reaches 5 services. It reads request.cookies and is active only with the setting (F8, B3)."
+    - "The logout calls Keycloak from core-api (B2). The return path rule rejects a backslash (B2, B5)."
+    - "7 more tests and probes need server files or server-rendered HTML (F5, F6, A6, D5). 3 more files use /app/build (F4, A5)."
+    - "client.ts must keep the HTTP status. The session object has no reader (F2, F3, A2)."
+    - "The header effects are classified now (question 3). The Caddyfile has defaults, cache rules and no fallback below /_app/ (A5)."
+    - "D2 has 3 options and recommends the confidential client. D7 is new. The Keycloak calls go to dibaso_common (B2)."
+    - "Line references, the cost in 'worth it', the pass criterion of A7, and the documents of A6."
+  rejected: "None."
+  changed_from_the_reviewer_proposal: "A reviewer proposed that client.ts sends X-Locale. The plan removes Accept-Language in the proxy, which keeps the behaviour of today, and lists X-Locale in not_taken."
+
+review_round_2:
+  reviewers: "1 claims reviewer and 1 catch-all reviewer with a security view, both with new context."
+  claims_result: "Approximately 130 statements examined: 115 correct, 2 wrong, 13 not exact."
+  applied:
+    - "A key in settings.toml.example reaches each service. The cookie check now has its own switch, set only in the compose environment of core-api and agent-api, with a test that reads the compose files (F8, B2, B3, B5)."
+    - "Step B0 names the audience check as a second possible failure, and the answer to question 4 does not state that dibaso-local tokens hold the audience (F7, B0)."
+    - "4 test files set keycloak mode. No test makes the token check with a real token (F7)."
+    - "4 more behaviours of the Node.js server are classified: redirects, the body limit, the cross-site form POST check and the client address (F3, question 3, A5, A6)."
+    - "The pass criterion of A7 is the 12 DOM assertions against the image. Step A0 does the parked Playwright item first. The vite proxy is not the proof of the image (A0, A4, A7, D5)."
+    - "The login on the host 127.0.0.1 (F5, B2, B5). The loop guard keeps its marker after the navigation (B4, B5)."
+    - "The cost of the confidential client (D2). The CORS headers for GET (D3, A5). The redaction keys (B2)."
+    - "The cookie from a sibling host is a new risk (R10). The SvelteKit version is a new risk (R11)."
+    - "Counts and line references: 16 loader call sites, 2 loader tests, the e2e line ranges, SCEN-UI-02, the guardrail exception, the HSTS condition, the third KC_HOSTNAME value, and 4 more documents."
+    - "The summary does not state that part B cannot work without part A."
+  rejected: "None."
+  open:
+    - "The Caddy syntax for the body limit, the Origin rule and the removal of response headers is not verified."
+    - "The placeholder for a client secret in the Keycloak import is not verified."
+
+review_round_3:
+  reviewers: "1 claims reviewer for the parts that changed after round 2, and 1 catch-all reviewer with a security view for the full plan. Both had new context."
+  claims_result: "Approximately 120 statements examined: 2 wrong, 6 not exact."
+  applied:
+    - "core-api cannot see the browser host behind the proxy. The canonical host redirect goes into the ui-shell Caddyfile (B2, B5)."
+    - "The stack of B0 runs keycloak mode for core-api, agent-api and mcp-server, and B7 first records a 401 result (B0, B7)."
+    - "The return path needs exactly 1 slash at the start (B2, B5)."
+    - "The cookie check is turned on in code, not by a setting, because each service reads the same .env file (F8, B2, B3, B5)."
+    - "The redaction keys for the new secrets, and the code in the access log (B2, R12)."
+    - "A cookie request without an Origin header is rejected (D3, B5). No login redirect on the route /login (B4, B5)."
+    - "The 7 Playwright specs of the UI (question 3, A7)."
+    - "The answers to questions 1 and 7 (seven_answers)."
+    - "6 test files set keycloak mode. The reader of /api/session. The service worker line. The count of test files. The condition of the host check (F3, F7, F8, R8)."
+  rejected: "None."
+  open:
+    - "No review round examined the round-3 changes. AGENTS.md section 7 permits at most 3 rounds."
+    - "The third-party statements of R13 and R11, and the Caddy syntax of A5."
+
+changes_2026_12_23:
+  trigger: "User 2026-12-23: plans 208 and 209 are fundamental for the product and start as soon as possible. The sequence of work is in _devel/archive/210_priorities_upgrade_safe.yaml."
+  changed:
+    - "Step B0 starts at the same time as part A (decision D6 option a, and steps.order). B0 needs no decision of this plan."
+    - "Step B0 also records if Keycloak replaces the placeholder for a client secret at the import of a realm file. It uses a scratch copy of the realm file, which is not committed. Decision D2 recommends option b only if the placeholder works, and review_round_3 lists this as not verified."
+    - "The parent plan is plan 210. Plan 195 is in the archive. Plan 204 is also in the archive, and _devel/196_parked_backlog.yaml holds its open items."
+  not_changed: "The findings, the seven answers, the other decisions, the steps and the records of the 3 review rounds."
+  condition_for_b0: "If a fix of B0 must change a compose file, that fix waits for step A5, which changes the compose files."
+  open:
+    - "No review round examined the round-3 changes as a full plan. The review of the plan set of plan 210 examined the lines that changed on 2026-12-23, and not the corrections after it."
+  with_other_plans:
+    - "Steps B2 and B3 and step U2 of _devel/211_upgrade_safe_customer_change.yaml change apps/core_api/src/core_api/main.py. They do not run at the same time."
+    - "Step B2 and steps U1 and U3 of plan 211 add codes to the error catalogs. Plan 210, file_conflicts, holds the full table."
+    - "Item X2 of _devel/212_framework_score.yaml starts after part A and step B2. Item X4 starts after step A5."
+    - "New UI pages of plans in _devel/196_parked_backlog.yaml (the task view, the e-invoice review screen, the request entry) start after part A."
