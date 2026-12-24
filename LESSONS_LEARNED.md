@@ -41,6 +41,61 @@ for the full discipline and how to format an entry.
 
 ## Entries
 
+### 2026-12-24 — A guard of a measure derived from one node, not from the rule that starts each node
+
+- **Author:** AI session (plan 213 step G1), caught by the correctness, security and tests reviewers of rule 7 in 3 rounds.
+- **Task:** give the reason of each human task: the false terms of the gateway conditions that the engine examined.
+- **Artifact(s):** [libs/dibaso_workflows/src/dibaso_workflows/measure.py](libs/dibaso_workflows/src/dibaso_workflows/measure.py), [tests/unit/test_workflow_measure.py](tests/unit/test_workflow_measure.py), [_devel/213_clerk_work_with_no_clerk.yaml](_devel/213_clerk_work_with_no_clerk.yaml) (`G1_measure_function`).
+- **What was wrong:** the measure evaluated the conditions on the context at the end of the run. Each round found a case where that context was not the context of the decision: a rewind or a manual retry (round 1), a robot override and a gateway with 2 in-edges (round 2), and a task with 2 in-edges before the gateway, which the engine starts when only 1 predecessor is done (round 3). In each case the measure stated a false term as a fact.
+- **Why it happened:** the session wrote the guards from the gateway node and its edges. It did not read `compute_ready_tasks` (`runtime.py:68-94`), which decides when a node starts and so which outputs exist at the decision.
+- **Impact if shipped:** a reason that names a check that the engine never made false, in the measure that decides which checks move to a gate.
+- **What will be done better next time:** before code replays a decision of the engine, read the function that decides when each input of that decision exists, and give "unknown" for each case that it does not prove. Test each guard with a case that fails without it.
+- **Repo guardrails added:** the unit cases of `test_the_measure_gives_a_reason_only_where_it_has_the_context_of_the_decision`, one for each guard.
+
+### 2026-12-24 — A port to a new formatter narrowed a key check of the log redaction
+
+- **Author:** AI session (plan 208 step S1), caught by a reviewer of rule 7 in round 3.
+- **Task:** move the Python log formatter to the optional Rust accelerator with the same output.
+- **Artifact(s):** [libs/dibaso_common/src/dibaso_common/observability/redaction.py](libs/dibaso_common/src/dibaso_common/observability/redaction.py), [tests/unit/test_observability_redaction.py](tests/unit/test_observability_redaction.py).
+- **What was wrong:** the new check masked a value only when its key was a `str` with a sensitive name. Main compared `str(key)`, so a key of another type with a sensitive text, for example a `str` Enum, lost its mask.
+- **Why it happened:** the session simplified the check for the types that the Rust path accepts, and did not test a key that is not a `str`.
+- **Impact if shipped:** a secret in a log line, for each caller that uses an Enum or another object as a key.
+- **What will be done better next time:** when a port simplifies a security check, keep each input type of the old check, and add a test for each type that the old check handled.
+- **Repo guardrails added:** the non-str key case in `tests/unit/test_observability_redaction.py`.
+
+### 2026-12-24 — A rename found its callers with a search whose output was cut
+
+- **Author:** AI session (plan 213 step G1).
+- **Task:** give 2 private functions of `dibaso_workflows` a public name, because a new module uses them.
+- **Artifact(s):** [tests/unit/test_workflow_cel_typed_context.py](tests/unit/test_workflow_cel_typed_context.py), [tests/unit/test_extension_approval_definition.py](tests/unit/test_extension_approval_definition.py).
+- **What was wrong:** the search for the old names ended with `head -20`, so 2 test files with the old names were not in its output. The unit suite failed at collection.
+- **Why it happened:** the session cut the output of a search that had to be complete.
+- **Impact if shipped:** a red CI run. A rename of a name that production code imports would break at run time.
+- **What will be done better next time:** for a rename, run `git grep -c <old name>` with no cut of the output, and change each hit.
+- **Repo guardrails added:** none. The unit suite found it before the push.
+
+### 2026-12-24 — A local exclude rule hid a new file from a commit
+
+- **Author:** AI session (plan 209 step A2).
+- **Task:** replace the server loader of the report page with a client loader.
+- **Artifact(s):** `apps/ui_shell/src/routes/(app)/reports/[reportKey]/+page.ts`.
+- **What was wrong:** `git add` skipped the new loader, because the local file `.git/info/exclude` has the line `reports/`. The commit had the removal of the server loader and no new loader.
+- **Why it happened:** the session did not compare `git status` with the list of files that the step changes.
+- **Impact if shipped:** a report page with no loader, and a build of another clone that fails.
+- **What will be done better next time:** after `git add`, compare the staged files with the step list, and run `git check-ignore -v` for each missing file.
+- **Repo guardrails added:** none. The session found it before the push.
+
+### 2026-12-24 — A step kept a live-stack spec that read the page before the browser rendered it
+
+- **Author:** AI session (plan 209 step A6), found by the proof of step A7.
+- **Task:** change the tests that depend on the server render of the UI shell.
+- **Artifact(s):** [apps/ui_shell/tests/e2e/multilingual-extension-entity.spec.ts](apps/ui_shell/tests/e2e/multilingual-extension-entity.spec.ts), [_devel/209_static_ui_and_login.yaml](_devel/209_static_ui_and_login.yaml) (`A6_gates_and_rules`, `A7_result_2026_12_24`).
+- **What was wrong:** the spec read the text of the body directly after `page.goto`. With the server render, the HTML held the text. With the static build, the body was empty at that time, and the spec failed.
+- **Why it happened:** step A6 listed the tests from a search for server files and loaders. It did not list the specs that read the DOM with no wait.
+- **Impact if shipped:** a live-stack spec that fails on each run, or that a reader takes as proof of a missing translation.
+- **What will be done better next time:** when the first paint moves from the server to the browser, search each spec for a DOM read with no wait (`innerText`, `textContent`, `content()`) and change it to a web-first assertion.
+- **Repo guardrails added:** none.
+
 ### 2026-12-24 — A measure and a sequence written before the session read the cases that they decide
 
 - **Author:** AI session (plan 213, and the process mining analysis of 2026-12-23), caught by the claims reviewer and the catch-all reviewer of rule 7 in 3 rounds.
