@@ -304,6 +304,9 @@ decisions_for_the_owner:
     - {plan: 208, decide: "Which steps wait for proof 3 of S0, the comparison on a real register?", recommended: "S0b waits. S2 and step U5 of plan 211 do not wait if proofs 1 and 2 pass, because these proofs compare each code point alone and in context. The risk is a case that only real data shows."}
     - {plan: 209, decide: "Approve the plan. D4, D5, D6 and D7 are necessary before part A. Step B0 needs no decision.", recommended: "D4: a. D5: a. D6: a. D7: a."}
     - {plan: 209, decide: "D1, D2 and D3 are necessary before step B1. Step B0 first records if the placeholder of D2 option b works.", recommended: "D1: a. D2: b if the placeholder works, in other cases a. D3: b."}
+  batch_1b_bearer_path:
+    - {plan: 209, decide: "D8: which parts of item B0a the fix of the bearer path holds. Step B0 found 2 defects on main, so the steps B1 to B7 wait for B0a.", recommended: "b."}
+    - {plan: 209, decide: "D2: step B0 measured that the placeholder works, and that an unset variable gives the literal placeholder as the secret.", recommended: "b, with a start that fails when the secret variable is empty."}
   batch_2_for_the_claim:
     - {plan: 211, decide: "Approve the plan. U_D1 and U_D2 are necessary before step U1.", recommended: "U_D1: a, with the first number 0.10.0. U_D2: a."}
     - {plan: 206, decide: "Question Q4 of the archived plan 206, which step U1 of plan 211 needs: the admission rules are in Rego and in Python, and their parity test does not run in CI.", recommended: "Option (i) of plan 206: run the parity test in CI and keep both rule sets."}
