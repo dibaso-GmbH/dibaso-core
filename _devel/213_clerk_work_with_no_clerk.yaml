@@ -29,6 +29,7 @@ related:
   - _devel/209_static_ui_and_login.yaml
   - _devel/211_upgrade_safe_customer_change.yaml
   - _devel/212_framework_score.yaml
+  - _devel/214_decision_contract.yaml
 
 summary: "The north star is now the work itself: the clerk work of a company runs with no clerk. Today no scheduled step does clerk work, no live business process uses an AI agent by default, and no code measures the work that completes with no person. This plan keeps plans 208, 209 and 211 with their priority, because the login, the screens and the upgrade gate are conditions of the north star. It adds a process lane: the inbound e-invoice (plan 198) becomes the first process that is measured, from the receipt to the booking export. Plan 212 (framework score) follows the first measured values. The way has 5 stages: one process with its measure, agents that do steps in the process, changes by request, more processes, and robots. In each stage a decision moves from a person to a deterministic gate only where the data proves the case."
 
@@ -206,7 +207,7 @@ changes_against_plan_210:
   - {item: "Rule R8", was: "No new platform subsystem, unless plan 211 or plan 212 needs it.", now: "A stage of this plan is a third reason."}
   - {item: "Rule R9", was: "The owner runs a script that reads a real register. Its record holds counts and code points.", now: "The rule names real data, and a record can hold times."}
   - {item: "Rules R10, R11 and R12", was: "Absent.", now: "New."}
-  - {item: "Table file_conflicts", was: "14 rows.", now: "19 rows. 6 rows changed: the error catalogs (plans 198, 197 and 203 and step U7 of plan 211 added), the lock file (plan 198 E1b added), the main file of core-api (plan 198 E3 and E4 added), libs/dibaso_workflows (step G1, plan 197 P0, plan 203 and B14 added), the Dockerfile of core-api (a rule for a late batch 4), and the direction documents (ROADMAP.md and step P1 of this plan added). 5 rows are new: libs/dibaso_einvoice, apps/ui_shell, the realm export, the main file of the job worker, and the migrations (added by the review of plan 198 E1b)."}
+  - {item: "Table file_conflicts", was: "14 rows.", now: "20 rows. The row of AGENTS.md is new with plan 214. 6 rows changed: the error catalogs (plans 198, 197 and 203 and step U7 of plan 211 added), the lock file (plan 198 E1b added), the main file of core-api (plan 198 E3 and E4 added), libs/dibaso_workflows (step G1, plan 197 P0, plan 203 and B14 added), the Dockerfile of core-api (a rule for a late batch 4), and the direction documents (ROADMAP.md and step P1 of this plan added). 5 rows are new: libs/dibaso_einvoice, apps/ui_shell, the realm export, the main file of the job worker, and the migrations (added by the review of plan 198 E1b)."}
   - {item: "Batch 1", was: "Approve the sequence and the archive of the 11 plans.", now: "The north star text with the definition of M1 (G_D2), the sequence, the return of plan 198, the archive of the 10 plans and of plan 210, G_D1 and G_D4."}
 
 rules:
@@ -256,6 +257,7 @@ sequence:
     work:
       - "Plan 208, steps S0 and S0b. Plan 209, steps B1 to B7. Plan 211, steps U2, U3 and U4. The conditions of plan 210 stay (_devel/archive/210_priorities_upgrade_safe.yaml, sequence)."
       - "Plan 198, phase E3, which starts with its design."
+      - "With batch 1c: plan 214, step S1, first in this wave. From the approval of batch 1c, agents ask in the contract form."
       - "With batch 3: item R1 of plan 196, after the count of the owner."
   wave_3:
     work:
@@ -272,6 +274,7 @@ sequence:
 file_conflicts:
   scope: "The table holds the files that the step texts name. Before a session starts a step, it also compares the files of the step with the open pull requests."
   rows:
+    - {files: "AGENTS.md", work: "214 S1 and 208 S7", rule: "1 at a time. S1 changes the line citations of AGENTS.md in plan 208 to section names, so a later change of AGENTS.md does not move them."}
     - {files: "libs/dibaso_common/src/dibaso_common/observability/redaction.py", work: "208 S1 and 209 B2", rule: "S1 first. B2 only adds keys to the list of the file."}
     - {files: "compose/docker-compose.dev-overlay.yml and compose/README.md", work: "208 S7 and 209 A5, A6, B0a, B6", rule: "One step at a time for each file. The second step starts from the merged result of the first."}
     - {files: "docs/agents/COMMANDS.md", work: "208 S7 and 212 X1", rule: "One step at a time."}
@@ -305,8 +308,20 @@ decisions_for_the_owner:
     - {plan: 209, decide: "Approve the plan. D4, D5, D6 and D7 are necessary before part A. Step B0 needs no decision.", recommended: "D4: a. D5: a. D6: a. D7: a."}
     - {plan: 209, decide: "D1, D2 and D3 are necessary before step B1. Step B0 first records if the placeholder of D2 option b works.", recommended: "D1: a. D2: b if the placeholder works, in other cases a. D3: b."}
   batch_1b_bearer_path:
+    - {decided: "2026-12-25: D8 b and D2 b, decided by 2 agents, delegated by the owner (batch_1d)."}
     - {plan: 209, decide: "D8: which parts of item B0a the fix of the bearer path holds. Step B0 found 2 defects on main, so the steps B1 to B7 wait for B0a.", recommended: "b."}
     - {plan: 209, decide: "D2: step B0 measured that the placeholder works, and that an unset variable gives the literal placeholder as the secret.", recommended: "b, with a start that fails when the secret variable is empty."}
+  batch_1c_decision_contract:
+    - {plan: 214, decide: "Approve the plan: hard rule 8 and section 8 of AGENTS.md, the decision contract for each question in scope.", recommended: "Yes."}
+  batch_1d_delegated_to_2_agents:
+    - {decided: "2026-12-25: the owner delegated the 11 keys of the decision contracts of 2026-12-24 to 2 separate agents, and accepted in advance each option on which both agree. A key with no agreement after 2 exchanges stays open for the owner. Key 214-PLAN (batch_1c) stays with the owner."}
+    - {agreed: "198-E1b_D1 a, 198-E1b_D2 a, 209-D8 b, 209-D2 b, 213-G2_R12 b, 196-IF_MATCH b, 196-DOCKERIGNORE a, 196-UI_SMOKE a and 209-WEB_PUSH b. Each plan records its key with the reason of the agents."}
+    - {open: "209-R8 and 209-R9: no agreement after 2 exchanges. Plan 209, decisions, holds the 2 positions."}
+    - {plan: 209, decide: "R8 and R9. The 2 positions differ on 1 reading: if step B7 must prove the browser path to agent-api."}
+    - {plan: 198, decide: "Start the build of phase E1b (E1b_1, then E1b_2) with the decided options."}
+    - {plan: 196, decide: "Approve the PROPOSED items of decided_2026_12_25: IF_MATCH_card_save, DOCKERIGNORE_nested_node_modules and UI_SMOKE_double_click."}
+    - {plan: 209, decide: "Approve the PROPOSED item push_facts.P1_state_the_push_facts, with or without the DELIVERED mark (its note)."}
+    - {plan: 213, decide: "Approve the PROPOSED item G2b_minimum_of_persons, and set the minimum."}
   batch_2_for_the_claim:
     - {plan: 211, decide: "Approve the plan. U_D1 and U_D2 are necessary before step U1.", recommended: "U_D1: a, with the first number 0.10.0. U_D2: a."}
     - {plan: 206, decide: "Question Q4 of the archived plan 206, which step U1 of plan 211 needs: the admission rules are in Rego and in Python, and their parity test does not run in CI.", recommended: "Option (i) of plan 206: run the parity test in CI and keep both rule sets."}
@@ -389,8 +404,24 @@ steps:
     state_2026_12_24:
       - "Done on branch feat/213-g2-measure-script: scripts/measure_cases.py. It prints the 7 counts, and 1 line for each human task node, gateway and reason with the number of tasks and the median wait in seconds. Its options are --tenant, --slug, --since and --until (UTC days). The database URL comes only from $DATABASE_URL, so the password is not in the process list. Each transaction is read-only (default_transaction_read_only). A reason with more than 1 false term prints the terms with '; ' between them."
       - "The test of G0 calls the entry function of the script with the database of the test and compares the printed lines. Local run: the e-invoice integration tests pass (9 passed)."
-      - "Open for the owner (rule R12): a line with tasks=1 shows the wait of 1 task. With a short period, that can be a value for 1 person. A minimum number of tasks for each line is not sufficient: the median of an odd number of tasks is the wait of 1 task, and periods that overlap can isolate 1 task. Options: wait times in ranges, or a minimum number of different persons who decided, which the function can count with no actor."
+      - "Open for the owner (rule R12): a line with tasks=1 shows the wait of 1 task. With a short period, that can be a value for 1 person. A minimum number of tasks for each line is not sufficient: the median of an odd number of tasks is the wait of 1 task, and periods that overlap can isolate 1 task. Options: wait times in ranges, or a minimum number of different persons who decided, which the function can count with no actor. Decided on 2026-12-25: the minimum of different persons (R12_decision)."
       - "Review round 3 of 2026-12-24: the script prints each character of a node key, a gateway or a term that is not printable as an escape, because each user of a tenant can store a definition (workflow_api.py:79-91) and the owner copies the output into the public plan."
+    R12_decision:
+      decided_2026_12_25: "213-G2_R12, option b, decided by 2 agents, delegated by the owner on 2026-12-25. Reason of the agents: by their own text, ranges (a) and a reading by the owner (c) do not meet rule R12. b counts different persons, prints no actor, and uses calendar months that do not overlap, so no period can isolate 1 task. The minimum and a works council agreement set a value inside b."
+      revisit_when: "A works council or a data protection officer refuses each use of the actor column. Then no option meets R12, and the lines with a wait go."
+    G2b_minimum_of_persons:
+      status: PROPOSED
+      scope: "For each line of a human task, the function of G1 counts the different values of workflow.biz_run_event.actor of the decision events and prints no actor. A line with fewer different persons than the minimum prints no wait. The script accepts only full calendar months as periods, so periods do not overlap. The test of G0 changes with it."
+      open_for_the_owner: "The minimum number of different persons. A works council agreement can set it."
+      seven_answers:
+        defect_proven: "Read in the code: scripts/measure_cases.py prints the median wait of each line, also for tasks=1, and it accepts any period (state_2026_12_24). The first values of G0 have such a line. The script has not run on real data."
+        who_is_harmed: "The persons who decide the human tasks of the pilot firm: a line can show the wait of 1 task of 1 person, which is performance data (rule R12). And the owner, who copies the output into this public plan."
+        what_does_the_fix_move: "Each line of the human tasks: below the minimum, it prints no wait. The 7 counts do not change. The options --since and --until change to calendar months. The first values of G0 have 1 task, so that line prints no wait."
+        adds_a_wrong_tie: "No. It removes values and states no new one."
+        fix_of_a_fix: "Yes: the defect comes from step G2 of this plan. b narrows G2. The removal of G2 also removes the measure of stage S1, so the narrowing is the option."
+        worth_it: "Yes, before the first run on pilot data. Cost: 1 count in measure.py, 1 option change in the script, and the tests. It is the first read of the actor column, which rule R12 names."
+        proven_for_every_case: "The periods and the minimum: yes, by the tests. The value of the minimum: no, the owner or a works council sets it."
+      gate: "A test with fewer persons than the minimum prints no wait. The script refuses a period that is not a calendar month. Each test fails with the change reverted."
     first_values_2026_12_24:
       source: "The 3 cases of the test of G0. They are not real work (risk R10)."
       printed:

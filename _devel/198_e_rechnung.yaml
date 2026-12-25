@@ -119,12 +119,20 @@ phases:
             b: "pikepdf: a Python binding of the C++ library qpdf, MPL-2.0. It adds native code to each image that has dibaso_einvoice, and a fault in native code can be a memory error, not only a loop."
             c: "No PDF in phase E1b. Only E1b_1 is built, with its duplicate check, and ZUGFeRD waits."
           recommended: "a, with the child process."
+          decided_2026_12_25: "a, decided by 2 agents, delegated by the owner on 2026-12-25. Reason of the agents: stage S1 of plan 213 names E1b the reader for CII and ZUGFeRD, so c removes a part of the approved direction. pypdf is pure Python, so a bad PDF can cause a loop or a memory fault but no memory corruption, and the child process with limits holds these faults. pikepdf adds native code to each image. The gate of E1b_2 proves the defence before the merge, and c is the fallback."
+          notes_of_the_agents:
+            - "The OSV step is at .github/workflows/security.yml:78-80. .github/workflows/dependency-review.yml:13 and :23 fail a pull request on a high advisory, but only when the variable CODE_SECURITY_ENABLED is 'true', and the repository sets no variable. Nobody examined the variables of the organization."
+            - "The 46 advisories and the minimum version 7.2.0 are not in the repository. The build examines them again on its day."
+            - "No suffix rule of libs/dibaso_common/src/dibaso_common/errors.py:57-65 gives 503 to a code that ends in BUSY. So the build adds EINVOICE_PDF_BUSY with 503 to _STATUS_BY_CODE."
+          revisit_when: "The owner states that the firm receives no ZUGFeRD or Factur-X PDF, or the gate of E1b_2 fails. Then c."
         E1b_D2_validator_profiles:
           question: "The validator accepts the profiles EN 16931 and XRechnung (examined). BASIC and EXTENDED are e-invoices and match no scenario. What happens to them? (MINIMUM and BASIC WL are refused, E1b_1.detect.)"
           options:
             a: "They go to the review with the report of the validator. A person decides each one."
             b: "A second validator configuration for BASIC and EXTENDED joins the image. Its source and its licence are examined first."
           recommended: "a. No step records how many invoices of each profile arrive. Plan 213 (pilot_prerequisites) names a count of the refused files and states that its source is not designed. When a step records the count of each profile, it shows if b is worth it."
+          decided_2026_12_25: "a, decided by 2 agents, delegated by the owner on 2026-12-25. Reason of the agents: AGENTS.md section 6, question 7 sends a case that the evidence does not prove to review, and the validator does not check BASIC or EXTENDED. Nobody examined a source or a licence for b, and no count shows that these profiles arrive. a needs no code beyond E1b_1."
+          revisit_when: "A count of the specification identifiers in einvoice.document on the pilot data shows a large share of BASIC or EXTENDED receipts, and a configuration exists with a licence that permits its use in this Apache-2.0 repository. Then b, in its own plan."
       seven_answers:
         defect_proven: "The receipt refuses CII and ZUGFeRD by design (detect.py:1), and no real refused file was read. Since 2025 a German firm must be able to receive an e-invoice (why_this_domain), and EN 16931 has 2 syntaxes, UBL and CII. ZUGFeRD and Factur-X carry CII. The refusal is a gap of the north star, not a defect of the code. The checks change and the duplicate check have their own answers."
         who_is_harmed: "The clerk of the pilot firm, who does each CII and ZUGFeRD invoice outside the system. M1 does not count these invoices."

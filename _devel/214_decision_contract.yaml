@@ -1,0 +1,161 @@
+# 214 — Decision contract: the form of each question that asks the user to decide
+#
+# Trigger: owner 2026-12-24. When an agent asks for a decision, it shows the situation and a
+# decision contract with 4 fields: the invariant that stops the work, 2 or 3 options with scores
+# for reversibility, coupling and migration cost, the unknown items, and a falsification trigger.
+# The rule goes into AGENTS.md, so each agent reads it.
+#
+# Method: an AI session read AGENTS.md, the decisions of the active plans and the decision
+# questions of the session of 2026-12-24, and wrote the first 12 contracts in this form. Reviewers
+# examined this plan and the contracts in 3 rounds (review_round_1 to review_round_3). No test ran
+# and no code was changed.
+
+status: PROPOSED
+created: 2026-12-24
+serves: maintenance
+parent_plan: _devel/213_clerk_work_with_no_clerk.yaml
+
+scope: "AGENTS.md gets hard rule 8 and section 8. Plan 208 gets its 3 line citations of AGENTS.md as section names. Plan 213 got 5 lines in 4 places with this plan: batch 1c, the related list, wave 2 and 1 row of file_conflicts, and its count of rows changed to 20."
+
+rule_text: |
+  Hard rules, new line 8:
+  8. **Decision contract:** a question that asks the user to decide follows section 8.
+
+  New section, after section 7:
+  ## 8. Decision contract — when you ask the user to decide
+  A working rule for agents, not a product process: the `dibaso_workflows` invariant (Invariants) does not apply to it.
+  - **Scope:** each question where the user selects between options that change code, data, plans, rules or GitHub. This includes a plan approval and a disputed finding of section 7. Out of scope: a question that only confirms how the agent understood the request or selects the order of the work, a question whose form an instruction file of the user prescribes, and the approval of 1 step that an approved plan or contract describes (for example a merge). Such a question keeps its form and states only the situation.
+  - **Key:** each decision has a key that is unique across the active plans: the plan number and the decision name (for example 209-D8, or 214-PLAN for a plan approval). If no plan names the decision, the contract names it, and the plan records it under that name with the answer. "All", "each line" or "yes" approves each key shown, if the count agrees. If the count differs, ask which keys the user approves before you act.
+  - **Review:** before the contracts go to the user, a claims reviewer checks each statement against the files. Section 7 applies to this review, with its rules for a skip, a review that did not run, settling and rounds. A section 7 claims review that examined the contracts counts. A disputed finding of this review goes to the user with no further review.
+  - For each decision in scope, write these 5 parts:
+  1. **Situation:** what happened, what is done and what waits for the decision, with file:line, a run or a plan key.
+  2. **Invariant:** the rule or requirement that must hold, with file:line (for AGENTS.md, the section or rule name), and the open point that stops the work until the decision. If no written rule exists, say so and list it under Unknowns.
+  3. **Options:** 2 or 3 options. Only 1 option can apply. For each option, write "meets", "does not meet" or "unknown" for the invariant, with its evidence. A list in plan 196 or "no fix" is a valid option (section 6). Give each option a score of low, medium or high on each axis:
+     - Reversibility. High: 1 revert commit returns the old state, with no data change. Medium: the return needs a data migration, a change of operator configuration or a manual step. Low: no return is possible.
+     - Coupling. A component is 1 folder under apps/, libs/, packages/, examples/, infra/ or scripts/, the compose files with .env.example, or 1 file at the root of the repository. Test files and plans do not count. Low: 1 component. Medium: 2 or 3 components, or 1 internal contract. High: a public API, a database schema, or more than 3 components.
+     - Migration cost. Operator configuration is the state that an operator keeps outside the repository: an .env copy, a volume, a realm in a database. Low: no caller, installation or data must act. Medium: callers must change, or a default setting that installations use changes. High: a data migration, or a manual step on the operator configuration of each current installation.
+  4. **Unknowns:** each fact that the agent could not verify in the repository or in the documents.
+  5. **Falsification trigger:** for each option that changes code, data or configuration: "If we pick A and [metric or constraint] fails, we revert via X." If no count or check exists for the metric, say so. If an option cannot be reverted, write that, the check that runs before that step, and the recovery after a failure.
+
+seven_answers:
+  defect_proven: >-
+    Yes, 2 cases in the session of 2026-12-24. (1) The hand-back of plan 213 listed 6 decisions,
+    and the owner approved "all five decisions". The session had to ask again which decisions the
+    approval covered. The lines had numbers but no keys. (2) The hand-back of wave 1 listed 7
+    decisions in 1 line each. The owner could not decide from them and asked for the details of
+    each. The format of the plans gives the cause: a decision has question, options and
+    recommended (for example _devel/209_static_ui_and_login.yaml:183-189), and the batches of plan
+    213 have decide and recommended (_devel/213_clerk_work_with_no_clerk.yaml:310-312). Some
+    decisions state an unknown or a trigger (_devel/209_static_ui_and_login.yaml:144,
+    _devel/198_e_rechnung.yaml:127, _devel/213_clerk_work_with_no_clerk.yaml:304), but no format
+    makes these fields necessary, and no decision gives the cost to undo an option.
+  who_is_harmed: >-
+    The owner, who decides. Without the situation and the unknown items, the owner decides from
+    the recommendation of the agent or asks again. A decision on a fact that nobody verified can
+    put a wrong tie in place (AGENTS.md section 6). The reviews of the first contracts found facts
+    that changed the decisions: a version compare that no production code does, a person column
+    that exists, a public client that does not meet the reason of 209-D2, a CI check that a
+    required secret variable stops, a proxy setting that a restricted API ignores, and a Web Push
+    delivery that is not built. The format alone did not find them, the claims review did. So the
+    rule requires both.
+  what_does_the_fix_move: >-
+    AGENTS.md gets about 20 lines: 1 hard rule and 1 section. Plan 208 cites AGENTS.md:85 and
+    AGENTS.md:71 in step S7_rules_and_documents, and the new lines move both targets. S1 changes
+    these citations to section names. This plan cites AGENTS.md only by section names. No other
+    file cites a line of AGENTS.md (grep outside the archives). Each later question in scope, from
+    Claude Code, Copilot and other agents, changes form and gets 1 claims review. The decisions in
+    the active plans do not change: 55 lines with the key recommended in plans 198, 208, 209, 211,
+    212 and 213, 54 of them before the line of batch 1c. When an agent asks about one of them, it
+    writes the contract in the message. The open decisions of plan 213 get contracts when the next
+    wave needs them: 2 in batch 1b, 1 in batch 1c, 23 decisions and 2 plan approvals in batches 2
+    to 4, and 1 open question about the phases of plan 199 (open_from_plan_196). The questions out
+    of scope keep their form and get a situation. No code, test, gate or workflow changes.
+  adds_a_wrong_tie: >-
+    No, with a condition. Part 3 requires "meets", "does not meet" or "unknown" with evidence, and
+    the claims review checks each statement. A "meets" without evidence is a wrong tie (section 6).
+    The review rounds of the first contracts found 7 such statements and corrected them.
+  fix_of_a_fix: >-
+    No. AGENTS.md has no rule for the form of a decision question today. A grep of "decision" in
+    AGENTS.md finds only the seven answers of section 6 and the workflow invariant of the section
+    Invariants. Section 7 covers the review before a hand-back, not the form of the question.
+  worth_it: >-
+    Yes, because the owner asked for the rule, with a limit on the reading time. Under section 6,
+    question 6, 2 cases that 1 more question settled each would go to a list, not into a rule. The
+    reason to encode the rule is the request of the owner, not the count. Costs: about 20 lines in
+    AGENTS.md (91 lines and 1,970 words today, and the rule text has 640 words, so about 32%
+    more), which each agent reads in each session. Plan 196 keeps 2 proposed lines for AGENTS.md as
+    not approved, and the reading cost is 1 reason (R4_two_agent_rules). 1 claims review for each
+    message with decisions: a sub-agent run, which took 10 to 15 minutes in this session. The
+    reading time of the owner: the first 12 contracts have about 25 lines each, so batches 2 to 4
+    give about 600 lines. Plan 213 names the time of the owner as a risk (R2_owner_time). The
+    limit: an agent asks only the decisions that the next wave needs. Value: each decision comes
+    with checked facts. The facts of who_is_harmed show the cost of the current form.
+  proven_for_every_case: >-
+    The rule decides only the form of a message. A deterministic gate cannot check a chat message.
+    The claims review checks the statements of each contract before it goes to the user, and the
+    owner checks the rest. An agent that cannot start sub-agents reports the review as not run, as
+    section 7 states. A decision with only 1 real option still has 2: the option and "no change",
+    which section 6 permits as a result. A score is a judgement of the agent. The definitions of
+    the 3 values and of component and operator configuration reduce the difference between agents,
+    but they do not remove it.
+
+not_taken:
+  skill_file: "A skill file in docs/agents/skills/ with a 1-line rule in AGENTS.md. Sections 6 and 7 are complete in AGENTS.md, and the owner asked for AGENTS.md. This is option b of contract 214-PLAN."
+  recommendation_field: "A required field for the recommended option. The owner named 4 fields and the situation. An agent can still state a recommendation when the owner asks for one."
+  plan_format: "A required contract form for the decisions in plan files. The rule applies to the question to the user. A plan can hold the contract, and the message then shows it."
+
+steps:
+  S1:
+    what: "On a new branch: add hard rule 8 and section 8 of rule_text to AGENTS.md, change the citations of AGENTS.md lines in step S7_rules_and_documents of _devel/208_optional_rust_accelerator.yaml to section names, and set this plan to DONE."
+    when: "First in wave 2 of plan 213. From the approval of batch 1c, agents ask in the contract form, also before S1 merges."
+    gates: "The 'Before every push' set of docs/agents/COMMANDS.md for changed .md and .yaml files (the doc denylist grep and the 2 README index checks), and the docs and plans gates of its table 'Gates per change area' (scripts/check_markdown_links.py and scripts/check_devel_plans.py)."
+    review: "A catch-all reviewer and a claims reviewer (AGENTS.md section 7, docs and plans)."
+    merge: "After the required checks pass and the review is done, with the approval of the owner in the current message."
+
+done_when: "The pull request of S1 is merged: AGENTS.md on main holds hard rule 8 and section 8 as in rule_text, plan 208 cites AGENTS.md by section names, and this plan has status DONE. The plan moves to _devel/archive/ with the next archive pass."
+
+review_round_1:
+  reviewers: "A claims reviewer and a catch-all reviewer (AGENTS.md section 7, a plan). Each got the plan, the contracts file and the objective."
+  fixed:
+    - "The defect was stated too wide: some decisions state an unknown or a trigger. New: defect_proven names them."
+    - "The count of open decisions left out batch 1b. New: what_does_the_fix_move names batches 1b and 1c."
+    - "The rule used 'owner', and AGENTS.md calls the person who decides 'the user'. New: 'the user', and 1 scope line."
+    - "The exemption named a question that no file of the repository defines. New: general words."
+    - "Invariant meant only the open point. New: the rule that must hold, and the open point."
+    - "The rule had 1 trigger, and no rule said which option gets it. New: a trigger for each option that changes code, data or configuration."
+    - "Case 1 was a problem of identification, and the rule had no key. New: a key for each decision."
+    - "Migration cost medium and high overlapped for a manual step. New: definitions for each value."
+    - "Each option did not state if it meets the invariant. New: part 3 requires it."
+    - "worth_it left out the reading time of the owner. New: the cost and a limit."
+    - "The plan had no parent and was in no batch. New: parent_plan, serves and batch 1c of plan 213."
+    - "done_when needed a second pull request. New: S1 sets DONE in its own pull request."
+  rejected: "A citation of _devel/198_e_rechnung.yaml:131 in the contracts file. Line 131 is what_does_the_fix_move, as the contract states. The reviewer agreed."
+
+review_round_2:
+  reviewers: "A claims reviewer and a catch-all reviewer, with fresh context."
+  fixed:
+    - "A plan approval fell under the exemption for approvals. New: a plan approval is in scope, and only the approval of 1 step of an approved plan is out of scope."
+    - "Keys were not unique (D2 is in plans 208 and 209), and an approval with no key had no rule. New: the plan number is part of the key."
+    - "The scale had no definition of component and configuration, and the contracts applied it in 2 ways. New: definitions of component and of operator configuration, and new scores."
+    - "Part 3 permitted only yes or no, and no reviewer checked a contract in a chat message. New: meets, does not meet or unknown with evidence, and a claims review before the contracts go to the user."
+    - "The invariant could be a goal that the agent wrote. New: the invariant cites a rule, or Unknowns states that no written rule exists. A list in plan 196 is a valid option."
+    - "A trigger could name a count that does not exist. New: the trigger says so."
+    - "The scope line said that no other file changes. New: the citations of plan 208, the lines of plan 213, and a file_conflicts row for AGENTS.md."
+    - "The count of recommendations was 55 with the line of batch 1c. New: 55, and 54 before it."
+    - "The gates of S1 left out the doc denylist grep and the index checks, and the merge named 'the message of that day'. New: the COMMANDS.md gates and 'the current message'."
+    - "Plan 214 was in no wave and not in the related list of plan 213. New: both."
+
+review_round_3:
+  reviewers: "A claims reviewer and a catch-all reviewer, with fresh context. This is the last round that AGENTS.md section 7 permits."
+  fixed:
+    - "The key rule made each normal approval ('all', 'each line', 'yes') a second question, and gave no form for a plan approval or a decision that no plan names. New: these words approve each key shown when the count agrees, 214-PLAN as the form for a plan approval, and the plan records a new key with the answer."
+    - "The review clause had no rule for a skip, a failed reviewer, an agent with no sub-agents, or a disputed finding of the review itself. New: section 7 applies, a section 7 claims review counts, and a disputed finding goes to the user with no further review."
+    - "Section 8 orders a review and records approvals, and the workflow invariant forbids a second approval path. New: the exemption sentence of section 7."
+    - "Migration cost medium included each file of the release zip. New: medium is a change for callers or of a default setting."
+    - "The invariant required file:line, and the lines of AGENTS.md move. New: AGENTS.md is cited by section or rule name, also in this plan and in the contracts."
+    - "worth_it did not answer section 6, question 6. New: the request of the owner is the reason to encode, and the precedent of plan 196 is named."
+    - "S1 had only a catch-all reviewer, cited plan 208 by line numbers, and named the gates in the wrong list. New: a claims reviewer too, the key S7_rules_and_documents, and the 2 lists of COMMANDS.md."
+    - "A question whose form an instruction file of the user prescribes was in scope. New: out of scope."
+    - "S1 came after batch 2, which needs contracts. New: agents use the form from the approval of batch 1c."
+    - "The counts named 4 lines of plan 213 and left out the open question about plan 199. New: 5 lines in 4 places, 20 rows in the table of changes, and the open question."
+  open: "No reviewer examined the corrections of round 3."

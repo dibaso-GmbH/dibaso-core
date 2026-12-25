@@ -149,6 +149,8 @@ decisions:
       b: "A new confidential client dibaso-ui with a secret and PKCE. The OAuth guidance for a server-side login prefers this. Cost: the realm export is a public file and has no confidential client today, settings.toml.example:61-62 is empty, and the keycloak service has no secret variable (compose/docker-compose.yml:20-38). So the export needs a placeholder, and keycloak and core-api need 1 new secret variable (plan 204). Step B0 measured that the Keycloak import replaces a placeholder, and that an unset variable gives the literal placeholder as the secret (result_2026_12_24). So the start must fail when the variable is empty."
       c: "No new client: dibaso-local gets the UI redirect URIs. It keeps direct access grants, and the tests and tools use it."
     recommended: "b, if the placeholder works. If not, a. A stolen code or refresh token has no use without the secret. In each option, the UI client needs the 3 claim mappers and the audience of F7."
+    decided_2026_12_25: "b, decided by 2 agents, delegated by the owner on 2026-12-25. Reason of the agents: on 2026-12-24 the owner approved 'b if the placeholder works and a in other cases'. B0 then measured that the placeholder works when the variable is set, and a start that fails on an empty variable closes the measured gap. b is the only option where a stolen code or refresh token has no use without the secret. The plain-text .env holds each other secret of the stack too."
+    revisit_when: "A test start with an empty variable does not stop, the realm holds the literal text '${…}' as the secret, or the CI compose check fails with the dummy value. Then a."
   D3_csrf:
     question: "How does the API reject a cross-site request that the browser sends with the cookie?"
     options:
@@ -187,6 +189,39 @@ decisions:
       b: "(1), (2) and (3): also a 503 response when Keycloak cannot be reached."
       c: "(2) only, with KEYCLOAK_URL and KC_HOSTNAME set to the same URL, which the browser and the containers both reach. KC_HOSTNAME is needed too, because keycloak.py:42-43 takes jwks_uri and the issuer from the discovery document. No compose file has such a URL today."
     recommended: "b. Without (3), an outage of Keycloak shows as an internal error of the API."
+    decided_2026_12_25: "b, decided by 2 agents, delegated by the owner on 2026-12-25. Reason of the agents: the B0 run proves (1) and (2), and the same run proves the case of (3): an unreachable key URL gave 500 INTERNAL_UNEXPECTED. With (3), the person gets the existing message of SETTINGS_KEYCLOAK_UNAVAILABLE with 503, and the new log line keeps the traceback for the operator. c depends on a URL that no compose file has."
+    note_of_an_agent: "An HTTP error status of Keycloak, for example 404, is not an outage. (3) maps only a failed connection or a timeout to SETTINGS_KEYCLOAK_UNAVAILABLE."
+    revisit_when: "A review shows that (3) sends an internal URL to a caller, or that a client acts on 503 in a way that causes harm. Then a."
+  R8_agent_api_hosts:
+    question: "Does a plan item add agent-api to the host list of agent-api (risk R8)?"
+    options:
+      a: "A plan item for a fix: the compose files set the host list of agent-api in environment:, as dev-secure does, with agent-api added. An installation that set its own list in .env loses it with no message, because environment: overrides env_file."
+      b: "Split line 59 of plan 196: keep the core-api part, and name agent-api for the Approvals panel."
+      c: "No fix: plan 196 records that the Approvals panel calls only example routes, and closes that part."
+    open_2026_12_25: "Open for the owner. The 2 agents of 2026-12-25 did not agree after 2 exchanges: each agent selected a one time and b one time. The positions differ on 1 reading of B7_proof. For a: the access cookie has the path /api/backend and no Domain (B2_auth_routes), and agent-api reads the cookie (B3_cookie_check). So the ui-shell proxy is the only browser path that sends the cookie to agent-api, and B7 must prove that agent-api accepts it. For b: B7 also proves that mcp-server refuses the cookie, and no proxy route reaches mcp-server, so B7 needs direct calls with a Cookie header in each case. R8 puts the host list outside this plan."
+    facts_of_the_agents:
+      - "The 3 drawer routes are the only UI calls to agent-api. They read workflow.hitl_request (libs/dibaso_examples/src/dibaso_examples/master_data_chat.py:264-268), and migration 0004 drops that table (apps/core_api/alembic/versions/0004_business_workflow_schema.py:31). So after a, the drawer probably gives 500 in place of 400, and the proof run of a must use another route. No run showed it."
+      - "Starlette 1.10.0 compares the host with no port. So an entry agent-api:8020 has no effect, and agent-api is sufficient. core-api:8010 in .env.example:41 has no effect either."
+      - "No release tag exists, and each stack runs dev mode. So no known installation sets its own host list for agent-api."
+  R9_second_proxy_hop:
+    question: "Which peer does the ui-shell Caddy trust for the forwarded headers (risk R9)?"
+    options:
+      a: "trusted_proxies static private_ranges in apps/ui_shell/Caddyfile."
+      b: "trusted_proxies with the address or the subnet of the edge Caddy, from 1 variable, with a fixed subnet or address in compose."
+      c: "No change. Plan 196 lists the gap."
+    open_2026_12_25: "Open for the owner. The 2 agents of 2026-12-25 did not agree after 2 exchanges. Both tie R9 to R8. With R8 a, the HTTPS redirect of agent-api in dev-secure can occur, and a is the fix with 1 setting. With R8 b, the redirect cannot occur, the only code reader of the address is the i18n-miss rate limit for all users together (libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py:55, :419), and a listed gap is better than a trust rule for each private range."
+    facts_of_the_agents:
+      - "A fixed subnet for b can collide with a network of the host and stop the start of an installation."
+      - "The edge Caddyfile has no log directive, so the uvicorn access log is the only record of the client address. No code reads that log."
+  WEB_PUSH_claims:
+    question: "Web Push delivery is not built, and the documents and the attempt table claim it (A7_result_2026_12_24). What happens?"
+    options:
+      a: "A plan item to build the delivery, with a browser proof."
+      b: "A plan item to state the facts: the job worker records no push attempt that it did not send, and the documents say 'not built'."
+      c: "Plan 196 lists it."
+    decided_2026_12_25: "b, decided by 2 agents, delegated by the owner on 2026-12-25. Reason of the agents: the job worker records a push attempt with the status OK for each pending row and sends nothing, and 10 document lines claim the delivery. AGENTS.md hard rule 5 and section 6, question 4 rate a false statement worse than a gap, and b removes it at low cost. No stage of plan 213 schedules a, and c keeps the false claim in ROADMAP.md."
+    item: steps.push_facts.P1_state_the_push_facts
+    revisit_when: "The owner schedules the Web Push delivery. Then a."
 
 not_taken:
   token_in_the_browser: "PKCE in the browser with the token in JavaScript. The user decided against it on 2026-12-21."
@@ -349,6 +384,21 @@ steps:
       - "1 Playwright scenario for the login in the stack of B0."
     B6_documents: "The README and AGENT_CHECKLIST of ui_shell and core_api, infra/keycloak/README.md (line 27 states an issuer that contradicts compose/docker-compose.yml:32), SECURITY.md if it describes the session, and compose/README.md."
     B7_proof: "In the stack of B0: record that core-api and agent-api give 401 without a cookie. Then record the login in the browser with a DOM assertion, prove that agent-api accepts the cookie and that mcp-server does not, and prove the logout: a new visit must show the Keycloak login form."
+  push_facts:
+    P1_state_the_push_facts:
+      status: PROPOSED
+      decision: decisions.WEB_PUSH_claims
+      scope: "The job worker writes a push attempt and sets DELIVERED only for a row that it sent. No send exists, so it writes neither, and a row stays PENDING until the user reads it. The 10 document lines say 'not built'. The rows that exist keep their status."
+      seven_answers:
+        defect_proven: "Read in the code, not seen in a run. apps/job_worker/src/job_worker/collaboration_jobs.py:77-93 sets up to 100 PENDING inbox rows to DELIVERED and writes a push attempt with the status OK for each, and it calls no send function. The only caller of the send function is the test route apps/core_api/src/core_api/push_api.py:230. 10 document lines claim the delivery: ROADMAP.md:96, :105, :112, :115, TECHNICAL_README.md:334, docs/architecture/collaboration_foundation.md:88, docs/development/collaboration_local_dev.md:11, docs/development/realtime_delivery.md:17, :72 and :73."
+        who_is_harmed: "Each user of the notification center: after the next poll of the job worker, a notification shows as read and has no 'read' button, because apps/ui_shell/src/lib/components/NotificationCenter.svelte:27, :93 and :101 show only PENDING as unread. Both agents read this in the code, and no run showed it. Also the reader of the attempt table and of the documents, who gets a delivery that did not occur."
+        what_does_the_fix_move: "The poll step of the job worker: new inbox rows stay PENDING, and no attempt row is written. The 10 document lines. No other code compares a row with DELIVERED (grep of apps and libs). The attempt rows that exist keep the status OK until the cleanup deletes them after DIBASO_COLLAB_ATTEMPT_RETENTION_DAYS, default 30 (collaboration_jobs.py:96-100)."
+        adds_a_wrong_tie: "No. It removes a false record and states no new fact."
+        fix_of_a_fix: "No."
+        worth_it: "Yes. A few lines in 1 job and 10 document lines, against a false record for each notification."
+        proven_for_every_case: "Yes for new rows: with no send, the job writes no attempt and sets no DELIVERED. The rows that exist are not corrected, and this item states that limit."
+      gate: "A job worker test fails if a poll writes a push attempt or sets DELIVERED with no send. It fails with the change reverted."
+      note: "The DELIVERED mark is not in option b of the contract. Both agents named it, because the same statement writes the attempt and the mark. The approval of this item decides it."
 
 risks:
   R1_cookie_size: "A browser drops a cookie larger than 4,096 bytes, and then the login fails with no message. The token size depends on the roles and the mappers of the realm. Step B2 measures it. If it is too large, D1 option b applies."
