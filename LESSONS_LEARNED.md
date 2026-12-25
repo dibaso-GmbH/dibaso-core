@@ -41,6 +41,28 @@ for the full discipline and how to format an entry.
 
 ## Entries
 
+### 2026-12-25 — Plan facts written from the intent of code or from memory, not from the code
+
+- **Author:** AI session (the records of decisions 209-R8 and 209-R9, pull request 169), caught by the claims and catch-all reviewers of rule 7 in 3 rounds.
+- **Task:** record 2 owner decisions in plan 209, with 2 plan items that hold the seven answers and a gate.
+- **Artifact(s):** [_devel/209_static_ui_and_login.yaml](_devel/209_static_ui_and_login.yaml) (`steps.proxy_path`), [_devel/196_parked_backlog.yaml](_devel/196_parked_backlog.yaml).
+- **What was wrong:** among the findings, 6 statements did not agree with the code. Item H2 said that the A7 run measured the same header replacement on main, but the Node.js proxy on main forwarded no X-Forwarded header. Plan 196 said that the probe of `scripts/ensure_dev_fast.sh` accepts 401 and 403, but with `curl -f`, the fallback `|| echo "000"` (`scripts/ensure_dev_fast.sh:41`) adds `000` after the printed code, so it accepts only 2xx and 3xx. Two line citations were 2 or 3 lines off. B7 was made to wait for H2 because of the HTTPS redirect of dev-secure, but B7 runs in the dev-fast stack of B0, which has no redirect. H2 named the full profile as harmed by the redirect, but only dev-secure turns the redirect on.
+- **Why it happened:** the session wrote facts from what a condition seems to do, from a range of printed lines without line numbers, and from its memory of a record. It did not read the code path, the command behaviour or the stack definition for each fact.
+- **Impact if shipped:** a step that waits with no reason, and plan facts that a later agent uses as true, for example a measured result that no run holds.
+- **What will be done better next time:** for each fact in a plan item, cite a line that `grep -n` printed, and read the stack or the command that the fact names. Write "read in the code, not run" when no run shows the fact.
+- **Repo guardrails added:** none new. The claims and catch-all reviewers of AGENTS.md section 7 found these cases.
+
+### 2026-12-25 — Decision contracts scored the options that start no work as rule breaks
+
+- **Author:** AI session (the decision contracts of batch 1d of plan 213, shown to the owner on 2026-12-25), caught by the claims reviewers of these contracts in 3 rounds on 2026-12-25.
+- **Task:** show 11 open decisions to the owner as decision contracts.
+- **Artifact(s):** the decision contracts of 2026-12-25, which are not in the repository. The rule of their form is [_devel/214_decision_contract.yaml](_devel/214_decision_contract.yaml) (`rule_text`), and the record of the batch is [_devel/213_clerk_work_with_no_clerk.yaml](_devel/213_clerk_work_with_no_clerk.yaml) (`batch_1d_delegated_to_2_agents`).
+- **What was wrong:** the contracts marked "wait" and "no build" options as "does not meet" an invariant that only requires an approval before work, and gave no evidence for each value. One contract marked a "no fix" option as not meeting section 6, which accepts "no fix" as a result. One recovery after a merge was a revert that brings back the defect that the item removes, and one did not say that a revert also removes a necessary header.
+- **Why it happened:** the session wrote the invariant as the approval rule and then scored each option against the work that it wanted, not against that rule. It wrote each recovery as "1 revert commit" with no check of the state after the revert.
+- **Impact if shipped:** contracts that push the owner to approve, and recovery steps that fail when they are needed.
+- **What will be done better next time:** write the invariant as the requirement that the options differ on, give evidence for each value (meets, does not meet, unknown), and write each recovery from the state of the code after that recovery.
+- **Repo guardrails added:** none new. Part 3 of the rule text of plan 214 already required evidence for each value, and it already states that "no fix" is a valid option. No rule covers the scores of "wait" or "no build" options, or the check of the state after a recovery.
+
 ### 2026-12-24 — Client loaders put decoded route params into API paths
 
 - **Author:** AI session (plan 209 step A2), caught by the security reviewer of rule 7.

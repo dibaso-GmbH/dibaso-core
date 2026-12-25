@@ -10,7 +10,8 @@
 # examined this plan and the contracts in 3 rounds (review_round_1 to review_round_3). No test ran
 # and no code was changed.
 
-status: PROPOSED
+status: OPEN
+approved_2026_12_25: "214-PLAN (a: approve the plan as written, b: the rule text in a skill file with 1 line in AGENTS.md, c: no rule), option a, decided by 2 agents, delegated by the owner on 2026-12-25 (second delegation). Reason of the agents: on 2026-12-24 the owner asked for the rule in AGENTS.md, and only option a puts the rule text there. The plan holds the seven answers, and the cost is measured: the rule text has 640 words, and AGENTS.md has 1,970. The author adds: step S1 is first in wave 2 (plan 213, sequence). The build starts with a later instruction of the owner."
 created: 2026-12-24
 serves: maintenance
 parent_plan: _devel/213_clerk_work_with_no_clerk.yaml
@@ -65,10 +66,10 @@ seven_answers:
     file cites a line of AGENTS.md (grep outside the archives). Each later question in scope, from
     Claude Code, Copilot and other agents, changes form and gets 1 claims review. The decisions in
     the active plans do not change: 55 lines with the key recommended in plans 198, 208, 209, 211,
-    212 and 213, 54 of them before the line of batch 1c. When an agent asks about one of them, it
+    212 and 213 on main 0da3282, 54 of them before the line of batch 1c, and 54 after the record of batch 1c on 2026-12-25. When an agent asks about one of them, it
     writes the contract in the message. The open decisions of plan 213 get contracts when the next
     wave needs them: 1 in batch 1c, the open lines of batch 1d (the start of E1b, the start of B0a, and the approvals of
-    the PROPOSED items of plans 196, 209 and 213), 23 decisions and 2 plan approvals in batches 2
+    the PROPOSED items of plans 196, 209 and 213, decided on 2026-12-25 in the second delegation, except 196-DOCKERIGNORE_ITEM and the value of the G2b minimum, which stay open for the owner), 23 decisions and 2 plan approvals in batches 2
     to 4, and 1 open question about the phases of plan 199 (open_from_plan_196). The questions out
     of scope keep their form and get a situation. No code, test, gate or workflow changes.
   adds_a_wrong_tie: >-
