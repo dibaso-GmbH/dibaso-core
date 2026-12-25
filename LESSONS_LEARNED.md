@@ -60,8 +60,8 @@ for the full discipline and how to format an entry.
 - **What was wrong:** the contracts marked "wait" and "no build" options as "does not meet" an invariant that only requires an approval before work, and gave no evidence for each value. One contract marked a "no fix" option as not meeting section 6, which accepts "no fix" as a result. One recovery after a merge was a revert that brings back the defect that the item removes, and one did not say that a revert also removes a necessary header.
 - **Why it happened:** the session wrote the invariant as the approval rule and then scored each option against the work that it wanted, not against that rule. It wrote each recovery as "1 revert commit" with no check of the state after the revert.
 - **Impact if shipped:** contracts that push the owner to approve, and recovery steps that fail when they are needed.
-- **What will be done better next time:** write the invariant as the requirement that the options differ on, give evidence for each "meets" value, and write each recovery from the state of the code after that recovery.
-- **Repo guardrails added:** none new. Part 3 of the rule text of plan 214 already required evidence for each "meets" value. No rule covers the scores of options that start no work, or the check of the state after a recovery.
+- **What will be done better next time:** write the invariant as the requirement that the options differ on, give evidence for each value (meets, does not meet, unknown), and write each recovery from the state of the code after that recovery.
+- **Repo guardrails added:** none new. Part 3 of the rule text of plan 214 already required evidence for each value, and it already states that "no fix" is a valid option. No rule covers the scores of "wait" or "no build" options, or the check of the state after a recovery.
 
 ### 2026-12-24 — Client loaders put decoded route params into API paths
 

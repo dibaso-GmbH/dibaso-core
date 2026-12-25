@@ -1,7 +1,7 @@
 # 196 — Parked backlog after plan 193
 #
 # Work found during plan 193 (waves 0-3, B14-B16) and the open rest of older plans, parked on 2026-12-09
-# so that plan 192 P5 can go ahead. Nothing here is scheduled, except the items with an approved_2026_12_25 key (plan 213, sequence). Pick an item, write its own plan (or phase),
+# so that plan 192 P5 can go ahead. Nothing here is scheduled, except the items with an approved_2026_12_25 key (plan 213, sequence, where UI_SMOKE_double_click has no fixed wave). Pick an item, write its own plan (or phase),
 # get approval, then do it. Items that live in another plan are pointers, not copies.
 # Since 2026-12-24 the order of work is _devel/213_clerk_work_with_no_clerk.yaml. It replaced
 # _devel/archive/210_priorities_upgrade_safe.yaml of 2026-12-23. An item here returns only when plan
@@ -116,7 +116,7 @@ items:
         c: "Remove the test case."
       decided_2026_12_25: "196-UI_SMOKE, option a, decided by 2 agents, delegated by the owner on 2026-12-25. Reason of the agents: the test fails for 2 causes in the code. A test that fails at each run hides real failures from each agent that runs the UI suite. The fix is a test change and 1 test id, and the removal of the test loses the only height check of the card."
       status: NOT_STARTED
-      approved_2026_12_25: "196-UI_SMOKE_ITEM (a: approve, b: keep PROPOSED), option a, decided by 2 agents, delegated by the owner on 2026-12-25 (second delegation). Reason of the agents: the test clicks once, and its selector is in no source file, so it fails at each run and hides real failures. No other step names these files. The author adds: the item can go into any wave. The build starts with a later instruction of the owner."
+      approved_2026_12_25: "196-UI_SMOKE_ITEM (a: approve, b: keep PROPOSED), option a, decided by 2 agents, delegated by the owner on 2026-12-25 (second delegation). These letters are not the letters of options above. Reason of the agents: the test clicks once, and its selector is in no source file, so it fails at each run and hides real failures. No other step names these files. The author adds: the item can go into any wave. The build starts with a later instruction of the owner."
       scope: "tests/e2e/ui/ui_smoke.spec.ts opens the card with a double-click. packages/dibaso-ui-renderer/src/CardRenderer.svelte gets a test id, and the test finds the card by that test id."
       seven_answers:
         defect_proven: "Yes. The test fails on main and after part A of plan 209 (plan 209, A7_result_2026_12_24). It clicks once (ui_smoke.spec.ts:21-29), and the grid opens a card on a double-click or Enter (packages/dibaso-grid/src/GridRenderer.svelte:1, :35-40). It looks for '.dibaso-card, [data-testid=\"entity-card\"]', which no source file has. The card is <div class=\"card\"> (CardRenderer.svelte:14), and the class card is also on the push panel of each app page (apps/ui_shell/src/lib/components/PushNotificationPanel.svelte:138)."
@@ -296,7 +296,7 @@ archived_2026_12_23:
 
 named_by_plan_213:
   source: "_devel/213_clerk_work_with_no_clerk.yaml, 2026-12-24. The plan names these items for its stages. Each item returns with its own plan and approval."
-  decided_2026_12_25: "The 3 items of items.decided_2026_12_25 (IF_MATCH_card_save, DOCKERIGNORE_nested_node_modules and UI_SMOKE_double_click) stay in this plan. On 2026-12-25 the second delegation approved IF_MATCH_card_save and UI_SMOKE_double_click (status NOT_STARTED, waves in plan 213, sequence). DOCKERIGNORE_nested_node_modules stays PROPOSED and open for the owner (plan 213, batch_1d)."
+  decided_2026_12_25: "The 3 items of items.decided_2026_12_25 (IF_MATCH_card_save, DOCKERIGNORE_nested_node_modules and UI_SMOKE_double_click) stay in this plan. On 2026-12-25 the second delegation approved IF_MATCH_card_save and UI_SMOKE_double_click (status NOT_STARTED, waves in plan 213, sequence, and UI_SMOKE_double_click has no fixed wave). DOCKERIGNORE_nested_node_modules stays PROPOSED and open for the owner (plan 213, batch_1d)."
   stage_S1:
     - "review_2026_12_10 R1 (supplier match). The owner first counts the moved cases on a real supplier register."
     - "Plan 197 P0 (the role of the assignee). It waits for step U5 of plan 211 (plan_197.waits_for above). Then plan 203 P1 and P2, which also wait for part A of plan 209."
