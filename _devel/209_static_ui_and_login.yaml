@@ -225,7 +225,7 @@ decisions:
     options:
       a: "Merge, with a merge commit."
       b: "No merge. Main keeps R8 and R9 as open."
-    decided_2026_12_25: "209-PR169_MERGE, option a, decided by 2 agents, delegated by the owner on 2026-12-25 (second delegation). Reason of the agents: PR 169 changed only 4 plan files, its 8 required checks passed, its merge state was CLEAN at 2ea93a4, and main stated R8 and R9 as open after the owner decided them. Merged on 2026-12-25 as 0da3282."
+    decided_2026_12_25: "209-PR169_MERGE, option a, decided by 2 agents, delegated by the owner on 2026-12-25 (second delegation). Reason of the agents: PR 169 changed only 4 plan files, its 8 required checks passed, its merge state was CLEAN at 2ea93a4, and main stated R8 and R9 as open after the owner decided them. The owner message of 2026-12-25 that delegated the 11 keys accepted in advance each option on which both agents agree, and so approved this merge. Merged on 2026-12-25 as 0da3282."
   WEB_PUSH_claims:
     question: "Web Push delivery is not built, and the documents and the attempt table claim it (steps.push_facts.P1a_no_false_attempt_and_documents.seven_answers.defect_proven). What happens?"
     options:
@@ -331,7 +331,7 @@ steps:
         - "If VAR is not set, the import gives no error and stores the literal text '${VAR}' as the secret. So D2 option b needs a start that fails when the variable is empty, for example ${VAR:?} in the compose file."
     B0a_bearer_path_fix:
       status: NOT_STARTED
-      approved_2026_12_25: "209-B0a_START (a: start B0a in wave 1 on its own branch, b: wait), option a, decided by 2 agents, delegated by the owner on 2026-12-25 (second delegation). Reason of the agents: the B0 run measured 2 defects of the bearer path on main (result_2026_12_24), steps B1 to B7 wait for B0a, and its merge needs done_when as its gate. The author adds: B0a is in wave 1 (plan 213, sequence). The build starts with a later instruction of the owner."
+      approved_2026_12_25: "209-B0a_START (a: start B0a in wave 1 on its own branch, b: wait), option a, decided by 2 agents, delegated by the owner on 2026-12-25 (second delegation). These letters are not the letters of options above. Reason of the agents: the B0 run measured 2 defects of the bearer path on main (result_2026_12_24), steps B1 to B7 wait for B0a, and its merge needs done_when as its gate. The author adds: B0a is in wave 1 (plan 213, sequence). The build starts with a later instruction of the owner."
       scope: "Make the bearer path of main work in keycloak mode, before the other steps of part B (decision D8)."
       seven_answers:
         defect_proven: "Yes. 2 defects, read in a run on main (B0, result_2026_12_24): the key download fails in the container, and the tokens of dibaso-local have no audience. For (3): in the same run, the failed key download gave 500 INTERNAL_UNEXPECTED."
@@ -404,7 +404,7 @@ steps:
     rule: "H1 and H2 were approved on 2026-12-25 (plan 213, batch_1d). Their build starts with a later instruction of the owner. H2 starts after H1 merges, because the host check of agent-api runs before its HTTPS redirect (libs/dibaso_common/src/dibaso_common/http_security.py:30-36). B7 starts after H1. H1 does not run at the same time as B0a, B1 or B2, because each changes compose/docker-compose.yml (plan 213, file_conflicts)."
     H1_agent_api_host_list:
       status: NOT_STARTED
-      approved_2026_12_25: "209-PROXY_PATH (a: approve H1 and H2, b: approve H1 only, c: approve neither), option a, decided by 2 agents, delegated by the owner on 2026-12-25 (second delegation). Reason of the agents: only option a builds both owner decisions R8 a and R9 a, and the order H1, then H2, follows the order of the middleware (libs/dibaso_common/src/dibaso_common/http_security.py:30-36). The author adds: H1 is in wave 2, before B7 (plan 213, sequence). The build starts with a later instruction of the owner."
+      approved_2026_12_25: "209-PROXY_PATH (a: approve H1 and H2, b: approve H1 only, c: approve neither), option a, decided by 2 agents, delegated by the owner on 2026-12-25 (second delegation). Reason of the agents: only option a builds both owner decisions R8 a and R9 a, and the order H1, then H2, follows the order of the middleware (libs/dibaso_common/src/dibaso_common/http_security.py:30-36). The author adds: H1 is in wave 2 (plan 213, sequence), before B7 (steps.order). The build starts with a later instruction of the owner."
       decision: decisions.R8_agent_api_hosts
       scope: "compose/docker-compose.yml sets DIBASO_ALLOWED_HOSTS of agent-api in environment:, as compose/docker-compose.dev-secure.yml:26 does, with the hosts of the dev-secure list and agent-api: agent.dibaso.test, agent-api and localhost. dev-secure adds agent-api to its list. compose/README.md states that this value overrides the value of .env for agent-api. tests/unit/test_dev_stack_http_security.py proves the host agent-api for both files. Out of scope: the probe of scripts/ensure_dev_fast.sh:47-49 sends the host 127.0.0.1, which no list holds (plan 196)."
       seven_answers:
@@ -448,7 +448,7 @@ steps:
       gate: "A job worker test fails if a poll writes a push attempt with no send. It fails with the change reverted."
     P1b_no_false_delivered_mark:
       status: NOT_STARTED
-      approved_2026_12_25: "209-P1b (a: approve with P1a in the same pull request, b: approve after a run shows the read state, c: no fix), option a, decided by 2 agents, delegated by the owner on 2026-12-25 (second delegation). Reason of the agents: the code proves the defect, so a run adds no information. The author adds: P1b goes into the same pull request as P1a. The build starts with a later instruction of the owner."
+      approved_2026_12_25: "209-P1b (a: approve with P1a in the same pull request, b: approve after a run shows the read state, c: no fix), option a, decided by 2 agents, delegated by the owner on 2026-12-25 (second delegation). These letters are not the letters of options above. Reason of the agents: the code proves the defect, so a run adds no information. The author adds: P1b goes into the same pull request as P1a. The build starts with a later instruction of the owner."
       decision: "Not in option b of decisions.WEB_PUSH_claims. Both agents named it, because the same statement writes the attempt and the mark. It got its own approval on 2026-12-25 (approved_2026_12_25)."
       scope: "The job worker sets no DELIVERED for a row that it did not deliver. A row stays PENDING until the user reads it."
       seven_answers:
