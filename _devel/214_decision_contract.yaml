@@ -10,7 +10,8 @@
 # examined this plan and the contracts in 3 rounds (review_round_1 to review_round_3). No test ran
 # and no code was changed.
 
-status: PROPOSED
+status: OPEN
+approved_2026_12_25: "214-PLAN, option a, decided by 2 agents, delegated by the owner on 2026-12-25 (second delegation). Reason of the agents: on 2026-12-24 the owner asked for the rule in AGENTS.md, and only option a puts the rule text there. The plan holds the seven answers, and the cost is measured: the rule text has 640 words, and AGENTS.md has 1,970. Step S1 is first in wave 2. The build starts with a later instruction of the owner."
 created: 2026-12-24
 serves: maintenance
 parent_plan: _devel/213_clerk_work_with_no_clerk.yaml

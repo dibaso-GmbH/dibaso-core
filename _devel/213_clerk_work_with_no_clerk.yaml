@@ -318,18 +318,17 @@ decisions_for_the_owner:
     - {plan: 209, decide: "D8: which parts of item B0a the fix of the bearer path holds. Step B0 found 2 defects on main, so the steps B1 to B7 wait for B0a.", recommended: "b."}
     - {plan: 209, decide: "D2: step B0 measured that the placeholder works, and that an unset variable gives the literal placeholder as the secret.", recommended: "b, with a start that fails when the secret variable is empty."}
   batch_1c_decision_contract:
-    - {plan: 214, decide: "Approve the plan: hard rule 8 and section 8 of AGENTS.md, the decision contract for each question in scope.", recommended: "Yes."}
+    - {decided: "2026-12-25: 214-PLAN a, decided by 2 agents in the second delegation of batch_1d. Plan 214 records it."}
   batch_1d_delegated_to_2_agents:
     - {decided: "2026-12-25: the owner delegated the 11 keys of the decision contracts of 2026-12-24 (shown to the owner, not in the repository) to 2 separate agents, and accepted in advance each option on which both agree. The delegation applies only to these 11 keys. Each agent got the contracts with no recommendation of the author, but it could read the plan files, which hold the recommended fields. A key with no agreement after 2 exchanges stays open for the owner. Key 214-PLAN (batch_1c) stays with the owner."}
     - {rule: "Each PROPOSED item below gets its wave with its approval. Until then, it does not start. The file conflict rows name each of them that shares a file with another step."}
     - {agreed: "198-E1b_D1 a, 198-E1b_D2 a, 209-D8 b, 209-D2 b, 213-G2_R12 b, 196-IF_MATCH b, 196-DOCKERIGNORE a, 196-UI_SMOKE a and 209-WEB_PUSH b. Each plan records its key with the reason of the agents."}
     - {decided: "209-R8 a and 209-R9 a: the 2 agents did not agree after 2 exchanges, and the owner decided both on 2026-12-25. Plan 209 records them, with the PROPOSED items H1 and H2."}
-    - {plan: 209, decide: "Approve the PROPOSED items proxy_path.H1_agent_api_host_list and H2_trusted_proxies. H1 is necessary before step B7. H2 starts after H1 merges."}
-    - {plan: 209, decide: "Start item B0a with D8 b (steps.order of plan 209). Its compose line waited for step A5, which is merged."}
-    - {plan: 198, decide: "Start the build of phase E1b (E1b_1, then E1b_2) with the decided options."}
-    - {plan: 196, decide: "Approve the PROPOSED items of decided_2026_12_25: IF_MATCH_card_save, DOCKERIGNORE_nested_node_modules and UI_SMOKE_double_click."}
-    - {plan: 209, decide: "Approve the PROPOSED items push_facts.P1a and P1b. P1b is not in the decided option b."}
-    - {plan: 213, decide: "Approve the PROPOSED item G2b_minimum_of_persons, and set the minimum."}
+    - {decided: "2026-12-25, second delegation: the owner delegated the 11 keys of the decision contracts of 2026-12-25 (shown to the owner, not in the repository) to 2 new separate agents, with the same rules, and accepted in advance each option on which both agree. 214-PLAN was one of the 11 keys. A decision changes only the plan text."}
+    - {agreed: "214-PLAN a, 209-B0a_START a, 198-E1b_BUILD a, 209-PROXY_PATH a, 196-IF_MATCH_ITEM a, 196-UI_SMOKE_ITEM a, 209-P1a a, 209-P1b a, 213-G2b a and 209-PR169_MERGE a. Each plan records its key with the reason of the agents. PR 169 was merged on 2026-12-25 (0da3282)."}
+    - {plan: 196, decide: "196-DOCKERIGNORE_ITEM: the 2 agents did not agree after 2 exchanges (plan 196, DOCKERIGNORE_nested_node_modules.second_delegation_2026_12_25)."}
+    - {plan: 213, decide: "Set the minimum of G2b_minimum_of_persons before its build."}
+    - {owner: "Start the build of the approved items: 214 S1, 209 B0a, H1 and H2, P1a with P1b, 198 E1b, 196 IF_MATCH_card_save and UI_SMOKE_double_click, and 213 G2b. Each item gets its own branch, review and merge approval."}
   batch_2_for_the_claim:
     - {plan: 211, decide: "Approve the plan. U_D1 and U_D2 are necessary before step U1.", recommended: "U_D1: a, with the first number 0.10.0. U_D2: a."}
     - {plan: 206, decide: "Question Q4 of the archived plan 206, which step U1 of plan 211 needs: the admission rules are in Rego and in Python, and their parity test does not run in CI.", recommended: "Option (i) of plan 206: run the parity test in CI and keep both rule sets."}
@@ -422,7 +421,8 @@ steps:
       decided_2026_12_25: "213-G2_R12, option b, decided by 2 agents, delegated by the owner on 2026-12-25. Reason of the agents: by their own text, ranges (a) and a reading by the owner (c) do not meet rule R12. b counts different persons, prints no actor, and uses calendar months that do not overlap, so no period can isolate 1 task. The minimum and a works council agreement set a value inside b. One limit stays: 2 outputs of the same month can differ by the tasks that a person decided between them (G2b_minimum_of_persons.seven_answers.proven_for_every_case)."
       revisit_when: "A works council or a data protection officer refuses each use of the actor column. Then no option meets R12, and the lines with a wait go."
     G2b_minimum_of_persons:
-      status: PROPOSED
+      status: NOT_STARTED
+      approved_2026_12_25: "213-G2b, option a, decided by 2 agents, delegated by the owner on 2026-12-25 (second delegation). Reason of the agents: a fixed minimum in the code is a deterministic guard that a review and a works council can check. With option b, a run can use the minimum 1, and no code stops it. The owner gives the value of the minimum before the build (open_for_the_owner). G2b is in wave 2, before the first run on real data, and not at the same time as E1b. The build starts with a later instruction of the owner."
       scope: "The measure of G1 gives, for each node, gateway and reason, the number of different values of workflow.biz_run_event.actor of the decision events, and no actor. Today it gives 1 HumanTask for each task (libs/dibaso_workflows/src/dibaso_workflows/measure.py:32-36), and the script makes the lines (scripts/measure_cases.py:53-56). A line with fewer different persons than the minimum prints no wait. The script accepts only a calendar month that has ended, so periods do not overlap. The set of tasks in a line does not change: the human tasks of the runs that started in the month (M3). The entry function gets the current date as a parameter, so that the test of G0 can treat the month of its runs as ended. The test of G0 changes with it."
       open_for_the_owner: "The minimum number of different persons. A works council agreement can set it."
       seven_answers:
