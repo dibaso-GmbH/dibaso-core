@@ -63,7 +63,8 @@ items:
       - "glob 7.2.3 (GHSA-c6wh-w8c3-cv3g, fixed in 14.0.6) comes in only through @microsoft/eslint-formatter-sarif 3.1.0, which pulls in eslint 8.57.1 (plan 207 F5)."
       - "Node 22 reaches end of life on 2027-04-30: move CI, apps/ui_shell/Dockerfile and @types/node to 24 (plan 207 F3, F5)."
       - "Found 2026-12-24 by the review of plan 198 E1b: the OSV scan lets the job pass on an advisory (.github/workflows/security.yml:79-80: continue-on-error, and '|| [ $? -eq 1 ]'), so a dependency with a known fault blocks no merge. A change makes it a gate for each dependency."
-      - "Decided on 2026-12-25: the .dockerignore line, the If-Match line and the ui_smoke part of the 'Failing on main' line each have a PROPOSED item in decided_2026_12_25."
+      - "Decided on 2026-12-25: the .dockerignore line, the If-Match line and the ui_smoke part of the 'Failing on main' line each have a PROPOSED item in decided_2026_12_25. The Approvals panel part of the 'Failing on main' line (agent-api) is item steps.proxy_path.H1_agent_api_host_list of plan 209 (209-R8 a)."
+      - "Read in the code on 2026-12-25 by 2 reviewers of PR 169 (plan 209 H1), not run: scripts/ensure_dev_fast.sh:47-49 probes core-api, agent-api and mcp-server with the host 127.0.0.1, which the host list of .env.example:41 does not hold. Starlette then gives 400, and probe() (:38-43) accepts only 2xx, 3xx, 401 and 403. So the script probably never reports 'already healthy'."
 
   decided_2026_12_25:
     source: "The decision contracts of 2026-12-24, shown to the owner and not in the repository. Each item records the options of its contract. The owner delegated the decisions to 2 separate agents on 2026-12-25 and accepted in advance each option on which both agree. Each item waits for the approval of the owner (AGENTS.md hard rule 1)."
