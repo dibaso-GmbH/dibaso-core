@@ -44,10 +44,10 @@ seven_answers:
     approval covered. The lines had numbers but no keys. (2) The hand-back of wave 1 listed 7
     decisions in 1 line each. The owner could not decide from them and asked for the details of
     each. The format of the plans gives the cause: a decision has question, options and
-    recommended (for example _devel/209_static_ui_and_login.yaml:183-189), and the batches of plan
-    213 have decide and recommended (_devel/213_clerk_work_with_no_clerk.yaml:310-312). Some
+    recommended (for example _devel/209_static_ui_and_login.yaml, decisions.D8_bearer_path), and the batches of plan
+    213 have decide and recommended (_devel/213_clerk_work_with_no_clerk.yaml, decisions_for_the_owner.batch_1b_bearer_path). Some
     decisions state an unknown or a trigger (_devel/209_static_ui_and_login.yaml:144,
-    _devel/198_e_rechnung.yaml:127, _devel/213_clerk_work_with_no_clerk.yaml:304), but no format
+    _devel/198_e_rechnung.yaml, E1b_D2_validator_profiles.recommended, _devel/213_clerk_work_with_no_clerk.yaml:304), but no format
     makes these fields necessary, and no decision gives the cost to undo an option.
   who_is_harmed: >-
     The owner, who decides. Without the situation and the unknown items, the owner decides from
@@ -59,15 +59,16 @@ seven_answers:
     delivery that is not built. The format alone did not find them, the claims review did. So the
     rule requires both.
   what_does_the_fix_move: >-
-    AGENTS.md gets about 20 lines: 1 hard rule and 1 section. Plan 208 cites AGENTS.md:85 and
-    AGENTS.md:71 in step S7_rules_and_documents, and the new lines move both targets. S1 changes
-    these citations to section names. This plan cites AGENTS.md only by section names. No other
+    AGENTS.md gets about 20 lines: 1 hard rule and 1 section. Plan 208 cites AGENTS.md:85 in steps
+    S3_move and S7_rules_and_documents, and AGENTS.md:71 in step S7_rules_and_documents. The new
+    lines move both targets. S1 changes these 3 citations to section names. This plan cites AGENTS.md only by section names. No other
     file cites a line of AGENTS.md (grep outside the archives). Each later question in scope, from
     Claude Code, Copilot and other agents, changes form and gets 1 claims review. The decisions in
     the active plans do not change: 55 lines with the key recommended in plans 198, 208, 209, 211,
     212 and 213, 54 of them before the line of batch 1c. When an agent asks about one of them, it
     writes the contract in the message. The open decisions of plan 213 get contracts when the next
-    wave needs them: 2 in batch 1b, 1 in batch 1c, 23 decisions and 2 plan approvals in batches 2
+    wave needs them: 1 in batch 1c, the open lines of batch 1d (209-R8, 209-R9, the start of E1b, and
+    the approvals of the PROPOSED items of plans 196, 209 and 213), 23 decisions and 2 plan approvals in batches 2
     to 4, and 1 open question about the phases of plan 199 (open_from_plan_196). The questions out
     of scope keep their form and get a situation. No code, test, gate or workflow changes.
   adds_a_wrong_tie: >-
@@ -100,13 +101,13 @@ seven_answers:
     but they do not remove it.
 
 not_taken:
-  skill_file: "A skill file in docs/agents/skills/ with a 1-line rule in AGENTS.md. Sections 6 and 7 are complete in AGENTS.md, and the owner asked for AGENTS.md. This is option b of contract 214-PLAN."
+  skill_file: "A skill file in docs/agents/skills/ with a 1-line rule in AGENTS.md. Sections 6 and 7 are complete in AGENTS.md, and the owner asked for AGENTS.md. This is option b of contract 214-PLAN, which the owner saw on 2026-12-24 and which is not in the repository."
   recommendation_field: "A required field for the recommended option. The owner named 4 fields and the situation. An agent can still state a recommendation when the owner asks for one."
   plan_format: "A required contract form for the decisions in plan files. The rule applies to the question to the user. A plan can hold the contract, and the message then shows it."
 
 steps:
   S1:
-    what: "On a new branch: add hard rule 8 and section 8 of rule_text to AGENTS.md, change the citations of AGENTS.md lines in step S7_rules_and_documents of _devel/208_optional_rust_accelerator.yaml to section names, and set this plan to DONE."
+    what: "On a new branch: add hard rule 8 and section 8 of rule_text to AGENTS.md, change the 3 citations of AGENTS.md lines in steps S3_move and S7_rules_and_documents of _devel/208_optional_rust_accelerator.yaml to section names, and set this plan to DONE."
     when: "First in wave 2 of plan 213. From the approval of batch 1c, agents ask in the contract form, also before S1 merges."
     gates: "The 'Before every push' set of docs/agents/COMMANDS.md for changed .md and .yaml files (the doc denylist grep and the 2 README index checks), and the docs and plans gates of its table 'Gates per change area' (scripts/check_markdown_links.py and scripts/check_devel_plans.py)."
     review: "A catch-all reviewer and a claims reviewer (AGENTS.md section 7, docs and plans)."
@@ -115,7 +116,7 @@ steps:
 done_when: "The pull request of S1 is merged: AGENTS.md on main holds hard rule 8 and section 8 as in rule_text, plan 208 cites AGENTS.md by section names, and this plan has status DONE. The plan moves to _devel/archive/ with the next archive pass."
 
 review_round_1:
-  reviewers: "A claims reviewer and a catch-all reviewer (AGENTS.md section 7, a plan). Each got the plan, the contracts file and the objective."
+  reviewers: "A claims reviewer and a catch-all reviewer (AGENTS.md section 7, a plan). Each got the plan, the contracts file (a scratch file of the session, not in the repository) and the objective."
   fixed:
     - "The defect was stated too wide: some decisions state an unknown or a trigger. New: defect_proven names them."
     - "The count of open decisions left out batch 1b. New: what_does_the_fix_move names batches 1b and 1c."
@@ -129,7 +130,7 @@ review_round_1:
     - "worth_it left out the reading time of the owner. New: the cost and a limit."
     - "The plan had no parent and was in no batch. New: parent_plan, serves and batch 1c of plan 213."
     - "done_when needed a second pull request. New: S1 sets DONE in its own pull request."
-  rejected: "A citation of _devel/198_e_rechnung.yaml:131 in the contracts file. Line 131 is what_does_the_fix_move, as the contract states. The reviewer agreed."
+  rejected: "A citation of _devel/198_e_rechnung.yaml:131 in the contracts file. Line 131 on main 73b60b6 (line 139 after the records of 2026-12-25) is what_does_the_fix_move, as the contract states. The reviewer agreed."
 
 review_round_2:
   reviewers: "A claims reviewer and a catch-all reviewer, with fresh context."

@@ -198,7 +198,7 @@ decisions:
       a: "A plan item for a fix: the compose files set the host list of agent-api in environment:, as dev-secure does, with agent-api added. An installation that set its own list in .env loses it with no message, because environment: overrides env_file."
       b: "Split line 59 of plan 196: keep the core-api part, and name agent-api for the Approvals panel."
       c: "No fix: plan 196 records that the Approvals panel calls only example routes, and closes that part."
-    open_2026_12_25: "Open for the owner. The 2 agents of 2026-12-25 did not agree after 2 exchanges: each agent selected a one time and b one time. The positions differ on 1 reading of B7_proof. For a: the access cookie has the path /api/backend and no Domain (B2_auth_routes), and agent-api reads the cookie (B3_cookie_check). So the ui-shell proxy is the only browser path that sends the cookie to agent-api, and B7 must prove that agent-api accepts it. For b: B7 also proves that mcp-server refuses the cookie, and no proxy route reaches mcp-server, so B7 needs direct calls with a Cookie header in each case. R8 puts the host list outside this plan."
+    open_2026_12_25: "Open for the owner. The 2 agents of 2026-12-25 did not agree after 2 exchanges. The choices of agent 1 were a, then b, then a. The choices of agent 2 were b, then a, then b. So the final choices are a and b. The positions differ on 1 reading of B7_proof. For a: the access cookie has the path /api/backend and no Domain (B2_auth_routes), and agent-api reads the cookie (B3_cookie_check). So the ui-shell proxy is the only browser path that sends the cookie to agent-api, and B7 must prove that agent-api accepts it. For b: B7 also proves that mcp-server refuses the cookie, and no proxy route reaches mcp-server, so B7 needs direct calls with a Cookie header in each case. R8 puts the host list outside this plan."
     facts_of_the_agents:
       - "The 3 drawer routes are the only UI calls to agent-api. They read workflow.hitl_request (libs/dibaso_examples/src/dibaso_examples/master_data_chat.py:264-268), and migration 0004 drops that table (apps/core_api/alembic/versions/0004_business_workflow_schema.py:31). So after a, the drawer probably gives 500 in place of 400, and the proof run of a must use another route. No run showed it."
       - "Starlette 1.10.0 compares the host with no port. So an entry agent-api:8020 has no effect, and agent-api is sufficient. core-api:8010 in .env.example:41 has no effect either."
@@ -209,18 +209,18 @@ decisions:
       a: "trusted_proxies static private_ranges in apps/ui_shell/Caddyfile."
       b: "trusted_proxies with the address or the subnet of the edge Caddy, from 1 variable, with a fixed subnet or address in compose."
       c: "No change. Plan 196 lists the gap."
-    open_2026_12_25: "Open for the owner. The 2 agents of 2026-12-25 did not agree after 2 exchanges. Both tie R9 to R8. With R8 a, the HTTPS redirect of agent-api in dev-secure can occur, and a is the fix with 1 setting. With R8 b, the redirect cannot occur, the only code reader of the address is the i18n-miss rate limit for all users together (libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py:55, :419), and a listed gap is better than a trust rule for each private range."
+    open_2026_12_25: "Open for the owner. The 2 agents of 2026-12-25 did not agree after 2 exchanges. The final choices are a (agent 1) and c (agent 2). Both agents tie R9 to R8: R8 a gives R9 a, and R8 b gives R9 c. So the owner decides 1 key. With R8 a, the HTTPS redirect of agent-api in dev-secure can occur, and a is the fix with 1 setting. With R8 b, the redirect cannot occur, the only code reader of the address is the i18n-miss rate limit for all users together (libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py:55, :419), and a listed gap is better than a trust rule for each private range."
     facts_of_the_agents:
       - "A fixed subnet for b can collide with a network of the host and stop the start of an installation."
       - "The edge Caddyfile has no log directive, so the uvicorn access log is the only record of the client address. No code reads that log."
   WEB_PUSH_claims:
-    question: "Web Push delivery is not built, and the documents and the attempt table claim it (A7_result_2026_12_24). What happens?"
+    question: "Web Push delivery is not built, and the documents and the attempt table claim it (steps.push_facts.P1a_no_false_attempt_and_documents.defect_proven). What happens?"
     options:
       a: "A plan item to build the delivery, with a browser proof."
       b: "A plan item to state the facts: the job worker records no push attempt that it did not send, and the documents say 'not built'."
       c: "Plan 196 lists it."
-    decided_2026_12_25: "b, decided by 2 agents, delegated by the owner on 2026-12-25. Reason of the agents: the job worker records a push attempt with the status OK for each pending row and sends nothing, and 10 document lines claim the delivery. AGENTS.md hard rule 5 and section 6, question 4 rate a false statement worse than a gap, and b removes it at low cost. No stage of plan 213 schedules a, and c keeps the false claim in ROADMAP.md."
-    item: steps.push_facts.P1_state_the_push_facts
+    decided_2026_12_25: "b, decided by 2 agents, delegated by the owner on 2026-12-25. Reason of the agents: the job worker records a push attempt with the status OK for each pending row and sends nothing, and 10 document lines claim the delivery. AGENTS.md section 6, question 4 rates a false statement worse than a gap, and b removes it at low cost. No stage of plan 213 schedules a, and c keeps the false claim in ROADMAP.md."
+    items: "steps.push_facts.P1a_no_false_attempt_and_documents. P1b_no_false_delivered_mark is not in option b and needs its own approval."
     revisit_when: "The owner schedules the Web Push delivery. Then a."
 
 not_taken:
@@ -340,6 +340,7 @@ steps:
       - "The realm states its values for the access token lifetime, the idle time of a session and refresh token rotation. Today the export has none, so the Keycloak defaults apply."
       - "dibaso-local stays for the tests and the tools."
       - "With D2 option b, the keycloak service gets the secret variable in a form that stops the start when it is empty, for example ${VAR:?} in the compose file."
+      - "With D2 option b, the CI compose check gets a dummy value for the secret variable only in the environment of its step, never in .env.example. A test checks that .env.example holds no value for the variable."
     B2_auth_routes:
       where: "The Keycloak calls go to libs/dibaso_common/src/dibaso_common/security, which already declares httpx and PyJWT. A new router in apps/core_api/src/core_api uses them and is added in main.py. apps/core_api/pyproject.toml declares neither package, so the router does not import them."
       routes:
@@ -385,20 +386,32 @@ steps:
     B6_documents: "The README and AGENT_CHECKLIST of ui_shell and core_api, infra/keycloak/README.md (line 27 states an issuer that contradicts compose/docker-compose.yml:32), SECURITY.md if it describes the session, and compose/README.md."
     B7_proof: "In the stack of B0: record that core-api and agent-api give 401 without a cookie. Then record the login in the browser with a DOM assertion, prove that agent-api accepts the cookie and that mcp-server does not, and prove the logout: a new visit must show the Keycloak login form."
   push_facts:
-    P1_state_the_push_facts:
+    P1a_no_false_attempt_and_documents:
       status: PROPOSED
       decision: decisions.WEB_PUSH_claims
-      scope: "The job worker writes a push attempt and sets DELIVERED only for a row that it sent. No send exists, so it writes neither, and a row stays PENDING until the user reads it. The 10 document lines say 'not built'. The rows that exist keep their status."
+      scope: "The job worker writes no push attempt for a row that it did not send. No send exists, so it writes none. The 10 document lines say 'not built'. The attempt rows that exist keep their status."
       seven_answers:
-        defect_proven: "Read in the code, not seen in a run. apps/job_worker/src/job_worker/collaboration_jobs.py:77-93 sets up to 100 PENDING inbox rows to DELIVERED and writes a push attempt with the status OK for each, and it calls no send function. The only caller of the send function is the test route apps/core_api/src/core_api/push_api.py:230. 10 document lines claim the delivery: ROADMAP.md:96, :105, :112, :115, TECHNICAL_README.md:334, docs/architecture/collaboration_foundation.md:88, docs/development/collaboration_local_dev.md:11, docs/development/realtime_delivery.md:17, :72 and :73."
-        who_is_harmed: "Each user of the notification center: after the next poll of the job worker, a notification shows as read and has no 'read' button, because apps/ui_shell/src/lib/components/NotificationCenter.svelte:27, :93 and :101 show only PENDING as unread. Both agents read this in the code, and no run showed it. Also the reader of the attempt table and of the documents, who gets a delivery that did not occur."
-        what_does_the_fix_move: "The poll step of the job worker: new inbox rows stay PENDING, and no attempt row is written. The 10 document lines. No other code compares a row with DELIVERED (grep of apps and libs). The attempt rows that exist keep the status OK until the cleanup deletes them after DIBASO_COLLAB_ATTEMPT_RETENTION_DAYS, default 30 (collaboration_jobs.py:96-100)."
+        defect_proven: "Read in the code, not seen in a run. apps/job_worker/src/job_worker/collaboration_jobs.py:77-93 writes a push attempt with the status OK for each of up to 100 PENDING inbox rows, and it calls no send function. The only caller of the send function is the test route apps/core_api/src/core_api/push_api.py:230. 10 document lines claim the delivery: ROADMAP.md:96, :105, :112, :115, TECHNICAL_README.md:334, docs/architecture/collaboration_foundation.md:88, docs/development/collaboration_local_dev.md:11, docs/development/realtime_delivery.md:17, :72 and :73."
+        who_is_harmed: "The reader of the attempt table and of the 10 document lines, who gets a delivery that did not occur."
+        what_does_the_fix_move: "The insert of the poll step and the 10 document lines. The attempt rows that exist keep the status OK until the cleanup deletes them after DIBASO_COLLAB_ATTEMPT_RETENTION_DAYS, default 30 (collaboration_jobs.py:96-102, :107)."
         adds_a_wrong_tie: "No. It removes a false record and states no new fact."
         fix_of_a_fix: "No."
         worth_it: "Yes. A few lines in 1 job and 10 document lines, against a false record for each notification."
-        proven_for_every_case: "Yes for new rows: with no send, the job writes no attempt and sets no DELIVERED. The rows that exist are not corrected, and this item states that limit."
-      gate: "A job worker test fails if a poll writes a push attempt or sets DELIVERED with no send. It fails with the change reverted."
-      note: "The DELIVERED mark is not in option b of the contract. Both agents named it, because the same statement writes the attempt and the mark. The approval of this item decides it."
+        proven_for_every_case: "Yes for new rows. The rows that exist are not corrected, and this item states that limit."
+      gate: "A job worker test fails if a poll writes a push attempt with no send. It fails with the change reverted."
+    P1b_no_false_delivered_mark:
+      status: PROPOSED
+      decision: "Not in option b of decisions.WEB_PUSH_claims. Both agents named it, because the same statement writes the attempt and the mark. It needs its own approval."
+      scope: "The job worker sets no DELIVERED for a row that it did not deliver. A row stays PENDING until the user reads it."
+      seven_answers:
+        defect_proven: "Read in the code, not seen in a run: collaboration_jobs.py:83 sets each of up to 100 PENDING inbox rows to DELIVERED with no send."
+        who_is_harmed: "Each user of the notification center: after the next poll of the job worker, a notification shows as read and has no 'read' button, because apps/ui_shell/src/lib/components/NotificationCenter.svelte:27, :93 and :101 show only PENDING as unread. Both agents read this in the code, and no run showed it."
+        what_does_the_fix_move: "The update of the poll step. New inbox rows stay PENDING until the user reads them. No other code compares a row with DELIVERED (grep of apps and libs). The rows that exist keep DELIVERED."
+        adds_a_wrong_tie: "No."
+        fix_of_a_fix: "No."
+        worth_it: "Yes. It is the same statement as P1a."
+        proven_for_every_case: "Yes for new rows. The rows that exist keep DELIVERED and show as read."
+      gate: "A job worker test fails if a poll sets DELIVERED with no send. It fails with the change reverted."
 
 risks:
   R1_cookie_size: "A browser drops a cookie larger than 4,096 bytes, and then the login fails with no message. The token size depends on the roles and the mappers of the realm. Step B2 measures it. If it is too large, D1 option b applies."
