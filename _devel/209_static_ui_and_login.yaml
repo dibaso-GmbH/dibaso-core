@@ -123,7 +123,7 @@ seven_answers:
       - {item: "x-request-id", change: "The API makes it when the request has none (libs/dibaso_common/src/dibaso_common/observability/middleware.py:25-28). Today the Node.js server makes it.", class: "right"}
       - {item: "Loader calls", change: "The 16 loader call sites move from a direct core-api call to /api/backend. The endpoint /api/session goes. Its only reader is the (app) layout loader, which step A2 removes. The browser call sites keep /api/backend.", class: "right"}
       - {item: "Dev mode", change: "No change. The UI works without a login.", class: "right"}
-    part_b_files: "libs/dibaso_common/src/dibaso_common/security (the Keycloak calls and deps.py), a new router in apps/core_api, the 2 error catalogs, the 2 UI message catalogs, settings.toml.example, compose files for the new setting, the realm export, the Caddyfile of part A (Cookie passes), client.ts, eventSource.ts, the login page, the app shell, and tests."
+    part_b_files: "libs/dibaso_common/src/dibaso_common/security (the Keycloak calls and deps.py), a new router in apps/core_api, the 2 error catalogs, the 2 UI message catalogs, settings.toml.example, compose files for the new setting, the realm export, the Caddyfile of part A (Cookie passes), client.ts, eventSource.ts, the login page, the app shell, with D2 b .github/workflows/reusable-release-build.yml and .github/workflows/e2e-scenarios.yml, and tests."
     part_b_behaviour:
       - {item: "Requests with an Authorization header", change: "No change. The header has priority.", class: "right"}
       - {item: "Requests without the header in keycloak mode, in a service that turns the cookie check on (B3)", change: "The API reads the token from the cookie and makes the same JWT check.", class: "right"}
@@ -209,17 +209,17 @@ decisions:
       a: "trusted_proxies static private_ranges in apps/ui_shell/Caddyfile."
       b: "trusted_proxies with the address or the subnet of the edge Caddy, from 1 variable, with a fixed subnet or address in compose."
       c: "No change. Plan 196 lists the gap."
-    open_2026_12_25: "Open for the owner. The 2 agents of 2026-12-25 did not agree after 2 exchanges. The final choices are a (agent 1) and c (agent 2). Both agents tie R9 to R8: R8 a gives R9 a, and R8 b gives R9 c. So the owner decides 1 key. With R8 a, the HTTPS redirect of agent-api in dev-secure can occur, and a is the fix with 1 setting. With R8 b, the redirect cannot occur, the only code reader of the address is the i18n-miss rate limit for all users together (libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py:55, :419), and a listed gap is better than a trust rule for each private range."
+    open_2026_12_25: "Open for the owner. The 2 agents of 2026-12-25 did not agree after 2 exchanges. The final choices are a (agent 1) and c (agent 2). Both agents tie R9 to R8: R8 a gives R9 a, and R8 b gives R9 c. With R8 c, the host list also refuses the call, so the reason for R9 c applies too (an inference of the author, not a statement of the agents). So the owner decides 1 key. With R8 a, the HTTPS redirect of agent-api in dev-secure can occur, and a is the fix with 1 setting. With R8 b, the redirect cannot occur, the only code reader of the address is the i18n-miss rate limit for all users together (libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py:55, :419), and a listed gap is better than a trust rule for each private range."
     facts_of_the_agents:
       - "A fixed subnet for b can collide with a network of the host and stop the start of an installation."
       - "The edge Caddyfile has no log directive, so the uvicorn access log is the only record of the client address. No code reads that log."
   WEB_PUSH_claims:
-    question: "Web Push delivery is not built, and the documents and the attempt table claim it (steps.push_facts.P1a_no_false_attempt_and_documents.defect_proven). What happens?"
+    question: "Web Push delivery is not built, and the documents and the attempt table claim it (steps.push_facts.P1a_no_false_attempt_and_documents.seven_answers.defect_proven). What happens?"
     options:
       a: "A plan item to build the delivery, with a browser proof."
       b: "A plan item to state the facts: the job worker records no push attempt that it did not send, and the documents say 'not built'."
       c: "Plan 196 lists it."
-    decided_2026_12_25: "b, decided by 2 agents, delegated by the owner on 2026-12-25. Reason of the agents: the job worker records a push attempt with the status OK for each pending row and sends nothing, and 10 document lines claim the delivery. AGENTS.md section 6, question 4 rates a false statement worse than a gap, and b removes it at low cost. No stage of plan 213 schedules a, and c keeps the false claim in ROADMAP.md."
+    decided_2026_12_25: "b, decided by 2 agents, delegated by the owner on 2026-12-25. Reason of the agents: the job worker records a push attempt with the status OK for each pending row and sends nothing, and 7 document lines claim the delivery. AGENTS.md section 6, question 4 rates a false statement worse than a gap, and b removes it at low cost. No stage of plan 213 schedules a, and c keeps the false claim in ROADMAP.md."
     items: "steps.push_facts.P1a_no_false_attempt_and_documents. P1b_no_false_delivered_mark is not in option b and needs its own approval."
     revisit_when: "The owner schedules the Web Push delivery. Then a."
 
@@ -231,7 +231,7 @@ not_taken:
   server_text_in_the_ui_locale: "To send X-Locale from client.ts, so that API messages use the UI locale. This is a new behaviour, not part of the deployment change. The session adds it to _devel/196_parked_backlog.yaml."
 
 steps:
-  order: "Part A (A0 to A7) and step B0 start at the same time. Item B0a starts after decision D8. Its compose line waits for step A5 (condition_for_b0). Steps B1 to B7 start after part A and item B0a."
+  order: "Part A (A0 to A7) and step B0 start at the same time. Item B0a starts after decision D8. Its compose line waits for step A5 (condition_for_b0). Steps B1 to B7 start after part A and item B0a. B7 starts after decision R8."
   part_a_static_ui:
     A0_playwright: "With D5 option a: do the item of _devel/196_parked_backlog.yaml (P207_e2e_and_dependencies.open, item 2) first, so that the root Playwright configuration (playwright.config.ts:10) can test a stack. It gets its own plan item if it changes more than the test setup."
     A0_result_2026_12_24: "Done on branch feat/209-a0-root-playwright: the root package.json gets @playwright/test ^1.66.0, the version of apps/ui_shell, and pnpm-lock.yaml gets 3 lines. With Node 22 and a fresh install, 'pnpm exec playwright test --config playwright.config.ts --list' lists the 3 tests of tests/e2e/ui/ui_smoke.spec.ts. Without the change it fails with 'Command \"playwright\" not found'. The step changes only the test setup. Playwright 1.66 needs Node 20 or higher, and CI uses Node 22."
@@ -330,7 +330,7 @@ steps:
         - "With D8 option a or b, add the compose line of (1) after step A5 merges, because A5 changes the compose files. With D8 option c, set KEYCLOAK_URL and KC_HOSTNAME to the same URL in its place."
         - "Add the mapper of (2) to the realm export file, not through the admin API."
         - "Add a unit test that reads compose/docker-compose.yml and dibaso-realm.json and fails without the compose part of the D8 option or without (2), as tests/unit/test_dev_stack_http_security.py:17-19 reads a compose file."
-        - "With D8 option b, add the AppError of (3) and a unit test that fails without it."
+        - "With D8 option b, add the AppError of (3) only for a failed connection or a timeout, and a unit test that fails without it. An HTTP error status of Keycloak, for example 404, gives no 503, and a unit test proves it (note_of_an_agent of D8)."
         - "Update the Keycloak lines of compose/README.md (lines 91 and 193) for the compose change and the audience mapper, as infra/keycloak/README.md:33 asks."
         - "Start dev-fast with new volumes and DIBASO_AUTH_MODE=keycloak for core-api, agent-api and mcp-server, as in B0. Get a token with scripts/get_demo_token.sh and call /v1/session with it. Record the aud claim of the access token, and tenancy.tenantId and principal.principalId of the response."
       done_when: "On dev-fast with new volumes, the access token has aud dibaso-local, and /v1/session gives 200 with the tenant and principal of the demo user and 401 without the token. The unit tests fail with the fix reverted. With D8 option b, a failed key download gives 503."
@@ -340,7 +340,7 @@ steps:
       - "The realm states its values for the access token lifetime, the idle time of a session and refresh token rotation. Today the export has none, so the Keycloak defaults apply."
       - "dibaso-local stays for the tests and the tools."
       - "With D2 option b, the keycloak service gets the secret variable in a form that stops the start when it is empty, for example ${VAR:?} in the compose file."
-      - "With D2 option b, the CI compose check gets a dummy value for the secret variable only in the environment of its step, never in .env.example. A test checks that .env.example holds no value for the variable."
+      - "With D2 option b, the CI compose check (.github/workflows/reusable-release-build.yml:45-52) and the e2e workflow, which copies .env.example and starts scripts/dev_fast_up.sh (.github/workflows/e2e-scenarios.yml:44-46), get a dummy value for the secret variable only in the environment of their steps, never in .env.example. A test checks that .env.example holds no value for the variable."
     B2_auth_routes:
       where: "The Keycloak calls go to libs/dibaso_common/src/dibaso_common/security, which already declares httpx and PyJWT. A new router in apps/core_api/src/core_api uses them and is added in main.py. apps/core_api/pyproject.toml declares neither package, so the router does not import them."
       routes:
@@ -386,14 +386,15 @@ steps:
     B6_documents: "The README and AGENT_CHECKLIST of ui_shell and core_api, infra/keycloak/README.md (line 27 states an issuer that contradicts compose/docker-compose.yml:32), SECURITY.md if it describes the session, and compose/README.md."
     B7_proof: "In the stack of B0: record that core-api and agent-api give 401 without a cookie. Then record the login in the browser with a DOM assertion, prove that agent-api accepts the cookie and that mcp-server does not, and prove the logout: a new visit must show the Keycloak login form."
   push_facts:
+    rule: "These items are not part of the summary of this plan, and rule R1 of plan 213 does not apply to them. Each one gets its wave with its approval (plan 213, batch_1d)."
     P1a_no_false_attempt_and_documents:
       status: PROPOSED
       decision: decisions.WEB_PUSH_claims
-      scope: "The job worker writes no push attempt for a row that it did not send. No send exists, so it writes none. The 10 document lines say 'not built'. The attempt rows that exist keep their status."
+      scope: "The job worker writes no push attempt for a row that it did not send. No send exists, so it writes none. The 7 document lines that claim the delivery say 'not built'. The 3 lines about the secure context get a note that only the subscription and the test send exist. The attempt rows that exist keep their status."
       seven_answers:
-        defect_proven: "Read in the code, not seen in a run. apps/job_worker/src/job_worker/collaboration_jobs.py:77-93 writes a push attempt with the status OK for each of up to 100 PENDING inbox rows, and it calls no send function. The only caller of the send function is the test route apps/core_api/src/core_api/push_api.py:230. 10 document lines claim the delivery: ROADMAP.md:96, :105, :112, :115, TECHNICAL_README.md:334, docs/architecture/collaboration_foundation.md:88, docs/development/collaboration_local_dev.md:11, docs/development/realtime_delivery.md:17, :72 and :73."
-        who_is_harmed: "The reader of the attempt table and of the 10 document lines, who gets a delivery that did not occur."
-        what_does_the_fix_move: "The insert of the poll step and the 10 document lines. The attempt rows that exist keep the status OK until the cleanup deletes them after DIBASO_COLLAB_ATTEMPT_RETENTION_DAYS, default 30 (collaboration_jobs.py:96-102, :107)."
+        defect_proven: "Read in the code, not seen in a run. apps/job_worker/src/job_worker/collaboration_jobs.py:77-93 writes a push attempt with the status OK for each of up to 100 PENDING inbox rows, and it calls no send function. The only caller of the send function is the test route apps/core_api/src/core_api/push_api.py:230. 7 document lines claim the delivery: ROADMAP.md:96, :105, :112, :115, TECHNICAL_README.md:334, docs/architecture/collaboration_foundation.md:88 and docs/development/realtime_delivery.md:17. 3 lines are about the secure context of Web Push and do not claim the delivery: docs/development/realtime_delivery.md:72-73 and docs/development/collaboration_local_dev.md:11. The subscription and the test send exist (push_api.py:186-230)."
+        who_is_harmed: "The reader of the attempt table and of the 7 document lines, who gets a delivery that did not occur."
+        what_does_the_fix_move: "The insert of the poll step, the assertion of the attempt row in tests/integration/test_collab_notifications.py:222-232, the 7 document lines and a note on the 3 lines about the secure context. The attempt rows that exist keep the status OK until the cleanup deletes them after DIBASO_COLLAB_ATTEMPT_RETENTION_DAYS, default 30 (collaboration_jobs.py:96-102, :107)."
         adds_a_wrong_tie: "No. It removes a false record and states no new fact."
         fix_of_a_fix: "No."
         worth_it: "Yes. A few lines in 1 job and 10 document lines, against a false record for each notification."
@@ -406,7 +407,7 @@ steps:
       seven_answers:
         defect_proven: "Read in the code, not seen in a run: collaboration_jobs.py:83 sets each of up to 100 PENDING inbox rows to DELIVERED with no send."
         who_is_harmed: "Each user of the notification center: after the next poll of the job worker, a notification shows as read and has no 'read' button, because apps/ui_shell/src/lib/components/NotificationCenter.svelte:27, :93 and :101 show only PENDING as unread. Both agents read this in the code, and no run showed it."
-        what_does_the_fix_move: "The update of the poll step. New inbox rows stay PENDING until the user reads them. No other code compares a row with DELIVERED (grep of apps and libs). The rows that exist keep DELIVERED."
+        what_does_the_fix_move: "The update of the poll step and the assertion of DELIVERED in tests/integration/test_collab_notifications.py:222-232. New inbox rows stay PENDING until the user reads them. No other code of apps and libs compares a row with DELIVERED (grep). The rows that exist keep DELIVERED. With P1a and P1b, deliver_push_notifications has no statement left, so the build removes the function, its call (collaboration_jobs.py:113) and its test. The cleanup of old attempt rows stays, because the rows that exist expire through it."
         adds_a_wrong_tie: "No."
         fix_of_a_fix: "No."
         worth_it: "Yes. It is the same statement as P1a."

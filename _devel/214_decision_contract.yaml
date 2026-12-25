@@ -15,7 +15,7 @@ created: 2026-12-24
 serves: maintenance
 parent_plan: _devel/213_clerk_work_with_no_clerk.yaml
 
-scope: "AGENTS.md gets hard rule 8 and section 8. Plan 208 gets its 3 line citations of AGENTS.md as section names. Plan 213 got 5 lines in 4 places with this plan: batch 1c, the related list, wave 2 and 1 row of file_conflicts, and its count of rows changed to 20."
+scope: "AGENTS.md gets hard rule 8 and section 8. Plan 208 gets its 3 line citations of AGENTS.md as section names. Plan 213 got 5 lines in 4 places with this plan: batch 1c, the related list, wave 2 and 1 row of file_conflicts, and its count of rows changed to 20 (24 after the records of 2026-12-25)."
 
 rule_text: |
   Hard rules, new line 8:
@@ -47,7 +47,7 @@ seven_answers:
     recommended (for example _devel/209_static_ui_and_login.yaml, decisions.D8_bearer_path), and the batches of plan
     213 have decide and recommended (_devel/213_clerk_work_with_no_clerk.yaml, decisions_for_the_owner.batch_1b_bearer_path). Some
     decisions state an unknown or a trigger (_devel/209_static_ui_and_login.yaml:144,
-    _devel/198_e_rechnung.yaml, E1b_D2_validator_profiles.recommended, _devel/213_clerk_work_with_no_clerk.yaml:304), but no format
+    _devel/198_e_rechnung.yaml, E1b_D2_validator_profiles.recommended, _devel/213_clerk_work_with_no_clerk.yaml, batch_1_direction_and_the_start_of_208_and_209, the line of plan 208 about proof 3), but no format
     makes these fields necessary, and no decision gives the cost to undo an option.
   who_is_harmed: >-
     The owner, who decides. Without the situation and the unknown items, the owner decides from
@@ -67,7 +67,7 @@ seven_answers:
     the active plans do not change: 55 lines with the key recommended in plans 198, 208, 209, 211,
     212 and 213, 54 of them before the line of batch 1c. When an agent asks about one of them, it
     writes the contract in the message. The open decisions of plan 213 get contracts when the next
-    wave needs them: 1 in batch 1c, the open lines of batch 1d (209-R8, 209-R9, the start of E1b, and
+    wave needs them: 1 in batch 1c, the open lines of batch 1d (209-R8, 209-R9, the start of E1b, the start of B0a, and
     the approvals of the PROPOSED items of plans 196, 209 and 213), 23 decisions and 2 plan approvals in batches 2
     to 4, and 1 open question about the phases of plan 199 (open_from_plan_196). The questions out
     of scope keep their form and get a situation. No code, test, gate or workflow changes.

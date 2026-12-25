@@ -96,8 +96,8 @@ items:
       scope: ".dockerignore gets **/node_modules/. A check proves that the build context holds no node_modules folder."
       correction_of_the_contract: "Both agents found that the cited rule (.github/instructions/packaging-containers.instructions.md:7) is about the Python dependency closure, not about the files of the build context. The defect is the size of the images and a build input that differs from the CI build."
       seven_answers:
-        defect_proven: "Yes. A reviewer of plan 209 saw apps/ui_shell/node_modules in a probe image on 2026-12-24. 8 Dockerfiles copy apps/ into the runtime stage, for example apps/core_api/Dockerfile:32 and :38. In the work tree of 2026-12-25 that folder has 24 MB, of which 23 MB is the Vite cache .vite. apps/ui_shell/Dockerfile:14-15 copies it over the install of the image before pnpm build."
-        who_is_harmed: "The developer and the operator who build images from a work tree (scripts/dev_fast_up.sh:8-10, scripts/bootstrap_local.sh:17): the images are larger, and a ui-shell build can use other files than the CI build from a clean checkout (.github/workflows/reusable-python-ci.yml:68, :102)."
+        defect_proven: "The proven fact is the size: no wrong build was read. A reviewer of plan 209 saw apps/ui_shell/node_modules in a probe image on 2026-12-24. 8 Dockerfiles copy apps/ into the runtime stage, for example apps/core_api/Dockerfile:32 and :38. In the work tree of 2026-12-25 that folder has 24 MB, of which 23 MB is the Vite cache .vite. apps/ui_shell/Dockerfile:14-15 copies it over the install of the image before pnpm build, so a build input that differs from CI is possible, but no run showed it."
+        who_is_harmed: "The developer and the operator who build images from a work tree (scripts/dev_fast_up.sh:8-10, scripts/bootstrap_local.sh:17): the images are larger by 24 MB. A ui-shell build can use other files than the CI build from a clean checkout (.github/workflows/reusable-python-ci.yml:68, :102), which no run showed."
         what_does_the_fix_move: "The build context of each image: each node_modules folder below the root goes out. No Dockerfile reads a nested node_modules. The ui-shell image installs its own (apps/ui_shell/Dockerfile:11)."
         adds_a_wrong_tie: "No."
         fix_of_a_fix: "No."
@@ -291,6 +291,7 @@ archived_2026_12_23:
 
 named_by_plan_213:
   source: "_devel/213_clerk_work_with_no_clerk.yaml, 2026-12-24. The plan names these items for its stages. Each item returns with its own plan and approval."
+  decided_2026_12_25: "The 3 items of items.decided_2026_12_25 (IF_MATCH_card_save, DOCKERIGNORE_nested_node_modules and UI_SMOKE_double_click) stay in this plan with the status PROPOSED. Plan 213, batch_1d, asks the owner for their approval, and the approval sets their wave."
   stage_S1:
     - "review_2026_12_10 R1 (supplier match). The owner first counts the moved cases on a real supplier register."
     - "Plan 197 P0 (the role of the assignee). It waits for step U5 of plan 211 (plan_197.waits_for above). Then plan 203 P1 and P2, which also wait for part A of plan 209."
