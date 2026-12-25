@@ -53,7 +53,7 @@ seven_answers:
     The owner, who decides. Without the situation and the unknown items, the owner decides from
     the recommendation of the agent or asks again. A decision on a fact that nobody verified can
     put a wrong tie in place (AGENTS.md section 6). The reviews of the first contracts found facts
-    that changed the decisions: a version compare that no production code does, a person column
+    that changed the decisions: a version compare that no production code does on the PATCH path, a person column
     that exists, a public client that does not meet the reason of 209-D2, a CI check that a
     required secret variable stops, a proxy setting that a restricted API ignores, and a Web Push
     delivery that is not built. The format alone did not find them, the claims review did. So the
@@ -109,7 +109,7 @@ steps:
   S1:
     what: "On a new branch: add hard rule 8 and section 8 of rule_text to AGENTS.md, change the 3 citations of AGENTS.md lines in steps S3_move and S7_rules_and_documents of _devel/208_optional_rust_accelerator.yaml to section names, and set this plan to DONE."
     when: "First in wave 2 of plan 213. From the approval of batch 1c, agents ask in the contract form, also before S1 merges."
-    gates: "The 'Before every push' set of docs/agents/COMMANDS.md for changed .md and .yaml files (the doc denylist grep and the 2 README index checks), and the docs and plans gates of its table 'Gates per change area' (scripts/check_markdown_links.py and scripts/check_devel_plans.py)."
+    gates: "The 'Before every push' set of docs/agents/COMMANDS.md for changed .md and .yaml files (the doc denylist grep and the 2 README index checks), and the gates of the rows '_devel/*.yaml', 'Docs, components, prompts, tools' and 'Markdown links' of its table 'Gates per change area' (scripts/check_devel_plans.py, scripts/verify_skill_registry.py and scripts/check_markdown_links.py)."
     review: "A catch-all reviewer and a claims reviewer (AGENTS.md section 7, docs and plans)."
     merge: "After the required checks pass and the review is done, with the approval of the owner in the current message."
 
