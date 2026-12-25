@@ -230,7 +230,7 @@ sequence:
     claim: "Plan 211. No change against plan 210."
     process: "Stage S1. New."
     later: "Plan 212, and stages S2 to S5 (way.order_of_the_stages)."
-  phase_design: "Phases E1b, E3 and E4 of plan 198 have 1 line of scope each, and no design and no gate (plan 198, phases). By rule R3 none is ready to start. The first part of each phase is its design in plan 198, with its files, its gate and the approval of the owner. Batch 1 approves the sequence, and not the build of a phase."
+  phase_design: "When this plan was written, phases E1b, E3 and E4 of plan 198 had 1 line of scope each, and no design and no gate (plan 198, phases). By rule R3 none was ready to start. On 2026-12-25 the design of E1b was approved (plan 198, E1b_design). E3 and E4 still have no design. The first part of each phase is its design in plan 198, with its files, its gate and the approval of the owner. Batch 1 approves the sequence, and not the build of a phase."
   wave_1_execution:
     approved: "Owner 2026-12-24. Each branch holds a part that can merge alone with a green CI. The session runs the local gates before each push, and it merges after the 8 required checks pass and the review of AGENTS.md section 7 is done. It deletes no remote branch. This merge permission is for the session of 2026-12-24. A later session needs the approval of the owner in its current message (AGENTS.md, GitHub authorization)."
     branches:
@@ -251,6 +251,7 @@ sequence:
       - "This plan, step P1: the direction text. Approved with batch 1 on 2026-12-24. Branch 1 commits it."
       - "This plan, steps G0, G1 and G2. They add files, and G1 moves 1 function in scheduler.py with no change of behaviour."
       - "Plan 198, phase E1b, which starts with its design (phase_design)."
+      - "Approved on 2026-12-25 (batch_1d): plan 209, item B0a, and the build of plan 198 E1b (E1b_1, then E1b_2)."
     with_batch_2: "Steps U0 and U1 of plan 211. E1b and U1 change the error catalogs, and possibly the lock file, one at a time (file_conflicts)."
     with_batch_4: "The measure steps X1_0, X2_0 and X3_0 of plan 212. Plan 212 states that they only read. X1_0 runs a type checker, and the repository has none. Plan 212 holds this open point (order.measure_steps)."
   wave_2:
@@ -259,6 +260,7 @@ sequence:
       - "Plan 198, phase E3, which starts with its design."
       - "With batch 1c: plan 214, step S1, first in this wave. From the approval of batch 1c, agents ask in the contract form."
       - "With batch 3: item R1 of plan 196, after the count of the owner."
+      - "Approved on 2026-12-25 (batch_1d): plan 209 H1 and then H2, plan 209 P1a with P1b, plan 196 IF_MATCH_card_save, and plan 213 G2b, before the first run on real data and not at the same time as E1b. Plan 196 UI_SMOKE_double_click can go into any wave."
   wave_3:
     work:
       - "Plan 208, steps S2 with S5 and S6, then S4, S7 and S8. Plan 211, steps U5, U6, U7 and U8."
@@ -321,9 +323,9 @@ decisions_for_the_owner:
     - {decided: "2026-12-25: 214-PLAN a, decided by 2 agents in the second delegation of batch_1d. Plan 214 records it."}
   batch_1d_delegated_to_2_agents:
     - {decided: "2026-12-25: the owner delegated the 11 keys of the decision contracts of 2026-12-24 (shown to the owner, not in the repository) to 2 separate agents, and accepted in advance each option on which both agree. The delegation applies only to these 11 keys. Each agent got the contracts with no recommendation of the author, but it could read the plan files, which hold the recommended fields. A key with no agreement after 2 exchanges stays open for the owner. Key 214-PLAN (batch_1c) stays with the owner."}
-    - {rule: "Each PROPOSED item below gets its wave with its approval. Until then, it does not start. The file conflict rows name each of them that shares a file with another step."}
+    - {rule: "Each item below gets its wave with its approval (sequence, wave_1 and wave_2). An item that is still PROPOSED does not start. The file conflict rows name each of them that shares a file with another step."}
     - {agreed: "198-E1b_D1 a, 198-E1b_D2 a, 209-D8 b, 209-D2 b, 213-G2_R12 b, 196-IF_MATCH b, 196-DOCKERIGNORE a, 196-UI_SMOKE a and 209-WEB_PUSH b. Each plan records its key with the reason of the agents."}
-    - {decided: "209-R8 a and 209-R9 a: the 2 agents did not agree after 2 exchanges, and the owner decided both on 2026-12-25. Plan 209 records them, with the PROPOSED items H1 and H2."}
+    - {decided: "209-R8 a and 209-R9 a: the 2 agents did not agree after 2 exchanges, and the owner decided both on 2026-12-25. Plan 209 records them, with the items H1 and H2 (approved later on 2026-12-25)."}
     - {decided: "2026-12-25, second delegation: the owner delegated the 11 keys of the decision contracts of 2026-12-25 (shown to the owner, not in the repository) to 2 new separate agents, with the same rules, and accepted in advance each option on which both agree. 214-PLAN was one of the 11 keys. A decision changes only the plan text."}
     - {agreed: "214-PLAN a, 209-B0a_START a, 198-E1b_BUILD a, 209-PROXY_PATH a, 196-IF_MATCH_ITEM a, 196-UI_SMOKE_ITEM a, 209-P1a a, 209-P1b a, 213-G2b a and 209-PR169_MERGE a. Each plan records its key with the reason of the agents. PR 169 was merged on 2026-12-25 (0da3282)."}
     - {plan: 196, decide: "196-DOCKERIGNORE_ITEM: the 2 agents did not agree after 2 exchanges (plan 196, DOCKERIGNORE_nested_node_modules.second_delegation_2026_12_25)."}
@@ -422,7 +424,7 @@ steps:
       revisit_when: "A works council or a data protection officer refuses each use of the actor column. Then no option meets R12, and the lines with a wait go."
     G2b_minimum_of_persons:
       status: NOT_STARTED
-      approved_2026_12_25: "213-G2b, option a, decided by 2 agents, delegated by the owner on 2026-12-25 (second delegation). Reason of the agents: a fixed minimum in the code is a deterministic guard that a review and a works council can check. With option b, a run can use the minimum 1, and no code stops it. The owner gives the value of the minimum before the build (open_for_the_owner). G2b is in wave 2, before the first run on real data, and not at the same time as E1b. The build starts with a later instruction of the owner."
+      approved_2026_12_25: "213-G2b (a: approve, with a minimum that the owner gives, b: approve, and the script requires the minimum as an option with no default, c: keep PROPOSED until G_D5 and the answer of a works council), option a, decided by 2 agents, delegated by the owner on 2026-12-25 (second delegation). These letters are not the letters of R12_decision.options. Reason of the agents: a fixed minimum in the code is a deterministic guard that a review and a works council can check. With option b, a run can use the minimum 1, and no code stops it. The author adds: the owner gives the value of the minimum before the build (open_for_the_owner). G2b is in wave 2, before the first run on real data, and not at the same time as E1b. The build starts with a later instruction of the owner."
       scope: "The measure of G1 gives, for each node, gateway and reason, the number of different values of workflow.biz_run_event.actor of the decision events, and no actor. Today it gives 1 HumanTask for each task (libs/dibaso_workflows/src/dibaso_workflows/measure.py:32-36), and the script makes the lines (scripts/measure_cases.py:53-56). A line with fewer different persons than the minimum prints no wait. The script accepts only a calendar month that has ended, so periods do not overlap. The set of tasks in a line does not change: the human tasks of the runs that started in the month (M3). The entry function gets the current date as a parameter, so that the test of G0 can treat the month of its runs as ended. The test of G0 changes with it."
       open_for_the_owner: "The minimum number of different persons. A works council agreement can set it."
       seven_answers:
