@@ -63,6 +63,66 @@ items:
       - "glob 7.2.3 (GHSA-c6wh-w8c3-cv3g, fixed in 14.0.6) comes in only through @microsoft/eslint-formatter-sarif 3.1.0, which pulls in eslint 8.57.1 (plan 207 F5)."
       - "Node 22 reaches end of life on 2027-04-30: move CI, apps/ui_shell/Dockerfile and @types/node to 24 (plan 207 F3, F5)."
       - "Found 2026-12-24 by the review of plan 198 E1b: the OSV scan lets the job pass on an advisory (.github/workflows/security.yml:79-80: continue-on-error, and '|| [ $? -eq 1 ]'), so a dependency with a known fault blocks no merge. A change makes it a gate for each dependency."
+      - "Decided on 2026-12-25: the .dockerignore line, the If-Match line and the ui_smoke part of the 'Failing on main' line each have a PROPOSED item in decided_2026_12_25."
+
+  decided_2026_12_25:
+    source: "The decision contracts of 2026-12-24, shown to the owner and not in the repository. Each item records the options of its contract. The owner delegated the decisions to 2 separate agents on 2026-12-25 and accepted in advance each option on which both agree. Each item waits for the approval of the owner (AGENTS.md hard rule 1)."
+    IF_MATCH_card_save:
+      options:
+        a: "A plan item for the UI only: the card save sends If-Match, and a component test proves the header."
+        b: "A plan item for the UI, the writer and the e2e test (scope)."
+        c: "Plan 196 keeps the absent header and adds the absent compare."
+      decided_2026_12_25: "196-IF_MATCH, option b, decided by 2 agents, delegated by the owner on 2026-12-25. Reason of the agents: the code proves 2 defects. The card save sends no If-Match, so each save gets ETAG_MISSING, and no production code compares the value on the PATCH path. A fix of the header alone changes a visible failure into a silent save over a newer change, which AGENTS.md section 6, question 4 rates worse than the gap."
+      status: PROPOSED
+      scope: "The card save sends If-Match with data.payload._etag. The writer libs/dibaso_examples/src/dibaso_examples/customer_ui_plugin.py compares If-Match with the current record in its update transaction, as libs/dibaso_ui_runtime/src/dibaso_ui_runtime/delete_service.py:197-203 does for the delete. It reads that record with SELECT ... FOR UPDATE, because rls_connection holds no row lock (libs/dibaso_common/src/dibaso_common/db/rls.py:18). The writer refuses a mismatch with ETAG_MISMATCH (HTTP 409). The docstring of the writer and libs/dibaso_ui_runtime/src/dibaso_ui_runtime/writer.py:1 change to agree. tests/e2e/test_customer_flow.py:155-164 sends the ETag of its GET, and tests/integration/test_customer_ui_plugin.py:110 sends the ETag of the record that it created in place of an empty If-Match."
+      seven_answers:
+        defect_proven: "Read in the code by 2 reviewers and 2 agents, not seen in a run. The card save sends no If-Match (apps/ui_shell/src/routes/(app)/e/[entity]/[id]/+page.svelte:14-17, apps/ui_shell/src/lib/api/client.ts:10-15), and libs/dibaso_ui_runtime/src/dibaso_ui_runtime/router.py:227-228 raises ETAG_MISSING. The router checks only that the header is present (router.py:227-232), and the only writer ignores the value (customer_ui_plugin.py:361-369). The contract tests pass with a fake writer that raises ETAG_MISMATCH (tests/contracts/test_ui_runtime_router.py:148-154)."
+        who_is_harmed: "Each user who saves a card: each save probably fails. After a fix of the header alone, a user who saves over a newer change of another user removes that change with no message."
+        what_does_the_fix_move: "The card save of each entity of the UI runtime, apiPost of apps/ui_shell/src/lib/api/client.ts, which gets a header parameter, the PATCH path of the only writer, the e2e test of test_customer_flow.py, the integration test tests/integration/test_customer_ui_plugin.py:110, and 2 docstrings. A save with the current ETag passes, and a save with an old ETag gets 409. A client outside the repository that sends an invented If-Match gets 409. Nobody knows if such a client exists."
+        adds_a_wrong_tie: "No. A refusal of an old version is a gap that the user repairs with a reload."
+        fix_of_a_fix: "No. Before part A of plan 209, the Node.js proxy removed If-Match. Part A forwards it, so the absent header shows now. The absent compare is older."
+        worth_it: "Yes. The card save is the main write path of the UI. Cost: 1 header, 1 compare in 1 writer, 2 docstrings, 1 e2e change and the tests."
+        proven_for_every_case: "The compare decides only from the stored record. If the reader and the writer build the ETag from different forms of the record, a save of an unchanged record is refused. A test of an unchanged save checks this."
+      gate: "A component test proves the header. A test with the real writer refuses an old ETag and accepts the current one, and it fails with the compare reverted. A save of an unchanged record passes. 2 saves at the same time with the same ETag give 1 save and 1 refusal with 409."
+      note_of_an_agent: "The delete raises OPTIMISTIC_LOCK_CONFLICT (delete_service.py:202), not ETAG_MISMATCH. So 'as the delete does' applies to the compare, not to the code."
+      revisit_when: "The owner names a client outside the repository that sends PATCH with an invented If-Match and must keep working."
+    DOCKERIGNORE_nested_node_modules:
+      options:
+        a: "A plan item for a fix (scope)."
+        b: "Plan 196 keeps it."
+        c: "No fix: a dev checkout installs from the same lock file as the image."
+      decided_2026_12_25: "196-DOCKERIGNORE, option a, decided by 2 agents, delegated by the owner on 2026-12-25. Reason of the agents: .dockerignore:11 excludes only the root node_modules, and 8 Dockerfiles copy apps/ into the runtime stage. So each of these 8 images, when built from a work tree, holds apps/ui_shell/node_modules. 1 pattern fixes it, and no image needs a nested node_modules."
+      status: PROPOSED
+      scope: ".dockerignore gets **/node_modules/. A check proves that the build context holds no node_modules folder."
+      correction_of_the_contract: "Both agents found that the cited rule (.github/instructions/packaging-containers.instructions.md:7) is about the Python dependency closure, not about the files of the build context. The defect is the size of the images and a build input that differs from the CI build."
+      seven_answers:
+        defect_proven: "The proven fact is the size: no wrong build was read. A reviewer of plan 209 saw apps/ui_shell/node_modules in a probe image on 2026-12-24. 8 Dockerfiles copy apps/ into the runtime stage, for example apps/core_api/Dockerfile:32 and :38. In the work tree of 2026-12-25 that folder has 24 MB, of which 23 MB is the Vite cache .vite. apps/ui_shell/Dockerfile:14-15 copies it over the install of the image before pnpm build, so a build input that differs from CI is possible, but no run showed it."
+        who_is_harmed: "The developer and the operator who build images from a work tree (scripts/dev_fast_up.sh:8-10, scripts/bootstrap_local.sh:17): the images are larger by 24 MB. A ui-shell build can use other files than the CI build from a clean checkout (.github/workflows/reusable-python-ci.yml:68, :102), which no run showed."
+        what_does_the_fix_move: "The build context of each image: each node_modules folder below the root goes out. No Dockerfile reads a nested node_modules. The ui-shell image installs its own (apps/ui_shell/Dockerfile:11)."
+        adds_a_wrong_tie: "No."
+        fix_of_a_fix: "No."
+        worth_it: "Yes. 1 pattern and 1 check."
+        proven_for_every_case: "Yes. No Dockerfile of the repository names node_modules (grep of the 15 Dockerfiles on 2026-12-25), and the 2 ui-shell overlays copy only the build output. The check proves the build context."
+      gate: "The check makes a nested node_modules folder with a marker file in a probe build context, and it proves that the marker is not in the context. It fails with the pattern reverted. The ui-shell image of the integration-docker job builds (tests/integration/test_ui_shell_image.py)."
+      revisit_when: "An image build needs a file from a nested node_modules folder."
+    UI_SMOKE_double_click:
+      options:
+        a: "A plan item for a fix (scope)."
+        b: "Plan 196 keeps it, and the test fails at each run."
+        c: "Remove the test case."
+      decided_2026_12_25: "196-UI_SMOKE, option a, decided by 2 agents, delegated by the owner on 2026-12-25. Reason of the agents: the test fails for 2 causes in the code. A test that fails at each run hides real failures from each agent that runs the UI suite. The fix is a test change and 1 test id, and the removal of the test loses the only height check of the card."
+      status: PROPOSED
+      scope: "tests/e2e/ui/ui_smoke.spec.ts opens the card with a double-click. packages/dibaso-ui-renderer/src/CardRenderer.svelte gets a test id, and the test finds the card by that test id."
+      seven_answers:
+        defect_proven: "Yes. The test fails on main and after part A of plan 209 (plan 209, A7_result_2026_12_24). It clicks once (ui_smoke.spec.ts:21-29), and the grid opens a card on a double-click or Enter (packages/dibaso-grid/src/GridRenderer.svelte:1, :35-40). It looks for '.dibaso-card, [data-testid=\"entity-card\"]', which no source file has. The card is <div class=\"card\"> (CardRenderer.svelte:14), and the class card is also on the push panel of each app page (apps/ui_shell/src/lib/components/PushNotificationPanel.svelte:138)."
+        who_is_harmed: "Each agent and person who runs the root Playwright suite: a test that fails at each run hides a real failure."
+        what_does_the_fix_move: "1 test case and 1 attribute on the card. No user behaviour changes."
+        adds_a_wrong_tie: "No."
+        fix_of_a_fix: "No."
+        worth_it: "Yes. A test change and 1 attribute."
+        proven_for_every_case: "Yes, by a revert check: the test must fail with 1 click."
+      gate: "The test passes on a stack, and it fails with 1 click."
+      revisit_when: "A double-click by hand does not open the card on the stack. Then the grid has a defect."
 
   decisions_follow_up:
     - "#99 (D4-A): the write-SQL check in dibaso_query_catalog/compiler.py blocks DO and COMMENT as whole words, case-insensitive, so a SELECT with a column or alias named comment is rejected. Match statement starts or use the SQL parser."
@@ -200,7 +260,7 @@ archived_2026_12_23:
       path: "_devel/archive/204_secrets_out_of_plaintext.yaml"
       state: "PROPOSED when archived. The user decided D1 on 2026-12-14. Q2 (the credential fields of settings.toml.example) is open."
       open: "P1 (compose files and templates) and P2 (documents)."
-      waits_for: "Step A5 of plan 209, which changes the compose files. Plan 209 decision D2 option b adds a client secret, and step B1 of plan 209 puts a placeholder for it into the realm export. It is not verified that Keycloak replaces the placeholder. Step B0 of plan 209 records it, and decision D1 of plan 204 is the rule for the secret."
+      waits_for: "Step A5 of plan 209, which changes the compose files. Plan 209 decision D2 option b adds a client secret, and step B1 of plan 209 puts a placeholder for it into the realm export. Step B0 of plan 209 measured that the Keycloak import replaces the placeholder (B0_keycloak_mode_proof.result_2026_12_24), and decision D2 b depends on it, and decision D1 of plan 204 is the rule for the secret."
     plan_205:
       path: "_devel/archive/205_rootless_docker.yaml"
       state: "PROPOSED when archived. The user decided D1, D2 and D3 on 2026-12-15. Q5 (the package source) is open."
@@ -231,6 +291,7 @@ archived_2026_12_23:
 
 named_by_plan_213:
   source: "_devel/213_clerk_work_with_no_clerk.yaml, 2026-12-24. The plan names these items for its stages. Each item returns with its own plan and approval."
+  decided_2026_12_25: "The 3 items of items.decided_2026_12_25 (IF_MATCH_card_save, DOCKERIGNORE_nested_node_modules and UI_SMOKE_double_click) stay in this plan with the status PROPOSED. Plan 213, batch_1d, asks the owner for their approval, and the approval sets their wave."
   stage_S1:
     - "review_2026_12_10 R1 (supplier match). The owner first counts the moved cases on a real supplier register."
     - "Plan 197 P0 (the role of the assignee). It waits for step U5 of plan 211 (plan_197.waits_for above). Then plan 203 P1 and P2, which also wait for part A of plan 209."
