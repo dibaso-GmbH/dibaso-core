@@ -9,6 +9,6 @@
     "@dibaso/formatting": "workspace:*",
     "@dibaso/ui-contracts": "workspace:*",
     "ag-grid-community": "^37.0.0",
-    "svelte": "^5.60.2"
+    "svelte": "^5.63.0"
   }
 }
